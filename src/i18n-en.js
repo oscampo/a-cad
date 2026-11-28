@@ -1634,6 +1634,8 @@ export const EN = {
   "cierra un paréntesis que no abrió": "closes a parenthesis that was not opened",
   "tiene una comilla sin cerrar": "has an unclosed quote",
   "tiene un paréntesis sin cerrar": "has an unclosed parenthesis",
+  "celda vacía (vale \"\")": "empty cell (equals \"\")",
+  "celdas vacías (valen \"\")": "empty cells (equal \"\")",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

@@ -75,6 +75,18 @@ t('escribir el literal: una fila por linea, alineado a la derecha; una sola fila
   assert.equal(wp.src, 'B:det([ 1,2;\n       30,4])+1'); // las filas se sangran 7: «B:det([» son 7 caracteres // dentro de una funcion tambien se alinea
 });
 
+t('una celda vacia es la cadena vacia: "" se lee como celda vacia y una celda vacia se escribe ""; la matriz se calcula (con celdas)', () => {
+  const src = 'A:[1,"";3,4]', m = matrixLiterals(src, true)[0];
+  const g = parseMatrix(src, m).rows; assert.deepEqual(g, [['1', ''], ['3', '4']]);
+  const w = writeMatrix(src, m, [['1', ''], ['', '4']], ',', ';', true);
+  assert.equal(w.src, 'A:[ 1,"";\n   "", 4]'); // alineado a la derecha: «""» mide 2 assert.deepEqual(parseMatrix(w.src, w.m).rows, [['1', ''], ['', '4']]); // ida y vuelta
+  const w1 = writeMatrix('B:[1]', matrixLiterals('B:[1]', true)[0], [['1', '', '3']], ',', ';', true); assert.equal(w1.src, 'B:[1,"",3]');
+  const d = newDoc(), id = addText(d, addPoint(d, 0, 0), '$$' + w.src + '$$\n$$size(A)=$$\n$$A_(1,2)=$$', {});
+  assert.deepEqual(textVarErrors(d).map((e) => e.msg), []);
+  const out = shownText(d, d.texts[id]).text.replace(/[-]/g, '').split('\n');
+  assert.ok(out[1].includes('size(A)=[2, 2]') && out[2].startsWith('$$A_(1,2)=') && out[2].includes('“”'), out.join(' | ')); // una cadena vacia
+});
+
 t('ida y vuelta: leer y volver a escribir no cambia la matriz (la misma rejilla, calculada igual)', () => {
   const orig = '$$A:[1,2,3;\n   12,123,1234;\n   12345,123456,1234567]$$\n$$s:sum(A)=$$';
   const m = matrixLiterals(orig, false)[0];

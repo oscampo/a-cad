@@ -22,10 +22,12 @@ export function matrixAtPos(src, k, whole = false) {
 }
 
 // El literal como rejilla: { rows: [[texto]], ragged } con los elementos recortados; las filas mas cortas se completan con celdas vacias (ragged: habia alguna).
-// Una fila final vacia («[1,2;3,4;]») no cuenta.
+// Una fila final vacia («[1,2;3,4;]») no cuenta. Un elemento que es la cadena vacia ("") se lee como celda vacia, y al escribir una celda vacia vuelve a ser "":
+// una celda vacia es una cadena vacia (como en las matrices con celdas de distinto tipo).
+export const EMPTY_CELL = '""';
 export function parseMatrix(src, m, elemCh = ',', rowCh = ';') {
   const inner = src.slice(m.open + 1, m.close);
-  let rows = splitTop(inner, rowCh).map((r) => splitTop(r.text, elemCh).map((e) => e.text.trim().replace(/\s*\n\s*/g, ' ')));
+  let rows = splitTop(inner, rowCh).map((r) => splitTop(r.text, elemCh).map((e) => { const t = e.text.trim().replace(/\s*\n\s*/g, ' '); return t === EMPTY_CELL ? '' : t; }));
   while (rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0] === '') rows.pop();
   const nc = Math.max(1, ...rows.map((r) => r.length));
   const ragged = rows.some((r) => r.length !== nc);
@@ -79,7 +81,8 @@ export function pasteInto(rows, r0, c0, text, decimalCh = '.') {
 
 // Escribe la rejilla en el literal m de src y la alinea. Una sola fila queda en una linea; si no, una fila por linea. { src, m } con el literal nuevo (open igual; close nuevo).
 export function writeMatrix(src, m, rows, elemCh = ',', rowCh = ';', whole = false) {
-  const body = rows.length === 1 ? rows[0].join(elemCh) : rows.map((r) => r.join(elemCh)).join(rowCh + '\n');
+  const w = rows.map((r) => r.map((c) => (c.trim() === '' ? EMPTY_CELL : c))); // las celdas vacias valen la cadena vacia
+  const body = w.length === 1 ? w[0].join(elemCh) : w.map((r) => r.join(elemCh)).join(rowCh + '\n');
   let out = src.slice(0, m.open + 1) + body + src.slice(m.close);
   const al = rows.length > 1 ? matrixAlign(out, m.open + 1, whole, elemCh, rowCh, true) : null;
   if (al) out = al.v;

@@ -1,6 +1,6 @@
 // El editor de matrices de la ventana de Propiedades de un texto: una rejilla de celdas para el literal «[...]» sobre el que se hizo doble toque. Cada celda es el TEXTO FUENTE de su
 // elemento (un numero, una expresion, una cadena), no su valor: asi no se pierden expresiones como «sin(π/4)» o «T». Las celdas vacias se ven sombreadas y se «encienden» al tener
-// dato. El texto se reescribe (alineado) solo cuando no falta ninguna celda y ninguna tiene problemas; mientras tanto el texto queda como estaba y se dice por que.
+// dato; al escribir, una celda vacia es la cadena vacia (""). El texto se reescribe (alineado) cuando ninguna celda tiene problemas; si alguna los tiene, queda como estaba y se dice cual.
 // La parte que no toca el DOM esta en matrixgrid.js (con sus pruebas).
 import { matrixAtPos, parseMatrix, emptyCells, gridProblem, insertRow, deleteRow, insertCol, deleteCol, pasteInto, writeMatrix } from './matrixgrid.js';
 
@@ -43,15 +43,13 @@ export function createMatrixEditor(ctx, open) {
   const refreshStatus = (msg) => {
     const empt = emptyCells(rows), pr = problem();
     title.textContent = `${tr('Matriz')} ${rows.length}×${rows[0].length}`;
-    fill0.style.display = empt === 0 ? 'none' : '';
     if (msg) { status.textContent = msg; status.style.color = 'var(--muted)'; return; }
     if (pr) { status.textContent = `⚠ ${tr('Celda')} (${pr.r + 1}, ${pr.c + 1}): ${tr(pr.msg)}`; status.style.color = 'var(--warn)'; }
-    else if (empt) { status.textContent = `${tr('Sin aplicar: faltan')} ${empt} ${tr(empt === 1 ? 'celda (sombreada)' : 'celdas (sombreadas)')}`; status.style.color = 'var(--muted)'; }
-    else { status.textContent = tr('Aplicado al texto'); status.style.color = 'var(--muted)'; }
+    else { status.textContent = tr('Aplicado al texto') + (empt ? ` · ${empt} ${tr(empt === 1 ? 'celda vacía (vale "")' : 'celdas vacías (valen "")')}` : ''); status.style.color = 'var(--muted)'; }
   };
-  // Escribe la rejilla en el texto si esta completa y sin problemas. true si se escribio.
+  // Escribe la rejilla en el texto si ninguna celda tiene problemas (una celda vacia vale la cadena vacia ""). true si se escribio.
   const commit = () => {
-    if (emptyCells(rows) || problem()) { refreshStatus(); return false; }
+    if (problem()) { refreshStatus(); return false; }
     const cur0 = ctx.get(); src = cur0.src; whole = cur0.whole;
     const w = writeMatrix(src, m, rows, ctx.elemCh, ctx.rowCh, whole);
     if (w.src === src) { refreshStatus(); return true; }
@@ -108,14 +106,11 @@ export function createMatrixEditor(ctx, open) {
     if (focus) focusCell(focus.r, focus.c);
   };
 
-  const fill0 = btn(tr('Vacías = 0'), tr('Rellena con 0 las celdas vacías'), () => { rows = rows.map((r) => r.map((v) => (isEmpty(v) ? '0' : v))); render(cur); commit(); });
-  fill0.style.display = 'none';
   bar.append(title,
     btn(tr('+ Fila'), tr('Inserta una fila debajo de la celda actual'), () => { rows = insertRow(rows, cur.r + 1); render({ r: cur.r + 1, c: cur.c }); commit(); }),
     btn(tr('− Fila'), tr('Quita la fila de la celda actual'), () => { rows = deleteRow(rows, cur.r); render({ r: Math.min(cur.r, rows.length - 1), c: cur.c }); commit(); }),
     btn(tr('+ Col'), tr('Inserta una columna a la derecha de la celda actual'), () => { rows = insertCol(rows, cur.c + 1); render({ r: cur.r, c: cur.c + 1 }); commit(); }),
-    btn(tr('− Col'), tr('Quita la columna de la celda actual'), () => { rows = deleteCol(rows, cur.c); render({ r: cur.r, c: Math.min(cur.c, rows[0].length - 1) }); commit(); }),
-    fill0);
+    btn(tr('− Col'), tr('Quita la columna de la celda actual'), () => { rows = deleteCol(rows, cur.c); render({ r: cur.r, c: Math.min(cur.c, rows[0].length - 1) }); commit(); }));
   box.append(bar, scroll, status);
   render(null);
 
