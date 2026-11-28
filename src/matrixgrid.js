@@ -1,6 +1,6 @@
 // La parte pura del editor de matrices: leer el literal «[...]» de una formula como una rejilla de celdas (cada una, el texto fuente de su elemento), editarla
 // (insertar y quitar filas y columnas, pegar una tabla de una hoja de calculo) y volver a escribir el literal alineado. Sin DOM: se prueba en Node.
-import { mathCtx, closeOf, splitTop, matrixAlign } from './autopair.js';
+import { mathCtx, closeOf, splitTop, matrixAlign, isQuote } from './autopair.js';
 
 // Los literales de matriz «[...]» de src (dentro de formulas, no dentro de cadenas): [{ open, close }] con close el indice del «]». whole: src es solo la formula (sin los «$$»).
 export function matrixLiterals(src, whole = false) {
@@ -46,7 +46,7 @@ export function cellProblem(text, elemCh = ',', rowCh = ';') {
   if (splitTop(t, rowCh).length > 1) return `lleva «${rowCh}», que separa las filas`;
   let d = 0, q = false;
   for (const c of t) {
-    if (c === '"') { q = !q; continue; }
+    if (isQuote(c)) { q = !q; continue; }
     if (q) continue;
     if (c === '(' || c === '[' || c === '{') d++; else if (c === ')' || c === ']' || c === '}') { d--; if (d < 0) return 'cierra un paréntesis que no abrió'; }
   }
@@ -72,7 +72,8 @@ export function pasteInto(rows, r0, c0, text, decimalCh = '.') {
   const lines = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n');
   const cells = lines.map((l) => l.split('\t'));
   if (cells.length === 1 && cells[0].length === 1) return null;
-  const fix = (v) => { const t = v.trim(); return decimalCh === '.' && /^[-+]?\d+,\d+$/.test(t) ? t.replace(',', '.') : decimalCh === ',' && /^[-+]?\d+\.\d+$/.test(t) ? t.replace('.', ',') : t; };
+  // las comillas tipograficas del teclado («“ ”») pasan a rectas
+  const fix = (v) => { const t = v.trim().replace(/[“”]/g, '"'); return decimalCh === '.' && /^[-+]?\d+,\d+$/.test(t) ? t.replace(',', '.') : decimalCh === ',' && /^[-+]?\d+\.\d+$/.test(t) ? t.replace('.', ',') : t; };
   const nr = Math.max(rows.length, r0 + cells.length), nc = Math.max(rows[0].length, c0 + Math.max(...cells.map((r) => r.length)));
   const out = Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => rows[i]?.[j] ?? ''));
   cells.forEach((r, i) => r.forEach((v, j) => { out[r0 + i][c0 + j] = fix(v); }));

@@ -12,6 +12,8 @@
 //  - «$» o «`» pegados detras de una letra o un numero (US$, 5$).
 // No se cierran «"» (empezar con «"» hace texto normal), «'» (unidades), ni «*», «_», «~» (multiplicar, subindices).
 
+// Las comillas de una cadena: «"» y las tipograficas «“ ”» que pone el teclado del iPad (el motor las acepta, y una cierra a la otra).
+export const isQuote = (c) => c === '"' || c === '“' || c === '”';
 export const PAIRS = { '[': ']', '(': ')', '{': '}', '$': '$', '<': '>', '`': '`' };
 const CLOSERS = new Set([']', ')', '}', '>']);
 const word = (c) => c !== undefined && /[\p{L}\p{N}_]/u.test(c);
@@ -73,7 +75,7 @@ export function mathCtx(v, pos, wholeMath) {
       if (c === '$') { const dd = v[i + 1] === '$' && i + 1 < pos; if (on === null) { on = dd ? '$$' : '$'; stack = []; q = false; } else if (on === '$$' ? dd : true) { on = null; stack = []; q = false; } if (dd) i++; continue; }
     }
     if (on === null) continue;
-    if (c === '"') { q = !q; continue; }
+    if (isQuote(c)) { q = !q; continue; }
     if (q) continue;
     if (c === '(' || c === '[' || c === '{') stack.push({ c, at: i }); else if (c === ')' || c === ']' || c === '}') stack.pop();
   }
@@ -112,7 +114,7 @@ export function closeOf(v, open) {
   let d = 0, q = false;
   for (let i = open; i < v.length; i++) {
     const c = v[i];
-    if (c === '"') { q = !q; continue; }
+    if (isQuote(c)) { q = !q; continue; }
     if (q) continue;
     if (c === '(' || c === '[' || c === '{') d++; else if ((c === ')' || c === ']' || c === '}') && --d === 0) return i;
   }
@@ -123,7 +125,7 @@ export function splitTop(s0, sep) {
   const out = []; let d = 0, q = false, from = 0;
   for (let i = 0; i < s0.length; i++) {
     const c = s0[i];
-    if (c === '"') { q = !q; continue; }
+    if (isQuote(c)) { q = !q; continue; }
     if (q) continue;
     if (c === '(' || c === '[' || c === '{') d++; else if (c === ')' || c === ']' || c === '}') d--;
     else if (d === 0 && c === sep) { out.push({ text: s0.slice(from, i), start: from }); from = i + 1; }

@@ -87,6 +87,16 @@ t('una celda vacia es la cadena vacia: "" se lee como celda vacia y una celda va
   assert.ok(out[1].includes('size(A)=[2, 2]') && out[2].startsWith('$$A_(1,2)=') && out[2].includes('“”'), out.join(' | ')); // una cadena vacia
 });
 
+t('comillas tipograficas del teclado del iPad: cuentan como comillas (una suelta avisa en su celda), una cadena con «,» es un elemento y al pegar pasan a rectas', () => {
+  assert.equal(cellProblem('“u”'), null); assert.equal(cellProblem('"u"'), null); assert.equal(cellProblem('“a,b”'), null);
+  assert.match(cellProblem('“u'), /comilla sin cerrar/); assert.match(cellProblem('u”'), /comilla sin cerrar/);
+  assert.deepEqual(gridProblem([['1', '“u']]), { r: 0, c: 1, msg: cellProblem('“u') });
+  const src = 'A:[“a,b”,1;2,3]'; assert.deepEqual(parseMatrix(src, matrixLiterals(src, true)[0]).rows, [['“a,b”', '1'], ['2', '3']]);
+  assert.deepEqual(pasteInto([['0']], 0, 0, '“u”\t2\n3\t4'), [['"u"', '2'], ['3', '4']]);
+  // el motor lo confirma: una «“» suelta rompe la definicion
+  const d = newDoc(); addText(d, addPoint(d, 0, 0), '$$A:[“u,1]$$', {}); assert.ok(textVarErrors(d).some((e) => /cerrar una cadena/.test(e.msg)));
+});
+
 t('«solo la matriz»: un nombre y «:» antes y, despues, nada o una unidad; si trae mas, no', () => {
   const only = (s) => isMatrixOnly(s, matrixLiterals(s, true)[0]);
   for (const s of ['A:[1,2;3,4]', '[1,2]', "A:[1,2]'mm", "v_(1):[1;2]'(N·m)", 'α:[1,2]', '  A : [1] ']) assert.equal(only(s), true, s);

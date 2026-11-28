@@ -142,7 +142,10 @@ export function createMatrixEditor(ctx, open) {
         inp.style.cssText = `box-sizing:border-box;width:${Math.min(wd[c], 24) + 1}ch;min-width:7ch;min-height:${CTRL + 6}px;border:0;border-radius:0;margin:0;padding:6px 6px;font:inherit;color:var(--fg);text-align:right`;
         styleCell(inp, r, c);
         inp.addEventListener('focus', () => { cur = { r, c }; placeHandles(); });
-        inp.addEventListener('input', () => { rows[r][c] = inp.value; styleCell(inp, r, c); refreshStatus(); });
+        inp.addEventListener('input', () => {
+          if (/[“”]/.test(inp.value)) { const p = inp.selectionStart; inp.value = inp.value.replace(/[“”]/g, '"'); inp.setSelectionRange(p, p); } // el teclado del iPad pone comillas tipograficas: aqui van rectas
+          rows[r][c] = inp.value; styleCell(inp, r, c); refreshStatus();
+        });
         inp.addEventListener('change', () => { rows[r][c] = inp.value; commit(); });
         inp.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') { e.preventDefault(); rows[r][c] = inp.value; commit(); focusCell(r + (e.shiftKey ? -1 : 1), c); }
