@@ -53,7 +53,7 @@ import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepA
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
 import { parseValue, isPlainNumber, setAngleMode, APPROX_TOL, convertExpr, setShuffleSeed, rngMix, normName } from './expr.js';
-import { localNum, SCI_DEFAULT, sciFrom, decimalMode, rowChar } from './locale.js';
+import { localNum, SCI_DEFAULT, sciFrom, decimalMode, rowChar, elemChar } from './locale.js';
 import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
@@ -3673,7 +3673,7 @@ document.addEventListener('pointerdown', (e) => { // un toque fuera de la lista 
 }, true);
 $('txCc').onpointerdown = (e) => e.preventDefault();
 $('txCc').onclick = () => { if (cc && !ccPop.hidden) { ccClose(); return; } cc = { forced: true, items: [] }; ccUpdate(); txLive.focus(); };
-attachAutoPair(txLive, () => !txIsText(), () => rowChar()); // [] () {} $$ <> `` se cierran solos (ver autopair.js)
+attachAutoPair(txLive, () => !txIsText(), () => rowChar(), () => elemChar()); // [] () {} $$ <> `` se cierran solos (ver autopair.js)
 attachGreek(document, '#dlgGc'); // «\a» -> α y Ctrl+G en todos los campos de texto, menos la configuracion de GitHub (ver greek.js)
 function placeText(sUp) { startTextLive(sUp); }
 
