@@ -6119,6 +6119,15 @@ function openProps(h, extra) {
               if (sh && (sh[0] > 1 || sh[1] > 1)) return { r, c, msg: `da ${sh[0]}×${sh[1]} valores: en una matriz ocupa varias filas o columnas (se pega como bloque)` };
             } catch (e) { return { r, c, msg: e.message }; }
           }
+          // ninguna celda sola lo explica: se mira fila por fila cuantas columnas da (con el motor) y, en la que no cuadra, en que celda se salta
+          const lit = (cs) => '[' + cs.map((x) => (x.trim() === '' ? '""' : x)).join(elemChar()) + ']';
+          const cols = (cs) => { try { const v = evalExpr(lit(cs), { vars, allowMat: true, allowCplx: true }); return v.mat ? v.mat[0].length : v.strs ? v.strs.length : v.cells ? v.cells[0].length : 1; } catch (e) { return -1; } };
+          for (let r = 0; r < rows.length; r++) {
+            const n = rows[r].length;
+            if (cols(rows[r]) === n) continue;
+            for (let k = 1; k <= n; k++) { const ck = cols(rows[r].slice(0, k)); if (ck !== k) return { r, c: k - 1, msg: ck < 0 ? `la fila ${r + 1} da un error al llegar a esta celda (se esperaban ${k})` : `la fila ${r + 1} da ${ck} columnas al llegar a esta celda (se esperaban ${k})` }; }
+            return { r, c: n - 1, msg: `la fila ${r + 1} no da ${n} columnas` };
+          }
           return null;
         },
         elemCh: elemChar(), rowCh: rowChar(), decimalCh: decimalMode() === ',' ? ',' : '.', tr,

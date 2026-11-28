@@ -708,3 +708,6 @@ La rejilla conserva lo que escribiste; se aplica al corregirlo.	The grid keeps w
 
 da {0}×{1} valores: en una matriz ocupa varias filas o columnas (se pega como bloque)	gives {0}×{1} values: in a matrix it takes several rows or columns (it is placed as a block)
 Ver el texto que no se pudo aplicar	Show the text that could not be applied
+la fila {0} da un error al llegar a esta celda (se esperaban {1})	row {0} gives an error at this cell (expected {1})
+la fila {0} da {1} columnas al llegar a esta celda (se esperaban {2})	row {0} gives {1} columns at this cell (expected {2})
+la fila {0} no da {1} columnas	row {0} does not give {1} columns
