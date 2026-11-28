@@ -29,6 +29,8 @@ import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHom
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
 import { attachAutoPair, alignMatrices } from './autopair.js';
+import { createMatrixEditor } from './matrixedit.js';
+import { matrixAtPos, matrixLiterals } from './matrixgrid.js';
 import { attachGreek } from './greek.js';
 import { migrateCalcDoc, calcStmts } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
@@ -2275,6 +2277,7 @@ const PERF = new URLSearchParams(location.search).has('perf');
 // Con «?taps» en la direccion, un cuadro en pantalla cuenta que pasa en cada toque sobre un texto (eventos, tiempos, si abrio el editor o las propiedades):
 // sirve para ver donde se rompe el doble toque en un iPad sin adivinar. No hace nada si no esta la marca.
 const TAPDBG = new URLSearchParams(location.search).has('taps');
+if (TAPDBG) window.__acad = { openProps: (id, extra) => { sel = [{ k: 'tx', id }]; afterChange(); openProps({ k: 'tx', id }, extra); }, hit: (x, y) => hitTest(x, y), edit: (id) => startTextEdit(id, { x: 0, y: 0 }), texts: () => Object.keys(doc.texts) }; // solo con ?taps: para probar las propiedades desde la consola
 const tapLines = [];
 function tapLog(msg) {
   if (!TAPDBG) return;
@@ -2517,7 +2520,7 @@ function selectAt(p) {
     const now = performance.now(), dblTx = lastTxTap && lastTxTap.id === h.id && now - lastTxTap.t < 450 && dist(lastTxTap, p) < 24;
     tapLog(`tx:${h.id} dbl=${!!dblTx}`);
     lastTxTap = dblTx ? null : { id: h.id, t: now, x: p.x, y: p.y };
-    if (dblTx) { sel = [h]; lastTap = null; afterChange(); openProps(h); return; }
+    if (dblTx) { sel = [h]; lastTap = null; afterChange(); openProps(h, { tap: p }); return; } // p: donde se toco (si es una matriz, las propiedades abren su editor)
     if (textLinkAt(doc, doc.texts[h.id], toModel(p.x, p.y), measureRel, 4 / view.s)) { sel = [h]; afterChange(); return; }
     // un toque lo edita en el lugar (el cursor donde se toco), salvo un objeto de codigo colapsado (biblioteca o script sin su codigo a la vista):
     // es un bloque pequeño y apretado, un toque ahi (mas en tablet o celular) lo abria sin querer; se edita con doble toque (propiedades)
@@ -3674,7 +3677,18 @@ document.addEventListener('pointerdown', (e) => { // un toque fuera de la lista 
 }, true);
 $('txCc').onpointerdown = (e) => e.preventDefault();
 $('txCc').onclick = () => { if (cc && !ccPop.hidden) { ccClose(); return; } cc = { forced: true, items: [] }; ccUpdate(); txLive.focus(); };
-attachAutoPair(txLive, () => !txIsText(), () => rowChar(), () => elemChar()); // [] () {} $$ <> `` se cierran solos (ver autopair.js)
+attachAutoPair(txLive, () => !txIsText(), () => rowChar(), () => elemChar());
+// Con raton, el primer clic abre la edicion en el lugar y el segundo cae dentro del campo: un doble clic sobre una matriz abre sus propiedades con el editor de celdas.
+txLive.addEventListener('dblclick', () => {
+  if (!txState?.edit || txIsScript()) return;
+  const id = txState.edit, whole = txState.kind === 'eq', v = txLive.value, k = txLive.selectionStart;
+  const mm = matrixAtPos(v, k, whole);
+  if (!mm) return;
+  const nth = matrixLiterals(v, whole).findIndex((x) => x.open === mm.open);
+  if (!commitTextLive()) return; // si lo escrito da un error, la edicion sigue abierta
+  if (!doc.texts[id]) return;
+  sel = [{ k: 'tx', id }]; afterChange(); openProps({ k: 'tx', id }, { nth });
+}); // [] () {} $$ <> `` se cierran solos (ver autopair.js)
 attachGreek(document, '#dlgGc'); // «\a» -> α y Ctrl+G en todos los campos de texto, menos la configuracion de GitHub (ver greek.js)
 function placeText(sUp) { startTextLive(sUp); }
 
@@ -5923,7 +5937,7 @@ function openCtrProps(id, body) {
   $('prCons').textContent = ''; $('prAdd').textContent = ''; $('prConsH').style.display = 'none'; // un grupo no tiene restricciones propias
   if (!$('dlgR').open) $('dlgR').showModal();
 }
-function openProps(h) {
+function openProps(h, extra) {
   tapLog(`props:${h.k}${h.id}`);
   propT = { k: h.k, id: h.id };
   const o = propObj();
@@ -6046,7 +6060,7 @@ function openProps(h) {
     taErr.style.cssText = 'flex:1 1 100%;color:var(--warn);font-size:14px;margin-top:4px';
     const taRows = () => { ta.rows = Math.max(3, Math.min(14, ta.value.split('\n').length + 1)); };
     taRows(); ta.addEventListener('input', taRows);
-    attachAutoPair(ta); // lo guardado: texto con Markdown y formulas entre $...$
+    attachAutoPair(ta, () => false, () => rowChar(), () => elemChar()); // lo guardado: texto con Markdown y formulas entre $...$ (las matrices se alinean al teclear)
     // un script se edita como codigo: monoespaciada, Enter con sangria, Tab; al salir del campo se colapsa (salvo «Mostrar el código»)
     const isSc = () => ta.value[0] === '%';
     // en un script: numeros de linea (el de la linea con un error de sintaxis, en rojo) y sin partir las lineas largas, para que cada
@@ -6073,6 +6087,26 @@ function openProps(h) {
       if (isSc() && !shc.checked) delete propObj().open;
       if (textEditOk(before)) afterChange();
     };
+    // doble toque sobre una matriz: su editor de celdas, antes del campo «Texto» (que sigue ahi: lo que se escribe en uno se ve en el otro)
+    if ((extra?.tap || extra?.nth !== undefined) && !o.lib && !isScript(o.text)) {
+      const ed0 = textEditSrc(o), whole0 = ed0.kind === 'eq';
+      const mm = extra.nth !== undefined ? matrixLiterals(ed0.src, whole0)[extra.nth] : matrixAtPos(ed0.src, textTapCaret(o, ed0, extra.tap), whole0); // nth: el literal n-esimo (doble clic en el campo de edicion)
+      const mx = mm && createMatrixEditor({
+        get: () => { const e = textEditSrc(propObj()); return { src: e.src, whole: e.kind === 'eq' }; },
+        set: (newSrc) => {
+          const t = propObj(), e = textEditSrc(t), text = e.kind === 'eq' ? alignMatrices('$$' + newSrc + '$$', elemChar(), rowChar(), false) : newSrc; // con los $$ las filas se recolocan
+          if (text === t.text) return true;
+          const before = textVarErrors(doc);
+          pushUndo(); t.text = text;
+          const ok = textEditOk(before);
+          if (ok) afterChange();
+          const now = propObj(); if (now) { ta.value = now.text; taRows(); taFont(); }
+          return ok;
+        },
+        elemCh: elemChar(), rowCh: rowChar(), decimalCh: decimalMode() === ',' ? ',' : '.', tr,
+      }, mm.open);
+      if (mx) { body.appendChild(propRow('Matriz (doble toque sobre una matriz del texto)', mx.el)); ta.addEventListener('change', () => mx.reload()); }
+    }
     if (o.lib) libPropRows(body, propT.id, o); else body.appendChild(propRow('Texto', taBox, taErr)); // una biblioteca no se edita como texto
     const shc = document.createElement('input');
     shc.type = 'checkbox'; shc.checked = !!o.open; shc.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';

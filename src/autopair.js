@@ -64,7 +64,7 @@ export function pairDelete(v, s, e) {
 }
 
 // El contexto de matematica en pos: { math, top, at } con top el delimitador abierto mas interno («[», «(» o «{») y at su posicion; las cadenas «"..."» no cuentan.
-function mathCtx(v, pos, wholeMath) {
+export function mathCtx(v, pos, wholeMath) {
   let on = wholeMath ? '$$' : null, stack = [], q = false;
   for (let i = 0; i < pos; i++) {
     const c = v[i];
@@ -108,7 +108,7 @@ export function matrixRowDelete(v, s, e, wholeMath = false, rowCh = ';') {
 }
 
 // El cierre que corresponde a la «[» de open (o -1): cuenta («», «[», «{») y no mira dentro de cadenas.
-function closeOf(v, open) {
+export function closeOf(v, open) {
   let d = 0, q = false;
   for (let i = open; i < v.length; i++) {
     const c = v[i];
@@ -119,7 +119,7 @@ function closeOf(v, open) {
   return -1;
 }
 // Parte s por sep fuera de cadenas y de parentesis: [{ text, start }] con start desde el principio de s.
-function splitTop(s0, sep) {
+export function splitTop(s0, sep) {
   const out = []; let d = 0, q = false, from = 0;
   for (let i = 0; i < s0.length; i++) {
     const c = s0[i];
