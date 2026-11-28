@@ -1,7 +1,7 @@
 // Alinear a la derecha las columnas de una matriz de varias lineas mientras se teclea: al completar un elemento («,» o «;») las comas quedan en la misma columna.
 // «^» marca el cursor en los estados de prueba.
 import assert from 'node:assert/strict';
-import { matrixAlign, matrixClose } from '../src/autopair.js';
+import { matrixAlign, matrixClose, alignMatrices } from '../src/autopair.js';
 import { newDoc, addPoint, addText } from '../src/model.js';
 import { shownText } from '../src/text.js';
 import { textVarErrors } from '../src/params.js';
@@ -56,6 +56,25 @@ t('al cerrar con «]» se alinea con el ultimo elemento ya completo y el cursor 
   assert.equal(r.s, r.v.length); assert.equal(r.e, r.v.length); // despues del «]»
   assert.equal(matrixClose('A:[1,2,3]', 8, 8, true, ',', ';'), null); // una sola linea: lo normal
   assert.equal(matrixClose('f(1,2)', 5, 5, true, ',', ';'), null);
+});
+
+t('con los «$$» delante las filas se recolocan (la primera linea empieza 2 caracteres mas a la derecha); ida y vuelta sin cambios', () => {
+  const sin = 'A:[    1,     2,      3;\n      12,   123,   1234;\n   12345,123456,1234567]'; // lo que se edita en el campo (sin «$$»)
+  const con = '$$A:[    1,     2,      3;\n        12,   123,   1234;\n     12345,123456,1234567]$$'; // guardado: las filas se sangran 5, no 3
+  assert.equal(alignMatrices('$$' + sin + '$$', ',', ';', false), con);
+  assert.equal(alignMatrices(con, ',', ';', true).slice(0, 2), '$$'); // «whole» sobre algo con $$ no es el uso: solo se comprueba que no falla
+  assert.equal(alignMatrices(sin, ',', ';', true), sin); // idempotente
+  assert.equal(alignMatrices(con, ',', ';', false), con);
+  const unaLinea = '$$A:[1,2,3]$$';
+  assert.equal(alignMatrices(unaLinea, ',', ';', false), unaLinea); // una linea: no se toca
+  assert.equal(alignMatrices('hola [1,2;\n 3,4] y mas', ',', ';', false), 'hola [1,2;\n 3,4] y mas'); // fuera de una formula
+});
+
+t('varias matrices en un texto se alinean cada una; una dentro de un parentesis o de una cadena no', () => {
+  const v = '$$A:[1,2;\n   33,4]$$\n$$B:[10,2;\n   3,4]$$';
+  assert.equal(alignMatrices(v, ',', ';', false), '$$A:[ 1,2;\n     33,4]$$\n$$B:[10,2;\n      3,4]$$');
+  assert.equal(alignMatrices('$$f([1,2;\n   33,4])$$', ',', ';', false), '$$f([1,2;\n   33,4])$$');
+  assert.equal(alignMatrices('$$s:"[1,2;\n33,4]"$$', ',', ';', false), '$$s:"[1,2;\n33,4]"$$');
 });
 
 t('la matriz alineada se calcula y se dibuja igual que la compacta', () => {

@@ -28,7 +28,7 @@ import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphV
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
-import { attachAutoPair } from './autopair.js';
+import { attachAutoPair, alignMatrices } from './autopair.js';
 import { attachGreek } from './greek.js';
 import { migrateCalcDoc, calcStmts } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
@@ -3427,7 +3427,7 @@ function startTextEdit(id, p) {
   if (txState && txLive.value.trim() && !commitTextLive()) return;
   const t = doc.texts[id], ed = textEditSrc(t);
   txState = { edit: id, kind: ed.kind, orig: t.text, t0: performance.now(), tap: { x: p.x, y: p.y } };
-  txLive.value = ed.src; txLiveBox.hidden = false; txLiveBox.classList.add('edit');
+  txLive.value = ed.kind === 'eq' ? alignMatrices(ed.src, elemChar(), rowChar(), true) : ed.src; txState.loaded = txLive.value; txLiveBox.hidden = false; txLiveBox.classList.add('edit'); // las filas de una matriz se recolocan sin los «$$» de la primera linea
   txLayout(); draw();
   const k = textTapCaret(t, ed, p);
   txLive.focus(); txLive.setSelectionRange(k, k); ccClose();
@@ -3453,7 +3453,8 @@ function commitTextEdit(enter = false) {
   const id = txState.edit, t = doc.texts[id], kind = txState.kind;
   if (!t) { endTextLive(); return true; }
   const raw = txLive.value.replace(/\s+$/, '');
-  const text = kind === 'eq' ? '$$' + raw.trim() + '$$' : raw;
+  let text = kind === 'eq' ? alignMatrices('$$' + raw.trim() + '$$', elemChar(), rowChar(), false) : raw; // con los «$$» delante, las filas de una matriz se recolocan
+  if (kind === 'eq' && raw === txState.loaded) text = t.text; // sin tocar lo escrito: el texto guardado queda como estaba
   // los nombres que define el texto: entered(nombre) vale 1 durante el paso que inicia esta confirmacion
   const enterNames = (src) => calcStmts(src).filter((q) => q.k === 'def').map((q) => normName(q.name));
   if (!raw.trim() || text === t.text) { // vacio o sin cambios: queda como estaba (para borrarlo, seleccionalo)
@@ -3477,7 +3478,7 @@ function commitTextLive(enter = false) {
   if (txState.edit) return commitTextEdit(enter);
   const raw = txLive.value.replace(/\s+$/, ''), asText = TX_MARK.test(raw), body = asText ? raw.slice(1) : raw;
   if (!body.trim()) { endTextLive(); return true; }
-  const text = raw[0] === '%' ? raw : asText ? body : '$$' + body.trim() + '$$'; // un script se guarda tal cual (colapsado al dibujarlo)
+  const text = raw[0] === '%' ? raw : asText ? body : alignMatrices('$$' + body.trim() + '$$', elemChar(), rowChar(), false); // un script se guarda tal cual (colapsado al dibujarlo)
   pushUndo();
   const before = textVarErrors(doc), sUp = txState.sUp, reuse = sUp.type === 'pt';
   const pid = pointFrom(sUp); // el punto de insercion es un punto real: admite restricciones

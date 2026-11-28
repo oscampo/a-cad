@@ -171,6 +171,19 @@ export function matrixClose(v, s, e, wholeMath = false, elemCh = ',', rowCh = ';
   return pairInsert(a.v, a.s, a.e, ']', wholeMath) || { v: a.v.slice(0, a.s) + ']' + a.v.slice(a.e), s: a.s + 1, e: a.s + 1 };
 }
 
+// Alinea todas las matrices de varias lineas de un texto (las de mas afuera de cada formula). whole: el texto es solo la formula, sin los «$$» (lo que se edita en el campo).
+// Con los «$$» delante, la primera linea empieza dos caracteres mas a la derecha y las filas siguientes se sangran en consecuencia: por eso se recoloca al guardar y al abrir.
+export function alignMatrices(v, elemCh = ',', rowCh = ';', whole = false) {
+  const opens = [];
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] !== '[') continue;
+    const cx = mathCtx(v, i, whole);
+    if (cx.math && !cx.q && cx.top === undefined) opens.push(i);
+  }
+  for (let k = opens.length - 1; k >= 0; k--) { const r = matrixAlign(v, opens[k] + 1, whole, elemCh, rowCh, true); if (r) v = r.v; } // de atras hacia adelante: las posiciones de antes no cambian
+  return v;
+}
+
 // Conecta el cierre automatico a un <textarea>. isMath(): la entrada entera es una formula. Tras cambiar el texto se dispara «input»,
 // como al escribir, para quien escuche ese evento (la entrada del lienzo se redimensiona con el).
 export function attachAutoPair(ta, isMath = () => false, rowCh = () => ';', elemCh = () => ',') {
