@@ -63,14 +63,58 @@ export function pairDelete(v, s, e) {
   return { v: v.slice(0, s - 1) + v.slice(s + 1), s: s - 1, e: s - 1 };
 }
 
+// El contexto de matematica en pos: { math, top, at } con top el delimitador abierto mas interno («[», «(» o «{») y at su posicion; las cadenas «"..."» no cuentan.
+function mathCtx(v, pos, wholeMath) {
+  let on = wholeMath ? '$$' : null, stack = [], q = false;
+  for (let i = 0; i < pos; i++) {
+    const c = v[i];
+    if (!wholeMath) {
+      if (c === '\\') { i++; continue; }
+      if (c === '$') { const dd = v[i + 1] === '$' && i + 1 < pos; if (on === null) { on = dd ? '$$' : '$'; stack = []; q = false; } else if (on === '$$' ? dd : true) { on = null; stack = []; q = false; } if (dd) i++; continue; }
+    }
+    if (on === null) continue;
+    if (c === '"') { q = !q; continue; }
+    if (q) continue;
+    if (c === '(' || c === '[' || c === '{') stack.push({ c, at: i }); else if (c === ')' || c === ']' || c === '}') stack.pop();
+  }
+  const top = stack[stack.length - 1];
+  return { math: on !== null, q, top: top?.c, at: top?.at };
+}
+
+// Fila nueva en una matriz: teclear la marca de fila («;», o «|» con coma decimal) dentro de «[...]» de una formula pone un salto de linea y deja el cursor debajo del
+// primer elemento (en la primera fila) o con la misma sangria que la fila anterior. No actua dentro de una cadena ni de un parentesis de la matriz, ni al pegar.
+export function matrixRowInsert(v, s, e, ch, wholeMath = false, rowCh = ';') {
+  if (ch !== rowCh || s !== e) return null;
+  const cx = mathCtx(v, s, wholeMath);
+  if (!cx.math || cx.q || cx.top !== '[') return null;
+  const ls = v.lastIndexOf('\n', s - 1) + 1; // inicio de la linea del cursor
+  let indent;
+  if (cx.at >= ls) { // la «[» esta en esta linea: debajo del primer elemento
+    let k = cx.at + 1;
+    while (v[k] === ' ') k++;
+    indent = v[k] === undefined || v[k] === '\n' ? cx.at + 1 - ls : k - ls;
+  } else indent = /^[ ]*/.exec(v.slice(ls, s))[0].length; // una fila siguiente: la sangria de la fila
+  const ins = ch + '\n' + ' '.repeat(indent);
+  return { v: v.slice(0, s) + ins + v.slice(e), s: s + ins.length, e: s + ins.length };
+}
+// Retroceso justo despues de esa fila nueva (solo la sangria en la linea): quita el salto y la sangria y deja el cursor tras la marca de fila.
+export function matrixRowDelete(v, s, e, wholeMath = false, rowCh = ';') {
+  if (s !== e) return null;
+  const ls = v.lastIndexOf('\n', s - 1) + 1;
+  if (ls === 0 || !/^[ ]*$/.test(v.slice(ls, s)) || v[ls - 2] !== rowCh) return null;
+  const cx = mathCtx(v, s, wholeMath);
+  if (!cx.math || cx.q || cx.top !== '[') return null;
+  return { v: v.slice(0, ls - 1) + v.slice(s), s: ls - 1, e: ls - 1 };
+}
+
 // Conecta el cierre automatico a un <textarea>. isMath(): la entrada entera es una formula. Tras cambiar el texto se dispara «input»,
 // como al escribir, para quien escuche ese evento (la entrada del lienzo se redimensiona con el).
-export function attachAutoPair(ta, isMath = () => false) {
+export function attachAutoPair(ta, isMath = () => false, rowCh = () => ';') {
   ta.addEventListener('beforeinput', (ev) => {
     if (ev.isComposing || ev.defaultPrevented) return; // ya lo atendio otro (la letra griega de greek.js)
     let r = null;
-    if (ev.inputType === 'insertText' && ev.data && ev.data.length === 1) r = pairInsert(ta.value, ta.selectionStart, ta.selectionEnd, ev.data, isMath());
-    else if (ev.inputType === 'deleteContentBackward') r = pairDelete(ta.value, ta.selectionStart, ta.selectionEnd);
+    if (ev.inputType === 'insertText' && ev.data && ev.data.length === 1) r = matrixRowInsert(ta.value, ta.selectionStart, ta.selectionEnd, ev.data, isMath(), rowCh()) || pairInsert(ta.value, ta.selectionStart, ta.selectionEnd, ev.data, isMath());
+    else if (ev.inputType === 'deleteContentBackward') r = matrixRowDelete(ta.value, ta.selectionStart, ta.selectionEnd, isMath(), rowCh()) || pairDelete(ta.value, ta.selectionStart, ta.selectionEnd);
     if (!r) return;
     ev.preventDefault();
     ta.value = r.v;
