@@ -61,8 +61,8 @@ export function stackGrids(rows, sepRow = ';', sepEl = ',') {
     if (odd) throw new Error(`Para poner lado a lado (con «${sepEl}») los bloques deben tener el mismo número de filas: en la fila ${i + 1} hay uno de ${h} y otro de ${odd.length}`);
     for (let r = 0; r < h; r++) out.push(bs.flatMap((b) => b[r]));
   });
-  const w = out[0].length, bad = out.find((r) => r.length !== w);
-  if (bad) throw new Error(`Para apilar (con «${sepRow}») las filas deben tener el mismo número de columnas: unas tienen ${w} y otras ${bad.length}`);
+  const w = out[0].length, bi = out.findIndex((r) => r.length !== w);
+  if (bi >= 0) throw new Error(`Para apilar (con «${sepRow}») las filas deben tener el mismo número de columnas: unas tienen ${w} y otras ${out[bi].length} (la fila ${bi + 1} es la primera distinta; una celda que da un vector o una matriz ocupa varias columnas)`);
   if (out.length * w > 10000) throw new Error('Una matriz admite hasta 10000 elementos');
   return out;
 }

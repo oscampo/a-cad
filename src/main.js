@@ -54,7 +54,7 @@ import { LIB_DIR, libDefs, libClosure, defaultExports, checkLibrary, aliasProble
 import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepAspect, IMG_MAX, imgRect, syncImages, ensureImagePoints, anchorPoint } from './images.js';
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
-import { parseValue, isPlainNumber, setAngleMode, APPROX_TOL, convertExpr, setShuffleSeed, rngMix, normName } from './expr.js';
+import { parseValue, isPlainNumber, setAngleMode, APPROX_TOL, convertExpr, setShuffleSeed, rngMix, normName, evalExpr } from './expr.js';
 import { localNum, SCI_DEFAULT, sciFrom, decimalMode, rowChar, elemChar } from './locale.js';
 import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
@@ -6108,6 +6108,19 @@ function openProps(h, extra) {
           return ok;
         },
         lastError: () => txEditErr,
+        diagnose: (rows) => { // al rechazar el dibujo un cambio: la primera celda que da varios valores (un vector o una matriz ocupa varias columnas) o un error
+          const vars = varsOf(doc);
+          for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) {
+            const t0 = rows[r][c].trim();
+            if (!t0) continue;
+            try {
+              const v = evalExpr(t0, { vars, allowMat: true, allowCplx: true });
+              const sh = v.mat ? [v.mat.length, v.mat[0].length] : v.strs ? [1, v.strs.length] : v.cells ? [v.cells.length, v.cells[0].length] : null;
+              if (sh && (sh[0] > 1 || sh[1] > 1)) return { r, c, msg: `da ${sh[0]}×${sh[1]} valores: en una matriz ocupa varias filas o columnas (se pega como bloque)` };
+            } catch (e) { return { r, c, msg: e.message }; }
+          }
+          return null;
+        },
         elemCh: elemChar(), rowCh: rowChar(), decimalCh: decimalMode() === ',' ? ',' : '.', tr,
       }, mm.open);
       if (mx) {

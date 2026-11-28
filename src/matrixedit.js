@@ -27,15 +27,21 @@ export function createMatrixEditor(ctx, open) {
   const menu = document.createElement('div');
   menu.style.cssText = 'position:absolute;display:none;min-width:190px;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden';
   const cells = [], ctrlCols = [], ctrlRows = []; // cells[r][c] = <input>; los «+» de la fila y la columna activas
+  let flag = null; // la celda que, al rechazar el dibujo el cambio, se vio que da el problema: { r, c }
+  const det = document.createElement('details'); det.style.cssText = 'display:none;margin-top:6px;font-size:13px';
+  const detSum = document.createElement('summary'); detSum.textContent = tr('Ver el texto que no se pudo aplicar');
+  const detPre = document.createElement('pre'); detPre.style.cssText = 'position:relative;max-height:30vh;overflow:auto;margin:4px 0 0;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:12px;white-space:pre';
+  det.append(detSum, detPre);
   const isEmpty = (v) => v.trim() === '';
   const problem = () => gridProblem(rows, ctx.elemCh, ctx.rowCh);
 
   const styleCell = (inp, r, c) => {
-    const v = rows[r][c], bad = !isEmpty(v) && gridProblem([[v]], ctx.elemCh, ctx.rowCh);
+    const v = rows[r][c], bad = (!isEmpty(v) && gridProblem([[v]], ctx.elemCh, ctx.rowCh)) || (flag && flag.r === r && flag.c === c);
     inp.style.background = bad ? 'color-mix(in srgb, var(--warn) 16%, var(--btn))' : isEmpty(v) ? 'color-mix(in srgb, var(--muted) 22%, transparent)' : 'color-mix(in srgb, var(--accent) 12%, var(--btn))';
     inp.style.outlineStyle = bad ? 'solid' : 'none'; inp.style.outlineWidth = '2px'; inp.style.outlineColor = 'var(--warn)';
     inp.style.fontWeight = isEmpty(v) ? '400' : '600';
   };
+  const restyle = () => cells.forEach((line, r) => line.forEach((inp, c) => styleCell(inp, r, c)));
   const refreshStatus = (msg) => {
     const empt = emptyCells(rows), pr = problem();
     title.textContent = `${tr('Matriz')} ${rows.length}×${rows[0].length}`;
@@ -49,7 +55,15 @@ export function createMatrixEditor(ctx, open) {
     const cur0 = ctx.get(); src = cur0.src; whole = cur0.whole;
     const w = writeMatrix(src, m, rows, ctx.elemCh, ctx.rowCh, whole);
     if (w.src === src) { refreshStatus(); return true; }
-    if (!ctx.set(w.src)) { refreshStatus(`${tr('Sin aplicar')}: ${tr((ctx.lastError && ctx.lastError()) || 'el dibujo da un error con este cambio')}. ${tr('La rejilla conserva lo que escribiste; se aplica al corregirlo.')}`); return false; }
+    if (!ctx.set(w.src)) {
+      const dg = ctx.diagnose ? ctx.diagnose(rows) : null; // se evalua cada celda con las variables del dibujo: la que da varios valores o un error
+      flag = dg ? { r: dg.r, c: dg.c } : null; restyle();
+      const why = `${tr('Sin aplicar')}: ${tr((ctx.lastError && ctx.lastError()) || 'el dibujo da un error con este cambio')}. ${tr('La rejilla conserva lo que escribiste; se aplica al corregirlo.')}`;
+      refreshStatus(dg ? `⚠ ${tr('Celda')} (${dg.r + 1}, ${dg.c + 1}): ${tr(dg.msg)}. ${why}` : why);
+      detPre.textContent = w.src; det.style.display = '';
+      return false;
+    }
+    flag = null; restyle(); det.style.display = 'none';
     src = w.src; m = w.m; refreshStatus(); return true;
   };
 
@@ -144,7 +158,7 @@ export function createMatrixEditor(ctx, open) {
         inp.addEventListener('focus', () => { cur = { r, c }; placeHandles(); });
         inp.addEventListener('input', () => {
           if (/[“”]/.test(inp.value)) { const p = inp.selectionStart; inp.value = inp.value.replace(/[“”]/g, '"'); inp.setSelectionRange(p, p); } // el teclado del iPad pone comillas tipograficas: aqui van rectas
-          rows[r][c] = inp.value; styleCell(inp, r, c); refreshStatus();
+          rows[r][c] = inp.value; if (flag) { flag = null; restyle(); } else styleCell(inp, r, c); refreshStatus();
         });
         inp.addEventListener('change', () => { rows[r][c] = inp.value; commit(); });
         inp.addEventListener('keydown', (e) => {
@@ -167,7 +181,7 @@ export function createMatrixEditor(ctx, open) {
     if (focus) focusCell(cur.r, cur.c);
   };
 
-  box.append(title, scroll, status, menu);
+  box.append(title, scroll, status, det, menu);
   render(null);
 
   // El texto cambio por otro lado (el campo «Texto»): se vuelve a leer la rejilla; si el literal ya no esta, la rejilla se oculta.
