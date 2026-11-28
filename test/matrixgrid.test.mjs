@@ -1,6 +1,6 @@
 // La parte pura del editor de matrices: leer el literal como rejilla, editarla, pegar de una hoja de calculo y volver a escribir el literal alineado.
 import assert from 'node:assert/strict';
-import { matrixLiterals, matrixAtPos, parseMatrix, emptyCells, cellProblem, gridProblem, insertRow, deleteRow, insertCol, deleteCol, pasteInto, writeMatrix } from '../src/matrixgrid.js';
+import { matrixLiterals, matrixAtPos, parseMatrix, emptyCells, cellProblem, gridProblem, insertRow, deleteRow, insertCol, deleteCol, pasteInto, writeMatrix, isMatrixOnly } from '../src/matrixgrid.js';
 import { newDoc, addPoint, addText } from '../src/model.js';
 import { shownText } from '../src/text.js';
 import { textVarErrors } from '../src/params.js';
@@ -85,6 +85,12 @@ t('una celda vacia es la cadena vacia: "" se lee como celda vacia y una celda va
   assert.deepEqual(textVarErrors(d).map((e) => e.msg), []);
   const out = shownText(d, d.texts[id]).text.replace(/[-]/g, '').split('\n');
   assert.ok(out[1].includes('size(A)=[2, 2]') && out[2].startsWith('$$A_(1,2)=') && out[2].includes('“”'), out.join(' | ')); // una cadena vacia
+});
+
+t('«solo la matriz»: un nombre y «:» antes y, despues, nada o una unidad; si trae mas, no', () => {
+  const only = (s) => isMatrixOnly(s, matrixLiterals(s, true)[0]);
+  for (const s of ['A:[1,2;3,4]', '[1,2]', "A:[1,2]'mm", "v_(1):[1;2]'(N·m)", 'α:[1,2]', '  A : [1] ']) assert.equal(only(s), true, s);
+  for (const s of ['A:[1,2] + 1', 'B:2*[1,2]', 'A:[1,2]; y', 'x:A:[1]', 'A=[1,2]', 'A:[1,2]\nB:[3]', 'det([1,2;3,4])']) assert.equal(only(s), false, s);
 });
 
 t('ida y vuelta: leer y volver a escribir no cambia la matriz (la misma rejilla, calculada igual)', () => {

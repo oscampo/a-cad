@@ -1,10 +1,12 @@
 // El editor de matrices de la ventana de Propiedades de un texto: una rejilla de celdas para el literal «[...]» sobre el que se hizo doble toque. Cada celda es el TEXTO FUENTE de su
 // elemento (un numero, una expresion, una cadena), no su valor: asi no se pierden expresiones como «sin(π/4)» o «T». Las celdas vacias se ven sombreadas y se «encienden» al tener
 // dato; al escribir, una celda vacia es la cadena vacia (""). El texto se reescribe (alineado) cuando ninguna celda tiene problemas; si alguna los tiene, queda como estaba y se dice cual.
-// La parte que no toca el DOM esta en matrixgrid.js (con sus pruebas).
+// Agregar filas y columnas: unos «+» grandes en los bordes de la fila y la columna de la celda activa. Insertar o eliminar: un menu al tocar el numero de la fila o la columna
+// (borrar solo desde ahi: un toque suelto nunca destruye datos). La parte que no toca el DOM esta en matrixgrid.js (con sus pruebas).
 import { matrixAtPos, parseMatrix, emptyCells, gridProblem, insertRow, deleteRow, insertCol, deleteCol, pasteInto, writeMatrix } from './matrixgrid.js';
 
 const MAX_CELLS = 4000; // mas que esto se edita como texto: una rejilla de miles de campos tarda en dibujarse y en el iPad pesa
+const CTRL = 30; // lado de los botones «+» y de la franja de controles (px)
 
 // ctx: { get: () => ({ src, whole }), set: (src) => boolean, elemCh, rowCh, decimalCh, tr: (texto) => texto traducido }, open: el indice de la «[» del literal. Devuelve { el, reload } o null.
 export function createMatrixEditor(ctx, open) {
@@ -14,23 +16,17 @@ export function createMatrixEditor(ctx, open) {
   if (!m || m.open !== open) m = matrixAtPos(src, open, whole);
   if (!m) return null;
   let rows = parseMatrix(src, m, ctx.elemCh, ctx.rowCh).rows;
-  let cur = { r: 0, c: 0 };
+  let cur = { r: 0, c: 0 }; // la celda activa: la (1,1) al abrir, para que los «+» siempre se vean
   const box = document.createElement('div');
-  box.style.cssText = 'flex:1 1 100%;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--btn);padding:6px;box-sizing:border-box';
-  const bar = document.createElement('div');
-  bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px';
-  const title = document.createElement('b'); title.style.cssText = 'margin-right:6px';
+  box.style.cssText = 'position:relative;flex:1 1 100%;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--btn);padding:6px;box-sizing:border-box';
+  const title = document.createElement('b'); title.style.cssText = 'display:block;margin:0 0 6px 2px';
   const status = document.createElement('div');
-  status.style.cssText = 'font-size:14px;margin-top:6px;min-height:18px;color:var(--muted)';
+  status.style.cssText = 'display:block;font-size:14px;margin-top:6px;min-height:18px;color:var(--muted)';
   const scroll = document.createElement('div');
-  scroll.style.cssText = 'width:100%;max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--bg)';
-  const btn = (label, hint, fn) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = hint;
-    b.style.cssText = 'min-height:34px;padding:2px 10px;font-size:14px';
-    b.addEventListener('mousedown', (e) => e.preventDefault()); // no quita el foco de la celda
-    b.addEventListener('click', fn); return b;
-  };
-  const cells = []; // cells[r][c] = <input>
+  scroll.style.cssText = 'position:relative;width:100%;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--bg)';
+  const menu = document.createElement('div');
+  menu.style.cssText = 'position:absolute;display:none;min-width:190px;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden';
+  const cells = [], ctrlCols = [], ctrlRows = []; // cells[r][c] = <input>; los «+» de la fila y la columna activas
   const isEmpty = (v) => v.trim() === '';
   const problem = () => gridProblem(rows, ctx.elemCh, ctx.rowCh);
 
@@ -53,38 +49,99 @@ export function createMatrixEditor(ctx, open) {
     const cur0 = ctx.get(); src = cur0.src; whole = cur0.whole;
     const w = writeMatrix(src, m, rows, ctx.elemCh, ctx.rowCh, whole);
     if (w.src === src) { refreshStatus(); return true; }
-    if (!ctx.set(w.src)) { refreshStatus(tr('El texto da un error con este cambio: se deshizo')); return false; }
+    if (!ctx.set(w.src)) { refreshStatus(`${tr('Sin aplicar')}: ${tr((ctx.lastError && ctx.lastError()) || 'el dibujo da un error con este cambio')}. ${tr('La rejilla conserva lo que escribiste; se aplica al corregirlo.')}`); return false; }
     src = w.src; m = w.m; refreshStatus(); return true;
   };
 
   const focusCell = (r, c) => { const row = cells[Math.max(0, Math.min(rows.length - 1, r))]; const inp = row && row[Math.max(0, Math.min(rows[0].length - 1, c))]; if (inp) { inp.focus(); inp.select(); } };
+  // Insertar y eliminar filas y columnas (la celda activa se mueve a lo nuevo o al vecino).
+  const insRow = (i) => { rows = insertRow(rows, i); render({ r: i, c: cur.c }); commit(); };
+  const insCol = (j) => { rows = insertCol(rows, j); render({ r: cur.r, c: j }); commit(); };
+  const delRow = (i) => { rows = deleteRow(rows, i); render({ r: Math.min(i, rows.length - 1), c: cur.c }); commit(); };
+  const delCol = (j) => { rows = deleteCol(rows, j); render({ r: cur.r, c: Math.min(j, rows[0].length - 1) }); commit(); };
+
+  const hbtn = (label, hint, side, fn) => { // un «+» grande en el borde de la fila o la columna activa
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '+'; b.title = hint; b.setAttribute('aria-label', hint);
+    b.style.cssText = `position:absolute;width:${CTRL}px;height:${CTRL}px;min-height:${CTRL}px;padding:0;border-radius:6px;font-size:18px;line-height:1;z-index:6;border:1px solid var(--accent);background:var(--bg);color:var(--accent);` + side;
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // no quita el foco de la celda
+    b.addEventListener('click', fn); return b;
+  };
+  const placeHandles = () => {
+    ctrlCols.forEach((td, c) => {
+      td.textContent = ''; td.style.zIndex = c === cur.c ? '9' : '5'; // la celda activa por encima de sus vecinas: sus «+» sobresalen
+      if (c === cur.c) td.append(hbtn('+', tr('Insertar una columna a la izquierda'), 'left:-' + CTRL / 2 + 'px;top:0', () => insCol(cur.c)), hbtn('+', tr('Insertar una columna a la derecha'), 'right:-' + CTRL / 2 + 'px;top:0', () => insCol(cur.c + 1)));
+    });
+    ctrlRows.forEach((td, r) => {
+      td.textContent = ''; td.style.zIndex = r === cur.r ? '9' : '4';
+      if (r === cur.r) td.append(hbtn('+', tr('Insertar una fila arriba'), 'left:2px;top:-' + CTRL / 2 + 'px', () => insRow(cur.r)), hbtn('+', tr('Insertar una fila debajo'), 'left:2px;bottom:-' + CTRL / 2 + 'px', () => insRow(cur.r + 1)));
+    });
+  };
+
+  // El menu al tocar el numero de una fila o una columna.
+  const closeMenu = () => { menu.style.display = 'none'; menu.textContent = ''; document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escKey, true); };
+  const outside = (e) => { if (!menu.contains(e.target)) closeMenu(); };
+  const escKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); } };
+  const openMenu = (kind, idx, anchor) => {
+    closeMenu();
+    const col = kind === 'col', many = col ? rows[0].length > 1 : rows.length > 1;
+    const items = [
+      [col ? tr('Insertar a la izquierda') : tr('Insertar arriba'), () => (col ? insCol(idx) : insRow(idx)), false],
+      [col ? tr('Insertar a la derecha') : tr('Insertar debajo'), () => (col ? insCol(idx + 1) : insRow(idx + 1)), false],
+    ];
+    if (many) items.push([col ? tr('Eliminar columna') : tr('Eliminar fila'), () => (col ? delCol(idx) : delRow(idx)), true]);
+    items.forEach(([label, fn, danger], k) => {
+      const it = document.createElement('div'); it.textContent = label; it.setAttribute('role', 'button');
+      it.style.cssText = `display:block;padding:12px 14px;font-size:15px;cursor:pointer;color:${danger ? 'var(--warn)' : 'var(--fg)'};` + (k ? 'width:auto;border-top:1px solid var(--line)' : '');
+      it.addEventListener('click', () => { closeMenu(); fn(); });
+      menu.appendChild(it);
+    });
+    const a = anchor.getBoundingClientRect(), b = box.getBoundingClientRect();
+    menu.style.display = 'block';
+    menu.style.left = Math.max(4, Math.min(a.left - b.left, box.clientWidth - 200)) + 'px';
+    menu.style.top = a.bottom - b.top + 2 + 'px';
+    setTimeout(() => { document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', escKey, true); }, 0);
+  };
+
   const render = (focus) => {
+    closeMenu();
     scroll.textContent = '';
-    cells.length = 0;
+    cells.length = 0; ctrlCols.length = 0; ctrlRows.length = 0;
+    if (focus) cur = { r: Math.max(0, Math.min(rows.length - 1, focus.r)), c: Math.max(0, Math.min(rows[0].length - 1, focus.c)) };
     if (rows.length * rows[0].length > MAX_CELLS) {
       scroll.textContent = `${rows.length}×${rows[0].length}: ${tr('demasiado grande para la rejilla; edítala como texto')}`; scroll.style.padding = '8px';
       refreshStatus(); return;
     }
     scroll.style.padding = '0';
     const table = document.createElement('table');
-    table.style.cssText = 'border-collapse:separate;border-spacing:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px';
-    const th = (txt, extra) => { const e = document.createElement('th'); e.textContent = txt; e.style.cssText = 'position:sticky;background:var(--btn);color:var(--muted);font-weight:500;padding:2px 6px;text-align:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line);z-index:1;' + extra; return e; };
+    table.style.cssText = 'display:table;border-collapse:separate;border-spacing:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px';
+    const th = (txt, extra) => { const e = document.createElement('th'); e.textContent = txt; e.style.cssText = 'position:sticky;background:var(--btn);color:var(--muted);font-weight:500;padding:2px 6px;text-align:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line);z-index:3;' + extra; return e; };
+    const ctrlTd = (extra) => { const e = document.createElement('td'); e.style.cssText = 'position:sticky;padding:0;background:var(--bg);z-index:4;' + extra; return e; };
+    // fila de controles (los «+» de la columna activa), fila de numeros de columna y una fila por cada fila de la matriz
+    const r0 = document.createElement('tr');
+    r0.appendChild(ctrlTd(`top:0;left:0;width:${CTRL + 4}px;height:${CTRL}px;z-index:7`));
+    r0.appendChild(ctrlTd(`top:0;left:${CTRL + 4}px;height:${CTRL}px;z-index:7`));
+    rows[0].forEach(() => { const td = ctrlTd(`top:0;height:${CTRL}px;z-index:5`); ctrlCols.push(td); r0.appendChild(td); });
+    table.appendChild(r0);
     const head = document.createElement('tr');
-    head.appendChild(th('', 'top:0;left:0;z-index:3'));
-    rows[0].forEach((_, c) => head.appendChild(th(String(c + 1), 'top:0')));
+    head.appendChild(th('', `top:${CTRL}px;left:0;z-index:7`));
+    head.appendChild(th('', `top:${CTRL}px;left:${CTRL + 4}px;z-index:7`));
+    rows[0].forEach((_, c) => { const h = th(String(c + 1), `top:${CTRL}px;cursor:pointer;min-height:34px`); h.title = tr('Toca el número para insertar o eliminar'); h.addEventListener('click', () => { cur = { r: cur.r, c }; placeHandles(); openMenu('col', c, h); }); head.appendChild(h); });
     table.appendChild(head);
     const wd = rows[0].map((_, c) => Math.max(5, ...rows.map((r) => r[c].length + 1)));
     rows.forEach((row, r) => {
       const tr0 = document.createElement('tr');
-      tr0.appendChild(th(String(r + 1), 'left:0'));
+      const cr = ctrlTd(`left:0;width:${CTRL + 4}px`); ctrlRows.push(cr); tr0.appendChild(cr);
+      const rh = th(String(r + 1), `left:${CTRL + 4}px;cursor:pointer;min-width:30px`); rh.title = tr('Toca el número para insertar o eliminar');
+      rh.addEventListener('click', () => { cur = { r, c: cur.c }; placeHandles(); openMenu('row', r, rh); });
+      tr0.appendChild(rh);
       const line = [];
       row.forEach((v, c) => {
         const td = document.createElement('td'); td.style.cssText = 'width:auto;padding:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)';
         const inp = document.createElement('input');
         inp.type = 'text'; inp.value = v; inp.autocomplete = 'off'; inp.spellcheck = false; inp.autocapitalize = 'off'; inp.setAttribute('enterkeyhint', 'next'); inp.setAttribute('aria-label', `${r + 1},${c + 1}`);
-        inp.style.cssText = `box-sizing:border-box;width:${Math.min(wd[c], 24) + 1}ch;min-width:6ch;border:0;border-radius:0;margin:0;padding:6px 6px;font:inherit;color:var(--fg);text-align:right`;
+        inp.style.cssText = `box-sizing:border-box;width:${Math.min(wd[c], 24) + 1}ch;min-width:7ch;min-height:${CTRL + 6}px;border:0;border-radius:0;margin:0;padding:6px 6px;font:inherit;color:var(--fg);text-align:right`;
         styleCell(inp, r, c);
-        inp.addEventListener('focus', () => { cur = { r, c }; });
+        inp.addEventListener('focus', () => { cur = { r, c }; placeHandles(); });
         inp.addEventListener('input', () => { rows[r][c] = inp.value; styleCell(inp, r, c); refreshStatus(); });
         inp.addEventListener('change', () => { rows[r][c] = inp.value; commit(); });
         inp.addEventListener('keydown', (e) => {
@@ -102,16 +159,12 @@ export function createMatrixEditor(ctx, open) {
       cells.push(line); table.appendChild(tr0);
     });
     scroll.appendChild(table);
+    placeHandles();
     refreshStatus();
-    if (focus) focusCell(focus.r, focus.c);
+    if (focus) focusCell(cur.r, cur.c);
   };
 
-  bar.append(title,
-    btn(tr('+ Fila'), tr('Inserta una fila debajo de la celda actual'), () => { rows = insertRow(rows, cur.r + 1); render({ r: cur.r + 1, c: cur.c }); commit(); }),
-    btn(tr('− Fila'), tr('Quita la fila de la celda actual'), () => { rows = deleteRow(rows, cur.r); render({ r: Math.min(cur.r, rows.length - 1), c: cur.c }); commit(); }),
-    btn(tr('+ Col'), tr('Inserta una columna a la derecha de la celda actual'), () => { rows = insertCol(rows, cur.c + 1); render({ r: cur.r, c: cur.c + 1 }); commit(); }),
-    btn(tr('− Col'), tr('Quita la columna de la celda actual'), () => { rows = deleteCol(rows, cur.c); render({ r: cur.r, c: Math.min(cur.c, rows[0].length - 1) }); commit(); }));
-  box.append(bar, scroll, status);
+  box.append(title, scroll, status, menu);
   render(null);
 
   // El texto cambio por otro lado (el campo «Texto»): se vuelve a leer la rejilla; si el literal ya no esta, la rejilla se oculta.

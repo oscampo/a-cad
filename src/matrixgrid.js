@@ -89,3 +89,10 @@ export function writeMatrix(src, m, rows, elemCh = ',', rowCh = ';', whole = fal
   const close = closeOf(out, m.open);
   return { src: out, m: { open: m.open, close } };
 }
+
+// ¿El texto (la formula sin los «$$») es solo la definicion de esa matriz? Un nombre y «:» antes (o nada) y, despues, nada o una unidad («'mm», «'(N·m)»). Entonces la ventana de
+// propiedades no muestra el campo «Texto»: la rejilla es su editor. Si el texto trae mas (otra formula, una salida, una explicacion), el campo se queda.
+export function isMatrixOnly(src, m) {
+  const before = src.slice(0, m.open), after = src.slice(m.close + 1);
+  return /^\s*(?:[\p{L}_][\p{L}\p{N}_]*(?:_\([^()]*\))?\s*:\s*)?$/u.test(before) && /^\s*(?:'(?:\([^()]*\)|[^\s[\]]+))?\s*$/.test(after);
+}

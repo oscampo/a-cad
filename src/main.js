@@ -30,7 +30,7 @@ import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, fram
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
 import { attachAutoPair, alignMatrices } from './autopair.js';
 import { createMatrixEditor } from './matrixedit.js';
-import { matrixAtPos, matrixLiterals } from './matrixgrid.js';
+import { matrixAtPos, matrixLiterals, isMatrixOnly } from './matrixgrid.js';
 import { attachGreek } from './greek.js';
 import { migrateCalcDoc, calcStmts } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
@@ -3321,12 +3321,14 @@ function askText(labelText, initial) {
 
 // Tras cambiar un texto: las variables que define («x:valor») no pueden chocar con una cota, repetirse ni fallar (un problema
 // que ya existia antes de la edicion no cuenta) y las cotas con formulas que las leen se recalculan. false: se deshizo todo.
-function textEditOk(before) {
+let txEditErr = ''; // el motivo del ultimo rechazo de textEditOk (el editor de matrices lo muestra en su linea de estado)
+function textEditOk(before, quiet = false) {
+  txEditErr = '';
   const bad = textVarErrors(doc).find((e) => !before.some((b) => b.key === e.key));
-  if (bad) { rollback(); toast(bad.msg); afterChange(); return false; }
+  if (bad) { txEditErr = bad.msg; rollback(); if (!quiet) toast(bad.msg); afterChange(); return false; }
   if (usesTextVars(doc)) {
     const st = settle(doc, solve, []);
-    if (!st.ok) { rollback(); toast(st.error || 'No se pudo: entra en conflicto con otras restricciones'); afterChange(); return false; }
+    if (!st.ok) { txEditErr = st.error || 'No se pudo: entra en conflicto con otras restricciones'; rollback(); if (!quiet) toast(txEditErr); afterChange(); return false; }
   }
   return true;
 }
@@ -6087,7 +6089,9 @@ function openProps(h, extra) {
       if (isSc() && !shc.checked) delete propObj().open;
       if (textEditOk(before)) afterChange();
     };
-    // doble toque sobre una matriz: su editor de celdas, antes del campo «Texto» (que sigue ahi: lo que se escribe en uno se ve en el otro)
+    // doble toque sobre una matriz: su editor de celdas. Si el texto es solo esa matriz, la ventana es la de matrices (sin etiqueta ni campo «Texto», como la de scripts); si trae
+    // mas (otra formula, una salida), el campo «Texto» se queda debajo de la rejilla y lo que se escribe en uno se ve en el otro.
+    let matrixOnly = false;
     if ((extra?.tap || extra?.nth !== undefined) && !o.lib && !isScript(o.text)) {
       const ed0 = textEditSrc(o), whole0 = ed0.kind === 'eq';
       const mm = extra.nth !== undefined ? matrixLiterals(ed0.src, whole0)[extra.nth] : matrixAtPos(ed0.src, textTapCaret(o, ed0, extra.tap), whole0); // nth: el literal n-esimo (doble clic en el campo de edicion)
@@ -6098,16 +6102,21 @@ function openProps(h, extra) {
           if (text === t.text) return true;
           const before = textVarErrors(doc);
           pushUndo(); t.text = text;
-          const ok = textEditOk(before);
+          const ok = textEditOk(before, true); // sin aviso: el editor de matrices dice el motivo en su linea de estado
           if (ok) afterChange();
           const now = propObj(); if (now) { ta.value = now.text; taRows(); taFont(); }
           return ok;
         },
+        lastError: () => txEditErr,
         elemCh: elemChar(), rowCh: rowChar(), decimalCh: decimalMode() === ',' ? ',' : '.', tr,
       }, mm.open);
-      if (mx) { body.appendChild(propRow('Matriz (doble toque sobre una matriz del texto)', mx.el)); ta.addEventListener('change', () => mx.reload()); }
+      if (mx) {
+        const mrow = document.createElement('div'); mrow.className = 'row'; mrow.appendChild(mx.el); body.appendChild(mrow);
+        ta.addEventListener('change', () => mx.reload());
+        matrixOnly = ed0.kind === 'eq' && isMatrixOnly(ed0.src, mm);
+      }
     }
-    if (o.lib) libPropRows(body, propT.id, o); else body.appendChild(propRow('Texto', taBox, taErr)); // una biblioteca no se edita como texto
+    if (o.lib) libPropRows(body, propT.id, o); else if (!matrixOnly) body.appendChild(propRow('Texto', taBox, taErr)); // una biblioteca no se edita como texto
     const shc = document.createElement('input');
     shc.type = 'checkbox'; shc.checked = !!o.open; shc.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
     shc.onchange = () => { pushUndo(); if (shc.checked) propObj().open = true; else delete propObj().open; afterChange(); };
