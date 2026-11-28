@@ -52,7 +52,7 @@ export function createMatrixEditor(ctx, open) {
   // Escribe la rejilla en el texto si ninguna celda tiene problemas (una celda vacia vale la cadena vacia ""). true si se escribio.
   const commit = () => {
     if (problem()) { refreshStatus(); return false; }
-    const cur0 = ctx.get(); src = cur0.src; whole = cur0.whole;
+    const cur0 = ctx.get(); src = cur0.src; whole = cur0.whole; const mm = matrixAtPos(src, m.open + 1, whole) || matrixAtPos(src, m.open, whole); if (!mm) { refreshStatus(); return false; } m = mm; // el literal en el texto de ahora (el indice de antes puede haber quedado desfasado)
     const w = writeMatrix(src, m, rows, ctx.elemCh, ctx.rowCh, whole);
     if (w.src === src) { refreshStatus(); return true; }
     if (!ctx.set(w.src)) {
