@@ -127,4 +127,13 @@ t('un texto con «;» o «,» dentro de una celda no parte la matriz al dibujarl
   assert.ok(m, 'se dibuja como matriz'); assert.equal(m.rows.length, 3); assert.ok(m.rows.every((r) => r.length === 2));
 });
 
+t('una matriz grande con texto escrita a mano se dibuja recortada (como una numerica); una pequena, como se escribio', () => {
+  const rows = (n) => '["i","v";' + Array.from({ length: n }, (_, k) => `${k + 1},${(k + 1) * 1.123456}`).join(';') + ']';
+  const d = newDoc(); d.decimal = '.';
+  const id = addText(d, addPoint(d, 0, 0), '$$G:' + rows(20) + '$$' + String.fromCharCode(10) + '$$P:' + rows(3) + '$$', {});
+  const [g, p] = shownText(d, d.texts[id]).text.split(String.fromCharCode(10));
+  assert.ok(g.includes('⋮') && !g.includes('15'), g); // 21 filas: las primeras, ⋮ y las ultimas (la 15 no se ve)
+  assert.ok(p.includes('3.370368') && !p.includes('⋮'), p); // pequena: el texto como se escribio, con todos sus decimales
+});
+
 console.log(passed + ' pruebas de matrices con celdas de distinto tipo');
