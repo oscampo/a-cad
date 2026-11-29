@@ -112,6 +112,8 @@ const splitIdx = (s, mode = decimalMode()) => { // «i, j+1» -> ['i', 'j+1'] (l
   return out;
 };
 // «2..4» en un indice (un rango, de menor a mayor) -> ['2', '4']; el «..» de afuera de parentesis y corchetes. null si no es un rango.
+// Un vector de indices (A_i con i:[2,5,7]): { list } con enteros desde 1.
+const idxList = (m, e, base) => { const f = m.flat(); if (m.length > 1 && m[0].length > 1) throw new Error(`El índice «${e}» de «${base}» es una matriz: usa un vector`); return { list: f.map((t) => { if (!Number.isInteger(Math.round(t * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${base}» debe tener enteros (hay un ${Math.round(t * 1e6) / 1e6})`); return Math.round(t); }) }; };
 const rangeSplit = (s) => {
   let d = 0;
   for (let i = 0; i < s.length - 1; i++) {
@@ -2073,6 +2075,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         const sl = L.slice(a - 1, b);
         return sl.length === 1 ? { str: sl[0] } : { strs: sl };
       }
+      const ev0 = evalExpr(ix[0], { vars: { ...vars, end: { v: L.length, r: false } }, depth: depth + 1, globals, allowMat: true });
+      if (ev0.mat) { const l = idxList(ev0.mat, ix[0], k.base).list, bad = l.find((t) => t < 1 || t > L.length); if (bad !== undefined) throw new Error(`Índice fuera de rango: «${k.base}» tiene ${L.length} cadenas y pides la ${bad}`); return l.length === 1 ? { str: L[l[0] - 1] } : { strs: l.map((t) => L[t - 1]) }; } // un vector de indices
       const q = evi(ix[0]);
       if (!(q >= 1 && q <= L.length)) throw new Error(`Índice fuera de rango: «${k.base}» tiene ${L.length} cadenas y pides la ${q}`);
       return { str: L[q - 1] };
@@ -2083,7 +2087,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         if (!s2) throw new Error(`Falta un índice en «${name}»`);
         if (s2 === ':') return ':';
         const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R, vv = { ...vars, end: { v: n, r: false } };
-        const one = (e) => { const v = evalExpr(e, { vars: vv, depth: depth + 1, globals }).value; if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${k.base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`); return Math.round(v); };
+        const one = (e) => { const ev = evalExpr(e, { vars: vv, depth: depth + 1, globals, allowMat: true }); if (ev.mat) return idxList(ev.mat, e, k.base); const v = ev.value; if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${k.base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`); return Math.round(v); };
         const rg = rangeSplit(s2);
         return rg ? { a: one(rg[0]), b: one(rg[1]) } : one(s2);
       });
@@ -2091,7 +2095,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (ix.length === 1 && (ix[0] === ':' || (R > 1 && C > 1))) throw new Error(ix[0] === ':' ? 'Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)' : `«${k.base}» es una matriz de ${R}×${C}: lleva dos índices, ${k.base}_(fila,columna)`);
       const pick = (q, n, nom) => {
         if (q === ':') return Array.from({ length: n }, (_, t) => t + 1);
-        const lo = typeof q === 'object' ? q.a : q, hi = typeof q === 'object' ? q.b : q;
+        if (q.list) { const bad = q.list.find((t) => t < 1 || t > n); if (bad !== undefined) throw new Error(nom === 'f' ? `Índice fuera de rango: «${k.base}» tiene ${n} filas y pides el ${bad}` : nom === 'c' ? `Índice fuera de rango: «${k.base}» tiene ${n} columnas y pides el ${bad}` : `Índice fuera de rango: «${k.base}» tiene ${n} elementos y pides el ${bad}`); return q.list; } const lo = typeof q === 'object' ? q.a : q, hi = typeof q === 'object' ? q.b : q;
         if (lo > hi || lo < 1 || hi > n) throw new Error(typeof q === 'object' ? (nom === 'f' ? `Rango fuera de «${k.base}»: pides las filas ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)` : nom === 'c' ? `Rango fuera de «${k.base}»: pides las columnas ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)` : `Rango fuera de «${k.base}»: pides los elementos ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)`) : (nom === 'f' ? `Índice fuera de rango: «${k.base}» tiene ${n} filas y pides la ${lo}` : nom === 'c' ? `Índice fuera de rango: «${k.base}» tiene ${n} columnas y pides la ${lo}` : `Índice fuera de rango: «${k.base}» tiene ${n} elementos y pides la ${lo}`));
         return Array.from({ length: hi - lo + 1 }, (_, t) => lo + t);
       };
@@ -2107,7 +2111,9 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         if (s === ':') return ':';
         const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R, vv = { ...vars, end: { v: n, r: false } }; // «end»: el ultimo de esa direccion
         const one = (e) => {
-          const v = evalExpr(e, { vars: vv, depth: depth + 1, globals }).value;
+          const ev = evalExpr(e, { vars: vv, depth: depth + 1, globals, allowMat: true });
+          if (ev.mat) return idxList(ev.mat, e, k.base); // un vector de indices: A_i con i:[2,5,7]
+          const v = ev.value;
           if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${k.base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`);
           return Math.round(v);
         };
@@ -2119,7 +2125,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (ix.some((q) => q !== ':' && typeof q === 'object')) { // un rango: una parte de la matriz (A_(2..4,1), A_(:,1..2), A_(1..2,2..3)); de menor a mayor
         const pick = (q, n, nombre) => {
           if (q === ':') return Array.from({ length: n }, (_, t) => t + 1);
-          const lo = typeof q === 'object' ? q.a : q, hi = typeof q === 'object' ? q.b : q;
+          if (q.list) { const bad = q.list.find((t) => t < 1 || t > n); if (bad !== undefined) throw new Error(nombre === 'las filas' ? `Índice fuera de rango: «${k.base}» tiene ${n} filas y pides el ${bad}` : nombre === 'las columnas' ? `Índice fuera de rango: «${k.base}» tiene ${n} columnas y pides el ${bad}` : `Índice fuera de rango: «${k.base}» tiene ${n} elementos y pides el ${bad}`); return q.list; } const lo = typeof q === 'object' ? q.a : q, hi = typeof q === 'object' ? q.b : q;
           if (lo > hi || lo < 1 || hi > n) throw new Error(nombre === 'las filas' ? `Rango fuera de «${k.base}»: pides las filas ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)` : nombre === 'las columnas' ? `Rango fuera de «${k.base}»: pides las columnas ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)` : `Rango fuera de «${k.base}»: pides los elementos ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)`);
           return Array.from({ length: hi - lo + 1 }, (_, t) => lo + t);
         };

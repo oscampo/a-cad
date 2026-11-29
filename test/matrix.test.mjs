@@ -313,4 +313,15 @@ t('por bloques, como en MATLAB: [V; M] apila, [V, M] pone lado a lado', () => {
   fails('[V; M]^(-1)*[5, 10]', /columnas/, vars); // F como fila: no se puede multiplicar
 });
 
+t('indices: un vector de indices (A_i con i:[8,9]) toma esos elementos, con la orientacion del vector; en una matriz, filas y columnas', () => {
+  const V = { A: { mat: [[1], [2], [3], [4], [5], [6], [7], [8], [9], [10]] }, B: { mat: [[1, 2, 3], [4, 5, 6]] }, i: { vec: [8, 9] }, ic: { mat: [[3], [1]] }, f: { vec: [1, 3] }, s: { strs: ['a', 'b', 'c'] } };
+  assert.deepEqual(mat('A_i', V), [[8], [9]]); assert.deepEqual(mat('A_(i)', V), [[8], [9]]); assert.deepEqual(mat('A_(i-1)', V), [[7], [8]]);
+  assert.deepEqual(mat('A_ic', V), [[3], [1]]); // el orden y las repeticiones son las del vector de indices
+  assert.deepEqual(mat('B_(2,f)', V), [[4, 6]]); assert.deepEqual(mat('B_(ic,1)', { ...V, ic: { vec: [2, 1] } }), [[4], [1]]);
+  assert.deepEqual(evalExpr('s_f', { allowMat: true, allowCplx: true, vars: V }).strs, ['a', 'c']);
+  fails('A_(f+8)', /Índice fuera de rango: «A» tiene 10 elementos y pides el 11/, V);
+  fails('B_(1,f+1)', /tiene 3 columnas y pides el 4/, V);
+  fails('A_B', /es una matriz: usa un vector/, V); fails('A_(i/2)', /debe tener enteros/, V);
+});
+
 console.log(`\n${passed} pruebas de vectores y matrices pasaron`);
