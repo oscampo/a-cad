@@ -3,7 +3,7 @@
 // de measureText; en las pruebas puede ser una aproximacion).
 import { evalExpr, setAngleMode, rngSet, rngMix, rngReset, approxTol, cellsPlain } from './expr.js';
 import { varsOf, textVars } from './params.js';
-import { IT0, IT1, VB0, VB1, NM0, NM1, runsOf, calcParse, calcStmts, contBack, showFlat, scriptStmt, clearCall, solveCall, unitDefOf, UDEF_ERR } from './tvars.js';
+import { IT0, IT1, VB0, VB1, NM0, NM1, parseRange, runsOf, calcParse, calcStmts, contBack, showFlat, scriptStmt, clearCall, solveCall, unitDefOf, UDEF_ERR } from './tvars.js';
 import { normName, exprRefs } from './expr.js';
 import { parseUnit, sameDim, autoUnit } from './units.js';
 import { prefUnit } from './cells.js';
@@ -226,7 +226,7 @@ function textValue1(doc, t) {
     const val = !bad ? st.defVal.get(dk) : null, vm = val?.vec ? [val.vec] : val?.mat; // un vector o una matriz
     // escrito a mano («v:[1, 2, 3]») o un rango («a:1..5») se dibuja como vector; el resultado de una funcion («juego:mancala(…)»,
     // «v:linspace(…)»), su formula (como en SMath; con «v:expr=» tambien su valor)
-    const mx = vm && (/^\s*\[/.test(p.expr) || !/[A-Za-zα-ωΑ-Ω_][\w.']*\s*\(/.test(p.expr)) ? vm : null;
+    const mx = vm && (/^\s*\[/.test(p.expr) || parseRange(p.expr)) ? vm : null; // solo un literal [..] o un rango se dibuja como su valor; una formula (con o sin llamadas) se dibuja como formula
     const call = p.params !== undefined ? '(' + p.params.trim() + ')' : ''; // funcion: f(x; y):=...
     // «x:expr=»: ademas del valor asignado, «=valor» (un vector escrito a mano ya muestra su valor)
     const shownVal = p.eq === undefined || mx ? '' : vm ? '=' + matQ(vm, val.d, { [name]: val }, name, null, true, val.mi) : val?.fn ? fnVal(name + call, p.params, st.fnEnv.get(dk)) : '=' + (val ? (val.str !== undefined || val.strs || val.cells ? showStr(val, true) : qty({ value: val.v, im: val.im, dim: val.d }, { [name]: val }, name, null, true)) : '⚠');

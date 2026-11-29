@@ -94,12 +94,12 @@ t('textos: definiciones y salidas con vectores y matrices', () => {
   doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$x:1..3;3$\n$A:[1,2;3,4]$\n$y:2*x$\n$B:A*A$\n$d:x*y^T$\n$x+y=$ | $x^T=$ | $A=$ | $B=$ | $d=$ | $[1,2;3,4]*[1;1]=$ | $A^T=$' };
   const s = plainText(textValue(doc, doc.texts.t1));
   assert.match(s, /\$x\+y=\[3, 6, 9\]\$ \| \$x\^T=\[1; 2; 3\]\$ \| \$A=\[1, 2; 3, 4\]\$ \| \$B=\[7, 10; 15, 22\]\$ \| \$d=28\$ \| \$\[1,2;3,4\]\*\[1;1\]=\[3; 7\]\$ \| \$A\^T=\[1, 3; 2, 4\]\$$/);
-  assert.match(s, /^\$x:=\[1, 2, 3\]\$\n\$A:=\[1, 2; 3, 4\]\$\n\$y:=\[2, 4, 6\]\$\n\$B:=\[7, 10; 15, 22\]\$\n\$d:=x\*y\^T\$\n/); // las definiciones de vectores y matrices muestran su valor; las demas, su fuente
+  assert.match(s, /^\$x:=\[1, 2, 3\]\$\n\$A:=\[1, 2; 3, 4\]\$\n\$y:=2\*x\$\n\$B:=A\*A\$\n\$d:=x\*y\^T\$\n/); // un literal [..] o un rango muestra su valor; una formula (aunque sea de vectores), su fuente: el valor sale con «=» al final
 });
 
 t('textos: dentro de $...$ salen como matrices dibujadas, sin comas', () => {
   const doc = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {} };
-  doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$A:[1,2;3,4]$\n$x:1..3;3$\n$$B:A*A\nB= x^T=\n`A :=` A=$$' };
+  doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$A:[1,2;3,4]$\n$x:1..3;3$\n$$B:A*A=\nx^T=\n`A :=` A=$$' };
   const shown = textValue(doc, doc.texts.t1);
   const m = layoutText(shown, (s) => s.length * 0.5, '').prims;
   const txt = m.filter((p) => p.k === 't').map((p) => p.s);

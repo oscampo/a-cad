@@ -183,7 +183,7 @@ They are written in brackets: the comma separates the elements of a row, the sem
 | `A_(2..3,1)`, `A_(:,1..2)`, `A_(2..end,2)` | A **part** of a matrix: a range of rows and columns (from lowest to highest, starting at 1). `end` is the last one in that direction: `A_(end,1)`. It also works on a vector (`v_(2..end)`) and on a vector of strings. The part is operated like any matrix, with its units. | `A:[1,2,3;4,5,6;7,8,9]`<br>`A_(2..3,1)=` | `A:=[1, 2, 3; 4, 5, 6; 7, 8, 9]`<br>`A_(2..3,1)=[4; 7]` |
 | `["Datos", "col1"; "fil1", 1]` | A **matrix with cells of different types**: text and numbers (each number with its unit) in the same matrix. By convention the first row and column hold the names. It is sliced like any matrix (`C_(2,2)`, `C_(2..4,2)`) and, if the slice has a single type, it becomes a numeric matrix or a vector of strings again. Operating on a mixed matrix gives an error that says which cell is in the way. | `C:["Datos","nota";"a",4.5;"b",3.5]`<br>`C_(2..3,2)=` | `C:=["“Datos”","“nota”";"“a”",4.5;"“b”",3.5]`<br>`C_(2..3,2)=[4.5; 3.5]` |
 | `A_(2,:)`, `A_(:,2)` | A whole row or column. | `A:[1,2;3,4]`<br>`A_(:,2)=` | `A:=[1, 2; 3, 4]`<br>`A_(:,2)=[2; 4]` |
-| `A^(-1)*b` | Solve the system A·x = b. | `A:[1,1;10,1]`<br>`b:[-25;250]`<br>`x:A^(-1)*b=` | `A:=[1, 1; 10, 1]`<br>`b:=[-25; 250]`<br>`x:=[30.556; -55.556]` |
+| `A^(-1)*b` | Solve the system A·x = b. | `A:[1,1;10,1]`<br>`b:[-25;250]`<br>`x:A^(-1)*b=` | `A:=[1, 1; 10, 1]`<br>`b:=[-25; 250]`<br>`x:=A^(-1)*b=[30.556; -55.556]` |
 
 - A range of more than 8 elements is abbreviated with "…".
 - `*` is the matrix product: two row vectors give an error (use `.*` or `x*y^T`).
