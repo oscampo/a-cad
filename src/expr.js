@@ -4,7 +4,7 @@
 // Variables: las cotas con nombre (D1, A1, R2, O3 o el que les des) se pueden usar en las formulas: vars = { nombre: { v, r } }.
 // Un angulo vale su medida en radianes (r = true), igual que π: sin(A1) funciona y R*A1 es la longitud de arco.
 
-import { parseUnit, sameDim, mulDim, powDim, unitMsg, setUnitSystem, docUnitsHook, autoUnit, userUnitNames } from './units.js';
+import { parseUnit, sameDim, mulDim, powDim, unitMsg, setUnitSystem, docUnitsHook, autoUnit, userUnitNames, unitsVersion } from './units.js';
 import { solveEqs } from './nsolve.js';
 import { dataRead, dataWrite, dataName, valueText, isEntered, soundPlay } from './datastore.js';
 import { GREEK, GREEK_UP, addCalcFns } from './asciimath.js';
@@ -204,7 +204,7 @@ function tokenize(src, vars = null, loose = false) {
       if (LOGIC_WORDS.includes(raw)) { toks.push({ t: 'lg', v: raw, i, j: i + L }); i += L; continue; } // and, or, not, xor
       // propiedad de un elemento: p12.x, l3.len (nombre + «.» + propiedad)
       // el nombre que el usuario le puso a un punto, grupo o contorno (names.js): vale lo mismo que su id (una cota o una variable con ese nombre gana)
-      const eid = vars && Object.prototype.hasOwnProperty.call(vars, raw) ? undefined : nameToId(raw);
+      const eid = vars && Object.prototype.hasOwnProperty.call(vars, raw) ? undefined : nid(raw);
       const propNext = /^\.([A-Za-zα-ωΑ-Ωϑϕϖɛ]\w*)/.exec(src.slice(i + L));
       let dm = (/^[A-Za-z]+\d+$/.test(raw) || eid) ? propNext : null; // solo nombres como p12, l3, c1 (o el nombre de un elemento)
       if (eid && dm && !loose) { raw = eid; name = raw.toLowerCase(); } // «ini.x» se lee como «p3.x»
@@ -244,7 +244,7 @@ function tokenize(src, vars = null, loose = false) {
       else if (name in SFL) toks.push({ t: 'id', v: SFL[name], i, j: i + L }); // funciones de cadenas (startsWith o startswith)
       else if (loose) toks.push({ t: 'var', v: raw, i, j: i + L });
       else if (vars && (raw + '.x') in vars && (raw + '.y') in vars && !((raw + '.r') in vars) && !((raw + '.ra') in vars) && inGenArgs(toks)) toks.push({ t: inGenArgs(toks) === 'gen' ? 'str' : 'dpt', v: raw, i, j: i + L }); // un punto del dibujo: como extremo de line/arc/spline o centro de circle es su nombre (line(p5; b)); como argumento de una funcion propia, su nombre y su lugar (pru(p5))
-      else if (TOPO && inGenArgs(toks) === 'ufn' && TOPO(raw)) toks.push({ t: 'dpt', v: raw, i, j: i + L }); // un elemento del dibujo (l5, c2, a8, s3, k1) como valor de una funcion propia o de typeof: su nombre y sus datos
+      else if (inGenArgs(toks) === 'ufn' && topoOf(raw)) toks.push({ t: 'dpt', v: raw, i, j: i + L }); // un elemento del dibujo (l5, c2, a8, s3, k1) como valor de una funcion propia o de typeof: su nombre y sus datos
       else if (FUTURE_VARS.has(raw)) throw new Error(`${reservedWhy(raw)} (todavía no tiene valor)`);
       else if (/^(nargin|varargin)(_|$)/.test(raw)) throw new Error(raw.startsWith('nargin') ? '«nargin» solo vale dentro de una función: es cuántos valores recibió' : '«varargin» solo vale dentro de una función que lo tenga como último parámetro: f(a, varargin):…');
       else throw new Error(`No reconozco «${raw}»` + (/\d/.test(raw) || raw.length === 1 ? ' (no hay una cota con ese nombre)' : ''));
@@ -270,6 +270,65 @@ function tokenize(src, vars = null, loose = false) {
     throw new Error(`Carácter no válido «${c}»`);
   }
   return toks;
+}
+
+// v3: la lectura de una formula (sus tokens) se guarda y se reutiliza. tokenize depende del texto y de lo que consulta: que nombres existen en vars
+// y de que clase son (funcion, vector, matriz…), los nombres de los elementos del dibujo (nameToId), la topologia (TOPO), el indicador decimal y las
+// unidades definidas. Al leer por primera vez se registra cada consulta (un Proxy sobre vars y los dos registros de abajo); la lectura guardada vale
+// mientras todas esas consultas den lo mismo. Si tokenize lista todas las variables (Object.keys), no se guarda. Ninguna parte del calculo modifica
+// los tokens, asi que se comparten. ACAD_TOKCHECK=1 (en Node): cada acierto se compara con una lectura nueva y una diferencia es un error (las
+// pruebas lo usan como prueba de equivalencia); ACAD_TOKCACHE=0 la apaga.
+let REC = null; // las consultas a nameToId y TOPO mientras se registra una lectura
+function nid(raw) { const v = nameToId(raw); if (REC) REC.ids.set(raw, v); return v; }
+function topoOf(raw) { const v = !!(TOPO && TOPO(raw)); if (REC) REC.topo.set(raw, v); return v; }
+const ENV = typeof process !== 'undefined' && process.env ? process.env : {};
+let TOKCACHE_ON = ENV.ACAD_TOKCACHE !== '0';
+const TOKCHECK = ENV.ACAD_TOKCHECK === '1';
+export const setTokCache = (on) => { TOKCACHE_ON = !!on; TOK_CACHE.clear(); };
+const TOK_CACHE = new Map(), TOK_MAX = 5000;
+export const tokCacheStats = { hits: 0, misses: 0 };
+const sigOf = (vars, k) => {
+  if (!vars || !Object.prototype.hasOwnProperty.call(vars, k)) return 0;
+  const v = vars[k];
+  if (!v || typeof v !== 'object') return 1;
+  return 1 | (v.fn ? 2 : 0) | (v.vec ? 4 : 0) | (v.mat ? 8 : 0) | (v.cells ? 16 : 0) | (v.loc ? 32 : 0) | (v.strs ? 64 : 0) | (v.gen ? 128 : 0) | (v.args ? 256 : 0) | (v.gen?.list ? 512 : 0);
+};
+function recordTokens(src, vars, loose) {
+  const deps = new Map();
+  let wild = false;
+  const note = (t, k) => { if (typeof k === 'string' && !deps.has(k)) deps.set(k, sigOf(t, k)); };
+  const P = vars && new Proxy(vars, {
+    get(t, k) { note(t, k); return t[k]; },
+    has(t, k) { note(t, k); return k in t; },
+    getOwnPropertyDescriptor(t, k) { note(t, k); return Object.getOwnPropertyDescriptor(t, k); },
+    ownKeys(t) { wild = true; return Reflect.ownKeys(t); },
+  });
+  const prev = REC;
+  REC = { ids: new Map(), topo: new Map() };
+  try { const toks = tokenize(src, P || vars, loose); return { toks, deps, ids: REC.ids, topo: REC.topo, wild }; } finally { REC = prev; }
+}
+function stillValid(e, vars) {
+  for (const [k, sg] of e.deps) if (sigOf(vars, k) !== sg) return false;
+  for (const [raw, v] of e.ids) if (nameToId(raw) !== v) return false;
+  for (const [raw, v] of e.topo) if (!!(TOPO && TOPO(raw)) !== v) return false;
+  return true;
+}
+function tokenizeC(src, vars = null, loose = false) {
+  if (!TOKCACHE_ON) return tokenize(src, vars, loose);
+  const key = (loose ? 'L' : 'S') + decimalMode() + '|' + unitsVersion() + '|' + src;
+  const list = TOK_CACHE.get(key);
+  if (list) for (const e of list) if (stillValid(e, vars)) {
+    tokCacheStats.hits++;
+    if (TOKCHECK) { const fresh = JSON.stringify(tokenize(src, vars, loose)); if (fresh !== JSON.stringify(e.toks)) throw new Error('TOKCHECK: la lectura guardada de «' + src + '» no coincide con una nueva'); }
+    return e.toks;
+  }
+  tokCacheStats.misses++;
+  const e = recordTokens(src, vars, loose); // si falla (un nombre que no existe…), el error sale como siempre y no se guarda nada
+  if (!e.wild) {
+    if (list) { list.unshift(e); if (list.length > 4) list.pop(); } // la misma formula en otros contextos (otra funcion la llama con otras variables)
+    else { if (TOK_CACHE.size >= TOK_MAX) TOK_CACHE.clear(); TOK_CACHE.set(key, [e]); }
+  }
+  return e.toks;
 }
 
 // Reescribe una expresion de un indicador decimal a otro (null: dibujos anteriores): decimales, separadores de argumentos y, dentro de corchetes,
@@ -1356,7 +1415,7 @@ export function rewriteSeries(S) {
 function withUnknowns(s, vars) {
   if (!/fzero|integral|sumatoria|productoria/i.test(s)) return vars;
   let out = vars;
-  const lt = tokenize(s, vars, true);
+  const lt = tokenizeC(s, vars, true);
   for (let i = 0; i < lt.length; i++) {
     if (!(lt[i].t === 'id' && (lt[i].v === 'fzero' || lt[i].v === 'integral' || lt[i].v === 'sumatoria' || lt[i].v === 'productoria') && lt[i + 1]?.t === 'op' && lt[i + 1].v === '(')) continue; // la incognita de fzero o la variable de integral
     let d = 0, j = i + 2;
@@ -1370,7 +1429,7 @@ function withUnknowns(s, vars) {
 function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null } = {}) {
   const S = rewriteSeries(String(src ?? ''));
   vars = withLocals(S, withUnknowns(S, vars));
-  const toks = tokenize(S, vars);
+  const toks = tokenizeC(S, vars);
   if (!toks.length) throw new Error('Escribe un valor');
   let p = 0;
   const peek = () => toks[p];

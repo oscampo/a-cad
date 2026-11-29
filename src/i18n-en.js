@@ -1667,6 +1667,8 @@ export const EN = {
   "«{0}»: no se pudo calcular en ningún punto": "«{0}»: could not be computed at any point",
   "los niveles deben ser números": "the levels must be numbers",
   "el worker no tiene esa sesión": "the worker does not have that session",
+  "TOKCHECK: la lectura guardada de «": "TOKCHECK: the cached reading of «",
+  "» no coincide con una nueva": "» does not match a fresh one",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",
