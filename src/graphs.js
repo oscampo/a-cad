@@ -10,6 +10,8 @@
 import { varsOf, varsAt } from './params.js';
 import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } from './expr.js';
 import { actDisp, simBegin, simStep } from './actuators.js';
+import { autoLevels, contourLines, labelSpot } from './contour.js';
+import { parseRange, rangeValues } from './tvars.js';
 import { autoUnit, sameDim } from './units.js';
 
 export const GRAPH_COLORS = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2'];
@@ -89,8 +91,24 @@ export function parseSeries(s) {
     src = src.slice(0, am.index);
   }
   const m = /^\s*(.+?)\s+vs\.?\s+(.+?)\s*$/i.exec(src);
-  if (!m) throw new Error('«' + String(s).trim() + '»: escribe «variable1 vs variable2»');
+  if (!m) { // sin «vs»: una funcion de x e y, f(x,y) o f(x,y)=niveles, se dibuja como curvas de nivel
+    const [fx, lv] = splitLevels(src);
+    let refs = [];
+    try { refs = fx ? exprRefs(fx) : []; } catch (e) { /* lo dira el calculo */ }
+    if (refs.includes('x') && refs.includes('y')) return { field: fx, levels: lv || null, ax, ay, ...(style ? { style } : {}) };
+    throw new Error('«' + String(s).trim() + '»: escribe «variable1 vs variable2», o una función de x e y para dibujar sus curvas de nivel («f(x,y)» o «f(x,y)=niveles»)');
+  }
   return { y: m[1], x: m[2], ax, ay, ...(style ? { style } : {}) };
+}
+// «f(x,y)=-2» o «f(x,y)=[-2,0,2]»: la funcion y lo que sigue al «=» de afuera de parentesis y corchetes (no «==», «<=», «>=», «!=», «:=»); sin «=», los niveles son null.
+function splitLevels(src) {
+  let d = 0;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if ('([{'.includes(ch)) d++; else if (')]}'.includes(ch)) d--;
+    else if (d === 0 && ch === '=' && !'=<>!~:'.includes(src[i - 1] || ' ') && src[i + 1] !== '=') return [src.slice(0, i).trim(), src.slice(i + 1).trim()];
+  }
+  return [src.trim(), null];
 }
 // Nombres de actuadores: «MR1», «ML2» (sin el simbolo de giro).
 const actKey = (a) => a.kind + a.n;
@@ -115,6 +133,8 @@ function* graphGen(doc, g, solveFn) {
   let specs;
   try { specs = g.series.map(parseSeries); } catch (e) { out.error = e.message; return out; }
   if (!specs.length) { out.error = 'La gráfica no tiene relaciones'; return out; }
+  const fieldSpecs = specs.filter((sp) => sp.field !== undefined); // funciones de x e y: curvas de nivel (se calculan al final)
+  specs = specs.filter((sp) => sp.field === undefined);
   const t1 = Number(doc.tEnd) > 0 ? Number(doc.tEnd) : 10, n = Math.min(2000, Math.max(2, Math.round(Number(g.n) || 100)));
   const clone = JSON.parse(JSON.stringify(doc));
   delete clone.graphs;
@@ -321,6 +341,65 @@ function* graphGen(doc, g, solveFn) {
     const st = sp.style, col = st?.color ? (LINE_COLORS[st.color] || st.color) : GRAPH_COLORS[i % GRAPH_COLORS.length];
     out.series.push({ label, pts, color: col, line: st ? st.line : '-', marker: st ? st.marker : '', ax: sp.ax, ay: sp.ay, tx: sp.x === 't', sx: sp.x, sy: sp.y });
   });
+  // Funciones de x e y («phi(x,y)», «phi(x,y)=-2»): curvas de nivel sobre una rejilla de la ventana de los ejes x e y (como la x generica: sin definir ni x ni y).
+  // Cada nivel es una serie oculta de la leyenda con sus polilineas separadas por un punto vacio; una serie de cabecera dibuja el marco del dominio y da el nombre.
+  for (const sp of fieldSpecs) {
+    const name = sp.field + (sp.levels ? '=' + sp.levels : '');
+    if (('x' in base) || ('y' in base) || ('x' in acts) || ('y' in acts)) { out.error = `«${name}»: un campo necesita x e y sin definir (aquí ${('x' in base) || ('x' in acts) ? 'x' : 'y'} ya existe)`; return out; }
+    const bad = exprRefs(sp.field).find((r) => !known(r) && r !== 'x' && r !== 'y');
+    if (bad) { out.error = later.has(bad) ? `«${bad}» se define después de la gráfica (más abajo, o a su derecha en la misma fila): la gráfica ve solo lo que está antes en el orden de lectura` : 'No reconozco «' + bad + '»'; return out; }
+    if (exprRefs(sp.field).some(isTime)) { out.error = `«${name}»: un campo no se combina con t ni con actuadores`; return out; }
+    const [x0, x1] = genericRange(g, sp.ax), [y0, y1] = genericRange(g, sp.ay);
+    const env = {};
+    for (const [nm, v] of Object.entries(base)) env[nm] = v;
+    // La rejilla se adapta a lo que cuesta la funcion: unos 1.5 s en total (una funcion ligera da una rejilla fina y una pesada, como phi, una gruesa), escalada por «Muestras» (100 = automatica).
+    let N;
+    { const t0 = performance.now(); let k = 0; for (; k < 6; k++) { env.x = { v: x0 + ((x1 - x0) * k) / 5, r: false }; env.y = { v: y0 + ((y1 - y0) * k) / 5, r: false }; try { value(sp.field, env); } catch (e) { break; } }
+      const per = Math.max(0.02, (performance.now() - t0) / Math.max(1, k)); // ms por punto
+      N = Math.min(120, Math.max(10, Math.round(Math.sqrt(1500 / per) * (n / 100)))); }
+    const lin = (a, b) => Array.from({ length: N }, (_, i) => a + ((b - a) * i) / (N - 1)), xs = lin(x0, x1), ys = lin(y0, y1);
+    const Z = [];
+    let zlo = Infinity, zhi = -Infinity, err = null;
+    for (let j = 0; j < N; j++) {
+      const row = [];
+      for (let i = 0; i < N; i++) {
+        env.x = { v: xs[i], r: false }; env.y = { v: ys[j], r: false };
+        let z = NaN;
+        try { z = value(sp.field, env); } catch (e) { err ||= e.message; }
+        if (Number.isFinite(z)) { zlo = Math.min(zlo, z); zhi = Math.max(zhi, z); } else z = NaN;
+        row.push(z);
+      }
+      Z.push(row);
+      yield (j + 1) / N; // punto de cesion: la rejilla es lo que mas tarda
+    }
+    if (!(zhi >= zlo)) { out.error = `«${name}»: no se pudo calcular en ningún punto` + (err ? ': ' + err : ''); return out; }
+    let levels;
+    if (sp.levels) {
+      try {
+        const envL = { ...base }; // los niveles no ven x ni y: son numeros fijos
+        const rg = parseRange(sp.levels), ev = (q) => evalExpr(q, { vars: envL }).value; // «-4..0.5..0» o «-4..0;9» como en las definiciones
+        if (rg) levels = rangeValues(rg, ev);
+        else { const r = evalExpr(sp.levels, { vars: envL, allowMat: true }); levels = r.mat ? r.mat.flat() : [r.value]; }
+        if (!levels.length || !levels.every(Number.isFinite)) throw new Error('los niveles deben ser números');
+      } catch (e) { out.error = `«${name}»: niveles: ${e.message}`; return out; }
+    } else { // niveles automaticos: el rango de los valores sin los atipicos (mas alla de 3 veces el rango entre cuartiles; cerca de una singularidad la funcion se desborda y aplastaria al resto)
+      const all = Z.flat().filter(Number.isFinite).sort((p, q) => p - q), at = (f) => all[Math.min(all.length - 1, Math.max(0, Math.round(f * (all.length - 1))))];
+      const q1 = at(0.25), q3 = at(0.75), iqr = q3 - q1;
+      levels = iqr > 0 ? autoLevels(Math.max(zlo, q1 - 3 * iqr), Math.min(zhi, q3 + 3 * iqr), 8) : autoLevels(zlo, zhi, 8);
+    }
+    const st = sp.style, fixed = st?.color ? (LINE_COLORS[st.color] || st.color) : null, L = levels.length;
+    const fmt = (v) => String(+v.toPrecision(4));
+    out.series.push({ label: name, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], color: fixed || 'fg', line: '-', marker: '', ax: sp.ax, ay: sp.ay, field: true });
+    levels.forEach((lv, k) => {
+      const lines = contourLines(xs, ys, Z, [lv])[0].lines;
+      if (!lines.length) return;
+      const pts = [];
+      lines.forEach((ln, q) => { if (q) pts.push([NaN, NaN]); pts.push(...ln); });
+      const spot = labelSpot(lines, 1 / (x1 - x0), 1 / (y1 - y0)); // la escala: un lado de la ventana vale 1 en los dos ejes
+      out.series.push({ label: name + ' = ' + fmt(lv), pts, color: fixed || (L > 1 ? `hsl(${Math.round(240 - (240 * k) / (L - 1))}, 70%, 45%)` : GRAPH_COLORS[0]), line: st && st.line ? st.line : '-', marker: '', ax: sp.ax, ay: sp.ay, hide: true, level: lv, tags: spot ? [{ x: spot[0], y: spot[1], text: fmt(lv) }] : [] });
+    });
+    out.generic = true; out.field = true; out.genWin = [x0, x1];
+  }
   // Una unidad por eje: las series de un mismo eje con la misma magnitud se muestran en la unidad de la primera (S_s en MPa y σ:38.2'ksi
   // en el mismo eje y se dibujaban cada una en su unidad, una escala para dos unidades).
   for (const [axK, sideK, col] of [['ax', 'sx', 0], ['ay', 'sy', 1]]) {
@@ -424,6 +503,6 @@ export function niceTicks(lo, hi, count = 5) {
 }
 export function dataBounds(series) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const s of series) for (const [x, y] of s.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (const s of series) for (const [x, y] of s.pts) { if (!Number.isFinite(x) || !Number.isFinite(y)) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   return Number.isFinite(x0) ? { x0, x1, y0, y1 } : null;
 }

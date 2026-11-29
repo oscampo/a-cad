@@ -204,4 +204,22 @@ t('x generica: una funcion del dibujo que lee vectores (tablas) se grafica punto
   assert.deepEqual(r.series[0].pts.map((p) => p[1]), [2, 6, 16]); // f(0)=0+2+0, f(1)=1+2+3, f(2)=2+2+12
 });
 
+t('campo f(x,y): curvas de nivel sobre la ventana de los ejes, una serie oculta por nivel, marco y nombre en la cabecera', () => {
+  const d = mk('$$h(a,b):a^2+b^2$$'); d.decimal = '.';
+  const ax = { x1: { min: -2, max: 2 }, y1: { min: -2, max: 2 } };
+  const r = run(d, ['h(x,y)'], { axes: ax, n: 100 });
+  assert.equal(r.error, null); assert.equal(r.field, true); assert.equal(r.generic, true);
+  const [head, ...lv] = r.series;
+  assert.equal(head.label, 'h(x,y)'); assert.equal(head.pts.length, 5); assert.ok(!head.hide);
+  assert.deepEqual(lv.map((s) => s.level), [1, 2, 3, 4, 5, 6, 7]); assert.ok(lv.every((s) => s.hide && s.tags.length === 1));
+  for (const [x, y] of lv[0].pts) if (Number.isFinite(x)) near(Math.hypot(x, y), 1, 0.05); // el nivel 1 es el circulo de radio 1 (hay mas de una polilinea separada por NaN solo si se corta)
+  const only = run(d, ['h(x,y)=[1,4] "r--"'], { axes: ax });
+  assert.deepEqual(only.series.slice(1).map((s) => [s.level, s.color, s.line]), [[1, '#dc2626', '--'], [4, '#dc2626', '--']]);
+  assert.deepEqual(run(d, ['h(x,y)=1..1..3'], { axes: ax }).series.slice(1).map((s) => s.level), [1, 2, 3]); // un rango como en las definiciones
+  assert.match(run(d, ['h(x,y)=2*x'], { axes: ax }).error, /niveles/); // los niveles no ven x ni y
+  assert.match(run(mk('$$x:3$$', '$$h(a,b):a+b$$'), ['h(x,y)']).error, /x e y sin definir/);
+  assert.match(run(d, ['sin(x)']).error, /curvas de nivel/);
+  assert.match(run(d, ['h(x,y)', 'x vs x'], { axes: ax }).error ?? '', /^$/); // se pueden combinar con una relacion normal
+});
+
 console.log(`\n${passed} pruebas de ventana de graficas pasaron`);

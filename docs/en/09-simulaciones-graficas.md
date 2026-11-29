@@ -1,4 +1,4 @@
-<!-- es: b0c66d92e6 -->
+<!-- es: 961225e924 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -81,6 +81,19 @@ The **x** belongs to each graph.
 - If not, the graph uses a generic vector of *Samples* values between the limits of its **x1** axis (from −10 to 10 if you do not set them), so `sin(x)/x vs x` is drawn without defining anything.
 
 What you see is what gets sampled: with `x'cm` and the axis from 0 to 900 mm, x goes from 0 to 90 cm.
+
+### Functions of x and y: contour lines
+
+A relation **without «vs»** that uses `x` and `y` (undefined) draws the **contour lines** of that function: `h(x,y)`, or `phi(x,y)` with a function defined in the drawing.
+
+- **Window.** The x window is the limits of the **x1** axis and the y window, those of the **y1** axis (from −10 to 10 if you set none). With the function already drawn, moving or zooming the window computes it again.
+- **Automatic levels.** About 8, with "round" values, ignoring outliers (near a singularity the function overflows and would flatten the rest). Each curve carries its value and a color, from blue to red.
+- **Chosen levels.** With `=`: `h(x,y)=2`, `h(x,y)=[1,2,5]`, `h(x,y)=0..0.5..3` or `h(x,y)=0..3;7` (like a range in a definition). The levels are fixed numbers: they do not see `x` or `y`.
+- **Style.** A style in quotes chooses a single color and the line: `h(x,y)=[1,2] "r--"`.
+- **Resolution.** It adapts to how costly the function is to compute (about 1.5 s in total); *Samples* scales it (100 is automatic, 200 doubles the points per side).
+- **Gaps.** Where the function fails (an `ln` of a negative number) nothing is drawn; the rest continues.
+
+A relation of x and y can go next to other «y vs x» relations in the same graph. It cannot be combined with `t` or actuators, and `x` and `y` must not be defined in the drawing.
 
 ### Axes and window
 

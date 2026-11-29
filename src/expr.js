@@ -1454,6 +1454,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
   // El valor tiene la magnitud del vector; un vector de ceros sin unidades toma la del primer valor que recibe. Vale el valor asignado.
   // p_i:valor, A_(i,j):valor, A_(2..3,1):valor, A_(:,2):[...], A_(end+1,1):valor (dentro de un programa, sobre una copia local). El destino se trata como una cuadricula de celdas:
   // una celda puede pasar de numero a texto (la matriz queda con celdas de distinto tipo) y lo que crece se rellena con 0, o con cadenas vacias si ya hay texto.
+  // Las variables con «end» (el ultimo indice de esa direccion); sin «end» en el indice no hace falta copiar todas las variables en cada lectura (A_i, n_i…: es lo mas frecuente)
+  const endEnv = (src, n) => (src.includes('end') ? { ...vars, end: { v: n, r: false } } : vars);
   function assignElem(k, a) {
     const x = vars[k.base], name = `${k.base}_(${k.src})`;
     if (!x || (!x.vec && !x.mat && !x.strs && !x.cells)) throw new Error(x?.unset ? `«${k.base}» se usa antes de darle un valor` : `«${k.base}» no es un vector ni una matriz: no se le asigna un elemento`);
@@ -1464,7 +1466,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (parts.length === 1 && (parts[0] === ':' || (R > 1 && C > 1))) throw new Error(parts[0] === ':' ? 'Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)' : `«${k.base}» es una matriz de ${R}×${C}: lleva dos índices, ${k.base}_(fila,columna)`);
     const grow = (n) => { if (n > LOOP_MAX) throw new Error(`«${name}»: el vector no puede pasar de ${LOOP_MAX.toLocaleString('es')} elementos`); };
     const one = (s0, n) => { // «end» es el ultimo de esa direccion (A_(end+1,1) agrega una fila)
-      const v = evalExpr(s0, { vars: { ...vars, end: { v: n, r: false } }, depth: depth + 1, globals }).value;
+      const v = evalExpr(s0, { vars: endEnv(s0, n), depth: depth + 1, globals }).value;
       if (!Number.isInteger(Math.round(v * 1e9) / 1e9) || Math.round(v) < 1) throw new Error(`El índice «${s0}» de «${k.base}» debe ser un entero desde 1 (vale ${Math.round(v * 1e6) / 1e6})`);
       return Math.round(v);
     };
@@ -1474,7 +1476,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (s0 === ':') return Array.from({ length: n }, (_, t) => t + 1);
       const rg = rangeSplit(s0);
       if (!rg) { // un indice, o un vector de indices (A_i:... con i:[2,5,7]): se asigna en esas posiciones
-        const ev = evalExpr(s0, { vars: { ...vars, end: { v: n, r: false } }, depth: depth + 1, globals, allowMat: true });
+        const ev = evalExpr(s0, { vars: endEnv(s0, n), depth: depth + 1, globals, allowMat: true });
         if (!ev.mat) return [one(s0, n)];
         const l = idxList(ev.mat, s0, k.base).list, bad = l.find((t) => t < 1);
         if (bad !== undefined) throw new Error(`El índice «${s0}» de «${k.base}» debe ser un entero desde 1 (hay un ${bad})`);
@@ -2074,7 +2076,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (k.t === 'idx' && vars[k.base]?.strs) { // un elemento de un vector de cadenas: s_2
       const L = vars[k.base].strs, ix = splitIdx(k.src);
       if (ix.length !== 1) throw new Error(`«${k.base}» es un vector de cadenas: lleva un índice`);
-      const evi = (e) => Math.round(evalExpr(e, { vars: { ...vars, end: { v: L.length, r: false } }, depth: depth + 1, globals }).value); // «end»: la ultima
+      const evi = (e) => Math.round(evalExpr(e, { vars: endEnv(e, L.length), depth: depth + 1, globals }).value); // «end»: la ultima
       const rg = rangeSplit(ix[0]);
       if (rg) { // s_(2..3): una parte del vector
         const a = evi(rg[0]), b = evi(rg[1]);
@@ -2082,7 +2084,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         const sl = L.slice(a - 1, b);
         return sl.length === 1 ? { str: sl[0] } : { strs: sl };
       }
-      const ev0 = evalExpr(ix[0], { vars: { ...vars, end: { v: L.length, r: false } }, depth: depth + 1, globals, allowMat: true });
+      const ev0 = evalExpr(ix[0], { vars: endEnv(ix[0], L.length), depth: depth + 1, globals, allowMat: true });
       if (ev0.mat) { const l = idxList(ev0.mat, ix[0], k.base).list, bad = l.find((t) => t < 1 || t > L.length); if (bad !== undefined) throw new Error(`Índice fuera de rango: «${k.base}» tiene ${L.length} cadenas y pides la ${bad}`); return l.length === 1 ? { str: L[l[0] - 1] } : { strs: l.map((t) => L[t - 1]) }; } // un vector de indices
       const q = evi(ix[0]);
       if (!(q >= 1 && q <= L.length)) throw new Error(`Índice fuera de rango: «${k.base}» tiene ${L.length} cadenas y pides la ${q}`);
@@ -2093,8 +2095,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const ix = splitIdx(k.src).map((s2, pos, all) => {
         if (!s2) throw new Error(`Falta un índice en «${name}»`);
         if (s2 === ':') return ':';
-        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R, vv = { ...vars, end: { v: n, r: false } };
-        const one = (e) => { const ev = evalExpr(e, { vars: vv, depth: depth + 1, globals, allowMat: true }); if (ev.mat) return idxList(ev.mat, e, k.base); const v = ev.value; if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${k.base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`); return Math.round(v); };
+        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R;
+        const one = (e) => { const ev = evalExpr(e, { vars: endEnv(e, n), depth: depth + 1, globals, allowMat: true }); if (ev.mat) return idxList(ev.mat, e, k.base); const v = ev.value; if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${k.base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`); return Math.round(v); };
         const rg = rangeSplit(s2);
         return rg ? { a: one(rg[0]), b: one(rg[1]) } : one(s2);
       });
@@ -2116,9 +2118,9 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const ix = splitIdx(k.src).map((s, pos, all) => {
         if (!s) throw new Error(`Falta un índice en «${name}»`);
         if (s === ':') return ':';
-        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R, vv = { ...vars, end: { v: n, r: false } }; // «end»: el ultimo de esa direccion
+        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R; // «end»: el ultimo de esa direccion
         const one = (e) => {
-          const ev = evalExpr(e, { vars: vv, depth: depth + 1, globals, allowMat: true });
+          const ev = evalExpr(e, { vars: endEnv(e, n), depth: depth + 1, globals, allowMat: true });
           if (ev.mat) return idxList(ev.mat, e, k.base); // un vector de indices: A_i con i:[2,5,7]
           const v = ev.value;
           if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${k.base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`);

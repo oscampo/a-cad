@@ -637,7 +637,7 @@ body.nopanel #panel { display: none; }
 <dialog id="dlgGraph"><form method="dialog">
   <button type="button" class="dhelp" data-help-ch="simulaciones" data-help-es="Gráficas" data-help-en="Graphs" title="Ayuda de esta ventana" aria-label="Ayuda de esta ventana">?</button><b>Gráfica</b>
   <label>Título (opcional) <input id="grTitle" autocomplete="off"></label>
-  <label>Relaciones, una por línea: «variable1 vs variable2» (la 1.ª va en el eje vertical). Admiten operaciones, p. ej. «p1.x/p1.y vs t»; al final, «@y2», «@x2» o «@x2 y2» las lleva a los ejes secundarios; un estilo entre comillas elige color, línea y símbolo: «σ vs N "rx"», «Y vs X "o"» (o elígelo abajo)<textarea id="grSeries" rows="4" placeholder="MR1 vs t&#10;ML1.d-p1.x vs t @y2"></textarea></label>
+  <label>Relaciones, una por línea: «variable1 vs variable2» (la 1.ª va en el eje vertical). Admiten operaciones, p. ej. «p1.x/p1.y vs t»; al final, «@y2», «@x2» o «@x2 y2» las lleva a los ejes secundarios; un estilo entre comillas elige color, línea y símbolo: «σ vs N "rx"», «Y vs X "o"» (o elígelo abajo); una función de x e y sin «vs» dibuja sus curvas de nivel: «f(x,y)» (niveles automáticos) o «f(x,y)=[1,2,3]» o «f(x,y)=0..0.5..2» (los niveles que eliges); x e y no se definen: sus ventanas son los límites de los ejes<textarea id="grSeries" rows="4" placeholder="MR1 vs t&#10;ML1.d-p1.x vs t @y2"></textarea></label>
   <div id="grStyles"></div>
   <div id="grVars" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
   <div id="grAxes"></div>

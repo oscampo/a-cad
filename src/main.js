@@ -5131,7 +5131,7 @@ function drawGraphs(c, o) {
     if (!D) need = true;
     c.save(); c.setLineDash([]); c.lineJoin = 'round'; c.lineCap = 'round';
     c.fillStyle = o.bg; c.fillRect(x0, y0, W, H); c.strokeStyle = o.fg; c.lineWidth = dpr; c.strokeRect(x0, y0, W, H);
-    const fs = 10, nser = Math.max(1, D?.series.length || 1);
+    const fs = 10, nser = Math.max(1, D?.series.filter((s) => !s.hide).length || 1); // las curvas de nivel de un campo no abren una fila de la leyenda cada una
     const useAx = (k) => !!D && D.series.some((s) => (k[0] === 'x' ? s.ax : s.ay) === k);
     const nm = (k) => String(axisCfg(g, k).name || '').trim(), cset = (k) => !!nm(k) || axisCfg(g, k).min != null || axisCfg(g, k).max != null; // un eje secundario se dibuja si lo usa una relacion o si tiene nombre o limites
     const hasX2 = useAx('x2') || (!!D && cset('x2')), hasY2 = useAx('y2') || (!!D && cset('y2'));
@@ -5210,6 +5210,17 @@ function drawGraphs(c, o) {
         const p0 = s.pts[0], single = p0 && s.pts.every(([x, y]) => x === p0[0] && y === p0[1]);
         const mk = s.marker || (single ? 'o' : '');
         if (mk) for (const [x, y] of single ? [p0] : s.pts) { const u = X(x), w = Y(y); if (Number.isFinite(u) && Number.isFinite(w)) drawMarker(c, mk, u, w, 4 * dpr); }
+        if (s.tags?.length) { // el valor de una curva de nivel, sobre la curva y con el fondo de la grafica
+          c.font = F(9); c.textAlign = 'center'; c.textBaseline = 'middle';
+          for (const tg of s.tags) {
+            const u = X(tg.x), w = Y(tg.y);
+            if (!Number.isFinite(u) || !Number.isFinite(w)) continue;
+            const tw = c.measureText(tg.text).width;
+            c.fillStyle = o.bg; c.fillRect(u - tw / 2 - 2 * dpr, w - 6 * dpr, tw + 4 * dpr, 12 * dpr);
+            c.fillStyle = col; c.fillText(tg.text, u, w);
+          }
+          c.font = F(fs);
+        }
       });
       if (sim) { // linea del tiempo actual en cada eje horizontal que grafica contra t
         c.setLineDash([4 * dpr, 3 * dpr]); c.strokeStyle = ACT_COLOR;
@@ -5218,7 +5229,7 @@ function drawGraphs(c, o) {
       c.restore();
       if (D.error) { c.textAlign = 'right'; c.fillStyle = '#dc2626'; c.fillText('⚠ ' + D.error.slice(0, 70), x0 + W - 6 * dpr, y0 + H - 7 * dpr); }
     }
-    if (D) { c.textAlign = 'left'; D.series.forEach((s, i) => { const ly = y0 + (g.title ? 24 : 10) * dpr + i * 13 * dpr, col = s.color === 'fg' ? o.fg : s.color; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.8 * dpr; if (s.line) { c.setLineDash(seriesDash(s.line)); c.beginPath(); c.moveTo(x0 + 6 * dpr, ly); c.lineTo(x0 + 24 * dpr, ly); c.stroke(); c.setLineDash([]); } if (s.marker || !s.line) drawMarker(c, s.marker || 'o', x0 + 15 * dpr, ly, 3.5 * dpr); c.fillStyle = o.fg; c.fillText(s.label + (s.ax === 'x2' || s.ay === 'y2' ? ' (' + (s.ax === 'x2' ? 'x2' : '') + (s.ax === 'x2' && s.ay === 'y2' ? ', ' : '') + (s.ay === 'y2' ? 'y2' : '') + ')' : ''), x0 + 28 * dpr, ly); }); }
+    if (D) { c.textAlign = 'left'; D.series.filter((s) => !s.hide).forEach((s, i) => { const ly = y0 + (g.title ? 24 : 10) * dpr + i * 13 * dpr, col = s.color === 'fg' ? o.fg : s.color; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.8 * dpr; if (s.line) { c.setLineDash(seriesDash(s.line)); c.beginPath(); c.moveTo(x0 + 6 * dpr, ly); c.lineTo(x0 + 24 * dpr, ly); c.stroke(); c.setLineDash([]); } if (s.marker || !s.line) drawMarker(c, s.marker || 'o', x0 + 15 * dpr, ly, 3.5 * dpr); c.fillStyle = o.fg; c.fillText(s.label + (s.ax === 'x2' || s.ay === 'y2' ? ' (' + (s.ax === 'x2' ? 'x2' : '') + (s.ax === 'x2' && s.ay === 'y2' ? ', ' : '') + (s.ay === 'y2' ? 'y2' : '') + ')' : ''), x0 + 28 * dpr, ly); }); }
     if (o.ui && gsel.has(id) && tool === 'select') { // resaltada: borde grueso y, la de un toque, manijas en esquinas y centros de lados
       c.strokeStyle = theme.sel; c.lineWidth = 2.5 * dpr; c.strokeRect(x0, y0, W, H);
       c.fillStyle = o.bg; c.lineWidth = 1.5 * dpr;
@@ -5239,7 +5250,7 @@ function scheduleGraphs() {
     const base = JSON.stringify({ ...doc, graphs: undefined, traces: undefined, layers: undefined });
     const ns = {}, todo = [];
     for (const [id, g] of Object.entries(doc.graphs || {})) {
-      ns[id] = base + '|' + JSON.stringify([g.series, g.n, g.angles, graphData[id]?.generic ? [g.axes?.x1, g.axes?.x2] : null, g.x, g.y + g.h]); // con x generica, los limites del eje x1 definen los valores de x; su esquina superior izquierda, su lugar en el orden de lectura
+      ns[id] = base + '|' + JSON.stringify([g.series, g.n, g.angles, graphData[id]?.generic ? [g.axes?.x1, g.axes?.x2, ...(graphData[id].field ? [g.axes?.y1, g.axes?.y2] : [])] : null, g.x, g.y + g.h]); // con x generica, los limites del eje x1 definen los valores de x; su esquina superior izquierda, su lugar en el orden de lectura
       if (!(graphData[id] && graphSig[id] === ns[id])) todo.push(id);
     }
     for (const id of Object.keys(graphData)) if (!doc.graphs?.[id]) delete graphData[id];
