@@ -197,4 +197,11 @@ t('estilo de una relación (LineSpec de MATLAB): color, línea y símbolo; escri
   assert.deepEqual([r.series[1].line, r.series[1].marker], ['-', '']);
 });
 
+t('x generica: una funcion del dibujo que lee vectores (tablas) se grafica punto por punto', () => {
+  const d = mk('$$n:[1;2;3]$$', '$$k:[1;0;2]$$', '$$f(u):sum(n.*u.^k)$$');
+  const r = run(d, ['f(x) vs x'], { axes: { x1: { min: 0, max: 2 } }, n: 3 });
+  assert.equal(r.error, null);
+  assert.deepEqual(r.series[0].pts.map((p) => p[1]), [2, 6, 16]); // f(0)=0+2+0, f(1)=1+2+3, f(2)=2+2+12
+});
+
 console.log(`\n${passed} pruebas de ventana de graficas pasaron`);

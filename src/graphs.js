@@ -302,7 +302,7 @@ function* graphGen(doc, g, solveFn) {
     let pts = bufs[i];
     if (usesGen(sp) || elem.has(sp)) { // «y vs x» con x generica o con un vector del dibujo: se evalua para cada valor de x
       const gen = usesGen(sp), env0 = {};
-      for (const [nm, v] of Object.entries(base)) if (!v.vec && !v.mat) env0[nm] = v;
+      for (const [nm, v] of Object.entries(base)) if (nm !== sp.x || gen) env0[nm] = v; // los vectores tambien: una funcion del dibujo (phi, con sus tablas n, d, t…) los lee; solo la x dibujada se reemplaza por cada valor
       const list = gen ? genSamples(sp, env0) : base[sp.x].vec;
       // la unidad de y se elige con un valor del medio (el primero suele ser 0, y con 0 quedaria la del SI sin prefijo: 5368 N·m en vez de 5,37 kN·m)
       if (list.length > 2) { const xm = list[list.length >> 1]; try { value(sp.y, { ...env0, [gen ? 'x' : sp.x]: gen ? { v: xm, r: false } : { v: xm, r: false, d: base[sp.x].d } }); } catch (e) { /* lo dira el calculo */ } }
