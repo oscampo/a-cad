@@ -725,3 +725,28 @@ los niveles deben ser números	the levels must be numbers
 el worker no tiene esa sesión	the worker does not have that session
 TOKCHECK: la lectura guardada de «	TOKCHECK: the cached reading of «
 » no coincide con una nueva	» does not match a fresh one
+Acomodar textos	Arrange texts
+⇤ Izquierda	⇤ Left
+Derecha ⇥	Right ⇥
+↔ Centro	↔ Center
+☰ Apilar	☰ Stack
+⇕ Distribuir	⇕ Distribute
+⤓ Abrir espacio	⤓ Open space
+↑ Página anterior	↑ Previous page
+↓ Página siguiente	↓ Next page
+Mueven una sola vez, sin crear restricciones (Deshacer lo revierte). Un texto atado a una restricción o a la geometría no se mueve.	They move once, without creating constraints (Undo reverts it). A text tied to a constraint or to the geometry does not move.
+Alinear a la izquierda: al borde de la que está más a la izquierda	Align left: to the edge of the leftmost one
+Alinear a la derecha: al borde de la que está más a la derecha	Align right: to the edge of the rightmost one
+Centrar: al centro del conjunto	Center: to the center of the group
+Apilar: en orden de lectura, cada una debajo de la anterior, con la separación de abajo	Stack: in reading order, each one below the previous, with the spacing below
+Distribuir: la primera y la última quedan; las de en medio, con el mismo espacio (3 o más)	Distribute: the first and the last stay; the ones in between, with equal spacing (3 or more)
+Abrir espacio: baja lo seleccionado y lo que está a su altura o debajo (textos, gráficas, imágenes) en la separación de abajo, para escribir encima	Open space: moves the selection and whatever is at its height or below (texts, graphs, images) down by the spacing below, to write above
+A la página anterior: el mismo lugar, una hoja más arriba	To the previous page: the same place, one sheet up
+A la página siguiente: el mismo lugar, una hoja más abajo	To the next page: the same place, one sheet down
+Separación (mm)	Spacing (mm)
+Los textos seleccionados están atados a restricciones o a la geometría: no se mueven	The selected texts are tied to constraints or to the geometry: they do not move
+Distribuir necesita 3 o más textos	Distribute needs 3 or more texts
+Escribe la separación que quieres abrir	Type the spacing you want to open
+Ya están así	They are already like that
+texto atado a una restricción no se movió	text tied to a constraint did not move
+textos atados a restricciones no se movieron	texts tied to constraints did not move

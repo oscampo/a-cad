@@ -18,6 +18,7 @@ import { trimAt, extendEnd, linearArray, mirrorCopy, circularArray, clipOf, past
 import { cornerOf, filletCorner, chamferCorner, maxFillet, filletBetween, chamferBetween, filletReach, cornerPair, coincidentIds } from './corners.js';
 import { rigidShape, looseShape, isRigid } from './rigid.js';
 import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, applyLayer, layerObjects } from './smartstyle.js';
+import { alignBoxes, stackBoxes, distributeBoxes, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
 import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, diamGeom, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
@@ -4462,6 +4463,7 @@ function syncPanel() {
     if (!stL.mixed) sl.value = stL.value;
   }
   $('stFontRow').hidden = !stF.n; $('stHRow').hidden = !stH.n;
+  { const nT = sel.filter((s) => s.k === 'tx').length; $('arSec').hidden = !nT; $('arGapLabel').textContent = globalDoc().page ? 'Separación (mm)' : 'Separación'; for (const k of ['arPgUp', 'arPgDn']) $(k).hidden = !globalDoc().page; } // acomodar textos: con textos seleccionados
   { const stA = styleState(doc, sel, 'anchor'); $('stAnchorRow').hidden = !stA.n; for (const b of $('stAnchor').children) b.setAttribute('aria-pressed', String(!stA.mixed && b.dataset.a === stA.value)); } // varios anclajes: ninguno marcado
   if (stF.n && !stF.mixed) $('stFont').value = stF.value || '';
   if (stH.n) { $('stHLabel').textContent = doc.page ? 'Altura (pt)' : 'Altura'; $('stH').value = stH.mixed ? '' : String(doc.page ? ptOf(stH.value) : Math.round(stH.value * 1000) / 1000); $('stH').placeholder = stH.mixed ? '(varios)' : ''; }
@@ -6492,6 +6494,40 @@ $('stLayer').onchange = (e) => {
   if (hid.length) { sel = sel.filter((s) => !hid.some((t) => t.k === s.k && t.id === s.id)); toast('Lo asignado quedó en una capa apagada: se ocultó'); }
   afterChange();
 };
+// Acomodar textos (textarrange.js): mueve una vez los textos seleccionados, sin restricciones. Solo los de punto libre (sin restricciones ni geometria);
+// «abrir espacio» baja tambien lo que esta debajo (textos, graficas e imagenes libres).
+function arrangeTexts(kind) {
+  const freePt = (pid) => !!pid && !!doc.pts[pid] && !Object.values(doc.cons).some((k) => (k.refs || []).includes(pid)) && !geometryPoints().has(pid);
+  const boxOfPts = (key, q) => ({ id: key, x0: Math.min(...q.map((p) => p.x)), x1: Math.max(...q.map((p) => p.x)), y0: Math.min(...q.map((p) => p.y)), y1: Math.max(...q.map((p) => p.y)) });
+  const txBox = (id) => boxOfPts('tx:' + id, textCorners(doc, doc.texts[id], measureRel));
+  const ids = sel.filter((s) => s.k === 'tx' && doc.texts[s.id]).map((s) => s.id), mine = ids.filter((id) => freePt(doc.texts[id].pt)), skipped = ids.length - mine.length;
+  if (!mine.length) { toast(ids.length ? 'Los textos seleccionados están atados a restricciones o a la geometría: no se mueven' : 'Selecciona textos'); return; }
+  const boxes = mine.map(txBox), gap = Math.max(0, Number(String($('arGap').value).replace(',', '.')) || 0), pg = globalDoc().page;
+  let mv;
+  if (kind === 'left' || kind === 'right' || kind === 'center') mv = alignBoxes(boxes, kind);
+  else if (kind === 'stack') mv = stackBoxes(boxes, gap);
+  else if (kind === 'dist') { if (boxes.length < 3) { toast('Distribuir necesita 3 o más textos'); return; } mv = distributeBoxes(boxes); }
+  else if (kind === 'up' || kind === 'down') { if (!pg) return; mv = pageMoveBoxes(boxes, pageH(pg), kind === 'down' ? 1 : -1); }
+  else if (kind === 'open') {
+    if (!(gap > 0)) { toast('Escribe la separación que quieres abrir'); return; }
+    const chosen = new Set(mine), others = [];
+    for (const [id, t] of Object.entries(doc.texts)) if (!chosen.has(id) && freePt(t.pt)) others.push(txBox(id)); // tambien los de capas apagadas: al volver a verlas quedan en su lugar relativo
+    for (const [id, g] of Object.entries(doc.graphs || {})) others.push({ id: 'gr:' + id, x0: g.x, x1: g.x + g.w, y0: g.y, y1: g.y + g.h });
+    for (const [id, im] of Object.entries(doc.images || {})) if (freePt(im.pt)) { const r = imgRect(doc, im); others.push({ id: 'im:' + id, x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h }); }
+    mv = openSpaceBoxes(boxes, others, gap);
+  }
+  if (!mv?.size) { toast('Ya están así'); return; }
+  pushUndo();
+  for (const [key, [dx, dy]] of mv) {
+    const [k, id] = [key.slice(0, 2), key.slice(3)];
+    const pid = k === 'tx' ? doc.texts[id]?.pt : k === 'im' ? doc.images[id]?.pt : null;
+    if (pid) { doc.pts[pid].x += dx; doc.pts[pid].y += dy; }
+    else if (k === 'gr' && doc.graphs[id]) { doc.graphs[id].x += dx; doc.graphs[id].y += dy; }
+  }
+  afterChange();
+  if (skipped) toast(`${skipped} ${skipped === 1 ? 'texto atado a una restricción no se movió' : 'textos atados a restricciones no se movieron'}`);
+}
+for (const [btn, kind] of [['arLeft', 'left'], ['arRight', 'right'], ['arCenter', 'center'], ['arStack', 'stack'], ['arDist', 'dist'], ['arOpen', 'open'], ['arPgUp', 'up'], ['arPgDn', 'down']]) $(btn).onclick = () => arrangeTexts(kind);
 // Punto de insercion de los textos seleccionados (SmartStyle): la misma rejilla de nueve que en la ventana de propiedades
 for (const a of ANCHORS) {
   const b = document.createElement('button');

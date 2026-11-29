@@ -1,4 +1,4 @@
-<!-- es: 2f4e90c662 -->
+<!-- es: cfe3a6fb65 -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -16,7 +16,19 @@ Color, line type, width and fills; layers; what the view shows; and the element 
 - **Width:** thin, normal, thick.
 - **Layer:** assigns the selection to a layer (or to "None"). It appears when what is selected can carry a layer (lines, circles, arcs, ellipses, splines, fills, texts, dimensions and leader lines) and, if they are on different layers, it says "(various)". It does not change the current layer, the one for new things. If you pick a hidden layer, what was assigned gets hidden. It can be undone.
 
-**Mixed selection.** Each property changes only the elements it applies to: color reaches lines, texts and hatches; line type and width, the graphics (lines, circles, arcs, ellipses, splines, leader lines and traces), not the text or the hatch; **font** and **height** (rows that appear when a text is selected), only the texts. Rows that do not apply to the selection are dimmed. If the elements have different values the control says "(various)" and only changes what you choose.
+**Mixed selection.** Each property changes only the elements it applies to: color reaches lines, texts and hatches; line type and width, the graphics (lines, circles, arcs, ellipses, splines, leader lines and traces), not the text or the hatch; **font** and **height** (rows that appear when a text is selected), only the texts. The **insertion point** (the nine-point grid, as in the properties window) also appears with texts selected and changes it for all at once: the point stays and each text arranges itself around it. Rows that do not apply to the selection are dimmed. If the elements have different values the control says "(various)" and only changes what you choose.
+
+## Arrange texts
+
+With texts selected, **Arrange texts** appears: actions that move the texts **once**, without creating constraints between them (unlike Align and Distribute in Constraints). They help build a document: write above, push down, reorganize equations or move them to another sheet. Everything can be undone.
+
+- **Left, Right, Center:** aligns the left edges (with the leftmost), the right edges (with the rightmost) or the centers (with the center of the group). Horizontal only.
+- **Stack:** in reading order (top to bottom and, at the same height, left to right), each text goes below the previous one with the given **Spacing**. The first one does not move.
+- **Distribute:** the first and the last do not move; the ones in between get equal spacing (3 or more texts).
+- **Open space:** moves the selection and everything at its height or below (texts, graphs and images) down by the given **Spacing**, leaving a gap above.
+- **Previous / next page** (with a page): the same place within the sheet, one sheet up or down.
+
+With a page, the spacing is in millimeters. A text tied to a constraint or to the geometry (its point has a constraint or belongs to a line, arc or circle) does not move; the message says how many stayed.
 
 ## Fill / hatch
 

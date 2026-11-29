@@ -15,7 +15,19 @@ Color, tipo de línea, grosor y rellenos; capas; lo que muestra la vista; y el �
 - **Grosor:** fino, normal, grueso.
 - **Capa:** asigna la selección a una capa (o a «Ninguna»). Aparece cuando lo seleccionado puede llevar capa (líneas, círculos, arcos, elipses, splines, rellenos, textos, cotas y líneas indicativas) y, si están en capas distintas, dice «(varios)». No cambia la capa actual, la de lo nuevo. Si eliges una capa apagada, lo asignado se oculta. Se deshace.
 
-**Selección mixta.** Cada propiedad cambia solo los elementos a los que aplica: el color llega a líneas, textos y rellenos; el tipo de línea y el grosor, a los gráficos (líneas, círculos, arcos, elipses, splines, líneas indicativas y trazados), no al texto ni al relleno; la **fuente** y la **altura** (filas que aparecen cuando hay un texto seleccionado), solo a los textos. Las filas que no sirven a lo seleccionado se ven atenuadas. Si los elementos tienen valores distintos, el control dice «(varios)» y solo cambia lo que tú elijas.
+**Selección mixta.** Cada propiedad cambia solo los elementos a los que aplica: el color llega a líneas, textos y rellenos; el tipo de línea y el grosor, a los gráficos (líneas, círculos, arcos, elipses, splines, líneas indicativas y trazados), no al texto ni al relleno; la **fuente** y la **altura** (filas que aparecen cuando hay un texto seleccionado), solo a los textos. El **punto de inserción** (la rejilla de nueve puntos, como en la ventana de propiedades) también aparece con textos seleccionados y cambia el de todos a la vez: el punto queda fijo y cada texto se acomoda a su alrededor. Las filas que no sirven a lo seleccionado se ven atenuadas. Si los elementos tienen valores distintos, el control dice «(varios)» y solo cambia lo que tú elijas.
+
+## Acomodar textos
+
+Con textos seleccionados aparece **Acomodar textos**: acciones que mueven los textos **una sola vez**, sin crear restricciones entre ellos (a diferencia de Alinear y Distribuir de Restricciones). Sirven para ir armando un documento: escribir encima, correr hacia abajo, reorganizar ecuaciones o pasarlas a otra hoja. Todo se deshace.
+
+- **Izquierda, Derecha, Centro:** alinea los bordes izquierdos (con el de más a la izquierda), los derechos (con el de más a la derecha) o los centros (con el centro del conjunto). Solo en horizontal.
+- **Apilar:** en orden de lectura (de arriba hacia abajo y, a la misma altura, de izquierda a derecha), cada texto queda debajo del anterior con la **Separación** indicada. El primero no se mueve.
+- **Distribuir:** el primero y el último no se mueven; los de en medio quedan con el mismo espacio entre uno y otro (3 o más textos).
+- **Abrir espacio:** baja lo seleccionado y todo lo que está a su altura o más abajo (textos, gráficas e imágenes) en la **Separación** indicada, para dejar un hueco encima.
+- **Página anterior / siguiente** (con página): el mismo lugar dentro de la hoja, una hoja más arriba o más abajo.
+
+Con página, la separación va en milímetros. Un texto atado a una restricción o a la geometría (su punto tiene una restricción o es el de una línea, un arco o un círculo) no se mueve; el aviso dice cuántos quedaron.
 
 ## Relleno / achurado
 
