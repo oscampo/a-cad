@@ -18,7 +18,7 @@ import { trimAt, extendEnd, linearArray, mirrorCopy, circularArray, clipOf, past
 import { cornerOf, filletCorner, chamferCorner, maxFillet, filletBetween, chamferBetween, filletReach, cornerPair, coincidentIds } from './corners.js';
 import { rigidShape, looseShape, isRigid } from './rigid.js';
 import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, applyLayer, layerObjects } from './smartstyle.js';
-import { alignBoxes, stackBoxes, distributeBoxes, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
+import { alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
 import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, diamGeom, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
@@ -6508,7 +6508,7 @@ function arrangeTexts(kind) {
   let mv;
   if (kind === 'left' || kind === 'right' || kind === 'center') mv = alignBoxes(boxes, kind);
   else if (kind === 'stack') mv = stackBoxes(boxes, gap);
-  else if (kind === 'dist') { if (boxes.length < 3) { toast('Distribuir necesita 3 o más textos'); return; } mv = distributeBoxes(boxes); }
+  else if (kind === 'dist' || kind === 'distH') { if (boxes.length < 3) { toast('Distribuir necesita 3 o más textos'); return; } mv = kind === 'dist' ? distributeBoxes(boxes) : distributeBoxesH(boxes); }
   else if (kind === 'up' || kind === 'down') { if (!pg) return; mv = pageMoveBoxes(boxes, pageH(pg), kind === 'down' ? 1 : -1); }
   else if (kind === 'open') {
     if (!(gap > 0)) { toast('Escribe la separación que quieres abrir'); return; }
@@ -6529,7 +6529,7 @@ function arrangeTexts(kind) {
   afterChange();
   if (skipped) toast(`${skipped} ${skipped === 1 ? 'texto atado a una restricción no se movió' : 'textos atados a restricciones no se movieron'}`);
 }
-for (const [btn, kind] of [['arLeft', 'left'], ['arRight', 'right'], ['arCenter', 'center'], ['arStack', 'stack'], ['arDist', 'dist'], ['arOpen', 'open'], ['arPgUp', 'up'], ['arPgDn', 'down']]) $(btn).onclick = () => arrangeTexts(kind);
+for (const [btn, kind] of [['arLeft', 'left'], ['arRight', 'right'], ['arCenter', 'center'], ['arStack', 'stack'], ['arDist', 'dist'], ['arDistH', 'distH'], ['arOpen', 'open'], ['arPgUp', 'up'], ['arPgDn', 'down']]) $(btn).onclick = () => arrangeTexts(kind);
 // Punto de insercion de los textos seleccionados (SmartStyle): la misma rejilla de nueve que en la ventana de propiedades
 for (const a of ANCHORS) {
   const b = document.createElement('button');

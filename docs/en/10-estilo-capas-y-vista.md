@@ -1,4 +1,4 @@
-<!-- es: cfe3a6fb65 -->
+<!-- es: f3254b18d3 -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -24,7 +24,7 @@ With texts selected, **Arrange texts** appears: actions that move the texts **on
 
 - **Left, Right, Center:** aligns the left edges (with the leftmost), the right edges (with the rightmost) or the centers (with the center of the group). Horizontal only.
 - **Stack:** in reading order (top to bottom and, at the same height, left to right), each text goes below the previous one with the given **Spacing**. The first one does not move.
-- **Distribute:** the first and the last do not move; the ones in between get equal spacing (3 or more texts).
+- **Distribute vertically / horizontally:** the top and bottom ones (or the leftmost and rightmost) do not move; the ones in between get equal spacing (3 or more texts).
 - **Open space:** moves the selection and everything at its height or below (texts, graphs and images) down by the given **Spacing**, leaving a gap above.
 - **Previous / next page** (with a page): the same place within the sheet, one sheet up or down.
 

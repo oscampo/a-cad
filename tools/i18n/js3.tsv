@@ -750,3 +750,7 @@ Escribe la separación que quieres abrir	Type the spacing you want to open
 Ya están así	They are already like that
 texto atado a una restricción no se movió	text tied to a constraint did not move
 textos atados a restricciones no se movieron	texts tied to constraints did not move
+⇕ Distribuir vertical	⇕ Distribute vertically
+⇔ Distribuir horizontal	⇔ Distribute horizontally
+Distribuir en vertical: la de más arriba y la de más abajo quedan; las de en medio, con el mismo espacio (3 o más)	Distribute vertically: the top one and the bottom one stay; the ones in between, with equal spacing (3 or more)
+Distribuir en horizontal: la de más a la izquierda y la de más a la derecha quedan; las de en medio, con el mismo espacio (3 o más)	Distribute horizontally: the leftmost and the rightmost stay; the ones in between, with equal spacing (3 or more)

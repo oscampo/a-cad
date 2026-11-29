@@ -44,6 +44,17 @@ export function distributeBoxes(boxes) {
   return out;
 }
 
+// Distribuir en horizontal: lo mismo de izquierda a derecha (por el borde izquierdo); la de mas a la izquierda y la de mas a la derecha no se mueven.
+export function distributeBoxesH(boxes) {
+  const out = new Map(), bs = boxes.slice().sort((a, b) => a.x0 - b.x0 || b.y1 - a.y1);
+  if (bs.length < 3) return out;
+  const first = bs[0], last = bs[bs.length - 1], ws = bs.reduce((s, b) => s + (b.x1 - b.x0), 0);
+  const gap = (last.x1 - first.x0 - ws) / (bs.length - 1);
+  let right = first.x1;
+  for (const b of bs.slice(1, -1)) { const dx = right + gap - b.x0; put(out, b.id, dx, 0); right = b.x1 + dx; }
+  return out;
+}
+
 // Abrir espacio: baja d la seleccion y todo lo que esta a su altura o mas abajo (lo que empieza por debajo del borde de arriba de la seleccion),
 // asi queda un hueco de d encima de ella para escribir. others: las demas cajas que se pueden mover (textos, graficas, imagenes).
 export function openSpaceBoxes(selected, others, d) {

@@ -1,6 +1,6 @@
 // Acomodo suave de bloques: alinear, apilar, distribuir, abrir espacio y pasar de pagina (sin restricciones: solo cuanto mover cada caja).
 import assert from 'node:assert/strict';
-import { readingOrder, alignBoxes, stackBoxes, distributeBoxes, openSpaceBoxes, pageMoveBoxes } from '../src/textarrange.js';
+import { readingOrder, alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from '../src/textarrange.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -34,6 +34,15 @@ t('distribuir: la primera y la ultima quedan; las de en medio con el mismo espac
   near(D.a.y1, 100); near(D.d.y0, 0);
   const g1 = D.a.y0 - D.b.y1, g2 = D.b.y0 - D.c.y1, g3 = D.c.y0 - D.d.y1; near(g1, g2); near(g2, g3); near(g1, (100 - 50) / 3);
   assert.equal(distributeBoxes(bs.slice(0, 2)).size, 0);
+});
+
+t('distribuir en horizontal: la de mas a la izquierda y la de mas a la derecha quedan; las de en medio con el mismo espacio', () => {
+  const bs = [B('c', 30, 5, 10, 2), B('a', 0, 9, 10, 2), B('d', 90, 0, 10, 2), B('b', 12, 3, 20, 2)];
+  const D = Object.fromEntries(apply(bs, distributeBoxesH(bs)).map((b) => [b.id, b]));
+  near(D.a.x0, 0); near(D.d.x1, 100);
+  const g1 = D.b.x0 - D.a.x1, g2 = D.c.x0 - D.b.x1, g3 = D.d.x0 - D.c.x1; near(g1, g2); near(g2, g3); near(g1, (100 - 50) / 3);
+  near(D.b.y1, 3); // solo en x
+  assert.equal(distributeBoxesH(bs.slice(0, 2)).size, 0);
 });
 
 t('abrir espacio: baja la seleccion y lo que esta a su altura o debajo, no lo de arriba', () => {

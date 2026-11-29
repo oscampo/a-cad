@@ -23,7 +23,7 @@ Con textos seleccionados aparece **Acomodar textos**: acciones que mueven los te
 
 - **Izquierda, Derecha, Centro:** alinea los bordes izquierdos (con el de más a la izquierda), los derechos (con el de más a la derecha) o los centros (con el centro del conjunto). Solo en horizontal.
 - **Apilar:** en orden de lectura (de arriba hacia abajo y, a la misma altura, de izquierda a derecha), cada texto queda debajo del anterior con la **Separación** indicada. El primero no se mueve.
-- **Distribuir:** el primero y el último no se mueven; los de en medio quedan con el mismo espacio entre uno y otro (3 o más textos).
+- **Distribuir vertical / horizontal:** el de más arriba y el de más abajo (o el de más a la izquierda y el de más a la derecha) no se mueven; los de en medio quedan con el mismo espacio entre uno y otro (3 o más textos).
 - **Abrir espacio:** baja lo seleccionado y todo lo que está a su altura o más abajo (textos, gráficas e imágenes) en la **Separación** indicada, para dejar un hueco encima.
 - **Página anterior / siguiente** (con página): el mismo lugar dentro de la hoja, una hoja más arriba o más abajo.
 
