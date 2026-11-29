@@ -10,7 +10,7 @@
 import { varsOf, varsAt } from './params.js';
 import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } from './expr.js';
 import { actDisp, simBegin, simStep } from './actuators.js';
-import { autoLevels, contourLines, labelSpot } from './contour.js';
+import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
 import { parseRange, rangeValues } from './tvars.js';
 import { autoUnit, sameDim } from './units.js';
 
@@ -352,27 +352,37 @@ function* graphGen(doc, g, solveFn) {
     const [x0, x1] = genericRange(g, sp.ax), [y0, y1] = genericRange(g, sp.ay);
     const env = {};
     for (const [nm, v] of Object.entries(base)) env[nm] = v;
+    // El valor en (x, y); en el borde del dominio, si no da un numero (ln(0), 1/x en x = 0), se toma una millonesima del ancho hacia adentro: asi la franja de celdas pegada a ese
+    // borde no se pierde y el refinamiento ubica la curva cerca de el. err: el primer mensaje de error.
+    let busy = 0, err = null; // busy: ms de calculo (sin las pausas en que se cede el hilo para dibujar: en el navegador el reloj real las cuenta y haria creer que cada punto cuesta mas)
+    const ex = (x1 - x0) * 1e-6, ey = (y1 - y0) * 1e-6;
+    const at1 = (x, y) => { env.x = { v: x, r: false }; env.y = { v: y, r: false }; let z = NaN; try { z = value(sp.field, env); } catch (e) { err ||= e.message; } return Number.isFinite(z) ? z : NaN; };
+    const fz = (x, y) => {
+      const tq = performance.now();
+      let z = at1(x, y);
+      if (Number.isNaN(z) && (x === x0 || x === x1 || y === y0 || y === y1)) z = at1(x === x0 ? x0 + ex : x === x1 ? x1 - ex : x, y === y0 ? y0 + ey : y === y1 ? y1 - ey : y);
+      busy += performance.now() - tq;
+      return z;
+    };
     // La rejilla se adapta a lo que cuesta la funcion: unos 1.5 s en total (una funcion ligera da una rejilla fina y una pesada, como phi, una gruesa), escalada por «Muestras» (100 = automatica).
     let N;
     { const t0 = performance.now(); let k = 0; for (; k < 6; k++) { env.x = { v: x0 + ((x1 - x0) * k) / 5, r: false }; env.y = { v: y0 + ((y1 - y0) * k) / 5, r: false }; try { value(sp.field, env); } catch (e) { break; } }
       const per = Math.max(0.02, (performance.now() - t0) / Math.max(1, k)); // ms por punto
-      N = Math.min(80, Math.max(10, Math.round(Math.sqrt(600 / per) * (n / 100)))); } // la rejilla gruesa: ~0.6 s; el resto del tiempo afina las curvas (abajo)
+      N = Math.min(80, Math.max(10, Math.round(Math.sqrt(600 / per) * Math.sqrt(n / 100)))); } // la rejilla gruesa: ~0.6 s; el resto del tiempo afina las curvas (abajo)
     const lin = (a, b) => Array.from({ length: N }, (_, i) => a + ((b - a) * i) / (N - 1)), xs = lin(x0, x1), ys = lin(y0, y1);
-    const Z = [], tg0 = performance.now();
-    let zlo = Infinity, zhi = -Infinity, err = null;
+    const Z = [];
+    let zlo = Infinity, zhi = -Infinity;
     for (let j = 0; j < N; j++) {
       const row = [];
       for (let i = 0; i < N; i++) {
-        env.x = { v: xs[i], r: false }; env.y = { v: ys[j], r: false };
-        let z = NaN;
-        try { z = value(sp.field, env); } catch (e) { err ||= e.message; }
-        if (Number.isFinite(z)) { zlo = Math.min(zlo, z); zhi = Math.max(zhi, z); } else z = NaN;
+        const z = fz(xs[i], ys[j]);
+        if (Number.isFinite(z)) { zlo = Math.min(zlo, z); zhi = Math.max(zhi, z); }
         row.push(z);
       }
       Z.push(row);
       yield ((j + 1) / N) * 0.4; // punto de cesion: la rejilla es lo que mas tarda
     }
-    const perPt = Math.max(0.02, (performance.now() - tg0) / (N * N)); // ms por punto, medido
+    const perPt = Math.max(0.02, busy / (N * N)); // ms por punto, medido
     if (!(zhi >= zlo)) { out.error = `«${name}»: no se pudo calcular en ningún punto` + (err ? ': ' + err : ''); return out; }
     let levels;
     if (sp.levels) {
@@ -388,41 +398,36 @@ function* graphGen(doc, g, solveFn) {
       const q1 = at(0.25), q3 = at(0.75), iqr = q3 - q1;
       levels = iqr > 0 ? autoLevels(Math.max(zlo, q1 - 3 * iqr), Math.min(zhi, q3 + 3 * iqr), 8) : autoLevels(zlo, zhi, 8);
     }
-    // Refinamiento local (como Wolfram: rejilla gruesa y subdivision donde hace falta): solo las celdas que cruzan algun nivel se subdividen R veces por lado y se vuelven a evaluar.
-    // R sale de lo que queda del tiempo (~2 s, escalado por «Muestras»); sin tiempo para R >= 2, se queda la rejilla gruesa.
-    const crossing = [];
-    for (let j = 0; j + 1 < N; j++) for (let i = 0; i + 1 < N; i++) {
-      const c4 = [Z[j][i], Z[j][i + 1], Z[j + 1][i], Z[j + 1][i + 1]];
-      if (!c4.every(Number.isFinite)) continue;
-      const lo = Math.min(...c4), hi = Math.max(...c4);
-      if (levels.some((lv) => lo <= lv && lv < hi)) crossing.push([i, j]);
-    }
-    let R = 1;
-    if (crossing.length) R = Math.min(10, Math.max(1, Math.floor(Math.sqrt((2000 * (n / 100)) / perPt / crossing.length)))); // cada celda aporta ~R² puntos nuevos (los de sus lados se comparten)
-    let xsF = xs, ysF = ys, ZF = Z;
-    if (R >= 2) {
-      const M = (N - 1) * R + 1, linF = (a, b) => Array.from({ length: M }, (_, i) => a + ((b - a) * i) / (M - 1));
-      xsF = linF(x0, x1); ysF = linF(y0, y1);
-      ZF = Array.from({ length: M }, () => new Array(M)); // sin evaluar (undefined): fuera de las celdas que cruzan, la curva no pasa
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) ZF[j * R][i * R] = Z[j][i];
-      let done = 0;
-      for (const [i, j] of crossing) {
-        for (let jj = 0; jj <= R; jj++) for (let ii = 0; ii <= R; ii++) {
-          const gi = i * R + ii, gj = j * R + jj;
-          if (ZF[gj][gi] !== undefined) continue;
-          env.x = { v: xsF[gi], r: false }; env.y = { v: ysF[gj], r: false };
-          let z = NaN;
-          try { z = value(sp.field, env); } catch (e) { /* un hueco */ }
-          ZF[gj][gi] = Number.isFinite(z) ? z : NaN;
-        }
-        yield 0.4 + (0.6 * ++done) / crossing.length; // cada celda: computeGraphAsync devuelve el hilo al navegador cuando pasan ~25 ms
+    // Refinamiento adaptativo (como Wolfram: rejilla gruesa y subdivision donde hace falta): cada pasada parte por la mitad, por lado, solo las celdas que aun cruzan algun nivel
+    // o estan en el borde de donde existe la funcion (ln(0)…). Los puntos crecen como la longitud de las curvas, no como el area. Se afina mientras quepa en el tiempo (~4 s,
+    // escalado por «Muestras»); un nivel se empieza solo si se estima que termina a tiempo, asi todas las celdas que quedan tienen el mismo tamano.
+    const Lmax = 8, S0 = 1 << Lmax, BIG = (N - 1) * S0 + 1, zmap = new Map();
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) zmap.set(j * S0 * BIG + i * S0, Z[j][i]);
+    const xAt = (gi) => x0 + ((x1 - x0) * gi) / ((N - 1) * S0), yAt = (gj) => y0 + ((y1 - y0) * gj) / ((N - 1) * S0);
+    const zAt = (gi, gj) => {
+      const key = gj * BIG + gi;
+      let v = zmap.get(key);
+      if (v === undefined) { v = fz(gi === (N - 1) * S0 ? x1 : xAt(gi), gj === (N - 1) * S0 ? y1 : yAt(gj)); zmap.set(key, v); } // el ultimo indice es exactamente el borde
+      return v;
+    };
+    const corners = (i, j, st) => [zAt(i, j), zAt(i + st, j), zAt(i, j + st), zAt(i + st, j + st)];
+    let cells = [], step = S0;
+    for (let j = 0; j + 1 < N; j++) for (let i = 0; i + 1 < N; i++) if (needsRefine([Z[j][i], Z[j][i + 1], Z[j + 1][i], Z[j + 1][i + 1]], levels)) cells.push([i * S0, j * S0]);
+    const budget = busy + 4000 * Math.sqrt(n / 100); // tiempo de calculo, no de reloj
+    for (let L = 1; L <= Lmax && cells.length; L++) {
+      if (busy + cells.length * 3 * perPt > budget) break;
+      const half = step >> 1, next = [];
+      for (const [i, j] of cells) {
+        for (const [ci, cj] of [[i, j], [i + half, j], [i, j + half], [i + half, j + half]]) if (needsRefine(corners(ci, cj, half), levels)) next.push([ci, cj]);
+        yield 0.4 + (0.6 * L) / Lmax; // cada celda: computeGraphAsync devuelve el hilo al navegador cuando pasan ~25 ms
       }
+      cells = next; step = half;
     }
     const st = sp.style, fixed = st?.color ? (LINE_COLORS[st.color] || st.color) : null, L = levels.length;
     const fmt = (v) => String(+v.toPrecision(4));
     out.series.push({ label: name, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], color: fixed || 'fg', line: '-', marker: '', ax: sp.ax, ay: sp.ay, field: true });
     levels.forEach((lv, k) => {
-      const lines = contourLines(xsF, ysF, ZF, [lv])[0].lines;
+      const lines = stitch(cellSegments(cells, step, zAt, xAt, yAt, lv));
       if (!lines.length) return;
       const pts = [];
       lines.forEach((ln, q) => { if (q) pts.push([NaN, NaN]); pts.push(...ln); });

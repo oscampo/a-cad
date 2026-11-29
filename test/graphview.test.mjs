@@ -222,4 +222,13 @@ t('campo f(x,y): curvas de nivel sobre la ventana de los ejes, una serie oculta 
   assert.match(run(d, ['h(x,y)', 'x vs x'], { axes: ax }).error ?? '', /^$/); // se pueden combinar con una relacion normal
 });
 
+t('campo con un borde donde la funcion no existe (ln(0)): la curva llega cerca de ese borde, no se pierde la franja de celdas vecina', () => {
+  const d = mk('$$h(a,b):ln(a)+b$$'); d.decimal = '.';
+  const r = run(d, ['h(x,y)=0'], { axes: { x1: { min: 0, max: 4 }, y1: { min: -1, max: 3 } }, n: 100 });
+  assert.equal(r.error, null);
+  const xs = r.series[1].pts.map((p) => p[0]).filter(Number.isFinite); // la curva es y = -ln(x): llega a y = 3 en x = 0.05
+  assert.ok(Math.min(...xs) < 0.15, 'la curva llega a x = ' + Math.min(...xs));
+  for (const [x, y] of r.series[1].pts) if (Number.isFinite(x)) near(y, -Math.log(x), 0.05);
+});
+
 console.log(`\n${passed} pruebas de ventana de graficas pasaron`);

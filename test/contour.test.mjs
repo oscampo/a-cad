@@ -1,6 +1,6 @@
 // Curvas de nivel: marching squares sobre una rejilla, union en polilineas, niveles automaticos y el punto de la etiqueta.
 import assert from 'node:assert/strict';
-import { autoLevels, contourSegments, stitch, contourLines, labelSpot } from '../src/contour.js';
+import { autoLevels, contourSegments, cellSegments, needsRefine, stitch, contourLines, labelSpot } from '../src/contour.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -66,6 +66,26 @@ t('el punto de la etiqueta: la mitad de la polilinea mas larga', () => {
   assert.deepEqual(s, [5, 5]);
   assert.equal(labelSpot([]), null);
   const e = labelSpot([[[0, 0], [10, 0]]], 1, 1); assert.deepEqual(e, [5, 0]);
+});
+
+t('que celdas se afinan: las que cruza un nivel y las del borde de donde existe la funcion; no las de zona lisa ni las vacias', () => {
+  assert.equal(needsRefine([0, 1, 2, 3], [1.5]), true);
+  assert.equal(needsRefine([0, 1, 2, 3], [5]), false); assert.equal(needsRefine([0, 1, 2, 3], []), false);
+  assert.equal(needsRefine([0, 1, NaN, 3], [5]), true); // mezcla de esquinas validas e invalidas
+  assert.equal(needsRefine([NaN, NaN, NaN, NaN], [0]), false);
+  assert.equal(needsRefine([1, 1, 1, 1], [1]), false); // plana sobre el nivel: ninguna esquina lo pasa
+});
+
+t('cellSegments en todas las celdas da lo mismo que contourSegments (mismas claves, asi las polilineas se unen igual)', () => {
+  const { xs, ys, Z } = grid((x, y) => x * x + y * y, -2, 2, 21);
+  const cells = []; for (let j = 0; j < 20; j++) for (let i = 0; i < 20; i++) cells.push([i, j]);
+  const full = contourSegments(xs, ys, Z, 1), part = cellSegments(cells, 1, (i, j) => Z[j][i], (i) => xs[i], (j) => ys[j], 1);
+  assert.equal(part.length, full.length);
+  assert.deepEqual(stitch(part).map((l) => l.length), stitch(full).map((l) => l.length));
+  // con celdas de lado 2 (una rejilla fina con la mitad de los puntos evaluados) tambien se unen en una sola curva cerrada
+  const big = []; for (let j = 0; j < 20; j += 2) for (let i = 0; i < 20; i += 2) big.push([i, j]);
+  const coarse = stitch(cellSegments(big, 2, (i, j) => Z[j][i], (i) => xs[i], (j) => ys[j], 1));
+  assert.equal(coarse.length, 1); assert.deepEqual(coarse[0][0], coarse[0].at(-1));
 });
 
 function near(a, b, e = 1e-9) { assert.ok(Math.abs(a - b) < e, a + ' ~ ' + b); }
