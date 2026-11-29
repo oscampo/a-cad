@@ -1933,7 +1933,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
   // producto (o='*'), cociente ('/') o elemento a elemento ('.*', './') con algun complejo
   function cMulDiv(a, b, o) {
     const s = o === '*' || o === '.*' ? 1 : -1, d = mulDim(a.d, b.d, s);
-    if (o === '/' && isM(b)) throw new Error('No se puede dividir entre un vector o una matriz');
+    if (o === '/' && isM(b)) throw new Error('No se puede dividir entre un vector o una matriz (para dividir elemento a elemento usa ./, p. ej. 1./v)');
     if (!isM(a) && !isM(b)) return cval((s > 0 ? cmul : cdiv)(cpair(a), cpair(b)), a.r || b.r, d);
     if (o === '*') return wd(cmulM(a, b), d);
     if (o === '/') return wd(cmapM(a, (z) => cdiv(z, cpair(b))), d);
@@ -1964,7 +1964,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         }
         last = null;
         if (o === '/') {
-          if (isM(b)) throw new Error('No se puede dividir entre un vector o una matriz');
+          if (isM(b)) throw new Error('No se puede dividir entre un vector o una matriz (para dividir elemento a elemento usa ./, p. ej. 1./v)');
           if (b.v === 0) throw rt('División entre cero');
           a = isM(a) ? wd(mapM(a, (x) => x / b.v), mulDim(a.d, b.d, -1)) : mulU(a, b, -1, a.v / b.v, asUnit);
         } else a = isM(a) || isM(b) ? wd(mulM(a, b), mulDim(a.d, b.d)) : mulU(a, b, 1, a.v * b.v, asUnit);

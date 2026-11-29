@@ -600,7 +600,7 @@ export const EN = {
   "«{0}» se llama a sí misma demasiadas veces (200 niveles)": "«{0}» calls itself too many times (200 levels)",
   "multiplicar elemento a elemento": "multiply element-wise",
   "dividir elemento a elemento": "divide element-wise",
-  "No se puede dividir entre un vector o una matriz": "Cannot divide by a vector or a matrix",
+  "No se puede dividir entre un vector o una matriz (para dividir elemento a elemento usa ./, p. ej. 1./v)": "Cannot divide by a vector or a matrix (to divide element by element use ./, e.g. 1./v)",
   "El exponente no puede llevar unidades (lleva {0})": "The exponent cannot have units (it has {0})",
   "El exponente no puede ser un vector ni una matriz (para elevar elemento a elemento usa .^)": "The exponent cannot be a vector or a matrix (to raise element-wise use .^)",
   "elevar elemento a elemento": "raise element-wise",
