@@ -6109,7 +6109,9 @@ function openProps(h, extra) {
     let matrixOnly = false;
     if ((extra?.tap || extra?.nth !== undefined) && !o.lib && !isScript(o.text)) {
       const ed0 = textEditSrc(o), whole0 = ed0.kind === 'eq';
-      const mm = extra.nth !== undefined ? matrixLiterals(ed0.src, whole0)[extra.nth] : matrixAtPos(ed0.src, textTapCaret(o, ed0, extra.tap), whole0); // nth: el literal n-esimo (doble clic en el campo de edicion)
+      const lits0 = matrixLiterals(ed0.src, whole0);
+      // nth: el literal n-esimo (doble clic en el campo de edicion). Con un solo literal en el texto, ese: una matriz grande se dibuja recortada y la posicion del toque ya no corresponde al texto fuente
+      const mm = extra.nth !== undefined ? lits0[extra.nth] : (matrixAtPos(ed0.src, textTapCaret(o, ed0, extra.tap), whole0) || (lits0.length === 1 ? lits0[0] : null));
       const mx = mm && createMatrixEditor({
         get: () => { const e = textEditSrc(propObj()); return { src: e.src, whole: e.kind === 'eq' }; },
         set: (newSrc) => {

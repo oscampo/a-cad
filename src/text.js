@@ -232,6 +232,8 @@ function textValue1(doc, t) {
     const shownVal = p.eq === undefined || mx ? '' : vm ? '=' + matQ(vm, val.d, { [name]: val }, name, null, true, val.mi) : val?.fn ? fnVal(name + call, p.params, st.fnEnv.get(dk)) : '=' + (val ? (val.str !== undefined || val.strs || val.cells ? showStr(val, true) : qty({ value: val.v, im: val.im, dim: val.d }, { [name]: val }, name, null, true)) : '⚠');
     // «x:valor'unidad»: la unidad va detras del valor; con «=valor», el valor ya sale en esa unidad
     const un = p.unit && !(shownVal && !shownVal.endsWith('⚠')) ? unitMath(p.unit.replace(/^\((.*)\)$/, '$1')) : '';
+    const bigC = val?.cells ? val.cells.length > 8 || val.cells[0].length > 8 : val?.strs ? val.strs.length > 8 : false;
+    if (!mx && bigC && /^\s*\[/.test(p.expr) && !p.unit) return p.pre + IT0 + shown + ':=' + IT1 + showStr(val, true) + p.post; // una matriz grande con texto escrita a mano (mas de 8 filas o columnas): su valor recortado, como una numerica (las primeras, «⋮» y las ultimas); doble toque la abre entera. Una pequena sigue como se escribio
     return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + ':=' + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal) + p.post;
   };
   // «Mostrar solo el resultado» con un bloque que es solo «expr=» y da una cadena: la cadena como texto normal, en la fuente del texto y con
