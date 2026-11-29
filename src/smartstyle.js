@@ -14,8 +14,9 @@ export const STYLE_PROPS = {
   ls: GRAPHIC, // escala del patron
   font: ['tx'],
   h: ['tx'], // altura de la letra
+  anchor: ['tx'], // punto de insercion (el punto queda; el texto se acomoda a su alrededor, como en la ventana de propiedades)
 };
-const DEFAULTS = { color: 'auto', ltype: 'continua', w: 2, ls: 1, font: '' };
+const DEFAULTS = { color: 'auto', ltype: 'continua', w: 2, ls: 1, font: '', anchor: 'bl' };
 const COLL = { ln: 'lines', ci: 'circles', ar: 'arcs', el: 'ellipses', sp: 'splines', ha: 'hatches', tx: 'texts' };
 const SHAPES = ['ln', 'ci', 'ar', 'el', 'sp']; // los que se vuelven «constructiva» con su color y grosor
 

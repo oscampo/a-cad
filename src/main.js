@@ -4382,7 +4382,7 @@ async function editDimension(id) {
 // SmartStyle: cada propiedad se escribe solo en los elementos de la seleccion a los que aplica (ver smartstyle.js): el color llega a lineas,
 // textos y rellenos; el tipo de linea y el grosor, a los gráficos; la fuente y la altura, solo al texto. La letra de las cotas es aparte.
 function applyStyle(prop, value) {
-  if (prop === 'font' || prop === 'h') cur.tx[prop] = value; else cur[prop] = value; // y queda como lo de lo nuevo
+  if (prop === 'font' || prop === 'h' || prop === 'anchor') cur.tx[prop] = value; else cur[prop] = value; // y queda como lo de lo nuevo
   let touched = false;
   if (sel.length) pushUndo();
   if (prop in STYLE_PROPS) touched = applyStyleProp(doc, sel, prop, value) > 0;
@@ -4462,6 +4462,7 @@ function syncPanel() {
     if (!stL.mixed) sl.value = stL.value;
   }
   $('stFontRow').hidden = !stF.n; $('stHRow').hidden = !stH.n;
+  { const stA = styleState(doc, sel, 'anchor'); $('stAnchorRow').hidden = !stA.n; for (const b of $('stAnchor').children) b.setAttribute('aria-pressed', String(!stA.mixed && b.dataset.a === stA.value)); } // varios anclajes: ninguno marcado
   if (stF.n && !stF.mixed) $('stFont').value = stF.value || '';
   if (stH.n) { $('stHLabel').textContent = doc.page ? 'Altura (pt)' : 'Altura'; $('stH').value = stH.mixed ? '' : String(doc.page ? ptOf(stH.value) : Math.round(stH.value * 1000) / 1000); $('stH').placeholder = stH.mixed ? '(varios)' : ''; }
   { const dk = sel.map((s) => (s.k === 'co' ? doc.cons[s.id] : null)).find((k) => k && k.v !== undefined); $('dimFs').value = String(dk ? dimFsShow(dk) : doc.dimText ? dimFsShow(null) : cur.dimFs || DIM_FS); $('dimFsLabel').textContent = dimFsLabel('Letra de cotas'); } // la de la cota seleccionada o la de las nuevas
@@ -6491,6 +6492,15 @@ $('stLayer').onchange = (e) => {
   if (hid.length) { sel = sel.filter((s) => !hid.some((t) => t.k === s.k && t.id === s.id)); toast('Lo asignado quedó en una capa apagada: se ocultó'); }
   afterChange();
 };
+// Punto de insercion de los textos seleccionados (SmartStyle): la misma rejilla de nueve que en la ventana de propiedades
+for (const a of ANCHORS) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.a = a; b.title = 'Punto de inserción: ' + ANCHOR_NAMES[a]; b.setAttribute('aria-label', b.title);
+  const x = { l: 5, c: 12, r: 19 }[a[1]], y = { t: 5, m: 12, b: 19 }[a[0]];
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1" opacity=".55"/><circle cx="${x}" cy="${y}" r="3" fill="currentColor"/></svg>`;
+  b.onclick = () => applyStyle('anchor', a);
+  $('stAnchor').appendChild(b);
+}
 $('stFont').onchange = (e) => { if (e.target.value !== '__mixed__') applyStyle('font', e.target.value); };
 $('stH').onchange = (e) => { const n = Number(String(e.target.value).replace(',', '.')); if (n > 0) applyStyle('h', doc.page ? n * PT : n); else syncPanel(); };
 $('dimFs').onchange = (e) => {
