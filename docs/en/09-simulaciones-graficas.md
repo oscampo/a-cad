@@ -1,4 +1,4 @@
-<!-- es: 518d5ac3a6 -->
+<!-- es: 4bc49d0318 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -90,7 +90,7 @@ A relation **without «vs»** that uses `x` and `y` (undefined) draws the **cont
 - **Automatic levels.** About 8, with "round" values, ignoring outliers (near a singularity the function overflows and would flatten the rest). Each curve carries its value and a color, from blue to red.
 - **Chosen levels.** With `=`: `h(x,y)=2`, `h(x,y)=[1,2,5]`, `h(x,y)=0..0.5..3` or `h(x,y)=0..3;7` (like a range in a definition). The levels are fixed numbers: they do not see `x` or `y`.
 - **Style.** A style in quotes chooses a single color and the line: `h(x,y)=[1,2] "r--"`.
-- **Resolution.** It adapts to how costly the function is to compute: a coarse grid and then, repeatedly, only the cells that cross a level or sit at the edge of where the function exists (like `ln(0)`) are halved, about 4 s in total. *Samples* scales it (100 is automatic; more samples give more detail and more time).
+- **Resolution.** It adapts to how costly the function is to compute: a coarse grid and then, repeatedly, only the cells that cross a level or sit at the edge of where the function exists (like `ln(0)`) are halved. *Samples* scales it in proportion (100 is automatic, 300 gives three times the points per side). The computation is split among the device's cores (Web Workers), so the screen does not freeze; a drawing that reads saved data (`rfile`, `importData`) is computed in the page.
 - **Gaps.** Where the function fails (an `ln` of a negative number) nothing is drawn; the rest continues.
 
 A relation of x and y can go next to other «y vs x» relations in the same graph. It cannot be combined with `t` or actuators, and `x` and `y` must not be defined in the drawing.

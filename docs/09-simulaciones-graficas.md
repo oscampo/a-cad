@@ -89,7 +89,7 @@ Una relación **sin «vs»** que usa `x` e `y` (sin definirlas) dibuja las **cur
 - **Niveles automáticos.** Unos 8, con valores «redondos», sin contar los valores atípicos (cerca de una singularidad la función se desborda y aplastaría al resto). Cada curva lleva su valor y su color, del azul al rojo.
 - **Niveles elegidos.** Con `=`: `h(x,y)=2`, `h(x,y)=[1,2,5]`, `h(x,y)=0..0.5..3` o `h(x,y)=0..3;7` (como un rango de una definición). Los niveles son números fijos: no ven `x` ni `y`.
 - **Estilo.** Un estilo entre comillas elige un solo color y la línea: `h(x,y)=[1,2] "r--"`.
-- **Resolución.** Se adapta a lo que cuesta calcular la función: una rejilla gruesa y, después, se parten por la mitad (varias veces) solo las celdas que cruzan un nivel o están en el borde de donde existe la función (como `ln(0)`), unos 4 s en total. *Muestras* la escala (100 es lo automático; más muestras dan más detalle y más tiempo).
+- **Resolución.** Se adapta a lo que cuesta calcular la función: una rejilla gruesa y, después, se parten por la mitad (varias veces) solo las celdas que cruzan un nivel o están en el borde de donde existe la función (como `ln(0)`). *Muestras* la escala en proporción (100 es lo automático, 300 da el triple de puntos por lado). El cálculo se reparte entre los núcleos del equipo (Web Workers), así la pantalla no se congela; un dibujo que lee datos guardados (`rfile`, `importData`) se calcula en la página.
 - **Huecos.** Donde la función falla (un `ln` de un número negativo) no se dibuja nada; el resto sigue.
 
 Una relación de x e y puede ir junto a otras relaciones «y vs x» en la misma gráfica. No se combina con `t` ni con actuadores, y `x` e `y` no pueden estar definidas en el dibujo.

@@ -24,6 +24,7 @@ import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMa
 import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './vectors.js';
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
+import { graphPool } from './graphpool.js';
 import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
@@ -5273,7 +5274,7 @@ async function runGraphs(run, todo, ns, key) {
       graphProg[id] = 0;
       gcalcMark({ id, p: 0, ms: 0, t: Date.now() });
       const r = await computeGraphAsync(doc, g, solve, {
-        stale, busy,
+        stale, busy, pool: graphPool(), // los campos f(x,y) se calculan en Web Workers, en paralelo
         onStep: (f) => {
           graphProg[id] = f;
           const now = performance.now();

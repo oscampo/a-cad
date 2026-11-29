@@ -352,37 +352,50 @@ function* graphGen(doc, g, solveFn) {
     const [x0, x1] = genericRange(g, sp.ax), [y0, y1] = genericRange(g, sp.ay);
     const env = {};
     for (const [nm, v] of Object.entries(base)) env[nm] = v;
-    // El valor en (x, y); en el borde del dominio, si no da un numero (ln(0), 1/x en x = 0), se toma una millonesima del ancho hacia adentro: asi la franja de celdas pegada a ese
-    // borde no se pierde y el refinamiento ubica la curva cerca de el. err: el primer mensaje de error.
-    let busy = 0, err = null; // busy: ms de calculo (sin las pausas en que se cede el hilo para dibujar: en el navegador el reloj real las cuenta y haria creer que cada punto cuesta mas)
-    const ex = (x1 - x0) * 1e-6, ey = (y1 - y0) * 1e-6;
-    const at1 = (x, y) => { env.x = { v: x, r: false }; env.y = { v: y, r: false }; let z = NaN; try { z = value(sp.field, env); } catch (e) { err ||= e.message; } return Number.isFinite(z) ? z : NaN; };
-    const fz = (x, y) => {
-      const tq = performance.now();
-      let z = at1(x, y);
-      if (Number.isNaN(z) && (x === x0 || x === x1 || y === y0 || y === y1)) z = at1(x === x0 ? x0 + ex : x === x1 ? x1 - ex : x, y === y0 ? y0 + ey : y === y1 ? y1 - ey : y);
-      busy += performance.now() - tq;
-      return z;
+    // Los puntos se piden por lotes: «yield { batch, local }» y quien recorre el generador devuelve { vals, ms } (los resultados crudos de evalExpr y el tiempo de calculo).
+    // computeGraph los calcula aqui mismo (local); computeGraphAsync los reparte entre Web Workers (en paralelo, sin congelar la pagina) o, sin ellos, los calcula por tramos.
+    // ms es tiempo de calculo efectivo (sin las pausas para dibujar): con el, la resolucion se adapta a lo que cuesta de verdad la funcion.
+    let busy = 0, err = null;
+    const raw1 = (x, y) => { env.x = { v: x, r: false }; env.y = { v: y, r: false }; try { const r = evalExpr(sp.field, { vars: env, radians: rad }); return { value: r.value, dim: r.dim, rad: r.rad }; } catch (e) { return { err: e.message }; } };
+    const conv = (r) => { // como value(): un angulo suelto en la unidad de la grafica y una magnitud en su unidad
+      if (!r || r.err) { if (r?.err) err ||= r.err; return NaN; }
+      let v = r.value;
+      if (!Number.isFinite(v)) return NaN;
+      if (r.rad && dimless(r.dim)) return v * deg;
+      if (!r.dim) return v;
+      const u = unitOf(sp.field, r.dim, v);
+      return (v - (u.o || 0)) / u.f;
     };
-    // La rejilla se adapta a lo que cuesta la funcion: unos 1.5 s en total (una funcion ligera da una rejilla fina y una pesada, como phi, una gruesa), escalada por «Muestras» (100 = automatica).
-    let N;
-    { const t0 = performance.now(); let k = 0; for (; k < 6; k++) { env.x = { v: x0 + ((x1 - x0) * k) / 5, r: false }; env.y = { v: y0 + ((y1 - y0) * k) / 5, r: false }; try { value(sp.field, env); } catch (e) { break; } }
-      const per = Math.max(0.02, (performance.now() - t0) / Math.max(1, k)); // ms por punto
-      N = Math.min(80, Math.max(10, Math.round(Math.sqrt(600 / per) * Math.sqrt(n / 100)))); } // la rejilla gruesa: ~0.6 s; el resto del tiempo afina las curvas (abajo)
-    const lin = (a, b) => Array.from({ length: N }, (_, i) => a + ((b - a) * i) / (N - 1)), xs = lin(x0, x1), ys = lin(y0, y1);
-    const Z = [];
+    // En el borde del dominio, un punto donde la funcion no da un numero (ln(0), 1/x en x = 0) se toma una millonesima del ancho hacia adentro: asi la franja de celdas pegada a
+    // ese borde no se pierde y el refinamiento ubica la curva cerca de el.
+    const ex = (x1 - x0) * 1e-6, ey = (y1 - y0) * 1e-6;
+    const edge = ([x, y]) => x === x0 || x === x1 || y === y0 || y === y1;
+    const inward = ([x, y]) => [x === x0 ? x0 + ex : x === x1 ? x1 - ex : x, y === y0 ? y0 + ey : y === y1 ? y1 - ey : y];
+    const local = (P) => P.map(([x, y]) => raw1(x, y));
+    const evalPts = function* (P) {
+      if (!P.length) return [];
+      const r1 = yield { batch: P, local, field: sp.field };
+      busy += r1.ms;
+      const zs = r1.vals.map(conv), redo = [];
+      P.forEach((p, k) => { if (Number.isNaN(zs[k]) && edge(p)) redo.push(k); });
+      if (redo.length) { const r2 = yield { batch: redo.map((k) => inward(P[k])), local, field: sp.field }; busy += r2.ms; redo.forEach((k, q) => { zs[k] = conv(r2.vals[q]); }); }
+      return zs;
+    };
+    // La rejilla gruesa se adapta a lo que cuesta la funcion: ~1.5 s de calculo con 100 muestras y crece con ellas (300 da el triple de puntos por lado); el refinamiento va encima.
+    const probe = Array.from({ length: 6 }, (_, k) => [x0 + ((x1 - x0) * (k + 0.5)) / 6, y0 + ((y1 - y0) * (k + 0.5)) / 6]);
+    yield* evalPts(probe);
+    const per = Math.max(0.02, busy / probe.length);
+    const N = Math.min(120, Math.max(10, Math.round(Math.sqrt(1500 / per) * (n / 100))));
+    const lin = (a, b) => Array.from({ length: N }, (_, i) => (i === N - 1 ? b : a + ((b - a) * i) / (N - 1))), xs = lin(x0, x1), ys = lin(y0, y1);
+    const t0b = busy, grid = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) grid.push([xs[i], ys[j]]);
+    yield 0.05;
+    const flat = yield* evalPts(grid);
+    const Z = Array.from({ length: N }, (_, j) => flat.slice(j * N, (j + 1) * N));
+    yield 0.4;
+    const perPt = Math.max(0.005, (busy - t0b) / (N * N)); // ms por punto, medido (con workers en paralelo, el efectivo)
     let zlo = Infinity, zhi = -Infinity;
-    for (let j = 0; j < N; j++) {
-      const row = [];
-      for (let i = 0; i < N; i++) {
-        const z = fz(xs[i], ys[j]);
-        if (Number.isFinite(z)) { zlo = Math.min(zlo, z); zhi = Math.max(zhi, z); }
-        row.push(z);
-      }
-      Z.push(row);
-      yield ((j + 1) / N) * 0.4; // punto de cesion: la rejilla es lo que mas tarda
-    }
-    const perPt = Math.max(0.02, busy / (N * N)); // ms por punto, medido
+    for (const z of flat) if (Number.isFinite(z)) { zlo = Math.min(zlo, z); zhi = Math.max(zhi, z); }
     if (!(zhi >= zlo)) { out.error = `«${name}»: no se pudo calcular en ningún punto` + (err ? ': ' + err : ''); return out; }
     let levels;
     if (sp.levels) {
@@ -394,34 +407,30 @@ function* graphGen(doc, g, solveFn) {
         if (!levels.length || !levels.every(Number.isFinite)) throw new Error('los niveles deben ser números');
       } catch (e) { out.error = `«${name}»: niveles: ${e.message}`; return out; }
     } else { // niveles automaticos: el rango de los valores sin los atipicos (mas alla de 3 veces el rango entre cuartiles; cerca de una singularidad la funcion se desborda y aplastaria al resto)
-      const all = Z.flat().filter(Number.isFinite).sort((p, q) => p - q), at = (f) => all[Math.min(all.length - 1, Math.max(0, Math.round(f * (all.length - 1))))];
+      const all = flat.filter(Number.isFinite).sort((p, q) => p - q), at = (f) => all[Math.min(all.length - 1, Math.max(0, Math.round(f * (all.length - 1))))];
       const q1 = at(0.25), q3 = at(0.75), iqr = q3 - q1;
       levels = iqr > 0 ? autoLevels(Math.max(zlo, q1 - 3 * iqr), Math.min(zhi, q3 + 3 * iqr), 8) : autoLevels(zlo, zhi, 8);
     }
     // Refinamiento adaptativo (como Wolfram: rejilla gruesa y subdivision donde hace falta): cada pasada parte por la mitad, por lado, solo las celdas que aun cruzan algun nivel
-    // o estan en el borde de donde existe la funcion (ln(0)…). Los puntos crecen como la longitud de las curvas, no como el area. Se afina mientras quepa en el tiempo (~4 s,
-    // escalado por «Muestras»); un nivel se empieza solo si se estima que termina a tiempo, asi todas las celdas que quedan tienen el mismo tamano.
-    const Lmax = 8, S0 = 1 << Lmax, BIG = (N - 1) * S0 + 1, zmap = new Map();
+    // o estan en el borde de donde existe la funcion (ln(0)…). Los puntos crecen como la longitud de las curvas, no como el area. Se afina mientras quepa en el tiempo de calculo
+    // (~3 s con 100 muestras, en proporcion a ellas); una pasada se empieza solo si se estima que termina a tiempo, asi todas las celdas que quedan tienen el mismo tamano.
+    const Lmax = 8, S0 = 1 << Lmax, TOP = (N - 1) * S0, BIG = TOP + 1, zmap = new Map();
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) zmap.set(j * S0 * BIG + i * S0, Z[j][i]);
-    const xAt = (gi) => x0 + ((x1 - x0) * gi) / ((N - 1) * S0), yAt = (gj) => y0 + ((y1 - y0) * gj) / ((N - 1) * S0);
-    const zAt = (gi, gj) => {
-      const key = gj * BIG + gi;
-      let v = zmap.get(key);
-      if (v === undefined) { v = fz(gi === (N - 1) * S0 ? x1 : xAt(gi), gj === (N - 1) * S0 ? y1 : yAt(gj)); zmap.set(key, v); } // el ultimo indice es exactamente el borde
-      return v;
-    };
-    const corners = (i, j, st) => [zAt(i, j), zAt(i + st, j), zAt(i, j + st), zAt(i + st, j + st)];
+    const xAt = (gi) => (gi === TOP ? x1 : x0 + ((x1 - x0) * gi) / TOP), yAt = (gj) => (gj === TOP ? y1 : y0 + ((y1 - y0) * gj) / TOP); // el ultimo indice es exactamente el borde
+    const zAt = (gi, gj) => zmap.get(gj * BIG + gi);
     let cells = [], step = S0;
     for (let j = 0; j + 1 < N; j++) for (let i = 0; i + 1 < N; i++) if (needsRefine([Z[j][i], Z[j][i + 1], Z[j + 1][i], Z[j + 1][i + 1]], levels)) cells.push([i * S0, j * S0]);
-    const budget = busy + 4000 * Math.sqrt(n / 100); // tiempo de calculo, no de reloj
-    for (let L = 1; L <= Lmax && cells.length; L++) {
-      if (busy + cells.length * 3 * perPt > budget) break;
-      const half = step >> 1, next = [];
-      for (const [i, j] of cells) {
-        for (const [ci, cj] of [[i, j], [i + half, j], [i, j + half], [i + half, j + half]]) if (needsRefine(corners(ci, cj, half), levels)) next.push([ci, cj]);
-        yield 0.4 + (0.6 * L) / Lmax; // cada celda: computeGraphAsync devuelve el hilo al navegador cuando pasan ~25 ms
-      }
+    const budget = busy + 3000 * (n / 100);
+    for (let Lv = 1; Lv <= Lmax && cells.length; Lv++) {
+      const half = step >> 1, need = new Map();
+      for (const [i, j] of cells) for (const [a, b] of [[i + half, j], [i, j + half], [i + half, j + half], [i + step, j + half], [i + half, j + step]]) { const key = b * BIG + a; if (!zmap.has(key) && !need.has(key)) need.set(key, [a, b]); }
+      if (busy + need.size * perPt > budget) break;
+      const keys = [...need.keys()], vals = yield* evalPts(keys.map((key) => { const [a, b] = need.get(key); return [xAt(a), yAt(b)]; }));
+      keys.forEach((key, q) => zmap.set(key, vals[q]));
+      const next = [];
+      for (const [i, j] of cells) for (const [ci, cj] of [[i, j], [i + half, j], [i, j + half], [i + half, j + half]]) if (needsRefine([zAt(ci, cj), zAt(ci + half, cj), zAt(ci, cj + half), zAt(ci + half, cj + half)], levels)) next.push([ci, cj]);
       cells = next; step = half;
+      yield 0.4 + (0.6 * Lv) / Lmax;
     }
     const st = sp.style, fixed = st?.color ? (LINE_COLORS[st.color] || st.color) : null, L = levels.length;
     const fmt = (v) => String(+v.toPrecision(4));
@@ -461,22 +470,57 @@ function* graphGen(doc, g, solveFn) {
 
 export function computeGraph(doc, g, solveFn) {
   const it = graphGen(doc, g, solveFn);
-  for (;;) { const s = it.next(); if (s.done) return s.value; }
+  let arg;
+  for (;;) {
+    const s = it.next(arg);
+    arg = undefined;
+    if (s.done) return s.value;
+    if (s.value?.batch) { const t0 = performance.now(), vals = s.value.local(s.value.batch); arg = { vals, ms: performance.now() - t0 }; } // un lote de puntos de un campo: aqui mismo
+  }
 }
+// Un dibujo que lee datos guardados (rfile, importData) no se calcula en los workers: el almacen de datos lo pone main.js en la pagina y alla no existe.
+const usesData = (doc) => Object.values(doc.texts || {}).some((t) => /(?:^|[^\w.])(?:rfile|importData)\s*\(/.test(t.text || ''));
 // Mismo calculo, pero cede el hilo cada ~25 ms para que la pagina no quede congelada (en un iPad el solver puede tardar segundos).
 // stale(): true si el resultado ya no sirve (devuelve null); busy(): true mientras algo mas usa el solver (p. ej. un arrastre), se espera;
 // onStep(fraccion): progreso. La copia del dibujo se toma de forma sincrona al llamar, asi que editar despues no la afecta.
-export function computeGraphAsync(doc, g, solveFn, { stale = () => false, busy = () => false, onStep = () => {} } = {}) {
+// pool (opcional, ver graphpool.js): Web Workers para los lotes de puntos de un campo f(x,y), en paralelo; si falla o no hay, se calculan aqui por tramos.
+export function computeGraphAsync(doc, g, solveFn, { stale = () => false, busy = () => false, onStep = () => {}, pool = null } = {}) {
   return new Promise((resolve) => {
     const it = graphGen(doc, g, solveFn);
+    let usePool = !!pool && !usesData(doc), snap = null, arg;
+    const sessions = new Map();
+    if (usePool) { try { snap = JSON.stringify(doc); } catch (e) { usePool = false; } }
+    const batch = async (req) => {
+      if (usePool) {
+        try {
+          if (!sessions.has(req.field)) sessions.set(req.field, pool.session(snap, g, req.field));
+          const ses = sessions.get(req.field);
+          await ses.ready;
+          const t0 = performance.now(), vals = await ses.run(req.batch);
+          return { vals, ms: performance.now() - t0 }; // el tiempo real con los workers en paralelo: el costo efectivo por punto
+        } catch (e) { usePool = false; } // sin workers (o fallaron): aqui mismo
+      }
+      const vals = [];
+      let ms = 0, k = 0;
+      while (k < req.batch.length) { // por tramos de ~25 ms, cediendo el hilo entre uno y otro; ms solo cuenta el calculo
+        if (stale()) return null;
+        const t0 = performance.now();
+        while (k < req.batch.length && performance.now() - t0 < 25) { vals.push(req.local([req.batch[k]])[0]); k++; }
+        ms += performance.now() - t0;
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      return { vals, ms };
+    };
     const run = () => {
       try {
         const t0 = performance.now();
         for (;;) {
           if (stale()) return resolve(null);
           if (busy()) return void setTimeout(run, 100);
-          const s = it.next();
+          const s = it.next(arg);
+          arg = undefined;
           if (s.done) return resolve(s.value);
+          if (s.value?.batch) return void batch(s.value).then((r) => { if (!r) return resolve(null); arg = r; run(); }, (e) => resolve({ series: [], error: e.message }));
           onStep(s.value);
           if (performance.now() - t0 > 25) return void setTimeout(run, 0);
         }
