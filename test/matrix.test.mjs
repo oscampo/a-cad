@@ -324,4 +324,16 @@ t('indices: un vector de indices (A_i con i:[8,9]) toma esos elementos, con la o
   fails('A_B', /es una matriz: usa un vector/, V); fails('A_(i/2)', /debe tener enteros/, V);
 });
 
+t('definicion por indices: «θ_i:expr» con i un vector asigna en esas posiciones de θ (columna con "" en las demas); T_c y los escalares siguen siendo variables', () => {
+  const doc = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {}, decimal: '.' };
+  const lines = ['i:3..1..4', 'A:[10;20;30;40]', 'T:5', 'c:[1,2]', 'T_c:7', 'θ_i:A_i.*2=', 'θ_3=', 'θ_4=', 'θ_1=', 'θ_i=', 'size(θ)=', 'T_c=', 'B_i:[1;2]', 'B_i:B_i+1', 'B_3=', 'B_4='];
+  doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$$' + lines.join('\n') + '$$' };
+  const s = plainText(textValue(doc, doc.texts.t1));
+  assert.match(s, /θ_i:=A_i\.\*2=\[60; 80\]/); // la formula se ve, y su valor con «=»
+  assert.match(s, /θ_3=60/); assert.match(s, /θ_4=80/); assert.match(s, /θ_1="“”"/); // un hueco es la cadena vacia
+  assert.match(s, /θ_i=\[60; 80\]/); assert.match(s, /size\(θ\)=\[4, 1\]/);
+  assert.match(s, /T_c=7/); // T es un escalar: T_c es otra variable, no T(c)
+  assert.match(s, /B_3=2/); assert.match(s, /B_4=3/); // sobre un vector que ya existe se asigna en esas posiciones (B_i:B_i+1 lee 1 y 2 y deja 2 y 3)
+});
+
 console.log(`\n${passed} pruebas de vectores y matrices pasaron`);

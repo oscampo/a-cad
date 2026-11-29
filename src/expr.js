@@ -1473,7 +1473,14 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const n = parts.length === 2 ? (pos === 0 ? R : C) : (R === 1 ? C : R);
       if (s0 === ':') return Array.from({ length: n }, (_, t) => t + 1);
       const rg = rangeSplit(s0);
-      if (!rg) return [one(s0, n)];
+      if (!rg) { // un indice, o un vector de indices (A_i:... con i:[2,5,7]): se asigna en esas posiciones
+        const ev = evalExpr(s0, { vars: { ...vars, end: { v: n, r: false } }, depth: depth + 1, globals, allowMat: true });
+        if (!ev.mat) return [one(s0, n)];
+        const l = idxList(ev.mat, s0, k.base).list, bad = l.find((t) => t < 1);
+        if (bad !== undefined) throw new Error(`El índice «${s0}» de «${k.base}» debe ser un entero desde 1 (hay un ${bad})`);
+        grow(Math.max(...l));
+        return l;
+      }
       const lo = one(rg[0], n), hi = one(rg[1], n);
       if (lo > hi) throw new Error(`El rango «${s0}» de «${name}» va de menor a mayor`);
       grow(hi);

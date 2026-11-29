@@ -509,6 +509,19 @@ export function solveCall(expr) {
   return { eqs, names, vec };
 }
 
+// «θ_i:expr»: si el nombre es «base_sub», sub es una variable que vale un vector de enteros (desde 1) y base no es una cota ni un escalar, la definicion asigna en esas posiciones de base.
+// Si base no existe, se crea como una columna de «""» del tamano del mayor indice. null: es una variable llamada asi, como siempre.
+function indexedDef(name, cur, dimVars) {
+  const m = /^(.+)_([\p{L}][\p{L}\p{N}_]*)$/u.exec(name);
+  if (!m) return null;
+  const [, base, sub] = m, ix = cur[sub], old = cur[base];
+  if (!ix || !(ix.vec || ix.mat) || ix.im || ix.mi || (name in cur) || (base in dimVars)) return null;
+  const list = ix.vec ? ix.vec : ix.mat.flat();
+  if (list.length < 2 || (ix.mat && ix.mat.length > 1 && ix.mat[0].length > 1) || !list.every((t) => Number.isInteger(t) && t >= 1)) return null;
+  if (old && !(old.vec || old.mat || old.cells || old.strs)) return null; // un escalar o una funcion con ese nombre: «base_sub» es otra variable
+  const init = old || { cells: Array.from({ length: Math.max(...list) }, () => [{ str: '' }]) };
+  return { base, sub, init };
+}
 export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = []) {
   setAngleMode(doc);
   const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), goals: [] };
@@ -649,7 +662,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     if (e.why) { st.bad.add(k); st.errs.set(e.name, e.why); continue; }
     st.win.set(e.name, e);
     (st.byName.get(e.name) || st.byName.set(e.name, []).get(e.name)).push(e);
-    let val = null;
+    let val = null, ixfull = null, ixbase = null;
     if (e.params) val = { fn: { params: e.params, body: e.expr, ...(e.lib ? { lib: e.lib } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
@@ -657,9 +670,14 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         genAsg(e.name); takeMembers(); // takeMembers: descarta los de una llamada anterior
         const r = rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...cur, ...e.lib } : cur); // las funciones locales de un script
         val = valOf(r);
+        if (!e.script && !rg) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
+          const ixd = indexedDef(e.name, cur, dimVars);
+          if (ixd) ixfull = valOf(evalExpr('seq(' + ixd.base + '_(zzix):zzrhs; ' + ixd.base + ')', { vars: { ...cur, [ixd.base]: ixd.init, zzix: cur[ixd.sub], zzrhs: val }, allowMat: true, allowCplx: true })), ixbase = ixd.base;
+        }
       } catch (err) { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(err.message)}`); }
     }
-    if (val) {
+    if (val && ixfull) { cur[ixbase] = ixfull; env[ixbase] = ixfull; st.names.add(ixbase); st.defVal.set(k, val); } // una definicion por indices: el valor que se muestra es el de la formula; la variable es toda la lista
+    else if (val) {
       dropGen(e.name); cur[e.name] = val; env[e.name] = val; st.defVal.set(k, val); if (e.eq) st.fnEnv.set(k, { ...cur });
       const ks = [], bind = (k2, v) => { cur[k2] = v; env[k2] = v; st.names.add(k2); ks.push(k2); };
       if (val.gen) for (const [p, v] of Object.entries(genProps(val.gen))) bind(e.name + '.' + p, v); // p2.x, s1.L…: la variable manda sobre un elemento del dibujo con ese nombre

@@ -1660,6 +1660,7 @@ export const EN = {
   "Índice fuera de rango: «{0}» tiene {1} filas y pides el {2}": "Index out of range: «{0}» has {1} rows and you ask for number {2}",
   "Índice fuera de rango: «{0}» tiene {1} columnas y pides el {2}": "Index out of range: «{0}» has {1} columns and you ask for number {2}",
   "Índice fuera de rango: «{0}» tiene {1} elementos y pides el {2}": "Index out of range: «{0}» has {1} elements and you ask for number {2}",
+  "El índice «{0}» de «{1}» debe ser un entero desde 1 (hay un {2})": "The index «{0}» of «{1}» must be an integer from 1 (there is a {2})",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",
