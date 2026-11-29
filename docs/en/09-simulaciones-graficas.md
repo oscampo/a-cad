@@ -1,4 +1,4 @@
-<!-- es: 961225e924 -->
+<!-- es: bc11ba3694 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -90,7 +90,7 @@ A relation **without «vs»** that uses `x` and `y` (undefined) draws the **cont
 - **Automatic levels.** About 8, with "round" values, ignoring outliers (near a singularity the function overflows and would flatten the rest). Each curve carries its value and a color, from blue to red.
 - **Chosen levels.** With `=`: `h(x,y)=2`, `h(x,y)=[1,2,5]`, `h(x,y)=0..0.5..3` or `h(x,y)=0..3;7` (like a range in a definition). The levels are fixed numbers: they do not see `x` or `y`.
 - **Style.** A style in quotes chooses a single color and the line: `h(x,y)=[1,2] "r--"`.
-- **Resolution.** It adapts to how costly the function is to compute (about 1.5 s in total); *Samples* scales it (100 is automatic, 200 doubles the points per side).
+- **Resolution.** It adapts to how costly the function is to compute (about 3 s in total: a coarse grid, then only the cells that cross a level are refined); *Samples* scales it (100 is automatic, 200 doubles the points per side).
 - **Gaps.** Where the function fails (an `ln` of a negative number) nothing is drawn; the rest continues.
 
 A relation of x and y can go next to other «y vs x» relations in the same graph. It cannot be combined with `t` or actuators, and `x` and `y` must not be defined in the drawing.
