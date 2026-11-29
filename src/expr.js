@@ -1848,8 +1848,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (hi.v - lo.v + 1 > 100000) throw new Error(`${fn}: hasta 100000 términos`);
     const src = S.slice(toks[a0].i, toks[a1 - 1].j), name = xt.v, prod = fn === 'productoria';
     let acc = prod ? 1 : 0, d, n = 0;
+    const scope = { ...(vars || {}) }; // una sola copia de las variables para toda la serie: solo cambia la del indice (copiarlas en cada termino era lo que mas costaba)
     for (let k = lo.v; k <= hi.v; k++) {
-      const r = evalExpr(src, { radians, vars: { ...(vars || {}), [name]: { v: k, r: false } }, depth: depth + 1, globals: globals || vars });
+      scope[name] = { v: k, r: false };
+      const r = evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars });
       if (r.mat || r.cells) throw new Error(`${fn}: la expresión da un vector o una matriz; el término es un número`);
       if (r.im) throw new Error(`${fn}: la expresión da un número complejo; usa real(…) e imag(…) por separado`);
       if (r.str !== undefined || r.strs) throw new Error(`${fn}: la expresión da una cadena`);
@@ -1877,9 +1879,11 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (!sameDim(lo.d, hi.d) && !zero0(lo) && !zero0(hi)) throw new Error(`integral: los límites deben tener las mismas unidades (${unitMsg(lo.d)} y ${unitMsg(hi.d)})`);
     const xd = lo.d || hi.d, src = S.slice(toks[a0].i, toks[a1 - 1].j), name = xt.v;
     let fd, nev = 0;
+    const scope = { ...(vars || {}) }; // una sola copia: solo cambia la variable de integracion
     const f = (x) => {
       if (++nev > 20000) throw new Error('integral: la función necesita demasiadas evaluaciones (¿tiene una singularidad en el intervalo?)');
-      const r = evalExpr(src, { radians, vars: { ...(vars || {}), [name]: { v: x, r: false, d: xd } }, depth: depth + 1, globals: globals || vars });
+      scope[name] = { v: x, r: false, d: xd };
+      const r = evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars });
       if (r.mat) throw new Error('integral: la expresión da un vector; integra un número');
       if (r.im) throw new Error('integral: la expresión da un número complejo; integra real(…) e imag(…) por separado');
       if (r.str !== undefined || r.strs) throw new Error('integral: la expresión da una cadena');
