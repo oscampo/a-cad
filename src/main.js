@@ -4791,7 +4791,7 @@ async function makePdf() {
   const { buildPdf } = await import('./pdfout.js'); // pdf-lib solo se descarga al exportar
   const nc = document.createElement('canvas').getContext('2d');
   const norm = (c) => { nc.fillStyle = '#000'; nc.fillStyle = c; return nc.fillStyle; };
-  const loadFont = async (k) => { const r = await fetch(new URL('fonts/' + k + '.ttf', document.baseURI)); if (!r.ok) throw new Error('No pude cargar la fuente ' + k); return r.arrayBuffer(); };
+  const loadFont = async (k) => { const r = await fetch(new URL('fonts/' + k, document.baseURI)); if (!r.ok) throw new Error('No pude cargar la fuente ' + k); return r.arrayBuffer(); };
   return { ...(await buildPdf(pages, { loadFont, loadImage: pdfImage, norm, title: opts.fileBase || 'A-CAD' })), n: pages.length };
 }
 async function exportPDF() {

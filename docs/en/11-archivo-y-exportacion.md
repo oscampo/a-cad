@@ -1,4 +1,4 @@
-<!-- es: 08c3caac57 -->
+<!-- es: 80de8f0fb2 -->
 # 11. File and export
 
 Saving and opening drawings (also in a GitHub repository) and exporting to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -131,10 +131,10 @@ Each item can be **tested** (audio), **exported** and **deleted**.
 
 - It is **vector**: lines, fills, graphs and equations stay sharp at any zoom, and the text can be selected and searched.
 - Each sheet has the exact page size (letter or A4), with no added margins or headers; whatever falls outside the sheet does not appear. Without a page, a single sheet the size of the drawing comes out.
-- **Fonts**: they are embedded in the PDF (only the letters used), from the Liberation family, which measures the same as Times New Roman, Helvetica/Arial and Courier New, so the text sits where it does on screen. Other fonts (Palatino, Optima, the handwritten ones…) come out in the closest Liberation, fitted to the same width. A letter that none of them has is replaced by the closest one (for example `⋅` by `·`); if there is no replacement, the final message names it.
+- **Fonts**: they are embedded in the PDF: TeX Gyre Termes for Times (the same design and the same widths; it is the one used for equations) and Liberation for Helvetica/Arial and Courier New (only the letters used), which measure the same as the screen fonts, so the text sits in the same place. Other fonts (Palatino, Optima, the handwritten ones…) come out in the closest Liberation, fitted to the same width. A letter that none of them has is replaced by the closest one (for example `⋅` by `·`); if there is no replacement, the final message names it.
 - Line widths and the lettering of dimensions and graphs come out as they look on screen at actual size.
 - If a graph is still being calculated, wait until it finishes.
-- The first time it downloads the fonts (about 400 KB per style); after that it works offline.
+- The first time it downloads the fonts (between 140 and 400 KB per style); after that it works offline.
 
 ## SVG CUT
 

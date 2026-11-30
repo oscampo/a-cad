@@ -1,9 +1,9 @@
 // PDF vectorial propio (sin el dialogo de imprimir): cada hoja es la lista de dibujo de un SvgCtx (svgctx.js), escrita con pdf-lib.
-// El texto queda como texto, con fuentes Liberation incrustadas (solo las letras que se usan): miden igual que Times New Roman,
-// Arial/Helvetica y Courier New, asi lo medido en la pantalla calza en el PDF. Una fuente de la pantalla sin equivalente (Palatino,
+// El texto queda como texto, con fuentes incrustadas (solo las letras que se usan): TeX Gyre Termes para Times y Liberation para
+// Arial/Helvetica y Courier New, que miden igual que las de la pantalla, asi lo medido en la pantalla calza en el PDF. Una fuente de la pantalla sin equivalente (Palatino,
 // Optima…) sale en la Liberation mas parecida, estirada o comprimida a lo ancho para ocupar exactamente lo que ocupa en la pantalla.
 // Unidades: las del lienzo (px a 96 por pulgada); la pagina es en puntos (72 por pulgada), con y hacia abajo como el lienzo.
-import { PDFDocument, PDFOperator, PDFOperatorNames as OP, pushGraphicsState, popGraphicsState, concatTransformationMatrix, moveTo, lineTo, appendBezierCurve, closePath, stroke, fill, clip, clipEvenOdd, endPath, setLineWidth, setLineCap, setLineJoin, setDashPattern, setFillingRgbColor, setStrokingRgbColor, setGraphicsState, beginText, endText, setFontAndSize, setTextMatrix, showText, drawObject } from 'pdf-lib';
+import { PDFDocument, PDFDict, PDFName, PDFStream, PDFOperator, PDFOperatorNames as OP, pushGraphicsState, popGraphicsState, concatTransformationMatrix, moveTo, lineTo, appendBezierCurve, closePath, stroke, fill, clip, clipEvenOdd, endPath, setLineWidth, setLineCap, setLineJoin, setDashPattern, setFillingRgbColor, setStrokingRgbColor, setGraphicsState, beginText, endText, setFontAndSize, setTextMatrix, showText, drawObject } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 
 const PT = 72 / 96; // puntos por px
@@ -19,7 +19,10 @@ export function fontOf(css) {
       : /^\s*serif\s*$/.test(fam) ? 'serif' : 'sans';
   return { kind, italic, bold, size };
 }
-const FILE = { serif: 'LiberationSerif', sans: 'LiberationSans', mono: 'LiberationMono' };
+// serif: TeX Gyre Termes (clon de Times: mismo diseño y mismos anchos); lo que no tiene, de Liberation Serif.
+const FILE = { termes: 'TeXGyreTermes', serif: 'LiberationSerif', sans: 'LiberationSans', mono: 'LiberationMono' };
+const EXT = { termes: '.otf' };
+const CHAIN = { serif: ['termes', 'serif', 'sans', 'mono'], sans: ['sans', 'serif', 'mono'], mono: ['mono', 'sans', 'serif'] };
 const styleName = (it, b) => (b && it ? 'BoldItalic' : b ? 'Bold' : it ? 'Italic' : 'Regular');
 
 // Colores CSS -> {r, g, b, a} en 0..1. norm: el navegador traduce lo demas (nombres, hsl) a #rrggbb o rgba().
@@ -50,11 +53,12 @@ export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CA
   // cada fuente se lee una vez (para saber que letras tiene) y se incrusta solo si se usa
   const faces = new Map(), embeds = new Map(), missing = new Set();
   const getFont = (kind, it, b) => {
-    const k = FILE[kind] + '-' + styleName(it, b);
+    const k = FILE[kind] + '-' + styleName(it, b) + (EXT[kind] || '.ttf');
     if (!faces.has(k)) faces.set(k, (async () => { const bytes = await loadFont(k); return { k, bytes, fk: fontkit.create(new Uint8Array(bytes)) }; })());
     return faces.get(k);
   };
-  const emb = (F) => { if (!embeds.has(F.k)) embeds.set(F.k, pdf.embedFont(F.bytes, { subset: true })); return embeds.get(F.k); };
+  // las OTF (CFF) van enteras: el recorte de pdf-lib las deja invalidas (pdftoppm no las lee); las TTF, solo con las letras usadas
+  const emb = (F) => { if (!embeds.has(F.k)) embeds.set(F.k, pdf.embedFont(F.bytes, { subset: !F.k.endsWith('.otf') })); return embeds.get(F.k); };
   const has = (F, ch) => { const cp = ch.codePointAt(0); return cp < 32 || F.fk.hasGlyphForCodePoint(cp); };
   const colorCache = new Map(), col = (c) => { if (!colorCache.has(c)) colorCache.set(c, parseColor(c, norm)); return colorCache.get(c); };
 
@@ -102,13 +106,12 @@ export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CA
       else if (it.t === 'text') {
         const c = col(it.color), a = c.a * (it.alpha ?? 1);
         if (a <= 0) continue;
-        const fo = fontOf(it.font), F = await getFont(fo.kind, fo.italic, fo.bold);
+        const fo = fontOf(it.font), order = CHAIN[fo.kind], F = await getFont(order[0], fo.italic, fo.bold);
         // tramos: cada letra con la primera fuente que la tiene (la del texto, luego las otras dos); si ninguna, su reemplazo
-        const order = [fo.kind, ...['sans', 'serif', 'mono'].filter((k) => k !== fo.kind)];
         const runs = [];
         for (let ch of it.s) {
           let FF = null;
-          for (const k of order) { const G = k === fo.kind ? F : await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } }
+          for (const k of order) { const G = k === order[0] ? F : await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } }
           if (!FF && SUBST[ch]) { ch = SUBST[ch]; for (const k of order) { const G = await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } } }
           if (!FF) { missing.add(ch); FF = F; }
           if (runs.length && runs[runs.length - 1].F === FF) runs[runs.length - 1].s += ch; else runs.push({ F: FF, s: ch });
@@ -138,6 +141,8 @@ export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CA
     ops.push(popGraphicsState());
     page.pushOperators(...ops);
   }
+  await pdf.flush();
+  fixOpenType(pdf, await Promise.all([...embeds].filter(([k]) => k.endsWith('.otf')).map(([, f]) => f)));
   const bytes = await pdf.save();
   return { bytes, missing: [...missing] };
 }
@@ -147,4 +152,19 @@ function fontName(page, f) {
   const cache = (page.__acadFonts ||= new Map());
   if (!cache.has(f)) cache.set(f, page.node.newFontDictionary(f.name, f.ref));
   return cache.get(f);
+}
+
+// pdf-lib incrusta una OpenType con contornos CFF (las .otf) como si fuera TrueType (CIDFontType2 + FontFile2), lo que la especificacion
+// no permite (y un visor estricto puede rechazar): se declara como lo que es, CIDFontType0 + FontFile3 /OpenType. Va entera (sin
+// recortar), asi los CID que escribio pdf-lib (los numeros de glifo) siguen valiendo. fonts: las PDFFont de las .otf.
+function fixOpenType(pdf, fonts) {
+  const N = (s) => PDFName.of(s), ctx = pdf.context;
+  for (const f of fonts) {
+    const t0 = ctx.lookup(f.ref, PDFDict), cid = t0 && ctx.lookup(t0.lookup(N('DescendantFonts')).get(0), PDFDict);
+    const fd = cid && ctx.lookup(cid.get(N('FontDescriptor')), PDFDict), ref = fd?.get(N('FontFile2'));
+    const st = ref && ctx.lookup(ref);
+    if (!(st instanceof PDFStream) || cid.get(N('Subtype')) !== N('CIDFontType2')) continue;
+    cid.set(N('Subtype'), N('CIDFontType0')); cid.delete(N('CIDToGIDMap'));
+    fd.delete(N('FontFile2')); fd.set(N('FontFile3'), ref); st.dict.set(N('Subtype'), N('OpenType'));
+  }
 }

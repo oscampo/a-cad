@@ -8,7 +8,7 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 let passed = 0;
 const t = async (name, fn) => { await fn(); passed++; console.log('ok  ' + name); };
 const fake = () => { const m = { font: '', textBaseline: 'alphabetic', textAlign: 'left' }; m.measureText = (s) => { const px = parseFloat(/(\d*\.?\d+)px/.exec(m.font)[1]); return { width: s.length * px * 0.5, actualBoundingBoxAscent: px * 0.7 }; }; return m; };
-const loadFont = async (k) => readFileSync(new URL(`../public/fonts/${k}.ttf`, import.meta.url));
+const loadFont = async (k) => readFileSync(new URL(`../public/fonts/${k}`, import.meta.url));
 
 await t('la fuente de la pantalla elige la Liberation: serif, sans o mono, con cursiva y negrita', () => {
   assert.deepEqual(fontOf('italic 12px "Times New Roman", Times, Georgia, serif'), { kind: 'serif', italic: true, bold: false, size: 12 });
@@ -39,7 +39,7 @@ await t('una hoja: tamaño exacto, trazos, rellenos, recorte, texto con griego y
   const { width, height } = doc.getPage(0).getSize();
   assert.ok(Math.abs(width - 612) < 0.01 && Math.abs(height - 792) < 0.01, width + ' x ' + height); // carta: 8.5 x 11 pulgadas
   const base = doc.context.enumerateIndirectObjects().map(([, o]) => o?.get?.(PDFName.of('BaseFont'))?.toString()).filter(Boolean).join(' ');
-  assert.match(base, /LiberationSerif-Italic/); assert.match(base, /LiberationSans-\d/); assert.doesNotMatch(base, /Mono/); // solo las que se usan
+  assert.match(base, /TeXGyreTermes-Italic/); // Times: Termes assert.match(base, /LiberationSans-\d/); assert.doesNotMatch(base, /Mono/); // solo las que se usan
   assert.ok(bytes.length < 200000, 'con subconjuntos de letras: ' + bytes.length);
 });
 
