@@ -2,6 +2,11 @@
 
 Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo que puede hacer que un dibujo anterior se vea o calcule distinto) y **Corregido**. Cada punto empieza por el área (Textos, Cotas, Árbol de elementos…) y una frase con lo esencial; el resto es el detalle. Las versiones anteriores a la v1.9.0 están en un solo bloque. Los cambios que todavía no tienen versión van en «Sin publicar».
 
+## Sin publicar
+
+### Cambia el comportamiento
+- Archivo: **el desplegable está ordenado en secciones** (documento, GitHub, Insertar, Datos y Exportar), con un icono propio para cada entrada (antes varias repetían el de la carpeta, el de imagen o el de SVG). Las cinco entradas de exportación se juntaron en **Exportar…**, que abre un cuadro con PDF, PNG, SVG, SVG para corte láser y DXF, cada uno con una línea que dice para qué sirve; el último formato usado queda resaltado y el orden no cambia. El menú pasa de 14 entradas a 10.
+
 ## v3.0.0 (2026-11-29)
 
 ### Cambia el comportamiento
