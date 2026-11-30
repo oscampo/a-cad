@@ -43,7 +43,7 @@ export function parseColor(c, norm) {
 }
 
 // Letras que ninguna Liberation tiene: la mas parecida que si tienen (si tampoco, se deja y sale el recuadro vacio).
-const SUBST = { '⋅': '·', '∙': '·', '⋮': '⁞', '⋯': '…', '⋱': '…', '−': '-', '′': "'", '″': '"', '⟨': '<', '⟩': '>', '∗': '*', '⚠': '▲', '▶': '►', '✓': '√', '✔': '√', '✗': '×', '✘': '×' }; // ⚠ (avisos de error): un triangulo lleno
+const SUBST = { '⋅': '·', '∙': '·', '⋮': '⁞', '⋯': '…', '⋱': '…', '−': '-', '′': "'", '″': '"', '⟨': '<', '⟩': '>', '∗': '*', '▶': '►', '✓': '√', '✔': '√', '✗': '×', '✘': '×' }; 
 
 // pages: [{ ctx: SvgCtx, wmm, hmm }]. loadFont(nombre de archivo sin extension) -> ArrayBuffer. loadImage(it) -> {bytes, png} o null.
 export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CAD' } = {}) {
@@ -108,26 +108,38 @@ export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CA
         if (a <= 0) continue;
         const fo = fontOf(it.font), order = CHAIN[fo.kind], F = await getFont(order[0], fo.italic, fo.bold);
         // tramos: cada letra con la primera fuente que la tiene (la del texto, luego las otras dos); si ninguna, su reemplazo
-        const runs = [];
+        const runs = [], EM = 0.9; // ⚠ (los avisos de error): ninguna fuente lo tiene; se dibuja (triangulo y signo), de 0.9 em de ancho
         for (let ch of it.s) {
+          if (ch === '⚠' && ![F, ...await Promise.all(order.slice(1).map((k) => getFont(k, fo.italic, fo.bold)))].some((G) => has(G, ch))) { runs.push({ warn: true }); continue; }
           let FF = null;
           for (const k of order) { const G = k === order[0] ? F : await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } }
           if (!FF && SUBST[ch]) { ch = SUBST[ch]; for (const k of order) { const G = await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } } }
           if (!FF) { missing.add(ch); FF = F; }
-          if (runs.length && runs[runs.length - 1].F === FF) runs[runs.length - 1].s += ch; else runs.push({ F: FF, s: ch });
+          const last = runs[runs.length - 1];
+          if (last && !last.warn && last.F === FF) last.s += ch; else runs.push({ F: FF, s: ch });
         }
-        for (const r of runs) r.f = await emb(r.F);
-        const wpdf = runs.reduce((w, r) => w + r.f.widthOfTextAtSize(r.s, fo.size), 0);
+        for (const r of runs) if (!r.warn) r.f = await emb(r.F);
+        const rw = (r) => (r.warn ? EM * fo.size : r.f.widthOfTextAtSize(r.s, fo.size));
+        const wpdf = runs.reduce((w, r) => w + rw(r), 0);
         const hs = wpdf > 0 && it.w > 0 ? Math.max(0.5, Math.min(2, it.w / wpdf)) : 1; // a lo ancho, lo que mide en la pantalla
         ops.push(pushGraphicsState(), ...cm(it.tr));
         if (a < 1) ops.push(setGraphicsState(gs(a, a)));
-        ops.push(setFillingRgbColor(c.r, c.g, c.b), beginText());
+        ops.push(setFillingRgbColor(c.r, c.g, c.b), setStrokingRgbColor(c.r, c.g, c.b));
         let x = it.x;
         for (const r of runs) {
-          ops.push(setFontAndSize(fontName(page, r.f), fo.size), setTextMatrix(hs, 0, 0, -1, x, it.y), showText(r.f.encodeText(r.s)));
-          x += r.f.widthOfTextAtSize(r.s, fo.size) * hs;
+          const w = rw(r) * hs;
+          if (r.warn) { // triangulo de contorno con la base en la linea base, y el signo de admiracion dentro
+            const z = fo.size, y = it.y, x0 = x + 0.05 * z, x1 = x + w - 0.05 * z, xm = (x0 + x1) / 2, top = y - 0.78 * z;
+            ops.push(setLineWidth(0.075 * z), setLineJoin(1), setLineCap(1), moveTo(x0, y), lineTo(x1, y), lineTo(xm, top), closePath(), stroke(),
+              setLineWidth(0.085 * z), moveTo(xm, top + 0.25 * z), lineTo(xm, y - 0.27 * z), stroke(),
+              moveTo(xm + 0.05 * z, y - 0.13 * z), appendBezierCurve(xm + 0.05 * z, y - 0.1 * z, xm + 0.028 * z, y - 0.08 * z, xm, y - 0.08 * z),
+              appendBezierCurve(xm - 0.028 * z, y - 0.08 * z, xm - 0.05 * z, y - 0.1 * z, xm - 0.05 * z, y - 0.13 * z),
+              appendBezierCurve(xm - 0.05 * z, y - 0.16 * z, xm - 0.028 * z, y - 0.18 * z, xm, y - 0.18 * z),
+              appendBezierCurve(xm + 0.028 * z, y - 0.18 * z, xm + 0.05 * z, y - 0.16 * z, xm + 0.05 * z, y - 0.13 * z), fill());
+          } else ops.push(beginText(), setFontAndSize(fontName(page, r.f), fo.size), setTextMatrix(hs, 0, 0, -1, x, it.y), showText(r.f.encodeText(r.s)), endText());
+          x += w;
         }
-        ops.push(endText(), popGraphicsState());
+        ops.push(popGraphicsState());
       } else if (it.t === 'image') {
         const im = loadImage ? await loadImage(it) : null;
         if (!im) continue;
