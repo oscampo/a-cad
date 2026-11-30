@@ -261,6 +261,7 @@ export const FUNC_GROUPS = [
       ['', 'Con límites y <code>==</code>: el valor exacto (con <code>=</code>, el numérico).', 'int_0^1(x^2)dx==', '1/3', 't'],
       ['<code>expand(expr)</code>, <code>factor(expr)</code>', 'Expandir y factorizar (solo con <code>==</code>).', 'factor(x^2-5*x+6)==', '(x-3)*(x-2)', 't'],
       ['', '', 'expand((x+1)^2)==', 'x^2+2*x+1', 't'],
+      ['<code>[…]==</code>', 'Vectores y matrices: cada elemento por separado (y cada uno se comprueba). Sirve para el gradiente o el hessiano; también <code>deriv</code>, <code>integral</code>, <code>expand</code> y <code>factor</code> de una matriz, + y − entre matrices del mismo tamaño, un número por una matriz, el producto de matrices y una función del documento cuya fórmula es una matriz. Con <code>H(x; y):[…]==</code> la fórmula de H es la matriz exacta.', 'f(x;y):x^2*y\n[deriv(f(x;y); x), deriv(f(x;y); y)]==', '[2*x*y, x^2]', 't'],
       ['<code>solve(ec; x)==</code>', 'Despeje simbólico: las soluciones como fórmulas (sin asignar nada; con <code>=</code> es el <code>solve</code> numérico). También sistemas: <code>solve(ec1; ec2; x; y)==</code>.', 'solve(sigma==M*c/I; I)==', 'M*c/σ', 't'],
     ],
   },

@@ -5,6 +5,7 @@ import { evalExpr, setAngleMode } from '../src/expr.js';
 import { symEval, setSymLoader, loadSym, symLoadAll, symReady, toAst } from '../src/symbolic.js';
 import { textValue, plainText, calcNotation } from '../src/text.js';
 import { calcPieces } from '../src/tvars.js';
+import { setDecimal } from '../src/locale.js';
 
 let passed = 0;
 const t = async (name, fn) => { await fn(); passed++; console.log('ok  ' + name); };
@@ -89,8 +90,29 @@ await t('lo que no se puede: un ⚠ con el motivo, nunca un resultado sin compro
   assert.throws(() => sym('integral(exp(-x^2); x)'), /función especial/);
   assert.throws(() => sym('2*integral(x; x)'), /va sola/);
   assert.throws(() => sym('max(x; 1)'), /no se puede usar/);
-  assert.throws(() => sym('[1, 2]'), /vectores/);
+  assert.throws(() => sym('[x, y]^2'), /potencia de una matriz/);
+  assert.throws(() => sym('sin([x, y])'), /sobre una matriz/);
+  assert.throws(() => sym('[x, 1; 2]'), /mismo número de elementos/);
+  assert.throws(() => sym('[x, y]+[x; y]'), /mismo tamaño/);
+  assert.throws(() => sym('[x, deriv(e^(x^2); y; 0)]'), /elemento 2: deriv: el orden/);
   assert.throws(() => sym('solve(x+1; x)'), /primero las ecuaciones/);
+});
+
+await t('vectores y matrices: elemento por elemento (gradiente, hessiano, producto, funcion del documento que da una matriz)', () => {
+  const V = { f: { fn: { params: ['x', 'y'], body: '(1-x)^2+100*(y-x^2)^2' } } };
+  V.H = { fn: { params: ['x', 'y'], body: '[deriv(f(x;y); x; 2), deriv(deriv(f(x;y); x); y); deriv(deriv(f(x;y); y); x), deriv(f(x;y); y; 2)]' } };
+  assert.equal(sym('[deriv(f(x;y); x), deriv(f(x;y); y)]', V), '[400*x^3-400*x*y+2*x-2, -200*x^2+200*y]');
+  assert.equal(sym('H(x; y)', V), '[1200*x^2-400*y+2, -400*x; -400*x, 200]');
+  assert.equal(sym('deriv([x^2, sin(x); x*y, e^x]; x)'), '[2*x, cos(x); y, e^x]');
+  assert.equal(sym('[1, x; 0, 1]*[a; b]'), '[x*b+a; b]');
+  assert.equal(sym('2*[x, y]+[x, -y]'), '[3*x, y]');
+  assert.equal(sym('integral([x, x^2]; x)'), '[1/2*x^2, 1/3*x^3]');
+  const d = page('f(x;y):(1-x)^2+100*(y-x^2)^2\nH(x;y):[deriv(f(x;y); x; 2), deriv(deriv(f(x;y); x); y); deriv(deriv(f(x;y); y); x), deriv(f(x;y); y; 2)]==\nH(1;1)=');
+  const s = shown(d);
+  assert.match(s, /-=\[1200\*x\^2-400\*y\+2, -400\*x; -400\*x, 200\]/);
+  assert.match(s, /H\(1;1\)=\[802, -400; -400, 200\]/); // con la formula exacta: sin el error de las diferencias finitas
+  setDecimal(','); // con coma decimal: elementos con «;» y filas con «|»
+  try { assert.equal(sym('deriv([x^2; 0,5*x | x*y; 1]; x)'), '[2*x; 1/2 | y; 0]'); } finally { setDecimal(null); }
 });
 
 await t('en un texto: «≡» con el resultado; «g(x):deriv(f(x); x)==» deja la derivada como formula de g', () => {

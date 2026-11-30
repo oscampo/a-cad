@@ -815,3 +815,14 @@ solución incompleta	incomplete solution
 Una solución no cumple la ecuación al comprobarla con números: no la muestro	A solution does not satisfy the equation when checked with numbers: I do not show it
 Con coma decimal los valores se separan con «;»: solve(x^2-y==0; x)==	With decimal comma, values are separated with «;»: solve(x^2-y==0; x)==
 Solo hay soluciones complejas: A-CAD muestra las reales	There are only complex solutions: A-CAD shows the real ones
+Las filas de una matriz deben tener el mismo número de elementos	The rows of a matrix must have the same number of elements
+Aquí no puede ir una matriz: la matriz va sola, o con deriv, integral, expand, factor, + - y *	A matrix cannot go here: the matrix goes alone, or with deriv, integral, expand, factor, + - and *
+Una matriz dentro de otra (por bloques) todavía no se calcula de forma simbólica	A matrix inside another (block matrix) is not calculated symbolically yet
+Una ecuación con matrices no se puede calcular de forma simbólica	An equation with matrices cannot be calculated symbolically
+Un número y una matriz no se suman ni se restan: multiplica el número por una matriz de unos	A number and a matrix are not added or subtracted: multiply the number by a matrix of ones
+Para sumar o restar, las matrices deben ser del mismo tamaño (hay {0} y {1})	To add or subtract, the matrices must be the same size (they are {0} and {1})
+Para multiplicar matrices, las columnas de la primera deben ser las filas de la segunda (hay {0} y {1})	To multiply matrices, the columns of the first must equal the rows of the second (they are {0} and {1})
+La potencia de una matriz no se calcula de forma simbólica: multiplícala por sí misma	The power of a matrix is not calculated symbolically: multiply it by itself
+No se puede dividir entre una matriz	You cannot divide by a matrix
+{0}: solo el primer valor puede ser una matriz	{0}: only the first value can be a matrix
+«{0}» no se calcula de forma simbólica sobre una matriz	«{0}» is not calculated symbolically on a matrix

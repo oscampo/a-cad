@@ -276,6 +276,7 @@ Una línea que termina en `==` se calcula de forma **simbólica** y se dibuja co
 |  | Con límites y `==`: el valor exacto (con `=`, el numérico). | `int_0^1(x^2)dx==` | `1/3` |
 | `expand(expr)`, `factor(expr)` | Expandir y factorizar (solo con `==`). | `factor(x^2-5*x+6)==` | `(x-3)*(x-2)` |
 |  |  | `expand((x+1)^2)==` | `x^2+2*x+1` |
+| `[…]==` | Vectores y matrices: cada elemento por separado (y cada uno se comprueba). Sirve para el gradiente o el hessiano; también `deriv`, `integral`, `expand` y `factor` de una matriz, + y − entre matrices del mismo tamaño, un número por una matriz, el producto de matrices y una función del documento cuya fórmula es una matriz. Con `H(x; y):[…]==` la fórmula de H es la matriz exacta. | `f(x;y):x^2*y`<br>`[deriv(f(x;y); x), deriv(f(x;y); y)]==` | `[2*x*y, x^2]` |
 | `solve(ec; x)==` | Despeje simbólico: las soluciones como fórmulas (sin asignar nada; con `=` es el `solve` numérico). También sistemas: `solve(ec1; ec2; x; y)==`. | `solve(sigma==M*c/I; I)==` | `M*c/σ` |
 
 ## Datos entre dibujos

@@ -11,7 +11,7 @@
 // Angulos: con «Angulos en grados» las funciones trigonometricas reciben grados. Para el motor, sin(u) es Sin(dg·u) (dg = pi/180, un
 // simbolo constante) y asin(u) es Arcsin(u)/dg; de vuelta, Sin(dg·u) es sin(u) y un dg suelto es (pi/180).
 import { evalExpr, angleRad, normName, rewriteSeries } from './expr.js';
-import { decimalMode, argText, localNum } from './locale.js';
+import { decimalMode, argText, localNum, elemChar, rowChar } from './locale.js';
 import { sameDim } from './units.js';
 
 export class SymPending extends Error { constructor() { super('cargando el cálculo simbólico'); this.pending = true; } }
@@ -84,6 +84,7 @@ function lex(src) {
     }
     if (s.startsWith('==', i)) { out.push({ t: 'op', v: '==' }); i += 2; continue; }
     if (c === ',' && dec === ',') throw err('Con coma decimal los valores se separan con «;»: solve(x^2-y==0; x)==');
+    if (c === '|' && dec === ',') { out.push({ t: 'sep', v: '|' }); i++; continue; } // con coma decimal, las filas de una matriz: [a; b | c; d]
     if ('+-*/^()[];,·×−'.includes(c)) {
       const v = c === '·' || c === '×' ? '*' : c === '−' ? '-' : c;
       out.push({ t: v === ';' || (v === ',' && dec !== ',') ? 'sep' : 'op', v }); i++; continue;
@@ -118,7 +119,15 @@ export function toAst(src) {
     if (t.t === 'num') return { k: 'num', v: t.v };
     if (t.t === 'unit') return { k: 'unit', v: t.v };
     if (t.t === 'op' && t.v === '(') { const e = eq(); if (!isOp(')')) throw err('Falta cerrar un paréntesis'); p++; return e; }
-    if (t.t === 'op' && t.v === '[') throw err('El cálculo simbólico trabaja con números y expresiones, no con vectores ni matrices');
+    if (t.t === 'op' && t.v === '[') { // vector o matriz: [a, b; c, d] (con coma decimal [a; b | c; d])
+      if (isOp(']')) throw err('Una matriz no puede estar vacía');
+      const rows = [[]];
+      for (;;) { rows.at(-1).push(eq()); const s = peek(); if (s?.t === 'sep') { p++; if (s.v === rowChar()) rows.push([]); continue; } break; }
+      if (!isOp(']')) throw err('Falta cerrar un corchete');
+      p++;
+      if (rows.some((r) => r.length !== rows[0].length)) throw err('Las filas de una matriz deben tener el mismo número de elementos');
+      return { k: 'mat', rows };
+    }
     if (t.t === 'name') {
       if (isOp('(')) {
         p++;
@@ -165,6 +174,7 @@ function toMj(ctx, n) {
     case 'eq': return ['Equal', toMj(ctx, n.a), toMj(ctx, n.b)];
     case 'bin': return [{ '+': 'Add', '-': 'Subtract', '*': 'Multiply', '/': 'Divide', '^': 'Power' }[n.op], toMj(ctx, n.a), toMj(ctx, n.b)];
     case 'call': return callMj(ctx, n);
+    case 'mat': throw err('Aquí no puede ir una matriz: la matriz va sola, o con deriv, integral, expand, factor, + - y *');
   }
   throw err('Expresión que no entiendo');
 }
@@ -209,6 +219,62 @@ function substAst(n, sub) {
     case 'neg': return { ...n, a: substAst(n.a, sub) };
     case 'bin': case 'eq': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
     case 'call': return { ...n, args: n.args.map((x) => substAst(x, sub)) };
+    case 'mat': return { ...n, rows: n.rows.map((r) => r.map((x) => substAst(x, sub))) };
+    default: return n;
+  }
+}
+
+// ---- vectores y matrices: se calculan elemento por elemento. lift lleva las matrices hacia arriba: deriv([a, b]; x) es
+// [deriv(a; x), deriv(b; x)], k*[a, b] es [k*a, k*b], [..]+[..] suma elemento a elemento, [..]*[..] es el producto de matrices y una
+// funcion del documento cuya formula es una matriz se expande. Devuelve una expresion sin matrices o { k:'mat', rows } con celdas sin
+// matrices; lo que no tiene sentido elemento por elemento (sin([a, b]), [..]^2) da el motivo.
+const isMat = (n) => n?.k === 'mat';
+const mapMat = (m, f) => ({ k: 'mat', rows: m.rows.map((r) => r.map(f)) });
+const sizeOf = (m) => `${m.rows.length}×${m.rows[0].length}`;
+const ELEMWISE = new Set(['deriv', 'integral', 'simplify', 'expand', 'factor']);
+function lift(n, vars, depth = 0) {
+  const L = (x) => lift(x, vars, depth);
+  switch (n.k) {
+    case 'mat': {
+      const rows = n.rows.map((r) => r.map(L));
+      if (rows.some((r) => r.some(isMat))) throw err('Una matriz dentro de otra (por bloques) todavía no se calcula de forma simbólica');
+      return { k: 'mat', rows };
+    }
+    case 'neg': { const a = L(n.a); return isMat(a) ? mapMat(a, (c) => ({ k: 'neg', a: c })) : { ...n, a }; }
+    case 'eq': { const a = L(n.a), b = L(n.b); if (isMat(a) || isMat(b)) throw err('Una ecuación con matrices no se puede calcular de forma simbólica'); return { ...n, a, b }; }
+    case 'bin': {
+      const a = L(n.a), b = L(n.b);
+      if (!isMat(a) && !isMat(b)) return { ...n, a, b };
+      if (n.op === '+' || n.op === '-') {
+        if (!isMat(a) || !isMat(b)) throw err('Un número y una matriz no se suman ni se restan: multiplica el número por una matriz de unos');
+        if (sizeOf(a) !== sizeOf(b)) throw err(`Para sumar o restar, las matrices deben ser del mismo tamaño (hay ${sizeOf(a)} y ${sizeOf(b)})`);
+        return { k: 'mat', rows: a.rows.map((r, i) => r.map((c, q) => ({ k: 'bin', op: n.op, a: c, b: b.rows[i][q] }))) };
+      }
+      if (n.op === '*' && isMat(a) && isMat(b)) { // producto de matrices
+        if (a.rows[0].length !== b.rows.length) throw err(`Para multiplicar matrices, las columnas de la primera deben ser las filas de la segunda (hay ${sizeOf(a)} y ${sizeOf(b)})`);
+        return { k: 'mat', rows: a.rows.map((r) => b.rows[0].map((_, q) => r.map((c, k) => ({ k: 'bin', op: '*', a: c, b: b.rows[k][q] })).reduce((s, t) => ({ k: 'bin', op: '+', a: s, b: t })))) };
+      }
+      if (n.op === '*') return isMat(a) ? mapMat(a, (c) => ({ k: 'bin', op: '*', a: c, b })) : mapMat(b, (c) => ({ k: 'bin', op: '*', a, b: c }));
+      if (n.op === '/' && isMat(a) && !isMat(b)) return mapMat(a, (c) => ({ k: 'bin', op: '/', a: c, b }));
+      throw err(n.op === '^' ? 'La potencia de una matriz no se calcula de forma simbólica: multiplícala por sí misma' : 'No se puede dividir entre una matriz');
+    }
+    case 'call': {
+      const fn = vars?.[n.f]?.fn;
+      if (fn && /\[/.test(String(fn.body))) { // una funcion del documento cuya formula tiene matrices: se expande
+        if (fn.params.length !== n.args.length) throw err(`«${n.f}» recibe ${fn.params.length} valor${fn.params.length === 1 ? '' : 'es'}`);
+        if (depth > 12) throw err(`«${n.f}» se llama a sí misma demasiadas veces`);
+        const sub = Object.fromEntries(fn.params.map((q, i) => [String(q).trim(), n.args[i]]));
+        const body = lift(substAst(toAst(fn.body), sub), vars, depth + 1);
+        if (isMat(body)) return body;
+      }
+      const args = n.args.map(L);
+      if (ELEMWISE.has(n.f) && isMat(args[0])) {
+        if (args.slice(1).some(isMat)) throw err(`${n.f}: solo el primer valor puede ser una matriz`);
+        return mapMat(args[0], (c) => ({ ...n, args: [c, ...args.slice(1)] }));
+      }
+      if (args.some(isMat)) throw err(`«${n.f}» no se calcula de forma simbólica sobre una matriz`);
+      return { ...n, args };
+    }
     default: return n;
   }
 }
@@ -374,10 +440,20 @@ function numericAst(n) {
 }
 function symEval1(src0, vars, deg) {
   const src = rewriteSeries(String(src0)); // «int(x^2)dx» e «int_0^1(x^2)dx» como integral(...)
-  const ast = toAst(src);
-  const ctx = { vars, names: new Map(), units: new Map(), deg };
+  const ast0 = toAst(src);
   // solve(ec1; ...; x; y)==: despeje simbolico
-  if (ast.k === 'call' && ast.f === 'solve') return solveSym(ctx, ast, vars);
+  if (ast0.k === 'call' && ast0.f === 'solve') return solveSym({ vars, names: new Map(), units: new Map(), deg }, ast0, vars);
+  const L = lift(ast0, vars);
+  if (!isMat(L)) return { text: symScalar(ast0, vars, deg) };
+  // una matriz: cada elemento por separado (cada uno con su comprobacion); el primero que falla dice donde
+  const big = L.rows.length > 1 && L.rows[0].length > 1;
+  const cells = L.rows.map((r, i) => r.map((c, q) => {
+    try { return symScalar(c, vars, deg); } catch (e) { if (e.pending) throw e; throw err(`elemento ${big ? `(${i + 1}, ${q + 1})` : i + q + 1}: ${e.message}`); }
+  }));
+  return { text: '[' + cells.map((r) => r.join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']', mat: cells };
+}
+function symScalar(ast, vars, deg) {
+  const ctx = { vars, names: new Map(), units: new Map(), deg };
   // una integral indefinida va sola (o como formula de una funcion): no tiene un valor que comprobar dentro de otra expresion
   const topInt = ast.k === 'call' && ast.f === 'integral' && ast.args.length === 2;
   let j = toMj(ctx, ast);
@@ -397,7 +473,7 @@ function symEval1(src0, vars, deg) {
   if (topInt) { const x = ast.args[1].v; good = verify(srcOf(ast.args[0]), `deriv(${text}${argText()} ${x})`, free, vars); }
   else good = verify(srcOf(numericAst(ast)), text, free, vars);
   if (!good) throw err('El resultado no coincide con la expresión al comprobarlo con números: no lo muestro');
-  return { text };
+  return text;
 }
 // Los simbolos NO se declaran (p. ej. como reales): con «x» e «y» reales, Compute Engine 0.207 no despeja x de x^2-y=0 (no sabe si
 // y >= 0) y devuelve nada; y la declaracion queda en el motor para todos los calculos siguientes que usen ese simbolo. Sin declarar
