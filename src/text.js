@@ -152,11 +152,12 @@ export function textValue(doc, t) {
 function scriptShown(doc, t, s) {
   const p = scriptStmt(s);
   let err = p.err || null;
-  if (!err && p.name) { const e = textVars(doc).errs.get(p.name); if (e) err = e.replace(/^script «[^»]*»: /, ''); }
+  for (const n of p.defs ? p.defs.map((d) => d.name) : [p.name]) { if (err || !n) break; const e = textVars(doc).errs.get(n); if (e) err = e.replace(/^script «[^»]*»: /, ''); } // un bloque sin firma: el error de cualquiera de sus variables
   const fence = (body) => '```\n' + body + '\n```';
   if (!t.open) return fence('▸ ' + p.sig + (err ? '  ⚠' : ''));
   const lines = s.split('\n'), head = lines[0].replace(/^%\s*/, '');
-  return fence(['▾ ' + head, ...lines.slice(1), ...(err ? ['⚠ ' + err] : [])].join('\n'));
+  const title = p.block ? '% ' + (head.replace(/^#\s*/, '') || p.sig) : head; // un bloque sin firma: «▾ % m» (sus variables) o su comentario
+  return fence(['▾ ' + title, ...lines.slice(1), ...(err ? ['⚠ ' + err] : [])].join('\n'));
 }
 // Una biblioteca insertada (t.lib, ver library.js y tvars.js) se dibuja como un bloque: colapsado, «▸ Nombre (alias) · v3», con ⚠ si algo
 // suyo falla o sus ángulos no son los del documento, y «⟳ v4» si en MyLibrary/ hay una versión nueva; expandido (t.open), sus nombres públicos.

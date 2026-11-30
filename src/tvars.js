@@ -174,13 +174,23 @@ export function scriptStmt(s) {
   let r = SCRIPTS.get(s);
   if (!r) {
     const q = parseScript(s);
+    if (q.block) { // un bloque sin firma: una definicion por cada variable que crea (el bloque entero y despues esa variable)
+      const S = '; ', lib = q.lib && Object.keys(q.lib).length ? { lib: q.lib } : {};
+      const defs = q.err ? [{ k: 'def', script: true, block: true, name: '', expr: '0', err: q.err }] : q.names.map((n) => q.lib[n]
+        ? { k: 'def', script: true, name: n, params: q.lib[n].fn.params.join(';'), expr: q.lib[n].fn.body, ...lib } // una funcion local del bloque: del dibujo
+        : { k: 'def', script: true, block: true, name: n, expr: `seq(${q.body}${S}${n})`, ...lib });
+      r = { k: 'def', script: true, block: true, name: '', sig: q.sig, expr: '0', defs, ...(q.err ? { err: q.err } : {}) };
+      if (SCRIPTS.size > 500) SCRIPTS.clear();
+      SCRIPTS.set(s, r);
+      return r;
+    }
     r = { k: 'def', script: true, name: q.name || '', sig: q.sig, expr: q.body || '0', ...(q.params ? { params: q.params.join(';') } : {}), ...(q.lib && Object.keys(q.lib).length ? { lib: q.lib } : {}), ...(q.err ? { err: q.err } : {}) };
     if (SCRIPTS.size > 500) SCRIPTS.clear();
     SCRIPTS.set(s, r);
   }
   return r;
 }
-export const calcStmts = (s) => (isScript(s) ? [scriptStmt(s)] : hasCalc(s) ? calcParse(s).flatMap((tk) => (tk.t === 'math' ? tk.lines.flat().filter((p) => p.k === 'def' || p.k === 'out') : [])) : []);
+export const calcStmts = (s) => (isScript(s) ? (scriptStmt(s).defs || [scriptStmt(s)]) : hasCalc(s) ? calcParse(s).flatMap((tk) => (tk.t === 'math' ? tk.lines.flat().filter((p) => p.k === 'def' || p.k === 'out') : [])) : []);
 
 // ---- Cambio de indicador decimal (doc.decimal): reescribe las expresiones de un texto de calculo ----
 // Un rango «x:0.5..2,10» (punto) o «x:0,5..2;10» (coma) se convierte parte por parte, con el separador de «n» del indicador nuevo; los parametros de una funcion se separan con el separador nuevo.
@@ -345,7 +355,7 @@ function readingEvents(doc, probes = []) {
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {
-      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}) });
+      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}) });
       else out.push({ kind: 'out', tid: it.tid, idx: oi++, expr: p.expr, ...(p.sym ? { sym: true } : {}) });
     }
   }
@@ -698,7 +708,14 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
           const ixd = indexedDef(e.name, cur, dimVars);
           if (ixd) ixfull = valOf(evalExpr('seq(' + ixd.base + '_(zzix):zzrhs; ' + ixd.base + ')', { vars: { ...cur, [ixd.base]: ixd.init, zzix: cur[ixd.sub], zzrhs: val }, allowMat: true, allowCplx: true })), ixbase = ixd.base;
         }
-      } catch (err) { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(err.message)}`); }
+      } catch (err) {
+        // un bloque sin firma que con numeros no se puede (deriva una formula «f::…», usa x_k como simbolo): la variable queda como
+        // formula (el bloque, que se ejecuta de forma simbolica donde se usa), si el calculo simbolico lo acepta o todavia esta cargando
+        let asFormula = false;
+        if (e.block) { try { symEval(e.expr, { vars: cur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; } }
+        if (asFormula) val = { fn: { params: [], body: e.expr, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
+        else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(err.message)}`); }
+      }
     }
     if (val && ixfull) { cur[ixbase] = ixfull; env[ixbase] = ixfull; st.names.add(ixbase); st.defVal.set(k, val); } // una definicion por indices: el valor que se muestra es el de la formula; la variable es toda la lista
     else if (val) {

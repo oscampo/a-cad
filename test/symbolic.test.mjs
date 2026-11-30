@@ -226,6 +226,27 @@ await t('numerico con una formula como valor: «Hesse(f)=» se calcula de forma 
   assert.throws(() => evalExpr('seq(a::2; a)'), /se asigna con «:», no con «::»/);
 });
 
+await t('bloque sin firma («%» solo): se ejecuta en su lugar y lo que asigna es del dibujo; si con numeros no se puede, queda como formula', () => {
+  const mk = (...texts) => { const d = page(...texts.map(() => '')); texts.forEach((s, i) => { d.texts['t' + i].text = s; d.pts['p' + i].y = -100 * i; }); return d; };
+  // el hessiano sin seq ni firma
+  const d = mk('$$f::x_1^2*x_2^3-5*x_1+x_2\nn:2$$', '%\nfor j in 1..n:\n  for k in 1..n:\n    m_(j,k):deriv(deriv(f,x_k),x_j)', '$$m==\nm_(1;2)==\nx_1:2\nx_2:1\nm=$$');
+  const s = shown(d);
+  assert.match(s, /▸ m\n/); // colapsado: los nombres que crea
+  assert.match(s, /m-=\[2\*x_2\^3, 6\*x_1\*x_2\^2; 6\*x_1\*x_2\^2, 6\*x_2\*x_1\^2\]/);
+  assert.match(s, /m_\(1;2\)-=6\*x_1\*x_2\^2/);
+  assert.match(s, /\nm=\[2, 12; 12, 24\]/);
+  // numerico: variables, un vector por indices y una funcion; el contador no sale
+  const s2 = shown(mk('% # sumas\ns:0\nfor i in 1..4:\n  v_i:i^2\n  s:s+i\ng(x): x+s', '$$s=\nv=\ng(1)=\ni=$$'));
+  assert.match(s2, /▸ s, v, g/);
+  assert.match(s2, /s=10\nv=\[1, 4, 9, 16\]\ng\(1\)=11\ni=⚠/);
+  // errores: sin asignar nada, o un error de verdad (que tampoco se puede de forma simbolica)
+  assert.match(shown(mk('%\nfor i in 1..3:\n  q', '$$1=$$')), /▸ bloque {2}⚠/);
+  assert.match(shown(mk('%\na:b+', '$$a=$$')), /▸ a {2}⚠[\s\S]*a=⚠/);
+  // expandido: «▾ % comentario» (o sus nombres)
+  const d3 = mk('% # sumas\ns:1'); d3.texts.t0.open = true;
+  assert.match(shown(d3), /▾ % sumas\ns:1/);
+});
+
 await t('sin indicador decimal: un error de indice da su motivo, no «H recibe 2 valores» (la lectura de 1,1 como decimal)', () => {
   const V = { H: { fn: { params: ['x', 'y'], body: '[2*x, y; y, 2]' } } };
   assert.throws(() => evalExpr('H(1,1)_(3,1)', { vars: V }), /fuera de rango/);

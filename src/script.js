@@ -9,6 +9,9 @@
 // La primera linea es la firma («%nombre(parametros):», o «%nombre:» para una variable). Dentro: «x:valor» asigna una variable local,
 // «for v in a..b:» (o «for v in vector:»), «while condicion:» e «if c: / elif c: / else:» abren un bloque con mas sangria, «g(x): …»
 // define una funcion local (solo en el nivel principal), «#» comenta hasta el final de la linea, y la ultima linea es el valor.
+// Sin firma (la primera linea es solo «%», o «%» y un comentario «# …») es un BLOQUE: se ejecuta en su lugar del orden de lectura,
+// como un script de Python, y lo que asigna pasa a ser variable del dibujo (no los contadores de for). «m_(j,k):…» crea la variable m.
+// Si con numeros no se puede (un bloque que deriva una formula «f::…»), cada variable queda como formula (ver tvars.js).
 // Se traduce a las funciones del motor (line, for, while, if) y se evalua con ellas: el script no es JavaScript ni se ejecuta como tal.
 // Sin DOM.
 import { TEXT_NAME_RE, normName, isReservedName, reservedWhy } from './expr.js';
@@ -29,6 +32,7 @@ const splitParams = (s) => String(s).split(/[;,]/).map((q) => normName(q.trim())
 // { name, params (array o null si es variable), body (formula del motor), lib ({ nombre: { fn } } funciones locales), err, sig }
 export function parseScript(src) {
   const raw = String(src ?? '').split('\n').map((l) => l.replace(/\t/g, '  ').replace(/\r$/, ''));
+  if (/^%\s*(#.*)?$/.test(raw[0] || '')) return parseBlock(raw);
   const head = HEAD_RE.exec(raw[0] || '');
   if (!head) return { err: 'línea 1: un script empieza con su firma, p. ej. %f(x): (y debajo, con sangría, el programa)', sig: (raw[0] || '%').slice(1).trim() || '…' };
   const name = normName(head[1]), params = head[2] !== undefined ? splitParams(head[2]) : null;
@@ -37,12 +41,35 @@ export function parseScript(src) {
   if (params && params.some((q) => !q || !TEXT_NAME_RE.test(q))) return { ...out, err: 'línea 1: los parámetros son nombres separados por «,»' };
   // las lineas del cuerpo: { n (numero de linea), ind (sangria), s (sin comentario ni espacios) }
   const lines = [];
-  // «#» comenta hasta el final de la linea, salvo dentro de una cadena («"#1"»)
-  const noCom = (l) => { let q = null; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === q || (q === '“' && c === '”')) q = null; } else if (c === '"' || c === '“') q = c; else if (c === '#') return l.slice(0, i); } return l; };
   if (head[3].trim()) lines.push({ n: 1, ind: 1, s: noCom(head[3]).trim() }); // «%f(x): x^2» en una linea
   raw.slice(1).forEach((l, k) => { const s = noCom(l); if (s.trim()) lines.push({ n: k + 2, ind: /^ */.exec(s)[0].length, s: s.trim() }); });
   if (!lines.length) return { ...out, err: 'línea 2: falta el programa (con sangría, debajo de la firma)' };
   if (head[3].trim() && lines.length > 1) return { ...out, err: `línea ${lines[1].n}: con el programa en la misma línea de la firma no puede haber más líneas` };
+  return translate(lines, out, 0);
+}
+// «#» comenta hasta el final de la linea, salvo dentro de una cadena («"#1"»)
+const noCom = (l) => { let q = null; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === q || (q === '“' && c === '”')) q = null; } else if (c === '"' || c === '“') q = c; else if (c === '#') return l.slice(0, i); } return l; };
+// Un bloque sin firma: { block: true, names (las variables que crea, en orden), body, lib, sig, err }
+function parseBlock(raw) {
+  const lines = [];
+  raw.slice(1).forEach((l, k) => { const s = noCom(l); if (s.trim()) lines.push({ n: k + 2, ind: /^ */.exec(s)[0].length, s: s.trim() }); });
+  const out = { name: '', params: null, block: true, lib: {}, sig: 'bloque' };
+  if (!lines.length) return { ...out, err: 'línea 2: falta el programa (debajo de «%»)' };
+  const r = translate(lines, out, -1);
+  if (r.err) return r;
+  const counters = new Set(r.counters), names = [];
+  for (const a of r.assigned) {
+    const m = /^(.+?)_(?:\((.+)\)|([A-Za-z]\w*))$/.exec(a); // «m_(j,k)», «v_i» con i un contador: la variable es m (o v)
+    const n = m && (m[2] !== undefined || counters.has(m[3])) ? m[1] : a;
+    if (!counters.has(n) && !names.includes(n)) names.push(n);
+  }
+  for (const g of Object.keys(r.lib)) if (!names.includes(g)) names.push(g);
+  if (!names.length) return { ...r, err: 'el bloque no asigna ninguna variable: lo que se calcula en él se pierde (asigna con «nombre:valor»)' };
+  return { ...r, names, sig: names.join(', ') };
+}
+// Las lineas con sangria -> la formula del motor. min: la sangria minima del cuerpo (0 en un script con firma: va con sangria; -1 en un bloque)
+function translate(lines, out, min0) {
+  const assigned = [], counters = [];
   const fail = (ln, msg) => { const e = new Error(`línea ${ln.n}: ${msg}`); e.script = true; throw e; };
   let i = 0;
   // un bloque: las lineas con la sangria de la primera (top: el nivel principal, donde van las funciones locales)
@@ -56,7 +83,7 @@ export function parseScript(src) {
       i++;
       let m;
       const sub = (what) => { const b = block(ind, false); if (!b) fail(ln, `falta el cuerpo de ${what} (las líneas de debajo, con más sangría)`); return b; };
-      if ((m = FOR_RE.exec(ln.s))) stmts.push(`for(${normName(m[1])}${S}${m[2]}${S}${sub('for')})`);
+      if ((m = FOR_RE.exec(ln.s))) { counters.push(normName(m[1])); stmts.push(`for(${normName(m[1])}${S}${m[2]}${S}${sub('for')})`); }
       else if ((m = WHILE_RE.exec(ln.s))) stmts.push(`while(${m[1]}${S}${sub('while')})`);
       else if ((m = IF_RE.exec(ln.s))) {
         const arms = [[m[1], sub('if')]];
@@ -81,17 +108,18 @@ export function parseScript(src) {
         out.lib[gn] = { fn: { params: ps, body } };
       } else if ((m = ASG_RE.exec(ln.s)) && !/^=/.test(m[2])) {
         if (!m[2].trim()) fail(ln, `a «${normName(m[1])}» le falta el valor (${normName(m[1])}:valor)`);
+        assigned.push(normName(m[1]));
         stmts.push(`${normName(m[1])}:${m[2].trim()}`);
       } else if (/:\s*$/.test(ln.s)) fail(ln, 'una línea que termina en «:» abre un bloque: for i in …:, while …:, if …: o una función g(x):');
       else stmts.push(ln.s);
     }
-    if (!stmts.length) return top ? fail(lines[i - 1] || first, 'el script no tiene ningún paso que dé un valor (la última línea es el valor)') : null;
+    if (!stmts.length) return top ? fail(lines[i - 1] || first, out.block ? 'el bloque no tiene ningún paso' : 'el script no tiene ningún paso que dé un valor (la última línea es el valor)') : null;
     return stmts.length === 1 ? stmts[0] : `seq(${stmts.join(S)})`;
   }
   try {
-    const body = block(0, true);
+    const body = block(min0, true);
     if (i < lines.length) fail(lines[i], 'esta línea queda fuera del programa: revisa la sangría (el programa va con sangría, debajo de la firma)');
-    out.body = body;
+    out.body = body; out.assigned = assigned; out.counters = counters;
     // las funciones locales se ven entre ellas (no enumerable: el estado del dibujo se compara con JSON.stringify y esto haria un ciclo)
     for (const g of Object.values(out.lib)) Object.defineProperty(g.fn, 'lib', { value: out.lib, enumerable: false });
     return out;
