@@ -169,6 +169,11 @@ function tokenize(src, vars = null, loose = false) {
     // separador de argumentos: «;», o una coma tras un valor («max(a, 5)»); «2,5» ya lo tomo el numero como decimal
     if (c === ';' || (c === ',' && afterValue && decimalMode() !== ',')) { // con coma decimal la coma no separa: los argumentos van con «;»
       toks.push({ t: 'sep', c, d: depth, i, j: i + 1 }); i++; continue; }
+    if (c === '_' && src[i + 1] === '(' && last?.t === 'op' && (last.v === ')' || last.v === ']')) { // «H(1,1)_(2,1)»: un elemento del resultado de una llamada o de una matriz
+      let q = i + 2, d = 1; for (; q < src.length && d; q++) { if (src[q] === '(') d++; else if (src[q] === ')') d--; }
+      if (d) throw new Error('Falta cerrar un paréntesis');
+      toks.push({ t: 'pidx', src: src.slice(i + 2, q - 1), i, j: q }); i = q; continue;
+    }
     if (c === '|' && depth > 0 && decimalMode() === ',') { toks.push({ t: 'sep', c, d: depth, i, j: i + 1 }); i++; continue; } // con coma decimal, «|» separa las filas de una matriz
     if (c === "'") { // unidad: «250'N», «3'(m/s)», «20'°»
       const um = /^'\s*(\([^()]*\)|[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*[²³]?)/.exec(src.slice(i));
@@ -2123,8 +2128,55 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (isOp('+')) { p++; return unary(); }
     return power();
   }
+  // un elemento, una fila, una columna o una parte de x ({ vec } o { mat, mi, d }): v_2, A_(i,j), A_(i,:), A_(2..4,1); base: el nombre para los mensajes
+  function elemOf(x, src, base) {
+      const xd = x.d, m = x.mat || [x.vec], R = m.length, C = m[0].length, name = `${base}_(${src})`;
+      const ix = splitIdx(src).map((s, pos, all) => {
+        if (!s) throw new Error(`Falta un índice en «${name}»`);
+        if (s === ':') return ':';
+        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R; // «end»: el ultimo de esa direccion
+        const one = (e) => {
+          const ev = evalExpr(e, { vars: endEnv(e, n), depth: depth + 1, globals, allowMat: true });
+          if (ev.mat) return idxList(ev.mat, e, base); // un vector de indices: A_i con i:[2,5,7]
+          const v = ev.value;
+          if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`);
+          return Math.round(v);
+        };
+        const rg = rangeSplit(s);
+        return rg ? { a: one(rg[0]), b: one(rg[1]) } : one(s); // un rango «2..4» es { a, b }
+      });
+      if (ix.length > 2) throw new Error('Un elemento lleva un índice (vector) o dos (matriz): A_(fila,columna)');
+      if (ix.length === 1 && (ix[0] === ':' || (R > 1 && C > 1))) throw new Error(ix[0] === ':' ? 'Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)' : `«${base}» es una matriz de ${R}×${C}: lleva dos índices, ${base}_(fila,columna)`);
+      if (ix.some((q) => q !== ':' && typeof q === 'object')) { // un rango: una parte de la matriz (A_(2..4,1), A_(:,1..2), A_(1..2,2..3)); de menor a mayor
+        const pick = (q, n, nombre) => {
+          if (q === ':') return Array.from({ length: n }, (_, t) => t + 1);
+          if (q.list) { const bad = q.list.find((t) => t < 1 || t > n); if (bad !== undefined) throw new Error(nombre === 'las filas' ? `Índice fuera de rango: «${base}» tiene ${n} filas y pides el ${bad}` : nombre === 'las columnas' ? `Índice fuera de rango: «${base}» tiene ${n} columnas y pides el ${bad}` : `Índice fuera de rango: «${base}» tiene ${n} elementos y pides el ${bad}`); return q.list; } const lo = typeof q === 'object' ? q.a : q, hi = typeof q === 'object' ? q.b : q;
+          if (lo > hi || lo < 1 || hi > n) throw new Error(nombre === 'las filas' ? `Rango fuera de «${base}»: pides las filas ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)` : nombre === 'las columnas' ? `Rango fuera de «${base}»: pides las columnas ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)` : `Rango fuera de «${base}»: pides los elementos ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)`);
+          return Array.from({ length: hi - lo + 1 }, (_, t) => lo + t);
+        };
+        let rs, cs;
+        if (ix.length === 2) { rs = pick(ix[0], R, 'las filas'); cs = pick(ix[1], C, 'las columnas'); } else if (R === 1) { rs = [1]; cs = pick(ix[0], C, 'los elementos'); } else { rs = pick(ix[0], R, 'los elementos'); cs = [1]; }
+        const sub = rs.map((r) => cs.map((c) => m[r - 1][c - 1])), subi = x.mi ? rs.map((r) => cs.map((c) => x.mi[r - 1][c - 1])) : null;
+        if (rs.length === 1 && cs.length === 1) return wd(subi && subi[0][0] ? { v: sub[0][0], im: subi[0][0], r: false } : { v: sub[0][0], r: false }, xd);
+        return wd(subi && subi.some((r) => r.some((x) => x)) ? fromCm(sub.map((r, a) => r.map((v, b) => [v, subi[a][b]]))) : { m: sub }, xd);
+      }
+      const [i, j] = ix.length === 2 ? ix : R === 1 ? [1, ix[0]] : [ix[0], 1];
+      const out = (q, lim) => q !== ':' && (q < 1 || q > lim);
+      if (out(i, R) || out(j, C)) throw new Error(`Índice fuera de rango: «${base}» es ${R === 1 ? `un vector de ${C}` : C === 1 ? `un vector de ${R}` : `una matriz de ${R}×${C}`}` + (ix.length === 2 ? ` y pides la fila ${i}, columna ${j}` : ` y pides el elemento ${ix[0]}`));
+      const mi = x.mi; // parte imaginaria (una matriz compleja)
+      if (i === ':' && j === ':') return wd({ m, ...(mi ? { mi } : {}) }, xd);
+      if (i === ':') return wd(mi ? fromCm(m.map((r, q) => [[r[j - 1], mi[q][j - 1]]])) : { m: m.map((r) => [r[j - 1]]) }, xd); // la columna j
+      if (j === ':') return wd(mi ? fromCm([m[i - 1].map((v, q) => [v, mi[i - 1][q]])]) : { m: [m[i - 1]] }, xd); // la fila i
+      return wd(mi && mi[i - 1][j - 1] ? { v: m[i - 1][j - 1], im: mi[i - 1][j - 1], r: false } : { v: m[i - 1][j - 1], r: false }, xd);
+  }
   function power() {
     let a = primary();
+    while (peek()?.t === 'pidx') { // «H(1,1)_(2,1)», «[1,2;3,4]_(1,2)»: un elemento del valor que acaba de calcularse
+      const k = toks[p++];
+      if (isS(a) || a.cells) throw new Error('El elemento de un resultado se toma solo de un vector o una matriz de números: guárdalo primero en un nombre (A:…) y usa A_(i,j)');
+      if (!isM(a)) throw new Error('El resultado no es un vector ni una matriz: no lleva índice');
+      a = elemOf({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}), d: a.d }, k.src, '…'); // «…»: el resultado (sin un nombre propio en los mensajes, que valen igual en ingles)
+    }
     if (isS(a) && (isOp('^') || isOp('.^')) && toks[p + 1]?.t !== 'tr') throw new Error('Una cadena no se eleva a una potencia');
     if (isOp('^')) {
       p++;
@@ -2245,44 +2297,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     if (k.t === 'idx') { // v_2, A_(i,j), A_(i,:), A_(:,j): un elemento, una fila o una columna (los indices empiezan en 1)
       if (!vars[k.base].vec && !vars[k.base].mat) throw new Error(vars[k.base].unset ? `«${k.base}» se usa antes de darle un valor` : `«${k.base}» no es un vector ni una matriz: no lleva índice`);
-      const x = vars[k.base], xd = x.d, m = x.mat || [x.vec], R = m.length, C = m[0].length, name = `${k.base}_(${k.src})`;
-      const ix = splitIdx(k.src).map((s, pos, all) => {
-        if (!s) throw new Error(`Falta un índice en «${name}»`);
-        if (s === ':') return ':';
-        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R; // «end»: el ultimo de esa direccion
-        const one = (e) => {
-          const ev = evalExpr(e, { vars: endEnv(e, n), depth: depth + 1, globals, allowMat: true });
-          if (ev.mat) return idxList(ev.mat, e, k.base); // un vector de indices: A_i con i:[2,5,7]
-          const v = ev.value;
-          if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${k.base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`);
-          return Math.round(v);
-        };
-        const rg = rangeSplit(s);
-        return rg ? { a: one(rg[0]), b: one(rg[1]) } : one(s); // un rango «2..4» es { a, b }
-      });
-      if (ix.length > 2) throw new Error('Un elemento lleva un índice (vector) o dos (matriz): A_(fila,columna)');
-      if (ix.length === 1 && (ix[0] === ':' || (R > 1 && C > 1))) throw new Error(ix[0] === ':' ? 'Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)' : `«${k.base}» es una matriz de ${R}×${C}: lleva dos índices, ${k.base}_(fila,columna)`);
-      if (ix.some((q) => q !== ':' && typeof q === 'object')) { // un rango: una parte de la matriz (A_(2..4,1), A_(:,1..2), A_(1..2,2..3)); de menor a mayor
-        const pick = (q, n, nombre) => {
-          if (q === ':') return Array.from({ length: n }, (_, t) => t + 1);
-          if (q.list) { const bad = q.list.find((t) => t < 1 || t > n); if (bad !== undefined) throw new Error(nombre === 'las filas' ? `Índice fuera de rango: «${k.base}» tiene ${n} filas y pides el ${bad}` : nombre === 'las columnas' ? `Índice fuera de rango: «${k.base}» tiene ${n} columnas y pides el ${bad}` : `Índice fuera de rango: «${k.base}» tiene ${n} elementos y pides el ${bad}`); return q.list; } const lo = typeof q === 'object' ? q.a : q, hi = typeof q === 'object' ? q.b : q;
-          if (lo > hi || lo < 1 || hi > n) throw new Error(nombre === 'las filas' ? `Rango fuera de «${k.base}»: pides las filas ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)` : nombre === 'las columnas' ? `Rango fuera de «${k.base}»: pides las columnas ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)` : `Rango fuera de «${k.base}»: pides los elementos ${lo}..${hi} y hay ${n} (de menor a mayor, desde 1)`);
-          return Array.from({ length: hi - lo + 1 }, (_, t) => lo + t);
-        };
-        let rs, cs;
-        if (ix.length === 2) { rs = pick(ix[0], R, 'las filas'); cs = pick(ix[1], C, 'las columnas'); } else if (R === 1) { rs = [1]; cs = pick(ix[0], C, 'los elementos'); } else { rs = pick(ix[0], R, 'los elementos'); cs = [1]; }
-        const sub = rs.map((r) => cs.map((c) => m[r - 1][c - 1])), subi = x.mi ? rs.map((r) => cs.map((c) => x.mi[r - 1][c - 1])) : null;
-        if (rs.length === 1 && cs.length === 1) return wd(subi && subi[0][0] ? { v: sub[0][0], im: subi[0][0], r: false } : { v: sub[0][0], r: false }, xd);
-        return wd(subi && subi.some((r) => r.some((x) => x)) ? fromCm(sub.map((r, a) => r.map((v, b) => [v, subi[a][b]]))) : { m: sub }, xd);
-      }
-      const [i, j] = ix.length === 2 ? ix : R === 1 ? [1, ix[0]] : [ix[0], 1];
-      const out = (q, lim) => q !== ':' && (q < 1 || q > lim);
-      if (out(i, R) || out(j, C)) throw new Error(`Índice fuera de rango: «${k.base}» es ${R === 1 ? `un vector de ${C}` : C === 1 ? `un vector de ${R}` : `una matriz de ${R}×${C}`}` + (ix.length === 2 ? ` y pides la fila ${i}, columna ${j}` : ` y pides el elemento ${ix[0]}`));
-      const mi = x.mi; // parte imaginaria (una matriz compleja)
-      if (i === ':' && j === ':') return wd({ m, ...(mi ? { mi } : {}) }, xd);
-      if (i === ':') return wd(mi ? fromCm(m.map((r, q) => [[r[j - 1], mi[q][j - 1]]])) : { m: m.map((r) => [r[j - 1]]) }, xd); // la columna j
-      if (j === ':') return wd(mi ? fromCm([m[i - 1].map((v, q) => [v, mi[i - 1][q]])]) : { m: [m[i - 1]] }, xd); // la fila i
-      return wd(mi && mi[i - 1][j - 1] ? { v: m[i - 1][j - 1], im: mi[i - 1][j - 1], r: false } : { v: m[i - 1][j - 1], r: false }, xd);
+      return elemOf(vars[k.base], k.src, k.base);
     }
     if (k.t === 'ufn') { // funcion definida en un texto: foo(x; y):...
       if (!isOp('(')) throw new Error(`«${k.v}» es una función: escríbela con paréntesis, p. ej. ${k.v}(…)`);

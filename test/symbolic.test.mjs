@@ -119,7 +119,17 @@ await t('vectores y matrices: elemento por elemento (gradiente, hessiano, produc
   assert.match(s, /-=\[1200\*x\^2-400\*y\+2, -400\*x; -400\*x, 200\]/);
   assert.match(s, /H\(1;1\)=\[802, -400; -400, 200\]/); // con la formula exacta: sin el error de las diferencias finitas
   const s2 = shown(page('f(x;y):(1-x)^2+100*(y-x^2)^2\nH(x;y):[deriv(f(x;y); x; 2), deriv(deriv(f(x;y); x); y); deriv(deriv(f(x;y); y); x), deriv(f(x;y); y; 2)]==\nH(x;y)_(1;1)=='));
-  assert.match(s2, /H\(x;y\)_\(1;1\)-=1200\*x\^2-400\*y\+2\$\$/); // un elemento de una funcion definida con «==» (su formula ya es la matriz exacta)
+  assert.match(s2, /H\(x;y\)_\(1;1\)-=1200\*x\^2-400\*y\+2\$\$/);
+  // numerico: el elemento del resultado de una llamada o de una matriz escrita
+  const W = { H: V.H, f: V.f, A: { mat: [[1, 2], [3, 4]], r: false } };
+  const ev = (s) => evalExpr(s, { vars: W, allowMat: true });
+  assert.ok(Math.abs(ev('H(1; 1)_(2; 1)').value + 400) < 1e-6);
+  assert.deepEqual(ev('[1, 2; 3, 4]_(2; :)').mat, [[3, 4]]);
+  assert.equal(ev('([1, 2; 3, 4]*2)_(2; 2)').value, 8);
+  assert.equal(ev('A_(2; 1)').value, 3); // el indice de una variable no cambia
+  assert.throws(() => ev('H(1; 1)_(3; 1)'), /fuera de rango/);
+  assert.throws(() => ev('(2+3)_(1)'), /no lleva índice/);
+  assert.match(shown(page('f(x;y):(1-x)^2+100*(y-x^2)^2\nH(x;y):[deriv(f(x;y); x; 2), 0; 0, deriv(f(x;y); y; 2)]==\nH(1;1)_(1;1)=')), /H\(1;1\)_\(1;1\)=802/); // un elemento de una funcion definida con «==» (su formula ya es la matriz exacta)
   setDecimal(','); // con coma decimal: elementos con «;» y filas con «|»
   try { assert.equal(sym('deriv([x^2; 0,5*x | x*y; 1]; x)'), '[2*x; 1/2 | y; 0]'); } finally { setDecimal(null); }
 });

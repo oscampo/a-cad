@@ -93,6 +93,7 @@ They are written in square brackets: the comma separates the elements of a row, 
 | `a..paso..b` | Range with step, not going past b (the step can be negative). | `x:10..-3..1`<br>`x=` | `[10, 7, 4, 1]` |
 | `x_i`, `A_(i,j)` | Element, counting from 1. The indices can be formulas: `x_(i+1)`. | `A:[1,2;3,4]`<br>`A_(2,1)=` | `3` |
 | `A_(i,:)`, `A_(:,j)` | Row i and column j. | `A:[1,2;3,4]`<br>`A_(:,2)=` | `[2; 4]` |
+| `f(…)_(i,j)`, `[…]_(i,j)` | The index also goes after a call or a written matrix: the element (or the row, the column, the part) of the result, without storing it in a name first. | `H(x,y):[2*x, y; y, 2]`<br>`H(3,1)_(1,1)=` | `6` |
 | `^T` | Transpose. | `[1,2;3,4]^T` | `[1, 3; 2, 4]` |
 | `+ -` | Between matrices of the same size, or a number with each element. | `[1,2]+10` | `[11, 12]` |
 | `*` | Matrix product (or number times matrix). | `[1,2;3,4]*[5;6]` | `[17; 39]` |

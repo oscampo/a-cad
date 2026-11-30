@@ -1775,6 +1775,8 @@ export const EN = {
   "Solo se puede pedir un elemento de un vector o una matriz": "You can only request an element of a vector or a matrix",
   "Un elemento de una matriz lleva fila y columna: M_(i{0} j)": "A matrix element takes row and column: M_(i{0} j)",
   "No existe ese elemento: la matriz es de {0}": "That element does not exist: the matrix is {0}",
+  "El elemento de un resultado se toma solo de un vector o una matriz de números: guárdalo primero en un nombre (A:…) y usa A_(i,j)": "An element of a result can only be taken from a vector or a matrix of numbers: store it first in a name (A:…) and use A_(i,j)",
+  "El resultado no es un vector ni una matriz: no lleva índice": "The result is not a vector or a matrix: it takes no index",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

@@ -93,6 +93,7 @@ Se escriben entre corchetes: la coma separa los elementos de una fila, el punto 
 | `a..paso..b` | Rango con paso, sin pasar de b (el paso puede ser negativo). | `x:10..-3..1`<br>`x=` | `[10, 7, 4, 1]` |
 | `x_i`, `A_(i,j)` | Elemento, contando desde 1. Los índices pueden ser fórmulas: `x_(i+1)`. | `A:[1,2;3,4]`<br>`A_(2,1)=` | `3` |
 | `A_(i,:)`, `A_(:,j)` | Fila i y columna j. | `A:[1,2;3,4]`<br>`A_(:,2)=` | `[2; 4]` |
+| `f(…)_(i,j)`, `[…]_(i,j)` | El índice también va detrás de una llamada o de una matriz escrita: el elemento (o la fila, la columna, la parte) del resultado, sin guardarlo antes en un nombre. | `H(x,y):[2*x, y; y, 2]`<br>`H(3,1)_(1,1)=` | `6` |
 | `^T` | Transpuesta. | `[1,2;3,4]^T` | `[1, 3; 2, 4]` |
 | `+ -` | Entre matrices del mismo tamaño, o un número con cada elemento. | `[1,2]+10` | `[11, 12]` |
 | `*` | Producto matricial (o número por matriz). | `[1,2;3,4]*[5;6]` | `[17; 39]` |

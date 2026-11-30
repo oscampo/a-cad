@@ -307,6 +307,7 @@ export const REF_EN = {
   "1plt3y1o": "Range with step, not going past b (the step can be negative).",
   "1skk9s32a": "Element, counting from 1. The indices can be formulas: <code>x_(i+1)</code>.",
   "1nezbemj": "Row i and column j.",
+  "pu4l4m4i": "The index also goes after a call or a written matrix: the element (or the row, the column, the part) of the result, without storing it in a name first.",
   "h7eko5c": "Transpose.",
   "vmlro11r": "Between matrices of the same size, or a number with each element.",
   "11j71f015": "Matrix product (or number times matrix).",

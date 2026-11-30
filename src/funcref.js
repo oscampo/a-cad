@@ -88,6 +88,7 @@ export const FUNC_GROUPS = [
       ['<code>a..paso..b</code>', 'Rango con paso, sin pasar de b (el paso puede ser negativo).', 'x:10..-3..1\nx=', '[10, 7, 4, 1]', 't'],
       ['<code>x_i</code>, <code>A_(i,j)</code>', 'Elemento, contando desde 1. Los índices pueden ser fórmulas: <code>x_(i+1)</code>.', 'A:[1,2;3,4]\nA_(2,1)=', '3', 't'],
       ['<code>A_(i,:)</code>, <code>A_(:,j)</code>', 'Fila i y columna j.', 'A:[1,2;3,4]\nA_(:,2)=', '[2; 4]', 't'],
+      ['<code>f(…)_(i,j)</code>, <code>[…]_(i,j)</code>', 'El índice también va detrás de una llamada o de una matriz escrita: el elemento (o la fila, la columna, la parte) del resultado, sin guardarlo antes en un nombre.', 'H(x,y):[2*x, y; y, 2]\nH(3,1)_(1,1)=', '6', 't'],
       ['<code>^T</code>', 'Transpuesta.', '[1,2;3,4]^T', '[1, 3; 2, 4]', 'm'],
       ['<code>+ -</code>', 'Entre matrices del mismo tamaño, o un número con cada elemento.', '[1,2]+10', '[11, 12]', 'm'],
       ['<code>*</code>', 'Producto matricial (o número por matriz).', '[1,2;3,4]*[5;6]', '[17; 39]', 'm'],

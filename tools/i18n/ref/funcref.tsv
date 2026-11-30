@@ -67,6 +67,7 @@ s7irq61o	Rango: <code>n</code> valores de a hasta b, ambos incluidos.	Range: <co
 1plt3y1o	Rango con paso, sin pasar de b (el paso puede ser negativo).	Range with step, not going past b (the step can be negative).
 1skk9s32a	Elemento, contando desde 1. Los índices pueden ser fórmulas: <code>x_(i+1)</code>.	Element, counting from 1. The indices can be formulas: <code>x_(i+1)</code>.
 1nezbemj	Fila i y columna j.	Row i and column j.
+pu4l4m4i	El índice también va detrás de una llamada o de una matriz escrita: el elemento (o la fila, la columna, la parte) del resultado, sin guardarlo antes en un nombre.	The index also goes after a call or a written matrix: the element (or the row, the column, the part) of the result, without storing it in a name first.
 h7eko5c	Transpuesta.	Transpose.
 vmlro11r	Entre matrices del mismo tamaño, o un número con cada elemento.	Between matrices of the same size, or a number with each element.
 11j71f015	Producto matricial (o número por matriz).	Matrix product (or number times matrix).
