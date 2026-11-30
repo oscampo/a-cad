@@ -10,7 +10,7 @@
 // Las variables que ya tienen valor en el dibujo siguen siendo simbolos («a*x^2==» da a·x²): el resultado vale aunque cambien.
 // Angulos: con «Angulos en grados» las funciones trigonometricas reciben grados. Para el motor, sin(u) es Sin(dg·u) (dg = pi/180, un
 // simbolo constante) y asin(u) es Arcsin(u)/dg; de vuelta, Sin(dg·u) es sin(u) y un dg suelto es (pi/180).
-import { evalExpr, angleRad, normName, rewriteSeries } from './expr.js';
+import { evalExpr, angleRad, normName, rewriteSeries, setSymCall } from './expr.js';
 import { decimalMode, setDecimal, argText, localNum, elemChar, rowChar } from './locale.js';
 import { sameDim } from './units.js';
 
@@ -89,6 +89,7 @@ function lex(src) {
     // programas (seq, for, while, if): «a:valor», rangos «1..n», comparaciones
     if ((m = /^(<=|>=|!=|<|>|≤|≥|≠)/.exec(s.slice(i)))) { out.push({ t: 'op', v: { '≤': '<=', '≥': '>=', '≠': '!=' }[m[1]] || m[1] }); i += m[1].length; continue; }
     if (s.startsWith('..', i)) { out.push({ t: 'op', v: '..' }); i += 2; continue; }
+    if (c === ':' && s[i + 1] === ':') throw err('Dentro de un programa se asigna con «:», no con «::»: si guarda fórmulas o números lo decide cómo se calcula el programa (con == o recibiendo una fórmula)');
     if (c === ':' && s[i + 1] !== '=') { out.push({ t: 'op', v: ':' }); i++; continue; }
     if ('∧∨¬⊕'.includes(c)) { out.push({ t: 'name', v: { '∧': 'and', '∨': 'or', '¬': 'not', '⊕': 'xor' }[c] }); i++; continue; } // como las palabras and, or, not, xor
     if (c === ',' && dec === ',') throw err('Con coma decimal los valores se separan con «;»: solve(x^2-y==0; x)==');
@@ -643,6 +644,7 @@ function symEval1d(src, vars, deg) {
     try { return symEval1(src, vars, deg); } catch (e2) { if (e2.pending) throw e2; throw /números enteros|recibe|posiciones/.test(e.message) ? e2 : e; } finally { setDecimal(null); }
   }
 }
+setSymCall((src, vars) => symEval(src, { vars }).text); // «Hesse(f)=» con f una formula: ver expr.js
 // la cache depende de las funciones del documento que usa la expresion (su formula), no de los valores: los valores no cambian el resultado
 function varsKey(vars, src) {
   if (!vars) return '';

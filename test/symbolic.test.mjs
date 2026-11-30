@@ -203,6 +203,20 @@ await t('asignacion simbolica «f::expr»: f es la formula; «f::expr==» la sim
   assert.equal(calcPieces('f:x^2')[0].formula, undefined);
 });
 
+await t('numerico con una formula como valor: «Hesse(f)=» se calcula de forma simbolica y despues con numeros; «::» dentro de un programa da el motivo', () => {
+  const script = '%Hesse(f):\n  for j in 1..n:\n    for k in 1..n:\n      m_(j,k):deriv(deriv(f,x_k),x_j)\n  m';
+  const d = page('', 'f::x_1^2*x_2^3-5*x_1+x_2\nn:2\nx_1:2\nx_2:1\nHesse(f)=\nHesse(f)_(2;2)=\n2*Hesse(f)=');
+  d.texts.t0.text = script; d.pts.p1.y = -200;
+  const s = shown(d);
+  assert.match(s, /\nHesse\(f\)=\[2, 12; 12, 24\]/);
+  assert.match(s, /Hesse\(f\)_\(2;2\)=24/);
+  assert.match(s, /2\*Hesse\(f\)=\[4, 24; 24, 48\]/);
+  d.texts.t0.text = script.replace('m_(j,k):', 'm_(j,k)::');
+  assert.match(shown(d), /\nHesse\(f\)=⚠/);
+  assert.throws(() => sym('seq(a::x^2; a)'), /se asigna con «:», no con «::»/);
+  assert.throws(() => evalExpr('seq(a::2; a)'), /se asigna con «:», no con «::»/);
+});
+
 await t('sin indicador decimal: un error de indice da su motivo, no «H recibe 2 valores» (la lectura de 1,1 como decimal)', () => {
   const V = { H: { fn: { params: ['x', 'y'], body: '[2*x, y; y, 2]' } } };
   assert.throws(() => evalExpr('H(1,1)_(3,1)', { vars: V }), /fuera de rango/);

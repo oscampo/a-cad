@@ -1803,6 +1803,8 @@ export const EN = {
   "«{0}» es una fórmula ({1}::…), no una función: se usa sin paréntesis": "«{0}» is a formula ({1}::…), not a function: it is used without parentheses",
   "and, or, not y xor solo van en la condición de if o while": "and, or, not and xor only go in the condition of if or while",
   "«{0}» se usa a sí misma demasiadas veces": "«{0}» uses itself too many times",
+  "Dentro de un programa se asigna con «:», no con «::»: si guarda fórmulas o números lo decide cómo se calcula el programa (con == o recibiendo una fórmula)": "Inside a program you assign with «:», not «::»: whether it holds formulas or numbers depends on how the program is calculated (with == or receiving a formula)",
+  "«{0}» recibe una fórmula: aquí no se puede calcular de forma simbólica": "«{0}» receives a formula: it cannot be calculated symbolically here",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

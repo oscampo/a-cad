@@ -256,6 +256,7 @@ function tokenize(src, vars = null, loose = false) {
       i += L; continue;
     }
     if (c === '.' && src[i + 1] === '.') { toks.push({ t: 'op', v: '..', i, j: i + 2 }); i += 2; continue; } // rango de for: 1..n
+    if (c === ':' && src[i + 1] === ':') throw new Error('Dentro de un programa se asigna con «:», no con «::»: si guarda fórmulas o números lo decide cómo se calcula el programa (con == o recibiendo una fórmula)');
     if (c === ':') { toks.push({ t: 'asg', i, j: i + 1 }); i++; continue; } // asignacion: solo dentro de seq(), for() o while()
     if (c === '*' && src[i + 1] === '*') { toks.push({ t: 'op', v: '^', i, j: i + 2 }); i += 2; continue; }
     if (c === '.' && '*/^'.includes(src[i + 1] ?? ' ')) { toks.push({ t: 'op', v: '.' + src[i + 1], i, j: i + 2 }); i += 2; continue; } // elemento a elemento: .* ./ .^
@@ -1297,6 +1298,10 @@ function catM(A, horiz) {
 // Ángulos del dibujo (opción «Ángulos en: grados / radianes» del documento, doc.angles): los textos de cálculo y las gráficas
 // evalúan con este valor por defecto; las cotas y los actuadores lo fijan explícito (siempre en grados).
 let DEF_RAD = false;
+// Una llamada que recibe una formula «f::…» («Hesse(f)=») se calcula de forma simbolica y despues con numeros: un programa que deriva su
+// parametro necesita la formula, no su valor. symbolic.js pone aqui su calculo al cargarse (este modulo no lo importa: symbolic.js lo importa a el).
+let SYM_CALL = null;
+export const setSymCall = (f) => { SYM_CALL = f; };
 // Tolerancia de «≈» (opción del dibujo doc.approxTol, en Configuración): a ≈ b si |a − b| ≤ tol·máx(1, |a|, |b|)
 export const APPROX_TOL = 1e-12;
 let TOL = APPROX_TOL;
@@ -2307,6 +2312,25 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       return elemOf(vars[k.base], k.src, k.base);
     }
     if (k.t === 'ufn') { // funcion definida en un texto: foo(x; y):...
+      if (isOp('(')) { // ¿recibe una formula «f::…» como valor? Entonces la llamada entera se calcula de forma simbolica y luego con numeros
+        let q = p + 1, d = 0, start = q, fArg = false;
+        const argEnd = (a, b) => { if (b - a === 1 && (toks[a].t === 'ufn' || toks[a].t === 'var') && vars[toks[a].v]?.formula) fArg = true; };
+        for (; q < toks.length; q++) {
+          const t = toks[q];
+          if (t.t === 'op' && (t.v === '(' || t.v === '[')) d++;
+          else if (t.t === 'op' && (t.v === ')' || t.v === ']')) { if (!d) break; d--; }
+          else if (t.t === 'sep' && !d) { argEnd(start, q); start = q + 1; }
+        }
+        if (q < toks.length) argEnd(start, q);
+        if (fArg && !vars[k.v].formula) {
+          if (!SYM_CALL) throw new Error(`«${k.v}» recibe una fórmula: aquí no se puede calcular de forma simbólica`);
+          const src = S.slice(k.i, toks[q].j);
+          const txt = SYM_CALL(src, vars); // SymPending mientras carga el motor (la salida muestra «…»)
+          p = q + 1;
+          const r = evalExpr(txt, { radians, vars, allowMat: true, allowCplx: true, depth: depth + 1, globals });
+          return r.mat ? wd({ m: r.mat, ...(r.mi ? { mi: r.mi } : {}) }, r.dim) : { v: r.value, ...(r.im ? { im: r.im } : {}), r: r.rad, d: r.dim };
+        }
+      }
       if (vars[k.v].formula) { // «f::expr»: una formula (sin parametros); con numeros vale la formula con las variables de este punto
         if (isOp('(')) throw new Error(`«${k.v}» es una fórmula (${k.v}::…), no una función: se usa sin paréntesis`);
         return callUser(k.v, []);
