@@ -4,7 +4,12 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 
 ## Sin publicar
 
+### Nuevo
+- Textos: **cálculo simbólico con `expr==`**. Dos «=» al final de una línea dan el resultado como fórmula y se dibuja con **≡** (`=` sigue dando el número). Simplifica (`(x^2-1)/(x-1)==` da `x+1`), deriva (`deriv(x^2*y; x)==` da `2·x·y`, de orden n con `deriv(expr; x; n)`), integra (`integral(expr; x)` o `int(expr)dx`, y con límites da el valor exacto), expande, factoriza (`expand`, `factor`) y despeja (`solve(σ==M*c/I; I)==` da `I = M·c/σ`, también sistemas). Las variables que ya tienen valor siguen como símbolos; las funciones del documento se usan con su fórmula y las unidades se conservan. Con `g(x):deriv(f(x); x)==` la fórmula de g pasa a ser la derivada exacta. Antes de mostrarse, **cada resultado se comprueba con números** en varios puntos con el evaluador de A-CAD: si no coincide, sale ⚠ en vez de un resultado dudoso. El motor es Compute Engine 0.207.0 (MIT, versión fija): se descarga la primera vez que se usa (unos 1,8 MB comprimidos; mientras llega, la salida muestra «…»), y sus reglas de integración (unos 360 KB) solo si una integral no sale sin ellas. Después funciona sin conexión. Con «Ángulos en grados», sin, cos y tan reciben grados también aquí.
+- Textos: **`deriv(expr; x)=`** da el valor numérico de la derivada en el valor que x tiene en ese punto (diferencias centrales con extrapolación de Richardson, hasta orden 4), con las unidades de la expresión divididas por las de x. Se dibuja `d/dx`; la integral indefinida, `∫ … dx`.
+
 ### Cambia el comportamiento
+- Textos: **`int_0^1(x^2)dx` se dibuja con el signo ∫**, como `\int_0^1(x^2)dx`; antes salía la palabra «int». El cálculo no cambia.
 - Archivo: **el desplegable está ordenado en secciones** (documento, GitHub, Insertar, Datos y Exportar), con un icono propio para cada entrada (antes varias repetían el de la carpeta, el de imagen o el de SVG). Las cinco entradas de exportación se juntaron en **Exportar…**, que abre un cuadro con PDF, PNG, SVG, SVG para corte láser y DXF, cada uno con una línea que dice para qué sirve; el último formato usado queda resaltado y el orden no cambia. El menú pasa de 14 entradas a 10.
 
 ### Corregido

@@ -781,3 +781,35 @@ Imagen del dibujo	Image of the drawing
 Vectorial, para editar en otro programa	Vector, to edit in another program
 A escala real en mm, con corte y marcado	Real scale in mm, with cut and mark
 Para AutoCAD y otros programas CAD	For AutoCAD and other CAD programs
+integral(expresión{0} x) es la integral indefinida: una fórmula, no un número. Para verla escribe «==» al final; para un valor, da los límites: integral(expresión{1} x{2} a{3} b)	integral(expression{0} x) is the indefinite integral: a formula, not a number. To see it, write «==» at the end; for a value, give the limits: integral(expression{1} x{2} a{3} b)
+deriv(expresión{0} x) o deriv(expresión{1} x{2} n): la expresión, el nombre de la variable y, si quieres, el orden	deriv(expression{0} x) or deriv(expression{1} x{2} n): the expression, the variable name and, if you want, the order
+deriv: el orden es un entero de 1 a 4 (con «==» al final, hasta 9)	deriv: the order is an integer from 1 to 4 (with «==» at the end, up to 9)
+deriv: «{0}» no tiene un valor numérico en este punto. Para la derivada como fórmula escribe «==» al final	deriv: «{0}» has no numeric value at this point. For the derivative as a formula, write «==» at the end
+deriv: la expresión da un vector; deriva un número	deriv: the expression gives a vector; differentiate a number
+deriv: la expresión da un número complejo	deriv: the expression gives a complex number
+deriv: la expresión da una cadena	deriv: the expression gives a string
+deriv: la expresión no se puede derivar en ese punto	deriv: the expression cannot be differentiated at that point
+cargando el cálculo simbólico	loading symbolic calculation
+el cálculo simbólico no está disponible aquí	symbolic calculation is not available here
+no se pudo descargar el motor de cálculo simbólico (¿sin conexión?); se vuelve a intentar en unos segundos	the symbolic calculation engine could not be downloaded (offline?); it will try again in a few seconds
+Una comilla suelta: las unidades van como 3'kN	A stray quote: units go like 3'kN
+«≡» es como se dibuja «==» al final: escribe «==»	«≡» is how «==» at the end is drawn: write «==»
+«{0}» no se puede usar en cálculo simbólico	«{0}» cannot be used in symbolic calculation
+La expresión está incompleta	The expression is incomplete
+El cálculo simbólico trabaja con números y expresiones, no con vectores ni matrices	Symbolic calculation works with numbers and expressions, not with vectors or matrices
+Expresión que no entiendo	Expression I do not understand
+{0}: el segundo valor es el nombre de la variable, p. ej. x	{0}: the second value is the variable name, e.g. x
+deriv(expresión{0} x) o deriv(expresión{1} x{2} n)	deriv(expression{0} x) or deriv(expression{1} x{2} n)
+integral(expresión{0} x) o integral(expresión{1} x{2} a{3} b)	integral(expression{0} x) or integral(expression{1} x{2} a{3} b)
+solve(…)== va solo en su línea	solve(…)== goes alone on its line
+el resultado trae «{0}», que A-CAD no conoce	the result has «{0}», which A-CAD does not know
+resultado que no entiendo	result I do not understand
+El resultado necesita la función especial «{0}», que A-CAD no tiene	The result needs the special function «{0}», which A-CAD does not have
+Una integral indefinida va sola: integral(expresión{0} x)==	An indefinite integral goes alone: integral(expression{0} x)==
+No tiene forma simbólica (o no la encuentro): usa integral(…) con límites, que es numérica	It has no symbolic form (or I cannot find it): use integral(…) with limits, which is numeric
+No sé derivar alguna de las funciones de la expresión	I cannot differentiate one of the functions in the expression
+El resultado no coincide con la expresión al comprobarlo con números: no lo muestro	The result does not match the expression when checked with numbers: I do not show it
+solve(ecuación{0} x)==: primero las ecuaciones (con ==), después las incógnitas	solve(equation{0} x)==: first the equations (with ==), then the unknowns
+No encuentro una solución simbólica: prueba solve(…)= numérico, con valores iniciales	I cannot find a symbolic solution: try numeric solve(…)=, with initial values
+solución incompleta	incomplete solution
+Una solución no cumple la ecuación al comprobarla con números: no la muestro	A solution does not satisfy the equation when checked with numbers: I do not show it

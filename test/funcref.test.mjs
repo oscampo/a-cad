@@ -5,6 +5,10 @@ import { evalExpr, FUNC_NAMES } from '../src/expr.js';
 import { textValue, plainText } from '../src/text.js';
 import { FUNC_GROUPS, funcRefHtml, funcRefMarkdown } from '../src/funcref.js';
 import { readFileSync } from 'node:fs';
+import { setSymLoader, symLoadAll } from '../src/symbolic.js';
+// los ejemplos de «Cálculo simbólico» necesitan el motor cargado (en la app se descarga al usarlo)
+setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
+await symLoadAll();
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };

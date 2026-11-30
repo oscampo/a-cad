@@ -12,7 +12,8 @@ import { fmtNum } from './dims.js';
 import { hasMath, layoutText, splitMath } from './mathlayout.js';
 import { isWord } from './asciimath.js';
 import { hasMd } from './markdown.js';
-import { localNum, elemChar, rowChar, argText, sciFrom, sciText } from './locale.js';
+import { localNum, elemChar, rowChar, argText, sciFrom, sciText, decimalMode } from './locale.js';
+import { symEval } from './symbolic.js';
 export { hasMath } from './mathlayout.js';
 
 // Calculo en los textos (dentro de una formula, ver tvars.js): una salida «expr=» se dibuja «expr=valor»; la expresion puede usar los nombres
@@ -37,6 +38,42 @@ const showU = (seg) => (seg.includes("'") ? seg.replace(/'\s*(\([^()]*\)|[A-Za-z
   if (/[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']/.test(seg[at - 1] || '')) { if (u[0] === '(' && !/[A-Za-zµμΩ°%]/.test(v)) return keep(); try { parseUnit(v); } catch (e) { return keep(); } }
   return unitMath(v);
 }) : seg);
+// Notacion del calculo al dibujar (lo escrito no cambia): deriv(E; x) -> d/dx E, deriv(E; x; 2) -> d²/dx² E, integral(E; x) -> ∫ E dx.
+// Lo que va dentro se dibuja tambien asi (una derivada de una derivada). E va entre parentesis si no es un nombre, un numero o una llamada.
+const argsAt = (s, open) => { // los argumentos de la llamada cuyo «(» esta en open: { args, end } o null
+  const args = []; let d = 0, q = false, from = open + 1;
+  for (let i = open; i < s.length; i++) {
+    const c = s[i];
+    if (c === '"') q = !q;
+    if (q) continue;
+    if (c === '(' || c === '[') d++;
+    else if (c === ')' || c === ']') { if (--d === 0) { args.push(s.slice(from, i)); return { args, end: i }; } }
+    else if (d === 1 && (c === ';' || (c === ',' && (decimalMode() === '.' || (decimalMode() === null && s[i + 1] === ' '))))) { args.push(s.slice(from, i)); from = i + 1; } // «;»; «,» con punto decimal (o «, » sin indicador)
+  }
+  return null;
+};
+const atomic = (e) => /^\s*(?:[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*(?:_\([^()]*\))?(?:\([^()]*\))?|\d+(?:[.,]\d+)?)\s*$/.test(e);
+export function calcNotation(seg) {
+  if (!/(?:deriv|integral|int)\s*[(_]/.test(seg)) return seg;
+  // «int_0^1(x^2)dx» e «int(x^2)dx» escritos asi: AsciiMath dibuja «int» como palabra; con «\int», el signo ∫
+  seg = seg.replace(/(?<![A-Za-z0-9_\\α-ωΑ-Ω.])int(?=\s*[_(])/g, '\\int');
+  const re = /(?<![A-Za-z0-9_.α-ωΑ-Ω])(deriv|integral)\s*\(/g;
+  let out = '', at = 0, m;
+  while ((m = re.exec(seg))) {
+    const open = m.index + m[0].length - 1, a = argsAt(seg, open);
+    if (!a) break;
+    const A = a.args.map((x) => x.trim());
+    let rep = null;
+    const body = (e) => { const s2 = calcNotation(e); return atomic(e) ? s2 : '(' + s2 + ')'; };
+    if (m[1] === 'deriv' && (A.length === 2 || A.length === 3) && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*$/.test(A[1])) {
+      const n = A.length === 3 ? A[2] : '';
+      rep = (n ? `(d^${n})/(d${A[1]}^${n})` : `(d)/(d${A[1]})`) + ' ' + body(A[0]);
+    } else if (m[1] === 'integral' && A.length === 2 && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*$/.test(A[1])) rep = `\\int ${body(A[0])} d${A[1]}`;
+    if (rep === null) continue;
+    out += seg.slice(at, m.index) + rep; at = a.end + 1; re.lastIndex = a.end + 1;
+  }
+  return out + seg.slice(at);
+}
 // Un numero en una unidad: los muy pequeños con 4 cifras significativas (fmtNum los dejaria en 0); sin el «.0» de fmtNum en los miles.
 const fmtQ = (x) => (Math.abs(x) >= sciFrom() && Number.isFinite(x) ? sciText(x) : localNum(x !== 0 && Math.abs(x) < 1e-3 ? String(Number(x.toPrecision(4))) : String(Number(x.toFixed(Math.abs(x) >= 1000 ? 1 : 3)))));
 // Una cantidad con unidades: en la unidad pedida («F='kN»), si no en la de la variable («F:250'N»), en la de una variable de la expresion
@@ -173,7 +210,7 @@ function textValue1(doc, t) {
     return nm.length < 2 && !call ? m : NM0 + nm + (call ? '\uE006' : '') + NM1;
   });
   const wrapNames = (seg0) => {
-    const seg = wrapPlain(seg0);
+    const seg = wrapPlain(calcNotation(seg0));
     if (!seg.includes('_(')) return seg;
     subNames ||= new Set([...(st ||= textVars(doc)).names, ...Object.values(doc.texts || {}).flatMap((x) => (x.lib?.defs || []).map((d) => d.name))].filter((n) => n.includes('_('))); // tambien los de las bibliotecas insertadas (UF.Neuber_(steels)_(1,1) como Neuber_(steels)_(1,1))
     if (!subNames.size) return seg;
@@ -219,6 +256,7 @@ function textValue1(doc, t) {
   const piece = (p) => {
     if (p.k === 'lit') return p.closed ? p.s : '`' + p.s + ' ⚠'; // literal: se dibuja, no se calcula
     if (p.k === 'code') return badU(p) ? wrapNames(p.s) + ' ⚠' : wrapNames(p.s);
+    if (p.k === 'out' && p.sym) return p.pre + (t.valOnly ? '' : outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '-=') + symVal(p) + p.post; // expr== -> expr ≡ resultado
     if (p.k === 'out' && t.valOnly) return p.pre + outVal(p, true).replace(/^("?)“([^”]*)”("?)$/, '$1$2$3') + p.post; // «Mostrar solo el resultado»: expr= -> valor (un tablero, una tabla); una cadena, sin sus comillas
     if (p.k === 'out') return p.pre + outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '=' + outVal(p, true) + p.post; // expr= -> expr=valor
     const name = normName(p.name), shown = name.includes('_(') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
@@ -234,14 +272,22 @@ function textValue1(doc, t) {
     const un = p.unit && !(shownVal && !shownVal.endsWith('⚠')) ? unitMath(p.unit.replace(/^\((.*)\)$/, '$1')) : '';
     const bigC = val?.cells ? val.cells.length > 8 || val.cells[0].length > 8 : val?.strs ? val.strs.length > 8 : false;
     if (!mx && bigC && /^\s*\[/.test(p.expr) && !p.unit) return p.pre + IT0 + shown + ':=' + IT1 + showStr(val, true) + p.post; // una matriz grande con texto escrita a mano (mas de 8 filas o columnas): su valor recortado, como una numerica (las primeras, «⋮» y las ultimas); doble toque la abre entera. Una pequena sigue como se escribio
-    return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + ':=' + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal) + p.post;
+    // «x:expr==»: «≡» y el resultado simbolico (lo calculo el orden de lectura); «…» mientras carga el motor
+    const symShown = p.symq ? '-=' + symShow(st.symRes.get(dk)) : '';
+    return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + ':=' + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
   };
+  const symShow = (res) => (res?.text !== undefined ? showU(wrapNames(res.text)) : res?.pending ? '…' : '⚠');
+  // «expr==»: el resultado simbolico con las variables y funciones de ese punto de la lectura (cuenta como una salida en el orden)
+  function symVal(p) {
+    const k0 = tid + ':' + oidx++, env = st?.outEnv.get(k0) || (vars ||= varsOf(doc));
+    try { return symShow(symEval(p.expr, { vars: env })); } catch (e) { return e.pending ? '…' : '⚠'; }
+  }
   // «Mostrar solo el resultado» con un bloque que es solo «expr=» y da una cadena: la cadena como texto normal, en la fuente del texto y con
   // sus espacios (un mensaje, una fila de una tabla alineada en monoespaciada); no como formula
   const plainStr = (tk) => {
     if (!t.valOnly || tk.t === 'txt' || tk.lines.length !== 1 || tk.lines[0].length !== 1 || tk.lines[0][0].k !== 'out') return null;
     const p = tk.lines[0][0];
-    if (p.unit || st?.solveRes?.size && solveCall(p.expr)) return null;
+    if (p.sym || p.unit || st?.solveRes?.size && solveCall(p.expr)) return null;
     try {
       const k0 = tid + ':' + (oidx++), env = st?.outEnv.get(k0) || (vars ||= varsOf(doc));
       rngSet(st?.outRng?.get(k0) ?? rngMix(rngReset(), oidx));

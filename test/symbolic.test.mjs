@@ -1,0 +1,123 @@
+// Calculo simbolico («expr==», src/symbolic.js) y la derivada numerica (deriv(...)=, src/expr.js). Cada resultado simbolico que se muestra
+// ya fue comprobado con numeros por el propio modulo; aqui se comprueba ademas que la traduccion de ida y vuelta da lo esperado.
+import assert from 'node:assert/strict';
+import { evalExpr, setAngleMode } from '../src/expr.js';
+import { symEval, setSymLoader, loadSym, symLoadAll, symReady, toAst } from '../src/symbolic.js';
+import { textValue, plainText, calcNotation } from '../src/text.js';
+import { calcPieces } from '../src/tvars.js';
+
+let passed = 0;
+const t = async (name, fn) => { await fn(); passed++; console.log('ok  ' + name); };
+const sym = (s, vars = {}) => symEval(s, { vars }).text;
+const page = (...texts) => {
+  const d = { pts: {}, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {} };
+  texts.forEach((s, i) => { d.pts['p' + i] = { x: 0, y: -10 * i }; d.texts['t' + i] = { pt: 'p' + i, h: 1, font: '', text: '$$' + s + '$$' }; });
+  return d;
+};
+const shown = (d) => Object.values(d.texts).map((x) => plainText(textValue(d, x))).join('\n');
+
+await t('sin cargador (el trabajador de las graficas): «expr==» da el motivo, no se queda esperando', () => {
+  assert.equal(symReady(), false);
+  assert.throws(() => sym('x+x'), /no está disponible/);
+});
+
+setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
+
+await t('con cargador, antes de que llegue el motor: «cargando» (la salida muestra «…»)', async () => {
+  let pend = null;
+  try { sym('x*x+0'); } catch (e) { pend = e; }
+  assert.ok(pend?.pending);
+  assert.match(shown(page('(x^2-1)/(x-1)==')), /-=…/);
+  await loadSym();
+  assert.ok(symReady());
+});
+
+await t('lineas: «expr==» es una salida simbolica; «a==b=» sigue siendo una comparacion; «x:expr==» define y muestra', () => {
+  assert.equal(calcPieces('x^2==')[0].sym, true);
+  assert.equal(calcPieces('a==b=')[0].sym, undefined);
+  assert.equal(calcPieces('a==b=')[0].k, 'out');
+  const d = calcPieces('g(x):deriv(x^2; x)==')[0];
+  assert.equal(d.k, 'def'); assert.equal(d.expr, 'deriv(x^2; x)'); assert.equal(d.symq, '==');
+});
+
+await t('derivadas, integrales, simplificar, expandir, factorizar y despejar (radianes)', async () => {
+  setAngleMode({ angles: 'rad' });
+  assert.equal(sym('deriv(x^2*y; x)'), '2*x*y');
+  assert.equal(sym('deriv(x^3; x; 2)'), '6*x');
+  assert.equal(sym('deriv(sin(x); x)'), 'cos(x)');
+  assert.equal(sym('integral(x*e^x; x)'), 'x*e^x-e^x');
+  assert.equal(sym('int(x^2)dx'), '1/3*x^3');
+  assert.equal(sym('int_0^1(x^2)dx'), '1/3');
+  assert.equal(sym('(x^2-1)/(x-1)'), 'x+1');
+  assert.equal(sym('expand((x+1)^2)'), 'x^2+2*x+1');
+  assert.equal(sym('factor(x^2-5*x+6)'), '(x-3)*(x-2)');
+  assert.equal(sym('solve(x^2-5*x+6==0; x)'), 'x==3; x==2');
+  assert.equal(sym('solve(x+y==10; x-y==2; x; y)'), 'x==6; y==4');
+  assert.equal(sym('solve(sigma==M*c/I; I)'), 'I==M*c/σ'); // «sigma» es σ, como en el evaluador
+  assert.equal(sym('deriv(log(x); x)'), '1/(x*ln(10))'); // en A-CAD log es en base 10
+});
+
+await t('variables con valor siguen como simbolos; funciones del documento se expanden', () => {
+  const V = { a: { v: 2, r: false }, f: { fn: { params: ['x', 'y'], body: 'x^2*y+sin(y)' } } };
+  assert.equal(sym('deriv(a*x^3; x)', V), '3*a*x^2');
+  assert.equal(sym('deriv(f(x; y); y)', V), 'x^2+cos(y)');
+});
+
+await t('unidades: se conservan como simbolos (y el resultado se comprueba con ellas)', () => {
+  const V = { L: { v: 3, r: false, d: [1, 0, 0, 0, 0, 0, 0] } };
+  assert.equal(sym("deriv(3'kN*L^2; L)", V), "6*'kN*L");
+});
+
+await t('angulos en grados: la derivada de sin lleva pi/180 y asin da grados', () => {
+  setAngleMode({ angles: 'deg' });
+  assert.equal(sym('deriv(sin(x); x)'), '(pi/180)*cos(x)');
+  assert.equal(sym('deriv(asin(x); x)'), '180/(pi*sqrt(-x^2+1))');
+  setAngleMode({ angles: 'rad' });
+});
+
+await t('lo que no se puede: un ⚠ con el motivo, nunca un resultado sin comprobar', async () => {
+  await symLoadAll();
+  assert.throws(() => sym('integral(exp(-x^2); x)'), /función especial/);
+  assert.throws(() => sym('2*integral(x; x)'), /va sola/);
+  assert.throws(() => sym('max(x; 1)'), /no se puede usar/);
+  assert.throws(() => sym('[1, 2]'), /vectores/);
+  assert.throws(() => sym('solve(x+1; x)'), /primero las ecuaciones/);
+});
+
+await t('en un texto: «≡» con el resultado; «g(x):deriv(f(x); x)==» deja la derivada como formula de g', () => {
+  const d = page('f(x;y):x^2*y+sin(y)\ng(x;y):deriv(f(x;y); x)==\nx:3\ny:2\ng(x;y)=\nderiv(f(x;y); x)==');
+  const s = shown(d);
+  assert.match(s, /g\(x;y\):=\(d\)\/\(dx\) f\(x;y\)-=2\*x\*y/);
+  assert.match(s, /g\(x;y\)=12/);
+  assert.match(s, /\(d\)\/\(dx\) f\(x;y\)-=2\*x\*y/);
+});
+
+await t('dibujo: deriv -> d/dx, deriv de orden n -> d^n/dx^n, integral indefinida -> ∫ … dx', () => {
+  assert.equal(calcNotation('deriv(x^2; x)'), '(d)/(dx) (x^2)');
+  assert.equal(calcNotation('deriv(f(x); x; 2)'), '(d^2)/(dx^2) f(x)');
+  assert.equal(calcNotation('integral(x*e^x; x)'), '\\int (x*e^x) dx');
+  assert.equal(calcNotation('int_0^1(x^2)dx'), '\\int_0^1(x^2)dx'); // escrito asi tambien se dibuja con ∫
+  assert.equal(calcNotation('\\int_0^1(x^2)dx'), '\\int_0^1(x^2)dx'); // con «\» ya estaba
+  assert.equal(calcNotation('integral(x; x; 0; 1)'), 'integral(x; x; 0; 1)'); // con limites no cambia
+});
+
+await t('deriv numerica («=»): en el valor de x, con unidades; sin valor, el motivo', () => {
+  const V = { x: { v: 2, r: false }, y: { v: 3, r: false }, L: { v: 2, r: false, d: [1, 0, 0, 0, 0, 0, 0] } };
+  const v = (s) => evalExpr(s, { vars: V });
+  assert.ok(Math.abs(v('deriv(x^2*y; x)').value - 12) < 1e-9);
+  assert.ok(Math.abs(v('deriv(x^3; x; 2)').value - 12) < 1e-7);
+  assert.ok(Math.abs(v('deriv(exp(x); x; 3)').value - Math.exp(2)) < 1e-6);
+  const r = v("deriv(3'kN*L^2; L)");
+  assert.ok(Math.abs(r.value - 12000) < 1e-6);
+  assert.deepEqual(r.dim, [2, 1, -2, 0, 0, 0, 0]); // kN·m
+  assert.throws(() => v('deriv(z^2; z)'), /no tiene un valor numérico/);
+  assert.throws(() => v('integral(x^2; x)'), /integral indefinida/);
+});
+
+await t('lector: nombres con subindice y primas, unidades, multiplicacion implicita', () => {
+  assert.equal(toAst("2x").k, 'bin');
+  assert.equal(toAst("C_(surf)'").v, "C_(surf)'");
+  assert.equal(toAst("3'kN").b.k, 'unit');
+});
+
+console.log(`\n${passed} pruebas de cálculo simbólico`);

@@ -5,6 +5,10 @@ import { readFileSync } from 'node:fs';
 import { textValue, plainText } from '../src/text.js';
 import { migrateCalc } from '../src/tvars.js';
 import { CALC_GROUPS, calcRefHtml, calcRefMarkdown } from '../src/calcref.js';
+import { setSymLoader, loadSym } from '../src/symbolic.js';
+// el ejemplo de «expr==» necesita el motor simbolico (en la app se descarga al usarlo)
+setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
+await loadSym();
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };

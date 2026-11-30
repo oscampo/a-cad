@@ -1,0 +1,454 @@
+// Calculo simbolico (sin DOM): «expr==» en un texto se calcula de forma simbolica y se dibuja «expr ≡ resultado».
+// El motor es Compute Engine (@cortex-js/compute-engine, MIT, version fija en package.json): pesa ~1.8 MB comprimido, asi que se descarga
+// solo la primera vez que hace falta (loadSym). Mientras llega, symEval lanza SymPending y la salida muestra «⏳»; al terminar de cargar,
+// onSymReady avisa para redibujar. Las reglas de integracion (Rubi, ~360 KB comprimido, 1.5 s en un iPad) se cargan solo si una integral
+// queda sin resolver con lo basico.
+// Flujo: el texto de A-CAD se lee aqui mismo (toAst, un subconjunto: numeros, nombres, unidades, + - * / ^, funciones elementales, las
+// funciones del documento, que se expanden con su formula) -> MathJSON -> Compute Engine -> MathJSON -> texto de A-CAD (fromMj).
+// Cada resultado se COMPRUEBA con el evaluador numerico de A-CAD en varios puntos antes de mostrarse (verify): asi un error de la
+// traduccion o del motor nunca sale como un resultado: sale ⚠.
+// Las variables que ya tienen valor en el dibujo siguen siendo simbolos («a*x^2==» da a·x²): el resultado vale aunque cambien.
+// Angulos: con «Angulos en grados» las funciones trigonometricas reciben grados. Para el motor, sin(u) es Sin(dg·u) (dg = pi/180, un
+// simbolo constante) y asin(u) es Arcsin(u)/dg; de vuelta, Sin(dg·u) es sin(u) y un dg suelto es (pi/180).
+import { evalExpr, angleRad, normName, rewriteSeries } from './expr.js';
+import { decimalMode, argText, localNum } from './locale.js';
+import { sameDim } from './units.js';
+
+export class SymPending extends Error { constructor() { super('cargando el cálculo simbólico'); this.pending = true; } }
+
+// ---- carga diferida del motor
+let CE = null, ce = null, loading = null, RULES = false, rulesLoading = null;
+const readyFns = new Set();
+let VER = 0; // sube al terminar de cargar el motor o las reglas: lo que se guardo en memoria con «cargando» debe recalcularse
+export const symVersion = () => VER;
+export const symReady = () => !!ce;
+export const onSymReady = (fn) => { readyFns.add(fn); return () => readyFns.delete(fn); };
+const fireReady = () => { VER++; for (const f of readyFns) { try { f(); } catch (e) { /* un oyente que falla no detiene a los demas */ } } };
+// Como se carga el motor: lo pone quien usa este modulo (main.js en la app, las pruebas en Node) con setSymLoader. Aqui no hay un
+// import() del paquete a proposito: el trabajador de las graficas tambien importa este modulo (a traves del evaluador) y un trabajador
+// no se parte en trozos, asi que lo metería entero (13 MB) en el suyo. Sin cargador (el trabajador), el calculo simbolico no esta.
+let LOADER = null;
+export const setSymLoader = (l) => { LOADER = l; };
+// Si la descarga falla (sin conexion), no se reintenta en cada dibujo: se espera RETRY_MS y mientras tanto la salida da ⚠ con el motivo.
+const RETRY_MS = 20000;
+let failedAt = 0, LOAD_ERR = '';
+export const symLoadError = () => LOAD_ERR;
+export function loadSym() {
+  if (ce) return Promise.resolve(true);
+  if (!LOADER) { LOAD_ERR = 'el cálculo simbólico no está disponible aquí'; return Promise.resolve(false); }
+  if (failedAt && Date.now() - failedAt < RETRY_MS) return Promise.resolve(false);
+  LOAD_ERR = ''; // un intento nuevo: el motivo del anterior ya no vale
+  if (!loading) {
+    loading = LOADER.core().then((m) => { CE = m; ce = new m.ComputeEngine(); failedAt = 0; LOAD_ERR = ''; fireReady(); return true; })
+      .catch((e) => { loading = null; failedAt = Date.now(); LOAD_ERR = 'no se pudo descargar el motor de cálculo simbólico (¿sin conexión?); se vuelve a intentar en unos segundos'; fireReady(); return false; });
+  }
+  return loading;
+}
+function loadRules() {
+  if (RULES) return Promise.resolve(true);
+  if (!rulesLoading) {
+    // las reglas leen process.env (variables de depuracion de Node) al cargarse: en el navegador no existe y fallan sin esto
+    if (typeof globalThis.process === 'undefined') globalThis.process = { env: {} };
+    rulesLoading = LOADER.rules().then((m) => { m.loadIntegrationRules(ce); RULES = true; fireReady(); return true; })
+      .catch((e) => { RULES = 'error'; fireReady(); return false; });
+  }
+  return rulesLoading;
+}
+// Para las pruebas: carga todo y espera (en la app, loadSym se llama solo cuando hace falta)
+export async function symLoadAll() { await loadSym(); await loadRules(); }
+
+// ---- lectura del texto de A-CAD
+const NAME = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/;
+const err = (m) => new Error(m);
+function lex(src) {
+  const s = String(src), out = [], dec = decimalMode();
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s|　/.test(c)) { i++; continue; }
+    let m;
+    // numero: «2.5», «2,5» (con coma decimal, o sin indicador si la coma va pegada a una cifra), «1e-3»
+    if ((m = (dec === ',' ? /^\d+(?:,\d+)?(?:[eE][-+]?\d+)?/ : dec === '.' ? /^\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/ : /^\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?/).exec(s.slice(i)))) { out.push({ t: 'num', v: m[0].replace(',', '.') }); i += m[0].length; continue; }
+    if (c === "'") { // unidad: «'kN», «'mm^2»
+      m = /^'\s*([A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%]*(?:\^-?\d+)?)/.exec(s.slice(i));
+      if (!m) throw err('Una comilla suelta: las unidades van como 3\'kN');
+      out.push({ t: 'unit', v: m[1] }); i += m[0].length; continue;
+    }
+    if ((m = NAME.exec(s.slice(i)))) {
+      let name = m[0], j = i + name.length;
+      if (name.endsWith('_') && s[j] === '(') { name = name.slice(0, -1); j--; } // «C_(surf)»: el «_» es del subindice
+      const sub = /^_\([^(){}\n]+\)/.exec(s.slice(j)); // subindice de texto «C_(surf)»
+      if (sub) { name += sub[0]; j += sub[0].length; }
+      while (s[j] === "'" && !/[A-Za-zµμΩ°%]/.test(s[j + 1] || '')) { name += "'"; j++; } // primas: «x'», no la unidad de «x'kN»
+      out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
+    }
+    if (s.startsWith('==', i)) { out.push({ t: 'op', v: '==' }); i += 2; continue; }
+    if ('+-*/^()[];,·×−'.includes(c)) {
+      const v = c === '·' || c === '×' ? '*' : c === '−' ? '-' : c;
+      out.push({ t: v === ';' || (v === ',' && dec !== ',') ? 'sep' : 'op', v }); i++; continue;
+    }
+    if (c === '≡') throw err('«≡» es como se dibuja «==» al final: escribe «==»');
+    throw err(`«${c}» no se puede usar en cálculo simbólico`);
+  }
+  return out;
+}
+// AST: { k:'num', v } | { k:'name', v } | { k:'unit', v } | { k:'neg', a } | { k:'bin', op, a, b } | { k:'call', f, args } | { k:'eq', a, b }
+export function toAst(src) {
+  const T = lex(src);
+  let p = 0;
+  const peek = () => T[p], isOp = (v) => T[p]?.t === 'op' && T[p].v === v;
+  const eq = () => { const a = sum(); if (isOp('==')) { p++; return { k: 'eq', a, b: sum() }; } return a; };
+  const sum = () => { let a = term(); while (isOp('+') || isOp('-')) { const op = T[p++].v; a = { k: 'bin', op, a, b: term() }; } return a; };
+  const startsAtom = (t) => t && (t.t === 'num' || t.t === 'name' || (t.t === 'op' && t.v === '('));
+  const term = () => {
+    let a = unary();
+    for (;;) {
+      if (isOp('*') || isOp('/')) { const op = T[p++].v; a = { k: 'bin', op, a, b: unary() }; continue; }
+      if (startsAtom(peek()) && (T[p - 1]?.t === 'num' || T[p - 1]?.t === 'unit' || (T[p - 1]?.t === 'op' && T[p - 1].v === ')'))) { a = { k: 'bin', op: '*', a, b: power() }; continue; } // «2x», «2(x+1)», «(a)(b)»
+      if (peek()?.t === 'unit') { a = { k: 'bin', op: '*', a, b: { k: 'unit', v: T[p++].v } }; continue; } // «x'kN»
+      return a;
+    }
+  };
+  const unary = () => { if (isOp('-')) { p++; return { k: 'neg', a: unary() }; } if (isOp('+')) { p++; return unary(); } return power(); };
+  const power = () => { const b = atom(); if (isOp('^')) { p++; return { k: 'bin', op: '^', a: b, b: unary() }; } return b; };
+  const atom = () => {
+    const t = T[p++];
+    if (!t) throw err('La expresión está incompleta');
+    if (t.t === 'num') return { k: 'num', v: t.v };
+    if (t.t === 'unit') return { k: 'unit', v: t.v };
+    if (t.t === 'op' && t.v === '(') { const e = eq(); if (!isOp(')')) throw err('Falta cerrar un paréntesis'); p++; return e; }
+    if (t.t === 'op' && t.v === '[') throw err('El cálculo simbólico trabaja con números y expresiones, no con vectores ni matrices');
+    if (t.t === 'name') {
+      if (isOp('(')) {
+        p++;
+        const args = [];
+        if (!isOp(')')) for (;;) { args.push(eq()); if (peek()?.t === 'sep') { p++; continue; } break; }
+        if (!isOp(')')) throw err('Falta cerrar un paréntesis');
+        p++;
+        return { k: 'call', f: t.v, args };
+      }
+      return { k: 'name', v: t.v };
+    }
+    throw err(`Sobra «${t.v}»`);
+  };
+  const e = eq();
+  if (p < T.length) throw err(`Sobra «${T[p].v}»`);
+  return e;
+}
+
+// ---- AST -> MathJSON
+const TRIG = { sin: 'Sin', sen: 'Sin', cos: 'Cos', tan: 'Tan', sec: 'Sec', csc: 'Csc', cot: 'Cot' };
+const ATRIG = { asin: 'Arcsin', acos: 'Arccos', atan: 'Arctan' };
+const PLAIN = { sinh: 'Sinh', cosh: 'Cosh', tanh: 'Tanh', asinh: 'Arsinh', acosh: 'Arcosh', atanh: 'Artanh', exp: 'Exp', ln: 'Ln', sqrt: 'Sqrt', raiz: 'Sqrt', abs: 'Abs' };
+const DG = 'dg'; // pi/180 (solo con angulos en grados)
+const OPS = new Set(['deriv', 'integral', 'simplify', 'expand', 'factor']);
+// ctx: { vars (las del dibujo en ese punto), names: Map nombre->simbolo, units: Map unidad->simbolo, deg, depth }
+function sym(ctx, name) {
+  if (name === 'e') return 'ExponentialE';
+  if (name === 'pi' || name === 'π') return 'Pi';
+  if (!ctx.names.has(name)) ctx.names.set(name, 'v' + ctx.names.size); // un simbolo simple para el motor; de vuelta, el nombre de A-CAD
+  return ctx.names.get(name);
+}
+function numMj(v) {
+  if (/e/i.test(v) || !v.includes('.')) return Number(v);
+  const [a, b] = v.split('.'); // decimal exacto: 0.25 -> 1/4 (el motor trabaja con fracciones exactas)
+  if (b.length > 9) return Number(v);
+  return ['Rational', Number(a + b), 10 ** b.length];
+}
+function toMj(ctx, n) {
+  switch (n.k) {
+    case 'num': return numMj(n.v);
+    case 'name': return sym(ctx, n.v);
+    case 'unit': { if (!ctx.units.has(n.v)) ctx.units.set(n.v, 'u' + ctx.units.size); return ctx.units.get(n.v); }
+    case 'neg': return ['Negate', toMj(ctx, n.a)];
+    case 'eq': return ['Equal', toMj(ctx, n.a), toMj(ctx, n.b)];
+    case 'bin': return [{ '+': 'Add', '-': 'Subtract', '*': 'Multiply', '/': 'Divide', '^': 'Power' }[n.op], toMj(ctx, n.a), toMj(ctx, n.b)];
+    case 'call': return callMj(ctx, n);
+  }
+  throw err('Expresión que no entiendo');
+}
+function varArg(n, what) { if (n?.k !== 'name') throw err(`${what}: el segundo valor es el nombre de la variable, p. ej. x`); return n.v; }
+function callMj(ctx, n) {
+  const f = n.f, A = n.args, arg = (i) => toMj(ctx, A[i]);
+  const one = (name) => { if (A.length !== 1) throw err(`«${name}» recibe un solo valor`); };
+  if (TRIG[f]) { one(f); return [TRIG[f], ctx.deg ? ['Multiply', DG, arg(0)] : arg(0)]; }
+  if (ATRIG[f]) { one(f); return ctx.deg ? ['Divide', [ATRIG[f], arg(0)], DG] : [ATRIG[f], arg(0)]; }
+  if (PLAIN[f]) { one(f); return [PLAIN[f], arg(0)]; }
+  if (f === 'log' || f === 'log10') { one(f); return ['Log', arg(0)]; } // en A-CAD log es en base 10
+  if (f === 'nthroot') { if (A.length !== 2) throw err('nthroot(x; n) recibe 2 valores'); return ['Root', arg(0), arg(1)]; }
+  if (f === 'deriv') {
+    if (A.length < 2 || A.length > 3) throw err(`deriv(expresión${argText()} x) o deriv(expresión${argText()} x${argText()} n)`);
+    const x = sym(ctx, varArg(A[1], 'deriv')), k = A.length === 3 ? A[2] : { k: 'num', v: '1' };
+    if (k.k !== 'num' || !/^[1-9]$/.test(k.v)) throw err('deriv: el orden es un entero de 1 a 9');
+    return ['D', arg(0), ...Array(Number(k.v)).fill(x)];
+  }
+  if (f === 'integral') {
+    if (A.length === 2) { ctx.indef = (ctx.indef || 0) + 1; return ['Integrate', arg(0), sym(ctx, varArg(A[1], 'integral'))]; }
+    if (A.length === 4) return ['Integrate', arg(0), ['Limits', sym(ctx, varArg(A[1], 'integral')), arg(2), arg(3)]];
+    throw err(`integral(expresión${argText()} x) o integral(expresión${argText()} x${argText()} a${argText()} b)`);
+  }
+  if (f === 'simplify') { one(f); return arg(0); } // «==» ya simplifica
+  if (f === 'expand') { one(f); return ['Expand', arg(0)]; }
+  if (f === 'factor') { one(f); return ['Factor', arg(0)]; }
+  // una funcion del documento: su formula con los parametros cambiados por lo que recibe
+  const fn = ctx.vars?.[f]?.fn;
+  if (fn) {
+    if (fn.params.length !== A.length) throw err(`«${f}» recibe ${fn.params.length} valor${fn.params.length === 1 ? '' : 'es'}`);
+    if ((ctx.depth || 0) > 12) throw err(`«${f}» se llama a sí misma demasiadas veces`);
+    const body = toAst(fn.body);
+    const sub = Object.fromEntries(fn.params.map((q, i) => [String(q).trim(), A[i]]));
+    return toMj({ ...ctx, depth: (ctx.depth || 0) + 1 }, substAst(body, sub));
+  }
+  if (f === 'solve') throw err('solve(…)== va solo en su línea');
+  throw err(`«${f}» no se puede usar en cálculo simbólico`);
+}
+function substAst(n, sub) {
+  switch (n.k) {
+    case 'name': return Object.prototype.hasOwnProperty.call(sub, n.v) ? sub[n.v] : n;
+    case 'neg': return { ...n, a: substAst(n.a, sub) };
+    case 'bin': case 'eq': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
+    case 'call': return { ...n, args: n.args.map((x) => substAst(x, sub)) };
+    default: return n;
+  }
+}
+
+// ---- MathJSON -> texto de A-CAD (con los parentesis justos)
+const BACK = { Sinh: 'sinh', Cosh: 'cosh', Tanh: 'tanh', Arsinh: 'asinh', Arcosh: 'acosh', Artanh: 'atanh', Ln: 'ln', Sqrt: 'sqrt', Abs: 'abs', Sec: 'sec', Csc: 'csc', Cot: 'cot', Sin: 'sin', Cos: 'cos', Tan: 'tan', Arcsin: 'asin', Arccos: 'acos', Arctan: 'atan' };
+const PREC = { eq: 0, add: 1, mul: 2, neg: 2, div: 2, pow: 4, atom: 9 };
+const num = (x) => { const s = Number.isInteger(x) ? String(x) : String(Number(x.toPrecision(15))); return localNum(s); };
+function fromMj(ctx, j) {
+  const back = ctx.back || (ctx.back = new Map([...[...ctx.names].map(([a, b]) => [b, a]), ...[...ctx.units].map(([a, b]) => [b, "'" + a])]));
+  const w = (s, p, min) => (p < min ? '(' + s + ')' : s);
+  const go = (j) => { // -> [texto, precedencia]
+    if (typeof j === 'number') return j < 0 ? [num(j), PREC.neg] : [num(j), PREC.atom];
+    if (typeof j === 'string') {
+      if (j === 'Pi') return ['pi', PREC.atom];
+      if (j === 'ExponentialE') return ['e', PREC.atom];
+      if (j === DG) return ['(pi/180)', PREC.atom];
+      if (back.has(j)) return [back.get(j), PREC.atom];
+      throw err(`el resultado trae «${j}», que A-CAD no conoce`);
+    }
+    if (j && typeof j === 'object' && !Array.isArray(j)) { if (j.num !== undefined) return [localNum(String(j.num)), PREC.atom]; throw err('resultado que no entiendo'); }
+    const [h, ...a] = j;
+    switch (h) {
+      case 'Rational': return [num(a[0]) + '/' + num(a[1]), PREC.div];
+      case 'Half': return [w(go(a[0])[0], go(a[0])[1], PREC.mul + 1) + '/2', PREC.div];
+      case 'Add': {
+        let s = '';
+        a.forEach((x, i) => {
+          const neg = Array.isArray(x) && x[0] === 'Negate', [t, p] = go(neg ? x[1] : x);
+          const isNeg = !neg && /^-/.test(t) && p >= PREC.mul;
+          if (i === 0) s = neg ? '-' + w(t, p, PREC.mul + 1) : t;
+          else if (neg) s += '-' + w(t, p, PREC.mul + 1);
+          else if (isNeg) s += '-' + t.slice(1);
+          else s += '+' + t;
+        });
+        return [s, PREC.add];
+      }
+      case 'Subtract': { const [t1, p1] = go(a[0]), [t2, p2] = go(a[1]); return [t1 + '-' + w(t2, p2, PREC.mul), PREC.add]; }
+      case 'Negate': { const [t, p] = go(a[0]); return ['-' + w(t, p, PREC.mul), PREC.neg]; }
+      case 'Multiply': {
+        let f = a;
+        // con grados: Arcsin(u)/dg -> asin(u) (lo que A-CAD da en grados)
+        if (ctx.deg) { const iInv = f.findIndex((x) => Array.isArray(x) && x[0] === 'Power' && x[1] === DG && x[2] === -1), iA = f.findIndex((x) => Array.isArray(x) && /^Arc(sin|cos|tan)$/.test(x[0])); if (iInv >= 0 && iA >= 0) { const arc = f[iA]; f = f.filter((_, i) => i !== iInv && i !== iA); f.push(['$deg', arc]); } }
+        let sign = '';
+        if (f[0] === -1) { sign = '-'; f = f.slice(1); }
+        const parts = f.map((x) => { const [t, p] = go(x); return w(t, p, PREC.mul); });
+        return [sign + parts.join('*'), sign ? PREC.neg : PREC.mul];
+      }
+      case '$deg': { const fn = BACK[a[0][0]]; return [fn + '(' + go(a[0][1])[0] + ')', PREC.atom]; }
+      case 'Divide': {
+        // con grados: x/(dg·y) -> 180·x/(pi·y)
+        if (ctx.deg && (a[1] === DG || (Array.isArray(a[1]) && a[1][0] === 'Multiply' && a[1].includes(DG)))) {
+          const rest = a[1] === DG ? [] : a[1].slice(1).filter((x) => x !== DG);
+          return go(['Divide', a[0] === 1 ? 180 : ['Multiply', 180, a[0]], rest.length ? ['Multiply', 'Pi', ...rest] : 'Pi']);
+        }
+        const [t1, p1] = go(a[0]), [t2, p2] = go(a[1]);
+        return [w(t1, p1, PREC.mul) + '/' + w(t2, p2, PREC.pow), PREC.div];
+      }
+      case 'Power': {
+        if (a[0] === 'ExponentialE') return ['e^' + w(go(a[1])[0], go(a[1])[1], PREC.atom), PREC.pow];
+        const [t1, p1] = go(a[0]), [t2, p2] = go(a[1]);
+        return [w(t1, p1, PREC.atom) + '^' + w(t2, p2, PREC.atom), PREC.pow];
+      }
+      case 'Exp': return ['e^' + w(go(a[0])[0], go(a[0])[1], PREC.atom), PREC.pow];
+      case 'Sqrt': return ['sqrt(' + go(a[0])[0] + ')', PREC.atom];
+      case 'Root': return ['nthroot(' + go(a[0])[0] + argText() + ' ' + go(a[1])[0] + ')', PREC.atom];
+      case 'Log': return a.length === 1 || a[1] === 10 ? ['log(' + go(a[0])[0] + ')', PREC.atom] : ['ln(' + go(a[0])[0] + ')/ln(' + go(a[1])[0] + ')', PREC.div];
+      case 'Equal': return [go(a[0])[0] + '==' + go(a[1])[0], PREC.eq];
+      case 'Sin': case 'Cos': case 'Tan': case 'Sec': case 'Csc': case 'Cot': {
+        const fn = BACK[h];
+        if (!ctx.deg) return [fn + '(' + go(a[0])[0] + ')', PREC.atom];
+        const inner = stripDg(a[0]);
+        return inner ? [fn + '(' + go(inner)[0] + ')', PREC.atom] : [fn + '((' + go(a[0])[0] + ")'rad)", PREC.atom];
+      }
+      case 'Arcsin': case 'Arccos': case 'Arctan':
+        return ctx.deg ? [BACK[h] + '(' + go(a[0])[0] + ')*pi/180', PREC.mul] : [BACK[h] + '(' + go(a[0])[0] + ')', PREC.atom];
+      default:
+        if (BACK[h]) return [BACK[h] + '(' + a.map((x) => go(x)[0]).join(argText() + ' ') + ')', PREC.atom];
+        throw err(`El resultado necesita la función especial «${h}», que A-CAD no tiene`);
+    }
+  };
+  return go(j)[0];
+}
+// dg·u -> u (el argumento de una funcion trigonometrica con angulos en grados); null si no tiene esa forma
+function stripDg(j) {
+  if (j === DG) return 1;
+  if (!Array.isArray(j)) return null;
+  if (j[0] === 'Multiply') { const i = j.indexOf(DG); if (i < 1) return null; const rest = j.filter((_, k) => k !== i).slice(1); return rest.length === 1 ? rest[0] : ['Multiply', ...rest]; }
+  if (j[0] === 'Add') { const parts = j.slice(1).map(stripDg); return parts.every((x) => x !== null) ? ['Add', ...parts] : null; }
+  if (j[0] === 'Negate') { const x = stripDg(j[1]); return x === null ? null : ['Negate', x]; }
+  return null;
+}
+const hasHead = (j, hs) => Array.isArray(j) && (hs.includes(j[0]) || j.some((x) => hasHead(x, hs)));
+
+// ---- comprobacion numerica: el resultado debe valer lo mismo que la expresion en varios puntos
+// a, b: textos de A-CAD que deben valer lo mismo; free: los nombres sueltos. Sus valores: los del dibujo (con sus unidades) multiplicados
+// por 1, 0.83 y 1.21; los que no tienen valor, 0.37, 0.61 y 0.89. Hace falta que al menos 2 puntos se puedan calcular.
+// Primero con los valores del dibujo; si ahi la expresion no se puede calcular (fuera de su dominio: asin(1.5)), con valores pequenos.
+const FACT = [1, 0.83, 1.21], PLAINV = [0.37, 0.61, 0.89];
+function scalarOf(v) { return v && !v.fn && !v.vec && !v.mat && !v.unk && Number.isFinite(v.v) && !v.im ? v : null; }
+function testEnv(free, vars, k) {
+  const env = { ...(vars || {}) }, own = k < 3, i = k % 3;
+  for (const n of free) {
+    const s = scalarOf(vars?.[n]);
+    env[n] = own && s && s.v !== 0 ? { ...s, v: s.v * FACT[i] } : { v: PLAINV[i] * (1 + 0.13 * ([...n].length % 4)), r: false, ...(s?.d ? { d: s.d } : {}) };
+  }
+  return env;
+}
+function verify(a, b, free, vars, { tol = 2e-5 } = {}) {
+  let ok = 0;
+  for (let k = 0; k < 6 && ok < 3; k++) {
+    const env = testEnv(free, vars, k);
+    let ra, rb;
+    try { ra = evalExpr(a, { vars: env }); } catch (e) { continue; }
+    if (!Number.isFinite(ra.value)) continue;
+    try { rb = evalExpr(b, { vars: env }); } catch (e) { return false; } // la expresion se calcula ahi y el resultado no: no es lo mismo
+    if (!Number.isFinite(rb.value) || ra.im || rb.im) return false;
+    if (!sameDim(ra.dim, rb.dim) && Math.abs(ra.value) > 1e-12) return false;
+    if (Math.abs(ra.value - rb.value) > tol * Math.max(1, Math.abs(ra.value), Math.abs(rb.value))) return false;
+    ok++;
+  }
+  return ok >= 2;
+}
+// los nombres sueltos de un texto de A-CAD (variables y parametros; no funciones, constantes ni unidades)
+function freeNames(ast, out = new Set()) {
+  if (!ast) return out;
+  if (ast.k === 'name' && ast.v !== 'e' && ast.v !== 'pi' && ast.v !== 'π') out.add(ast.v);
+  for (const x of [ast.a, ast.b, ...(ast.args || [])]) freeNames(x, out);
+  return out;
+}
+
+// ---- lo que se muestra: «expr==» -> { text } (el resultado en sintaxis de A-CAD) o un Error con el motivo; SymPending si el motor todavia no esta
+const CACHE = new Map();
+export function symEval(src, { vars = null } = {}) {
+  const deg = !angleRad();
+  const key = src + '\u0001' + deg + '\u0001' + decimalMode() + '\u0001' + varsKey(vars, src);
+  if (CACHE.has(key)) { const c = CACHE.get(key); if (c.err) throw err(c.err); return c; }
+  if (!ce) { loadSym(); if (LOAD_ERR) throw err(LOAD_ERR); throw new SymPending(); } // sin conexion o sin cargador: el motivo; si no, «…» hasta que llegue
+  let res;
+  try { res = symEval1(src, vars, deg); } catch (e) { if (e.pending) throw e; CACHE.set(key, { err: e.message }); if (CACHE.size > 400) CACHE.clear(); throw e; }
+  CACHE.set(key, res); if (CACHE.size > 400) CACHE.clear();
+  return res;
+}
+// la cache depende de las funciones del documento que usa la expresion (su formula), no de los valores: los valores no cambian el resultado
+function varsKey(vars, src) {
+  if (!vars) return '';
+  const used = new Set((String(src).match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/g) || []));
+  let k = '';
+  const seen = new Set(), visit = (n) => { if (seen.has(n)) return; seen.add(n); const f = vars[n]?.fn; if (f) { k += n + '(' + f.params.join(';') + ')' + f.body + '|'; for (const m of String(f.body).match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/g) || []) visit(m); } };
+  for (const n of used) visit(n);
+  // el valor de una variable no cambia el resultado, pero si si es un numero o una funcion (o si tiene unidades): que entre en la clave
+  for (const n of used) { const v = vars[n]; if (v && !v.fn) k += n + ':' + (v.d ? JSON.stringify(v.d) : '') + (v.r ? 'r' : '') + '|'; }
+  return k;
+}
+// lo que el evaluador numerico de A-CAD sabe calcular de una expresion simbolica: expand(e), factor(e) y simplify(e) valen lo mismo que e
+function numericAst(n) {
+  if (!n || typeof n !== 'object') return n;
+  if (n.k === 'call' && (n.f === 'expand' || n.f === 'factor' || n.f === 'simplify') && n.args.length === 1) return numericAst(n.args[0]);
+  if (n.k === 'call') return { ...n, args: n.args.map(numericAst) };
+  if (n.k === 'neg') return { ...n, a: numericAst(n.a) };
+  if (n.k === 'bin' || n.k === 'eq') return { ...n, a: numericAst(n.a), b: numericAst(n.b) };
+  return n;
+}
+function symEval1(src0, vars, deg) {
+  const src = rewriteSeries(String(src0)); // «int(x^2)dx» e «int_0^1(x^2)dx» como integral(...)
+  const ast = toAst(src);
+  const ctx = { vars, names: new Map(), units: new Map(), deg };
+  // solve(ec1; ...; x; y)==: despeje simbolico
+  if (ast.k === 'call' && ast.f === 'solve') return solveSym(ctx, ast, vars);
+  // una integral indefinida va sola (o como formula de una funcion): no tiene un valor que comprobar dentro de otra expresion
+  const topInt = ast.k === 'call' && ast.f === 'integral' && ast.args.length === 2;
+  let j = toMj(ctx, ast);
+  if (ctx.indef && !topInt) throw err(`Una integral indefinida va sola: integral(expresión${argText()} x)==`);
+  declare(ctx);
+  let r = ce.box(j).evaluate();
+  if (hasHead(r.json, ['Integrate'])) {
+    if (!RULES) { loadRules(); throw new SymPending(); } // con las reglas de integracion quiza si
+    throw err('No tiene forma simbólica (o no la encuentro): usa integral(…) con límites, que es numérica');
+  }
+  if (hasHead(r.json, ['D', 'Derivative', 'Apply'])) throw err('No sé derivar alguna de las funciones de la expresión');
+  if (!(ast.k === 'call' && (ast.f === 'factor' || ast.f === 'expand'))) r = r.simplify(); // simplificar desharia lo factorizado o expandido
+  const text = fromMj(ctx, r.json);
+  // comprobacion
+  const free = [...freeNames(ast)].filter((n) => !vars?.[n]?.fn);
+  let good;
+  if (topInt) { const x = ast.args[1].v; good = verify(srcOf(ast.args[0]), `deriv(${text}${argText()} ${x})`, free, vars); }
+  else good = verify(srcOf(numericAst(ast)), text, free, vars);
+  if (!good) throw err('El resultado no coincide con la expresión al comprobarlo con números: no lo muestro');
+  return { text };
+}
+function declare(ctx) {
+  for (const s of ctx.names.values()) { try { if (!ce.lookupDefinition?.(s)) ce.declare(s, 'real'); } catch (e) { /* ya declarado */ } }
+  for (const s of ctx.units.values()) { try { if (!ce.lookupDefinition?.(s)) ce.declare(s, 'real'); } catch (e) { /* ya declarado */ } }
+  if (ctx.deg) { try { if (!ce.lookupDefinition?.(DG)) ce.declare(DG, { type: 'real', constant: true }); } catch (e) { /* ya */ } }
+}
+// el texto de A-CAD de un trozo del arbol (para comprobar una parte)
+function srcOf(n) {
+  switch (n.k) {
+    case 'num': return localNum(n.v);
+    case 'name': return n.v;
+    case 'unit': return "'" + n.v;
+    case 'neg': return '-(' + srcOf(n.a) + ')';
+    case 'bin': return '(' + srcOf(n.a) + ')' + n.op + '(' + srcOf(n.b) + ')';
+    case 'eq': return srcOf(n.a) + '==' + srcOf(n.b);
+    case 'call': return n.f + '(' + n.args.map(srcOf).join(argText() + ' ') + ')';
+  }
+  return '';
+}
+function solveSym(ctx, ast, vars) {
+  const eqs = ast.args.filter((x) => x.k === 'eq'), xs = ast.args.filter((x) => x.k !== 'eq');
+  if (!eqs.length || !xs.length || xs.some((x) => x.k !== 'name') || ast.args.some((x, i) => x.k === 'eq' && i >= eqs.length)) throw err(`solve(ecuación${argText()} x)==: primero las ecuaciones (con ==), después las incógnitas`);
+  const J = eqs.map((e) => toMj(ctx, e)), X = xs.map((x) => sym(ctx, x.v));
+  declare(ctx);
+  const box = ce.box(J.length === 1 ? J[0] : ['And', ...J]);
+  let sol = box.solve(X);
+  if (!sol || (Array.isArray(sol) && !sol.length)) throw err('No encuentro una solución simbólica: prueba solve(…)= numérico, con valores iniciales');
+  const names = xs.map((x) => x.v);
+  const rows = []; // [{nombre: texto}]
+  if (J.length === 1 && X.length === 1) for (const s of (Array.isArray(sol) ? sol : [sol])) rows.push({ [names[0]]: fromMj(ctx, s.json) });
+  else for (const o of (Array.isArray(sol) ? sol : [sol])) rows.push(Object.fromEntries(names.map((n, i) => [n, fromMj(ctx, o[X[i]]?.json ?? (() => { throw err('solución incompleta'); })())])));
+  // comprobacion: cada solucion cumple cada ecuacion (lado izquierdo menos derecho vale 0)
+  const free = [...freeNames(ast)].filter((n) => !names.includes(n) && !vars?.[n]?.fn);
+  for (const row of rows) for (const e of eqs) {
+    const sub = Object.fromEntries(Object.entries(row).map(([n, t]) => [n, toAst(t)]));
+    const diff = '(' + srcOf(substAst(e.a, sub)) + ')-(' + srcOf(substAst(e.b, sub)) + ')';
+    if (!verifyZero(diff, free, vars)) throw err('Una solución no cumple la ecuación al comprobarla con números: no la muestro');
+  }
+  const text = rows.map((r) => Object.entries(r).map(([n, t]) => n + '==' + t).join(argText() + ' ')).join(argText() + ' ');
+  return { text, solve: rows };
+}
+function verifyZero(diff, free, vars) {
+  let ok = 0;
+  for (let k = 0; k < 6 && ok < 3; k++) {
+    const env = testEnv(free, vars, k);
+    let r;
+    try { r = evalExpr(diff, { vars: env }); } catch (e) { continue; }
+    if (!Number.isFinite(r.value) || r.im) continue;
+    if (Math.abs(r.value) > 1e-6 * Math.max(1, ...Object.values(env).map((v) => Math.abs(v?.v || 0)).filter(Number.isFinite))) return false;
+    ok++;
+  }
+  return ok >= 2;
+}
+// Para dibujar «expr==»: ¿es una salida simbolica?
+export const SYM_OPS = OPS;

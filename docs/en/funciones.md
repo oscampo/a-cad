@@ -261,6 +261,23 @@ They are solved numerically (Levenberg-Marquardt): starting from an initial valu
 |  | With units: a force times an arm give 30 kN·m, and the force is 3 kN for each meter of the arm. | `F:1'kN`<br>`L:1'm`<br>`solve(F*L==30'kN*'m; F==3*L*'kN/'m; F; L)=`<br>`L/(1'm)=` | `3.162` |
 | `solve([ec1; ec2], [x; y])=` | The same with two column vectors, the equations and the unknowns: for a large system that does not fit on one line. The output is a vector `[x=…; y=…]`. With decimal comma: `solve([ec1 | ec2]; [x | y])=`. | `x:1`<br>`y:1`<br>`solve([x+y==3; x-y==1], [x; y])=`<br>`x=` | `2` |
 
+## Symbolic calculation
+
+A line that ends in `==` is calculated **symbolically** and drawn with **≡**: the result is a formula, not a number (`=` still gives the number, with the values at that point). Variables that already have a value stay as symbols (`a*x^2` gives `a·x²`), so the result holds even if they change. Before it is shown, each result is **checked with numbers** at several points; if it does not match the expression, you get ⚠ instead of a doubtful result. The engine (Compute Engine) is downloaded the first time it is used (about 2 MB; while it arrives, the output shows "…"); after that it works offline. With "Angles in degrees", sin, cos and tan take degrees here too (the derivative of sin(x) carries π/180).
+
+| Function | What it does | Example | Gives |
+|---|---|---|---|
+| `expr==` | Simplifies: the symbolic result of the expression. | `(x^2-1)/(x-1)==` | `x+1` |
+| `deriv(expr; x)`, `deriv(expr; x; n)` | Derivative with respect to x (of order n, from 1 to 9). It is drawn d/dx. With `==`, the formula; with `=`, its value at the value x has at that point (numeric, up to order 4), with the units of the expression divided by those of x. | `deriv(x^2*y; x)==` | `2*x*y` |
+|  | The value of the derivative at x = 3. | `x:3`<br>`deriv(x^2; x)=` | `6` |
+|  | Second derivative. | `deriv(x^3; x; 2)==` | `6*x` |
+|  | Of a function of the document: its formula is used. With `g(x):deriv(f(x); x)==` the formula of g is the derivative (exact, and calculated only once). | `f(x):x^3`<br>`g(x):deriv(f(x); x)==`<br>`g(2)=` | `12` |
+| `integral(expr; x)`, `int(expr)dx` | Indefinite integral (without the constant). It is drawn ∫ … dx. Only with `==`: it has no numeric value. If it has no symbolic form (like ∫ sin(x)/x), it gives ⚠: use the integral with limits, which is numeric. | `int(x*e^x)dx==` | `x*e^x-e^x` |
+|  | With limits and `==`: the exact value (with `=`, the numeric one). | `int_0^1(x^2)dx==` | `1/3` |
+| `expand(expr)`, `factor(expr)` | Expand and factor (only with `==`). | `factor(x^2-5*x+6)==` | `(x-3)*(x-2)` |
+|  |  | `expand((x+1)^2)==` | `x^2+2*x+1` |
+| `solve(ec; x)==` | Symbolic isolation: the solutions as formulas (without assigning anything; with `=` it is the numeric `solve`). Also systems: `solve(ec1; ec2; x; y)==`. | `solve(sigma==M*c/I; I)==` | `M*c/σ` |
+
 ## Data between drawings
 
 They store a value to read it later or from another drawing. The data lives in this browser, on this device (File → Data shows, exports and imports it). They are written when a change to the drawing is confirmed, not while dragging or in the simulation; rfile always reads what is stored, so with `c:rfile(n)` and `wfile(c+1; n)` each change adds 1 and the last stored value is shown.

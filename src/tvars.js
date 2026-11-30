@@ -11,6 +11,7 @@ import { parseUnit, sameDim, unitMsg, setUserUnits, addUserUnit, onDocUnits, uni
 import { solveEqs, splitEq, eqResiduals } from './nsolve.js';
 import { isScript, parseScript } from './script.js';
 import { qualifyDef } from './qualify.js';
+import { symEval, symVersion } from './symbolic.js';
 // Tolerancia de una meta sobre el dibujo («solve(D5 == 40'mm; D1)=»): el solver geometrico no es exacto.
 export const GOAL_TOL = 1e-6;
 
@@ -51,6 +52,9 @@ const OUT_LINE = /^(\s*)([\s\S]*?\S)(\s*)=(\s*)$/;
 // Un trozo de codigo: { k:'def', pre, name, params, sep, expr, eq, post } | { k:'out', pre, expr, mid, post } | { k:'code', s }.
 // eq: en «x:expr=», lo que sigue a la expresion («=» con sus espacios); asigna y ademas muestra el valor.
 const EQ_TAIL = /^([\s\S]*?\S)(\s*=)$/;
+// «expr==» al final de la linea (y «x:expr==»): el calculo simbolico. «==» dentro de la expresion sigue siendo la igualdad.
+const SYM_LINE = /^(\s*)([\s\S]*?\S)(\s*)==(\s*)$/;
+const SYM_TAIL = /^([\s\S]*?\S)(\s*==)$/;
 // «x:valor'unidad»: el valor (sin unidades) va en esa unidad; si ya trae unidades, se muestra en ella (deben ser de la misma magnitud).
 // Tambien en una salida: «F='kN». uq: «'unidad» tal como se escribio. Si lo de antes ya lleva «'» («2'kN+300'N»), no es una cola: son unidades dentro de la expresion.
 const OUT_UNIT = /^(\s*)([\s\S]*?\S)(\s*)=(\s*'\s*([^'"`=\s](?:[^'"`=]*[^'"`=\s])?))(\s*)$/;
@@ -60,12 +64,16 @@ function stmtOf(s) {
   let m = DEF_LINE.exec(s);
   if (m && m[5].trim()) {
     const d = { k: 'def', pre: m[1], name: m[2], params: m[3], sep: m[4], expr: m[5], post: m[6] };
+    const sq = SYM_TAIL.exec(m[5]); // «g(x):deriv(f(x); x)==»: define y muestra el resultado simbolico (en una funcion, su formula pasa a ser ese resultado)
+    if (sq && !/[<>=!:≤≥≠]$/.test(sq[1])) { d.expr = sq[1]; d.symq = sq[2]; return d; }
     const e = EQ_TAIL.exec(m[5]); // tambien en una funcion: «f(x):x^2=» define f y muestra f(x) con las variables de ese punto
     if (e && !/[<>=!:≤≥≠]$/.test(e[1])) { d.expr = e[1]; d.eq = e[2]; }
     const u = d.params === undefined ? UNIT_TAIL.exec(d.expr) : null;
     if (u && !u[1].includes("'") && unitOk(u[3])) { d.expr = u[1]; d.uq = u[2]; d.unit = u[3]; }
     return d;
   }
+  m = SYM_LINE.exec(s); // «expr==» al final: el resultado simbolico (se dibuja «expr ≡ resultado», ver symbolic.js)
+  if (m && !/[<>=!:≤≥≠]$/.test(m[2])) return { k: 'out', sym: true, pre: m[1], expr: m[2], mid: m[3], post: m[4] };
   m = OUT_UNIT.exec(s);
   if (m) return { k: 'out', pre: m[1], expr: m[2], mid: m[3], uq: m[4], unit: m[5], post: m[6] };
   m = OUT_LINE.exec(s);
@@ -89,7 +97,7 @@ export function calcPieces(line) {
   return out;
 }
 export const pieceSrc = (p) => (p.k === 'lit' ? '`' + p.s + (p.closed ? '`' : '') : p.k === 'code' ? p.s
-  : p.k === 'def' ? p.pre + p.name + (p.params !== undefined ? '(' + p.params + ')' : '') + p.sep + p.expr + (p.uq ?? '') + (p.eq ?? '') + p.post : p.pre + p.expr + p.mid + '=' + (p.uq ?? '') + p.post);
+  : p.k === 'def' ? p.pre + p.name + (p.params !== undefined ? '(' + p.params + ')' : '') + p.sep + p.expr + (p.uq ?? '') + (p.eq ?? '') + (p.symq ?? '') + p.post : p.pre + p.expr + p.mid + (p.sym ? '==' : '=') + (p.uq ?? '') + p.post);
 // Filtro rapido: ¿puede llevar enunciados?
 export const hasCalc = (s) => typeof s === 'string' && s.includes('$') && /[:=]/.test(s);
 // Un texto partido en tramos: { t:'txt', raw } y { t:'math', disp, lines: [[trozo]] }. calcSrc lo vuelve a escribir tal cual.
@@ -330,8 +338,8 @@ function readingEvents(doc, probes = []) {
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {
-      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.err ? { err: p.err } : {}) });
-      else out.push({ kind: 'out', tid: it.tid, idx: oi++, expr: p.expr });
+      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}) });
+      else out.push({ kind: 'out', tid: it.tid, idx: oi++, expr: p.expr, ...(p.sym ? { sym: true } : {}) });
     }
   }
   return out;
@@ -524,10 +532,10 @@ function indexedDef(name, cur, dimVars) {
 }
 export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = []) {
   setAngleMode(doc);
-  const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), goals: [] };
+  const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), symRes: new Map(), goals: [] };
   const events = readingEvents(doc, probes);
   if (!events.some((e) => e.kind !== 'dim')) return st; // sin definiciones ni salidas: nada que leer
-  const key = JSON.stringify([events, dimVars, [...dimNames], listNames(), angleRad(), unitsVersion(), dataVersion()]); // dataVersion: lo que lee rfile
+  const key = JSON.stringify([events, dimVars, [...dimNames], listNames(), angleRad(), unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (key === memoKey && !genActive()) return memoSt; // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
   const check = (d) => { // ¿vale la definicion? (motivo si no)
@@ -603,6 +611,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     if (e.kind === 'out' || e.kind === 'def') st.at.set(k, { live: new Set(Object.keys(env)), expr: e.expr });
     if (e.kind === 'out') {
       st.outEnv.set(k, { ...cur });
+      if (e.sym) continue; // «expr==»: solo muestra (lo calcula symbolic.js al dibujar el texto, con estas variables); no asigna nada
       if (genActive() && GEN_RE.test(e.expr)) { try { genAsg('_o' + e.idx); evalExpr(e.expr, { vars: cur, allowMat: true, allowCplx: true }); } catch (err) { (st.genBad ||= new Set()).add(e.tid); st.errs.set('gen:' + k, hint(err.message)); } } // una salida «line(a; b)=» tambien dibuja
       st.outRng.set(k, rngMix(rngState(), st.outRng.size)); // rand en una salida: siempre la misma tirada, distinta de la de otra salida
       if (/(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(e.expr)) { try { st.rngOut.set(k, evalExpr(e.expr, { vars: cur, allowMat: true, allowCplx: true })); } catch (err) { /* el error se ve en la salida */ } } // «rng(7)=»: cambia la secuencia desde aqui; la salida muestra ESTE resultado (con «shuffle», la semilla que se uso)
@@ -663,7 +672,14 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     st.win.set(e.name, e);
     (st.byName.get(e.name) || st.byName.set(e.name, []).get(e.name)).push(e);
     let val = null, ixfull = null, ixbase = null;
-    if (e.params) val = { fn: { params: e.params, body: e.expr, ...(e.lib ? { lib: e.lib } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
+    // «x:expr==» / «g(x):expr==»: el resultado simbolico se muestra; en una funcion, ademas, es su formula (exacta y mas rapida: «g(x):deriv(f(x); x)==»
+    // deriva una vez y no en cada llamada). Mientras el motor carga, la funcion usa la formula escrita (deriv numerica).
+    let symBody = null;
+    if (e.sym) {
+      try { const r = symEval(e.expr, { vars: e.params ? { ...cur, ...Object.fromEntries(e.params.map((q) => [q, cur[q] && !cur[q].fn ? cur[q] : { v: NaN, r: false, unk: true }])) } : cur }); symBody = r.text; st.symRes.set(k, { text: r.text }); }
+      catch (err) { st.symRes.set(k, err.pending ? { pending: true } : { err: err.message }); if (!err.pending) st.errs.set('sym:' + k, `«${e.name}»: ${err.message}`); }
+    }
+    if (e.params) val = { fn: { params: e.params, body: (symBody && e.params) ? symBody : e.expr, ...(e.lib ? { lib: e.lib } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
         const rg = e.script ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango

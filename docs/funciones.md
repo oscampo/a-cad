@@ -261,6 +261,23 @@ Se resuelven numéricamente (Levenberg-Marquardt): desde un valor inicial se bus
 |  | Con unidades: una fuerza por un brazo dan 30 kN·m, y la fuerza es 3 kN por cada metro del brazo. | `F:1'kN`<br>`L:1'm`<br>`solve(F*L==30'kN*'m; F==3*L*'kN/'m; F; L)=`<br>`L/(1'm)=` | `3.162` |
 | `solve([ec1; ec2], [x; y])=` | Lo mismo con dos vectores columna, las ecuaciones y las incógnitas: para un sistema grande que no cabe en una línea. La salida es un vector `[x=…; y=…]`. Con coma decimal: `solve([ec1 | ec2]; [x | y])=`. | `x:1`<br>`y:1`<br>`solve([x+y==3; x-y==1], [x; y])=`<br>`x=` | `2` |
 
+## Cálculo simbólico
+
+Una línea que termina en `==` se calcula de forma **simbólica** y se dibuja con **≡**: el resultado es una fórmula, no un número (`=` sigue dando el número, con los valores de ese punto). Las variables que ya tienen valor siguen como símbolos (`a*x^2` da `a·x²`), así el resultado vale aunque cambien. Antes de mostrarse, cada resultado se **comprueba con números** en varios puntos; si no coincide con la expresión, sale ⚠ en vez de un resultado dudoso. El motor (Compute Engine) se descarga la primera vez que se usa (unos 2 MB; mientras llega, la salida muestra «…»); después funciona sin conexión. Con «Ángulos en grados», sin, cos y tan reciben grados también aquí (la derivada de sin(x) lleva π/180).
+
+| Función | Qué hace | Ejemplo | Da |
+|---|---|---|---|
+| `expr==` | Simplifica: el resultado simbólico de la expresión. | `(x^2-1)/(x-1)==` | `x+1` |
+| `deriv(expr; x)`, `deriv(expr; x; n)` | Derivada respecto de x (de orden n, de 1 a 9). Se dibuja d/dx. Con `==`, la fórmula; con `=`, su valor en el valor que x tiene en ese punto (numérica, hasta orden 4), con las unidades de la expresión divididas por las de x. | `deriv(x^2*y; x)==` | `2*x*y` |
+|  | El valor de la derivada en x = 3. | `x:3`<br>`deriv(x^2; x)=` | `6` |
+|  | Segunda derivada. | `deriv(x^3; x; 2)==` | `6*x` |
+|  | De una función del documento: se usa su fórmula. Con `g(x):deriv(f(x); x)==` la fórmula de g es la derivada (exacta, y se calcula una sola vez). | `f(x):x^3`<br>`g(x):deriv(f(x); x)==`<br>`g(2)=` | `12` |
+| `integral(expr; x)`, `int(expr)dx` | Integral indefinida (sin la constante). Se dibuja ∫ … dx. Solo con `==`: no tiene un valor numérico. Si no tiene forma simbólica (como ∫ sin(x)/x), da ⚠: usa la integral con límites, que es numérica. | `int(x*e^x)dx==` | `x*e^x-e^x` |
+|  | Con límites y `==`: el valor exacto (con `=`, el numérico). | `int_0^1(x^2)dx==` | `1/3` |
+| `expand(expr)`, `factor(expr)` | Expandir y factorizar (solo con `==`). | `factor(x^2-5*x+6)==` | `(x-3)*(x-2)` |
+|  |  | `expand((x+1)^2)==` | `x^2+2*x+1` |
+| `solve(ec; x)==` | Despeje simbólico: las soluciones como fórmulas (sin asignar nada; con `=` es el `solve` numérico). También sistemas: `solve(ec1; ec2; x; y)==`. | `solve(sigma==M*c/I; I)==` | `M*c/σ` |
+
 ## Datos entre dibujos
 
 Guardan un valor para leerlo después o desde otro dibujo. Los datos viven en este navegador, en este dispositivo (Archivo → Datos los muestra, exporta e importa). Se escriben al confirmar un cambio del dibujo, no al arrastrar ni en la simulación; rfile lee siempre lo guardado, así con `c:rfile(n)` y `wfile(c+1; n)` cada cambio suma 1 y se ve lo último guardado.

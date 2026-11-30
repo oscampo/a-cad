@@ -60,7 +60,7 @@ Object.assign(MULTI, {
   nchoosek: { n: [2, 2], f: (A) => { const n = intOf(A[0], 'nchoosek(n, k)', 'n'), k = intOf(A[1], 'nchoosek(n, k)', 'k'); if (k < 0 || n < 0 || k > n) throw new Error('nchoosek(n, k): hace falta 0 ≤ k ≤ n'); let c = 1; for (let i = 1; i <= Math.min(k, n - k); i++) c = (c * (n - Math.min(k, n - k) + i)) / i; return { v: Math.round(c), r: false }; } },
   nthroot: { n: [2, 2], f: (A) => { const x = A[0].v, n = A[1].v; if (!Number.isInteger(n) || n === 0) throw new Error('nthroot(x, n): n debe ser un entero distinto de 0'); if (x < 0 && n % 2 === 0) throw rt('nthroot(x, n): con x negativo, n debe ser impar (para un complejo usa x^(1/n))'); return { v: Math.sign(x) * Math.abs(x) ** (1 / n), r: false }; } },
 });
-const LAZY = new Set(['if', 'si', 'fzero', 'seq', 'for', 'while', 'integral', 'sumatoria', 'productoria', 'wfile', 'rfile', 'break', 'continue', 'return', 'entered']); // break, continue y return: senales de los programas (ver lazyFor) // wfile/rfile: el nombre del archivo no se evalua (ver lazyWfile) // fzero(ecuacion; x; inicial): la ecuacion se calcula muchas veces (ver lazyFzero) // if(condicion; si_verdadero; si_falso), o si(...) como alias: solo se evalua la rama elegida
+const LAZY = new Set(['if', 'si', 'fzero', 'seq', 'for', 'while', 'integral', 'deriv', 'sumatoria', 'productoria', 'wfile', 'rfile', 'break', 'continue', 'return', 'entered']); // break, continue y return: senales de los programas (ver lazyFor) // wfile/rfile: el nombre del archivo no se evalua (ver lazyWfile) // fzero(ecuacion; x; inicial): la ecuacion se calcula muchas veces (ver lazyFzero) // if(condicion; si_verdadero; si_falso), o si(...) como alias: solo se evalua la rama elegida
 // Funciones de vectores y matrices (reciben un vector o una matriz): inv, det; resumenes (sobre todos los elementos): sum, prod, mean, median, std, variance, norm, len;
 // forma: rows, cols, trace, diag, eye(n); acumuladas: cumsum, cumprod; entre dos vectores: dot, cross. min(x) y max(x) con un solo vector tambien resumen.
 const MATFN = new Set(['inv', 'det', 'sum', 'prod', 'mean', 'median', 'std', 'variance', 'norm', 'len', 'rows', 'cols', 'trace', 'diag', 'eye', 'cumsum', 'cumprod', 'dot', 'cross']);
@@ -1407,17 +1407,35 @@ function rewriteIntegrals(S) {
   }
   return out;
 }
+// La integral indefinida, «int(x^2)dx» (se dibuja ∫ x² dx), es integral(x^2; x): una formula, que se calcula con «==» (ver symbolic.js).
+function rewriteIndef(S) {
+  const re = /(?<![A-Za-z0-9_α-ωΑ-Ω\\])\\?int\s*\(/g;
+  let out = S;
+  for (let guard = 0; guard < 40; guard++) {
+    let hit = null;
+    for (const c of [...out.matchAll(re)].reverse()) {
+      const o = c.index + c[0].length - 1, e = matchClose(out, o);
+      if (e < 0) continue;
+      const m = /^\s*d([A-Za-zα-ωΑ-Ω][A-Za-zα-ωΑ-Ω0-9_]*)(?![A-Za-zα-ωΑ-Ω0-9_(])/.exec(out.slice(e + 1));
+      if (m) { hit = { c, o, e, m }; break; }
+    }
+    if (!hit) break;
+    const { c, o, e, m } = hit;
+    out = out.slice(0, c.index) + `integral(${out.slice(o + 1, e)}; ${m[1]})` + out.slice(e + 1 + m[0].length);
+  }
+  return out;
+}
 export function rewriteSeries(S) {
-  if (!/\\?int\s*_|(sum|prod)\s*_\(/.test(S)) return S;
-  return rewriteIntegrals(rewriteSums(S));
+  if (!/\\?int\s*[_(]|(sum|prod)\s*_\(/.test(S)) return S;
+  return rewriteIntegrals(rewriteIndef(rewriteSums(S)));
 }
 // La incognita de fzero(…; x; …) puede no existir todavia: se le da un lugar para poder leer la formula (no tiene valor; lo pone fzero).
 function withUnknowns(s, vars) {
-  if (!/fzero|integral|sumatoria|productoria/i.test(s)) return vars;
+  if (!/fzero|integral|deriv|sumatoria|productoria/i.test(s)) return vars;
   let out = vars;
   const lt = tokenizeC(s, vars, true);
   for (let i = 0; i < lt.length; i++) {
-    if (!(lt[i].t === 'id' && (lt[i].v === 'fzero' || lt[i].v === 'integral' || lt[i].v === 'sumatoria' || lt[i].v === 'productoria') && lt[i + 1]?.t === 'op' && lt[i + 1].v === '(')) continue; // la incognita de fzero o la variable de integral
+    if (!(lt[i].t === 'id' && (lt[i].v === 'fzero' || lt[i].v === 'integral' || lt[i].v === 'deriv' || lt[i].v === 'sumatoria' || lt[i].v === 'productoria') && lt[i + 1]?.t === 'op' && lt[i + 1].v === '(')) continue; // la incognita de fzero o la variable de integral
     let d = 0, j = i + 2;
     for (; j < lt.length; j++) { const t = lt[j]; if (t.t === 'op' && (t.v === '(' || t.v === '[')) d++; else if (t.t === 'op' && (t.v === ')' || t.v === ']')) { if (d === 0) break; d--; } else if (t.t === 'sep' && d === 0) break; }
     const x = lt[j]?.t === 'sep' ? lt[j + 1] : null;
@@ -1867,6 +1885,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const xt = peek();
     if (xt?.t !== 'var' && xt?.t !== 'ufn') throw new Error(INT_MSG());
     p++;
+    if (isOp(')')) throw new Error(`integral(expresión${argText()} x) es la integral indefinida: una fórmula, no un número. Para verla escribe «==» al final; para un valor, da los límites: integral(expresión${argText()} x${argText()} a${argText()} b)`);
     if (peek()?.t !== 'sep') throw new Error(INT_MSG());
     p++;
     const lo = cmp();
@@ -1893,6 +1912,55 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const v = integrate(f, lo.v, hi.v);
     if (!Number.isFinite(v)) throw rt('integral: no converge (¿una singularidad en el intervalo?)');
     return wd({ v, r: false }, mulDim(fd || undefined, xd));
+  }
+  // deriv(expr; x) o deriv(expr; x; n): la derivada de expr respecto de x, en el valor que x tiene en ese punto (numerica: diferencias
+  // centrales con extrapolacion de Richardson). Como en integral, la x de la expresion es la variable; aqui debe tener valor. Con unidades:
+  // las de expr divididas por las de x (a la n). La derivada como formula es «deriv(expr; x)==» (symbolic.js).
+  const DER_MSG = () => `deriv(expresión${argText()} x) o deriv(expresión${argText()} x${argText()} n): la expresión, el nombre de la variable y, si quieres, el orden`;
+  function lazyDeriv() { // ya se leyo «deriv(»
+    const a0 = p; skipArg(); const a1 = p;
+    if (a1 === a0 || peek()?.t !== 'sep') throw new Error(DER_MSG());
+    p++;
+    const xt = peek();
+    if (xt?.t !== 'var' && xt?.t !== 'ufn') throw new Error(DER_MSG());
+    p++;
+    let n = 1;
+    if (peek()?.t === 'sep') {
+      p++;
+      const k = cmp();
+      if (isM(k) || isC(k) || isS(k) || k.d || !Number.isInteger(k.v) || k.v < 1 || k.v > 4) throw new Error('deriv: el orden es un entero de 1 a 4 (con «==» al final, hasta 9)');
+      n = k.v;
+    }
+    if (!isOp(')')) throw new Error(DER_MSG());
+    p++;
+    const name = xt.v, here = vars?.[name];
+    if (!here || here.unk || here.fn || here.vec || here.mat || here.im || !Number.isFinite(here.v)) throw new Error(`deriv: «${name}» no tiene un valor numérico en este punto. Para la derivada como fórmula escribe «==» al final`);
+    const src = S.slice(toks[a0].i, toks[a1 - 1].j), x0 = here.v;
+    const scope = { ...(vars || {}) };
+    let fd;
+    const f = (x) => {
+      scope[name] = { ...here, v: x };
+      const r = evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars });
+      if (r.mat) throw new Error('deriv: la expresión da un vector; deriva un número');
+      if (r.im) throw new Error('deriv: la expresión da un número complejo');
+      if (r.str !== undefined || r.strs) throw new Error('deriv: la expresión da una cadena');
+      if (fd === undefined) fd = r.dim || null;
+      return r.value;
+    };
+    const binom = (a, b) => { let c = 1; for (let i = 1; i <= b; i++) c = (c * (a - b + i)) / i; return c; };
+    const D = (h) => { let s = 0; for (let k = 0; k <= n; k++) s += (k % 2 ? -1 : 1) * binom(n, k) * f(x0 + (n / 2 - k) * h); return s / h ** n; };
+    // tabla de Richardson: D(h), D(h/2), ... (el error de la diferencia central va con h^2)
+    const T = [];
+    let h = (n === 1 ? 0.05 : 0.15) * Math.max(1, Math.abs(x0)); // paso inicial, relativo al valor de x
+    let best = NaN, bestErr = Infinity;
+    for (let i = 0; i < 7; i++, h /= 2) {
+      const row = [D(h)];
+      for (let j = 1; j <= i; j++) row[j] = row[j - 1] + (row[j - 1] - T[i - 1][j - 1]) / (4 ** j - 1);
+      T.push(row);
+      if (i > 0) { const e = Math.abs(row[i] - T[i - 1][i - 1]); if (e < bestErr) { bestErr = e; best = row[i]; } else if (i > 2 && e > 4 * bestErr) break; }
+    }
+    if (!Number.isFinite(best)) throw rt('deriv: la expresión no se puede derivar en ese punto');
+    return wd({ v: best, r: false }, here.d ? mulDim(fd || undefined, powDim(here.d, -n)) : fd || undefined);
   }
   function call(name, A) {
     if (A.some((a) => a?.cells)) { // una matriz con celdas: size, rows, cols, numel, transpose, horzcat, vertcat y typeof la entienden; las demas la reciben numerica (o de cadenas) o dan un error
@@ -2308,6 +2376,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       p++;
       if (k.v === 'fzero') return lazyFzero();
       if (k.v === 'integral') return lazyIntegral();
+      if (k.v === 'deriv') return lazyDeriv();
       if (k.v === 'sumatoria' || k.v === 'productoria') return lazySeries(k.v);
       if (k.v === 'seq') return lazySeq();
       if (k.v === 'for') return lazyFor();

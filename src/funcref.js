@@ -249,6 +249,22 @@ export const FUNC_GROUPS = [
     ],
   },
   {
+    title: 'Cálculo simbólico',
+    note: 'Una línea que termina en <code>==</code> se calcula de forma <b>simbólica</b> y se dibuja con <b>≡</b>: el resultado es una fórmula, no un número (<code>=</code> sigue dando el número, con los valores de ese punto). Las variables que ya tienen valor siguen como símbolos (<code>a*x^2</code> da <code>a·x²</code>), así el resultado vale aunque cambien. Antes de mostrarse, cada resultado se <b>comprueba con números</b> en varios puntos; si no coincide con la expresión, sale ⚠ en vez de un resultado dudoso. El motor (Compute Engine) se descarga la primera vez que se usa (unos 2 MB; mientras llega, la salida muestra «…»); después funciona sin conexión. Con «Ángulos en grados», sin, cos y tan reciben grados también aquí (la derivada de sin(x) lleva π/180).',
+    rows: [
+      ['<code>expr==</code>', 'Simplifica: el resultado simbólico de la expresión.', '(x^2-1)/(x-1)==', 'x+1', 't'],
+      ['<code>deriv(expr; x)</code>, <code>deriv(expr; x; n)</code>', 'Derivada respecto de x (de orden n, de 1 a 9). Se dibuja d/dx. Con <code>==</code>, la fórmula; con <code>=</code>, su valor en el valor que x tiene en ese punto (numérica, hasta orden 4), con las unidades de la expresión divididas por las de x.', 'deriv(x^2*y; x)==', '2*x*y', 't'],
+      ['', 'El valor de la derivada en x = 3.', 'x:3\nderiv(x^2; x)=', '6', 't'],
+      ['', 'Segunda derivada.', 'deriv(x^3; x; 2)==', '6*x', 't'],
+      ['', 'De una función del documento: se usa su fórmula. Con <code>g(x):deriv(f(x); x)==</code> la fórmula de g es la derivada (exacta, y se calcula una sola vez).', 'f(x):x^3\ng(x):deriv(f(x); x)==\ng(2)=', '12', 't'],
+      ['<code>integral(expr; x)</code>, <code>int(expr)dx</code>', 'Integral indefinida (sin la constante). Se dibuja ∫ … dx. Solo con <code>==</code>: no tiene un valor numérico. Si no tiene forma simbólica (como ∫ sin(x)/x), da ⚠: usa la integral con límites, que es numérica.', 'int(x*e^x)dx==', 'x*e^x-e^x', 't'],
+      ['', 'Con límites y <code>==</code>: el valor exacto (con <code>=</code>, el numérico).', 'int_0^1(x^2)dx==', '1/3', 't'],
+      ['<code>expand(expr)</code>, <code>factor(expr)</code>', 'Expandir y factorizar (solo con <code>==</code>).', 'factor(x^2-5*x+6)==', '(x-3)*(x-2)', 't'],
+      ['', '', 'expand((x+1)^2)==', 'x^2+2*x+1', 't'],
+      ['<code>solve(ec; x)==</code>', 'Despeje simbólico: las soluciones como fórmulas (sin asignar nada; con <code>=</code> es el <code>solve</code> numérico). También sistemas: <code>solve(ec1; ec2; x; y)==</code>.', 'solve(sigma==M*c/I; I)==', 'M*c/σ', 't'],
+    ],
+  },
+  {
     title: 'Datos entre dibujos',
     note: 'Guardan un valor para leerlo después o desde otro dibujo. Los datos viven en este navegador, en este dispositivo (Archivo → Datos los muestra, exporta e importa). Se escriben al confirmar un cambio del dibujo, no al arrastrar ni en la simulación; rfile lee siempre lo guardado, así con <code>c:rfile(n)</code> y <code>wfile(c+1; n)</code> cada cambio suma 1 y se ve lo último guardado.',
     rows: [
