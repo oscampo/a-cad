@@ -11,7 +11,7 @@
 // Angulos: con «Angulos en grados» las funciones trigonometricas reciben grados. Para el motor, sin(u) es Sin(dg·u) (dg = pi/180, un
 // simbolo constante) y asin(u) es Arcsin(u)/dg; de vuelta, Sin(dg·u) es sin(u) y un dg suelto es (pi/180).
 import { evalExpr, angleRad, normName, rewriteSeries } from './expr.js';
-import { decimalMode, argText, localNum, elemChar, rowChar } from './locale.js';
+import { decimalMode, setDecimal, argText, localNum, elemChar, rowChar } from './locale.js';
 import { sameDim } from './units.js';
 
 export class SymPending extends Error { constructor() { super('cargando el cálculo simbólico'); this.pending = true; } }
@@ -85,6 +85,10 @@ function lex(src) {
       out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
     }
     if (s.startsWith('==', i)) { out.push({ t: 'op', v: '==' }); i += 2; continue; }
+    // programas (seq, for, while, if): «a:valor», rangos «1..n», comparaciones
+    if ((m = /^(<=|>=|!=|<|>|≤|≥|≠)/.exec(s.slice(i)))) { out.push({ t: 'op', v: { '≤': '<=', '≥': '>=', '≠': '!=' }[m[1]] || m[1] }); i += m[1].length; continue; }
+    if (s.startsWith('..', i)) { out.push({ t: 'op', v: '..' }); i += 2; continue; }
+    if (c === ':' && s[i + 1] !== '=') { out.push({ t: 'op', v: ':' }); i++; continue; }
     if (c === ',' && dec === ',') throw err('Con coma decimal los valores se separan con «;»: solve(x^2-y==0; x)==');
     if (c === '|' && dec === ',') { out.push({ t: 'sep', v: '|' }); i++; continue; } // con coma decimal, las filas de una matriz: [a; b | c; d]
     if ('+-*/^()[];,·×−'.includes(c)) {
@@ -97,11 +101,26 @@ function lex(src) {
   return out;
 }
 // AST: { k:'num', v } | { k:'name', v } | { k:'unit', v } | { k:'neg', a } | { k:'bin', op, a, b } | { k:'call', f, args } | { k:'eq', a, b }
+// | { k:'mat', rows } | { k:'idx', a, at }; en programas: { k:'asg', t, v } (t: el nombre, «m_(j,k)» incluido) | { k:'cmp', op, a, b } | { k:'range', a, b, step }
 export function toAst(src) {
   const T = lex(src);
   let p = 0;
   const peek = () => T[p], isOp = (v) => T[p]?.t === 'op' && T[p].v === v;
-  const eq = () => { const a = sum(); if (isOp('==')) { p++; return { k: 'eq', a, b: sum() }; } return a; };
+  const CMP = ['<', '>', '<=', '>=', '!='];
+  const asg = () => { const a = eq(); if (isOp(':')) { p++; if (a.k !== 'name') throw err('Antes de «:» va el nombre que recibe el valor'); return { k: 'asg', t: a.v, v: asg() }; } return a; };
+  const eq = () => {
+    const a = range();
+    if (isOp('==')) { p++; return { k: 'eq', a, b: range() }; }
+    if (T[p]?.t === 'op' && CMP.includes(T[p].v)) { const op = T[p++].v; return { k: 'cmp', op, a, b: range() }; }
+    return a;
+  };
+  const range = () => { // «a..b», «a..paso..b»
+    const a = sum();
+    if (!isOp('..')) return a;
+    p++; const b = sum();
+    if (!isOp('..')) return { k: 'range', a, b };
+    p++; return { k: 'range', a, step: b, b: sum() };
+  };
   const sum = () => { let a = term(); while (isOp('+') || isOp('-')) { const op = T[p++].v; a = { k: 'bin', op, a, b: term() }; } return a; };
   const startsAtom = (t) => t && (t.t === 'num' || t.t === 'name' || (t.t === 'op' && t.v === '('));
   const term = () => {
@@ -146,7 +165,7 @@ export function toAst(src) {
       if (isOp('(')) {
         p++;
         const args = [];
-        if (!isOp(')')) for (;;) { args.push(eq()); if (peek()?.t === 'sep') { p++; continue; } break; }
+        if (!isOp(')')) for (;;) { args.push(asg()); if (peek()?.t === 'sep') { p++; continue; } break; }
         if (!isOp(')')) throw err('Falta cerrar un paréntesis');
         p++;
         return { k: 'call', f: t.v, args };
@@ -163,7 +182,7 @@ export function toAst(src) {
 // ---- AST -> MathJSON
 const TRIG = { sin: 'Sin', sen: 'Sin', cos: 'Cos', tan: 'Tan', sec: 'Sec', csc: 'Csc', cot: 'Cot' };
 const ATRIG = { asin: 'Arcsin', acos: 'Arccos', atan: 'Arctan' };
-const PLAIN = { sinh: 'Sinh', cosh: 'Cosh', tanh: 'Tanh', asinh: 'Arsinh', acosh: 'Arcosh', atanh: 'Artanh', exp: 'Exp', ln: 'Ln', sqrt: 'Sqrt', raiz: 'Sqrt', abs: 'Abs' };
+const PLAIN = { factorial: 'Factorial', sinh: 'Sinh', cosh: 'Cosh', tanh: 'Tanh', asinh: 'Arsinh', acosh: 'Arcosh', atanh: 'Artanh', exp: 'Exp', ln: 'Ln', sqrt: 'Sqrt', raiz: 'Sqrt', abs: 'Abs' };
 const DG = 'dg'; // pi/180 (solo con angulos en grados)
 const OPS = new Set(['deriv', 'integral', 'simplify', 'expand', 'factor']);
 // ctx: { vars (las del dibujo en ese punto), names: Map nombre->simbolo, units: Map unidad->simbolo, deg, depth }
@@ -188,6 +207,7 @@ function toMj(ctx, n) {
     case 'eq': return ['Equal', toMj(ctx, n.a), toMj(ctx, n.b)];
     case 'bin': return [{ '+': 'Add', '-': 'Subtract', '*': 'Multiply', '/': 'Divide', '^': 'Power' }[n.op], toMj(ctx, n.a), toMj(ctx, n.b)];
     case 'call': return callMj(ctx, n);
+    case 'asg': case 'range': case 'cmp': throw err(n.k === 'asg' ? '«nombre:valor» solo va dentro de un programa (seq, for, while)' : n.k === 'range' ? 'Un rango «a..b» solo va en for' : 'Una comparación solo va en la condición de if o while');
     case 'mat': throw err('Aquí no puede ir una matriz: la matriz va sola, o con deriv, integral, expand, factor, + - y *');
   }
   throw err('Expresión que no entiendo');
@@ -235,8 +255,161 @@ function substAst(n, sub) {
     case 'call': return { ...n, args: n.args.map((x) => substAst(x, sub)) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map((x) => substAst(x, sub))) };
     case 'idx': return { ...n, a: substAst(n.a, sub) };
+    case 'asg': return { ...n, v: substAst(n.v, sub) };
+    case 'cmp': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
+    case 'range': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub), ...(n.step ? { step: substAst(n.step, sub) } : {}) };
     default: return n;
   }
+}
+
+// ---- programas: seq, for, while e if se ejecutan aqui mismo con formulas como valores (no numeros). Las variables locales guardan
+// arboles: un contador de for es un numero; «m_(j;k):deriv(f; x_k)» guarda en la celda (j, k) de m la derivada como formula, con x_k
+// cambiado por x_1, x_2… segun k. Lo que decide el camino (los limites de for, la condicion de if o while, los subindices) se calcula con
+// numeros: si depende de un simbolo sin valor, el motivo. Una funcion del documento cuyo cuerpo es un programa («%Hesse(f): …») recibe sus
+// valores como formulas: Hesse(f(x)) deriva la formula de f(x), no un numero. El resultado se comprueba como cualquier otro, con la
+// expresion ya desenrollada (lo que se comprueba es el calculo del motor, no la ejecucion del programa).
+const PROG = new Set(['seq', 'for', 'while', 'if']);
+const PROG_RE = /(^|[^A-Za-z0-9_])(seq|for|while|if)\s*\(/;
+const MAX_STEPS = 100000;
+// ¿la funcion «name» del documento es (o llama a) un programa?
+function progFn(name, vars, seen = new Set()) {
+  const fn = vars?.[name]?.fn;
+  if (!fn || seen.has(name)) return false;
+  seen.add(name);
+  const body = String(fn.body);
+  if (PROG_RE.test(body)) return true;
+  return (body.match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?=\s*\()/g) || []).some((m) => progFn(m, vars, seen));
+}
+// recorre una expresion y ejecuta los programas que haya (llamadas a seq/for/while/if o a funciones que son programas)
+function runProgs(n, vars, depth = 0) {
+  const R = (x) => runProgs(x, vars, depth);
+  switch (n.k) {
+    case 'call': {
+      if (PROG.has(n.f)) return execProg(n, new Map(), vars, depth, { c: 0 });
+      const args = n.args.map(R), fn = vars?.[n.f]?.fn;
+      if (fn && progFn(n.f, vars)) {
+        if (fn.params.length !== args.length) throw err(`«${n.f}» recibe ${fn.params.length} valor${fn.params.length === 1 ? '' : 'es'}`);
+        if (depth > 12) throw err(`«${n.f}» se llama a sí misma demasiadas veces`);
+        const env = new Map(fn.params.map((q, i) => [normName(String(q).trim()), args[i]]));
+        return execProg(toAst(fn.body), env, vars, depth + 1, { c: 0 });
+      }
+      return { ...n, args };
+    }
+    case 'neg': return { ...n, a: R(n.a) };
+    case 'bin': case 'eq': return { ...n, a: R(n.a), b: R(n.b) };
+    case 'mat': return { ...n, rows: n.rows.map((r) => r.map(R)) };
+    case 'idx': return { ...n, a: R(n.a) };
+    default: return n;
+  }
+}
+// el valor numerico de una expresion del programa (limites, condiciones, subindices)
+function progNum(a, vars, what) {
+  try { return evalExpr(srcOf(a), { vars, allowMat: true }); } catch (e) { throw err(`${what} se calcula con números y aquí no se puede: ${e.message}`); }
+}
+function progInt(a, vars, what) {
+  const r = progNum(a, vars, what);
+  if (r.mat || !Number.isInteger(Math.round(r.value * 1e9) / 1e9)) throw err(`${what} debe ser un número entero`);
+  return Math.round(r.value);
+}
+const NUM = (v) => (v < 0 ? { k: 'neg', a: { k: 'num', v: String(-v) } } : { k: 'num', v: String(v) });
+const ZERO = { k: 'num', v: '0' };
+// «x_k», «m_(j;k)»: la base y las posiciones (arboles); null si no es un nombre con subindice
+function splitSub(name) {
+  const m = /^(.+?)_(?:\((.+)\)|([A-Za-z0-9α-ωΑ-Ω]+))$/.exec(name);
+  if (!m) return null;
+  try { return { base: m[1], at: m[2] !== undefined ? splitArgs(m[2]).map(toAst) : [toAst(m[3])] }; } catch (e) { return null; }
+}
+function splitArgs(s) { // separa por «,» o «;» de primer nivel
+  const out = []; let d = 0, cur = '';
+  for (const c of s) { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; if (!d && (c === ';' || (c === ',' && decimalMode() !== ','))) { out.push(cur); cur = ''; } else cur += c; }
+  out.push(cur);
+  return out;
+}
+const usesLocal = (a, env) => [...freeNames(a)].some((x) => env.has(x));
+function execProg(n, env, vars, depth, steps) {
+  const X = (x) => execProg(x, env, vars, depth, steps);
+  if (++steps.c > MAX_STEPS) throw err('El programa da demasiadas vueltas (más de 100 000 pasos)');
+  switch (n.k) {
+    case 'asg': { const v = X(n.v); progAssign(n.t, v, env, vars, X); return v; }
+    case 'name': {
+      if (env.has(n.v)) return env.get(n.v);
+      const sb = splitSub(n.v);
+      if (sb && (env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)))) {
+        const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
+        const base = env.get(sb.base);
+        if (base) { // un elemento de una matriz local
+          if (base.k !== 'mat') throw err(`«${sb.base}» no es un vector ni una matriz: no lleva índice`);
+          return lift({ k: 'idx', a: base, at: pos }, vars);
+        }
+        return { k: 'name', v: normName(sb.base + '_' + (pos.length === 1 ? pos[0] : '(' + pos.join(argText()) + ')')) }; // x_k con k = 2: el simbolo x_2
+      }
+      return n;
+    }
+    case 'neg': return { ...n, a: X(n.a) };
+    case 'bin': case 'eq': case 'cmp': return { ...n, a: X(n.a), b: X(n.b) };
+    case 'mat': return { ...n, rows: n.rows.map((r) => r.map(X)) };
+    case 'idx': return lift({ ...n, a: X(n.a) }, vars);
+    case 'range': throw err('Un rango «a..b» solo va en for');
+    case 'call': {
+      const A = n.args;
+      if (n.f === 'seq') { if (!A.length) throw err('seq(…) está vacío'); let last; for (const s of A) last = X(s); return last; }
+      if (n.f === 'for') {
+        if (A.length < 3 || A[0].k !== 'name') throw err(`for(i${argText()} a..b${argText()} …)`);
+        const it = A[0].v, list = progList(A[1], vars, X);
+        let last = ZERO;
+        for (const v of list) { env.set(it, NUM(v)); for (const s of A.slice(2)) last = X(s); }
+        return last;
+      }
+      if (n.f === 'while') {
+        if (A.length < 2) throw err(`while(condición${argText()} …)`);
+        let last = ZERO, k = 0;
+        while (progTrue(X(A[0]), vars)) { if (++k > 10000) throw err('while da más de 10 000 vueltas'); for (const s of A.slice(1)) last = X(s); }
+        return last;
+      }
+      if (n.f === 'if') {
+        if (A.length < 2 || A.length > 3) throw err(`if(condición${argText()} si_verdadero${argText()} si_falso)`);
+        if (progTrue(X(A[0]), vars)) return X(A[1]);
+        if (A.length === 3) return X(A[2]);
+        throw err('if sin «si_falso» y la condición no se cumple: no hay valor');
+      }
+      return runProgs({ ...n, args: A.map(X) }, vars, depth); // una llamada: sus valores ya con las variables locales; si es un programa, se ejecuta
+    }
+    default: return n;
+  }
+}
+function progTrue(c, vars) {
+  const r = progNum(c, vars, 'La condición');
+  if (r.mat) throw err('La condición da un vector: debe ser un solo valor');
+  return r.value !== 0;
+}
+function progList(r, vars, X) {
+  if (r.k === 'range') {
+    const a = progNum(X(r.a), vars, 'El inicio del rango').value, b = progNum(X(r.b), vars, 'El final del rango').value;
+    const st = r.step ? progNum(X(r.step), vars, 'El paso del rango').value : 1;
+    if (!st || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(st)) throw err('Rango sin fin: revisa sus límites y el paso');
+    const out = [];
+    for (let v = a; st > 0 ? v <= b + 1e-9 : v >= b - 1e-9; v += st) { out.push(Math.round(v * 1e12) / 1e12); if (out.length > 10000) throw err('El rango tiene más de 10 000 valores'); }
+    return out;
+  }
+  const v = progNum(X(r), vars, 'Los valores de for');
+  return v.mat ? v.mat.flat() : [v.value];
+}
+// «a:valor», «m_(j;k):valor» (la matriz crece con ceros, como en el evaluador numerico)
+function progAssign(t, v, env, vars, X) {
+  const sb = splitSub(t);
+  if (!sb || !(env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)) || sb.at.every((a) => a.k === 'num'))) { env.set(t, v); return; }
+  if (isMat(v)) throw err(`«${t}»: una celda recibe un solo valor, no una matriz`);
+  const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
+  if (pos.length > 2 || pos.some((q) => q < 1)) throw err(`«${t}»: un elemento lleva una o dos posiciones, desde 1`);
+  const old = env.get(sb.base);
+  if (old && old.k !== 'mat') throw err(`«${sb.base}» no es un vector ni una matriz: no lleva índice`);
+  const rows = old ? old.rows.map((r) => r.slice()) : [[]];
+  const [i, j] = pos.length === 2 ? pos : rows.length === 1 ? [1, pos[0]] : [pos[0], 1];
+  const C = Math.max(rows[0].length, j);
+  while (rows.length < i) rows.push([]);
+  for (const r of rows) while (r.length < C) r.push(ZERO);
+  rows[i - 1][j - 1] = v;
+  env.set(sb.base, { k: 'mat', rows });
 }
 
 // ---- vectores y matrices: se calculan elemento por elemento. lift lleva las matrices hacia arriba: deriv([a, b]; x) es
@@ -305,7 +478,7 @@ function lift(n, vars, depth = 0) {
 }
 
 // ---- MathJSON -> texto de A-CAD (con los parentesis justos)
-const BACK = { Sinh: 'sinh', Cosh: 'cosh', Tanh: 'tanh', Arsinh: 'asinh', Arcosh: 'acosh', Artanh: 'atanh', Ln: 'ln', Sqrt: 'sqrt', Abs: 'abs', Sec: 'sec', Csc: 'csc', Cot: 'cot', Sin: 'sin', Cos: 'cos', Tan: 'tan', Arcsin: 'asin', Arccos: 'acos', Arctan: 'atan' };
+const BACK = { Sinh: 'sinh', Cosh: 'cosh', Tanh: 'tanh', Arsinh: 'asinh', Arcosh: 'acosh', Artanh: 'atanh', Ln: 'ln', Sqrt: 'sqrt', Abs: 'abs', Sec: 'sec', Csc: 'csc', Cot: 'cot', Sin: 'sin', Cos: 'cos', Tan: 'tan', Arcsin: 'asin', Arccos: 'acos', Arctan: 'atan', Factorial: 'factorial' };
 const PREC = { eq: 0, add: 1, mul: 2, neg: 2, div: 2, pow: 4, atom: 9 };
 const num = (x) => { const s = Number.isInteger(x) ? String(x) : String(Number(x.toPrecision(15))); return localNum(s); };
 function fromMj(ctx, j) {
@@ -439,9 +612,18 @@ export function symEval(src, { vars = null } = {}) {
   if (CACHE.has(key)) { const c = CACHE.get(key); if (c.err) throw err(c.err); return c; }
   if (!ce) { loadSym(); if (LOAD_ERR) throw err(LOAD_ERR); throw new SymPending(); } // sin conexion o sin cargador: el motivo; si no, «…» hasta que llegue
   let res;
-  try { res = symEval1(src, vars, deg); } catch (e) { if (e.pending) throw e; CACHE.set(key, { err: e.message }); if (CACHE.size > 400) CACHE.clear(); throw e; }
+  try { res = symEval1d(src, vars, deg); } catch (e) { if (e.pending) throw e; CACHE.set(key, { err: e.message }); if (CACHE.size > 400) CACHE.clear(); throw e; }
   CACHE.set(key, res); if (CACHE.size > 400) CACHE.clear();
   return res;
+}
+// Sin indicador decimal, «1,3» se lee como un decimal (como en el evaluador): si falla y hay comas, se reintenta con punto decimal. Si las
+// dos lecturas fallan vale el motivo de la primera, salvo que sea de posiciones o de numero de valores (lo que da leer 1,3 como 1.3)
+function symEval1d(src, vars, deg) {
+  try { return symEval1(src, vars, deg); } catch (e) {
+    if (e.pending || decimalMode() !== null || !String(src).includes(',')) throw e;
+    setDecimal('.');
+    try { return symEval1(src, vars, deg); } catch (e2) { if (e2.pending) throw e2; throw /números enteros|recibe|posiciones/.test(e.message) ? e2 : e; } finally { setDecimal(null); }
+  }
 }
 // la cache depende de las funciones del documento que usa la expresion (su formula), no de los valores: los valores no cambian el resultado
 function varsKey(vars, src) {
@@ -468,7 +650,7 @@ function symEval1(src0, vars, deg) {
   const ast0 = toAst(src);
   // solve(ec1; ...; x; y)==: despeje simbolico
   if (ast0.k === 'call' && ast0.f === 'solve') return solveSym({ vars, names: new Map(), units: new Map(), deg }, ast0, vars);
-  const L = lift(ast0, vars);
+  const L = lift(runProgs(ast0, vars), vars); // los programas se ejecutan primero (con formulas como valores)
   if (!isMat(L)) return { text: symScalar(L, vars, deg) }; // L: con los elementos de matriz ya resueltos (H(x; y)_(1; 1))
   // una matriz: cada elemento por separado (cada uno con su comprobacion); el primero que falla dice donde
   const big = L.rows.length > 1 && L.rows[0].length > 1;
@@ -530,6 +712,8 @@ function srcOf(n) {
     case 'neg': return '-(' + srcOf(n.a) + ')';
     case 'bin': return '(' + srcOf(n.a) + ')' + n.op + '(' + srcOf(n.b) + ')';
     case 'eq': return srcOf(n.a) + '==' + srcOf(n.b);
+    case 'cmp': return '(' + srcOf(n.a) + ')' + n.op + '(' + srcOf(n.b) + ')';
+    case 'mat': return '[' + n.rows.map((r) => r.map(srcOf).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
     case 'call': return n.f + '(' + n.args.map(srcOf).join(argText() + ' ') + ')';
   }
   return '';

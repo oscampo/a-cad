@@ -145,6 +145,32 @@ await t('una funcion cuya formula usa variables que no son sus parametros (f(x):
   assert.ok(Math.abs(evalExpr('deriv(g(x_1); x_1)', { vars: W }).value - 1) < 1e-9); // t*x_1 con t = x_1: 2*x_1
 });
 
+await t('programas: seq, for, while e if con formulas (Hessian.json: «%Hesse(f)» con for y m_(j,k):deriv(deriv(f,x_k),x_j))', () => {
+  const V = { n: { v: 2, r: false }, f: { fn: { params: ['x'], body: 'x_1^2*x_2^3-5*x_1+x_2' } },
+    Hesse: { fn: { params: ['f'], body: 'seq(for(j; 1..n; for(k; 1..n; m_(j,k):deriv(deriv(f,x_k),x_j))); m)' } },
+    grad: { fn: { params: ['f'], body: 'seq(for(k; 1..n; g_k:deriv(f,x_k)); g)' } },
+    pw: { fn: { params: ['p'], body: 'seq(r:1; i:0; while(i<p; r:r*x; i:i+1); r)' } },
+    sg: { fn: { params: ['a'], body: 'if(a>0; x^a; 1/x)' } } };
+  assert.equal(sym('Hesse(f(x))', V), '[2*x_2^3, 6*x_1*x_2^2; 6*x_1*x_2^2, 6*x_2*x_1^2]');
+  assert.equal(sym('Hesse(f(x))_(1; 2)', V), '6*x_1*x_2^2');
+  assert.equal(sym('grad(f(x))', V), '[2*x_1*x_2^3-5, 3*x_2^2*x_1^2+1]');
+  assert.equal(sym('pw(3)', V), 'x^3');
+  assert.equal(sym('sg(2)', V), 'x^2');
+  assert.equal(sym('sg(-1)', V), '1/x');
+  assert.equal(sym('seq(a:x^2; b:deriv(a; x); a*b)'), '2*x^3');
+  assert.equal(sym('seq(for(k; 1..3; v_k:x^k); deriv(v; x))'), '[1, 2*x, 3*x^2]');
+  assert.equal(sym('factorial(4)'), '24');
+  assert.throws(() => sym('seq(for(k; 1..m; v_k:x^k); v)'), /El final del rango se calcula con números/);
+  assert.throws(() => sym('if(y>0; 1; 2)'), /La condición se calcula con números/);
+  assert.throws(() => sym('seq(m_(1;1):[1, 2]; m)'), /una celda recibe un solo valor/);
+  // en la hoja, tal como esta en el repositorio de dibujos (sin cambiarla)
+  const d = page('f(x):x_1^2*x_2^3-5*x_1+x_2', 'n:2', 'Hesse(f(x))==');
+  d.texts.t3 = { pt: 'p0', h: 1, font: '', text: '%Hesse(f):\n  for j in 1..n:\n    for k in 1..n:\n      m_(j,k):deriv(deriv(f,x_k),x_j)\n  m' };
+  d.decimal = '.';
+  setDecimal('.');
+  try { assert.match(shown(d), /Hesse\(f\(x\)\)-=\[2\*x_2\^3, 6\*x_1\*x_2\^2; 6\*x_1\*x_2\^2, 6\*x_2\*x_1\^2\]/); } finally { setDecimal(null); }
+});
+
 await t('sin indicador decimal: un error de indice da su motivo, no «H recibe 2 valores» (la lectura de 1,1 como decimal)', () => {
   const V = { H: { fn: { params: ['x', 'y'], body: '[2*x, y; y, 2]' } } };
   assert.throws(() => evalExpr('H(1,1)_(3,1)', { vars: V }), /fuera de rango/);

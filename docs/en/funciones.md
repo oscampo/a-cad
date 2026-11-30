@@ -278,6 +278,7 @@ A line that ends in `==` is calculated **symbolically** and drawn with **≡**: 
 | `expand(expr)`, `factor(expr)` | Expand and factor (only with `==`). | `factor(x^2-5*x+6)==` | `(x-3)*(x-2)` |
 |  |  | `expand((x+1)^2)==` | `x^2+2*x+1` |
 | `[…]==` | Vectors and matrices: each element on its own (and each one is checked). Useful for the gradient or the Hessian; also `deriv`, `integral`, `expand` and `factor` of a matrix, + and − between matrices of the same size, a number times a matrix, the matrix product and a document function whose formula is a matrix. With `H(x; y):[…]==` the formula of H is the exact matrix, and `H(x; y)_(1; 2)==` is one of its elements. | `f(x;y):x^2*y`<br>`[deriv(f(x;y); x), deriv(f(x;y); y)]==` | `[2*x*y, x^2]` |
+| Programs | A program (`seq`, `for`, `while`, `if`, or a function written with %) is also calculated with `==`: its variables hold formulas, not numbers. `x_k` with k = 2 is the symbol x_2, and `m_(j,k):…` fills a matrix. A function that is a program receives its values as formulas: `Hesse(f(x))==` differentiates the formula of f. The limits of `for` and the conditions of `if` and `while` must be computable with numbers. | `n:2`<br>`f(x):x_1^2*x_2`<br>`grad(f):seq(for(k; 1..n; g_k:deriv(f; x_k)); g)`<br>`grad(f(x))==` | `[2*x_1*x_2, x_1^2]` |
 | `solve(ec; x)==` | Symbolic isolation: the solutions as formulas (without assigning anything; with `=` it is the numeric `solve`). Also systems: `solve(ec1; ec2; x; y)==`. | `solve(sigma==M*c/I; I)==` | `M*c/σ` |
 
 ## Data between drawings
