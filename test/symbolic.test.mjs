@@ -57,6 +57,15 @@ await t('derivadas, integrales, simplificar, expandir, factorizar y despejar (ra
   assert.equal(sym('deriv(log(x); x)'), '1/(x*ln(10))'); // en A-CAD log es en base 10
 });
 
+await t('despejar con otra letra: solve(x^2-y==0; x)== da ±sqrt(y) (tambien despues de otros calculos con x e y)', () => {
+  sym('deriv(x^2*y; x)'); sym('deriv(sqrt(x^2+y^2); x)'); // los mismos simbolos usados antes no deben cambiar como se despeja
+  assert.equal(sym('solve(x^2-y==0; x)'), 'x==sqrt(y); x==-sqrt(y)');
+  assert.equal(sym('solve(a*x+b==c; x)'), 'x==(-b+c)/a');
+  assert.equal(sym('solve(sin(x)==y; x)'), 'x==asin(y); x==-asin(y)+pi'); // el motor la da con condicion (|y| <= 1): se muestra el valor
+  assert.equal(sym('solve(x^3==y; x)'), 'x==nthroot(y; 3)'); // las dos raices complejas no se muestran
+  assert.equal(sym('solve(T==2*pi*sqrt(L/g); g)'), 'g==4*L*pi^2/T^2');
+});
+
 await t('variables con valor siguen como simbolos; funciones del documento se expanden', () => {
   const V = { a: { v: 2, r: false }, f: { fn: { params: ['x', 'y'], body: 'x^2*y+sin(y)' } } };
   assert.equal(sym('deriv(a*x^3; x)', V), '3*a*x^2');

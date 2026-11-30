@@ -83,6 +83,7 @@ function lex(src) {
       out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
     }
     if (s.startsWith('==', i)) { out.push({ t: 'op', v: '==' }); i += 2; continue; }
+    if (c === ',' && dec === ',') throw err('Con coma decimal los valores se separan con «;»: solve(x^2-y==0; x)==');
     if ('+-*/^()[];,·×−'.includes(c)) {
       const v = c === '·' || c === '×' ? '*' : c === '−' ? '-' : c;
       out.push({ t: v === ';' || (v === ',' && dec !== ',') ? 'sep' : 'op', v }); i++; continue;
@@ -398,11 +399,10 @@ function symEval1(src0, vars, deg) {
   if (!good) throw err('El resultado no coincide con la expresión al comprobarlo con números: no lo muestro');
   return { text };
 }
-function declare(ctx) {
-  for (const s of ctx.names.values()) { try { if (!ce.lookupDefinition?.(s)) ce.declare(s, 'real'); } catch (e) { /* ya declarado */ } }
-  for (const s of ctx.units.values()) { try { if (!ce.lookupDefinition?.(s)) ce.declare(s, 'real'); } catch (e) { /* ya declarado */ } }
-  if (ctx.deg) { try { if (!ce.lookupDefinition?.(DG)) ce.declare(DG, { type: 'real', constant: true }); } catch (e) { /* ya */ } }
-}
+// Los simbolos NO se declaran (p. ej. como reales): con «x» e «y» reales, Compute Engine 0.207 no despeja x de x^2-y=0 (no sabe si
+// y >= 0) y devuelve nada; y la declaracion queda en el motor para todos los calculos siguientes que usen ese simbolo. Sin declarar
+// da ±sqrt(y), y la comprobacion con numeros descarta lo que no valga para los valores del dibujo.
+function declare() {}
 // el texto de A-CAD de un trozo del arbol (para comprobar una parte)
 function srcOf(n) {
   switch (n.k) {
@@ -426,8 +426,16 @@ function solveSym(ctx, ast, vars) {
   if (!sol || (Array.isArray(sol) && !sol.length)) throw err('No encuentro una solución simbólica: prueba solve(…)= numérico, con valores iniciales');
   const names = xs.map((x) => x.v);
   const rows = []; // [{nombre: texto}]
-  if (J.length === 1 && X.length === 1) for (const s of (Array.isArray(sol) ? sol : [sol])) rows.push({ [names[0]]: fromMj(ctx, s.json) });
-  else for (const o of (Array.isArray(sol) ? sol : [sol])) rows.push(Object.fromEntries(names.map((n, i) => [n, fromMj(ctx, o[X[i]]?.json ?? (() => { throw err('solución incompleta'); })())])));
+  // «If(condicion, valor)»: el motor dice cuando vale (|y| <= 1 para asin(y)); se muestra el valor y la comprobacion con numeros revisa
+  // que se cumpla. Las soluciones complejas (raices cubicas de la unidad) no se muestran: A-CAD da las reales.
+  const plain = (j) => (Array.isArray(j) && j[0] === 'If' && j.length === 3 ? plain(j[2]) : j);
+  const complex = (j) => hasHead(j, ['Complex']) || JSON.stringify(j).includes('"ImaginaryUnit"');
+  if (J.length === 1 && X.length === 1) { for (const s of (Array.isArray(sol) ? sol : [sol])) { const j = plain(s.json); if (!complex(j)) rows.push({ [names[0]]: fromMj(ctx, j) }); } }
+  else for (const o of (Array.isArray(sol) ? sol : [sol])) {
+    const js = X.map((x) => { const j = o[x]?.json; if (j === undefined) throw err('solución incompleta'); return plain(j); });
+    if (!js.some(complex)) rows.push(Object.fromEntries(names.map((n, i) => [n, fromMj(ctx, js[i])])));
+  }
+  if (!rows.length) throw err('Solo hay soluciones complejas: A-CAD muestra las reales');
   // comprobacion: cada solucion cumple cada ecuacion (lado izquierdo menos derecho vale 0)
   const free = [...freeNames(ast)].filter((n) => !names.includes(n) && !vars?.[n]?.fn);
   for (const row of rows) for (const e of eqs) {

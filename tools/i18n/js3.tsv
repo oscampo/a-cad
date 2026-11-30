@@ -813,3 +813,5 @@ solve(ecuación{0} x)==: primero las ecuaciones (con ==), después las incógnit
 No encuentro una solución simbólica: prueba solve(…)= numérico, con valores iniciales	I cannot find a symbolic solution: try numeric solve(…)=, with initial values
 solución incompleta	incomplete solution
 Una solución no cumple la ecuación al comprobarla con números: no la muestro	A solution does not satisfy the equation when checked with numbers: I do not show it
+Con coma decimal los valores se separan con «;»: solve(x^2-y==0; x)==	With decimal comma, values are separated with «;»: solve(x^2-y==0; x)==
+Solo hay soluciones complejas: A-CAD muestra las reales	There are only complex solutions: A-CAD shows the real ones
