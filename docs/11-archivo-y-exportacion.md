@@ -126,15 +126,14 @@ Cada dato se puede **probar** (audio), **exportar** y **borrar**.
 
 ## PDF
 
-![PDF](icons/pdf.svg) **Exportar PDF (imprimir)…** abre el diálogo de imprimir del navegador con una hoja por cada página del dibujo; ahí eliges **Guardar como PDF** (en el iPad: Compartir, o el botón de compartir del diálogo de impresión).
+![PDF](icons/pdf.svg) **Exportar PDF** genera un archivo PDF con una hoja por cada página del dibujo y lo guarda como cualquier otro archivo (en el iPad: Descargas, o Compartir → Guardar en Archivos).
 
 - Es **vectorial**: líneas, rellenos, gráficas y ecuaciones se ven nítidos con cualquier aumento, y el texto se puede seleccionar y buscar.
-- Usa las **mismas fuentes** que la pantalla: el navegador las incrusta en el PDF (solo las letras que se usan).
-- Cada hoja es una página del dibujo, del tamaño de la página (carta o A4), sin márgenes extra; lo que se sale de la hoja no aparece. Sin página, sale una sola hoja del tamaño de lo dibujado.
+- Cada hoja tiene el tamaño exacto de la página (carta o A4), sin márgenes ni encabezados agregados; lo que se sale de la hoja no aparece. Sin página, sale una sola hoja del tamaño de lo dibujado.
+- **Fuentes**: van incrustadas en el PDF (solo las letras que se usan), de la familia Liberation, que mide igual que Times New Roman, Helvetica/Arial y Courier New; así el texto queda en el mismo lugar que en la pantalla. Las demás fuentes (Palatino, Optima, las manuscritas…) salen en la Liberation más parecida, ajustada al mismo ancho. Una letra que ninguna tiene se reemplaza por la más parecida (por ejemplo `⋅` por `·`); si no hay reemplazo, el aviso final la nombra.
 - Grosores de línea y letras de cotas y gráficas salen como se ven en la pantalla a tamaño real.
 - Si una gráfica todavía se está calculando, espera a que termine.
-
-![DXF](icons/dxf.svg) **DXF**: para CAD (las cotas salen como geometría y texto).
+- La primera vez descarga las fuentes (unos 400 KB por estilo); después funciona sin conexión.
 
 ## SVG CUT
 

@@ -1,4 +1,4 @@
-<!-- es: 3796ee76e1 -->
+<!-- es: 08c3caac57 -->
 # 11. File and export
 
 Saving and opening drawings (also in a GitHub repository) and exporting to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -127,15 +127,14 @@ Each item can be **tested** (audio), **exported** and **deleted**.
 
 ## PDF
 
-![PDF](../icons/pdf.svg) **Export PDF (print)…** opens the browser's print dialog with one sheet per page of the drawing; there you choose **Save as PDF** (on iPad: Share, or the share button of the print dialog).
+![PDF](../icons/pdf.svg) **Export PDF** creates a PDF file with one sheet per page of the drawing and saves it like any other file (on iPad: Downloads, or Share → Save to Files).
 
 - It is **vector**: lines, fills, graphs and equations stay sharp at any zoom, and the text can be selected and searched.
-- It uses the **same fonts** as the screen: the browser embeds them in the PDF (only the letters used).
-- Each sheet is one page of the drawing, at the page size (letter or A4), with no extra margins; whatever falls outside the sheet does not appear. Without a page, a single sheet the size of the drawing comes out.
+- Each sheet has the exact page size (letter or A4), with no added margins or headers; whatever falls outside the sheet does not appear. Without a page, a single sheet the size of the drawing comes out.
+- **Fonts**: they are embedded in the PDF (only the letters used), from the Liberation family, which measures the same as Times New Roman, Helvetica/Arial and Courier New, so the text sits where it does on screen. Other fonts (Palatino, Optima, the handwritten ones…) come out in the closest Liberation, fitted to the same width. A letter that none of them has is replaced by the closest one (for example `⋅` by `·`); if there is no replacement, the final message names it.
 - Line widths and the lettering of dimensions and graphs come out as they look on screen at actual size.
 - If a graph is still being calculated, wait until it finishes.
-
-![DXF](../icons/dxf.svg) **DXF**: for CAD (dimensions come out as geometry and text).
+- The first time it downloads the fonts (about 400 KB per style); after that it works offline.
 
 ## SVG CUT
 

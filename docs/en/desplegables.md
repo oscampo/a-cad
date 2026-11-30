@@ -1,4 +1,4 @@
-<!-- es: efa342d71a -->
+<!-- es: 555ee35386 -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -108,7 +108,7 @@ The **File** button only opens the dropdown: it does not run anything by itself.
 - ![Insert library](../icons/folder-open.svg) **Insert library…**: see [Libraries](09-simulaciones-graficas.md#libraries).
 - ![Data](../icons/folder-open.svg) **Data…**: see [Device data](11-archivo-y-exportacion.md#device-data).
 - ![PNG](../icons/image.svg) **Export PNG**, ![SVG](../icons/svg.svg) **Export SVG** and ![DXF](../icons/dxf.svg) **Export DXF**: see [PNG, SVG and DXF](11-archivo-y-exportacion.md#png).
-- ![PDF](../icons/pdf.svg) **Export PDF (print)…**: see [PDF](11-archivo-y-exportacion.md#pdf).
+- ![PDF](../icons/pdf.svg) **Export PDF**: see [PDF](11-archivo-y-exportacion.md#pdf).
 - ![SVG for laser cutting](../icons/svg.svg) **SVG for laser cutting…**: see [SVG CUT](11-archivo-y-exportacion.md#svg-cut).
 
 ---

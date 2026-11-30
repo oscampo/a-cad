@@ -4722,34 +4722,33 @@ async function exportPNG() {
   const oc = off.getContext('2d');
   const saveDpr = dpr, saveHits = labelHits, saveSel = sel;
   dpr = sc; sel = [];
-  render(oc, off.width, off.height, v, { fg: '#000', bg: '#fff', grid: false, cons: false, dims: opts.dims, texts: opts.texts, ui: false });
+  render(oc, off.width, off.height, v, { fg: '#000000', bg: '#ffffff', grid: false, cons: false, dims: opts.dims, texts: opts.texts, ui: false });
   dpr = saveDpr; labelHits = saveHits; sel = saveSel;
   off.toBlob((bl) => download(fname, bl), 'image/png');
 }
 
-// ---- PDF vectorial: cada hoja de la pagina se dibuja con la misma funcion que la pantalla (render) sobre un contexto que escribe
-// SVG (svgctx.js); el navegador imprime esas hojas y, al guardar como PDF, incrusta el mismo texto y las mismas fuentes del
-// sistema. Escala: la de una pantalla a tamaño real (96 px por pulgada), asi grosores de linea y letras de cotas y graficas
-// (que en pantalla van en px) quedan en el papel como se ven a tamaño real. Sin pagina: una sola hoja del tamaño de lo dibujado.
+// ---- PDF vectorial: cada hoja de la pagina se dibuja con la misma funcion que la pantalla (render) sobre un contexto que guarda lo
+// dibujado (svgctx.js), y pdfout.js lo escribe como PDF con las fuentes Liberation incrustadas (miden igual que Times, Arial y Courier).
+// Se genera el archivo aqui mismo, sin el dialogo de imprimir: en el iPad, Safari agrega margenes y encabezados al imprimir y una app
+// instalada (PWA) ni siquiera lo abre. Escala: la de una pantalla a tamaño real (96 px por pulgada), asi grosores de linea y letras de
+// cotas y graficas (que en pantalla van en px) quedan en el papel como se ven a tamaño real. Sin pagina: una hoja del tamaño de lo dibujado.
 const PDF_S = 96 / 25.4; // px por mm
 function pdfSheets() {
   const pg = globalDoc().page, s = PDF_S;
-  const o = { fg: '#000', bg: '#fff', grid: false, cons: false, dims: opts.dims, texts: opts.texts, ui: false };
+  const o = { fg: '#000000', bg: '#ffffff', grid: false, cons: false, dims: opts.dims, texts: opts.texts, ui: false };
   const mc = document.createElement('canvas').getContext('2d');
   const saveDpr = dpr, saveHits = labelHits, saveSel = sel;
-  const sheets = [];
-  let wmm, hmm;
+  const pages = [];
   dpr = 1; sel = [];
   try {
     if (pg) {
       const x0 = pg.x0 || 0, ph = pageH(pg), top = pageTop(pg), { bot } = contentYs();
       const N = Math.max(1, Math.min(200, isFinite(bot) ? Math.ceil((top - bot) / ph - 1e-9) : 1));
-      wmm = pg.w; hmm = ph;
       const W = pg.w * s, H = ph * s;
       for (let k = 0; k < N; k++) {
         const c = new SvgCtx(W, H, mc, `acad-h${k + 1}-c`);
         render(c, W, H, { s, ox: -x0 * s, oy: (top - k * ph) * s }, o);
-        sheets.push(c.toSVG(wmm + 'mm', hmm + 'mm'));
+        pages.push({ ctx: c.close(), wmm: pg.w, hmm: ph });
       }
     } else {
       const b = contentBounds(true);
@@ -4762,33 +4761,53 @@ function pdfSheets() {
         W = Math.max(W, ex.maxX + m) + sx; H = Math.max(H, ex.maxY + m) + sy;
         v = { s, ox: v.ox + sx, oy: v.oy + sy };
       }
-      wmm = +(W / s).toFixed(2); hmm = +(H / s).toFixed(2);
       const c = new SvgCtx(W, H, mc, 'acad-h1-c');
       render(c, W, H, v, o);
-      sheets.push(c.toSVG(wmm + 'mm', hmm + 'mm'));
+      pages.push({ ctx: c.close(), wmm: W / s, hmm: H / s });
     }
   } finally { dpr = saveDpr; labelHits = saveHits; sel = saveSel; }
-  return { sheets, wmm, hmm };
+  return pages;
 }
-// Las hojas van a un bloque que solo se ve al imprimir (lo demas de la app se oculta); se quita al terminar.
-function printSheets({ sheets, wmm, hmm }, go = true) { // go = false: solo prepara (para probar la impresion sin dialogo)
-  $('printRoot')?.remove(); $('printStyle')?.remove();
-  const root = document.createElement('div'); root.id = 'printRoot';
-  root.innerHTML = sheets.map((s) => `<div class="sheet">${s}</div>`).join('');
-  const st = document.createElement('style'); st.id = 'printStyle';
-  st.textContent = `@page{size:${wmm}mm ${hmm}mm;margin:0}@media screen{#printRoot{display:none}}@media print{html,body{margin:0!important;padding:0!important;width:auto!important;height:auto!important;overflow:visible!important;position:static!important;background:#fff!important}body>*:not(#printRoot){display:none!important}#printRoot{display:block}#printRoot .sheet{width:${wmm}mm;height:calc(${hmm}mm - 1mm);overflow:hidden;break-inside:avoid;page-break-inside:avoid}#printRoot .sheet+.sheet{break-before:page;page-break-before:always}#printRoot svg{display:block;width:${wmm}mm;height:${hmm}mm}}`;
-  document.head.appendChild(st); document.body.appendChild(root);
-  const done = () => { root.remove(); st.remove(); window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  if (go) setTimeout(() => window.print(), 60);
+// Una imagen del dibujo para el PDF: PNG o JPEG tal cual; otro formato (o lo que no se pueda leer), redibujado como PNG.
+async function pdfImage(it) {
+  try {
+    const src = it.src;
+    if (/^data:image\/(png|jpe?g);/i.test(src) || /^blob:/.test(src)) {
+      const bytes = new Uint8Array(await (await fetch(src)).arrayBuffer());
+      if (bytes[0] === 0x89 && bytes[1] === 0x50) return { bytes, png: true };
+      if (bytes[0] === 0xff && bytes[1] === 0xd8) return { bytes, png: false };
+    }
+    const el = it.img, w = el.naturalWidth || el.width, h = el.naturalHeight || el.height;
+    if (!(w > 0 && h > 0)) return null;
+    const cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = h; cv2.getContext('2d').drawImage(el, 0, 0);
+    const bl = await new Promise((r) => cv2.toBlob(r, 'image/png'));
+    return bl ? { bytes: new Uint8Array(await bl.arrayBuffer()), png: true } : null;
+  } catch (e) { return null; }
+}
+let pdfBusy = false;
+async function makePdf() {
+  const pages = pdfSheets();
+  if (!pages) return null;
+  const { buildPdf } = await import('./pdfout.js'); // pdf-lib solo se descarga al exportar
+  const nc = document.createElement('canvas').getContext('2d');
+  const norm = (c) => { nc.fillStyle = '#000'; nc.fillStyle = c; return nc.fillStyle; };
+  const loadFont = async (k) => { const r = await fetch(new URL('fonts/' + k + '.ttf', document.baseURI)); if (!r.ok) throw new Error('No pude cargar la fuente ' + k); return r.arrayBuffer(); };
+  return { ...(await buildPdf(pages, { loadFont, loadImage: pdfImage, norm, title: opts.fileBase || 'A-CAD' })), n: pages.length };
 }
 async function exportPDF() {
+  if (pdfBusy) return;
   if (Object.keys(doc.graphs || {}).some((id) => !graphData[id]) || graphKey) { toast('Espera a que terminen de calcular las gráficas'); scheduleGraphs(); return; }
   await imagesReady();
-  const r = pdfSheets();
-  if (!r) { toast('No hay nada que exportar'); return; }
-  toast(r.sheets.length > 1 ? `${r.sheets.length} hojas: en el diálogo de imprimir elige «Guardar como PDF»` : 'En el diálogo de imprimir elige «Guardar como PDF»');
-  printSheets(r);
+  if (!contentBounds(true) && !globalDoc().page) { toast('No hay nada que exportar'); return; }
+  const name = await askFileName('pdf');
+  if (!name) return;
+  pdfBusy = true; toast('Generando el PDF…');
+  try {
+    const r = await makePdf();
+    if (!r) { toast('No hay nada que exportar'); return; }
+    download(name, new Blob([r.bytes], { type: 'application/pdf' }));
+    toast((r.n > 1 ? `PDF de ${r.n} hojas` : 'PDF de 1 hoja') + (r.missing.length ? ` (sin letra para: ${r.missing.join(' ')})` : ''));
+  } catch (e) { toast('No se pudo generar el PDF: ' + (e?.message || e)); } finally { pdfBusy = false; }
 }
 
 // ---------------------------------------------------------------- cableado de la interfaz
@@ -4830,7 +4849,7 @@ document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setT
 // ---- botones desplegables: cada grupo muestra la ultima herramienta usada; toca de nuevo (con el grupo activo),
 // toca la esquina marcada o mantén presionado para ver las demás.
 const GROUPS = {
-  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fSave', 'save', 'Guardar (.json)'], ['fLoad', 'folder-open', 'Abrir…'], ['ghSave', 'save', 'Guardar en GitHub…'], ['ghOpen', 'folder-open', 'Abrir de GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'], ['fImg', 'image', 'Insertar imagen…'], ['libIns', 'folder-open', 'Insertar biblioteca…'], ['dataMgr', 'folder-open', 'Datos…'], ['fPng', 'image', 'Exportar PNG'], ['fPdf', 'pdf', 'Exportar PDF (imprimir)…'], ['fSvg', 'svg', 'Exportar SVG'], ['fLaser', 'svg', 'SVG para corte láser…'], ['fDxf', 'dxf', 'Exportar DXF']],
+  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fSave', 'save', 'Guardar (.json)'], ['fLoad', 'folder-open', 'Abrir…'], ['ghSave', 'save', 'Guardar en GitHub…'], ['ghOpen', 'folder-open', 'Abrir de GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'], ['fImg', 'image', 'Insertar imagen…'], ['libIns', 'folder-open', 'Insertar biblioteca…'], ['dataMgr', 'folder-open', 'Datos…'], ['fPng', 'image', 'Exportar PNG'], ['fPdf', 'pdf', 'Exportar PDF'], ['fSvg', 'svg', 'Exportar SVG'], ['fLaser', 'svg', 'SVG para corte láser…'], ['fDxf', 'dxf', 'Exportar DXF']],
   spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'spline', 'Equidistante…']],
   sel: [['select', 'select', 'Seleccionar y arrastrar (V)'], ['filter', 'filter', 'Filtrar la selección…']],
   line: [['line', 'line', 'Línea (L)'], ['vector', 'vector', 'Vector: línea con flecha y magnitud (W). Con una línea seleccionada, la convierte en vector'], ['mline', 'mline', 'Línea de punto medio (M)'], ['cline', 'cline', 'Línea constructiva (K)']],
@@ -7365,6 +7384,6 @@ async function boot() {
     navigator.serviceWorker.register('sw.js').then((reg) => reg.update()).catch(() => {}); // reg.update(): mira si hay un service worker nuevo en cada arranque
     document.addEventListener('visibilitychange', checkNewBuild);
   }
-  window.__cad = { snd: { importFile: importSoundFile, play: playSounds }, blobs: { get: blobGet, has: blobHas, entries: blobEntries, ready: () => blobsReady }, load: (d) => { loadDoc(d); fitView(); afterChange(); draw(); }, hitTest, get doc() { return doc; }, select: (s) => { sel = s; afterChange(); }, box: (x0, y0, x1, y1) => { finishBox({ p0: { x: x0, y: y0 } }, { x: x1, y: y1 }); return sel.map((s) => s.k + ':' + s.id); }, get view() { return view; }, solve, setTool, toScreen, toModel, applyCon, get sel() { return sel; }, set sel(v) { sel = v; afterChange(); }, pdfSheets, printSheets };
+  window.__cad = { snd: { importFile: importSoundFile, play: playSounds }, blobs: { get: blobGet, has: blobHas, entries: blobEntries, ready: () => blobsReady }, load: (d) => { loadDoc(d); fitView(); afterChange(); draw(); }, hitTest, get doc() { return doc; }, select: (s) => { sel = s; afterChange(); }, box: (x0, y0, x1, y1) => { finishBox({ p0: { x: x0, y: y0 } }, { x: x1, y: y1 }); return sel.map((s) => s.k + ':' + s.id); }, get view() { return view; }, solve, setTool, toScreen, toModel, applyCon, get sel() { return sel; }, set sel(v) { sel = v; afterChange(); }, pdfSheets, makePdf };
 }
 boot();

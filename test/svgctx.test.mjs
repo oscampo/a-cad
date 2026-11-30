@@ -19,13 +19,13 @@ t('trazo: camino, grosor, guiones y extremos; lo que queda fuera de la hoja no s
   assert.match(s, /viewBox="0 0 100 100" width="10mm" height="10mm"/);
 });
 
-t('arco: media vuelta y vuelta entera con ordenes A, en el sentido de canvas', () => {
+t('arco: media vuelta y vuelta entera con curvas de Bezier (una por cuarto de vuelta), en el sentido de canvas', () => {
   const c = ctx();
   c.beginPath(); c.arc(50, 50, 10, 0, Math.PI); c.stroke();
   c.beginPath(); c.arc(50, 50, 10, 0, 7); c.stroke();
   const s = c.toSVG('1mm', '1mm');
-  assert.match(s, /M60 50A10 10 0 0 1 40 50"/);
-  assert.match(s, /M60 50A10 10 0 0 1 40 50A10 10 0 0 1 60 50"/);
+  assert.match(s, /d="M60 50C60 55.52 55.52 60 50 60C44.48 60 40 55.52 40 50"/); // por abajo: en canvas el angulo crece hacia y positivo
+  assert.match(s, /d="M60 50(C[^C"]+){4}"/);
 });
 
 t('transformacion: traslada y escala los puntos y el grosor; rotar y restaurar', () => {

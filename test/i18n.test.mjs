@@ -10,7 +10,7 @@ const key = (s) => s.replace(/^~/, '').trim().replace(/\s+/g, ' ');
 
 // Textos que no se traducen: nombres propios, fragmentos que la interfaz arma con otros ya traducidos, etc.
 const IGNORE = (s) => /^[\w\s.,:;#\[\]()>*="'%@/&!?{}|+~-]+$/.test(s) && !/[a-záéíóúñ]{3,} [a-záéíóúñ]{3,}/i.test(s) // CSS, selectores, tipos MIME, URL
-  || /^(@page|display|gap|min-|width|flex|position|font|-apple|linear-gradient|conic-gradient|fill=|\s?(font-|text-))/.test(s.trim()) || /(sans-)?serif|cursive|monospace/.test(s) || /px -apple|\{0\}\{1\}px/.test(s)
+  || /^(display|gap|min-|width|flex|position|font|-apple|linear-gradient|conic-gradient|fill=|\s?(font-|text-))/.test(s.trim()) || /(sans-)?serif|cursive|monospace/.test(s) || /px -apple|\{0\}\{1\}px/.test(s)
   || ['Español', 'usuario/repositorio', 'main', 'dibujos', 'github_pat_…', '(sin uso en la interfaz)'].includes(s) || s.startsWith('MR1 vs t'); // nombres propios, ejemplos y texto interno
 
 t('todo texto de la interfaz tiene traduccion', () => {
