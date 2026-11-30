@@ -1,6 +1,6 @@
 # 11. Archivo y exportación
 
-Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG, SVG, DXF y SVG para corte láser.
+Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG, PDF, SVG, DXF y SVG para corte láser.
 
 [← 10. Estilo, capas y vista](10-estilo-capas-y-vista.md) · [Índice](README.md) · [12. Atajos de teclado →](12-atajos-de-teclado.md)
 
@@ -14,6 +14,7 @@ Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG,
 - **Guardar**
 - ![Abrir](icons/folder-open.svg) **Abrir**
 - ![PNG](icons/image.svg) **PNG**
+- ![PDF](icons/pdf.svg) **PDF**
 - ![SVG](icons/svg.svg) **SVG**
 - ![SVG para corte láser](icons/svg.svg) **SVG para corte láser**
 - ![DXF](icons/dxf.svg) **DXF**
@@ -122,6 +123,16 @@ Cada dato se puede **probar** (audio), **exportar** y **borrar**.
 ![PNG](icons/image.svg) **PNG** es una imagen del dibujo.
 
 ![SVG](icons/svg.svg) **SVG**: vectorial.
+
+## PDF
+
+![PDF](icons/pdf.svg) **Exportar PDF (imprimir)…** abre el diálogo de imprimir del navegador con una hoja por cada página del dibujo; ahí eliges **Guardar como PDF** (en el iPad: Compartir, o el botón de compartir del diálogo de impresión).
+
+- Es **vectorial**: líneas, rellenos, gráficas y ecuaciones se ven nítidos con cualquier aumento, y el texto se puede seleccionar y buscar.
+- Usa las **mismas fuentes** que la pantalla: el navegador las incrusta en el PDF (solo las letras que se usan).
+- Cada hoja es una página del dibujo, del tamaño de la página (carta o A4), sin márgenes extra; lo que se sale de la hoja no aparece. Sin página, sale una sola hoja del tamaño de lo dibujado.
+- Grosores de línea y letras de cotas y gráficas salen como se ven en la pantalla a tamaño real.
+- Si una gráfica todavía se está calculando, espera a que termine.
 
 ![DXF](icons/dxf.svg) **DXF**: para CAD (las cotas salen como geometría y texto).
 

@@ -1,7 +1,7 @@
-<!-- es: 560be6b3e1 -->
+<!-- es: 3796ee76e1 -->
 # 11. File and export
 
-Saving and opening drawings (also in a GitHub repository) and exporting to PNG, SVG, DXF and SVG for laser cutting.
+Saving and opening drawings (also in a GitHub repository) and exporting to PNG, PDF, SVG, DXF and SVG for laser cutting.
 
 [← 10. Style, layers and view](10-estilo-capas-y-vista.md) · [Index](README.md) · [12. Keyboard shortcuts →](12-atajos-de-teclado.md)
 
@@ -15,6 +15,7 @@ Saving and opening drawings (also in a GitHub repository) and exporting to PNG, 
 - **Save**
 - ![Open](../icons/folder-open.svg) **Open**
 - ![PNG](../icons/image.svg) **PNG**
+- ![PDF](../icons/pdf.svg) **PDF**
 - ![SVG](../icons/svg.svg) **SVG**
 - ![SVG for laser cutting](../icons/svg.svg) **SVG for laser cutting**
 - ![DXF](../icons/dxf.svg) **DXF**
@@ -123,6 +124,16 @@ Each item can be **tested** (audio), **exported** and **deleted**.
 ![PNG](../icons/image.svg) **PNG** is an image of the drawing.
 
 ![SVG](../icons/svg.svg) **SVG**: vector.
+
+## PDF
+
+![PDF](../icons/pdf.svg) **Export PDF (print)…** opens the browser's print dialog with one sheet per page of the drawing; there you choose **Save as PDF** (on iPad: Share, or the share button of the print dialog).
+
+- It is **vector**: lines, fills, graphs and equations stay sharp at any zoom, and the text can be selected and searched.
+- It uses the **same fonts** as the screen: the browser embeds them in the PDF (only the letters used).
+- Each sheet is one page of the drawing, at the page size (letter or A4), with no extra margins; whatever falls outside the sheet does not appear. Without a page, a single sheet the size of the drawing comes out.
+- Line widths and the lettering of dimensions and graphs come out as they look on screen at actual size.
+- If a graph is still being calculated, wait until it finishes.
 
 ![DXF](../icons/dxf.svg) **DXF**: for CAD (dimensions come out as geometry and text).
 

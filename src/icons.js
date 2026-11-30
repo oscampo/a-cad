@@ -128,6 +128,7 @@ const custom = {
   'linetype': S('<path d="M2 12h5M10 12h4M17 12h1M21 12h1"/>'),
   'palette': S('<circle cx="8" cy="9" r="2" fill="currentColor"/><circle cx="14" cy="7" r="2" fill="currentColor"/><circle cx="17.5" cy="12" r="2" fill="currentColor"/><path d="M12 21a9 9 0 1 1 9-9c0 3-3 3-5 3-2 0-2.5 3-1.5 4.5.5.8.2 1.5-2.5 1.5z"/>'),
   svg: S('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 16l2-4 2 4"/>'),
+  pdf: S('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 18v-5h1.5a1.5 1.5 0 0 1 0 3H8M13 13v5h1a2.5 2.5 0 0 0 0-5z" stroke-width="1.5"/>'),
   dxf: S('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13l8 6M8 19l8-6" opacity=".6"/>'),
   labels: S('<path d="M4 7h16M4 12h10M4 17h16"/>'),
 };
