@@ -244,10 +244,35 @@ await t('funciones y operaciones de matrices con simbolos (cada resultado entero
     for (const [e, want] of Object.entries(cases)) assert.equal(sym(e), want, e);
     assert.equal(sym('[a,b;c,d]^2'), '[a^2+c*b, a*b+b*d; a*c+c*d, d^2+c*b]');
     assert.throws(() => sym('max([a,b])'), /necesita números/);
-    assert.throws(() => sym('det([a,b;c,d])'), /todavía no se calcula/);
     assert.throws(() => sym('reshape([a,b,c],2,2)'), /3 elementos/);
     assert.throws(() => sym('[a,b]+[a;b]'), /mismo tamaño/);
     assert.throws(() => sym('2^[a,b]'), /exponente no puede ser/);
+  } finally { setDecimal(null); }
+});
+
+await t('algebra lineal con simbolos: det, inv y A^(-n), linsolve, norm, dist, variance, std, eig (hasta 2×2) y roots (hasta grado 2)', () => {
+  setDecimal('.');
+  try {
+    assert.equal(sym('det([a,b;c,d])'), 'a*d-b*c');
+    assert.equal(sym('det([a,0,0;0,b,0;0,0,c])'), 'a*b*c');
+    assert.equal(sym('deriv(det([x,y;y,x]),x)'), '2*x');
+    assert.match(sym('inv([a,b;c,d])'), /^\[d\/\(\w\*\w-\w\*\w\), -b\/\(.+\); -c\/\(.+\), a\/\(.+\)\]$/);
+    assert.equal(sym('inv([a,b;c,d])*[a,b;c,d]'), '[1, 0; 0, 1]');
+    assert.equal(sym('[a,0;0,b]^(-2)'), '[a^(-2), 0; 0, b^(-2)]');
+    assert.equal(sym('inv([a])'), '[1/a]');
+    assert.equal(sym('linsolve([2,1;1,3],[x;y])'), '[3/5*x-1/5*y; -1/5*x+2/5*y]');
+    assert.equal(sym('norm([a,b])'), 'sqrt(a^2+b^2)');
+    assert.equal(sym('norm([a,b;c,d])'), 'sqrt(a^2+b^2+c^2+d^2)'); // de una matriz, la de Frobenius (como el numerico)
+    assert.equal(sym('dist([a,b],[c,d])'), 'sqrt((a-c)^2+(b-d)^2)');
+    assert.equal(sym('std([a,b])'), 'sqrt(1/2*a^2+1/2*b^2-a*b)'); // muestral: entre n-1
+    assert.equal(sym('eig([a,b;b,a])'), '[a-sqrt(b^2); a+sqrt(b^2)]');
+    assert.equal(sym('roots([a,b])'), '-b/a');
+    assert.equal(sym('roots([a,b,c])'), '[(-b+sqrt(b^2-4*a*c))/(2*a); (-b-sqrt(b^2-4*a*c))/(2*a)]');
+    assert.equal(sym('roots([1,-3,2])'), '[2; 1]');
+    assert.throws(() => sym('eig([a,b,c;d,e,f;g,h,i])'), /hasta 2×2/);
+    assert.throws(() => sym('roots([1,a,b,c])'), /grado 1 o 2/);
+    assert.throws(() => sym('det([a,b])'), /cuadradas tienen determinante/);
+    assert.throws(() => sym('linsolve([a,b;c,d;e,f],[x;y;z])'), /cuadradas/);
   } finally { setDecimal(null); }
 });
 

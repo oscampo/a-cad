@@ -478,6 +478,83 @@ function byMarks(src, cellsOf, what) {
   const back = (v) => { if (v === 0) return ZERO; const c = cellsOf[v - 1]; if (!Number.isInteger(v) || !c) throw err(`${what}: resultado que no entiendo`); return c; };
   return r.mat ? { k: 'mat', rows: r.mat.map((row) => row.map(back)) } : back(r.value);
 }
+// ---- algebra lineal con simbolos, con las mismas convenciones que el evaluador numerico (las comprueba el resultado entero)
+const isZero = (c) => c.k === 'num' && Number(c.v) === 0;
+const N1 = { k: 'num', v: '1' }, N2 = { k: 'num', v: '2' };
+const sqrtOf = (x) => ({ k: 'call', f: 'sqrt', args: [x] });
+const MAXDET = 6, MAXINV = 4; // una inversa de 4×4 con simbolos tarda ~0.8 s; de 5×5, varios segundos
+// el determinante por cofactores (por la primera fila; los ceros no suman terminos)
+function detRows(M) {
+  const n = M.length;
+  if (n === 1) return M[0][0];
+  if (n === 2) return B('-', B('*', M[0][0], M[1][1]), B('*', M[0][1], M[1][0]));
+  const terms = [];
+  M[0].forEach((c, j) => {
+    if (isZero(c)) return;
+    const t = B('*', c, detRows(M.slice(1).map((r) => r.filter((_, q) => q !== j))));
+    terms.push(j % 2 ? { k: 'neg', a: t } : t);
+  });
+  return terms.length ? sumOf(terms) : ZERO;
+}
+function detAst(m) {
+  if (!isMat(m)) return m;
+  if (m.rows.length !== m.rows[0].length) throw err(`Solo las matrices cuadradas tienen determinante (esta es de ${sizeOf(m)})`);
+  if (m.rows.length > MAXDET) throw err(`Con símbolos, el determinante es de matrices de hasta ${MAXDET}×${MAXDET}`);
+  return detRows(m.rows);
+}
+// la inversa: la adjunta (los cofactores, traspuestos) dividida entre el determinante
+function invAst(m) {
+  const n = m.rows.length;
+  if (n !== m.rows[0].length) throw err(`Solo las matrices cuadradas tienen inversa (esta es de ${sizeOf(m)})`);
+  if (n > MAXINV) throw err(`Con símbolos, la inversa es de matrices de hasta ${MAXINV}×${MAXINV}`);
+  const D = detRows(m.rows);
+  if (n === 1) return { k: 'mat', rows: [[B('/', N1, D)]] };
+  const cof = (i, j) => { const c = detRows(m.rows.filter((_, r) => r !== i).map((r) => r.filter((_, q) => q !== j))); return (i + j) % 2 ? { k: 'neg', a: c } : c; };
+  return { k: 'mat', rows: m.rows.map((_, i) => m.rows.map((__, j) => B('/', cof(j, i), D))) };
+}
+function algebra(f, args) {
+  const A0 = args[0], M = (x) => (isMat(x) ? x : { k: 'mat', rows: [[x]] });
+  const cellsOf = (x) => M(x).rows.flat();
+  switch (f) {
+    case 'det': return detAst(M(A0));
+    case 'inv': return invAst(M(A0));
+    case 'linsolve': { // A x = b, con A cuadrada (el numerico, con una no cuadrada, da minimos cuadrados: con simbolos no)
+      const A = M(A0), b = M(args[1]);
+      if (A.rows.length !== A.rows[0].length) throw err('Con símbolos, linsolve es para matrices cuadradas (con una no cuadrada da mínimos cuadrados: solo con números)');
+      if (b.rows.length !== A.rows.length) throw err(`linsolve: b debe tener ${A.rows.length} filas`);
+      const I = invAst(A);
+      return { k: 'mat', rows: I.rows.map((r) => b.rows[0].map((_, q) => sumOf(r.map((c, k) => B('*', c, b.rows[k][q]))))) };
+    }
+    case 'norm': return sqrtOf(sumOf(cellsOf(A0).map((c) => B('^', c, N2)))); // de un vector, la euclidea; de una matriz, la de Frobenius
+    case 'dist': {
+      const p = cellsOf(A0), q = cellsOf(args[1]);
+      if (p.length !== q.length) throw err(`dist: los dos puntos deben tener el mismo número de coordenadas (hay ${p.length} y ${q.length})`);
+      return sqrtOf(sumOf(p.map((c, i) => B('^', B('-', c, q[i]), N2))));
+    }
+    case 'variance': case 'std': { // la muestral (entre n-1), de todos los elementos
+      const v = cellsOf(A0), n = v.length;
+      if (n < 2) throw err(`«${f}» necesita al menos 2 valores`);
+      const mean = B('/', sumOf(v), numAst(n)), s2 = B('/', sumOf(v.map((c) => B('^', B('-', c, mean), N2))), numAst(n - 1));
+      return f === 'std' ? sqrtOf(s2) : s2;
+    }
+    case 'eig': { // hasta 2×2: en columna, de menor a mayor (con la raiz positiva), como el numerico
+      const A = M(A0), n = A.rows.length;
+      if (n !== A.rows[0].length) throw err(`Solo las matrices cuadradas tienen valores propios (esta es de ${sizeOf(A)})`);
+      if (n === 1) return { k: 'mat', rows: [[A.rows[0][0]]] };
+      if (n > 2) throw err('Con símbolos, los valores propios son de matrices de hasta 2×2 (con más, la fórmula es enorme o no existe): con números sí');
+      const t = B('+', A.rows[0][0], A.rows[1][1]), s = sqrtOf(B('-', B('^', t, N2), B('*', { k: 'num', v: '4' }, detRows(A.rows))));
+      return { k: 'mat', rows: [[B('/', B('-', t, s), N2)], [B('/', B('+', t, s), N2)]] };
+    }
+    case 'roots': { // hasta grado 2: de mayor a menor (con el primer coeficiente positivo), como el numerico
+      const p = cellsOf(A0);
+      if (p.length === 2) return B('/', { k: 'neg', a: p[1] }, p[0]);
+      if (p.length !== 3) throw err('Con símbolos, roots es para polinomios de grado 1 o 2: con números, de cualquier grado');
+      const [a, b, c] = p, s = sqrtOf(B('-', B('^', b, N2), B('*', { k: 'num', v: '4' }, B('*', a, c)))), den = B('*', N2, a);
+      return { k: 'mat', rows: [[B('/', B('+', { k: 'neg', a: b }, s), den)], [B('/', B('-', { k: 'neg', a: b }, s), den)]] };
+    }
+  }
+  throw err(`«${f}» con símbolos todavía no se calcula (por ahora, solo con números)`);
+}
 function lift(n, vars, depth = 0) {
   const L = (x) => lift(x, vars, depth);
   switch (n.k) {
@@ -532,11 +609,12 @@ function lift(n, vars, depth = 0) {
       if (op === '/' && isMat(a) && !isMat(b)) return mapMat(a, (c) => B('/', c, b));
       if (op === '^' && isMat(a) && !isMat(b)) { // A^n con n entero: A·A·…·A (A^0, la identidad)
         if (a.rows.length !== a.rows[0].length) throw err(`Solo las matrices cuadradas se elevan a una potencia (esta es de ${sizeOf(a)}); la potencia elemento a elemento es .^`);
-        if (b.k !== 'num' || !/^\d+$/.test(b.v)) throw err('La potencia de una matriz en cálculo simbólico es con un entero desde 0 (la inversa, A^(-1), todavía no)');
-        const N = a.rows.length, k = Number(b.v);
+        const neg = b.k === 'neg' && b.a.k === 'num', e = neg ? b.a : b; // A^(-n): la inversa a la n
+        if (e.k !== 'num' || !/^\d+$/.test(e.v)) throw err('La potencia de una matriz en cálculo simbólico es con un número entero');
+        const N = a.rows.length, k = Number(e.v), base = neg ? invAst(a) : a;
         if (k > 20) throw err('La potencia de una matriz en cálculo simbólico llega hasta 20');
         let P = { k: 'mat', rows: a.rows.map((_, i) => a.rows.map((__, q) => (i === q ? { k: 'num', v: '1' } : ZERO))) };
-        for (let t = 0; t < k; t++) P = { k: 'mat', rows: P.rows.map((r) => a.rows[0].map((_, q) => sumOf(r.map((c, s) => B('*', c, a.rows[s][q]))))) };
+        for (let t = 0; t < k; t++) P = { k: 'mat', rows: P.rows.map((r) => base.rows[0].map((_, q) => sumOf(r.map((c, s) => B('*', c, base.rows[s][q]))))) };
         return N === 1 ? P.rows[0][0] : P;
       }
       throw err(op === '^' ? 'El exponente no puede ser un vector ni una matriz (para elevar elemento a elemento usa .^)' : 'No se puede dividir entre una matriz');
@@ -555,7 +633,8 @@ function lift(n, vars, depth = 0) {
       if (NUMONLY.has(f)) { // con numeros, el evaluador numerico; con simbolos, el motivo
         const free = args.some((a) => [...freeNames(isMat(a) ? { k: 'call', f: 'x', args: a.rows.flat() } : a)].length);
         if (!free) { try { return valAst(evalExpr(srcOf({ ...n, args }), { allowMat: true })); } catch (e) { throw err(`«${f}»: ${e.message}`); } }
-        throw err(ORDERS.has(f) ? `«${f}» necesita números: con símbolos no se sabe qué valor es mayor ni cuál cumple la condición` : LATER.has(f) ? `«${f}» con símbolos todavía no se calcula (por ahora, solo con números)` : `«${f}» recibe números (los tamaños o los límites), no símbolos`);
+        if (!LATER.has(f)) throw err(ORDERS.has(f) ? `«${f}» necesita números: con símbolos no se sabe qué valor es mayor ni cuál cumple la condición` : `«${f}» recibe números (los tamaños o los límites), no símbolos`);
+        return algebra(f, args); // det, inv, linsolve, norm, dist, variance, std, eig, roots con simbolos
       }
       if (!args.some(isMat)) return { ...n, args };
       if (ELEMWISE.has(f) || EW1.has(f)) { // deriv, integral…; sin, sqrt… elemento por elemento
@@ -719,10 +798,12 @@ const FACT = [1, 0.83, 1.21], PLAINV = [0.37, 0.61, 0.89];
 function scalarOf(v) { return v && !v.fn && !v.vec && !v.mat && !v.unk && Number.isFinite(v.v) && !v.im ? v : null; }
 function testEnv(free, vars, k) {
   const env = { ...(vars || {}) }, own = k < 3, i = k % 3;
-  for (const n of free) {
+  // cada nombre sin valor, uno distinto (por su lugar en orden alfabetico, sin una relacion lineal entre ellos): con valores iguales,
+  // a*d-b*c vale 0 en todos los puntos y la comprobacion no tendria donde calcular (antes dependian solo del largo del nombre)
+  [...free].sort().forEach((n, j) => {
     const s = scalarOf(vars?.[n]);
-    env[n] = own && s && s.v !== 0 ? { ...s, v: s.v * FACT[i] } : { v: PLAINV[i] * (1 + 0.13 * ([...n].length % 4)), r: false, ...(s?.d ? { d: s.d } : {}) };
-  }
+    env[n] = own && s && s.v !== 0 ? { ...s, v: s.v * FACT[i] } : { v: PLAINV[i] * (1 + 0.173 * j + 0.0113 * j * j), r: false, ...(s?.d ? { d: s.d } : {}) };
+  });
   return env;
 }
 function verify(a, b, free, vars, opts) { return checking(() => verify1(a, b, free, vars, opts)); }
@@ -731,12 +812,13 @@ function verify1(a, b, free, vars, { tol = 2e-5 } = {}) {
   for (let k = 0; k < 6 && ok < 3; k++) {
     const env = testEnv(free, vars, k);
     let ra, rb;
-    try { ra = evalExpr(a, { vars: env }); } catch (e) { continue; }
+    try { ra = evalExpr(a, { vars: env, allowCplx: true }); } catch (e) { continue; }
     if (!Number.isFinite(ra.value)) continue;
-    try { rb = evalExpr(b, { vars: env }); } catch (e) { return false; } // la expresion se calcula ahi y el resultado no: no es lo mismo
-    if (!Number.isFinite(rb.value) || ra.im || rb.im) return false;
+    try { rb = evalExpr(b, { vars: env, allowCplx: true }); } catch (e) { return false; } // la expresion se calcula ahi y el resultado no: no es lo mismo
+    if (!Number.isFinite(rb.value)) return false;
     if (!sameDim(ra.dim, rb.dim) && Math.abs(ra.value) > 1e-12) return false;
-    if (Math.abs(ra.value - rb.value) > tol * Math.max(1, Math.abs(ra.value), Math.abs(rb.value))) return false;
+    const big = tol * Math.max(1, Math.hypot(ra.value, ra.im || 0), Math.hypot(rb.value, rb.im || 0)); // complejos (una raiz de b^2-4ac < 0): parte real e imaginaria
+    if (Math.abs(ra.value - rb.value) > big || Math.abs((ra.im || 0) - (rb.im || 0)) > big) return false;
     ok++;
   }
   return ok >= 2;
@@ -840,14 +922,15 @@ function verifyMat(a, b, free, vars) {
   for (let k = 0; k < 6 && ok < 3; k++) {
     const env = testEnv(free, vars, k);
     let ra, rb;
-    try { ra = evalExpr(a, { vars: env, allowMat: true }); } catch (e) { continue; }
-    try { rb = evalExpr(b, { vars: env, allowMat: true }); } catch (e) { return false; }
-    const A = ra.mat || [[ra.value]], Bm = rb.mat || [[rb.value]];
+    try { ra = evalExpr(a, { vars: env, allowMat: true, allowCplx: true }); } catch (e) { continue; }
+    try { rb = evalExpr(b, { vars: env, allowMat: true, allowCplx: true }); } catch (e) { return false; }
+    const A = ra.mat || [[ra.value]], Bm = rb.mat || [[rb.value]], AI = ra.mi || [[ra.im || 0]], BI = rb.mi || [[rb.im || 0]];
     if (A.length !== Bm.length || A[0].length !== Bm[0].length) return false;
     for (let i = 0; i < A.length; i++) for (let q = 0; q < A[0].length; q++) {
-      const x = A[i][q], y = Bm[i][q];
+      const x = A[i][q], y = Bm[i][q], xi = AI[i]?.[q] || 0, yi = BI[i]?.[q] || 0;
       if (!Number.isFinite(x)) continue;
-      if (!Number.isFinite(y) || Math.abs(x - y) > 2e-5 * Math.max(1, Math.abs(x), Math.abs(y))) return false;
+      const tol = 2e-5 * Math.max(1, Math.hypot(x, xi), Math.hypot(y, yi));
+      if (!Number.isFinite(y) || Math.abs(x - y) > tol || Math.abs(xi - yi) > tol) return false;
     }
     ok++;
   }
