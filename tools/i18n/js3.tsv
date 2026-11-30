@@ -726,14 +726,13 @@ el worker no tiene esa sesión	the worker does not have that session
 TOKCHECK: la lectura guardada de «	TOKCHECK: the cached reading of «
 » no coincide con una nueva	» does not match a fresh one
 Acomodar textos	Arrange texts
-⇤ Izquierda	⇤ Left
-Derecha ⇥	Right ⇥
-↔ Centro	↔ Center
-☰ Apilar	☰ Stack
-⇕ Distribuir	⇕ Distribute
-⤓ Abrir espacio	⤓ Open space
-↑ Página anterior	↑ Previous page
-↓ Página siguiente	↓ Next page
+Izquierda	Left
+Derecha	Right
+Centro	Center
+Apilar	Stack
+Abrir espacio	Open space
+Página anterior	Previous page
+Página siguiente	Next page
 Mueven una sola vez, sin crear restricciones (Deshacer lo revierte). Un texto atado a una restricción o a la geometría no se mueve.	They move once, without creating constraints (Undo reverts it). A text tied to a constraint or to the geometry does not move.
 Alinear a la izquierda: al borde de la que está más a la izquierda	Align left: to the edge of the leftmost one
 Alinear a la derecha: al borde de la que está más a la derecha	Align right: to the edge of the rightmost one
@@ -750,7 +749,7 @@ Escribe la separación que quieres abrir	Type the spacing you want to open
 Ya están así	They are already like that
 texto atado a una restricción no se movió	text tied to a constraint did not move
 textos atados a restricciones no se movieron	texts tied to constraints did not move
-⇕ Distribuir vertical	⇕ Distribute vertically
-⇔ Distribuir horizontal	⇔ Distribute horizontally
+Distribuir vertical	Distribute vertically
+Distribuir horizontal	Distribute horizontally
 Distribuir en vertical: la de más arriba y la de más abajo quedan; las de en medio, con el mismo espacio (3 o más)	Distribute vertically: the top one and the bottom one stay; the ones in between, with equal spacing (3 or more)
 Distribuir en horizontal: la de más a la izquierda y la de más a la derecha quedan; las de en medio, con el mismo espacio (3 o más)	Distribute horizontally: the leftmost and the rightmost stay; the ones in between, with equal spacing (3 or more)

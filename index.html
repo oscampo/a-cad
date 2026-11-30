@@ -423,15 +423,15 @@ body.nopanel #panel { display: none; }
 </details>
 <details class="sec" data-sec="arrange" id="arSec" open hidden><summary data-icon="text"><i></i>Acomodar textos</summary>
 <div class="grid2">
-<button id="arLeft" title="Alinear a la izquierda: al borde de la que está más a la izquierda"><i></i><span>⇤ Izquierda</span></button>
-<button id="arRight" title="Alinear a la derecha: al borde de la que está más a la derecha"><i></i><span>Derecha ⇥</span></button>
-<button id="arCenter" title="Centrar: al centro del conjunto"><i></i><span>↔ Centro</span></button>
-<button id="arStack" title="Apilar: en orden de lectura, cada una debajo de la anterior, con la separación de abajo"><i></i><span>☰ Apilar</span></button>
-<button id="arDist" title="Distribuir en vertical: la de más arriba y la de más abajo quedan; las de en medio, con el mismo espacio (3 o más)"><i></i><span>⇕ Distribuir vertical</span></button>
-<button id="arDistH" title="Distribuir en horizontal: la de más a la izquierda y la de más a la derecha quedan; las de en medio, con el mismo espacio (3 o más)"><i></i><span>⇔ Distribuir horizontal</span></button>
-<button id="arOpen" title="Abrir espacio: baja lo seleccionado y lo que está a su altura o debajo (textos, gráficas, imágenes) en la separación de abajo, para escribir encima"><i></i><span>⤓ Abrir espacio</span></button>
-<button id="arPgUp" title="A la página anterior: el mismo lugar, una hoja más arriba"><i></i><span>↑ Página anterior</span></button>
-<button id="arPgDn" title="A la página siguiente: el mismo lugar, una hoja más abajo"><i></i><span>↓ Página siguiente</span></button>
+<button id="arLeft" data-icon="ar-left" title="Alinear a la izquierda: al borde de la que está más a la izquierda"><i></i><span>Izquierda</span></button>
+<button id="arRight" data-icon="ar-right" title="Alinear a la derecha: al borde de la que está más a la derecha"><i></i><span>Derecha</span></button>
+<button id="arCenter" data-icon="ar-center" title="Centrar: al centro del conjunto"><i></i><span>Centro</span></button>
+<button id="arStack" data-icon="ar-stack" title="Apilar: en orden de lectura, cada una debajo de la anterior, con la separación de abajo"><i></i><span>Apilar</span></button>
+<button id="arDist" data-icon="ar-distv" title="Distribuir en vertical: la de más arriba y la de más abajo quedan; las de en medio, con el mismo espacio (3 o más)"><i></i><span>Distribuir vertical</span></button>
+<button id="arDistH" data-icon="ar-disth" title="Distribuir en horizontal: la de más a la izquierda y la de más a la derecha quedan; las de en medio, con el mismo espacio (3 o más)"><i></i><span>Distribuir horizontal</span></button>
+<button id="arOpen" data-icon="ar-open" title="Abrir espacio: baja lo seleccionado y lo que está a su altura o debajo (textos, gráficas, imágenes) en la separación de abajo, para escribir encima"><i></i><span>Abrir espacio</span></button>
+<button id="arPgUp" data-icon="ar-pgup" title="A la página anterior: el mismo lugar, una hoja más arriba"><i></i><span>Página anterior</span></button>
+<button id="arPgDn" data-icon="ar-pgdn" title="A la página siguiente: el mismo lugar, una hoja más abajo"><i></i><span>Página siguiente</span></button>
 </div>
     <div class="row"><label for="arGap" id="arGapLabel">Separación</label><input type="number" id="arGap" min="0" step="any" value="4"></div>
     <p class="hint">Mueven una sola vez, sin crear restricciones (Deshacer lo revierte). Un texto atado a una restricción o a la geometría no se mueve.</p>

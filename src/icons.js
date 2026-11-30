@@ -45,6 +45,16 @@ const custom = {
   // distribuir: tres marcas con la misma separacion entre ellas (las cotas iguales abajo o a la derecha)
   'con-dsh': S('<path d="M4 5v10M12 5v10M20 5v10"/><path d="M5.5 19h5M13.5 19h5" opacity=".55"/><path d="M5.5 17.5v3M10.5 17.5v3M13.5 17.5v3M18.5 17.5v3" opacity=".55"/>'),
   'con-dsv': S('<path d="M5 4h10M5 12h10M5 20h10"/><path d="M19 5.5v5M19 13.5v5" opacity=".55"/><path d="M17.5 5.5h3M17.5 10.5h3M17.5 13.5h3M17.5 18.5h3" opacity=".55"/>'),
+  // acomodar textos: los bloques de texto son barras (renglones); la guia o la cota, mas tenue
+  'ar-left': S('<path d="M4 3v18" opacity=".55"/><path d="M7 6h13M7 12h8M7 18h11"/>'),
+  'ar-right': S('<path d="M20 3v18" opacity=".55"/><path d="M4 6h13M9 12h8M6 18h11"/>'),
+  'ar-center': S('<path d="M12 3v2M12 9v2M12 15v2M12 21v1" opacity=".55"/><path d="M5 7h14M8 13h8M6 19h12"/>'),
+  'ar-stack': S('<path d="M4 4h10M4 8h7M4 13h12M4 17h8"/><path d="M19 5v13M16.5 15.5 19 18l2.5-2.5" opacity=".55"/>'),
+  'ar-distv': S('<rect x="2" y="2" width="11" height="4" rx="1"/><rect x="2" y="10" width="11" height="4" rx="1"/><rect x="2" y="18" width="11" height="4" rx="1"/><path d="M19 6v4M19 14v4" opacity=".55"/><path d="M17 6h4M17 10h4M17 14h4M17 18h4" opacity=".55"/>'),
+  'ar-disth': S('<rect x="2" y="4" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="9" rx="1"/><rect x="18" y="4" width="4" height="9" rx="1"/><path d="M6 19h4M14 19h4" opacity=".55"/><path d="M6 17v4M10 17v4M14 17v4M18 17v4" opacity=".55"/>'),
+  'ar-open': S('<path d="M4 4h16" opacity=".55"/><path d="M4 15h12M4 19h8"/><path d="M12 6v5M9.5 8.5 12 11l2.5-2.5" opacity=".55"/>'),
+  'ar-pgup': S('<path d="M6 3h12v18H6z" opacity=".55"/><path d="M9 17h6M12 13V6M9 9l3-3 3 3"/>'),
+  'ar-pgdn': S('<path d="M6 3h12v18H6z" opacity=".55"/><path d="M9 7h6M12 11v7M9 15l3 3 3-3"/>'),
   'con-par': S('<path d="M4 15 14 5M10 21 20 11"/>'),
   'con-perp': S('<path d="M5 4v16h16"/><path d="M5 14h6v6"/>'),
   // coincidente: dos lineas de distinta inclinacion que se unen en un punto (V invertida)
