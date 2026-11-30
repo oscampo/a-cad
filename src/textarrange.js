@@ -9,10 +9,16 @@ export const readingOrder = (boxes) => boxes.slice().sort((a, b) => b.y1 - a.y1 
 const put = (out, id, dx, dy) => { if (Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9) out.set(id, [dx, dy]); return out; };
 
 // Alinear en x: a la izquierda (al borde izquierdo de la caja mas a la izquierda), a la derecha (al de la mas a la derecha) o al centro (al centro
-// del conjunto). Solo se mueven en x.
+// del conjunto); solo se mueven en x. Alinear en y: arriba (al borde de arriba de la mas alta), abajo (al de abajo de la mas baja) o al medio
+// (a la mitad del conjunto, en altura); solo se mueven en y.
 export function alignBoxes(boxes, mode) {
   const out = new Map();
   if (boxes.length < 2) return out;
+  if (mode === 'top' || mode === 'bottom' || mode === 'middle') {
+    const T = Math.max(...boxes.map((b) => b.y1)), B = Math.min(...boxes.map((b) => b.y0)), M = (T + B) / 2;
+    for (const b of boxes) put(out, b.id, 0, mode === 'top' ? T - b.y1 : mode === 'bottom' ? B - b.y0 : M - (b.y0 + b.y1) / 2);
+    return out;
+  }
   const L = Math.min(...boxes.map((b) => b.x0)), R = Math.max(...boxes.map((b) => b.x1)), C = (L + R) / 2;
   for (const b of boxes) put(out, b.id, mode === 'left' ? L - b.x0 : mode === 'right' ? R - b.x1 : C - (b.x0 + b.x1) / 2, 0);
   return out;

@@ -21,6 +21,13 @@ t('alinear: a la izquierda, a la derecha y al centro; solo en x; una sola caja n
   assert.ok(!alignBoxes(bs, 'left').has('a')); // la que ya esta en su lugar no sale
 });
 
+t('alinear en vertical: arriba, abajo y al medio; solo en y', () => {
+  const bs = [B('a', 0, 10, 4, 2), B('b', 5, 4, 3, 6)];
+  const T = apply(bs, alignBoxes(bs, 'top')); assert.ok(T.every((b) => b.y1 === 10)); assert.ok(T.every((b, i) => b.x0 === bs[i].x0));
+  const Bo = apply(bs, alignBoxes(bs, 'bottom')); assert.ok(Bo.every((b) => b.y0 === -2));
+  const M = apply(bs, alignBoxes(bs, 'middle')); for (const b of M) near((b.y0 + b.y1) / 2, 4);
+});
+
 t('apilar: en orden de lectura, cada una a gap de la anterior; la primera queda; da igual el orden de la seleccion', () => {
   const bs = [B('c', 0, -40, 5, 3), B('a', 0, 10, 5, 2), B('b', 7, 0, 5, 4)];
   const S = apply(bs, stackBoxes(bs, 1));

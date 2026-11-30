@@ -22,6 +22,7 @@ Color, tipo de línea, grosor y rellenos; capas; lo que muestra la vista; y el �
 Con textos seleccionados aparece **Acomodar textos**: acciones que mueven los textos **una sola vez**, sin crear restricciones entre ellos (a diferencia de Alinear y Distribuir de Restricciones). Sirven para ir armando un documento: escribir encima, correr hacia abajo, reorganizar ecuaciones o pasarlas a otra hoja. Todo se deshace.
 
 - **Izquierda, Derecha, Centro:** alinea los bordes izquierdos (con el de más a la izquierda), los derechos (con el de más a la derecha) o los centros (con el centro del conjunto). Solo en horizontal.
+- **Arriba, Medio, Abajo:** alinea los bordes de arriba (con el de más arriba), las mitades en altura (con la mitad del conjunto) o los bordes de abajo (con el de más abajo), por ejemplo ecuaciones de una misma fila. Solo en vertical.
 - **Apilar:** en orden de lectura (de arriba hacia abajo y, a la misma altura, de izquierda a derecha), cada texto queda debajo del anterior con la **Separación** indicada. El primero no se mueve.
 - **Distribuir vertical / horizontal:** el de más arriba y el de más abajo (o el de más a la izquierda y el de más a la derecha) no se mueven; los de en medio quedan con el mismo espacio entre uno y otro (3 o más textos).
 - **Abrir espacio:** baja lo seleccionado y todo lo que está a su altura o más abajo (textos, gráficas e imágenes) en la **Separación** indicada, para dejar un hueco encima.

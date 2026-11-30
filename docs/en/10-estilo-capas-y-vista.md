@@ -1,4 +1,4 @@
-<!-- es: f3254b18d3 -->
+<!-- es: 0f6f256895 -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -23,6 +23,7 @@ Color, line type, width and fills; layers; what the view shows; and the element 
 With texts selected, **Arrange texts** appears: actions that move the texts **once**, without creating constraints between them (unlike Align and Distribute in Constraints). They help build a document: write above, push down, reorganize equations or move them to another sheet. Everything can be undone.
 
 - **Left, Right, Center:** aligns the left edges (with the leftmost), the right edges (with the rightmost) or the centers (with the center of the group). Horizontal only.
+- **Top, Middle, Bottom:** aligns the top edges (with the highest), the vertical middles (with the middle of the group) or the bottom edges (with the lowest), for example equations in the same row. Vertical only.
 - **Stack:** in reading order (top to bottom and, at the same height, left to right), each text goes below the previous one with the given **Spacing**. The first one does not move.
 - **Distribute vertically / horizontally:** the top and bottom ones (or the leftmost and rightmost) do not move; the ones in between get equal spacing (3 or more texts).
 - **Open space:** moves the selection and everything at its height or below (texts, graphs and images) down by the given **Spacing**, leaving a gap above.

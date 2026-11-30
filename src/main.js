@@ -4776,7 +4776,7 @@ function printSheets({ sheets, wmm, hmm }, go = true) { // go = false: solo prep
   const root = document.createElement('div'); root.id = 'printRoot';
   root.innerHTML = sheets.map((s) => `<div class="sheet">${s}</div>`).join('');
   const st = document.createElement('style'); st.id = 'printStyle';
-  st.textContent = `@page{size:${wmm}mm ${hmm}mm;margin:0}@media screen{#printRoot{display:none}}@media print{html,body{margin:0!important;padding:0!important;width:auto!important;height:auto!important;overflow:visible!important;position:static!important;background:#fff!important}body>*:not(#printRoot){display:none!important}#printRoot{display:block}#printRoot .sheet{width:${wmm}mm;height:${hmm}mm;overflow:hidden;break-after:page;page-break-after:always}#printRoot .sheet:last-child{break-after:auto;page-break-after:auto}#printRoot svg{display:block}}`;
+  st.textContent = `@page{size:${wmm}mm ${hmm}mm;margin:0}@media screen{#printRoot{display:none}}@media print{html,body{margin:0!important;padding:0!important;width:auto!important;height:auto!important;overflow:visible!important;position:static!important;background:#fff!important}body>*:not(#printRoot){display:none!important}#printRoot{display:block}#printRoot .sheet{width:${wmm}mm;height:calc(${hmm}mm - 1mm);overflow:hidden;break-inside:avoid;page-break-inside:avoid}#printRoot .sheet+.sheet{break-before:page;page-break-before:always}#printRoot svg{display:block;width:${wmm}mm;height:${hmm}mm}}`;
   document.head.appendChild(st); document.body.appendChild(root);
   const done = () => { root.remove(); st.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
@@ -6570,7 +6570,7 @@ function arrangeTexts(kind) {
   if (!mine.length) { toast(ids.length ? 'Los textos seleccionados están atados a restricciones o a la geometría: no se mueven' : 'Selecciona textos'); return; }
   const boxes = mine.map(txBox), gap = Math.max(0, Number(String($('arGap').value).replace(',', '.')) || 0), pg = globalDoc().page;
   let mv;
-  if (kind === 'left' || kind === 'right' || kind === 'center') mv = alignBoxes(boxes, kind);
+  if (['left', 'right', 'center', 'top', 'middle', 'bottom'].includes(kind)) mv = alignBoxes(boxes, kind);
   else if (kind === 'stack') mv = stackBoxes(boxes, gap);
   else if (kind === 'dist' || kind === 'distH') { if (boxes.length < 3) { toast('Distribuir necesita 3 o más textos'); return; } mv = kind === 'dist' ? distributeBoxes(boxes) : distributeBoxesH(boxes); }
   else if (kind === 'up' || kind === 'down') { if (!pg) return; mv = pageMoveBoxes(boxes, pageH(pg), kind === 'down' ? 1 : -1); }
@@ -6593,7 +6593,7 @@ function arrangeTexts(kind) {
   afterChange();
   if (skipped) toast(`${skipped} ${skipped === 1 ? 'texto atado a una restricción no se movió' : 'textos atados a restricciones no se movieron'}`);
 }
-for (const [btn, kind] of [['arLeft', 'left'], ['arRight', 'right'], ['arCenter', 'center'], ['arStack', 'stack'], ['arDist', 'dist'], ['arDistH', 'distH'], ['arOpen', 'open'], ['arPgUp', 'up'], ['arPgDn', 'down']]) $(btn).onclick = () => arrangeTexts(kind);
+for (const [btn, kind] of [['arLeft', 'left'], ['arRight', 'right'], ['arCenter', 'center'], ['arTop', 'top'], ['arMiddle', 'middle'], ['arBottom', 'bottom'], ['arStack', 'stack'], ['arDist', 'dist'], ['arDistH', 'distH'], ['arOpen', 'open'], ['arPgUp', 'up'], ['arPgDn', 'down']]) $(btn).onclick = () => arrangeTexts(kind);
 // Punto de insercion de los textos seleccionados (SmartStyle): la misma rejilla de nueve que en la ventana de propiedades
 for (const a of ANCHORS) {
   const b = document.createElement('button');
