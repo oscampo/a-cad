@@ -238,10 +238,14 @@ export const FUNC_GROUPS = [
   },
   {
     title: 'Ecuaciones',
-    note: 'Se resuelven numéricamente (Levenberg-Marquardt): desde un valor inicial se busca el valor que cumple la ecuación. Con varias raíces da la más cercana al valor inicial; si no encuentra una, avisa. Para un sistema de ecuaciones, <code>solve(…)=</code> en un texto (ver <a href="07-texto-y-calculo.md#orden-de-lectura" data-help="calc" data-topic="Orden de lectura">Orden de lectura</a> en Texto y cálculo).',
+    note: 'Se resuelven numéricamente (Levenberg-Marquardt): desde un valor inicial se busca el valor que cumple la ecuación. Con varias raíces da la más cercana al valor inicial; si no encuentra una, avisa. <code>fzero</code> resuelve una ecuación dentro de cualquier fórmula; <code>solve</code>, un sistema, y va sola en una línea de un texto terminada en <code>=</code> (sus reglas completas, metas sobre el dibujo incluidas, en <a href="07-texto-y-calculo.md#orden-de-lectura" data-help="calc" data-topic="Orden de lectura">Orden de lectura</a> en Texto y cálculo).',
     rows: [
       ['<code>fzero(ecuación; x; inicial)</code>', 'El valor de x que cumple la ecuación, escrita con <code>==</code> (<code>x^2 == 2</code>) o como una expresión que vale 0 (<code>x^2-2</code>). El valor inicial lleva las unidades de x; sin él usa el valor de x en ese punto, o 1.', 'fzero(x^2 == 2; x; 1)', '1.4142', 'm'],
       ['', 'Con unidades: la fuerza que da un momento de 30 kN·m con un brazo de 2 m (en kN).', "fzero(F*2'm == 30'kN*'m; F; 1'kN)/(1'kN)", '15', 'm'],
+      ['<code>solve(ec1; ec2; x; y)=</code>', 'Resuelve un sistema: las expresiones con <code>==</code> son las ecuaciones y los nombres sueltos, las incógnitas (al menos tantas ecuaciones como incógnitas). Cada incógnita se define antes con su valor inicial, que fija su unidad; la salida muestra la solución y, desde esa línea, cada incógnita vale su solución. Si no la encuentra, da ⚠: prueba otros valores iniciales.', 'x:1\ny:1\nsolve(x+y==10; x-y==2; x; y)=\nx*y=', '24', 't'],
+      ['', 'Un sistema no lineal: dos números con producto 12 y suma 7. Con otros valores iniciales puede dar la otra solución (a = 3, b = 4).', 'a:2\nb:2\nsolve(a*b==12; a+b==7; a; b)=\na=', '4', 't'],
+      ['', 'Con unidades: una fuerza por un brazo dan 30 kN·m, y la fuerza es 3 kN por cada metro del brazo.', "F:1'kN\nL:1'm\nsolve(F*L==30'kN*'m; F==3*L*'kN/'m; F; L)=\nL/(1'm)=", '3.162', 't'],
+      ['<code>solve([ec1; ec2], [x; y])=</code>', 'Lo mismo con dos vectores columna, las ecuaciones y las incógnitas: para un sistema grande que no cabe en una línea. La salida es un vector <code>[x=…; y=…]</code>. Con coma decimal: <code>solve([ec1 | ec2]; [x | y])=</code>.', 'x:1\ny:1\nsolve([x+y==3; x-y==1], [x; y])=\nx=', '2', 't'],
     ],
   },
   {

@@ -250,12 +250,16 @@ Un texto de cálculo puede **dibujar**: `point`, `line` y `circle` crean puntos,
 
 ## Ecuaciones
 
-Se resuelven numéricamente (Levenberg-Marquardt): desde un valor inicial se busca el valor que cumple la ecuación. Con varias raíces da la más cercana al valor inicial; si no encuentra una, avisa. Para un sistema de ecuaciones, `solve(…)=` en un texto (ver [Orden de lectura](07-texto-y-calculo.md#orden-de-lectura) en Texto y cálculo).
+Se resuelven numéricamente (Levenberg-Marquardt): desde un valor inicial se busca el valor que cumple la ecuación. Con varias raíces da la más cercana al valor inicial; si no encuentra una, avisa. `fzero` resuelve una ecuación dentro de cualquier fórmula; `solve`, un sistema, y va sola en una línea de un texto terminada en `=` (sus reglas completas, metas sobre el dibujo incluidas, en [Orden de lectura](07-texto-y-calculo.md#orden-de-lectura) en Texto y cálculo).
 
 | Función | Qué hace | Ejemplo | Da |
 |---|---|---|---|
 | `fzero(ecuación; x; inicial)` | El valor de x que cumple la ecuación, escrita con `==` (`x^2 == 2`) o como una expresión que vale 0 (`x^2-2`). El valor inicial lleva las unidades de x; sin él usa el valor de x en ese punto, o 1. | `fzero(x^2 == 2; x; 1)` | `1.4142` |
 |  | Con unidades: la fuerza que da un momento de 30 kN·m con un brazo de 2 m (en kN). | `fzero(F*2'm == 30'kN*'m; F; 1'kN)/(1'kN)` | `15` |
+| `solve(ec1; ec2; x; y)=` | Resuelve un sistema: las expresiones con `==` son las ecuaciones y los nombres sueltos, las incógnitas (al menos tantas ecuaciones como incógnitas). Cada incógnita se define antes con su valor inicial, que fija su unidad; la salida muestra la solución y, desde esa línea, cada incógnita vale su solución. Si no la encuentra, da ⚠: prueba otros valores iniciales. | `x:1`<br>`y:1`<br>`solve(x+y==10; x-y==2; x; y)=`<br>`x*y=` | `24` |
+|  | Un sistema no lineal: dos números con producto 12 y suma 7. Con otros valores iniciales puede dar la otra solución (a = 3, b = 4). | `a:2`<br>`b:2`<br>`solve(a*b==12; a+b==7; a; b)=`<br>`a=` | `4` |
+|  | Con unidades: una fuerza por un brazo dan 30 kN·m, y la fuerza es 3 kN por cada metro del brazo. | `F:1'kN`<br>`L:1'm`<br>`solve(F*L==30'kN*'m; F==3*L*'kN/'m; F; L)=`<br>`L/(1'm)=` | `3.162` |
+| `solve([ec1; ec2], [x; y])=` | Lo mismo con dos vectores columna, las ecuaciones y las incógnitas: para un sistema grande que no cabe en una línea. La salida es un vector `[x=…; y=…]`. Con coma decimal: `solve([ec1 | ec2]; [x | y])=`. | `x:1`<br>`y:1`<br>`solve([x+y==3; x-y==1], [x; y])=`<br>`x=` | `2` |
 
 ## Datos entre dibujos
 

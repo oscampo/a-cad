@@ -250,12 +250,16 @@ A calculation text can **draw**: `point`, `line` and `circle` create points, lin
 
 ## Equations
 
-They are solved numerically (Levenberg-Marquardt): starting from an initial value, it looks for the value that satisfies the equation. With several roots it gives the one closest to the initial value; if it finds none, it warns. For a system of equations, `solve(…)=` in a text (see [Reading order](07-texto-y-calculo.md#reading-order) in Text and calculation).
+They are solved numerically (Levenberg-Marquardt): starting from an initial value, it looks for the value that satisfies the equation. With several roots it gives the one closest to the initial value; if it does not find one, it warns. `fzero` solves one equation inside any formula; `solve` solves a system, and goes alone on a text line ending in `=` (its full rules, goals on the drawing included, in [Reading order](07-texto-y-calculo.md#reading-order) in Text and calculation).
 
 | Function | What it does | Example | Gives |
 |---|---|---|---|
 | `fzero(ecuación; x; inicial)` | The value of x that satisfies the equation, written with `==` (`x^2 == 2`) or as an expression equal to 0 (`x^2-2`). The initial value carries the units of x; without it, it uses the value of x at that point, or 1. | `fzero(x^2 == 2; x; 1)` | `1.4142` |
 |  | With units: the force that gives a moment of 30 kN·m with an arm of 2 m (in kN). | `fzero(F*2'm == 30'kN*'m; F; 1'kN)/(1'kN)` | `15` |
+| `solve(ec1; ec2; x; y)=` | Solves a system: the expressions with `==` are the equations and the bare names, the unknowns (at least as many equations as unknowns). Each unknown is defined before with its initial value, which sets its unit; the output shows the solution and, from that line on, each unknown is worth its solution. If it does not find it, it gives ⚠: try other initial values. | `x:1`<br>`y:1`<br>`solve(x+y==10; x-y==2; x; y)=`<br>`x*y=` | `24` |
+|  | A nonlinear system: two numbers with product 12 and sum 7. With other initial values it can give the other solution (a = 3, b = 4). | `a:2`<br>`b:2`<br>`solve(a*b==12; a+b==7; a; b)=`<br>`a=` | `4` |
+|  | With units: a force times an arm give 30 kN·m, and the force is 3 kN for each meter of the arm. | `F:1'kN`<br>`L:1'm`<br>`solve(F*L==30'kN*'m; F==3*L*'kN/'m; F; L)=`<br>`L/(1'm)=` | `3.162` |
+| `solve([ec1; ec2], [x; y])=` | The same with two column vectors, the equations and the unknowns: for a large system that does not fit on one line. The output is a vector `[x=…; y=…]`. With decimal comma: `solve([ec1 | ec2]; [x | y])=`. | `x:1`<br>`y:1`<br>`solve([x+y==3; x-y==1], [x; y])=`<br>`x=` | `2` |
 
 ## Data between drawings
 
