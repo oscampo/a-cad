@@ -4592,7 +4592,31 @@ async function saveFile(ext, suffix, makeBlob) {
   if (bl) download(name, bl);
 }
 
+// En iPad, iPhone y Android un archivo se entrega con la hoja de Compartir del sistema: «Guardar en Archivos» deja elegir la carpeta,
+// incluida Google Drive (con su app instalada), iCloud o el dispositivo. En el PC, una descarga normal.
+const mobileOS = () => /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPadOS se presenta como Mac
 function download(name, blob) {
+  const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+  let ok = false;
+  try { ok = mobileOS() && !!navigator.canShare?.({ files: [file] }); } catch (e) { ok = false; }
+  if (ok) { shareFile(file); return; }
+  plainDownload(name, blob);
+}
+async function shareFile(file) {
+  try { await navigator.share({ files: [file] }); return; } catch (e) {
+    if (e?.name === 'AbortError') return; // cerro la hoja sin elegir
+  }
+  // el sistema la bloquea si ya paso el toque (un PDF tarda en generarse): un boton la abre con un toque nuevo
+  const dlg = $('dlgShare');
+  $('shareMsg').textContent = `«${file.name}» está listo.`;
+  $('shareCancel').onclick = () => dlg.close();
+  $('shareGo').onclick = async () => {
+    dlg.close();
+    try { await navigator.share({ files: [file] }); } catch (e) { if (e?.name !== 'AbortError') plainDownload(file.name, file); }
+  };
+  dlg.showModal();
+}
+function plainDownload(name, blob) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();

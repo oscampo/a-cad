@@ -1,4 +1,4 @@
-<!-- es: 80de8f0fb2 -->
+<!-- es: c24df9df68 -->
 # 11. File and export
 
 Saving and opening drawings (also in a GitHub repository) and exporting to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -101,6 +101,12 @@ It exists only on this device and reopens by itself when the app starts.
 The drawing is saved to a .json file (it asks for the name).
 
 In addition, the app remembers the last drawing **only in this browser**: save a .json to back it up.
+
+### Google Drive, iCloud and other folders
+
+On iPad, iPhone and Android, **Save** (and also the PNG, PDF, SVG and DXF exports) opens the system **Share** sheet: **Save to Files** lets you choose the folder, including **Google Drive** (with the Google Drive app installed), iCloud or the device. **Open** uses the system file picker, which also shows Google Drive. On a PC the file is downloaded; with Google Drive for desktop, just save it to or open it from its folder.
+
+If the file takes a while to generate (a large PDF), «… is ready» appears with the **Save or share…** button: the system asks for a new tap to open the sheet.
 
 ## Device data
 

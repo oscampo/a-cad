@@ -101,6 +101,12 @@ El dibujo se guarda en un archivo .json (te pide el nombre).
 
 Además, la app recuerda el último dibujo **solo en este navegador**: guarda un .json para respaldar.
 
+### Google Drive, iCloud y otras carpetas
+
+En el iPad, el iPhone y Android, **Guardar** (y también las exportaciones PNG, PDF, SVG y DXF) abre la hoja de **Compartir** del sistema: **Guardar en Archivos** deja elegir la carpeta, incluida **Google Drive** (con la app de Google Drive instalada), iCloud o el dispositivo. **Abrir** usa el selector de archivos del sistema, que también muestra Google Drive. En el PC, el archivo se descarga; con Google Drive para escritorio, basta guardarlo o abrirlo desde su carpeta.
+
+Si el archivo tarda en generarse (un PDF grande), aparece «… está listo» con el botón **Guardar o compartir…**: el sistema pide un toque nuevo para abrir la hoja.
+
 ## Datos del dispositivo
 
 ![Datos](icons/folder-open.svg) **Archivo → Datos…** muestra la carpeta de datos de este dispositivo, común a todos los dibujos: los textos que guarda `wfile(valor, Nombre)` y lee `rfile(Nombre)` (ver [Datos entre dibujos](funciones.md#datos-entre-dibujos)), y los archivos de audio.
