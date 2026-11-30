@@ -1,6 +1,6 @@
 # 11. Archivo y exportación
 
-Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG, SVG, DXF y SVG para corte láser.
+Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG, PDF, SVG, DXF y SVG para corte láser.
 
 [← 10. Estilo, capas y vista](10-estilo-capas-y-vista.md) · [Índice](README.md) · [12. Atajos de teclado →](12-atajos-de-teclado.md)
 
@@ -14,6 +14,7 @@ Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG,
 - **Guardar**
 - ![Abrir](icons/folder-open.svg) **Abrir**
 - ![PNG](icons/image.svg) **PNG**
+- ![PDF](icons/pdf.svg) **PDF**
 - ![SVG](icons/svg.svg) **SVG**
 - ![SVG para corte láser](icons/svg.svg) **SVG para corte láser**
 - ![DXF](icons/dxf.svg) **DXF**
@@ -100,6 +101,12 @@ El dibujo se guarda en un archivo .json (te pide el nombre).
 
 Además, la app recuerda el último dibujo **solo en este navegador**: guarda un .json para respaldar.
 
+### Google Drive, iCloud y otras carpetas
+
+En el iPad, el iPhone y Android, **Guardar** (y también las exportaciones PNG, PDF, SVG y DXF) abre la hoja de **Compartir** del sistema: **Guardar en Archivos** deja elegir la carpeta, incluida **Google Drive** (con la app de Google Drive instalada), iCloud o el dispositivo. **Abrir** usa el selector de archivos del sistema, que también muestra Google Drive. En el PC, con Chrome o Edge se abre el diálogo **Guardar como** del sistema para elegir la carpeta: con **Google Drive para escritorio** instalado, la de Google Drive (la unidad G: en Windows); en otros navegadores, el archivo se descarga. Para abrir, el selector de archivos también llega a esa carpeta.
+
+Si el archivo tarda en generarse (un PDF grande), aparece «… está listo» con el botón **Guardar o compartir…** (en el PC, **Guardar…**): el sistema pide un toque o clic nuevo para abrir la hoja o el diálogo.
+
 ## Datos del dispositivo
 
 ![Datos](icons/folder-open.svg) **Archivo → Datos…** muestra la carpeta de datos de este dispositivo, común a todos los dibujos: los textos que guarda `wfile(valor, Nombre)` y lee `rfile(Nombre)` (ver [Datos entre dibujos](funciones.md#datos-entre-dibujos)), y los archivos de audio.
@@ -123,7 +130,16 @@ Cada dato se puede **probar** (audio), **exportar** y **borrar**.
 
 ![SVG](icons/svg.svg) **SVG**: vectorial.
 
-![DXF](icons/dxf.svg) **DXF**: para CAD (las cotas salen como geometría y texto).
+## PDF
+
+![PDF](icons/pdf.svg) **Exportar PDF** genera un archivo PDF con una hoja por cada página del dibujo y lo guarda como cualquier otro archivo (en el iPad: Descargas, o Compartir → Guardar en Archivos).
+
+- Es **vectorial**: líneas, rellenos, gráficas y ecuaciones se ven nítidos con cualquier aumento, y el texto se puede seleccionar y buscar.
+- Cada hoja tiene el tamaño exacto de la página (carta o A4), sin márgenes ni encabezados agregados; lo que se sale de la hoja no aparece. Sin página, sale una sola hoja del tamaño de lo dibujado.
+- **Fuentes**: van incrustadas en el PDF: TeX Gyre Termes para Times (el mismo diseño y los mismos anchos; es la de las ecuaciones) y Liberation para Helvetica/Arial y Courier New (solo las letras que se usan), que miden igual que las de la pantalla; así el texto queda en el mismo lugar. Las demás fuentes (Palatino, Optima, las manuscritas…) salen en la Liberation más parecida, ajustada al mismo ancho. Una letra que ninguna tiene se reemplaza por la más parecida (por ejemplo `⋅` por `·`); si no hay reemplazo, el aviso final la nombra.
+- Grosores de línea y letras de cotas y gráficas salen como se ven en la pantalla a tamaño real.
+- Si una gráfica todavía se está calculando, espera a que termine.
+- La primera vez descarga las fuentes (entre 140 y 400 KB por estilo); después funciona sin conexión.
 
 ## SVG CUT
 

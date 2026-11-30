@@ -18,6 +18,7 @@ import { trimAt, extendEnd, linearArray, mirrorCopy, circularArray, clipOf, past
 import { cornerOf, filletCorner, chamferCorner, maxFillet, filletBetween, chamferBetween, filletReach, cornerPair, coincidentIds } from './corners.js';
 import { rigidShape, looseShape, isRigid } from './rigid.js';
 import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, applyLayer, layerObjects } from './smartstyle.js';
+import { alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
 import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, diamGeom, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
@@ -44,6 +45,7 @@ import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad,
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { exportSVG, exportSVGLaser, exportDXF, extraExtents, laserClasses } from './export.js';
+import { SvgCtx } from './svgctx.js';
 import { iconSvg, ICONS } from './icons.js';
 import { setIconSource } from './iconpaths.js';
 setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Linea](icon:line)
@@ -1281,10 +1283,9 @@ function resize() {
   draw();
 }
 
-function hatchPath(h, v = view) {
+function hatchPath(h, v = view, path = new Path2D()) { // path: la hoja vectorial (svgctx) pasa un camino que se puede leer
   const loops = hatchLoops(doc, h);
   if (!loops.length) return null;
-  const path = new Path2D();
   const tx = (p) => ({ x: (p.x * v.s + v.ox) * dpr, y: (v.oy - p.y * v.s) * dpr });
   for (const lp of loops) {
     if (lp.pts) {
@@ -1735,7 +1736,7 @@ function drawPage(c, W, H, pg) {
 }
 
 function drawHatch(c, id, h, o) {
-  const path = hatchPath(h);
+  const path = hatchPath(h, view, c.newPath ? c.newPath() : undefined);
   if (!path) return;
   c.save();
   const col = colorOf(h.color, o);
@@ -4382,7 +4383,7 @@ async function editDimension(id) {
 // SmartStyle: cada propiedad se escribe solo en los elementos de la seleccion a los que aplica (ver smartstyle.js): el color llega a lineas,
 // textos y rellenos; el tipo de linea y el grosor, a los gráficos; la fuente y la altura, solo al texto. La letra de las cotas es aparte.
 function applyStyle(prop, value) {
-  if (prop === 'font' || prop === 'h') cur.tx[prop] = value; else cur[prop] = value; // y queda como lo de lo nuevo
+  if (prop === 'font' || prop === 'h' || prop === 'anchor') cur.tx[prop] = value; else cur[prop] = value; // y queda como lo de lo nuevo
   let touched = false;
   if (sel.length) pushUndo();
   if (prop in STYLE_PROPS) touched = applyStyleProp(doc, sel, prop, value) > 0;
@@ -4462,6 +4463,8 @@ function syncPanel() {
     if (!stL.mixed) sl.value = stL.value;
   }
   $('stFontRow').hidden = !stF.n; $('stHRow').hidden = !stH.n;
+  { const nT = sel.filter((s) => s.k === 'tx').length; $('arSec').hidden = !nT; $('arGapLabel').textContent = globalDoc().page ? 'Separación (mm)' : 'Separación'; for (const k of ['arPgUp', 'arPgDn']) $(k).hidden = !globalDoc().page; } // acomodar textos: con textos seleccionados
+  { const stA = styleState(doc, sel, 'anchor'); $('stAnchorRow').hidden = !stA.n; for (const b of $('stAnchor').children) b.setAttribute('aria-pressed', String(!stA.mixed && b.dataset.a === stA.value)); } // varios anclajes: ninguno marcado
   if (stF.n && !stF.mixed) $('stFont').value = stF.value || '';
   if (stH.n) { $('stHLabel').textContent = doc.page ? 'Altura (pt)' : 'Altura'; $('stH').value = stH.mixed ? '' : String(doc.page ? ptOf(stH.value) : Math.round(stH.value * 1000) / 1000); $('stH').placeholder = stH.mixed ? '(varios)' : ''; }
   { const dk = sel.map((s) => (s.k === 'co' ? doc.cons[s.id] : null)).find((k) => k && k.v !== undefined); $('dimFs').value = String(dk ? dimFsShow(dk) : doc.dimText ? dimFsShow(null) : cur.dimFs || DIM_FS); $('dimFsLabel').textContent = dimFsLabel('Letra de cotas'); } // la de la cota seleccionada o la de las nuevas
@@ -4589,7 +4592,44 @@ async function saveFile(ext, suffix, makeBlob) {
   if (bl) download(name, bl);
 }
 
+// Entrega de un archivo. En iPad, iPhone y Android, con la hoja de Compartir del sistema: «Guardar en Archivos» deja elegir la carpeta,
+// incluida Google Drive (con su app instalada), iCloud o el dispositivo. En el PC, con el dialogo «Guardar como» del sistema donde lo
+// hay (Chrome y Edge), para elegir la carpeta (la de Google Drive para escritorio, por ejemplo); si no, una descarga normal.
+const mobileOS = () => /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPadOS se presenta como Mac
 function download(name, blob) {
+  const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+  let share = false;
+  try { share = mobileOS() && !!navigator.canShare?.({ files: [file] }); } catch (e) { share = false; }
+  if (share) { deliver(file, () => navigator.share({ files: [file] }), true); return; }
+  if (!mobileOS() && typeof window.showSaveFilePicker === 'function') { deliver(file, () => saveAsFile(file), false); return; }
+  plainDownload(name, blob);
+}
+async function saveAsFile(file) {
+  const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [])[1];
+  const types = ext ? [{ description: ext.toUpperCase(), accept: { [file.type || 'application/octet-stream']: ['.' + ext] } }] : undefined;
+  const h = await window.showSaveFilePicker({ suggestedName: file.name, ...(types ? { types } : {}) });
+  const w = await h.createWritable(); await w.write(file); await w.close();
+  toast('Guardado: ' + h.name);
+}
+// go: abre la hoja o el dialogo. El sistema lo bloquea si ya paso el toque (un PDF tarda en generarse): un boton lo abre con un toque nuevo.
+async function deliver(file, go, share) {
+  const fail = (e) => e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+  try { await go(); return; } catch (e) {
+    if (e?.name === 'AbortError') return; // cerro la hoja o el dialogo sin elegir
+    if (!fail(e)) { plainDownload(file.name, file); return; }
+  }
+  const dlg = $('dlgShare');
+  $('shareMsg').textContent = `«${file.name}» está listo.`;
+  $('shareHint').textContent = share ? 'En la hoja de Compartir, «Guardar en Archivos» deja elegir Google Drive, iCloud o el dispositivo.' : 'Elige la carpeta donde guardarlo (por ejemplo, la de Google Drive).';
+  $('shareGo').textContent = share ? 'Guardar o compartir…' : 'Guardar…';
+  $('shareCancel').onclick = () => dlg.close();
+  $('shareGo').onclick = async () => {
+    dlg.close();
+    try { await go(); } catch (e) { if (e?.name !== 'AbortError') plainDownload(file.name, file); }
+  };
+  dlg.showModal();
+}
+function plainDownload(name, blob) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
@@ -4719,9 +4759,92 @@ async function exportPNG() {
   const oc = off.getContext('2d');
   const saveDpr = dpr, saveHits = labelHits, saveSel = sel;
   dpr = sc; sel = [];
-  render(oc, off.width, off.height, v, { fg: '#000', bg: '#fff', grid: false, cons: false, dims: opts.dims, texts: opts.texts, ui: false });
+  render(oc, off.width, off.height, v, { fg: '#000000', bg: '#ffffff', grid: false, cons: false, dims: opts.dims, texts: opts.texts, ui: false });
   dpr = saveDpr; labelHits = saveHits; sel = saveSel;
   off.toBlob((bl) => download(fname, bl), 'image/png');
+}
+
+// ---- PDF vectorial: cada hoja de la pagina se dibuja con la misma funcion que la pantalla (render) sobre un contexto que guarda lo
+// dibujado (svgctx.js), y pdfout.js lo escribe como PDF con las fuentes Liberation incrustadas (miden igual que Times, Arial y Courier).
+// Se genera el archivo aqui mismo, sin el dialogo de imprimir: en el iPad, Safari agrega margenes y encabezados al imprimir y una app
+// instalada (PWA) ni siquiera lo abre. Escala: la de una pantalla a tamaño real (96 px por pulgada), asi grosores de linea y letras de
+// cotas y graficas (que en pantalla van en px) quedan en el papel como se ven a tamaño real. Sin pagina: una hoja del tamaño de lo dibujado.
+const PDF_S = 96 / 25.4; // px por mm
+function pdfSheets() {
+  const pg = globalDoc().page, s = PDF_S;
+  const o = { fg: '#000000', bg: '#ffffff', grid: false, cons: false, dims: opts.dims, texts: opts.texts, ui: false };
+  const mc = document.createElement('canvas').getContext('2d');
+  const saveDpr = dpr, saveHits = labelHits, saveSel = sel;
+  const pages = [];
+  dpr = 1; sel = [];
+  try {
+    if (pg) {
+      const x0 = pg.x0 || 0, ph = pageH(pg), top = pageTop(pg), { bot } = contentYs();
+      const N = Math.max(1, Math.min(200, isFinite(bot) ? Math.ceil((top - bot) / ph - 1e-9) : 1));
+      const W = pg.w * s, H = ph * s;
+      for (let k = 0; k < N; k++) {
+        const c = new SvgCtx(W, H, mc, `acad-h${k + 1}-c`);
+        render(c, W, H, { s, ox: -x0 * s, oy: (top - k * ph) * s }, o);
+        pages.push({ ctx: c.close(), wmm: pg.w, hmm: ph });
+      }
+    } else {
+      const b = contentBounds(true);
+      if (!b) return null;
+      const pad = 5;
+      let v = { s, ox: (pad - b.x0) * s, oy: (b.y1 + pad) * s }, W = (b.x1 - b.x0 + 2 * pad) * s, H = (b.y1 - b.y0 + 2 * pad) * s;
+      const ex = extraExtents(doc, v, { dims: opts.dims, texts: opts.texts }), m = pad * s; // cotas y textos que sobresalen
+      if (ex) {
+        const sx = Math.max(0, m - ex.minX), sy = Math.max(0, m - ex.minY);
+        W = Math.max(W, ex.maxX + m) + sx; H = Math.max(H, ex.maxY + m) + sy;
+        v = { s, ox: v.ox + sx, oy: v.oy + sy };
+      }
+      const c = new SvgCtx(W, H, mc, 'acad-h1-c');
+      render(c, W, H, v, o);
+      pages.push({ ctx: c.close(), wmm: W / s, hmm: H / s });
+    }
+  } finally { dpr = saveDpr; labelHits = saveHits; sel = saveSel; }
+  return pages;
+}
+// Una imagen del dibujo para el PDF: PNG o JPEG tal cual; otro formato (o lo que no se pueda leer), redibujado como PNG.
+async function pdfImage(it) {
+  try {
+    const src = it.src;
+    if (/^data:image\/(png|jpe?g);/i.test(src) || /^blob:/.test(src)) {
+      const bytes = new Uint8Array(await (await fetch(src)).arrayBuffer());
+      if (bytes[0] === 0x89 && bytes[1] === 0x50) return { bytes, png: true };
+      if (bytes[0] === 0xff && bytes[1] === 0xd8) return { bytes, png: false };
+    }
+    const el = it.img, w = el.naturalWidth || el.width, h = el.naturalHeight || el.height;
+    if (!(w > 0 && h > 0)) return null;
+    const cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = h; cv2.getContext('2d').drawImage(el, 0, 0);
+    const bl = await new Promise((r) => cv2.toBlob(r, 'image/png'));
+    return bl ? { bytes: new Uint8Array(await bl.arrayBuffer()), png: true } : null;
+  } catch (e) { return null; }
+}
+let pdfBusy = false;
+async function makePdf() {
+  const pages = pdfSheets();
+  if (!pages) return null;
+  const { buildPdf } = await import('./pdfout.js'); // pdf-lib solo se descarga al exportar
+  const nc = document.createElement('canvas').getContext('2d');
+  const norm = (c) => { nc.fillStyle = '#000'; nc.fillStyle = c; return nc.fillStyle; };
+  const loadFont = async (k) => { const r = await fetch(new URL('fonts/' + k, document.baseURI)); if (!r.ok) throw new Error('No pude cargar la fuente ' + k); return r.arrayBuffer(); };
+  return { ...(await buildPdf(pages, { loadFont, loadImage: pdfImage, norm, title: opts.fileBase || 'A-CAD' })), n: pages.length };
+}
+async function exportPDF() {
+  if (pdfBusy) return;
+  if (Object.keys(doc.graphs || {}).some((id) => !graphData[id]) || graphKey) { toast('Espera a que terminen de calcular las gráficas'); scheduleGraphs(); return; }
+  await imagesReady();
+  if (!contentBounds(true) && !globalDoc().page) { toast('No hay nada que exportar'); return; }
+  const name = await askFileName('pdf');
+  if (!name) return;
+  pdfBusy = true; toast('Generando el PDF…');
+  try {
+    const r = await makePdf();
+    if (!r) { toast('No hay nada que exportar'); return; }
+    download(name, new Blob([r.bytes], { type: 'application/pdf' }));
+    toast((r.n > 1 ? `PDF de ${r.n} hojas` : 'PDF de 1 hoja') + (r.missing.length ? ` (sin letra para: ${r.missing.join(' ')})` : ''));
+  } catch (e) { toast('No se pudo generar el PDF: ' + (e?.message || e)); } finally { pdfBusy = false; }
 }
 
 // ---------------------------------------------------------------- cableado de la interfaz
@@ -4763,7 +4886,7 @@ document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setT
 // ---- botones desplegables: cada grupo muestra la ultima herramienta usada; toca de nuevo (con el grupo activo),
 // toca la esquina marcada o mantén presionado para ver las demás.
 const GROUPS = {
-  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fSave', 'save', 'Guardar (.json)'], ['fLoad', 'folder-open', 'Abrir…'], ['ghSave', 'save', 'Guardar en GitHub…'], ['ghOpen', 'folder-open', 'Abrir de GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'], ['fImg', 'image', 'Insertar imagen…'], ['libIns', 'folder-open', 'Insertar biblioteca…'], ['dataMgr', 'folder-open', 'Datos…'], ['fPng', 'image', 'Exportar PNG'], ['fSvg', 'svg', 'Exportar SVG'], ['fLaser', 'svg', 'SVG para corte láser…'], ['fDxf', 'dxf', 'Exportar DXF']],
+  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fSave', 'save', 'Guardar (.json)'], ['fLoad', 'folder-open', 'Abrir…'], ['ghSave', 'save', 'Guardar en GitHub…'], ['ghOpen', 'folder-open', 'Abrir de GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'], ['fImg', 'image', 'Insertar imagen…'], ['libIns', 'folder-open', 'Insertar biblioteca…'], ['dataMgr', 'folder-open', 'Datos…'], ['fPng', 'image', 'Exportar PNG'], ['fPdf', 'pdf', 'Exportar PDF'], ['fSvg', 'svg', 'Exportar SVG'], ['fLaser', 'svg', 'SVG para corte láser…'], ['fDxf', 'dxf', 'Exportar DXF']],
   spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'spline', 'Equidistante…']],
   sel: [['select', 'select', 'Seleccionar y arrastrar (V)'], ['filter', 'filter', 'Filtrar la selección…']],
   line: [['line', 'line', 'Línea (L)'], ['vector', 'vector', 'Vector: línea con flecha y magnitud (W). Con una línea seleccionada, la convierte en vector'], ['mline', 'mline', 'Línea de punto medio (M)'], ['cline', 'cline', 'Línea constructiva (K)']],
@@ -4777,7 +4900,7 @@ const GROUPS = {
 };
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
-const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fImg', 'libIns', 'dataMgr','fPng', 'fSvg', 'fLaser', 'fDxf', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
+const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fImg', 'libIns', 'dataMgr','fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
 const MENU_ONLY = new Set(['file']); // el boton solo abre el desplegable (nunca ejecuta algo, p. ej. "Nuevo")
 const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id);
 // Vector <-> linea con lo seleccionado: con una linea (y uno de sus extremos, la cabeza) seleccionada, «Vector» la convierte;
@@ -6106,7 +6229,9 @@ function openProps(h, extra) {
     let matrixOnly = false;
     if ((extra?.tap || extra?.nth !== undefined) && !o.lib && !isScript(o.text)) {
       const ed0 = textEditSrc(o), whole0 = ed0.kind === 'eq';
-      const mm = extra.nth !== undefined ? matrixLiterals(ed0.src, whole0)[extra.nth] : matrixAtPos(ed0.src, textTapCaret(o, ed0, extra.tap), whole0); // nth: el literal n-esimo (doble clic en el campo de edicion)
+      const lits0 = matrixLiterals(ed0.src, whole0);
+      // nth: el literal n-esimo (doble clic en el campo de edicion). Con un solo literal en el texto, ese: una matriz grande se dibuja recortada y la posicion del toque ya no corresponde al texto fuente
+      const mm = extra.nth !== undefined ? lits0[extra.nth] : (matrixAtPos(ed0.src, textTapCaret(o, ed0, extra.tap), whole0) || (lits0.length === 1 ? lits0[0] : null));
       const mx = mm && createMatrixEditor({
         get: () => { const e = textEditSrc(propObj()); return { src: e.src, whole: e.kind === 'eq' }; },
         set: (newSrc) => {
@@ -6491,6 +6616,49 @@ $('stLayer').onchange = (e) => {
   if (hid.length) { sel = sel.filter((s) => !hid.some((t) => t.k === s.k && t.id === s.id)); toast('Lo asignado quedó en una capa apagada: se ocultó'); }
   afterChange();
 };
+// Acomodar textos (textarrange.js): mueve una vez los textos seleccionados, sin restricciones. Solo los de punto libre (sin restricciones ni geometria);
+// «abrir espacio» baja tambien lo que esta debajo (textos, graficas e imagenes libres).
+function arrangeTexts(kind) {
+  const freePt = (pid) => !!pid && !!doc.pts[pid] && !Object.values(doc.cons).some((k) => (k.refs || []).includes(pid)) && !geometryPoints().has(pid);
+  const boxOfPts = (key, q) => ({ id: key, x0: Math.min(...q.map((p) => p.x)), x1: Math.max(...q.map((p) => p.x)), y0: Math.min(...q.map((p) => p.y)), y1: Math.max(...q.map((p) => p.y)) });
+  const txBox = (id) => boxOfPts('tx:' + id, textCorners(doc, doc.texts[id], measureRel));
+  const ids = sel.filter((s) => s.k === 'tx' && doc.texts[s.id]).map((s) => s.id), mine = ids.filter((id) => freePt(doc.texts[id].pt)), skipped = ids.length - mine.length;
+  if (!mine.length) { toast(ids.length ? 'Los textos seleccionados están atados a restricciones o a la geometría: no se mueven' : 'Selecciona textos'); return; }
+  const boxes = mine.map(txBox), gap = Math.max(0, Number(String($('arGap').value).replace(',', '.')) || 0), pg = globalDoc().page;
+  let mv;
+  if (['left', 'right', 'center', 'top', 'middle', 'bottom'].includes(kind)) mv = alignBoxes(boxes, kind);
+  else if (kind === 'stack') mv = stackBoxes(boxes, gap);
+  else if (kind === 'dist' || kind === 'distH') { if (boxes.length < 3) { toast('Distribuir necesita 3 o más textos'); return; } mv = kind === 'dist' ? distributeBoxes(boxes) : distributeBoxesH(boxes); }
+  else if (kind === 'up' || kind === 'down') { if (!pg) return; mv = pageMoveBoxes(boxes, pageH(pg), kind === 'down' ? 1 : -1); }
+  else if (kind === 'open') {
+    if (!(gap > 0)) { toast('Escribe la separación que quieres abrir'); return; }
+    const chosen = new Set(mine), others = [];
+    for (const [id, t] of Object.entries(doc.texts)) if (!chosen.has(id) && freePt(t.pt)) others.push(txBox(id)); // tambien los de capas apagadas: al volver a verlas quedan en su lugar relativo
+    for (const [id, g] of Object.entries(doc.graphs || {})) others.push({ id: 'gr:' + id, x0: g.x, x1: g.x + g.w, y0: g.y, y1: g.y + g.h });
+    for (const [id, im] of Object.entries(doc.images || {})) if (freePt(im.pt)) { const r = imgRect(doc, im); others.push({ id: 'im:' + id, x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h }); }
+    mv = openSpaceBoxes(boxes, others, gap);
+  }
+  if (!mv?.size) { toast('Ya están así'); return; }
+  pushUndo();
+  for (const [key, [dx, dy]] of mv) {
+    const [k, id] = [key.slice(0, 2), key.slice(3)];
+    const pid = k === 'tx' ? doc.texts[id]?.pt : k === 'im' ? doc.images[id]?.pt : null;
+    if (pid) { doc.pts[pid].x += dx; doc.pts[pid].y += dy; }
+    else if (k === 'gr' && doc.graphs[id]) { doc.graphs[id].x += dx; doc.graphs[id].y += dy; }
+  }
+  afterChange();
+  if (skipped) toast(`${skipped} ${skipped === 1 ? 'texto atado a una restricción no se movió' : 'textos atados a restricciones no se movieron'}`);
+}
+for (const [btn, kind] of [['arLeft', 'left'], ['arRight', 'right'], ['arCenter', 'center'], ['arTop', 'top'], ['arMiddle', 'middle'], ['arBottom', 'bottom'], ['arStack', 'stack'], ['arDist', 'dist'], ['arDistH', 'distH'], ['arOpen', 'open'], ['arPgUp', 'up'], ['arPgDn', 'down']]) $(btn).onclick = () => arrangeTexts(kind);
+// Punto de insercion de los textos seleccionados (SmartStyle): la misma rejilla de nueve que en la ventana de propiedades
+for (const a of ANCHORS) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.a = a; b.title = 'Punto de inserción: ' + ANCHOR_NAMES[a]; b.setAttribute('aria-label', b.title);
+  const x = { l: 5, c: 12, r: 19 }[a[1]], y = { t: 5, m: 12, b: 19 }[a[0]];
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1" opacity=".55"/><circle cx="${x}" cy="${y}" r="3" fill="currentColor"/></svg>`;
+  b.onclick = () => applyStyle('anchor', a);
+  $('stAnchor').appendChild(b);
+}
 $('stFont').onchange = (e) => { if (e.target.value !== '__mixed__') applyStyle('font', e.target.value); };
 $('stH').onchange = (e) => { const n = Number(String(e.target.value).replace(',', '.')); if (n > 0) applyStyle('h', doc.page ? n * PT : n); else syncPanel(); };
 $('dimFs').onchange = (e) => {
@@ -6825,6 +6993,7 @@ $('fileIn').onchange = async (e) => {
   catch (err) { toast('No se pudo abrir: ' + err.message); }
 };
 $('fPng').onclick = exportPNG;
+$('fPdf').onclick = exportPDF;
 $('fImg').onclick = () => $('imgIn').click();
 $('imgIn').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; insertImage(f); };
 
@@ -7252,6 +7421,6 @@ async function boot() {
     navigator.serviceWorker.register('sw.js').then((reg) => reg.update()).catch(() => {}); // reg.update(): mira si hay un service worker nuevo en cada arranque
     document.addEventListener('visibilitychange', checkNewBuild);
   }
-  window.__cad = { snd: { importFile: importSoundFile, play: playSounds }, blobs: { get: blobGet, has: blobHas, entries: blobEntries, ready: () => blobsReady }, load: (d) => { loadDoc(d); fitView(); afterChange(); draw(); }, hitTest, get doc() { return doc; }, select: (s) => { sel = s; afterChange(); }, box: (x0, y0, x1, y1) => { finishBox({ p0: { x: x0, y: y0 } }, { x: x1, y: y1 }); return sel.map((s) => s.k + ':' + s.id); }, get view() { return view; }, solve, setTool, toScreen, toModel, applyCon, get sel() { return sel; }, set sel(v) { sel = v; afterChange(); } };
+  window.__cad = { snd: { importFile: importSoundFile, play: playSounds }, blobs: { get: blobGet, has: blobHas, entries: blobEntries, ready: () => blobsReady }, load: (d) => { loadDoc(d); fitView(); afterChange(); draw(); }, hitTest, get doc() { return doc; }, select: (s) => { sel = s; afterChange(); }, box: (x0, y0, x1, y1) => { finishBox({ p0: { x: x0, y: y0 } }, { x: x1, y: y1 }); return sel.map((s) => s.k + ':' + s.id); }, get view() { return view; }, solve, setTool, toScreen, toModel, applyCon, get sel() { return sel; }, set sel(v) { sel = v; afterChange(); }, pdfSheets, makePdf };
 }
 boot();

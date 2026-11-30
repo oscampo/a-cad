@@ -723,3 +723,53 @@ El índice «{0}» de «{1}» debe ser un entero desde 1 (hay un {2})	The index 
 «{0}»: no se pudo calcular en ningún punto	«{0}»: could not be computed at any point
 los niveles deben ser números	the levels must be numbers
 el worker no tiene esa sesión	the worker does not have that session
+TOKCHECK: la lectura guardada de «	TOKCHECK: the cached reading of «
+» no coincide con una nueva	» does not match a fresh one
+Acomodar textos	Arrange texts
+Izquierda	Left
+Derecha	Right
+Centro	Center
+Apilar	Stack
+Abrir espacio	Open space
+Página anterior	Previous page
+Página siguiente	Next page
+Mueven una sola vez, sin crear restricciones (Deshacer lo revierte). Un texto atado a una restricción o a la geometría no se mueve.	They move once, without creating constraints (Undo reverts it). A text tied to a constraint or to the geometry does not move.
+Alinear a la izquierda: al borde de la que está más a la izquierda	Align left: to the edge of the leftmost one
+Alinear a la derecha: al borde de la que está más a la derecha	Align right: to the edge of the rightmost one
+Centrar: al centro del conjunto	Center: to the center of the group
+Apilar: en orden de lectura, cada una debajo de la anterior, con la separación de abajo	Stack: in reading order, each one below the previous, with the spacing below
+Distribuir: la primera y la última quedan; las de en medio, con el mismo espacio (3 o más)	Distribute: the first and the last stay; the ones in between, with equal spacing (3 or more)
+Abrir espacio: baja lo seleccionado y lo que está a su altura o debajo (textos, gráficas, imágenes) en la separación de abajo, para escribir encima	Open space: moves the selection and whatever is at its height or below (texts, graphs, images) down by the spacing below, to write above
+A la página anterior: el mismo lugar, una hoja más arriba	To the previous page: the same place, one sheet up
+A la página siguiente: el mismo lugar, una hoja más abajo	To the next page: the same place, one sheet down
+Separación (mm)	Spacing (mm)
+Los textos seleccionados están atados a restricciones o a la geometría: no se mueven	The selected texts are tied to constraints or to the geometry: they do not move
+Distribuir necesita 3 o más textos	Distribute needs 3 or more texts
+Escribe la separación que quieres abrir	Type the spacing you want to open
+Ya están así	They are already like that
+texto atado a una restricción no se movió	text tied to a constraint did not move
+textos atados a restricciones no se movieron	texts tied to constraints did not move
+Distribuir vertical	Distribute vertically
+Distribuir horizontal	Distribute horizontally
+Distribuir en vertical: la de más arriba y la de más abajo quedan; las de en medio, con el mismo espacio (3 o más)	Distribute vertically: the top one and the bottom one stay; the ones in between, with equal spacing (3 or more)
+Distribuir en horizontal: la de más a la izquierda y la de más a la derecha quedan; las de en medio, con el mismo espacio (3 o más)	Distribute horizontally: the leftmost and the rightmost stay; the ones in between, with equal spacing (3 or more)
+Espera a que terminen de calcular las gráficas	Wait until the graphs finish calculating
+Arriba	Top
+Medio	Middle
+Abajo	Bottom
+Alinear arriba: al borde de arriba de la que está más arriba	Align top: to the top edge of the highest one
+Alinear al medio: a la mitad del conjunto, en altura	Align middle: to the vertical middle of the group
+Alinear abajo: al borde de abajo de la que está más abajo	Align bottom: to the bottom edge of the lowest one
+No pude cargar la fuente 	Could not load the font 
+Generando el PDF…	Generating the PDF…
+ (sin letra para: {0})	 (no glyph for: {0})
+No se pudo generar el PDF: 	Could not generate the PDF: 
+PDF de {0} hojas	PDF with {0} sheets
+PDF de 1 hoja	PDF with 1 sheet
+Exportar PDF	Export PDF
+En la hoja de Compartir, «Guardar en Archivos» deja elegir Google Drive, iCloud o el dispositivo.	In the Share sheet, «Save to Files» lets you choose Google Drive, iCloud or the device.
+Guardar o compartir…	Save or share…
+«{0}» está listo.	«{0}» is ready.
+Elige la carpeta donde guardarlo (por ejemplo, la de Google Drive).	Choose the folder to save it in (for example, the Google Drive one).
+Guardar…	Save…
+Guardado: 	Saved: 

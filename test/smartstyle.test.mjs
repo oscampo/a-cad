@@ -140,4 +140,15 @@ t('capa: una capa que no existe no se asigna; una restriccion que no es cota no 
   assert.equal(layerObjects(d, [{ k: 'co', id: k }]).length, 0);
 });
 
+t('punto de insercion: solo a los textos, varios a la vez; el estado dice si son iguales o distintos', () => {
+  const { d, ln, tx, sel } = mixto();
+  const tx2 = addText(d, addPoint(d, 30, 30), 'otro', { anchor: 'tl' });
+  const all = [...sel, { k: 'tx', id: tx2 }];
+  assert.deepEqual(STYLE_PROPS.anchor, ['tx']);
+  assert.equal(styleState(d, all, 'anchor').mixed, true); // uno sin anclaje (bl) y otro tl
+  assert.equal(applyStyleProp(d, all, 'anchor', 'mc'), 2); // los dos textos, nada mas
+  assert.equal(d.texts[tx].anchor, 'mc'); assert.equal(d.texts[tx2].anchor, 'mc'); assert.equal(d.lines[ln].anchor, undefined);
+  assert.deepEqual(styleState(d, all, 'anchor'), { n: 2, mixed: false, value: 'mc' });
+});
+
 console.log(`${passed} pruebas de SmartStyle`);

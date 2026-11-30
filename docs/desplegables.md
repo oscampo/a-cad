@@ -107,6 +107,7 @@ El botón **Archivo** solo abre el desplegable: no ejecuta nada por sí mismo. T
 - ![Insertar biblioteca](icons/folder-open.svg) **Insertar biblioteca…**: ver [Bibliotecas](09-simulaciones-graficas.md#bibliotecas).
 - ![Datos](icons/folder-open.svg) **Datos…**: ver [Datos del dispositivo](11-archivo-y-exportacion.md#datos-del-dispositivo).
 - ![PNG](icons/image.svg) **Exportar PNG**, ![SVG](icons/svg.svg) **Exportar SVG** y ![DXF](icons/dxf.svg) **Exportar DXF**: ver [PNG, SVG y DXF](11-archivo-y-exportacion.md#png).
+- ![PDF](icons/pdf.svg) **Exportar PDF**: ver [PDF](11-archivo-y-exportacion.md#pdf).
 - ![SVG para corte láser](icons/svg.svg) **SVG para corte láser…**: ver [SVG CUT](11-archivo-y-exportacion.md#svg-cut).
 
 ---

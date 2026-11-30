@@ -1,7 +1,7 @@
-<!-- es: 560be6b3e1 -->
+<!-- es: a685120728 -->
 # 11. File and export
 
-Saving and opening drawings (also in a GitHub repository) and exporting to PNG, SVG, DXF and SVG for laser cutting.
+Saving and opening drawings (also in a GitHub repository) and exporting to PNG, PDF, SVG, DXF and SVG for laser cutting.
 
 [← 10. Style, layers and view](10-estilo-capas-y-vista.md) · [Index](README.md) · [12. Keyboard shortcuts →](12-atajos-de-teclado.md)
 
@@ -15,6 +15,7 @@ Saving and opening drawings (also in a GitHub repository) and exporting to PNG, 
 - **Save**
 - ![Open](../icons/folder-open.svg) **Open**
 - ![PNG](../icons/image.svg) **PNG**
+- ![PDF](../icons/pdf.svg) **PDF**
 - ![SVG](../icons/svg.svg) **SVG**
 - ![SVG for laser cutting](../icons/svg.svg) **SVG for laser cutting**
 - ![DXF](../icons/dxf.svg) **DXF**
@@ -101,6 +102,12 @@ The drawing is saved to a .json file (it asks for the name).
 
 In addition, the app remembers the last drawing **only in this browser**: save a .json to back it up.
 
+### Google Drive, iCloud and other folders
+
+On iPad, iPhone and Android, **Save** (and also the PNG, PDF, SVG and DXF exports) opens the system **Share** sheet: **Save to Files** lets you choose the folder, including **Google Drive** (with the Google Drive app installed), iCloud or the device. **Open** uses the system file picker, which also shows Google Drive. On a PC, Chrome and Edge open the system **Save as** dialog to choose the folder: with **Google Drive for desktop** installed, the Google Drive one (drive G: on Windows); in other browsers the file is downloaded. To open, the file picker also reaches that folder.
+
+If the file takes a while to generate (a large PDF), «… is ready» appears with the **Save or share…** button (on a PC, **Save…**): the system asks for a new tap or click to open the sheet or the dialog.
+
 ## Device data
 
 ![Data](../icons/folder-open.svg) **File → Data…** shows the data folder of this device, shared by all drawings: the texts saved by `wfile(valor, Nombre)` and read by `rfile(Nombre)` (see [Data between drawings](funciones.md#data-between-drawings)), and the audio files.
@@ -124,7 +131,16 @@ Each item can be **tested** (audio), **exported** and **deleted**.
 
 ![SVG](../icons/svg.svg) **SVG**: vector.
 
-![DXF](../icons/dxf.svg) **DXF**: for CAD (dimensions come out as geometry and text).
+## PDF
+
+![PDF](../icons/pdf.svg) **Export PDF** creates a PDF file with one sheet per page of the drawing and saves it like any other file (on iPad: Downloads, or Share → Save to Files).
+
+- It is **vector**: lines, fills, graphs and equations stay sharp at any zoom, and the text can be selected and searched.
+- Each sheet has the exact page size (letter or A4), with no added margins or headers; whatever falls outside the sheet does not appear. Without a page, a single sheet the size of the drawing comes out.
+- **Fonts**: they are embedded in the PDF: TeX Gyre Termes for Times (the same design and the same widths; it is the one used for equations) and Liberation for Helvetica/Arial and Courier New (only the letters used), which measure the same as the screen fonts, so the text sits in the same place. Other fonts (Palatino, Optima, the handwritten ones…) come out in the closest Liberation, fitted to the same width. A letter that none of them has is replaced by the closest one (for example `⋅` by `·`); if there is no replacement, the final message names it.
+- Line widths and the lettering of dimensions and graphs come out as they look on screen at actual size.
+- If a graph is still being calculated, wait until it finishes.
+- The first time it downloads the fonts (between 140 and 400 KB per style); after that it works offline.
 
 ## SVG CUT
 
