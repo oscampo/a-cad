@@ -22,18 +22,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      # Version de prueba de la v3 (rama v3-compilar-formulas) en la subcarpeta v3/ del mismo sitio (…/a-cad/v3/). Solo main puede desplegar,
-      # asi que se construye desde aqui; para actualizarla tras un push a la rama: Actions > Deploy to GitHub Pages > Run workflow (en main).
-      # Si la rama no existe o falla su construccion o sus pruebas, el sitio principal se publica igual.
-      - uses: actions/checkout@v4
-        continue-on-error: true
-        with:
-          ref: v3-compilar-formulas
-          path: v3src
-      - name: Construir la v3 en dist/v3
-        continue-on-error: true
-        working-directory: v3src
-        run: npm ci && npm test && npx vite build --outDir ../dist/v3 --emptyOutDir
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
