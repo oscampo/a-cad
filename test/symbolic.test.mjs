@@ -171,6 +171,38 @@ await t('programas: seq, for, while e if con formulas (Hessian.json: «%Hesse(f)
   try { assert.match(shown(d), /Hesse\(f\(x\)\)-=\[2\*x_2\^3, 6\*x_1\*x_2\^2; 6\*x_1\*x_2\^2, 6\*x_2\*x_1\^2\]/); } finally { setDecimal(null); }
 });
 
+await t('condiciones con and, or, not y xor (y ∧ ∨ ¬ ⊕) en programas', () => {
+  const V = { a: { v: 2, r: false }, b: { v: 0, r: false }, pick: { fn: { params: ['p', 'q'], body: 'if(p>0 and q>0; x^p; if(not (p>0) or q<0; 1/x; x))' } } };
+  assert.equal(sym('pick(2; 3)', V), 'x^2');
+  assert.equal(sym('pick(-1; 3)', V), '1/x');
+  assert.equal(sym('pick(2; -1)', V), '1/x');
+  assert.equal(sym('pick(2; 0)', V), 'x');
+  assert.equal(sym('if(a>1 xor b==0; x^2; x)', V), 'x'); // verdadero xor verdadero
+  assert.equal(sym('if(¬(a>1) ∨ b==0; x^2; x)', V), 'x^2');
+  assert.equal(sym('if(not a>3; x; 0)', V), 'x'); // not va despues de la comparacion: not (a>3)
+  assert.throws(() => sym('x and y'), /solo van en la condición/);
+});
+
+await t('asignacion simbolica «f::expr»: f es la formula; «f::expr==» la simplifica; con «=» se calcula con los valores de ese punto', () => {
+  const d = page('', 'f::x_1^2*x_2^3-5*x_1+x_2\nn:2\ng::(x^2-1)/(x-1)==\nderiv(f; x_1)==\nH::[deriv(f; x_1), deriv(f; x_2)]\nH==\nHesse(f)==\nHm::Hesse(f)==\nx_1:2\nx_2:1\nf=\nderiv(f; x_1)=\nH=\nHm=\nf(1)=');
+  d.texts.t0.text = '%Hesse(f):\n  for j in 1..n:\n    for k in 1..n:\n      m_(j,k):deriv(deriv(f,x_k),x_j)\n  m'; // el script, arriba
+  d.pts.p1.y = -200; // un texto de 15 lineas crece hacia arriba desde su punto: debe quedar por debajo del script para leerse despues
+  const s = shown(d);
+  assert.match(s, /f:-=x_1\^2\*x_2\^3-5\*x_1\+x_2/); // se dibuja f :≡ …
+  assert.match(s, /g:-=\(x\^2-1\)\/\(x-1\)-=x\+1/);
+  assert.match(s, /\(d\)\/\(dx_1\)\\ f-=2\*x_1\*x_2\^3-5/);
+  assert.match(s, /Hesse\(f\)-=\[2\*x_2\^3, 6\*x_1\*x_2\^2; 6\*x_1\*x_2\^2, 6\*x_2\*x_1\^2\]/);
+  assert.match(s, /H-=\[2\*x_1\*x_2\^3-5, 3\*x_2\^2\*x_1\^2\+1\]/);
+  assert.match(s, /\nf=-5\n/); // 4 - 10 + 1
+  assert.match(s, /\(d\)\/\(dx_1\)\\ f=-1/); // 2*2*1 - 5
+  assert.match(s, /H=\[-1, 13\]/); // [2*2*1-5, 3*1*4+1]
+  assert.match(s, /Hm=\[2, 12; 12, 24\]/);
+  assert.match(s, /f\(1\)=⚠/); // una formula no se llama con parentesis
+  assert.equal(calcPieces('f::x^2')[0].formula, true);
+  assert.equal(calcPieces('f::x^2==')[0].symq, '==');
+  assert.equal(calcPieces('f:x^2')[0].formula, undefined);
+});
+
 await t('sin indicador decimal: un error de indice da su motivo, no «H recibe 2 valores» (la lectura de 1,1 como decimal)', () => {
   const V = { H: { fn: { params: ['x', 'y'], body: '[2*x, y; y, 2]' } } };
   assert.throws(() => evalExpr('H(1,1)_(3,1)', { vars: V }), /fuera de rango/);

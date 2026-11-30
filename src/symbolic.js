@@ -59,6 +59,7 @@ export async function symLoadAll() { await loadSym(); await loadRules(); }
 
 // ---- lectura del texto de A-CAD
 const NAME = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/;
+const LOGIC_W = new Set(['and', 'or', 'not', 'xor']);
 const err = (m) => new Error(m);
 function lex(src) {
   const s = String(src), out = [], dec = decimalMode();
@@ -89,6 +90,7 @@ function lex(src) {
     if ((m = /^(<=|>=|!=|<|>|≤|≥|≠)/.exec(s.slice(i)))) { out.push({ t: 'op', v: { '≤': '<=', '≥': '>=', '≠': '!=' }[m[1]] || m[1] }); i += m[1].length; continue; }
     if (s.startsWith('..', i)) { out.push({ t: 'op', v: '..' }); i += 2; continue; }
     if (c === ':' && s[i + 1] !== '=') { out.push({ t: 'op', v: ':' }); i++; continue; }
+    if ('∧∨¬⊕'.includes(c)) { out.push({ t: 'name', v: { '∧': 'and', '∨': 'or', '¬': 'not', '⊕': 'xor' }[c] }); i++; continue; } // como las palabras and, or, not, xor
     if (c === ',' && dec === ',') throw err('Con coma decimal los valores se separan con «;»: solve(x^2-y==0; x)==');
     if (c === '|' && dec === ',') { out.push({ t: 'sep', v: '|' }); i++; continue; } // con coma decimal, las filas de una matriz: [a; b | c; d]
     if ('+-*/^()[];,·×−'.includes(c)) {
@@ -107,7 +109,13 @@ export function toAst(src) {
   let p = 0;
   const peek = () => T[p], isOp = (v) => T[p]?.t === 'op' && T[p].v === v;
   const CMP = ['<', '>', '<=', '>=', '!='];
-  const asg = () => { const a = eq(); if (isOp(':')) { p++; if (a.k !== 'name') throw err('Antes de «:» va el nombre que recibe el valor'); return { k: 'asg', t: a.v, v: asg() }; } return a; };
+  // condiciones de if y while: «or» < «xor» < «and» < «not» < comparaciones (como en el evaluador numerico)
+  const isW = (w) => T[p]?.t === 'name' && T[p].v === w && !(T[p + 1]?.t === 'op' && T[p + 1].v === '(' && w !== 'not');
+  const lor = () => { let a = lxor(); while (isW('or')) { p++; a = { k: 'logic', op: 'or', a, b: lxor() }; } return a; };
+  const lxor = () => { let a = land(); while (isW('xor')) { p++; a = { k: 'logic', op: 'xor', a, b: land() }; } return a; };
+  const land = () => { let a = lnot(); while (isW('and')) { p++; a = { k: 'logic', op: 'and', a, b: lnot() }; } return a; };
+  const lnot = () => { if (isW('not')) { p++; return { k: 'not', a: lnot() }; } return eq(); };
+  const asg = () => { const a = lor(); if (isOp(':')) { p++; if (a.k !== 'name') throw err('Antes de «:» va el nombre que recibe el valor'); return { k: 'asg', t: a.v, v: asg() }; } return a; };
   const eq = () => {
     const a = range();
     if (isOp('==')) { p++; return { k: 'eq', a, b: range() }; }
@@ -122,7 +130,7 @@ export function toAst(src) {
     p++; return { k: 'range', a, step: b, b: sum() };
   };
   const sum = () => { let a = term(); while (isOp('+') || isOp('-')) { const op = T[p++].v; a = { k: 'bin', op, a, b: term() }; } return a; };
-  const startsAtom = (t) => t && (t.t === 'num' || t.t === 'name' || (t.t === 'op' && t.v === '('));
+  const startsAtom = (t) => t && (t.t === 'num' || (t.t === 'name' && !LOGIC_W.has(t.v)) || (t.t === 'op' && t.v === '('));
   const term = () => {
     let a = unary();
     for (;;) {
@@ -151,7 +159,7 @@ export function toAst(src) {
     if (!t) throw err('La expresión está incompleta');
     if (t.t === 'num') return { k: 'num', v: t.v };
     if (t.t === 'unit') return { k: 'unit', v: t.v };
-    if (t.t === 'op' && t.v === '(') { const e = eq(); if (!isOp(')')) throw err('Falta cerrar un paréntesis'); p++; return e; }
+    if (t.t === 'op' && t.v === '(') { const e = lor(); if (!isOp(')')) throw err('Falta cerrar un paréntesis'); p++; return e; }
     if (t.t === 'op' && t.v === '[') { // vector o matriz: [a, b; c, d] (con coma decimal [a; b | c; d])
       if (isOp(']')) throw err('Una matriz no puede estar vacía');
       const rows = [[]];
@@ -174,7 +182,7 @@ export function toAst(src) {
     }
     throw err(`Sobra «${t.v}»`);
   };
-  const e = eq();
+  const e = lor();
   if (p < T.length) throw err(`Sobra «${T[p].v}»`);
   return e;
 }
@@ -201,16 +209,22 @@ function numMj(v) {
 function toMj(ctx, n) {
   switch (n.k) {
     case 'num': return numMj(n.v);
-    case 'name': return sym(ctx, n.v);
+    case 'name': if (ctx.vars?.[n.v]?.formula) return toMj({ ...ctx, depth: (ctx.depth || 0) + 1 }, formulaAst(n.v, ctx.vars, ctx.depth)); return sym(ctx, n.v);
     case 'unit': { if (!ctx.units.has(n.v)) ctx.units.set(n.v, 'u' + ctx.units.size); return ctx.units.get(n.v); }
     case 'neg': return ['Negate', toMj(ctx, n.a)];
     case 'eq': return ['Equal', toMj(ctx, n.a), toMj(ctx, n.b)];
     case 'bin': return [{ '+': 'Add', '-': 'Subtract', '*': 'Multiply', '/': 'Divide', '^': 'Power' }[n.op], toMj(ctx, n.a), toMj(ctx, n.b)];
     case 'call': return callMj(ctx, n);
+    case 'logic': case 'not': throw err('and, or, not y xor solo van en la condición de if o while');
     case 'asg': case 'range': case 'cmp': throw err(n.k === 'asg' ? '«nombre:valor» solo va dentro de un programa (seq, for, while)' : n.k === 'range' ? 'Un rango «a..b» solo va en for' : 'Una comparación solo va en la condición de if o while');
     case 'mat': throw err('Aquí no puede ir una matriz: la matriz va sola, o con deriv, integral, expand, factor, + - y *');
   }
   throw err('Expresión que no entiendo');
+}
+// «f::expr»: f es esa formula (sin parametros); donde aparezca, se cambia por ella
+function formulaAst(name, vars, depth = 0) {
+  if (depth > 12) throw err(`«${name}» se usa a sí misma demasiadas veces`);
+  return toAst(vars[name].fn.body);
 }
 function varArg(n, what) { if (n?.k !== 'name') throw err(`${what}: el segundo valor es el nombre de la variable, p. ej. x`); return n.v; }
 function callMj(ctx, n) {
@@ -256,7 +270,8 @@ function substAst(n, sub) {
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map((x) => substAst(x, sub))) };
     case 'idx': return { ...n, a: substAst(n.a, sub) };
     case 'asg': return { ...n, v: substAst(n.v, sub) };
-    case 'cmp': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
+    case 'cmp': case 'logic': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
+    case 'not': return { ...n, a: substAst(n.a, sub) };
     case 'range': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub), ...(n.step ? { step: substAst(n.step, sub) } : {}) };
     default: return n;
   }
@@ -333,6 +348,7 @@ function execProg(n, env, vars, depth, steps) {
     case 'asg': { const v = X(n.v); progAssign(n.t, v, env, vars, X); return v; }
     case 'name': {
       if (env.has(n.v)) return env.get(n.v);
+      if (vars?.[n.v]?.formula) return X(formulaAst(n.v, vars)); // «f::expr»: su formula (con las variables locales de aqui)
       const sb = splitSub(n.v);
       if (sb && (env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)))) {
         const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
@@ -346,7 +362,8 @@ function execProg(n, env, vars, depth, steps) {
       return n;
     }
     case 'neg': return { ...n, a: X(n.a) };
-    case 'bin': case 'eq': case 'cmp': return { ...n, a: X(n.a), b: X(n.b) };
+    case 'bin': case 'eq': case 'cmp': case 'logic': return { ...n, a: X(n.a), b: X(n.b) };
+    case 'not': return { ...n, a: X(n.a) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map(X)) };
     case 'idx': return lift({ ...n, a: X(n.a) }, vars);
     case 'range': throw err('Un rango «a..b» solo va en for');
@@ -428,6 +445,7 @@ function lift(n, vars, depth = 0) {
       if (rows.some((r) => r.some(isMat))) throw err('Una matriz dentro de otra (por bloques) todavía no se calcula de forma simbólica');
       return { k: 'mat', rows };
     }
+    case 'name': return vars?.[n.v]?.formula ? lift(formulaAst(n.v, vars, depth), vars, depth + 1) : n;
     case 'idx': { // un elemento: con una posicion, de un vector; con dos, fila y columna
       const a = L(n.a);
       if (!isMat(a)) throw err('Solo se puede pedir un elemento de un vector o una matriz');
@@ -698,6 +716,7 @@ function inline(n, vars, depth = 0) {
       let body; try { body = toAst(fn.body); } catch (e) { return { ...n, args }; }
       return inline(substAst(body, Object.fromEntries(fn.params.map((q, i) => [String(q).trim(), args[i]]))), vars, depth + 1);
     }
+    case 'name': return vars?.[n.v]?.formula && depth <= 12 ? inline(formulaAst(n.v, vars, depth), vars, depth + 1) : n;
     case 'neg': return { ...n, a: I(n.a) };
     case 'bin': case 'eq': return { ...n, a: I(n.a), b: I(n.b) };
     default: return n;
@@ -713,6 +732,8 @@ function srcOf(n) {
     case 'bin': return '(' + srcOf(n.a) + ')' + n.op + '(' + srcOf(n.b) + ')';
     case 'eq': return srcOf(n.a) + '==' + srcOf(n.b);
     case 'cmp': return '(' + srcOf(n.a) + ')' + n.op + '(' + srcOf(n.b) + ')';
+    case 'logic': return '(' + srcOf(n.a) + ') ' + n.op + ' (' + srcOf(n.b) + ')';
+    case 'not': return 'not (' + srcOf(n.a) + ')';
     case 'mat': return '[' + n.rows.map((r) => r.map(srcOf).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
     case 'call': return n.f + '(' + n.args.map(srcOf).join(argText() + ' ') + ')';
   }

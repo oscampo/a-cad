@@ -64,6 +64,13 @@ function stmtOf(s) {
   let m = DEF_LINE.exec(s);
   if (m && m[5].trim()) {
     const d = { k: 'def', pre: m[1], name: m[2], params: m[3], sep: m[4], expr: m[5], post: m[6] };
+    // «f::expr»: una formula (asignacion simbolica); «f::expr==» la simplifica y muestra el resultado, que pasa a ser la formula
+    if (m[4].trim() === ':' && m[5][0] === ':' && m[3] === undefined && m[5].slice(1).trim()) {
+      d.sep = m[4] + ':'; d.expr = m[5].slice(1); d.formula = true;
+      const fq = SYM_TAIL.exec(d.expr);
+      if (fq && !/[<>=!:≤≥≠]$/.test(fq[1])) { d.expr = fq[1]; d.symq = fq[2]; }
+      return d;
+    }
     const sq = SYM_TAIL.exec(m[5]); // «g(x):deriv(f(x); x)==»: define y muestra el resultado simbolico (en una funcion, su formula pasa a ser ese resultado)
     if (sq && !/[<>=!:≤≥≠]$/.test(sq[1])) { d.expr = sq[1]; d.symq = sq[2]; return d; }
     const e = EQ_TAIL.exec(m[5]); // tambien en una funcion: «f(x):x^2=» define f y muestra f(x) con las variables de ese punto
@@ -338,7 +345,7 @@ function readingEvents(doc, probes = []) {
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {
-      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}) });
+      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}) });
       else out.push({ kind: 'out', tid: it.tid, idx: oi++, expr: p.expr, ...(p.sym ? { sym: true } : {}) });
     }
   }
@@ -679,7 +686,8 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       try { const r = symEval(e.expr, { vars: e.params ? { ...cur, ...Object.fromEntries(e.params.map((q) => [q, cur[q] && !cur[q].fn ? cur[q] : { v: NaN, r: false, unk: true }])) } : cur }); symBody = r.text; st.symRes.set(k, { text: r.text }); }
       catch (err) { st.symRes.set(k, err.pending ? { pending: true } : { err: err.message }); if (!err.pending) st.errs.set('sym:' + k, `«${e.name}»: ${err.message}`); }
     }
-    if (e.params) val = { fn: { params: e.params, body: (symBody && e.params) ? symBody : e.expr, ...(e.lib ? { lib: e.lib } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
+    if (e.formula) val = { fn: { params: [], body: symBody || e.expr }, formula: true }; // «f::expr»: la formula (con «==», ya simplificada); se calcula al usarla
+    else if (e.params) val = { fn: { params: e.params, body: (symBody && e.params) ? symBody : e.expr, ...(e.lib ? { lib: e.lib } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
         const rg = e.script ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango

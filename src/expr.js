@@ -2049,7 +2049,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (va && A.length < nFix) throw new Error(`«${name}» recibe al menos ${nFix}: ${name}(${f.params.join(argText() + ' ')})`);
     if (!va && A.length !== f.params.length) throw new Error(`«${name}» recibe ${f.params.length === 1 ? 'un valor' : dotArgs() ? `${f.params.length} valores separados por «,»` : `${f.params.length} valores separados por «;»`}: ${name}(${f.params.join(argText() + ' ')})`);
     if (depth >= 200) throw new Error(`«${name}» se llama a sí misma demasiadas veces (200 niveles)`);
-    const g = globals || vars, local = { ...g, ...(f.lib || {}) }; // f.lib: las funciones locales de un script (ver script.js)
+    const g = globals || vars, local = { ...(vars[name].formula ? vars : g), ...(f.lib || {}) }; // una formula «f::…» ve las variables de donde se usa (las locales de un programa tambien) // f.lib: las funciones locales de un script (ver script.js)
     const keep = (a) => a.cells ? { cells: a.cells } : isS(a) ? { ...a } : isM(a) ? wd({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}) }, a.d) : { v: a.v, ...(a.im ? { im: a.im } : {}), r: !!a.r, d: a.d };
     if (va) local.varargin = { args: A.slice(nFix).map(keep), loc: true };
     local.nargin = { v: A.length, r: false, loc: true };
@@ -2307,6 +2307,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       return elemOf(vars[k.base], k.src, k.base);
     }
     if (k.t === 'ufn') { // funcion definida en un texto: foo(x; y):...
+      if (vars[k.v].formula) { // «f::expr»: una formula (sin parametros); con numeros vale la formula con las variables de este punto
+        if (isOp('(')) throw new Error(`«${k.v}» es una fórmula (${k.v}::…), no una función: se usa sin paréntesis`);
+        return callUser(k.v, []);
+      }
       if (!isOp('(')) throw new Error(`«${k.v}» es una función: escríbela con paréntesis, p. ej. ${k.v}(…)`);
       p++;
       const A = [];

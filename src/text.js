@@ -274,7 +274,7 @@ function textValue1(doc, t) {
     if (!mx && bigC && /^\s*\[/.test(p.expr) && !p.unit) return p.pre + IT0 + shown + ':=' + IT1 + showStr(val, true) + p.post; // una matriz grande con texto escrita a mano (mas de 8 filas o columnas): su valor recortado, como una numerica (las primeras, «⋮» y las ultimas); doble toque la abre entera. Una pequena sigue como se escribio
     // «x:expr==»: «≡» y el resultado simbolico (lo calculo el orden de lectura); «…» mientras carga el motor
     const symShown = p.symq ? '-=' + symShow(st.symRes.get(dk)) : '';
-    return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + ':=' + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
+    return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + (p.formula ? ':-=' : ':=') + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
   };
   const symShow = (res) => (res?.text !== undefined ? showU(wrapNames(res.text)) : res?.pending ? '…' : '⚠');
   // «expr==»: el resultado simbolico con las variables y funciones de ese punto de la lectura (cuenta como una salida en el orden)
