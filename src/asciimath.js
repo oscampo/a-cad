@@ -197,7 +197,9 @@ function semiMatrix(g) {
   const rows = [[]];
   for (const n of g.body.c) { if (isRow(n)) rows.push([]); else rows.at(-1).push(n); }
   const split = (nodes) => { const o = [[]]; for (const n of nodes) { if (isCell(n)) o.push([]); else o.at(-1).push(n); } return o; };
-  const cells = rows.map((r) => split(r).map((c) => ({ t: 'row', c: c.filter((n) => n.t !== 'space') })));
+  // los espacios del borde de una celda no cuentan; los de dentro si (el espacio fino de «d/dx f», ver calcNotation en text.js)
+  const trim = (c) => { let a = 0, b = c.length; while (a < b && c[a].t === 'space') a++; while (b > a && c[b - 1].t === 'space') b--; return c.slice(a, b); };
+  const cells = rows.map((r) => split(r).map((c) => ({ t: 'row', c: trim(c) })));
   if (cells.some((r) => r.length !== cells[0].length || r.some((c) => !c.c.length))) return null;
   return { t: 'mat', l: '[', r: ']', rows: cells, bars: [] };
 }
