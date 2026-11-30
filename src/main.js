@@ -4592,27 +4592,40 @@ async function saveFile(ext, suffix, makeBlob) {
   if (bl) download(name, bl);
 }
 
-// En iPad, iPhone y Android un archivo se entrega con la hoja de Compartir del sistema: «Guardar en Archivos» deja elegir la carpeta,
-// incluida Google Drive (con su app instalada), iCloud o el dispositivo. En el PC, una descarga normal.
+// Entrega de un archivo. En iPad, iPhone y Android, con la hoja de Compartir del sistema: «Guardar en Archivos» deja elegir la carpeta,
+// incluida Google Drive (con su app instalada), iCloud o el dispositivo. En el PC, con el dialogo «Guardar como» del sistema donde lo
+// hay (Chrome y Edge), para elegir la carpeta (la de Google Drive para escritorio, por ejemplo); si no, una descarga normal.
 const mobileOS = () => /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPadOS se presenta como Mac
 function download(name, blob) {
   const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
-  let ok = false;
-  try { ok = mobileOS() && !!navigator.canShare?.({ files: [file] }); } catch (e) { ok = false; }
-  if (ok) { shareFile(file); return; }
+  let share = false;
+  try { share = mobileOS() && !!navigator.canShare?.({ files: [file] }); } catch (e) { share = false; }
+  if (share) { deliver(file, () => navigator.share({ files: [file] }), true); return; }
+  if (!mobileOS() && typeof window.showSaveFilePicker === 'function') { deliver(file, () => saveAsFile(file), false); return; }
   plainDownload(name, blob);
 }
-async function shareFile(file) {
-  try { await navigator.share({ files: [file] }); return; } catch (e) {
-    if (e?.name === 'AbortError') return; // cerro la hoja sin elegir
+async function saveAsFile(file) {
+  const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [])[1];
+  const types = ext ? [{ description: ext.toUpperCase(), accept: { [file.type || 'application/octet-stream']: ['.' + ext] } }] : undefined;
+  const h = await window.showSaveFilePicker({ suggestedName: file.name, ...(types ? { types } : {}) });
+  const w = await h.createWritable(); await w.write(file); await w.close();
+  toast('Guardado: ' + h.name);
+}
+// go: abre la hoja o el dialogo. El sistema lo bloquea si ya paso el toque (un PDF tarda en generarse): un boton lo abre con un toque nuevo.
+async function deliver(file, go, share) {
+  const fail = (e) => e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+  try { await go(); return; } catch (e) {
+    if (e?.name === 'AbortError') return; // cerro la hoja o el dialogo sin elegir
+    if (!fail(e)) { plainDownload(file.name, file); return; }
   }
-  // el sistema la bloquea si ya paso el toque (un PDF tarda en generarse): un boton la abre con un toque nuevo
   const dlg = $('dlgShare');
   $('shareMsg').textContent = `«${file.name}» está listo.`;
+  $('shareHint').textContent = share ? 'En la hoja de Compartir, «Guardar en Archivos» deja elegir Google Drive, iCloud o el dispositivo.' : 'Elige la carpeta donde guardarlo (por ejemplo, la de Google Drive).';
+  $('shareGo').textContent = share ? 'Guardar o compartir…' : 'Guardar…';
   $('shareCancel').onclick = () => dlg.close();
   $('shareGo').onclick = async () => {
     dlg.close();
-    try { await navigator.share({ files: [file] }); } catch (e) { if (e?.name !== 'AbortError') plainDownload(file.name, file); }
+    try { await go(); } catch (e) { if (e?.name !== 'AbortError') plainDownload(file.name, file); }
   };
   dlg.showModal();
 }

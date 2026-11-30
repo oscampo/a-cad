@@ -103,9 +103,9 @@ Además, la app recuerda el último dibujo **solo en este navegador**: guarda un
 
 ### Google Drive, iCloud y otras carpetas
 
-En el iPad, el iPhone y Android, **Guardar** (y también las exportaciones PNG, PDF, SVG y DXF) abre la hoja de **Compartir** del sistema: **Guardar en Archivos** deja elegir la carpeta, incluida **Google Drive** (con la app de Google Drive instalada), iCloud o el dispositivo. **Abrir** usa el selector de archivos del sistema, que también muestra Google Drive. En el PC, el archivo se descarga; con Google Drive para escritorio, basta guardarlo o abrirlo desde su carpeta.
+En el iPad, el iPhone y Android, **Guardar** (y también las exportaciones PNG, PDF, SVG y DXF) abre la hoja de **Compartir** del sistema: **Guardar en Archivos** deja elegir la carpeta, incluida **Google Drive** (con la app de Google Drive instalada), iCloud o el dispositivo. **Abrir** usa el selector de archivos del sistema, que también muestra Google Drive. En el PC, con Chrome o Edge se abre el diálogo **Guardar como** del sistema para elegir la carpeta: con **Google Drive para escritorio** instalado, la de Google Drive (la unidad G: en Windows); en otros navegadores, el archivo se descarga. Para abrir, el selector de archivos también llega a esa carpeta.
 
-Si el archivo tarda en generarse (un PDF grande), aparece «… está listo» con el botón **Guardar o compartir…**: el sistema pide un toque nuevo para abrir la hoja.
+Si el archivo tarda en generarse (un PDF grande), aparece «… está listo» con el botón **Guardar o compartir…** (en el PC, **Guardar…**): el sistema pide un toque o clic nuevo para abrir la hoja o el diálogo.
 
 ## Datos del dispositivo
 
