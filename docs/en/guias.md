@@ -1,4 +1,4 @@
-<!-- es: e2622097ac -->
+<!-- es: 7b778032b6 -->
 # Task guides
 
 Each guide solves a concrete task, step by step, with an example drawing that opens in the app. For the detail of each tool, follow the links to the chapter that explains it.
@@ -136,7 +136,7 @@ The cut lines and the marking lines (a fold, for example) are separated by color
 1. Draw the part: the outline, the holes and the fold line.
 2. Select the cut lines and give them a style (for example, red and continuous) in the [Style](10-estilo-capas-y-vista.md#style) panel.
 3. Select the fold line and give it another style (for example, blue and dashed).
-4. Choose ![SVG for laser cutting](../icons/svg.svg) **SVG for laser cutting** in the [File button](11-archivo-y-exportacion.md#file-button).
+4. In the [File button](11-archivo-y-exportacion.md#file-button) choose ![Export](../icons/export.svg) **Export…** and then ![SVG for laser cutting](../icons/laser.svg) **SVG for laser cutting**.
 5. Each line class (type, color and width) is assigned to **Cut**, **Mark** or **Skip**: assign Cut to the red ones and Mark to the blue one.
 
 ### What you will see

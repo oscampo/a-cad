@@ -93,6 +93,15 @@ body.nolabels .grid2 button { justify-content: center; padding: 4px; }
 .grp.filtered::before { content: ""; position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 4px; background: var(--warn); }
 #fly { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 #fly button { justify-content: flex-start; text-align: left; white-space: nowrap; }
+#fly .flysep { border-top: 1px solid var(--line); margin: 2px 4px 0; padding-top: 4px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+#fly .flysep:empty { padding-top: 0; }
+#exList { display: flex; flex-direction: column; gap: 6px; min-width: min(340px, calc(100vw - 48px)); }
+#exList .exitem { display: flex; gap: 10px; align-items: center; justify-content: flex-start; text-align: left; padding: 8px 10px; min-height: 52px; }
+#exList .exitem > i { flex: none; width: 26px; height: 26px; }
+#exList .exitem > i svg { width: 100%; height: 100%; }
+#exList .exitem span { display: flex; flex-direction: column; gap: 2px; }
+#exList .exitem small { color: var(--muted); font-size: 12px; }
+#exList .exitem.on small { color: inherit; opacity: .8; }
 dialog.help { width: min(980px, calc(100vw - 16px)); max-width: none; padding: 0; }
 dialog.help[open] { display: flex; flex-direction: column; height: min(88vh, 820px); max-height: calc(100vh - 16px); overflow: hidden; }
 dialog.help #helpWrap { display: flex; flex: 1 1 auto; min-height: 0; }
@@ -476,13 +485,18 @@ body.nopanel #panel { display: none; }
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fPng"></button><button id="fPdf"></button>
-  <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button>
+  <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fExport"></button>
   <input type="file" id="fileIn" accept=".json,application/json">
   <button id="fImg"></button><input type="file" id="imgIn" accept="image/*"><button id="libIns"></button><button id="dataMgr"></button>
   <button id="ghSave"></button><button id="ghOpen"></button><button id="ghCfg"></button>
   <button id="trTrace"></button><button id="trClear"></button><button id="mkReset"></button><button id="trSpline"></button><button id="spClose"></button><button id="spOffset"></button>
 </div>
 <footer id="statusWrap"><span id="status">Listo</span><button id="statusHelp" type="button" title="Ayuda de esta herramienta" aria-label="Ayuda de esta herramienta">?</button></footer>
+<dialog id="dlgX"><form method="dialog">
+  <p style="margin:0 0 8px"><b>Exportar</b></p>
+  <div id="exList"></div>
+  <div class="actions"><button type="button" id="exCancel">Cancelar</button></div>
+</form></dialog>
 <dialog id="dlgL"><form method="dialog">
   <p style="margin:0 0 8px"><b>SVG para corte láser</b></p>
   <div class="row"><label for="lsUnit">1 unidad del dibujo =</label><input type="number" id="lsUnit" step="any" min="0"><span>mm</span></div>

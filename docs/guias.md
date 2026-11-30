@@ -135,7 +135,7 @@ Las líneas de corte y las de marcado (un pliegue, por ejemplo) se separan por c
 1. Dibuja la pieza: el contorno, los agujeros y la línea de pliegue.
 2. Selecciona las líneas de corte y dales un estilo (por ejemplo, rojo y continua) en el panel [Estilo](10-estilo-capas-y-vista.md#estilo).
 3. Selecciona la línea de pliegue y dale otro estilo (por ejemplo, azul y discontinua).
-4. Elige ![SVG para corte láser](icons/svg.svg) **SVG para corte láser** en el [botón Archivo](11-archivo-y-exportacion.md#botón-archivo).
+4. En el [botón Archivo](11-archivo-y-exportacion.md#botón-archivo) elige ![Exportar](icons/export.svg) **Exportar…** y luego ![SVG para corte láser](icons/laser.svg) **SVG para corte láser**.
 5. Cada clase de línea (tipo, color y grosor) se manda a **Corte**, **Marcado** u **Omitir**: asigna Corte a las rojas y Marcado a la azul.
 
 ### Qué verás

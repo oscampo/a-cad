@@ -101,14 +101,13 @@ Ver [Copiar / Pegar](03-seleccionar-y-editar.md#copiar--pegar).
 
 El botón **Archivo** solo abre el desplegable: no ejecuta nada por sí mismo. Todo lo que trae es una acción.
 
-- ![Nuevo dibujo](icons/file-plus.svg) **Nuevo dibujo**, ![Guardar](icons/save.svg) **Guardar (.json)** y ![Abrir](icons/folder-open.svg) **Abrir…**: ver [Guardar / Abrir](11-archivo-y-exportacion.md#guardar--abrir).
-- ![Guardar en GitHub](icons/save.svg) **Guardar en GitHub…**, ![Abrir de GitHub](icons/folder-open.svg) **Abrir de GitHub…** y ![Configurar GitHub](icons/props.svg) **Configurar GitHub…**: ver [GitHub](11-archivo-y-exportacion.md#github).
-- ![Insertar imagen](icons/image.svg) **Insertar imagen…**: ver [Imágenes](03-seleccionar-y-editar.md#imágenes).
-- ![Insertar biblioteca](icons/folder-open.svg) **Insertar biblioteca…**: ver [Bibliotecas](09-simulaciones-graficas.md#bibliotecas).
-- ![Datos](icons/folder-open.svg) **Datos…**: ver [Datos del dispositivo](11-archivo-y-exportacion.md#datos-del-dispositivo).
-- ![PNG](icons/image.svg) **Exportar PNG**, ![SVG](icons/svg.svg) **Exportar SVG** y ![DXF](icons/dxf.svg) **Exportar DXF**: ver [PNG, SVG y DXF](11-archivo-y-exportacion.md#png).
-- ![PDF](icons/pdf.svg) **Exportar PDF**: ver [PDF](11-archivo-y-exportacion.md#pdf).
-- ![SVG para corte láser](icons/svg.svg) **SVG para corte láser…**: ver [SVG CUT](11-archivo-y-exportacion.md#svg-cut).
+El desplegable está ordenado en secciones:
+
+- ![Nuevo dibujo](icons/file-plus.svg) **Nuevo dibujo**, ![Abrir](icons/folder-open.svg) **Abrir…** y ![Guardar](icons/save.svg) **Guardar (.json)**: ver [Guardar / Abrir](11-archivo-y-exportacion.md#guardar--abrir).
+- **GitHub**: ![Abrir de GitHub](icons/gh-open.svg) **Abrir de GitHub…**, ![Guardar en GitHub](icons/gh-save.svg) **Guardar en GitHub…** y ![Configurar GitHub](icons/props.svg) **Configurar GitHub…**: ver [GitHub](11-archivo-y-exportacion.md#github).
+- **Insertar**: ![Insertar imagen](icons/image-plus.svg) **Insertar imagen…** (ver [Imágenes](03-seleccionar-y-editar.md#imágenes)) e ![Insertar biblioteca](icons/library.svg) **Insertar biblioteca…** (ver [Bibliotecas](09-simulaciones-graficas.md#bibliotecas)).
+- ![Datos](icons/database.svg) **Datos…**: ver [Datos del dispositivo](11-archivo-y-exportacion.md#datos-del-dispositivo).
+- ![Exportar](icons/export.svg) **Exportar…**: abre un cuadro con los formatos, ![PDF](icons/pdf.svg) PDF, ![PNG](icons/png.svg) PNG, ![SVG](icons/svg.svg) SVG, ![SVG para corte láser](icons/laser.svg) SVG para corte láser y ![DXF](icons/dxf.svg) DXF; ver [Exportar](11-archivo-y-exportacion.md#exportar).
 
 ---
 

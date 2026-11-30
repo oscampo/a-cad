@@ -33,6 +33,14 @@ import ctrGroup from 'lucide-static/icons/group.svg?raw';
 import ctrDissolve from 'lucide-static/icons/link-2-off.svg?raw';
 import ctrMake from 'lucide-static/icons/vector-square.svg?raw';
 import ungroup from 'lucide-static/icons/ungroup.svg?raw';
+import cloudUp from 'lucide-static/icons/cloud-upload.svg?raw';
+import cloudDown from 'lucide-static/icons/cloud-download.svg?raw';
+import library from 'lucide-static/icons/library.svg?raw';
+import database from 'lucide-static/icons/database.svg?raw';
+import fileImage from 'lucide-static/icons/file-image.svg?raw';
+import scissors from 'lucide-static/icons/scissors.svg?raw';
+import fileOutput from 'lucide-static/icons/file-output.svg?raw';
+import imagePlus from 'lucide-static/icons/image-plus.svg?raw';
 
 const S = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 
@@ -136,7 +144,7 @@ const custom = {
   labels: S('<path d="M4 7h16M4 12h10M4 17h16"/>'),
 };
 
-const generic = { 'ctr-group': ctrGroup, 'ctr-dissolve': ctrDissolve, 'ctr-make': ctrMake, ungroup, gear: cog, undo, redo, trash, fit, grid, magnet, eye, 'eye-off': eyeOff, layers, props: settings2, hand, save, 'folder-open': folderOpen, 'file-plus': filePlus, image, download, lock, equal, select: pointer, circle, ruler, 'pencil-ruler': pencilRuler, menu, unlock, 'list-tree': listTree, help, copy, paste };
+const generic = { 'ctr-group': ctrGroup, 'ctr-dissolve': ctrDissolve, 'ctr-make': ctrMake, ungroup, gear: cog, undo, redo, trash, fit, grid, magnet, eye, 'eye-off': eyeOff, layers, props: settings2, hand, save, 'folder-open': folderOpen, 'file-plus': filePlus, image, download, lock, equal, select: pointer, circle, ruler, 'pencil-ruler': pencilRuler, menu, unlock, 'list-tree': listTree, help, copy, paste, 'gh-save': cloudUp, 'gh-open': cloudDown, library, database, png: fileImage, laser: scissors, export: fileOutput, 'image-plus': imagePlus };
 
 function clean(raw) {
   // quita comentarios de licencia y atributos de tamano; el CSS fija el tamano

@@ -1,4 +1,4 @@
-<!-- es: 555ee35386 -->
+<!-- es: 92b96a6544 -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -102,14 +102,13 @@ See [Copy / Paste](03-seleccionar-y-editar.md#copy--paste).
 
 The **File** button only opens the dropdown: it does not run anything by itself. Everything in it is an action.
 
-- ![New drawing](../icons/file-plus.svg) **New drawing**, ![Save](../icons/save.svg) **Save (.json)** and ![Open](../icons/folder-open.svg) **Open…**: see [Save / Open](11-archivo-y-exportacion.md#save--open).
-- ![Save to GitHub](../icons/save.svg) **Save to GitHub…**, ![Open from GitHub](../icons/folder-open.svg) **Open from GitHub…** and ![Set up GitHub](../icons/props.svg) **Set up GitHub…**: see [GitHub](11-archivo-y-exportacion.md#github).
-- ![Insert image](../icons/image.svg) **Insert image…**: see [Images](03-seleccionar-y-editar.md#images).
-- ![Insert library](../icons/folder-open.svg) **Insert library…**: see [Libraries](09-simulaciones-graficas.md#libraries).
-- ![Data](../icons/folder-open.svg) **Data…**: see [Device data](11-archivo-y-exportacion.md#device-data).
-- ![PNG](../icons/image.svg) **Export PNG**, ![SVG](../icons/svg.svg) **Export SVG** and ![DXF](../icons/dxf.svg) **Export DXF**: see [PNG, SVG and DXF](11-archivo-y-exportacion.md#png).
-- ![PDF](../icons/pdf.svg) **Export PDF**: see [PDF](11-archivo-y-exportacion.md#pdf).
-- ![SVG for laser cutting](../icons/svg.svg) **SVG for laser cutting…**: see [SVG CUT](11-archivo-y-exportacion.md#svg-cut).
+The dropdown is arranged in sections:
+
+- ![New drawing](../icons/file-plus.svg) **New drawing**, ![Open](../icons/folder-open.svg) **Open…** and ![Save](../icons/save.svg) **Save (.json)**: see [Save / Open](11-archivo-y-exportacion.md#save--open).
+- **GitHub**: ![Open from GitHub](../icons/gh-open.svg) **Open from GitHub…**, ![Save to GitHub](../icons/gh-save.svg) **Save to GitHub…** and ![Set up GitHub](../icons/props.svg) **Set up GitHub…**: see [GitHub](11-archivo-y-exportacion.md#github).
+- **Insert**: ![Insert image](../icons/image-plus.svg) **Insert image…** (see [Images](03-seleccionar-y-editar.md#images)) and ![Insert library](../icons/library.svg) **Insert library…** (see [Libraries](09-simulaciones-graficas.md#libraries)).
+- ![Data](../icons/database.svg) **Data…**: see [Device data](11-archivo-y-exportacion.md#device-data).
+- ![Export](../icons/export.svg) **Export…**: opens a box with the formats, ![PDF](../icons/pdf.svg) PDF, ![PNG](../icons/png.svg) PNG, ![SVG](../icons/svg.svg) SVG, ![SVG for laser cutting](../icons/laser.svg) SVG for laser cutting and ![DXF](../icons/dxf.svg) DXF; see [Export](11-archivo-y-exportacion.md#export).
 
 ---
 

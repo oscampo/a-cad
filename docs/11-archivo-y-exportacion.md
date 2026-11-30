@@ -10,16 +10,23 @@ Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG,
 
 ![Archivo](icons/save.svg) **Botón Archivo** (barra, entre el menú y la ayuda) abre el [desplegable](desplegables.md#archivo) con:
 
-- ![Nuevo dibujo](icons/file-plus.svg) **Nuevo**
-- **Guardar**
-- ![Abrir](icons/folder-open.svg) **Abrir**
-- ![PNG](icons/image.svg) **PNG**
-- ![PDF](icons/pdf.svg) **PDF**
-- ![SVG](icons/svg.svg) **SVG**
-- ![SVG para corte láser](icons/svg.svg) **SVG para corte láser**
-- ![DXF](icons/dxf.svg) **DXF**
+- ![Nuevo dibujo](icons/file-plus.svg) **Nuevo**, ![Abrir](icons/folder-open.svg) **Abrir** y ![Guardar](icons/save.svg) **Guardar**
+- **GitHub**: abrir, guardar y configurar
+- **Insertar**: imagen y biblioteca
+- ![Datos](icons/database.svg) **Datos**
+- ![Exportar](icons/export.svg) **Exportar…**
 
-Antes estaban en una sección del menú de herramientas.
+## Exportar
+
+![Exportar](icons/export.svg) **Exportar…** abre un cuadro con todos los formatos, cada uno con una línea que dice para qué sirve:
+
+- ![PDF](icons/pdf.svg) **PDF**: hojas vectoriales, para imprimir o compartir.
+- ![PNG](icons/png.svg) **PNG**: imagen del dibujo.
+- ![SVG](icons/svg.svg) **SVG**: vectorial, para editar en otro programa.
+- ![SVG para corte láser](icons/laser.svg) **SVG para corte láser**: a escala real en mm, con corte y marcado (abre sus opciones).
+- ![DXF](icons/dxf.svg) **DXF**: para AutoCAD y otros programas CAD.
+
+El último formato que usaste queda resaltado; el orden no cambia.
 
 ## GitHub
 
@@ -126,13 +133,13 @@ Cada dato se puede **probar** (audio), **exportar** y **borrar**.
 
 ## PNG
 
-![PNG](icons/image.svg) **PNG** es una imagen del dibujo.
+![PNG](icons/png.svg) **PNG** es una imagen del dibujo.
 
 ![SVG](icons/svg.svg) **SVG**: vectorial.
 
 ## PDF
 
-![PDF](icons/pdf.svg) **Exportar PDF** genera un archivo PDF con una hoja por cada página del dibujo y lo guarda como cualquier otro archivo (en el iPad: Descargas, o Compartir → Guardar en Archivos).
+![PDF](icons/pdf.svg) **PDF** genera un archivo PDF con una hoja por cada página del dibujo y lo guarda como cualquier otro archivo (en el iPad: Descargas, o Compartir → Guardar en Archivos).
 
 - Es **vectorial**: líneas, rellenos, gráficas y ecuaciones se ven nítidos con cualquier aumento, y el texto se puede seleccionar y buscar.
 - Cada hoja tiene el tamaño exacto de la página (carta o A4), sin márgenes ni encabezados agregados; lo que se sale de la hoja no aparece. Sin página, sale una sola hoja del tamaño de lo dibujado.
@@ -143,7 +150,7 @@ Cada dato se puede **probar** (audio), **exportar** y **borrar**.
 
 ## SVG CUT
 
-![SVG para corte láser](icons/svg.svg) **SVG CUT** (corte láser): SVG a escala real en mm.
+![SVG para corte láser](icons/laser.svg) **SVG CUT** (corte láser): SVG a escala real en mm.
 
 Cada *clase de línea* (tipo, color y grosor) se manda a:
 

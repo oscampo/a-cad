@@ -4886,7 +4886,11 @@ document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setT
 // ---- botones desplegables: cada grupo muestra la ultima herramienta usada; toca de nuevo (con el grupo activo),
 // toca la esquina marcada o mantén presionado para ver las demás.
 const GROUPS = {
-  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fSave', 'save', 'Guardar (.json)'], ['fLoad', 'folder-open', 'Abrir…'], ['ghSave', 'save', 'Guardar en GitHub…'], ['ghOpen', 'folder-open', 'Abrir de GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'], ['fImg', 'image', 'Insertar imagen…'], ['libIns', 'folder-open', 'Insertar biblioteca…'], ['dataMgr', 'folder-open', 'Datos…'], ['fPng', 'image', 'Exportar PNG'], ['fPdf', 'pdf', 'Exportar PDF'], ['fSvg', 'svg', 'Exportar SVG'], ['fLaser', 'svg', 'SVG para corte láser…'], ['fDxf', 'dxf', 'Exportar DXF']],
+  // ['-', null, 'Titulo'] es un separador de seccion (titulo vacio: solo la linea); no es una herramienta
+  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fLoad', 'folder-open', 'Abrir…'], ['fSave', 'save', 'Guardar (.json)'],
+    ['-', null, 'GitHub'], ['ghOpen', 'gh-open', 'Abrir de GitHub…'], ['ghSave', 'gh-save', 'Guardar en GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'],
+    ['-', null, 'Insertar'], ['fImg', 'image-plus', 'Insertar imagen…'], ['libIns', 'library', 'Insertar biblioteca…'],
+    ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ['fExport', 'export', 'Exportar…']],
   spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'spline', 'Equidistante…']],
   sel: [['select', 'select', 'Seleccionar y arrastrar (V)'], ['filter', 'filter', 'Filtrar la selección…']],
   line: [['line', 'line', 'Línea (L)'], ['vector', 'vector', 'Vector: línea con flecha y magnitud (W). Con una línea seleccionada, la convierte en vector'], ['mline', 'mline', 'Línea de punto medio (M)'], ['cline', 'cline', 'Línea constructiva (K)']],
@@ -4900,7 +4904,7 @@ const GROUPS = {
 };
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
-const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fImg', 'libIns', 'dataMgr','fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
+const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
 const MENU_ONLY = new Set(['file']); // el boton solo abre el desplegable (nunca ejecuta algo, p. ej. "Nuevo")
 const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id);
 // Vector <-> linea con lo seleccionado: con una linea (y uno de sus extremos, la cabeza) seleccionada, «Vector» la convierte;
@@ -5726,6 +5730,7 @@ function openFly(b) {
   const g = b.dataset.group, el = document.createElement('div');
   el.id = 'fly';
   for (const [id, icon, tip, short] of GROUPS[g]) {
+    if (id === '-') { const h = document.createElement('div'); h.className = 'flysep'; h.textContent = tip; el.appendChild(h); continue; }
     const label = short || tip, x = document.createElement('button');
     x.title = tip; x.dataset.ico = icon;
     x.innerHTML = `<i>${iconSvg(icon)}</i><span>${label}</span>`;
@@ -6994,6 +6999,26 @@ $('fileIn').onchange = async (e) => {
 };
 $('fPng').onclick = exportPNG;
 $('fPdf').onclick = exportPDF;
+// «Exportar…»: un cuadro con los formatos; el ultimo usado queda marcado (el orden no cambia, para no perder la costumbre)
+const EXPORTS = [['fPdf', 'pdf', 'PDF', 'Hojas vectoriales, para imprimir o compartir'], ['fPng', 'png', 'PNG', 'Imagen del dibujo'],
+  ['fSvg', 'svg', 'SVG', 'Vectorial, para editar en otro programa'], ['fLaser', 'laser', 'SVG para corte láser…', 'A escala real en mm, con corte y marcado'],
+  ['fDxf', 'dxf', 'DXF', 'Para AutoCAD y otros programas CAD']];
+$('fExport').onclick = () => {
+  const box = $('exList');
+  box.textContent = '';
+  for (const [id, icon, name, desc] of EXPORTS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'exitem'; b.dataset.ico = icon; b.disabled = $(id).disabled;
+    b.innerHTML = `<i>${iconSvg(icon)}</i><span><b></b><small></small></span>`;
+    b.querySelector('b').textContent = name; b.querySelector('small').textContent = desc;
+    if (opts.lastExport === id) b.classList.add('on');
+    b.onclick = () => { $('dlgX').close(); opts.lastExport = id; persist(); $(id).click(); };
+    box.appendChild(b);
+  }
+  $('dlgX').showModal();
+  (box.querySelector('.on') || box.firstChild)?.focus();
+};
+$('exCancel').onclick = () => $('dlgX').close();
 $('fImg').onclick = () => $('imgIn').click();
 $('imgIn').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; insertImage(f); };
 

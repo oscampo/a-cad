@@ -55,7 +55,7 @@ t('Botones desplegables: cada boton de cada desplegable de la app (GROUPS en mai
   for (const file of ['docs/desplegables.md', 'docs/en/desplegables.md']) {
     const md = norm(readFileSync(new URL('../' + file, import.meta.url), 'utf8'));
     const used = new Set([...md.matchAll(/icons\/([\w-]+)\.svg/g)].map((m) => m[1]));
-    for (const [g, items] of Object.entries(groups)) for (const [id, icon] of items) assert.ok(used.has(icon), `${file}: falta el boton «${id}» (icono ${icon}) del grupo «${g}»`);
+    for (const [g, items] of Object.entries(groups)) for (const [id, icon] of items) if (id !== '-') assert.ok(used.has(icon), `${file}: falta el boton «${id}» (icono ${icon}) del grupo «${g}»`);
   }
 });
 

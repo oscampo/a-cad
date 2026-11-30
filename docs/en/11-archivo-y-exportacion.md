@@ -1,4 +1,4 @@
-<!-- es: a685120728 -->
+<!-- es: 2b30c435c5 -->
 # 11. File and export
 
 Saving and opening drawings (also in a GitHub repository) and exporting to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -11,16 +11,23 @@ Saving and opening drawings (also in a GitHub repository) and exporting to PNG, 
 
 ![File](../icons/save.svg) **File button** (bar, between the menu and help) opens the [dropdown](desplegables.md#file) with:
 
-- ![New drawing](../icons/file-plus.svg) **New**
-- **Save**
-- ![Open](../icons/folder-open.svg) **Open**
-- ![PNG](../icons/image.svg) **PNG**
-- ![PDF](../icons/pdf.svg) **PDF**
-- ![SVG](../icons/svg.svg) **SVG**
-- ![SVG for laser cutting](../icons/svg.svg) **SVG for laser cutting**
-- ![DXF](../icons/dxf.svg) **DXF**
+- ![New drawing](../icons/file-plus.svg) **New**, ![Open](../icons/folder-open.svg) **Open** and ![Save](../icons/save.svg) **Save**
+- **GitHub**: open, save and set up
+- **Insert**: image and library
+- ![Data](../icons/database.svg) **Data**
+- ![Export](../icons/export.svg) **Export…**
 
-They used to be in a section of the tools menu.
+## Export
+
+![Export](../icons/export.svg) **Export…** opens a box with all the formats, each with a line saying what it is for:
+
+- ![PDF](../icons/pdf.svg) **PDF**: vector sheets, to print or share.
+- ![PNG](../icons/png.svg) **PNG**: image of the drawing.
+- ![SVG](../icons/svg.svg) **SVG**: vector, to edit in another program.
+- ![SVG for laser cutting](../icons/laser.svg) **SVG for laser cutting**: real scale in mm, with cut and mark (opens its options).
+- ![DXF](../icons/dxf.svg) **DXF**: for AutoCAD and other CAD programs.
+
+The last format you used is highlighted; the order does not change.
 
 ## GitHub
 
@@ -127,13 +134,13 @@ Each item can be **tested** (audio), **exported** and **deleted**.
 
 ## PNG
 
-![PNG](../icons/image.svg) **PNG** is an image of the drawing.
+![PNG](../icons/png.svg) **PNG** is an image of the drawing.
 
 ![SVG](../icons/svg.svg) **SVG**: vector.
 
 ## PDF
 
-![PDF](../icons/pdf.svg) **Export PDF** creates a PDF file with one sheet per page of the drawing and saves it like any other file (on iPad: Downloads, or Share → Save to Files).
+![PDF](../icons/pdf.svg) **PDF** creates a PDF file with one sheet per page of the drawing and saves it like any other file (on iPad: Downloads, or Share → Save to Files).
 
 - It is **vector**: lines, fills, graphs and equations stay sharp at any zoom, and the text can be selected and searched.
 - Each sheet has the exact page size (letter or A4), with no added margins or headers; whatever falls outside the sheet does not appear. Without a page, a single sheet the size of the drawing comes out.
@@ -144,7 +151,7 @@ Each item can be **tested** (audio), **exported** and **deleted**.
 
 ## SVG CUT
 
-![SVG for laser cutting](../icons/svg.svg) **SVG CUT** (laser cutting): SVG at real scale in mm.
+![SVG for laser cutting](../icons/laser.svg) **SVG CUT** (laser cutting): SVG at real scale in mm.
 
 Each *line class* (type, color and width) is assigned to:
 
