@@ -59,6 +59,14 @@ t('texto: queda como texto, con la fuente, alineado y en la linea base alfabetic
   assert.match(s, /<text x="80" y="80"[^>]*textLength="10" lengthAdjust="spacingAndGlyphs">abcd<\/text>/);
 });
 
+t('fillRect y strokeRect con la matriz: se trasladan una sola vez (el fondo de un texto queda bajo el texto)', () => {
+  const c = ctx();
+  c.save(); c.translate(30, 40); c.fillStyle = '#ff0'; c.fillRect(0, 0, 10, 5); c.strokeRect(0, 0, 10, 5); c.restore();
+  const s = c.toSVG('1mm', '1mm');
+  assert.equal((s.match(/d="M30 40L40 40L40 45L30 45Z"/g) || []).length, 2);
+  assert.doesNotMatch(s, /transform=/);
+});
+
 t('texto rotado: lleva la matriz; una hoja vacia es un svg valido', () => {
   const c = ctx();
   c.font = '10px sans-serif'; c.translate(20, 50); c.rotate(-Math.PI / 2); c.fillText('y', 0, 0);

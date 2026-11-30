@@ -30,7 +30,7 @@ await t('una hoja: tamaño exacto, trazos, rellenos, recorte, texto con griego y
   const W = 215.9 * 96 / 25.4, H = 279.4 * 96 / 25.4, c = new SvgCtx(W, H, fake());
   c.strokeStyle = '#00000080'; c.lineWidth = 2; c.setLineDash([4, 2]); c.beginPath(); c.arc(100, 100, 30, 0, 7); c.stroke();
   const p = c.newPath(); p.rect(10, 10, 50, 50); p.rect(20, 20, 10, 10); c.fillStyle = 'rgba(255,0,0,0.4)'; c.fill(p, 'evenodd');
-  c.save(); c.beginPath(); c.rect(0, 0, 300, 300); c.clip(); c.font = 'italic 16px "Times New Roman", serif'; c.fillStyle = '#000'; c.fillText('θ_i := ∑ n⋅δ ≤ √x ⋮ …', 40, 200); c.restore();
+  c.save(); c.beginPath(); c.rect(0, 0, 300, 300); c.clip(); c.font = 'italic 16px "Times New Roman", serif'; c.fillStyle = '#000'; c.fillText('θ_i := ∑ n⋅δ ≤ √x ⋮ … a = ⚠', 40, 200); c.restore();
   c.save(); c.translate(50, 400); c.rotate(-Math.PI / 2); c.font = '10px sans-serif'; c.fillText('eje y', 0, 0); c.restore();
   const { bytes, missing } = await buildPdf([{ ctx: c, wmm: 215.9, hmm: 279.4 }, { ctx: new SvgCtx(W, H, fake()), wmm: 215.9, hmm: 279.4 }], { loadFont });
   assert.deepEqual(missing, []); // todo tiene letra (⋅ y ⋮ por su reemplazo)

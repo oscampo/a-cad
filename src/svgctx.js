@@ -114,7 +114,8 @@ export class SvgCtx {
   bezierCurveTo(...a) { this.path.m = this.st.m; this.path.curveTo(...a); }
   closePath() { this.path.closePath(); }
   // un camino propio (newPath) se dibuja con la matriz actual (tr); el del contexto ya la lleva
-  args(p) { if (!(p instanceof SvgPath)) return null; const own = p !== this.path && !isId(this.st.m); return { path: p, tr: own ? this.st.m.slice() : null }; }
+  // (los de fillRect/strokeRect ya se arman con la matriz: no se les aplica otra vez)
+  args(p) { if (!(p instanceof SvgPath)) return null; const own = p !== this.path && isId(p.m) && !isId(this.st.m); return { path: p, tr: own ? this.st.m.slice() : null }; }
   visible(bb, pad = 0, tr = null) {
     if (tr) return true; // con transformacion no se recorta (no pasa en render)
     return !(bb[2] + pad < 0 || bb[0] - pad > this.W || bb[3] + pad < 0 || bb[1] - pad > this.H);

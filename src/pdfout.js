@@ -43,7 +43,7 @@ export function parseColor(c, norm) {
 }
 
 // Letras que ninguna Liberation tiene: la mas parecida que si tienen (si tampoco, se deja y sale el recuadro vacio).
-const SUBST = { '⋅': '·', '∙': '·', '⋮': '⁞', '⋯': '…', '⋱': '…', '−': '-', '′': "'", '″': '"', '⟨': '<', '⟩': '>', '∗': '*' };
+const SUBST = { '⋅': '·', '∙': '·', '⋮': '⁞', '⋯': '…', '⋱': '…', '−': '-', '′': "'", '″': '"', '⟨': '<', '⟩': '>', '∗': '*', '⚠': '▲', '▶': '►', '✓': '√', '✔': '√', '✗': '×', '✘': '×' }; // ⚠ (avisos de error): un triangulo lleno
 
 // pages: [{ ctx: SvgCtx, wmm, hmm }]. loadFont(nombre de archivo sin extension) -> ArrayBuffer. loadImage(it) -> {bytes, png} o null.
 export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CAD' } = {}) {
