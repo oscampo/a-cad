@@ -67,8 +67,8 @@ export function calcNotation(seg) {
     const body = (e) => { const s2 = calcNotation(e); return atomic(e) ? s2 : '(' + s2 + ')'; };
     if (m[1] === 'deriv' && (A.length === 2 || A.length === 3) && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*$/.test(A[1])) {
       const n = A.length === 3 ? A[2] : '';
-      rep = (n ? `(d^${n})/(d${A[1]}^${n})` : `(d)/(d${A[1]})`) + ' ' + body(A[0]);
-    } else if (m[1] === 'integral' && A.length === 2 && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*$/.test(A[1])) rep = `\\int ${body(A[0])} d${A[1]}`;
+      rep = (n ? `(d^${n})/(d${A[1]}^${n})` : `(d)/(d${A[1]})`) + '\\ ' + body(A[0]); // «\ »: un espacio fino entre la fraccion y lo que se deriva
+    } else if (m[1] === 'integral' && A.length === 2 && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*$/.test(A[1])) rep = `\\int ${body(A[0])}\\ d${A[1]}`;
     if (rep === null) continue;
     out += seg.slice(at, m.index) + rep; at = a.end + 1; re.lastIndex = a.end + 1;
   }

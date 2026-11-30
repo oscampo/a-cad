@@ -96,15 +96,15 @@ await t('lo que no se puede: un ⚠ con el motivo, nunca un resultado sin compro
 await t('en un texto: «≡» con el resultado; «g(x):deriv(f(x); x)==» deja la derivada como formula de g', () => {
   const d = page('f(x;y):x^2*y+sin(y)\ng(x;y):deriv(f(x;y); x)==\nx:3\ny:2\ng(x;y)=\nderiv(f(x;y); x)==');
   const s = shown(d);
-  assert.match(s, /g\(x;y\):=\(d\)\/\(dx\) f\(x;y\)-=2\*x\*y/);
+  assert.match(s, /g\(x;y\):=\(d\)\/\(dx\)\\ f\(x;y\)-=2\*x\*y/);
   assert.match(s, /g\(x;y\)=12/);
-  assert.match(s, /\(d\)\/\(dx\) f\(x;y\)-=2\*x\*y/);
+  assert.match(s, /\(d\)\/\(dx\)\\ f\(x;y\)-=2\*x\*y/);
 });
 
 await t('dibujo: deriv -> d/dx, deriv de orden n -> d^n/dx^n, integral indefinida -> ∫ … dx', () => {
-  assert.equal(calcNotation('deriv(x^2; x)'), '(d)/(dx) (x^2)');
-  assert.equal(calcNotation('deriv(f(x); x; 2)'), '(d^2)/(dx^2) f(x)');
-  assert.equal(calcNotation('integral(x*e^x; x)'), '\\int (x*e^x) dx');
+  assert.equal(calcNotation('deriv(x^2; x)'), '(d)/(dx)\\ (x^2)'); // «\ »: espacio fino
+  assert.equal(calcNotation('deriv(f(x); x; 2)'), '(d^2)/(dx^2)\\ f(x)');
+  assert.equal(calcNotation('integral(x*e^x; x)'), '\\int (x*e^x)\\ dx');
   assert.equal(calcNotation('int_0^1(x^2)dx'), '\\int_0^1(x^2)dx'); // escrito asi tambien se dibuja con ∫
   assert.equal(calcNotation('\\int_0^1(x^2)dx'), '\\int_0^1(x^2)dx'); // con «\» ya estaba
   assert.equal(calcNotation('integral(x; x; 0; 1)'), 'integral(x; x; 0; 1)'); // con limites no cambia
