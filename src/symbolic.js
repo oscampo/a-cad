@@ -311,6 +311,12 @@ function runProgs(n, vars, depth = 0) {
       }
       return { ...n, args };
     }
+    case 'name': { // «m::seq(for(…); m)»: una formula que es un programa se ejecuta donde se usa
+      const fo = vars?.[n.v];
+      if (!fo?.formula || !PROG_RE.test(String(fo.fn.body))) return n;
+      if (depth > 12) throw err(`«${n.v}» se usa a sí misma demasiadas veces`);
+      return runProgs(formulaAst(n.v, vars, depth), vars, depth + 1);
+    }
     case 'neg': return { ...n, a: R(n.a) };
     case 'bin': case 'eq': return { ...n, a: R(n.a), b: R(n.b) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map(R)) };
@@ -446,7 +452,16 @@ function lift(n, vars, depth = 0) {
       if (rows.some((r) => r.some(isMat))) throw err('Una matriz dentro de otra (por bloques) todavía no se calcula de forma simbólica');
       return { k: 'mat', rows };
     }
-    case 'name': return vars?.[n.v]?.formula ? lift(formulaAst(n.v, vars, depth), vars, depth + 1) : n;
+    case 'name': {
+      if (vars?.[n.v]?.formula) { // «f::…»: su formula (si es un programa, ejecutado)
+        if (depth > 12) throw err(`«${n.v}» se usa a sí misma demasiadas veces`);
+        const body = formulaAst(n.v, vars, depth);
+        return lift(PROG_RE.test(String(vars[n.v].fn.body)) ? runProgs(body, vars, depth + 1) : body, vars, depth + 1);
+      }
+      const sb = splitSub(n.v); // «m_(1,2)» con m una formula que da una matriz: su elemento
+      if (sb && vars?.[sb.base]?.formula && sb.at.every((a) => a.k === 'num' && /^[1-9]\d*$/.test(a.v))) return lift({ k: 'idx', a: { k: 'name', v: sb.base }, at: sb.at.map((a) => Number(a.v)) }, vars, depth);
+      return n;
+    }
     case 'idx': { // un elemento: con una posicion, de un vector; con dos, fila y columna
       const a = L(n.a);
       if (!isMat(a)) throw err('Solo se puede pedir un elemento de un vector o una matriz');

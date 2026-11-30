@@ -100,7 +100,7 @@ export function indexParts(raw) {
 }
 function indexOfVar(raw, vars) {
   const ip = indexParts(raw), x = ip && Object.prototype.hasOwnProperty.call(vars, ip.base) ? vars[ip.base] : null;
-  return x && (x.vec || x.mat || x.cells || x.loc || x.strs || x.gen) ? ip : null; // gen.list: un spline o un grupo de contorno: s_i es su i-esimo punto, k1_i su i-esimo elemento
+  return x && (x.vec || x.mat || x.cells || x.loc || x.strs || x.gen || x.formula) ? ip : null; // formula: «m::[…]», m_(1,2) es un elemento de su valor // gen.list: un spline o un grupo de contorno: s_i es su i-esimo punto, k1_i su i-esimo elemento
 }
 const splitIdx = (s, mode = decimalMode()) => { // «i, j+1» -> ['i', 'j+1'] (las comas de dentro de parentesis no separan)
   const out = []; let d = 0, cur = '';
@@ -2140,6 +2140,16 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (isOp('+')) { p++; return unary(); }
     return power();
   }
+  // el valor de una formula «f::…» con las variables de este punto; si con numeros no se puede (un programa que deriva otra formula,
+  // «x_k» como simbolo), de forma simbolica y luego con numeros
+  function formulaValue(name) {
+    try { return callUser(name, []); } catch (e) {
+      if (!SYM_CALL || e.pending) throw e;
+      let txt; try { txt = SYM_CALL(name, vars); } catch (e2) { if (e2.pending) throw e2; throw e; }
+      const r = evalExpr(txt, { radians, vars, allowMat: true, allowCplx: true, depth: depth + 1, globals });
+      return r.mat ? wd({ m: r.mat, ...(r.mi ? { mi: r.mi } : {}) }, r.dim) : { v: r.value, ...(r.im ? { im: r.im } : {}), r: r.rad, d: r.dim };
+    }
+  }
   // un elemento, una fila, una columna o una parte de x ({ vec } o { mat, mi, d }): v_2, A_(i,j), A_(i,:), A_(2..4,1); base: el nombre para los mensajes
   function elemOf(x, src, base) {
       const xd = x.d, m = x.mat || [x.vec], R = m.length, C = m[0].length, name = `${base}_(${src})`;
@@ -2307,6 +2317,11 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (ix.length === 2) { rs = pick(ix[0], R, 'f'); cs = pick(ix[1], C, 'c'); } else if (R === 1) { rs = [1]; cs = pick(ix[0], C, 'e'); } else { rs = pick(ix[0], R, 'e'); cs = [1]; }
       return cellsToValue(rs.map((r) => cs.map((c) => grid[r - 1][c - 1])));
     }
+    if (k.t === 'idx' && vars[k.base]?.formula) { // «m::[…]» o un programa que da una matriz: el elemento de su valor
+      const a = formulaValue(k.base);
+      if (!isM(a)) throw new Error(`«${k.base}» no es un vector ni una matriz: no lleva índice`);
+      return elemOf({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}), d: a.d }, k.src, k.base);
+    }
     if (k.t === 'idx') { // v_2, A_(i,j), A_(i,:), A_(:,j): un elemento, una fila o una columna (los indices empiezan en 1)
       if (!vars[k.base].vec && !vars[k.base].mat) throw new Error(vars[k.base].unset ? `«${k.base}» se usa antes de darle un valor` : `«${k.base}» no es un vector ni una matriz: no lleva índice`);
       return elemOf(vars[k.base], k.src, k.base);
@@ -2333,7 +2348,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       }
       if (vars[k.v].formula) { // «f::expr»: una formula (sin parametros); con numeros vale la formula con las variables de este punto
         if (isOp('(')) throw new Error(`«${k.v}» es una fórmula (${k.v}::…), no una función: se usa sin paréntesis`);
-        return callUser(k.v, []);
+        return formulaValue(k.v);
       }
       if (!isOp('(')) throw new Error(`«${k.v}» es una función: escríbela con paréntesis, p. ej. ${k.v}(…)`);
       p++;

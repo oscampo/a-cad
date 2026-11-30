@@ -213,6 +213,15 @@ await t('numerico con una formula como valor: «Hesse(f)=» se calcula de forma 
   assert.match(s, /2\*Hesse\(f\)=\[4, 24; 24, 48\]/);
   d.texts.t0.text = script.replace('m_(j,k):', 'm_(j,k)::');
   assert.match(shown(d), /\nHesse\(f\)=⚠/);
+  // una formula que es un programa (sin script): se ejecuta donde se usa, con «==» y con «=»; sus elementos con m_(i,j)
+  const d2 = page('', 'f::x_1^2*x_2^3-5*x_1+x_2\nn:2\nfor(j;1..n;for(k;1..n;m_(j,k):deriv(deriv(f;x_k);x_j)))\nm==\nm::seq(for(j;1..n;for(k;1..n;m_(j,k):deriv(deriv(f;x_k);x_j)));m)\nm==\nm_(1;2)==\nx_1:2\nx_2:1\nm=\nm_(1;2)=');
+  d2.pts.p1.y = -200;
+  const s2 = shown(d2);
+  assert.match(s2, /\)\)\nm-=m\n/); // la linea suelta no se calcula y su m es local: m sigue siendo un simbolo
+  assert.match(s2, /\nm-=\[2\*x_2\^3, 6\*x_1\*x_2\^2; 6\*x_1\*x_2\^2, 6\*x_2\*x_1\^2\]/);
+  assert.match(s2, /m_\(1;2\)-=6\*x_1\*x_2\^2/);
+  assert.match(s2, /\nm=\[2, 12; 12, 24\]/);
+  assert.match(s2, /m_\(1;2\)=12/);
   assert.throws(() => sym('seq(a::x^2; a)'), /se asigna con «:», no con «::»/);
   assert.throws(() => evalExpr('seq(a::2; a)'), /se asigna con «:», no con «::»/);
 });
