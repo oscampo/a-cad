@@ -89,6 +89,7 @@ function lex(src) {
     // programas (seq, for, while, if): «a:valor», rangos «1..n», comparaciones
     if ((m = /^(<=|>=|!=|<|>|≤|≥|≠)/.exec(s.slice(i)))) { out.push({ t: 'op', v: { '≤': '<=', '≥': '>=', '≠': '!=' }[m[1]] || m[1] }); i += m[1].length; continue; }
     if (s.startsWith('..', i)) { out.push({ t: 'op', v: '..' }); i += 2; continue; }
+    if (c === '.' && '*/^'.includes(s[i + 1] || ' ')) { out.push({ t: 'op', v: '.' + s[i + 1] }); i += 2; continue; } // elemento a elemento: .* ./ .^
     if (c === ':' && s[i + 1] === ':') throw err('Dentro de un programa se asigna con «:», no con «::»: si guarda fórmulas o números lo decide cómo se calcula el programa (con == o recibiendo una fórmula)');
     if (c === ':' && s[i + 1] !== '=') { out.push({ t: 'op', v: ':' }); i++; continue; }
     if ('∧∨¬⊕'.includes(c)) { out.push({ t: 'name', v: { '∧': 'and', '∨': 'or', '¬': 'not', '⊕': 'xor' }[c] }); i++; continue; } // como las palabras and, or, not, xor
@@ -135,14 +136,19 @@ export function toAst(src) {
   const term = () => {
     let a = unary();
     for (;;) {
-      if (isOp('*') || isOp('/')) { const op = T[p++].v; a = { k: 'bin', op, a, b: unary() }; continue; }
+      if (isOp('*') || isOp('/') || isOp('.*') || isOp('./')) { const op = T[p++].v; a = { k: 'bin', op, a, b: unary() }; continue; }
       if (startsAtom(peek()) && (T[p - 1]?.t === 'num' || T[p - 1]?.t === 'unit' || (T[p - 1]?.t === 'op' && T[p - 1].v === ')'))) { a = { k: 'bin', op: '*', a, b: power() }; continue; } // «2x», «2(x+1)», «(a)(b)»
       if (peek()?.t === 'unit') { a = { k: 'bin', op: '*', a, b: { k: 'unit', v: T[p++].v } }; continue; } // «x'kN»
       return a;
     }
   };
   const unary = () => { if (isOp('-')) { p++; return { k: 'neg', a: unary() }; } if (isOp('+')) { p++; return unary(); } return power(); };
-  const power = () => { const b = index(atom()); if (isOp('^')) { p++; return { k: 'bin', op: '^', a: b, b: unary() }; } return b; };
+  const power = () => {
+    const b = index(atom());
+    if (isOp('^') && T[p + 1]?.t === 'name' && T[p + 1].v === 'T') { p += 2; return index({ k: 'tr', a: b }); } // A^T: la transpuesta (como en el evaluador)
+    if (isOp('^') || isOp('.^')) { const op = T[p++].v; return { k: 'bin', op, a: b, b: unary() }; }
+    return b;
+  };
   const index = (a) => { // «M_(i)», «M_(i; j)»: posiciones enteras desde 1
     while (isOp('_')) {
       p += 2; // «_» y «(»
@@ -213,8 +219,9 @@ function toMj(ctx, n) {
     case 'name': if (ctx.vars?.[n.v]?.formula) return toMj({ ...ctx, depth: (ctx.depth || 0) + 1 }, formulaAst(n.v, ctx.vars, ctx.depth)); return sym(ctx, n.v);
     case 'unit': { if (!ctx.units.has(n.v)) ctx.units.set(n.v, 'u' + ctx.units.size); return ctx.units.get(n.v); }
     case 'neg': return ['Negate', toMj(ctx, n.a)];
+    case 'tr': return toMj(ctx, n.a); // la transpuesta de un numero es el mismo
     case 'eq': return ['Equal', toMj(ctx, n.a), toMj(ctx, n.b)];
-    case 'bin': return [{ '+': 'Add', '-': 'Subtract', '*': 'Multiply', '/': 'Divide', '^': 'Power' }[n.op], toMj(ctx, n.a), toMj(ctx, n.b)];
+    case 'bin': return [{ '+': 'Add', '-': 'Subtract', '*': 'Multiply', '/': 'Divide', '^': 'Power', '.*': 'Multiply', './': 'Divide', '.^': 'Power' }[n.op], toMj(ctx, n.a), toMj(ctx, n.b)];
     case 'call': return callMj(ctx, n);
     case 'logic': case 'not': throw err('and, or, not y xor solo van en la condición de if o while');
     case 'asg': case 'range': case 'cmp': throw err(n.k === 'asg' ? '«nombre:valor» solo va dentro de un programa (seq, for, while)' : n.k === 'range' ? 'Un rango «a..b» solo va en for' : 'Una comparación solo va en la condición de if o while');
@@ -265,7 +272,7 @@ function callMj(ctx, n) {
 function substAst(n, sub) {
   switch (n.k) {
     case 'name': return Object.prototype.hasOwnProperty.call(sub, n.v) ? sub[n.v] : n;
-    case 'neg': return { ...n, a: substAst(n.a, sub) };
+    case 'neg': case 'tr': return { ...n, a: substAst(n.a, sub) };
     case 'bin': case 'eq': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
     case 'call': return { ...n, args: n.args.map((x) => substAst(x, sub)) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map((x) => substAst(x, sub))) };
@@ -317,7 +324,7 @@ function runProgs(n, vars, depth = 0) {
       if (depth > 12) throw err(`«${n.v}» se usa a sí misma demasiadas veces`);
       return runProgs(formulaAst(n.v, vars, depth), vars, depth + 1);
     }
-    case 'neg': return { ...n, a: R(n.a) };
+    case 'neg': case 'tr': return { ...n, a: R(n.a) };
     case 'bin': case 'eq': return { ...n, a: R(n.a), b: R(n.b) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map(R)) };
     case 'idx': return { ...n, a: R(n.a) };
@@ -368,7 +375,7 @@ function execProg(n, env, vars, depth, steps) {
       }
       return n;
     }
-    case 'neg': return { ...n, a: X(n.a) };
+    case 'neg': case 'tr': return { ...n, a: X(n.a) };
     case 'bin': case 'eq': case 'cmp': case 'logic': return { ...n, a: X(n.a), b: X(n.b) };
     case 'not': return { ...n, a: X(n.a) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map(X)) };
@@ -444,13 +451,42 @@ const isMat = (n) => n?.k === 'mat';
 const mapMat = (m, f) => ({ k: 'mat', rows: m.rows.map((r) => r.map(f)) });
 const sizeOf = (m) => `${m.rows.length}×${m.rows[0].length}`;
 const ELEMWISE = new Set(['deriv', 'integral', 'simplify', 'expand', 'factor']);
+// funciones de un valor: sobre una matriz, elemento por elemento (como en el evaluador numerico)
+const EW1 = new Set([...Object.keys(TRIG), ...Object.keys(ATRIG), ...Object.keys(PLAIN), 'log', 'log10']);
+// solo reordenan (el resultado son elementos de las entradas, o ceros): se calculan con el evaluador numerico sobre marcas 1, 2, 3… y
+// cada marca vuelve a ser su elemento. Asi siguen exactamente las convenciones del numerico (orientacion, orden de reshape). El numero:
+// cuantos valores son elementos; los demas son tamaños (numeros).
+const REARR = { transpose: 1, flip: 1, fliplr: 1, flipud: 1, diag: 1, repmat: 1, reshape: 1, horzcat: Infinity, vertcat: Infinity };
+// con numeros se calculan con el evaluador numerico y el resultado entra en la formula; con simbolos no se puede (o todavia no)
+const ORDERS = new Set(['max', 'min', 'sort', 'median', 'any', 'find', 'rank', 'cond', 'pinv', 'interp1', 'polyfit']);
+const LATER = new Set(['det', 'inv', 'linsolve', 'norm', 'dist', 'variance', 'std', 'eig', 'roots']);
+const NUMONLY = new Set([...ORDERS, ...LATER, 'eye', 'zeros', 'ones', 'linspace', 'logspace']);
+const B = (op, a, b) => ({ k: 'bin', op, a, b });
+const sumOf = (list) => list.reduce((s, t) => B('+', s, t));
+const prodOf = (list) => list.reduce((s, t) => B('*', s, t));
+const numAst = (v) => { if (!Number.isFinite(v)) throw err('un valor que no es un número finito'); const s = String(Math.abs(v)); return v < 0 ? { k: 'neg', a: { k: 'num', v: s } } : { k: 'num', v: s }; };
+const valAst = (r) => (r.mat ? { k: 'mat', rows: r.mat.map((row) => row.map(numAst)) } : numAst(r.value));
+const isVec = (m) => m.rows.length === 1 || m.rows[0].length === 1;
+const likeVec = (m, list) => (m.rows.length === 1 ? { k: 'mat', rows: [list] } : { k: 'mat', rows: list.map((c) => [c]) }); // con la orientacion de m
+const matSrc = (rows, cell) => '[' + rows.map((r) => r.map(cell).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
+function needVec(f, m) { if (!isVec(m)) throw err(`«${f}» es para vectores (fila o columna), no para una matriz de ${sizeOf(m)}`); return m.rows.flat(); }
+function square(f, m) { if (m.rows.length !== m.rows[0].length) throw err(`«${f}» es para matrices cuadradas (esta es de ${sizeOf(m)})`); }
+// el resultado del evaluador numerico sobre marcas -> los elementos que marcan
+function byMarks(src, cellsOf, what) {
+  let r;
+  try { r = evalExpr(src, { allowMat: true }); } catch (e) { throw err(`${what}: ${e.message}`); }
+  const back = (v) => { if (v === 0) return ZERO; const c = cellsOf[v - 1]; if (!Number.isInteger(v) || !c) throw err(`${what}: resultado que no entiendo`); return c; };
+  return r.mat ? { k: 'mat', rows: r.mat.map((row) => row.map(back)) } : back(r.value);
+}
 function lift(n, vars, depth = 0) {
   const L = (x) => lift(x, vars, depth);
   switch (n.k) {
     case 'mat': {
       const rows = n.rows.map((r) => r.map(L));
-      if (rows.some((r) => r.some(isMat))) throw err('Una matriz dentro de otra (por bloques) todavía no se calcula de forma simbólica');
-      return { k: 'mat', rows };
+      if (!rows.some((r) => r.some(isMat))) return { k: 'mat', rows };
+      // por bloques ([V; M], [A, b]): como el evaluador numerico, con marcas
+      const marks = []; const mark = (c) => { marks.push(c); return String(marks.length); };
+      return byMarks(matSrc(rows, (c) => (isMat(c) ? matSrc(c.rows, mark) : mark(c))), marks, 'Matriz por bloques');
     }
     case 'name': {
       if (vars?.[n.v]?.formula) { // «f::…»: su formula (si es un programa, ejecutado)
@@ -472,23 +508,38 @@ function lift(n, vars, depth = 0) {
       if (i > R || q > C) throw err(`No existe ese elemento: la matriz es de ${sizeOf(a)}`);
       return a.rows[i - 1][q - 1];
     }
+    case 'tr': { const a = L(n.a); return isMat(a) ? { k: 'mat', rows: a.rows[0].map((_, q) => a.rows.map((r) => r[q])) } : a; } // A^T
     case 'neg': { const a = L(n.a); return isMat(a) ? mapMat(a, (c) => ({ k: 'neg', a: c })) : { ...n, a }; }
     case 'eq': { const a = L(n.a), b = L(n.b); if (isMat(a) || isMat(b)) throw err('Una ecuación con matrices no se puede calcular de forma simbólica'); return { ...n, a, b }; }
     case 'bin': {
-      const a = L(n.a), b = L(n.b);
-      if (!isMat(a) && !isMat(b)) return { ...n, a, b };
-      if (n.op === '+' || n.op === '-') {
-        if (!isMat(a) || !isMat(b)) throw err('Un número y una matriz no se suman ni se restan: multiplica el número por una matriz de unos');
-        if (sizeOf(a) !== sizeOf(b)) throw err(`Para sumar o restar, las matrices deben ser del mismo tamaño (hay ${sizeOf(a)} y ${sizeOf(b)})`);
-        return { k: 'mat', rows: a.rows.map((r, i) => r.map((c, q) => ({ k: 'bin', op: n.op, a: c, b: b.rows[i][q] }))) };
+      const a = L(n.a), b = L(n.b), op = n.op;
+      const plain = { '.*': '*', './': '/', '.^': '^' }[op] || op;
+      if (!isMat(a) && !isMat(b)) return { ...n, op: plain, a, b };
+      // elemento a elemento: + - siempre, .* ./ .^; con un numero, ese numero con cada elemento
+      if (op === '+' || op === '-' || op === '.*' || op === './' || op === '.^') {
+        if (isMat(a) && isMat(b)) {
+          if (sizeOf(a) !== sizeOf(b)) throw err(`Elemento a elemento, las matrices deben ser del mismo tamaño (hay ${sizeOf(a)} y ${sizeOf(b)})`);
+          return { k: 'mat', rows: a.rows.map((r, i) => r.map((c, q) => B(plain, c, b.rows[i][q]))) };
+        }
+        return isMat(a) ? mapMat(a, (c) => B(plain, c, b)) : mapMat(b, (c) => B(plain, a, c));
       }
-      if (n.op === '*' && isMat(a) && isMat(b)) { // producto de matrices
+      if (op === '*' && isMat(a) && isMat(b)) { // producto de matrices; de 1×1 (fila por columna) es un numero, como en el evaluador numerico
         if (a.rows[0].length !== b.rows.length) throw err(`Para multiplicar matrices, las columnas de la primera deben ser las filas de la segunda (hay ${sizeOf(a)} y ${sizeOf(b)})`);
-        return { k: 'mat', rows: a.rows.map((r) => b.rows[0].map((_, q) => r.map((c, k) => ({ k: 'bin', op: '*', a: c, b: b.rows[k][q] })).reduce((s, t) => ({ k: 'bin', op: '+', a: s, b: t })))) };
+        const P = a.rows.map((r) => b.rows[0].map((_, q) => sumOf(r.map((c, k) => B('*', c, b.rows[k][q])))));
+        return P.length === 1 && P[0].length === 1 ? P[0][0] : { k: 'mat', rows: P };
       }
-      if (n.op === '*') return isMat(a) ? mapMat(a, (c) => ({ k: 'bin', op: '*', a: c, b })) : mapMat(b, (c) => ({ k: 'bin', op: '*', a, b: c }));
-      if (n.op === '/' && isMat(a) && !isMat(b)) return mapMat(a, (c) => ({ k: 'bin', op: '/', a: c, b }));
-      throw err(n.op === '^' ? 'La potencia de una matriz no se calcula de forma simbólica: multiplícala por sí misma' : 'No se puede dividir entre una matriz');
+      if (op === '*') return isMat(a) ? mapMat(a, (c) => B('*', c, b)) : mapMat(b, (c) => B('*', a, c));
+      if (op === '/' && isMat(a) && !isMat(b)) return mapMat(a, (c) => B('/', c, b));
+      if (op === '^' && isMat(a) && !isMat(b)) { // A^n con n entero: A·A·…·A (A^0, la identidad)
+        if (a.rows.length !== a.rows[0].length) throw err(`Solo las matrices cuadradas se elevan a una potencia (esta es de ${sizeOf(a)}); la potencia elemento a elemento es .^`);
+        if (b.k !== 'num' || !/^\d+$/.test(b.v)) throw err('La potencia de una matriz en cálculo simbólico es con un entero desde 0 (la inversa, A^(-1), todavía no)');
+        const N = a.rows.length, k = Number(b.v);
+        if (k > 20) throw err('La potencia de una matriz en cálculo simbólico llega hasta 20');
+        let P = { k: 'mat', rows: a.rows.map((_, i) => a.rows.map((__, q) => (i === q ? { k: 'num', v: '1' } : ZERO))) };
+        for (let t = 0; t < k; t++) P = { k: 'mat', rows: P.rows.map((r) => a.rows[0].map((_, q) => sumOf(r.map((c, s) => B('*', c, a.rows[s][q]))))) };
+        return N === 1 ? P.rows[0][0] : P;
+      }
+      throw err(op === '^' ? 'El exponente no puede ser un vector ni una matriz (para elevar elemento a elemento usa .^)' : 'No se puede dividir entre una matriz');
     }
     case 'call': {
       const fn = vars?.[n.f]?.fn;
@@ -499,13 +550,72 @@ function lift(n, vars, depth = 0) {
         const body = lift(substAst(toAst(fn.body), sub), vars, depth + 1);
         if (isMat(body)) return body;
       }
-      const args = n.args.map(L);
-      if (ELEMWISE.has(n.f) && isMat(args[0])) {
-        if (args.slice(1).some(isMat)) throw err(`${n.f}: solo el primer valor puede ser una matriz`);
-        return mapMat(args[0], (c) => ({ ...n, args: [c, ...args.slice(1)] }));
+      const f = n.f, args = n.args.map(L), A0 = args[0];
+      if (fn) { if (args.some(isMat)) throw err(`«${f}» no se calcula de forma simbólica sobre una matriz`); return { ...n, args }; }
+      if (NUMONLY.has(f)) { // con numeros, el evaluador numerico; con simbolos, el motivo
+        const free = args.some((a) => [...freeNames(isMat(a) ? { k: 'call', f: 'x', args: a.rows.flat() } : a)].length);
+        if (!free) { try { return valAst(evalExpr(srcOf({ ...n, args }), { allowMat: true })); } catch (e) { throw err(`«${f}»: ${e.message}`); } }
+        throw err(ORDERS.has(f) ? `«${f}» necesita números: con símbolos no se sabe qué valor es mayor ni cuál cumple la condición` : LATER.has(f) ? `«${f}» con símbolos todavía no se calcula (por ahora, solo con números)` : `«${f}» recibe números (los tamaños o los límites), no símbolos`);
       }
-      if (args.some(isMat)) throw err(`«${n.f}» no se calcula de forma simbólica sobre una matriz`);
-      return { ...n, args };
+      if (!args.some(isMat)) return { ...n, args };
+      if (ELEMWISE.has(f) || EW1.has(f)) { // deriv, integral…; sin, sqrt… elemento por elemento
+        if (args.slice(1).some(isMat)) throw err(`${f}: solo el primer valor puede ser una matriz`);
+        return mapMat(A0, (c) => ({ ...n, args: [c, ...args.slice(1)] }));
+      }
+      if (REARR[f]) { // solo reordenan: con marcas, por el evaluador numerico
+        const marks = []; const mark = (c) => { marks.push(c); return String(marks.length); };
+        const parts = args.map((a, i) => {
+          if (i < REARR[f]) return isMat(a) ? matSrc(a.rows, mark) : mark(a);
+          if (isMat(a) || [...freeNames(a)].length) throw err(`«${f}»: los tamaños son números`);
+          return srcOf(a);
+        });
+        return byMarks(`${f}(${parts.join(argText() + ' ')})`, marks, `«${f}»`);
+      }
+      const R0 = isMat(A0) ? A0.rows.length : 1, C0 = isMat(A0) ? A0.rows[0].length : 1;
+      const cellsA = isMat(A0) ? A0.rows.flat() : [A0];
+      switch (f) {
+        case 'rows': return numAst(R0);
+        case 'cols': return numAst(C0);
+        case 'len': case 'numel': return numAst(R0 * C0);
+        case 'size': return { k: 'mat', rows: [[numAst(R0), numAst(C0)]] };
+        case 'sum': return sumOf(cellsA);
+        case 'prod': return prodOf(cellsA);
+        case 'mean': return B('/', sumOf(cellsA), numAst(cellsA.length));
+        case 'cumsum': case 'cumprod': { const v = needVec(f, A0), out = []; v.forEach((c, i) => out.push(i ? B(f === 'cumsum' ? '+' : '*', out[i - 1], c) : c)); return likeVec(A0, out); }
+        case 'trace': square(f, A0); return sumOf(A0.rows.map((r, i) => r[i]));
+        case 'dot': case 'cross': {
+          const B1 = args[1];
+          if (args.length !== 2 || !isMat(A0) || !isMat(B1)) throw err(`«${f}» recibe dos vectores`);
+          const u = needVec(f, A0), v = needVec(f, B1);
+          if (u.length !== v.length) throw err(`«${f}»: los vectores deben tener el mismo número de elementos (hay ${u.length} y ${v.length})`);
+          if (f === 'dot') return sumOf(u.map((c, i) => B('*', c, v[i])));
+          if (u.length !== 3) throw err('«cross» es para vectores de 3 elementos');
+          const x = (i, j) => B('-', B('*', u[i], v[j]), B('*', u[j], v[i]));
+          return likeVec(A0, [x(1, 2), x(2, 0), x(0, 1)]);
+        }
+        case 'kron': {
+          const B1 = args[1];
+          if (args.length !== 2 || !isMat(B1)) throw err('«kron» recibe dos matrices');
+          const rows = [];
+          for (const ra of A0.rows) for (const rb of B1.rows) rows.push(ra.flatMap((ca) => rb.map((cb) => B('*', ca, cb))));
+          return { k: 'mat', rows };
+        }
+        case 'conv': {
+          const u = needVec(f, A0), v = needVec(f, isMat(args[1]) ? args[1] : { k: 'mat', rows: [[args[1]]] });
+          const out = [];
+          for (let k = 0; k < u.length + v.length - 1; k++) { const t = []; for (let i = 0; i < u.length; i++) if (k - i >= 0 && k - i < v.length) t.push(B('*', u[i], v[k - i])); out.push(sumOf(t)); }
+          return likeVec(A0, out);
+        }
+        case 'polyder': { const p = needVec(f, A0), N = p.length - 1; return N < 1 ? { k: 'mat', rows: [[ZERO]] } : likeVec(A0, p.slice(0, -1).map((c, i) => B('*', numAst(N - i), c))); }
+        case 'polyint': { const p = needVec(f, A0), N = p.length; return likeVec(A0, [...p.map((c, i) => B('/', c, numAst(N - i))), ZERO]); }
+        case 'polyval': {
+          const p = needVec(f, A0), x = args[1];
+          if (args.length !== 2) throw err('polyval(p; x)');
+          const horner = (xv) => p.reduce((acc, c, i) => (i ? B('+', B('*', acc, xv), c) : c), ZERO);
+          return isMat(x) ? mapMat(x, horner) : horner(x);
+        }
+      }
+      throw err(`«${f}» no se calcula de forma simbólica sobre una matriz`);
     }
     default: return n;
   }
@@ -537,8 +647,8 @@ function fromMj(ctx, j) {
         a.forEach((x, i) => {
           const neg = Array.isArray(x) && x[0] === 'Negate', [t, p] = go(neg ? x[1] : x);
           const isNeg = !neg && /^-/.test(t) && p >= PREC.mul;
-          if (i === 0) s = neg ? '-' + w(t, p, PREC.mul + 1) : t;
-          else if (neg) s += '-' + w(t, p, PREC.mul + 1);
+          if (i === 0) s = neg ? '-' + w(t, p, PREC.mul) : t;
+          else if (neg) s += '-' + w(t, p, PREC.mul);
           else if (isNeg) s += '-' + t.slice(1);
           else s += '+' + t;
         });
@@ -615,7 +725,8 @@ function testEnv(free, vars, k) {
   }
   return env;
 }
-function verify(a, b, free, vars, { tol = 2e-5 } = {}) {
+function verify(a, b, free, vars, opts) { return checking(() => verify1(a, b, free, vars, opts)); }
+function verify1(a, b, free, vars, { tol = 2e-5 } = {}) {
   let ok = 0;
   for (let k = 0; k < 6 && ok < 3; k++) {
     const env = testEnv(free, vars, k);
@@ -659,7 +770,11 @@ function symEval1d(src, vars, deg) {
     try { return symEval1(src, vars, deg); } catch (e2) { if (e2.pending) throw e2; throw /números enteros|recibe|posiciones/.test(e.message) ? e2 : e; } finally { setDecimal(null); }
   }
 }
-setSymCall((src, vars) => symEval(src, { vars }).text); // «Hesse(f)=» con f una formula: ver expr.js
+// «Hesse(f)=» con f una formula: ver expr.js. Dentro de una comprobacion con numeros no: la comprobacion calcula la expresion con el
+// evaluador numerico, que volveria a pedir el calculo simbolico de lo que se esta comprobando (un ciclo)
+let VERIFYING = 0;
+const checking = (fn) => { VERIFYING++; try { return fn(); } finally { VERIFYING--; } };
+setSymCall((src, vars) => { if (VERIFYING) throw err('no se calcula de forma simbólica dentro de una comprobación'); return symEval(src, { vars }).text; });
 // la cache depende de las funciones del documento que usa la expresion (su formula), no de los valores: los valores no cambian el resultado
 function varsKey(vars, src) {
   if (!vars) return '';
@@ -686,13 +801,57 @@ function symEval1(src0, vars, deg) {
   // solve(ec1; ...; x; y)==: despeje simbolico
   if (ast0.k === 'call' && ast0.f === 'solve') return solveSym({ vars, names: new Map(), units: new Map(), deg }, ast0, vars);
   const L = lift(runProgs(ast0, vars), vars); // los programas se ejecutan primero (con formulas como valores)
-  if (!isMat(L)) return { text: symScalar(L, vars, deg) }; // L: con los elementos de matriz ya resueltos (H(x; y)_(1; 1))
+  // con matrices, ademas de cada elemento se comprueba el resultado entero contra el evaluador numerico: asi lo que hace lift (transpuesta,
+  // sum, reshape, el producto…) sigue las mismas convenciones que el numerico
+  const whole = (text) => {
+    if (!wholeCheck(ast0, vars)) return;
+    const free = [...new Set([...freeNames(ast0), ...freeNames(toAst(text))])].filter((x) => !vars?.[x]?.fn);
+    if (checking(() => verifyMat(srcOf(numericAst(inline(ast0, vars))), text, free, vars)) === false) throw err('El resultado no coincide con la expresión al comprobarlo con números: no lo muestro');
+  };
+  if (!isMat(L)) { const text = symScalar(L, vars, deg); whole(text); return { text }; } // L: con los elementos de matriz ya resueltos (H(x; y)_(1; 1))
   // una matriz: cada elemento por separado (cada uno con su comprobacion); el primero que falla dice donde
   const big = L.rows.length > 1 && L.rows[0].length > 1;
   const cells = L.rows.map((r, i) => r.map((c, q) => {
     try { return symScalar(c, vars, deg); } catch (e) { if (e.pending) throw e; throw err(`elemento ${big ? `(${i + 1}, ${q + 1})` : i + q + 1}: ${e.message}`); }
   }));
-  return { text: '[' + cells.map((r) => r.join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']', mat: cells };
+  const text = '[' + cells.map((r) => r.join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
+  whole(text);
+  return { text, mat: cells };
+}
+// ¿hace falta comprobar el resultado entero? Si hay matrices, transpuestas, operaciones elemento a elemento o funciones de matrices, y
+// ningun programa: un programa decide su camino con los valores del dibujo (un if), y en los puntos de prueba podria tomar otro
+const MATF = new Set([...Object.keys(REARR), 'rows', 'cols', 'len', 'numel', 'size', 'sum', 'prod', 'mean', 'cumsum', 'cumprod', 'trace', 'dot', 'cross', 'kron', 'conv', 'polyder', 'polyint', 'polyval', ...NUMONLY]);
+function wholeCheck(ast, vars) {
+  let mat = false, prog = false;
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || prog) return;
+    if (n.k === 'mat' || n.k === 'tr' || (n.k === 'bin' && n.op[0] === '.')) mat = true;
+    if (n.k === 'name' && vars?.[n.v]?.formula && PROG_RE.test(String(vars[n.v].fn.body))) prog = true;
+    if (n.k === 'call') { if (PROG.has(n.f) || progFn(n.f, vars)) prog = true; if (MATF.has(n.f)) mat = true; }
+    for (const x of [n.a, n.b, ...(n.args || []), ...(n.rows ? n.rows.flat() : [])]) walk(x);
+  };
+  walk(ast);
+  return mat && !prog;
+}
+// a (la expresion) y b (el resultado) valen lo mismo, como matrices o numeros, en los puntos de prueba. null: la expresion no se pudo
+// calcular con numeros en ningun punto (un programa que deriva una formula): queda lo comprobado elemento por elemento
+function verifyMat(a, b, free, vars) {
+  let ok = 0;
+  for (let k = 0; k < 6 && ok < 3; k++) {
+    const env = testEnv(free, vars, k);
+    let ra, rb;
+    try { ra = evalExpr(a, { vars: env, allowMat: true }); } catch (e) { continue; }
+    try { rb = evalExpr(b, { vars: env, allowMat: true }); } catch (e) { return false; }
+    const A = ra.mat || [[ra.value]], Bm = rb.mat || [[rb.value]];
+    if (A.length !== Bm.length || A[0].length !== Bm[0].length) return false;
+    for (let i = 0; i < A.length; i++) for (let q = 0; q < A[0].length; q++) {
+      const x = A[i][q], y = Bm[i][q];
+      if (!Number.isFinite(x)) continue;
+      if (!Number.isFinite(y) || Math.abs(x - y) > 2e-5 * Math.max(1, Math.abs(x), Math.abs(y))) return false;
+    }
+    ok++;
+  }
+  return ok ? true : null;
 }
 function symScalar(ast, vars, deg) {
   const ctx = { vars, names: new Map(), units: new Map(), deg };
@@ -734,7 +893,7 @@ function inline(n, vars, depth = 0) {
       return inline(substAst(body, Object.fromEntries(fn.params.map((q, i) => [String(q).trim(), args[i]]))), vars, depth + 1);
     }
     case 'name': return vars?.[n.v]?.formula && depth <= 12 ? inline(formulaAst(n.v, vars, depth), vars, depth + 1) : n;
-    case 'neg': return { ...n, a: I(n.a) };
+    case 'neg': case 'tr': return { ...n, a: I(n.a) };
     case 'bin': case 'eq': return { ...n, a: I(n.a), b: I(n.b) };
     default: return n;
   }
@@ -746,6 +905,7 @@ function srcOf(n) {
     case 'name': return n.v;
     case 'unit': return "'" + n.v;
     case 'neg': return '-(' + srcOf(n.a) + ')';
+    case 'tr': return '(' + srcOf(n.a) + ')^T';
     case 'bin': return '(' + srcOf(n.a) + ')' + n.op + '(' + srcOf(n.b) + ')';
     case 'eq': return srcOf(n.a) + '==' + srcOf(n.b);
     case 'cmp': return '(' + srcOf(n.a) + ')' + n.op + '(' + srcOf(n.b) + ')';
@@ -786,7 +946,8 @@ function solveSym(ctx, ast, vars) {
   const text = rows.map((r) => Object.entries(r).map(([n, t]) => n + '==' + t).join(argText() + ' ')).join(argText() + ' ');
   return { text, solve: rows };
 }
-function verifyZero(diff, free, vars) {
+function verifyZero(diff, free, vars) { return checking(() => verifyZero1(diff, free, vars)); }
+function verifyZero1(diff, free, vars) {
   let ok = 0;
   for (let k = 0; k < 6 && ok < 3; k++) {
     const env = testEnv(free, vars, k);

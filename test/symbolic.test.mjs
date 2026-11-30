@@ -89,9 +89,9 @@ await t('lo que no se puede: un ⚠ con el motivo, nunca un resultado sin compro
   await symLoadAll();
   assert.throws(() => sym('integral(exp(-x^2); x)'), /función especial/);
   assert.throws(() => sym('2*integral(x; x)'), /va sola/);
-  assert.throws(() => sym('max(x; 1)'), /no se puede usar/);
-  assert.throws(() => sym('[x, y]^2'), /potencia de una matriz/);
-  assert.throws(() => sym('sin([x, y])'), /sobre una matriz/);
+  assert.throws(() => sym('max(x; 1)'), /necesita números/);
+  assert.throws(() => sym('[x, y]^2'), /Solo las matrices cuadradas/);
+  assert.throws(() => sym('nthroot([x, y]; 3)'), /sobre una matriz/);
   assert.throws(() => sym('[x, 1; 2]'), /mismo número de elementos/);
   assert.throws(() => sym('[x, y]+[x; y]'), /mismo tamaño/);
   assert.throws(() => sym('[x, deriv(e^(x^2); y; 0)]'), /elemento 2: deriv: el orden/);
@@ -224,6 +224,31 @@ await t('numerico con una formula como valor: «Hesse(f)=» se calcula de forma 
   assert.match(s2, /m_\(1;2\)=12/);
   assert.throws(() => sym('seq(a::x^2; a)'), /se asigna con «:», no con «::»/);
   assert.throws(() => evalExpr('seq(a::2; a)'), /se asigna con «:», no con «::»/);
+});
+
+await t('funciones y operaciones de matrices con simbolos (cada resultado entero se compara ademas con el evaluador numerico)', () => {
+  setDecimal('.');
+  try {
+    const cases = {
+      '[a,b;c,d]^T': '[a, c; b, d]', 'transpose([a,b;c,d])': '[a, c; b, d]', '[a,b,c]+1': '[a+1, b+1, c+1]', '[a,b].*[c,d]': '[a*c, b*d]',
+      '[a,b]./[c,d]': '[a/c, b/d]', '[a,b].^2': '[a^2, b^2]', 'sin([x,y])': '[sin(x), sin(y)]', '[a,b;c,d]^0': '[1, 0; 0, 1]',
+      'trace([a,b;c,d])': 'a+d', 'diag([a,b])': '[a, 0; 0, b]', 'diag([a,b;c,d])': '[a; d]', 'eye(2)*a': '[a, 0; 0, a]',
+      'linspace(0,1,3)*x': '[0, 1/2*x, x]', 'rows([a,b;c,d])': '2', 'size([a,b,c])': '[1, 3]', 'sum([a,b;c,d])': 'a+b+c+d',
+      'prod([a,b,c])': 'a*b*c', 'mean([a,b])': '1/2*(a+b)', 'cumsum([a,b,c])': '[a, a+b, a+b+c]', 'cumprod([a;b;c])': '[a; a*b; a*b*c]',
+      'dot([a,b,c],[x,y,z])': 'a*x+b*y+c*z', 'cross([a,b,c],[x,y,z])': '[b*z-c*y, c*x-a*z, a*y-b*x]', 'fliplr([a,b;c,d])': '[b, a; d, c]',
+      'repmat([a,b],2,1)': '[a, b; a, b]', 'reshape([a,b,c,d,e,f],3,2)': '[a, d; b, e; c, f]', 'horzcat([a;b],[c;d])': '[a, c; b, d]',
+      'kron([a,b],[1;x])': '[a, b; a*x, b*x]', '[[a;b],[c;d]]': '[a, c; b, d]', '[a,[b,c]]': '[a, b, c]',
+      'polyval([1,0,-2],[x,y])': '[x^2-2, y^2-2]', 'conv([1,a],[1,b])': '[1, b+a, a*b]', 'polyder([a,b,c])': '[2*a, b]', 'polyint([a,b])': '[1/2*a, b, 0]',
+      '[x,y]*[x;y]': 'x^2+y^2', 'deriv(sum([x^2,x*y]),x)': '2*x+y', 'max([1,5])': '5', 'det([1,2;3,4])': '-2',
+    };
+    for (const [e, want] of Object.entries(cases)) assert.equal(sym(e), want, e);
+    assert.equal(sym('[a,b;c,d]^2'), '[a^2+c*b, a*b+b*d; a*c+c*d, d^2+c*b]');
+    assert.throws(() => sym('max([a,b])'), /necesita números/);
+    assert.throws(() => sym('det([a,b;c,d])'), /todavía no se calcula/);
+    assert.throws(() => sym('reshape([a,b,c],2,2)'), /3 elementos/);
+    assert.throws(() => sym('[a,b]+[a;b]'), /mismo tamaño/);
+    assert.throws(() => sym('2^[a,b]'), /exponente no puede ser/);
+  } finally { setDecimal(null); }
 });
 
 await t('bloque sin firma («%» solo): se ejecuta en su lugar y lo que asigna es del dibujo; si con numeros no se puede, queda como formula', () => {
