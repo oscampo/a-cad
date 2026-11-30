@@ -826,3 +826,8 @@ La potencia de una matriz no se calcula de forma simbólica: multiplícala por s
 No se puede dividir entre una matriz	You cannot divide by a matrix
 {0}: solo el primer valor puede ser una matriz	{0}: only the first value can be a matrix
 «{0}» no se calcula de forma simbólica sobre una matriz	«{0}» is not calculated symbolically on a matrix
+En cálculo simbólico, el elemento de una matriz se pide con números enteros: M_(1; 2)	In symbolic calculation, a matrix element is requested with whole numbers: M_(1; 2)
+Un elemento de una matriz lleva una o dos posiciones	A matrix element takes one or two positions
+Solo se puede pedir un elemento de un vector o una matriz	You can only request an element of a vector or a matrix
+Un elemento de una matriz lleva fila y columna: M_(i{0} j)	A matrix element takes row and column: M_(i{0} j)
+No existe ese elemento: la matriz es de {0}	That element does not exist: the matrix is {0}

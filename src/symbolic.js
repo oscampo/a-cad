@@ -74,6 +74,8 @@ function lex(src) {
       if (!m) throw err('Una comilla suelta: las unidades van como 3\'kN');
       out.push({ t: 'unit', v: m[1] }); i += m[0].length; continue;
     }
+    const prev = out.at(-1);
+    if (c === '_' && s[i + 1] === '(' && prev?.t === 'op' && (prev.v === ')' || prev.v === ']')) { out.push({ t: 'op', v: '_' }); i++; continue; } // «H(x;y)_(1;2)»: un elemento
     if ((m = NAME.exec(s.slice(i)))) {
       let name = m[0], j = i + name.length;
       if (name.endsWith('_') && s[j] === '(') { name = name.slice(0, -1); j--; } // «C_(surf)»: el «_» es del subindice
@@ -112,7 +114,19 @@ export function toAst(src) {
     }
   };
   const unary = () => { if (isOp('-')) { p++; return { k: 'neg', a: unary() }; } if (isOp('+')) { p++; return unary(); } return power(); };
-  const power = () => { const b = atom(); if (isOp('^')) { p++; return { k: 'bin', op: '^', a: b, b: unary() }; } return b; };
+  const power = () => { const b = index(atom()); if (isOp('^')) { p++; return { k: 'bin', op: '^', a: b, b: unary() }; } return b; };
+  const index = (a) => { // «M_(i)», «M_(i; j)»: posiciones enteras desde 1
+    while (isOp('_')) {
+      p += 2; // «_» y «(»
+      const at = [];
+      for (;;) { const s0 = p, e = eq(); if (e.k !== 'num' || !/^[1-9]\d*$/.test(e.v)) throw err('En cálculo simbólico, el elemento de una matriz se pide con números enteros: M_(1; 2)'); at.push(Number(e.v)); if (peek()?.t === 'sep') { p++; continue; } break; }
+      if (!isOp(')')) throw err('Falta cerrar un paréntesis');
+      p++;
+      if (at.length > 2) throw err('Un elemento de una matriz lleva una o dos posiciones');
+      a = { k: 'idx', a, at };
+    }
+    return a;
+  };
   const atom = () => {
     const t = T[p++];
     if (!t) throw err('La expresión está incompleta');
@@ -220,6 +234,7 @@ function substAst(n, sub) {
     case 'bin': case 'eq': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
     case 'call': return { ...n, args: n.args.map((x) => substAst(x, sub)) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map((x) => substAst(x, sub))) };
+    case 'idx': return { ...n, a: substAst(n.a, sub) };
     default: return n;
   }
 }
@@ -239,6 +254,16 @@ function lift(n, vars, depth = 0) {
       const rows = n.rows.map((r) => r.map(L));
       if (rows.some((r) => r.some(isMat))) throw err('Una matriz dentro de otra (por bloques) todavía no se calcula de forma simbólica');
       return { k: 'mat', rows };
+    }
+    case 'idx': { // un elemento: con una posicion, de un vector; con dos, fila y columna
+      const a = L(n.a);
+      if (!isMat(a)) throw err('Solo se puede pedir un elemento de un vector o una matriz');
+      const R = a.rows.length, C = a.rows[0].length;
+      let i, q;
+      if (n.at.length === 1) { if (R > 1 && C > 1) throw err(`Un elemento de una matriz lleva fila y columna: M_(i${argText()} j)`); [i, q] = R === 1 ? [1, n.at[0]] : [n.at[0], 1]; }
+      else [i, q] = n.at;
+      if (i > R || q > C) throw err(`No existe ese elemento: la matriz es de ${sizeOf(a)}`);
+      return a.rows[i - 1][q - 1];
     }
     case 'neg': { const a = L(n.a); return isMat(a) ? mapMat(a, (c) => ({ k: 'neg', a: c })) : { ...n, a }; }
     case 'eq': { const a = L(n.a), b = L(n.b); if (isMat(a) || isMat(b)) throw err('Una ecuación con matrices no se puede calcular de forma simbólica'); return { ...n, a, b }; }
@@ -444,7 +469,7 @@ function symEval1(src0, vars, deg) {
   // solve(ec1; ...; x; y)==: despeje simbolico
   if (ast0.k === 'call' && ast0.f === 'solve') return solveSym({ vars, names: new Map(), units: new Map(), deg }, ast0, vars);
   const L = lift(ast0, vars);
-  if (!isMat(L)) return { text: symScalar(ast0, vars, deg) };
+  if (!isMat(L)) return { text: symScalar(L, vars, deg) }; // L: con los elementos de matriz ya resueltos (H(x; y)_(1; 1))
   // una matriz: cada elemento por separado (cada uno con su comprobacion); el primero que falla dice donde
   const big = L.rows.length > 1 && L.rows[0].length > 1;
   const cells = L.rows.map((r, i) => r.map((c, q) => {

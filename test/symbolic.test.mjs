@@ -107,10 +107,19 @@ await t('vectores y matrices: elemento por elemento (gradiente, hessiano, produc
   assert.equal(sym('[1, x; 0, 1]*[a; b]'), '[x*b+a; b]');
   assert.equal(sym('2*[x, y]+[x, -y]'), '[3*x, y]');
   assert.equal(sym('integral([x, x^2]; x)'), '[1/2*x^2, 1/3*x^3]');
+  assert.equal(sym('H(x; y)_(1; 1)', V), '1200*x^2-400*y+2'); // un elemento
+  assert.equal(sym('H(x; y)_(2; 1)*x', V), '-400*x^2');
+  assert.equal(sym('[x, y^2]_(2)'), 'y^2');
+  assert.equal(sym('deriv([x^2; x^3]; x)_(2)'), '3*x^2');
+  assert.throws(() => sym('H(x; y)_(3; 1)', V), /2×2/);
+  assert.throws(() => sym('H(x; y)_(1)', V), /fila y columna/);
+  assert.throws(() => sym('(x+1)_(1)'), /vector o una matriz/);
   const d = page('f(x;y):(1-x)^2+100*(y-x^2)^2\nH(x;y):[deriv(f(x;y); x; 2), deriv(deriv(f(x;y); x); y); deriv(deriv(f(x;y); y); x), deriv(f(x;y); y; 2)]==\nH(1;1)=');
   const s = shown(d);
   assert.match(s, /-=\[1200\*x\^2-400\*y\+2, -400\*x; -400\*x, 200\]/);
   assert.match(s, /H\(1;1\)=\[802, -400; -400, 200\]/); // con la formula exacta: sin el error de las diferencias finitas
+  const s2 = shown(page('f(x;y):(1-x)^2+100*(y-x^2)^2\nH(x;y):[deriv(f(x;y); x; 2), deriv(deriv(f(x;y); x); y); deriv(deriv(f(x;y); y); x), deriv(f(x;y); y; 2)]==\nH(x;y)_(1;1)=='));
+  assert.match(s2, /H\(x;y\)_\(1;1\)-=1200\*x\^2-400\*y\+2\$\$/); // un elemento de una funcion definida con «==» (su formula ya es la matriz exacta)
   setDecimal(','); // con coma decimal: elementos con «;» y filas con «|»
   try { assert.equal(sym('deriv([x^2; 0,5*x | x*y; 1]; x)'), '[2*x; 1/2 | y; 0]'); } finally { setDecimal(null); }
 });
