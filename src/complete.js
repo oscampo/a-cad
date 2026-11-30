@@ -4,6 +4,7 @@
 // ni lo que un clear() anterior borro. Mas las funciones de A-CAD, con su firma, ayuda y ejemplo de la referencia (funcref.js).
 import { FUNC_NAMES } from './expr.js';
 import { FUNC_GROUPS } from './funcref.js';
+import { CALC_GROUPS } from './calcref.js';
 import { varsAt, textVars } from './params.js';
 import { textDefs } from './tvars.js';
 import { scriptHelp } from './script.js';
@@ -37,15 +38,21 @@ export function completeContext(text, pos) {
 // ---- Funciones de A-CAD: firma, ayuda corta y ejemplo, de la referencia (FUNC_GROUPS). Se arma una vez.
 const stripHtml = (h) => String(h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 let BUILTIN = null;
+const TEXT_CMDS = ['solve', 'clear'];
 export function builtinInfo() {
   if (BUILTIN) return BUILTIN;
   BUILTIN = new Map();
-  const rows = FUNC_GROUPS.flatMap((g) => g.rows.map((r) => ({ codes: [...String(r[0]).matchAll(/<code>([\s\S]*?)<\/code>/g)].map((x) => stripHtml(x[1])), desc: stripHtml(r[1]), ex: r[2] && r[3] !== undefined && r[4] !== 't' && !String(r[2]).includes('\n') ? `${stripHtml(r[2])} = ${stripHtml(r[3])}` : '' })));
-  for (const name of FUNC_NAMES) {
+  const rowsOf = (groups) => groups.flatMap((g) => g.rows.map((r) => ({ codes: [...String(r[0]).matchAll(/<code>([\s\S]*?)<\/code>/g)].map((x) => stripHtml(x[1])), desc: stripHtml(r[1]), ex: r[2] && r[3] !== undefined && r[4] !== 't' && !String(r[2]).includes('\n') ? `${stripHtml(r[2])} = ${stripHtml(r[3])}` : '' })));
+  const funcRows = rowsOf(FUNC_GROUPS), calcRows = rowsOf(CALC_GROUPS);
+  // solve y clear no son funciones del evaluador (los resuelve el orden de lectura de la pagina, tvars.js), pero se escriben igual
+  for (const name of [...FUNC_NAMES, ...TEXT_CMDS]) {
     const call = new RegExp(`(?:^|[^A-Za-z0-9_])${name}\\(([^)]*)\\)`), word = new RegExp(`(?:^|[^A-Za-z0-9_])${name}(?:[^A-Za-z0-9_]|$)`);
     let hit = null, sig = null;
-    for (const r of rows) for (const c of r.codes) { const m = call.exec(c); if (m) { hit = r; sig = `${name}(${m[1]})`; break; } if (hit) break; }
-    if (!hit) hit = rows.find((r) => r.codes.some((c) => word.test(c))) || null;
+    for (const rows of [funcRows, calcRows]) { // la referencia de funciones primero; Texto y calculo (clear) solo si aquella no lo tiene
+      find: for (const r of rows) for (const c of r.codes) { const m = call.exec(c); if (m) { hit = r; sig = `${name}(${m[1]})`; if (TEXT_CMDS.includes(name)) break find; break; } if (hit) break; } // solve y clear: la primera fila que los nombra (la forma normal de solve, no la de vectores)
+      if (!hit) hit = rows.find((r) => r.codes.some((c) => word.test(c))) || null;
+      if (hit) break;
+    }
     BUILTIN.set(name, { sig: sig || `${name}(…)`, desc: hit?.desc || '', ex: sig && hit?.ex && hit.ex.includes(name + '(') ? hit.ex : '' });
   }
   return BUILTIN;

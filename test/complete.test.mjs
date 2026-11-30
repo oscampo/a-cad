@@ -69,6 +69,15 @@ t('clear(all) antes del cursor borra lo anterior', () => {
   assert.ok(!items.includes('Sut'));
 });
 
+t('solve y clear (los resuelve el orden de lectura, no el evaluador) también se sugieren, con su firma y su ayuda', () => {
+  const d = page(), names = (txt) => suggest(d, txt, txt.length, ...AT).items.map((x) => x.name);
+  assert.ok(names('sol').includes('solve'));
+  assert.ok(names('cle').includes('clear'));
+  const b = builtinInfo();
+  assert.equal(b.get('solve').sig, 'solve(ec1; ec2; x; y)');
+  assert.ok(b.get('solve').desc.length > 20 && b.get('clear').desc.length > 20);
+});
+
 t('orden: lo que empieza igual primero; luego lo del documento antes que las funciones de A-CAD', () => {
   const d = page(), items = suggest(d, 'y:s', 3, ...AT).items.map((x) => x.name);
   assert.ok(items.indexOf('sin') >= 0 && items.indexOf('Sut') >= 0);
