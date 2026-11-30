@@ -493,10 +493,10 @@ function symScalar(ast, vars, deg) {
   if (!(ast.k === 'call' && (ast.f === 'factor' || ast.f === 'expand'))) r = r.simplify(); // simplificar desharia lo factorizado o expandido
   const text = fromMj(ctx, r.json);
   // comprobacion
-  const free = [...freeNames(ast)].filter((n) => !vars?.[n]?.fn);
+  const free = [...new Set([...freeNames(ast), ...ctx.names.keys()])].filter((n) => !vars?.[n]?.fn); // tambien los nombres que trae la formula de una funcion del documento (x_1, x_2 en f(x))
   let good;
-  if (topInt) { const x = ast.args[1].v; good = verify(srcOf(ast.args[0]), `deriv(${text}${argText()} ${x})`, free, vars); }
-  else good = verify(srcOf(numericAst(ast)), text, free, vars);
+  if (topInt) { const x = ast.args[1].v; good = verify(srcOf(inline(ast.args[0], vars)), `deriv(${text}${argText()} ${x})`, free, vars); }
+  else good = verify(srcOf(numericAst(inline(ast, vars))), text, free, vars);
   if (!good) throw err('El resultado no coincide con la expresión al comprobarlo con números: no lo muestro');
   return text;
 }
@@ -504,6 +504,23 @@ function symScalar(ast, vars, deg) {
 // y >= 0) y devuelve nada; y la declaracion queda en el motor para todos los calculos siguientes que usen ese simbolo. Sin declarar
 // da ±sqrt(y), y la comprobacion con numeros descarta lo que no valga para los valores del dibujo.
 function declare() {}
+// La expresion con las funciones del documento cambiadas por su formula, para comprobarla con numeros: la derivada numerica cambia la
+// variable en el punto, y una funcion no ve ese cambio si la variable no es su parametro (en f(x):x_1^2*x_2, deriv(f(x); x_1) daria 0)
+function inline(n, vars, depth = 0) {
+  if (!n || typeof n !== 'object') return n;
+  const I = (x) => inline(x, vars, depth);
+  switch (n.k) {
+    case 'call': {
+      const fn = vars?.[n.f]?.fn, args = n.args.map(I);
+      if (!fn || fn.params.length !== args.length || depth > 12) return { ...n, args };
+      let body; try { body = toAst(fn.body); } catch (e) { return { ...n, args }; }
+      return inline(substAst(body, Object.fromEntries(fn.params.map((q, i) => [String(q).trim(), args[i]]))), vars, depth + 1);
+    }
+    case 'neg': return { ...n, a: I(n.a) };
+    case 'bin': case 'eq': return { ...n, a: I(n.a), b: I(n.b) };
+    default: return n;
+  }
+}
 // el texto de A-CAD de un trozo del arbol (para comprobar una parte)
 function srcOf(n) {
   switch (n.k) {
@@ -538,10 +555,10 @@ function solveSym(ctx, ast, vars) {
   }
   if (!rows.length) throw err('Solo hay soluciones complejas: A-CAD muestra las reales');
   // comprobacion: cada solucion cumple cada ecuacion (lado izquierdo menos derecho vale 0)
-  const free = [...freeNames(ast)].filter((n) => !names.includes(n) && !vars?.[n]?.fn);
+  const free = [...new Set([...freeNames(ast), ...ctx.names.keys()])].filter((n) => !names.includes(n) && !vars?.[n]?.fn);
   for (const row of rows) for (const e of eqs) {
     const sub = Object.fromEntries(Object.entries(row).map(([n, t]) => [n, toAst(t)]));
-    const diff = '(' + srcOf(substAst(e.a, sub)) + ')-(' + srcOf(substAst(e.b, sub)) + ')';
+    const diff = '(' + srcOf(substAst(inline(e.a, vars), sub)) + ')-(' + srcOf(substAst(inline(e.b, vars), sub)) + ')';
     if (!verifyZero(diff, free, vars)) throw err('Una solución no cumple la ecuación al comprobarla con números: no la muestro');
   }
   const text = rows.map((r) => Object.entries(r).map(([n, t]) => n + '==' + t).join(argText() + ' ')).join(argText() + ' ');

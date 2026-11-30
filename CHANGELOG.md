@@ -14,6 +14,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Archivo: **el desplegable está ordenado en secciones** (documento, GitHub, Insertar, Datos y Exportar), con un icono propio para cada entrada (antes varias repetían el de la carpeta, el de imagen o el de SVG). Las cinco entradas de exportación se juntaron en **Exportar…**, que abre un cuadro con PDF, PNG, SVG, SVG para corte láser y DXF, cada uno con una línea que dice para qué sirve; el último formato usado queda resaltado y el orden no cambia. El menú pasa de 14 entradas a 10.
 
 ### Corregido
+- Cálculo: **`deriv(…)=` a través de una función del documento que usa variables que no son sus parámetros** daba un valor equivocado sin avisar: con `f(x):x_1^2*x_2^3-5*x_1+x_2`, `deriv(f(x); x_1)=` daba 0, y con `g(t):t*x_1`, `deriv(g(x_1); x_1)=` daba la mitad. La variable que se deriva no cambiaba dentro de la función. Si un dibujo tuyo deriva así, el resultado cambia (ahora es el correcto). Lo mismo hacía que `deriv(f(x); x_1)==` diera ⚠.
+- Cálculo: **sin indicador decimal, un error de índice dice su motivo** (`H(1,1)_(3,1)=`: «fuera de rango»); antes salía «H recibe 2 valores», de leer `1,1` como un decimal.
 - Textos: **el completado de fórmulas sugiere `solve` y `clear`**, con su firma y su ayuda, como las demás funciones. Antes no salían porque no los calcula el evaluador de fórmulas sino el orden de lectura de la página.
 - Ayuda: **`solve()` está en la referencia de funciones** (Ecuaciones), con sus dos formas y ejemplos; antes solo estaba en Texto y cálculo.
 

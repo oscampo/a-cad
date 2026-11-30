@@ -1311,11 +1311,14 @@ export function evalExpr(src, opts = {}) {
   evalDepth++;
   try { return evalExpr0(src, opts); } finally { evalDepth--; }
 }
+const ARITY_RE = /» recibe (?:un|de )?\d* ?valor|lleva \d+ valores/;
 function evalExpr0(src, opts) {
   try { return evalExpr1(src, opts); } catch (e) {
     if (decimalMode() !== null || typeof src !== 'string' || !src.includes(',')) throw e;
     setDecimal('.');
-    try { return evalExpr1(src, opts); } catch (e2) { throw e; } finally { setDecimal(null); }
+    // si las dos lecturas fallan, vale el motivo de la primera, salvo que sea un numero de valores: «H(1,1)_(3,1)» leido con coma decimal es
+    // H(1.1) («H recibe 2 valores»), y el motivo real es el de la lectura con punto («fuera de rango»)
+    try { return evalExpr1(src, opts); } catch (e2) { throw ARITY_RE.test(e.message) && !ARITY_RE.test(e2.message) ? e2 : e; } finally { setDecimal(null); }
   }
 }
 // Programas en las formulas (como en SMath): seq(a, b, …, r) hace todo en orden y vale lo ultimo; for(i, a..b, cuerpo) y
@@ -1942,10 +1945,14 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (!here || here.unk || here.fn || here.vec || here.mat || here.im || !Number.isFinite(here.v)) throw new Error(`deriv: «${name}» no tiene un valor numérico en este punto. Para la derivada como fórmula escribe «==» al final`);
     const src = S.slice(toks[a0].i, toks[a1 - 1].j), x0 = here.v;
     const scope = { ...(vars || {}) };
+    // las funciones del documento leen las variables que no son sus parametros de «globals»: alli tambien debe cambiar x (con
+    // f(x):x_1^2*x_2, deriv(f(x); x_1) daba 0). Solo si es la misma variable: un parametro local con ese nombre no es la global
+    const gscope = !globals ? scope : globals[name] === here ? { ...globals } : globals;
     let fd;
     const f = (x) => {
       scope[name] = { ...here, v: x };
-      const r = evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars });
+      if (gscope !== scope && gscope !== globals) gscope[name] = scope[name];
+      const r = evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: gscope });
       if (r.mat) throw new Error('deriv: la expresión da un vector; deriva un número');
       if (r.im) throw new Error('deriv: la expresión da un número complejo');
       if (r.str !== undefined || r.strs) throw new Error('deriv: la expresión da una cadena');

@@ -134,6 +134,23 @@ await t('vectores y matrices: elemento por elemento (gradiente, hessiano, produc
   try { assert.equal(sym('deriv([x^2; 0,5*x | x*y; 1]; x)'), '[2*x; 1/2 | y; 0]'); } finally { setDecimal(null); }
 });
 
+await t('una funcion cuya formula usa variables que no son sus parametros (f(x):x_1^2*x_2^3…, como en Hessian.json)', () => {
+  const V = { f: { fn: { params: ['x'], body: 'x_1^2*x_2^3-5*x_1+x_2' } } };
+  assert.equal(sym('deriv(f(x); x_1)', V), '2*x_1*x_2^3-5'); // antes: ⚠ (la comprobacion numerica derivaba 0)
+  assert.equal(sym('[deriv(deriv(f(x); x_1); x_1), deriv(deriv(f(x); x_2); x_1); deriv(deriv(f(x); x_1); x_2), deriv(deriv(f(x); x_2); x_2)]', V), '[2*x_2^3, 6*x_1*x_2^2; 6*x_1*x_2^2, 6*x_2*x_1^2]');
+  // numerico: la derivada pasa por la funcion (antes daba 0 sin avisar)
+  const W = { ...V, x: { v: 0.37, r: false }, x_1: { v: 0.5, r: false }, x_2: { v: 0.7, r: false }, g: { fn: { params: ['t'], body: 't*x_1' } } };
+  assert.ok(Math.abs(evalExpr('deriv(f(x); x_1)', { vars: W }).value - (2 * 0.5 * 0.7 ** 3 - 5)) < 1e-7);
+  assert.ok(Math.abs(evalExpr('deriv(deriv(f(x); x_2); x_1)', { vars: W }).value - 6 * 0.5 * 0.49) < 1e-6);
+  assert.ok(Math.abs(evalExpr('deriv(g(x_1); x_1)', { vars: W }).value - 1) < 1e-9); // t*x_1 con t = x_1: 2*x_1
+});
+
+await t('sin indicador decimal: un error de indice da su motivo, no «H recibe 2 valores» (la lectura de 1,1 como decimal)', () => {
+  const V = { H: { fn: { params: ['x', 'y'], body: '[2*x, y; y, 2]' } } };
+  assert.throws(() => evalExpr('H(1,1)_(3,1)', { vars: V }), /fuera de rango/);
+  assert.throws(() => evalExpr('H(1)', { vars: V }), /recibe 2 valores/); // si el error es ese, sigue siendo ese
+});
+
 await t('en un texto: «≡» con el resultado; «g(x):deriv(f(x); x)==» deja la derivada como formula de g', () => {
   const d = page('f(x;y):x^2*y+sin(y)\ng(x;y):deriv(f(x;y); x)==\nx:3\ny:2\ng(x;y)=\nderiv(f(x;y); x)==');
   const s = shown(d);
