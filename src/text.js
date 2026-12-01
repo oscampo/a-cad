@@ -105,6 +105,12 @@ const STR_RE = /"(?:[^"]|"")*"|“[^”"]*[”"]|”[^“”"]*[“”"]/g;
 const asText = (s) => '"' + String(s).replace(/"/g, '″') + '"'; // texto de AsciiMath (no puede llevar «"» dentro)
 // Una celda de una matriz con celdas: el texto con sus comillas (como texto recto) o el numero con su unidad (la de su variable o la automatica).
 const cellText = (c) => {
+  if (c.obj !== undefined) { // un objeto guardado en la celda (almacen): la matriz anidada, como en SMath
+    const o = c.obj, m = o.m || [[o.v]];
+    if (!o.d) return matText(m, fmtPlain);
+    const big = Math.max(...m.flat().map(Math.abs)), u = autoUnit(big || 1, o.d);
+    return u ? matText(m.map((r) => r.map((v) => (v - (u.o || 0)) / u.f)), fmtQ) + tailOf(u.name, true) : '⚠';
+  }
   if (c.str !== undefined) return asText('“' + c.str + '”');
   if (c.im) return cfmt(c.v, c.im, numFmt);
   if (!c.d) return fmtPlain(c.v);

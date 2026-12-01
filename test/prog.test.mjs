@@ -92,7 +92,12 @@ t('asignar a un elemento dentro de un programa: p_i, A_(i,j) y cadenas, sobre un
   assert.throws(() => ev("seq(p:[1'mm, 2'mm], p_1:3'kN, p)"), /lleva m: no se le asigna N/);
   assert.throws(() => ev('seq(p:[1, 2], p_0:1, p)'), /entero desde 1/);
   assert.throws(() => ev('seq(A:[1, 2; 3, 4], A_2:0, A)'), /lleva dos índices/);
-  assert.throws(() => ev('seq(p:[1, 2], p_1:[1, 2], p)'), /recibe 1×1 elementos y el valor es de 1×2/);
+  assert.throws(() => ev('seq(p:[1, 2], p_(1..2):[1, 2, 3], p)'), /recibe 1×2 elementos y el valor es de 1×3/); // un rango reparte el valor: los tamaños deben cuadrar
+  // un vector o una matriz en UNA posición se guarda entero (almacén de objetos, como las matrices anidadas de SMath)
+  assert.deepEqual(ev('seq(p:[1, 2], p_1:[7, 8], p_1)').mat, [[7, 8]]);
+  assert.equal(ev('seq(p:[1, 2], p_1:[7, 8], p_2)').value, 2);
+  assert.throws(() => ev('seq(p:[1, 2], p_1:[7, 8], p)'), /almacén de objetos/); // sin allowCplx, el almacén entero no es un número
+  assert.throws(() => ev('seq(p:[1, 2], p_1:[7, 8], p*2)'), /no recibe un almacén de objetos: la celda 1 guarda una matriz de 1×2/);
 });
 
 t('índices con paréntesis dentro: b_(k + 7*(j - 1)), funciones en el índice, el índice de un nombre con subíndice y asignar', () => {

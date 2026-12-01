@@ -176,7 +176,7 @@ export function tokenize(s) {
 
 const EMPTY = () => ({ t: 'row', c: [] });
 // Parte por un separador de afuera de las comillas: un texto de una celda («"a; b"», «"c, d"») puede llevar «;» y «,» sin partirse.
-const splitOut = (s, sep) => { const out = []; let cur = '', q = false; for (const ch of s) { if (ch === '"') q = !q; if (!q && ch === sep) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+const splitOut = (s, sep) => { const out = []; let cur = '', q = false, d = 0; for (const ch of s) { if (ch === '"') q = !q; else if (!q && '([{'.includes(ch)) d++; else if (!q && ')]}'.includes(ch)) d--; if (!q && !d && ch === sep) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; }; // solo los separadores de primer nivel: una celda puede ser una matriz anidada (un almacen de objetos)
 // Como en AsciiMath, los parentesis, corchetes y llaves que son el operando de una fraccion, raiz, indice... no se ven.
 const unwrap = (n) => (n.t === 'group' && (n.l === '(' || n.l === '[' || n.l === '{' || n.l === '{:') && n.body ? n.body : n);
 

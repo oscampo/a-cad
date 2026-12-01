@@ -565,6 +565,15 @@ export function solveCall(expr) {
 // en esas posiciones de base. Si base no existe, se crea como una columna del tamano del mayor indice, con las demas posiciones vacias: 0 por defecto, "" si el dibujo lo pide
 // (doc.emptyCells). null: es una variable llamada asi, como siempre (tambien si «base_sub» ya existe como variable).
 function indexedDef(name, cur, dimVars) {
+  // «B_(1):expr», «A_(2,3):expr»: con numeros enteros entre parentesis es una posicion de B (como dentro de un programa), no una variable llamada
+  // «B_(1)». Sin parentesis («B_1:expr») sigue siendo una variable con ese nombre, y un parentesis con texto («masa_(total)») tambien.
+  const lit = /^(.+?)_\(\s*(\d+)\s*(?:[,;]\s*(\d+)\s*)?\)$/u.exec(name);
+  if (lit) {
+    const [, base, i, j] = lit, old = cur[base];
+    if ((name in cur) || (base in dimVars) || Number(i) < 1 || (j !== undefined && Number(j) < 1)) return null;
+    if (old && !(old.vec || old.mat || old.cells || old.strs)) return null; // un escalar o una funcion con ese nombre: «B_(1)» es otra variable
+    return { base, at: j === undefined ? i : i + argChar() + ' ' + j, init: old || { v: NaN, r: false, loc: true, unset: true } };
+  }
   const m = /^(.+)_([\p{L}][\p{L}\p{N}_]*)$/u.exec(name);
   if (!m) return null;
   const [, base, sub] = m, ix = cur[sub], old = cur[base];
@@ -744,7 +753,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         val = valOf(r);
         if (!e.script && !rg) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
           const ixd = indexedDef(e.name, cur, dimVars);
-          if (ixd) ixfull = valOf(evalExpr('seq(' + ixd.base + '_(zzix):zzrhs; ' + ixd.base + ')', { vars: { ...cur, [ixd.base]: ixd.init, zzix: cur[ixd.sub], zzrhs: val }, allowMat: true, allowCplx: true })), ixbase = ixd.base;
+          if (ixd) ixfull = valOf(evalExpr('seq(' + ixd.base + '_(' + (ixd.at ?? 'zzix') + '):zzrhs; ' + ixd.base + ')', { vars: { ...cur, [ixd.base]: ixd.init, ...(ixd.at ? {} : { zzix: cur[ixd.sub] }), zzrhs: val }, allowMat: true, allowCplx: true })), ixbase = ixd.base;
         }
       } catch (err) {
         // un bloque sin firma que con numeros no se puede (deriva una formula «f::…», usa x_k como simbolo): la variable queda como

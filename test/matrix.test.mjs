@@ -351,4 +351,35 @@ t('«vec_i:valor» con i un numero: define esa posicion; vec nace columna con 0 
   assert.deepEqual(evalExpr('seq(for(i, [2, 4], w_i:i), w)', { vars: V, allowMat: true }).mat, [[0], [2], [0], [4]]); // en un programa, lo mismo
 });
 
+const page = (lines) => {
+  const doc = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {}, decimal: '.' };
+  doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$$' + lines.join('\n') + '$$' };
+  return plainText(textValue(doc, doc.texts.t1));
+};
+
+t('«B_(1):valor» en el dibujo es la posicion 1 de B; «B_1:valor» y «masa_(total):valor» siguen siendo nombres', () => {
+  assert.match(page(['x:[1;2;3]', 'x_(2):9', 'x=']), /x=\[1; 9; 3\]/); // antes: una variable aparte llamada «x_(2)» y x sin cambiar
+  assert.match(page(['B_(2):5', 'B=']), /B=\[0; 5\]/);
+  assert.match(page(['A_(2,3):7', 'A=']), /A=\[0, 0, 0; 0, 0, 7\]/);
+  assert.match(page(['B_1:5', 'B_1=', 'B=']), /B_1=5\nB=⚠/); // sin parentesis: una variable con ese nombre
+  assert.match(page(['total:2', 'masa_(total):3', 'masa_(total)=', 'masa=']), /masa_\(total\)=3\nmasa=⚠/); // un parentesis con texto: nombre
+  assert.match(page(['k:5', 'k_(2):1', 'k_(2)=', 'k=']), /k_\(2\)=1\nk=5/); // k es un escalar: k_(2) es otra variable, no cambia k
+});
+
+t('almacén de objetos: un vector o una matriz en una posición (SylvesterFormula, como las matrices anidadas de SMath)', () => {
+  const s = page(['A:[-1,2,7;5,2,9;6,3,-4]', 'm:cols(A)', 'B_(1):A-trace(A)*eye(m)', 'q_(1):trace(A)']);
+  assert.ok(!s.includes('⚠'));
+  const doc = { pts: { p: { x: 0, y: 0 }, b: { x: 0, y: -20 }, o: { x: 0, y: -60 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {}, decimal: '.' };
+  doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$$A:[-1,2,7;5,2,9;6,3,-4]\nm:cols(A)\nB_(1):A-trace(A)*eye(m)\nq_(1):trace(A)$$' };
+  doc.texts.t2 = { pt: 'b', h: 1, font: '', open: true, text: '%\nfor n in 2..m:\n  C_n:A*B_(n-1)\n  q_n:trace(C_n)/n\n  B_n:C_n-q_n*eye(m)\n  p_n:-q_(n-1)' };
+  doc.texts.t3 = { pt: 'o', h: 1, font: '', text: '$$q=\np=\nB_(3)=\nC_(2)=\nsize(B)=\nB=\nB*2=$$' };
+  const o = plainText(textValue(doc, doc.texts.t3));
+  assert.match(o, /q=\[-3; 85; 204\]\np=\[0; 3; -85\]/);
+  assert.match(o, /B_\(3\)=\[0, 0, 0; 0, 0, 0; 0, 0, 0\]/); // Cayley-Hamilton: la ultima B es nula
+  assert.match(o, /C_\(2\)=\[50, 29, 4; 74, 47, 44; 3, 15, 73\]/); // C nace dentro del for (C_n con n contador) y sale del bloque
+  assert.match(o, /size\(B\)=\[3, 1\]/);
+  assert.match(o, /B=\[\[2, 2, 7; 5, 5, 9; 6, 3, -1\]; \[-35, 29, 4; 74, -38, 44; 3, 15, -12\]; \[0, 0, 0; 0, 0, 0; 0, 0, 0\]\]/); // matrices anidadas
+  assert.match(o, /B\*2=⚠/); // el almacén entero no se opera
+});
+
 console.log(`\n${passed} pruebas de vectores y matrices pasaron`);

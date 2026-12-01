@@ -1370,6 +1370,10 @@ function withLocals(s, vars) {
   const out = { ...(vars || {}) }, names = new Set();
   for (const re of [ASG_RE, FOR_RE]) for (const m of s.matchAll(re)) names.add(normName(m[1]));
   for (const m of s.matchAll(ASG_IDX_RE)) { const b = normName(m[1]); if (!Object.prototype.hasOwnProperty.call(out, b)) names.add(b); } // «v_(1,3):5» con v sin valor: v es local y se crea al asignarle el elemento
+  // «C_n:…» con n el contador de un for: tambien es una posicion de C (C_n sin parentesis lo es cuando n es un contador), asi que C es
+  // local desde el comienzo; si no, C nacia dentro del cuerpo del for y se perdia al salir (un bloque que arma C_2, C_3… no la entregaba)
+  const counters = new Set([...s.matchAll(FOR_RE)].map((m) => normName(m[1])));
+  if (counters.size) for (const m of s.matchAll(ASG_RE)) { const sb = /^(.+)_([A-Za-zα-ωΑ-Ωϑϕϖɛ][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]*)$/.exec(normName(m[1])); if (sb && counters.has(sb[2]) && !Object.prototype.hasOwnProperty.call(out, sb[1])) names.add(sb[1]); }
   const has = (n) => Object.prototype.hasOwnProperty.call(out, n) || names.has(n);
   const usedProps = new Set(); // los «nombre.prop» que el texto lee: una variable local asignada con un objeto dibujado los tendra
   for (const m of s.matchAll(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\.((?:a|b|c|p1|p2)\.(?:x|y)|x|y|L|len|ang|r|d|n|area|a|b|c|p1|p2)(?![A-Za-z0-9_])/g)) { usedProps.add(normName(m[1]) + '.' + m[2]); if (m[2].includes('.')) usedProps.add(normName(m[1]) + '.' + m[2].split('.')[0]); } // «o.a.x» pide tambien «o.a»
@@ -1613,10 +1617,12 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     });
     const row = R === 1 && C > 1; // un indice: crece en su direccion; uno nuevo o de un elemento crece como columna (x_i en un for da un vector columna)
     const rs = parts.length === 2 ? sel[0] : row ? [1] : sel[0], cs = parts.length === 2 ? sel[1] : row ? sel[0] : [1];
-    if ((x.vec || x.mat) && !isS(a) && !a.cells && !sameDim(x.d, a.d) && !zero0(a)) { // un destino numerico con unidades no recibe otra magnitud (con ceros sin unidades, toma la del valor)
+    // una matriz o un vector en UNA posicion: se guarda entero en esa celda (un almacen de objetos, como las matrices anidadas de SMath: B_n:C_n-q_n*eye(m))
+    const nest = rs.length * cs.length === 1 && isM(a) && (a.m.length > 1 || a.m[0].length > 1);
+    if (!nest && (x.vec || x.mat) && !isS(a) && !a.cells && !sameDim(x.d, a.d) && !zero0(a)) { // un destino numerico con unidades no recibe otra magnitud (con ceros sin unidades, toma la del valor)
       if (!(!x.d && (x.mat || [x.vec]).every((row) => row.every((v) => v === 0)))) throw new Error(`«${name}» lleva ${unitMsg(x.d)}: no se le asigna ${unitMsg(a.d)}`);
     }
-    const vg = gridOf(a), nr = rs.length, nc = cs.length, vr = vg.length, vc = vg[0].length;
+    const vg = nest ? [[{ obj: { m: a.m, ...(a.mi ? { mi: a.mi } : {}), ...(a.d ? { d: a.d } : {}) } }]] : gridOf(a), nr = rs.length, nc = cs.length, vr = vg.length, vc = vg[0].length;
     let place;
     if (vr === 1 && vc === 1) place = () => vg[0][0]; // un valor para todas las celdas
     else if (vr === nr && vc === nc) place = (i, j) => vg[i][j];
@@ -1629,7 +1635,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const padStr = EMPTY_STR || !!x.strs; // un vector de cadenas (una lista de textos) crece con ""; lo demas, con 0 salvo que el dibujo pida ""
     for (const row of g) row.forEach((c, j) => { if (c.pad) row[j] = padStr ? { str: '' } : { v: 0, r: false }; });
     const val = cellsToValue(g);
-    if (val.cells) vars[k.base] = { cells: g, loc: true };
+    if (val.cells || g.some((row) => row.some((c) => c.obj !== undefined))) vars[k.base] = { cells: g, loc: true }; // con un objeto: siempre el almacen (aunque sea de una sola celda)
     else if (val.str !== undefined || val.strs) vars[k.base] = { strs: g.flat().map((c) => c.str), loc: true };
     else {
       const m = g.map((row) => row.map((c) => c.v)), mi = g.some((row) => row.some((c) => c.im)) ? { mi: g.map((row) => row.map((c) => c.im || 0)) } : {}, d = val.d;
@@ -2531,7 +2537,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     return res.strs ? { strs: res.strs, value: NaN } : { str: res.str, ...(res.gen ? { gen: res.gen } : {}), value: NaN };
   }
   if (res.cells) { // una matriz con celdas de distinto tipo: solo sale en los textos de calculo y las funciones
-    if (!allowCplx) throw new Error('El resultado es una matriz con texto: aquí hace falta un número');
+    if (!allowCplx) throw new Error(res.cells.some((r) => r.some((c) => c.obj !== undefined)) ? 'El resultado es un almacén de objetos (una matriz que guarda matrices en sus celdas): aquí hace falta un número' : 'El resultado es una matriz con texto: aquí hace falta un número');
     return { cells: res.cells, value: NaN };
   }
   if (isC(res) && !allowCplx) throw new Error('El resultado es un número complejo: aquí hace falta un número real (usa abs(…), angle(…), real(…) o imag(…))');
@@ -2560,7 +2566,7 @@ function fileNamePos(toks) {
 }
 // Una matriz con celdas como texto simple, para mostrarla: [“Datos”, “col1”; “fil1”, 1] (la tabla dibujada es otra cosa).
 export function cellsPlain(grid) {
-  return '[' + grid.map((r) => r.map((c) => (c.str !== undefined ? '“' + c.str + '”' : numText({ v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}) }))).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
+  return '[' + grid.map((r) => r.map((c) => (c.obj !== undefined ? cellsPlain((c.obj.m || [[c.obj.v]]).map((row) => row.map((v) => ({ v, r: false, ...(c.obj.d ? { d: c.obj.d } : {}) })))) : c.str !== undefined ? '“' + c.str + '”' : numText({ v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}) }))).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
 }
 // El tamaño [filas, columnas] de un resultado simbolico escrito («[1, 2, -sin(t)]», «[a; b]»; con coma decimal «[a; b | c; d]»); un escalar es 1×1.
 // null si las filas no tienen el mismo numero de elementos. Solo cuenta los separadores de primer nivel (no los de «atan2(a, b)»).

@@ -1,9 +1,12 @@
-// Matrices con celdas de distinto tipo (numeros con su unidad y cadenas): { cells: [[celda, …], …] }, una celda es { v, im?, d?, r? } o { str }.
+// Matrices con celdas de distinto tipo (numeros con su unidad, cadenas y objetos): { cells: [[celda, …], …] }, una celda es { v, im?, d?, r? }, { str } o
+// { obj }: un vector o una matriz guardado en una sola posicion (un «almacen de objetos», como las matrices anidadas de SMath: B_n:matriz).
 // Una matriz numerica sigue siendo { m, mi?, d } (el camino rapido de siempre) y un vector de cadenas, { strs }: lo que se arma o se corta de una matriz con celdas
 // vuelve a esas formas cuando todo es de un solo tipo (cellsToValue), asi nada de lo que ya funcionaba cambia. Sin DOM e independiente del evaluador.
 import { sameDim } from './units.js';
 
-const isNum = (c) => c.str === undefined;
+const isNum = (c) => c.str === undefined && c.obj === undefined;
+const isStr = (c) => c.str !== undefined;
+export const isObjCell = (c) => c.obj !== undefined;
 const zero0 = (c) => isNum(c) && c.v === 0 && !c.im && !c.d; // un 0 sin unidades vale con cualquier unidad (como en las matrices numericas)
 
 // Cualquier valor del evaluador como una cuadricula de celdas (para armar y juntar).
@@ -16,11 +19,12 @@ export function gridOf(a) {
 }
 
 // Una celda como valor del evaluador.
-export const cellValue = (c) => (c.str !== undefined ? { str: c.str } : { v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}), ...(c.pu ? { pu: c.pu, pf: c.pf, ...(c.po ? { po: c.po } : {}) } : {}) });
+export const cellValue = (c) => (c.obj !== undefined ? { ...c.obj } : c.str !== undefined ? { str: c.str } : { v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}), ...(c.pu ? { pu: c.pu, pf: c.pf, ...(c.po ? { po: c.po } : {}) } : {}) });
 
 // La cuadricula como el valor mas simple que la contiene: un numero, una matriz numerica, una cadena, un vector de cadenas o, si hay de todo, { cells }.
 export function cellsToValue(grid) {
   const R = grid.length, C = grid[0].length, flat = grid.flat();
+  if (R === 1 && C === 1 && flat[0].obj !== undefined) return { ...flat[0].obj }; // una sola celda con un objeto: el objeto (B_(2) es la matriz guardada)
   if (flat.every(isNum)) {
     let d = null;
     for (const c of flat) { if (!zero0(c) && c.d && c.d.some((e) => e)) { if (d === null) d = c.d; else if (!sameDim(c.d, d)) return { cells: grid }; } }
@@ -29,15 +33,16 @@ export function cellsToValue(grid) {
     if (R === 1 && C === 1) return { v: flat[0].v, ...(flat[0].im ? { im: flat[0].im } : {}), r: !!flat[0].r, ...(d ? { d } : {}), ...(flat[0].pu ? { pu: flat[0].pu, pf: flat[0].pf, ...(flat[0].po ? { po: flat[0].po } : {}) } : {}) };
     return { m: grid.map((r) => r.map((c) => c.v)), ...(cplx ? { mi: grid.map((r) => r.map((c) => c.im || 0)) } : {}), ...(d ? { d } : {}) };
   }
-  if (flat.every((c) => !isNum(c)) && (R === 1 || C === 1)) return flat.length === 1 ? { str: flat[0].str } : { strs: flat.map((c) => c.str) };
+  if (flat.every(isStr) && (R === 1 || C === 1)) return flat.length === 1 ? { str: flat[0].str } : { strs: flat.map((c) => c.str) };
   return { cells: grid };
 }
 
 // La razon por la que una matriz con celdas no vale para una funcion u operador (what): { msg: plantilla, args } o null si si vale.
 export function whyNotNumeric(grid, what) {
   const R = grid.length, C = grid[0].length;
+  for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) if (isObjCell(grid[i][j])) { const o = grid[i][j].obj, sz = o.m ? `${o.m.length}×${o.m[0].length}` : '1×1'; return [`«${what}» no recibe un almacén de objetos: la celda ${R === 1 || C === 1 ? i + j + 1 : `(${i + 1}, ${j + 1})`} guarda una matriz de ${sz}; elige el objeto con su posición, p. ej. B_(2)`, []]; }
   for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) if (!isNum(grid[i][j])) {
-    if (grid.flat().every((c) => !isNum(c))) return [`«${what}» no recibe una matriz de texto de varias filas y columnas: elige una fila o una columna`, []];
+    if (grid.flat().every(isStr)) return [`«${what}» no recibe una matriz de texto de varias filas y columnas: elige una fila o una columna`, []];
     return [`«${what}» no recibe una matriz con texto y números mezclados (la celda de la fila ${i + 1}, columna ${j + 1} es texto): elige las filas y columnas que sean de un solo tipo, p. ej. C_(2..4,2)`, []];
   }
   const d = grid.flat().find((c) => !zero0(c) && c.d && c.d.some((e) => e))?.d;
