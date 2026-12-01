@@ -60,7 +60,7 @@ Después de «'» va una unidad, p. ej. 250'N o 3'(m/s)	A unit goes after «'»,
 No reconozco «{0}» (propiedades: p1.x, p1.y, l1.len, l1.ang, c1.r, c1.d)	I don't recognize «{0}» (properties: p1.x, p1.y, l1.len, l1.ang, c1.r, c1.d)
 {0} (todavía no tiene valor)	{0} (it has no value yet)
 No reconozco «{0}»	I don't recognize «{0}»
- (no hay una cota con ese nombre)	 (there is no dimension with that name)
+ (no hay una variable con ese nombre)	 (there is no variable with that name)
 Carácter no válido «{0}»	Invalid character «{0}»
 un vector fila de {0}	a row vector of {0}
 un vector columna de {0}	a column vector of {0}

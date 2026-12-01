@@ -254,7 +254,7 @@ function tokenize(src, vars = null, loose = false) {
       else if (vars && (raw + '.x') in vars && (raw + '.y') in vars && !((raw + '.r') in vars) && !((raw + '.ra') in vars) && inGenArgs(toks)) toks.push({ t: inGenArgs(toks) === 'gen' ? 'str' : 'dpt', v: raw, i, j: i + L }); // un punto del dibujo: como extremo de line/arc/spline o centro de circle es su nombre (line(p5; b)); como argumento de una funcion propia, su nombre y su lugar (pru(p5))
       else if (inGenArgs(toks) === 'ufn' && topoOf(raw)) toks.push({ t: 'dpt', v: raw, i, j: i + L }); // un elemento del dibujo (l5, c2, a8, s3, k1) como valor de una funcion propia o de typeof: su nombre y sus datos
       else if (FUTURE_VARS.has(raw)) throw new Error(`${reservedWhy(raw)} (todavía no tiene valor)`);
-      else if (/^(nargin|varargin)(_|$)/.test(raw)) throw new Error(raw.startsWith('nargin') ? '«nargin» solo vale dentro de una función: es cuántos valores recibió' : '«varargin» solo vale dentro de una función que lo tenga como último parámetro: f(a, varargin):…');      else throw new Error(`No reconozco «${raw}»` + (/\d/.test(raw) || raw.length === 1 ? ' (no hay una cota con ese nombre)' : ''));
+      else if (/^(nargin|varargin)(_|$)/.test(raw)) throw new Error(raw.startsWith('nargin') ? '«nargin» solo vale dentro de una función: es cuántos valores recibió' : '«varargin» solo vale dentro de una función que lo tenga como último parámetro: f(a, varargin):…');      else throw new Error(`No reconozco «${raw}»` + (/\d/.test(raw) || raw.length === 1 ? ' (no hay una variable con ese nombre)' : ''));
       i += L; continue;
     }
     if (c === '.' && src[i + 1] === '.') { toks.push({ t: 'op', v: '..', i, j: i + 2 }); i += 2; continue; } // rango de for: 1..n
