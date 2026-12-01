@@ -4,7 +4,7 @@
 import { dataVersion } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
-import { evalExpr, convertExpr, setAngleMode, angleRad, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
+import { evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
 import { nameToId, listNames } from './names.js';
 import { splitMath } from './mathlayout.js';
 import { parseUnit, sameDim, unitMsg, setUserUnits, addUserUnit, onDocUnits, unitsVersion, UNIT_NAME_RE } from './units.js';
@@ -561,17 +561,18 @@ export function solveCall(expr) {
   return { eqs, names, vec };
 }
 
-// «θ_i:expr»: si el nombre es «base_sub», sub es una variable que vale un vector de enteros (desde 1) y base no es una cota ni un escalar, la definicion asigna en esas posiciones de base.
-// Si base no existe, se crea como una columna de «""» del tamano del mayor indice. null: es una variable llamada asi, como siempre.
+// «θ_i:expr»: si el nombre es «base_sub», sub es una variable que vale un entero o un vector de enteros (desde 1) y base no es una cota ni un escalar, la definicion asigna
+// en esas posiciones de base. Si base no existe, se crea como una columna del tamano del mayor indice, con las demas posiciones vacias: 0 por defecto, "" si el dibujo lo pide
+// (doc.emptyCells). null: es una variable llamada asi, como siempre (tambien si «base_sub» ya existe como variable).
 function indexedDef(name, cur, dimVars) {
   const m = /^(.+)_([\p{L}][\p{L}\p{N}_]*)$/u.exec(name);
   if (!m) return null;
   const [, base, sub] = m, ix = cur[sub], old = cur[base];
-  if (!ix || !(ix.vec || ix.mat) || ix.im || ix.mi || (name in cur) || (base in dimVars)) return null;
-  const list = ix.vec ? ix.vec : ix.mat.flat();
-  if (list.length < 2 || (ix.mat && ix.mat.length > 1 && ix.mat[0].length > 1) || !list.every((t) => Number.isInteger(t) && t >= 1)) return null;
+  if (!ix || ix.fn || ix.unset || ix.im || ix.mi || ix.d || (name in cur) || (base in dimVars)) return null;
+  const list = ix.vec ? ix.vec : ix.mat ? ix.mat.flat() : [ix.v]; // un numero (i:2) o un vector de indices (i:[2,4])
+  if (!list.length || (ix.mat && ix.mat.length > 1 && ix.mat[0].length > 1) || !list.every((t) => Number.isInteger(t) && t >= 1)) return null;
   if (old && !(old.vec || old.mat || old.cells || old.strs)) return null; // un escalar o una funcion con ese nombre: «base_sub» es otra variable
-  const init = old || { cells: Array.from({ length: Math.max(...list) }, () => [{ str: '' }]) };
+  const init = old || { v: NaN, r: false, loc: true, unset: true }; // sin base: se crea como columna, con las demas posiciones vacias (0, o "" si el dibujo lo pide)
   return { base, sub, init };
 }
 export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = []) {
@@ -580,7 +581,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
   const blockSeeds = new Map(), blockCur = new Map(); // tid de un bloque sin firma -> sus asignaciones iniciales (blockSeed) y las variables de antes del bloque
   const events = readingEvents(doc, probes);
   if (!events.some((e) => e.kind !== 'dim')) return st; // sin definiciones ni salidas: nada que leer
-  const key = JSON.stringify([events, dimVars, [...dimNames], listNames(), angleRad(), unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
+  const key = JSON.stringify([events, dimVars, [...dimNames], listNames(), angleRad(), emptyIsStr(), unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (key === memoKey && !genActive()) return memoSt; // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
   const check = (d) => { // ¿vale la definicion? (motivo si no)

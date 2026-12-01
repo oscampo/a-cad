@@ -110,7 +110,7 @@ t('asignar a una celda dentro de un programa: elemento, rangos, :, end y crecer;
   assert.deepEqual(run('seq(M:[0], for(i, 1..3, M_(end+1,1):i), M)').mat, [[0], [1], [2], [3]]); // agregar filas en un ciclo
   assert.deepEqual(plain(run('seq(A_(1,2):"s"; A)')), [[1, 's'], [3, 4]]); // un texto en una matriz numerica: queda con celdas
   assert.deepEqual(plain(run('seq(C_(1,2):7; C)')), [['x', 7], [2, 'y']]); assert.deepEqual(plain(run('seq(C_(2,2):"z"; C)')), [['x', 1], [2, 'z']]);
-  assert.deepEqual(plain(run('seq(C_(3,1):"new"; C)')), [['x', 1], [2, 'y'], ['new', '']]); // lo que crece se rellena con cadenas vacias si hay texto
+  assert.deepEqual(plain(run('seq(C_(3,1):"new"; C)')), [['x', 1], [2, 'y'], ['new', 0]]); // lo que crece se rellena con 0 (con "" solo si el dibujo lo pide)
   assert.deepEqual(run('seq(C_(1,1):1; C_(2,2):2; C)').mat, [[1, 1], [2, 2]]); // todo numero: vuelve a ser numerica
   assert.deepEqual(run('seq(N_(3):"c"; N)').strs, ['a', 'b', 'c']); assert.deepEqual(run('seq(N_(1..2):"q"; N)').strs, ['q', 'q']); assert.deepEqual(plain(run('seq(N_(2):5; N)')), [['a', 5]]);
   const z = run('seq(A_(1,2):3+4j; A)'); assert.equal(z.mat[0][1], 3); assert.equal(z.mi[0][1], 4);

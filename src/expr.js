@@ -1309,7 +1309,11 @@ export const setSymCall = (f) => { SYM_CALL = f; };
 export const APPROX_TOL = 1e-12;
 let TOL = APPROX_TOL;
 export const approxTol = () => TOL;
-export const setAngleMode = (doc) => { DEF_RAD = doc?.angles === 'rad'; TOL = Number(doc?.approxTol) > 0 ? Number(doc.approxTol) : APPROX_TOL; setSci(doc?.sciAt); setDecimal(doc?.decimal); setUnitSystem(doc?.units); docUnitsHook(doc); }; // el indicador decimal del dibujo va con la opcion de angulos: se activan juntos
+// Las posiciones que el usuario no definio en una matriz o un vector (al asignar un elemento mas alla del final, o a una variable que no existia):
+// 0 por defecto, para que se pueda calcular; "" si el dibujo lo pide (doc.emptyCells === 'str', la casilla del editor de matrices).
+let EMPTY_STR = false;
+export const emptyIsStr = () => EMPTY_STR;
+export const setAngleMode = (doc) => { EMPTY_STR = doc?.emptyCells === 'str'; DEF_RAD = doc?.angles === 'rad'; TOL = Number(doc?.approxTol) > 0 ? Number(doc.approxTol) : APPROX_TOL; setSci(doc?.sciAt); setDecimal(doc?.decimal); setUnitSystem(doc?.units); docUnitsHook(doc); }; // el indicador decimal del dibujo va con la opcion de angulos: se activan juntos
 export const angleRad = () => DEF_RAD;
 
 // Dibujos anteriores (sin indicador decimal) leen «0,0» como un decimal: «f(0.7,0,0)» daba error. Si la lectura de siempre falla y la expresion
@@ -1552,10 +1556,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
   // Las variables con «end» (el ultimo indice de esa direccion); sin «end» en el indice no hace falta copiar todas las variables en cada lectura (A_i, n_i…: es lo mas frecuente)
   const endEnv = (src, n) => (src.includes('end') ? { ...vars, end: { v: n, r: false } } : vars);
   function assignElem(k, a) {
-    const x = vars[k.base]?.unset ? { mat: [[0]] } : vars[k.base], name = `${k.base}_(${k.src})`; // sin valor («v_(1,3):5» sin v antes): como en MATLAB, se crea con ceros hasta el indice
+    const fresh = !!vars[k.base]?.unset, x = fresh ? { mat: [[0]] } : vars[k.base], name = `${k.base}_(${k.src})`; // sin valor («v_(1,3):5» sin v antes): se crea hasta el indice, con las demas posiciones vacias (0, o "" si el dibujo lo pide)
     if (!x || (!x.vec && !x.mat && !x.strs && !x.cells)) throw new Error(x?.unset ? `«${k.base}» se usa antes de darle un valor` : `«${k.base}» no es un vector ni una matriz: no se le asigna un elemento`);
     if (a?.fn) throw new Error(`A «${name}» se le asigna un valor, no una función`);
-    const grid0 = x.cells ? x.cells : x.strs ? [x.strs.map((t) => ({ str: t }))] : gridOf({ m: x.mat || [x.vec], ...(x.mi ? { mi: x.mi } : {}), ...(x.d ? { d: x.d } : {}) });
+    const grid0 = fresh ? [[{ pad: 1 }]] : x.cells ? x.cells : x.strs ? [x.strs.map((t) => ({ str: t }))] : gridOf({ m: x.mat || [x.vec], ...(x.mi ? { mi: x.mi } : {}), ...(x.d ? { d: x.d } : {}) });
     const R = grid0.length, C = grid0[0].length, parts = splitIdx(k.src);
     if (parts.length > 2) throw new Error('Un elemento lleva un índice (vector) o dos (matriz): A_(fila,columna)');
     if (parts.length === 1 && (parts[0] === ':' || (R > 1 && C > 1))) throw new Error(parts[0] === ':' ? 'Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)' : `«${k.base}» es una matriz de ${R}×${C}: lleva dos índices, ${k.base}_(fila,columna)`);
@@ -1598,8 +1602,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     grow(maxR * maxC);
     const g = Array.from({ length: maxR }, (_, i) => Array.from({ length: maxC }, (_, j) => grid0[i]?.[j] ?? { pad: 1 }));
     rs.forEach((r, i) => cs.forEach((c, j) => { g[r - 1][c - 1] = { ...place(i, j) }; }));
-    const hasText = g.some((row) => row.some((c) => c.str !== undefined));
-    for (const row of g) row.forEach((c, j) => { if (c.pad) row[j] = hasText ? { str: '' } : { v: 0, r: false }; });
+    const padStr = EMPTY_STR || !!x.strs; // un vector de cadenas (una lista de textos) crece con ""; lo demas, con 0 salvo que el dibujo pida ""
+    for (const row of g) row.forEach((c, j) => { if (c.pad) row[j] = padStr ? { str: '' } : { v: 0, r: false }; });
     const val = cellsToValue(g);
     if (val.cells) vars[k.base] = { cells: g, loc: true };
     else if (val.str !== undefined || val.strs) vars[k.base] = { strs: g.flat().map((c) => c.str), loc: true };

@@ -1,9 +1,9 @@
 // El editor de matrices de la ventana de Propiedades de un texto: una rejilla de celdas para el literal «[...]» sobre el que se hizo doble toque. Cada celda es el TEXTO FUENTE de su
 // elemento (un numero, una expresion, una cadena), no su valor: asi no se pierden expresiones como «sin(π/4)» o «T». Las celdas vacias se ven sombreadas y se «encienden» al tener
-// dato; al escribir, una celda vacia es la cadena vacia (""). El texto se reescribe (alineado) cuando ninguna celda tiene problemas; si alguna los tiene, queda como estaba y se dice cual.
+// dato; al escribir, una celda vacia es 0, o la cadena vacia ("") si esta marcada la casilla (una opcion del dibujo, doc.emptyCells). El texto se reescribe (alineado) cuando ninguna celda tiene problemas; si alguna los tiene, queda como estaba y se dice cual.
 // Agregar filas y columnas: unos «+» grandes en los bordes de la fila y la columna de la celda activa. Insertar o eliminar: un menu al tocar el numero de la fila o la columna
 // (borrar solo desde ahi: un toque suelto nunca destruye datos). La parte que no toca el DOM esta en matrixgrid.js (con sus pruebas).
-import { matrixAtPos, parseMatrix, emptyCells, gridProblem, insertRow, deleteRow, insertCol, deleteCol, pasteInto, writeMatrix } from './matrixgrid.js';
+import { matrixAtPos, parseMatrix, emptyCells, gridProblem, insertRow, deleteRow, insertCol, deleteCol, pasteInto, writeMatrix, EMPTY_CELL } from './matrixgrid.js';
 
 const MAX_CELLS = 4000; // mas que esto se edita como texto: una rejilla de miles de campos tarda en dibujarse y en el iPad pesa
 const CTRL = 30; // lado de los botones «+» y de la franja de controles (px)
@@ -33,6 +33,20 @@ export function createMatrixEditor(ctx, open) {
   const detPre = document.createElement('pre'); detPre.style.cssText = 'position:relative;max-height:30vh;overflow:auto;margin:4px 0 0;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:12px;white-space:pre';
   det.append(detSum, detPre);
   const isEmpty = (v) => v.trim() === '';
+  let synced = false; // la rejilla ya se escribio en el texto con la opcion de celdas vacias de ahora
+  // Las celdas vacias (y, en el calculo, las posiciones que el usuario no definio al asignar un elemento): 0 por defecto, "" con la casilla. Es una opcion del dibujo.
+  const emptyStr = () => !!(ctx.emptyStr && ctx.emptyStr());
+  const optRow = document.createElement('label');
+  optRow.style.cssText = 'display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px;cursor:pointer';
+  optRow.title = tr('Opción del dibujo: vale para todas sus matrices y vectores, también al asignar un elemento más allá del final (v_5:1) o a un vector que no existía. Sin marcar, las posiciones vacías valen 0 y se puede calcular con ellas.');
+  const optCb = document.createElement('input'); optCb.type = 'checkbox'; optCb.style.cssText = 'width:20px;height:20px;min-height:20px;margin:0;flex:none';
+  optCb.checked = emptyStr();
+  optCb.addEventListener('change', () => {
+    if (ctx.setEmptyStr) ctx.setEmptyStr(optCb.checked);
+    optCb.checked = emptyStr();
+    commit(); // la matriz abierta se reescribe con el valor nuevo de sus celdas vacias
+  });
+  optRow.append(optCb, document.createTextNode(tr('Celdas vacías como texto vacío ("") en vez de 0')));
   const problem = () => gridProblem(rows, ctx.elemCh, ctx.rowCh);
 
   const styleCell = (inp, r, c) => {
@@ -47,14 +61,18 @@ export function createMatrixEditor(ctx, open) {
     title.textContent = `${tr('Matriz')} ${rows.length}×${rows[0].length}`;
     if (msg) { status.textContent = msg; status.style.color = 'var(--muted)'; return; }
     if (pr) { status.textContent = `⚠ ${tr('Celda')} (${pr.r + 1}, ${pr.c + 1}): ${tr(pr.msg)}`; status.style.color = 'var(--warn)'; }
-    else { status.textContent = tr('Aplicado al texto') + (empt ? ` · ${empt} ${tr(empt === 1 ? 'celda vacía (vale "")' : 'celdas vacías (valen "")')}` : ''); status.style.color = 'var(--muted)'; }
+    else {
+      // al abrir, una celda vacia viene de un «""» del texto: vale "" hasta que se aplique un cambio (entonces se escribe 0, salvo con la casilla)
+      const asStr = emptyStr() || !synced, later = !synced && !emptyStr() && empt;
+      status.textContent = tr('Aplicado al texto') + (empt ? ` · ${empt} ${tr(empt === 1 ? (asStr ? 'celda vacía (vale "")' : 'celda vacía (vale 0)') : (asStr ? 'celdas vacías (valen "")' : 'celdas vacías (valen 0)'))}` : '') + (later ? ` · ${tr('al aplicar un cambio pasan a 0')}` : ''); status.style.color = 'var(--muted)';
+    }
   };
-  // Escribe la rejilla en el texto si ninguna celda tiene problemas (una celda vacia vale la cadena vacia ""). true si se escribio.
+  // Escribe la rejilla en el texto si ninguna celda tiene problemas (una celda vacia vale 0, o "" si el dibujo lo pide). true si se escribio.
   const commit = () => {
     if (problem()) { refreshStatus(); return false; }
     const cur0 = ctx.get(); src = cur0.src; whole = cur0.whole; const mm = matrixAtPos(src, m.open + 1, whole) || matrixAtPos(src, m.open, whole); if (!mm) { refreshStatus(); return false; } m = mm; // el literal en el texto de ahora (el indice de antes puede haber quedado desfasado)
-    const w = writeMatrix(src, m, rows, ctx.elemCh, ctx.rowCh, whole);
-    if (w.src === src) { refreshStatus(); return true; }
+    const w = writeMatrix(src, m, rows, ctx.elemCh, ctx.rowCh, whole, emptyStr() ? EMPTY_CELL : '0');
+    if (w.src === src) { synced = true; refreshStatus(); return true; }
     if (!ctx.set(w.src)) {
       const dg = ctx.diagnose ? ctx.diagnose(rows) : null; // se evalua cada celda con las variables del dibujo: la que da varios valores o un error
       flag = dg ? { r: dg.r, c: dg.c } : null; restyle();
@@ -64,7 +82,7 @@ export function createMatrixEditor(ctx, open) {
       return false;
     }
     flag = null; restyle(); det.style.display = 'none';
-    src = w.src; m = w.m; refreshStatus(); return true;
+    src = w.src; m = w.m; synced = true; refreshStatus(); return true;
   };
 
   const focusCell = (r, c) => { const row = cells[Math.max(0, Math.min(rows.length - 1, r))]; const inp = row && row[Math.max(0, Math.min(rows[0].length - 1, c))]; if (inp) { inp.focus(); inp.select(); } };
@@ -181,7 +199,7 @@ export function createMatrixEditor(ctx, open) {
     if (focus) focusCell(cur.r, cur.c);
   };
 
-  box.append(title, scroll, status, det, menu);
+  box.append(title, scroll, status, optRow, det, menu);
   render(null);
 
   // El texto cambio por otro lado (el campo «Texto»): se vuelve a leer la rejilla; si el literal ya no esta, la rejilla se oculta.
@@ -189,7 +207,7 @@ export function createMatrixEditor(ctx, open) {
     const c0 = ctx.get(); src = c0.src; whole = c0.whole;
     const mm = matrixAtPos(src, m.open + 1, whole) || matrixAtPos(src, m.open, whole);
     if (!mm) { box.hidden = true; return; }
-    box.hidden = false; m = mm; rows = parseMatrix(src, m, ctx.elemCh, ctx.rowCh).rows; cur = { r: 0, c: 0 }; render(null);
+    box.hidden = false; m = mm; rows = parseMatrix(src, m, ctx.elemCh, ctx.rowCh).rows; cur = { r: 0, c: 0 }; synced = false; render(null);
   };
   return { el: box, reload };
 }

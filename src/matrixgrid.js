@@ -22,8 +22,8 @@ export function matrixAtPos(src, k, whole = false) {
 }
 
 // El literal como rejilla: { rows: [[texto]], ragged } con los elementos recortados; las filas mas cortas se completan con celdas vacias (ragged: habia alguna).
-// Una fila final vacia («[1,2;3,4;]») no cuenta. Un elemento que es la cadena vacia ("") se lee como celda vacia, y al escribir una celda vacia vuelve a ser "":
-// una celda vacia es una cadena vacia (como en las matrices con celdas de distinto tipo).
+// Una fila final vacia («[1,2;3,4;]») no cuenta. Un elemento que es la cadena vacia ("") se lee como celda vacia. Al escribir, una celda vacia es 0 (por defecto, para que
+// se pueda calcular) o "" si el dibujo lo pide (doc.emptyCells, la casilla del editor): ver writeMatrix.
 export const EMPTY_CELL = '""';
 export function parseMatrix(src, m, elemCh = ',', rowCh = ';') {
   const inner = src.slice(m.open + 1, m.close);
@@ -81,8 +81,8 @@ export function pasteInto(rows, r0, c0, text, decimalCh = '.') {
 }
 
 // Escribe la rejilla en el literal m de src y la alinea. Una sola fila queda en una linea; si no, una fila por linea. { src, m } con el literal nuevo (open igual; close nuevo).
-export function writeMatrix(src, m, rows, elemCh = ',', rowCh = ';', whole = false) {
-  const w = rows.map((r) => r.map((c) => (c.trim() === '' ? EMPTY_CELL : c))); // las celdas vacias valen la cadena vacia
+export function writeMatrix(src, m, rows, elemCh = ',', rowCh = ';', whole = false, empty = '0') {
+  const w = rows.map((r) => r.map((c) => (c.trim() === '' ? empty : c))); // las celdas vacias valen 0, o la cadena vacia ("") si el dibujo lo pide
   const body = w.length === 1 ? w[0].join(elemCh) : w.map((r) => r.join(elemCh)).join(rowCh + '\n');
   let out = src.slice(0, m.open + 1) + body + src.slice(m.close);
   const al = rows.length > 1 ? matrixAlign(out, m.open + 1, whole, elemCh, rowCh, true) : null;

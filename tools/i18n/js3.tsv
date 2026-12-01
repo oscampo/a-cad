@@ -895,3 +895,8 @@ La potencia de una matriz en cálculo simbólico es con un número entero	The po
 El rango de for va entre números reales: for(i{0} 1..n{1} …) o for(i{2} 0..0.1..1{3} …)	The for range goes between real numbers: for(i{0} 1..n{1} …) or for(i{2} 0..0.1..1{3} …)
 El paso del rango de for está en {0} y el rango en {1}: deben tener las mismas unidades	The step of the for range is in {0} and the range in {1}: they must have the same units
 El paso del rango de for no puede ser 0	The step of the for range cannot be 0
+celda vacía (vale 0)	empty cell (equals 0)
+celdas vacías (valen 0)	empty cells (equal 0)
+Celdas vacías como texto vacío ("") en vez de 0	Empty cells as empty text ("") instead of 0
+Opción del dibujo: vale para todas sus matrices y vectores, también al asignar un elemento más allá del final (v_5:1) o a un vector que no existía. Sin marcar, las posiciones vacías valen 0 y se puede calcular con ellas.	Drawing option: it applies to all its matrices and vectors, also when assigning an element past the end (v_5:1) or to a vector that did not exist. Unchecked, empty positions equal 0 and can be computed with.
+al aplicar un cambio pasan a 0	they become 0 when a change is applied

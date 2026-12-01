@@ -6256,6 +6256,8 @@ function openProps(h, extra) {
           return ok;
         },
         lastError: () => txEditErr,
+        emptyStr: () => doc.emptyCells === 'str', // celdas vacias y posiciones sin definir: "" (marcada) o 0 (por defecto), opcion del dibujo
+        setEmptyStr: (on) => { if (on === (doc.emptyCells === 'str')) return; pushUndo(); if (on) doc.emptyCells = 'str'; else delete doc.emptyCells; setAngleMode(doc); afterChange(); },
         diagnose: (rows) => { // al rechazar el dibujo un cambio: la primera celda que da varios valores (un vector o una matriz ocupa varias columnas) o un error
           const vars = varsOf(doc);
           for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) {
