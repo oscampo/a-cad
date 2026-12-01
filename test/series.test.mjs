@@ -35,10 +35,27 @@ t('vacia: la suma vale 0 y el producto 1; con unidades: las del termino (el prod
   const p = ev("prod_(k=1)^3(2'm)"); assert.equal(p.value, 8); assert.deepEqual(p.dim, [3, 0, 0, 0, 0, 0, 0]);
 });
 
-t('errores claros: sin parentesis, sin limite, limites no enteros, terminos de unidades distintas, vectores', () => {
+t('errores claros: sin parentesis, sin limite, limites no enteros, terminos de unidades distintas', () => {
   err('sum_(k=1)^8 k', /El sumando va entre paréntesis/); err('sum_(k=1)(k)', /necesita el límite superior/);
   err('sum_(k=1)^2.5(k)', /límites son números enteros sin unidades/); err("sum_(k=1)^3(k*1'm + 1'kg)", /No se puede sumar/);
-  err('sum_(k=1)^2([k, k])', /vector|matriz/); err('sum_(k=1)^200000(k)', /hasta 100000 términos/);
+  err('sum_(k=1)^200000(k)', /hasta 100000 términos/);
+  err('sum_(k=1)^2(if(k==1, [1,2], [1,2,3]))', /tamaño|elementos|cuadr|matri/); // matrices de tamaños distintos: el error de la suma
+});
+
+t('términos vectores o matrices: suma de matrices y producto de matrices en orden; «j» como índice', () => {
+  assert.deepEqual(ev('sum_(k=1)^2([k, k])').mat, [[3, 3]]);
+  assert.deepEqual(ev('sum_(k=1)^3(k*eye(2))').mat, [[6, 0], [0, 6]]);
+  assert.deepEqual(ev('prod_(k=1)^3([1,1;0,1])').mat, [[1, 3], [0, 1]]);
+  assert.deepEqual(ev('prod_(k=1)^2([1,k;0,1]*[1,0;k,1])').mat, ev('[1,1;0,1]*[1,0;1,1]*[1,2;0,1]*[1,0;2,1]').mat); // en el orden de k, no conmuta
+  assert.deepEqual(ev('sum_(k=1)^2(if(k==1, 5, [1,2]))').mat, [[6, 7]]); // un número y luego un vector: como 5+[1,2]
+  assert.equal(ev('sum_(j=1)^3(j)').value, 6); assert.equal(ev('prod_(j=1)^3(j)').value, 6); // antes: «j» es la unidad imaginaria, daba el mensaje de uso
+  assert.equal(ev('sumatoria(j; j; 1; 4)').value, 10);
+  // la fórmula de Sylvester (SylvesterFormula.json): φ(A) = Σ φ(λ_k)·Π_(j≠k) (A − λ_j·I)/(λ_k − λ_j); con φ(α) = α² da A²
+  const V = { A: { mat: [[-1, 2, 7], [5, 2, 9], [6, 3, -4]], r: false }, φ: { fn: { params: ['α'], body: 'α^2' } } };
+  V.λ = { mat: evalExpr('roots(flip([-204;-85;3;1]))', { allowMat: true }).mat, r: false };
+  const S = evalExpr(BS + 'sum_(k=1)^(cols(A))(φ(λ_(k))*' + BS + 'prod_(j=1)^(cols(A))(if(k!=j,(A-λ_(j)*eye(cols(A)))/(λ_(k)-λ_(j)),1)))', { vars: V, allowMat: true });
+  const A2 = evalExpr('A^2', { vars: V, allowMat: true }).mat;
+  S.mat.forEach((r, i) => r.forEach((x, q) => assert.ok(Math.abs(x - A2[i][q]) < 1e-9, `${x} vs ${A2[i][q]}`)));
 });
 
 t('en un texto del dibujo: se calcula, se dibuja Σ y la variable puede definirse despues de usarse si falta (⚠) o antes', () => {

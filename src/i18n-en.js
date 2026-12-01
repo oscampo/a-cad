@@ -1851,6 +1851,7 @@ export const EN = {
   "interp1(xs, ys, x, método, \"extrap\"): el método es \"linear\" (por defecto) o \"spline\" (cúbica); \"extrap\" extrapola fuera de la tabla": "interp1(xs, ys, x, method, \"extrap\"): the method is \"linear\" (default) or \"spline\" (cubic); \"extrap\" extrapolates outside the table",
   "«{0}» no recibe un almacén de objetos: la celda {1} guarda una matriz de {2}; elige el objeto con su posición, p. ej. B_(2)": "«{0}» does not take an object store: cell {1} holds a {2} matrix; pick the object by its position, e.g. B_(2)",
   "El resultado es un almacén de objetos (una matriz que guarda matrices en sus celdas): aquí hace falta un número": "The result is an object store (a matrix that holds matrices in its cells): a number is needed here",
+  "{0}: la expresión da una matriz con celdas de distinto tipo": "{0}: the expression gives a matrix with cells of different types",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

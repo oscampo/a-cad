@@ -1908,7 +1908,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (a1 === a0 || peek()?.t !== 'sep') throw new Error(SM());
     p++;
     const xt = peek();
-    if (xt?.t !== 'var' && xt?.t !== 'ufn') throw new Error(SM());
+    const isJ = xt?.t === 'num' && xt.im === 1 && S.slice(xt.i, xt.j) === 'j'; // «j» como indice (prod_(j=1)^n): fuera de la serie es la unidad imaginaria; dentro es el contador, como en for(j; …)
+    if (xt?.t !== 'var' && xt?.t !== 'ufn' && !isJ) throw new Error(SM());
     p++;
     if (peek()?.t !== 'sep') throw new Error(SM());
     p++;
@@ -1921,18 +1922,26 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const num = (b) => !isM(b) && !isC(b) && !isS(b) && !b.cells && !b.d && Number.isInteger(b.v);
     if (!num(lo) || !num(hi)) throw new Error(`${fn}: los límites son números enteros sin unidades`);
     if (hi.v - lo.v + 1 > 100000) throw new Error(`${fn}: hasta 100000 términos`);
-    const src = S.slice(toks[a0].i, toks[a1 - 1].j), name = xt.v, prod = fn === 'productoria';
-    let acc = prod ? 1 : 0, d, n = 0;
+    const src = S.slice(toks[a0].i, toks[a1 - 1].j), name = isJ ? 'j' : xt.v, prod = fn === 'productoria';
+    let acc = prod ? 1 : 0, d, n = 0, gen = null; // gen: el acumulado como valor cuando algun termino es un vector o una matriz
     const scope = { ...(vars || {}) }; // una sola copia de las variables para toda la serie: solo cambia la del indice (copiarlas en cada termino era lo que mas costaba)
+    // un termino como variable (para combinarlo con + o * del propio evaluador: suma de matrices, producto de matrices en orden, unidades)
+    const asVar = (r) => (r.mat ? { mat: r.mat, ...(r.mi ? { mi: r.mi } : {}), ...(r.dim ? { d: r.dim } : {}), r: false } : { v: r.value, ...(r.im ? { im: r.im } : {}), ...(r.dim ? { d: r.dim } : {}), r: !!r.rad });
     for (let k = lo.v; k <= hi.v; k++) {
       scope[name] = { v: k, r: false };
-      const r = evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars });
-      if (r.mat || r.cells) throw new Error(`${fn}: la expresión da un vector o una matriz; el término es un número`);
-      if (r.im) throw new Error(`${fn}: la expresión da un número complejo; usa real(…) e imag(…) por separado`);
+      const r = evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars, allowMat: true });
+      if (r.cells) throw new Error(`${fn}: la expresión da una matriz con celdas de distinto tipo`);
       if (r.str !== undefined || r.strs) throw new Error(`${fn}: la expresión da una cadena`);
+      if (r.mat && !gen) gen = n === 0 ? null : { v: acc, r: false, ...(d ? { d: prod ? powDim(d, n) : d } : {}) }; // desde aqui, con matrices
+      if (r.mat || gen) { // matrices: la suma de matrices o el producto de matrices, en el orden de k (A_1*A_2*…), con las reglas de + y *
+        gen = !gen ? asVar(r) : asVar(evalExpr(prod ? 'zzacc*zzterm' : 'zzacc+zzterm', { vars: { zzacc: gen, zzterm: asVar(r) }, allowMat: true, allowCplx: true }));
+        n++; continue;
+      }
+      if (r.im) throw new Error(`${fn}: la expresión da un número complejo; usa real(…) e imag(…) por separado`);
       if (n === 0) d = r.dim || undefined; else if (!sameDim(d, r.dim) && !(!prod && (r.value === 0))) throw new Error(`${fn}: los términos deben tener las mismas unidades (${unitMsg(d)} y ${unitMsg(r.dim)})`);
       acc = prod ? acc * r.value : acc + r.value; n++;
     }
+    if (gen) return gen.mat ? wd({ m: gen.mat, ...(gen.mi ? { mi: gen.mi } : {}) }, gen.d) : wd({ v: gen.v, ...(gen.im ? { im: gen.im } : {}), r: !!gen.r }, gen.d);
     return n === 0 ? { v: prod ? 1 : 0, r: false } : { v: acc, r: false, ...(prod ? (d ? { d: powDim(d, n) } : {}) : (d ? { d } : {})) };
   }
   function lazyIntegral() { // ya se leyo «integral(»
