@@ -442,6 +442,22 @@ await t('lectura de programas: subíndice con paréntesis dentro, «and» antes 
   setDecimal(null);
 });
 
+await t('MaclaurinSeries: derivadas de orden 5 a 9, «n!», paréntesis de más y una función usada como vector', () => {
+  setAngleMode({ angles: 'rad', decimal: '.' }); // como el dibujo (en grados, d⁵/dx⁵ sin(x) lleva (π/180)⁵)
+  assert.equal(sym('deriv(sin(x); x; 5)'), 'cos(x)'); // antes: la comprobación con diferencias finitas (orden > 4) rechazaba el resultado
+  assert.equal(sym('deriv(x^9; x; 9)'), '362880');
+  assert.equal(sym('x^3/3!'), '1/6*x^3'); assert.equal(evalExpr('sum_(k=0)^3(1/k!)').value, 1 + 1 + 0.5 + 1 / 6);
+  assert.equal(evalExpr('3!^2').value, 36); assert.equal(evalExpr('seq(n:4; n!=4)').value, 0); // «!=» sigue siendo «distinto de»
+  const mk = (blk, more) => { const d = page('f(x):sin(x)', 'N:9'); d.angles = 'rad'; d.decimal = '.'; d.texts.b = { pt: 'qb', h: 1, font: '', open: true, text: blk }; d.pts.qb = { x: 0, y: -30 }; d.texts.o = { pt: 'qo', h: 1, font: '', text: '$$' + more + '$$' }; d.pts.qo = { x: 0, y: -60 }; return shown(d); };
+  const ok = mk('%\nfor i in 1..N:\n  d_(i):deriv(f(x),x,i)', 'g(x):d\nfmc(x):f(0)+' + '\\' + 'sum_(n=1)^N((g(0)_(n)*x^n)/(n!))\nd==\nfmc(1)=\nfmc(2)=');
+  assert.match(ok, /d-=\[cos\(x\); -sin\(x\); -cos\(x\); sin\(x\); cos\(x\); -sin\(x\); -cos\(x\); sin\(x\); cos\(x\)\]/);
+  assert.match(ok, /fmc\(1\)=0\.841\nfmc\(2\)=0\.909/); // sin(1), sin(2)
+  assert.match(mk('%\nfor i in 1..N:\n  d_(i):deriv(f(x),x,i))', 'd='), /⚠ «d»: sobra un «\)»: revisa los paréntesis/); // antes: «deriv: x no tiene un valor numérico…»
+  assert.match(mk('%\nfor i in 1..N:\n  d_(i):deriv(f(x),x,i', 'd='), /⚠ «d»: falta cerrar un «\(»/);
+  assert.match(mk('%\nfor i in 1..N:\n  f_(i):deriv(f(x),x,i)', 'f(1)='), /⚠ «f»: «f» es una función: «f_\(i\)» no es una posición de un vector/); // antes: reemplazaba f en silencio
+  setAngleMode({}); setDecimal(null);
+});
+
 await t('una cadena es un símbolo opaco en «==»: «[a,"2";3,4]*["1";b]» da [a*"1"+"2"*b; 3*"1"+4*b]', () => {
   setDecimal('.');
   assert.equal(sym('[a,"2";3,4]*["1";b]'), '[a*"1"+"2"*b; 3*"1"+4*b]');

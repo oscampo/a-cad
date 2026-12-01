@@ -75,6 +75,7 @@ Los ángulos de los **textos de cálculo y las gráficas** van según la opción
 | `rem(a; b)` | Resto de a entre b, con el signo de a (mod lleva el de b). | `rem(-7; 3)` | `-1` |
 | `gcd(a; b)`, `lcm(a; b)` | Máximo común divisor y mínimo común múltiplo (enteros). | `gcd(12; 18)+lcm(4; 6)` | `18` |
 | `factorial(n)` | n! (n entero de 0 a 170). | `factorial(5)` | `120` |
+| `n!` | El factorial con su notación: `5!`, `(n+1)!`, `x^n/n!`. Se aplica antes que la potencia (`3!^2` es 36), y `!=` sigue siendo «distinto de». | `4!` | `24` |
 | `nchoosek(n; k)` | Combinaciones de n en k. | `nchoosek(5; 2)` | `10` |
 | `rand()`, `rand(n)`, `rand(n; m)` | Números aleatorios uniformes en [0, 1): uno, una matriz de n×n o de n×m (`rand(1; 200)`, una fila). La secuencia es **reproducible**: cada cálculo del dibujo empieza en la misma semilla, para que una salida y su gráfica muestren los mismos valores. | `size(rand(2; 3))` | `[2, 3]` |
 | `randn(…)` | Como rand, con distribución normal estándar (media 0, desviación 1). Para media μ y desviación s: `μ + s*randn(1; n)`. | `numel(randn(1; 5))` | `5` |

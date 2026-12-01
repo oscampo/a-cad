@@ -908,3 +908,8 @@ interp1(xs, ys, x, método, "extrap"): el método es "linear" (por defecto) o "s
 «{0}» no recibe un almacén de objetos: la celda {1} guarda una matriz de {2}; elige el objeto con su posición, p. ej. B_(2)	«{0}» does not take an object store: cell {1} holds a {2} matrix; pick the object by its position, e.g. B_(2)
 El resultado es un almacén de objetos (una matriz que guarda matrices en sus celdas): aquí hace falta un número	The result is an object store (a matrix that holds matrices in its cells): a number is needed here
 {0}: la expresión da una matriz con celdas de distinto tipo	{0}: the expression gives a matrix with cells of different types
+«{0}» es una función: «{1}» no es una posición de un vector; para guardar valores en posiciones usa otro nombre (d_(i):…)	«{0}» is a function: «{1}» is not a position of a vector; to store values in positions use another name (d_(i):…)
+«!» (factorial) es de un número entero sin unidades	«!» (factorial) takes a whole number without units
+sobra un «)»: revisa los paréntesis	there is an extra «)»: check the parentheses
+falta cerrar un «(»: revisa los paréntesis	a «(» is not closed: check the parentheses
+faltan por cerrar {0} «(»: revisa los paréntesis	{0} «(» are not closed: check the parentheses

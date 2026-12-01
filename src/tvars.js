@@ -564,6 +564,17 @@ export function solveCall(expr) {
 // «θ_i:expr»: si el nombre es «base_sub», sub es una variable que vale un entero o un vector de enteros (desde 1) y base no es una cota ni un escalar, la definicion asigna
 // en esas posiciones de base. Si base no existe, se crea como una columna del tamano del mayor indice, con las demas posiciones vacias: 0 por defecto, "" si el dibujo lo pide
 // (doc.emptyCells). null: es una variable llamada asi, como siempre (tambien si «base_sub» ya existe como variable).
+// null si los parentesis cuadran; si no, el motivo («Sobra un «)»», «Falta cerrar un «(»»). No cuenta los de dentro de una cadena.
+function parenBalance(s) {
+  let d = 0, q = false;
+  for (const ch of String(s)) {
+    if (ch === '"') q = !q;
+    if (q) continue;
+    if (ch === '(') d++;
+    else if (ch === ')' && --d < 0) return 'sobra un «)»: revisa los paréntesis';
+  }
+  return d === 1 ? 'falta cerrar un «(»: revisa los paréntesis' : d > 1 ? `faltan por cerrar ${d} «(»: revisa los paréntesis` : null;
+}
 function indexedDef(name, cur, dimVars) {
   // «B_(…):expr» con parentesis: se leen las variables de adentro. Si todas existen y son numeros (o no hay ninguna: «B_(1)», «A_(2,3)»), es una
   // posicion de B, como dentro de un programa: «p_(m+1):1» con m:3 es p_(4). Si alguna no existe o no es un numero, es parte del nombre:
@@ -765,7 +776,9 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         // Como un script, el bloque sigue con lo que ya valian las variables que asigna (un segundo bloque que agrega «B_(n+1)» no
         // empieza B de cero): sus valores de antes entran al comienzo del programa. Sin esto, «B» dentro de su propia formula era ella misma.
         let asFormula = false, body = e.expr, why = err.message;
-        if (e.block) {
+        const bal = parenBalance(e.expr); // un parentesis de mas o de menos: ese es el motivo (antes lo escondia un error del calculo, «deriv: x no tiene valor…», o un «Sobra ;» del programa)
+        if (bal) why = bal;
+        if (e.block && !bal) {
           const seed = blockSeeds.get(e.tid);
           if (seed) body = body.replace(/^seq\(/, 'seq(' + seed);
           // si con numeros fallo porque un nombre no existe, puede ser un simbolo (x_(1) en una formula) o un nombre mal escrito (To por T):

@@ -106,6 +106,7 @@ function lex(src) {
       out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
     }
     if (s.startsWith('==', i)) { out.push({ t: 'op', v: '==' }); i += 2; continue; }
+    if (c === '!' && s[i + 1] !== '=' && (prev?.t === 'num' || prev?.t === 'name' || (prev?.t === 'op' && (prev.v === ')' || prev.v === ']')))) { out.push({ t: 'op', v: '!' }); i++; continue; } // «n!»: factorial
     // programas (seq, for, while, if): «a:valor», rangos «1..n», comparaciones
     if ((m = /^(<=|>=|!=|<|>|≤|≥|≠)/.exec(s.slice(i)))) { out.push({ t: 'op', v: { '≤': '<=', '≥': '>=', '≠': '!=' }[m[1]] || m[1] }); i += m[1].length; continue; }
     if (s.startsWith('..', i)) { out.push({ t: 'op', v: '..' }); i += 2; continue; }
@@ -165,7 +166,8 @@ export function toAst(src) {
   };
   const unary = () => { if (isOp('-')) { p++; return { k: 'neg', a: unary() }; } if (isOp('+')) { p++; return unary(); } return power(); };
   const power = () => {
-    const b = index(atom());
+    let b = index(atom());
+    while (isOp('!')) { p++; b = { k: 'call', f: 'factorial', args: [b] }; } // «n!»: factorial(n), antes que ^
     if (isOp('^') && T[p + 1]?.t === 'name' && T[p + 1].v === 'T') { p += 2; return index({ k: 'tr', a: b }); } // A^T: la transpuesta (como en el evaluador)
     if (isOp('^') || isOp('.^')) { const op = T[p++].v; return { k: 'bin', op, a: b, b: unary() }; }
     return b;
@@ -461,6 +463,8 @@ function progAssign(t, v, env, vars, X) {
   // dibujo entre parentesis («B_(n+1)» con n:2 es B_(3)); si no, «x_k» es un nombre (como en script.js: «f_n» sin parentesis es la
   // variable f_n, salvo que n sea un contador)
   if (!sb || !(env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)) || (sb.paren && sb.at.every((a) => numPos(a, env, vars))) || sb.at.every((a) => a.k === 'num'))) { env.set(t, v); return; }
+  // una funcion del dibujo (f(x):sin(x)) no es un vector: f_(i):… la reemplazaria en silencio (despues f(0) y f== daban ⚠ sin motivo)
+  if (!env.has(sb.base) && vars?.[sb.base]?.fn && !vars[sb.base].formula) throw err(`«${sb.base}» es una función: «${t}» no es una posición de un vector; para guardar valores en posiciones usa otro nombre (d_(i):…)`);
   if (isMat(v)) throw err(`«${t}»: una celda recibe un solo valor, no una matriz`);
   const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
   if (pos.length > 2 || pos.some((q) => q < 1)) throw err(`«${t}»: un elemento lleva una o dos posiciones, desde 1`);
@@ -1009,7 +1013,14 @@ function symScalar(ast, vars, deg) {
   // comprobacion
   const free = [...new Set([...freeNames(ast), ...ctx.names.keys()])].filter((n) => !vars?.[n]?.fn); // tambien los nombres que trae la formula de una funcion del documento (x_1, x_2 en f(x))
   let good;
+  const hiDeriv = ast.k === 'call' && ast.f === 'deriv' && ast.args.length === 3 && ast.args[1].k === 'name' && ast.args[2].k === 'num' && Number(ast.args[2].v) > 4;
   if (topInt) { const x = ast.args[1].v; good = verify(srcOf(inline(ast.args[0], vars)), `deriv(${text}${argText()} ${x})`, free, vars); }
+  else if (hiDeriv) { // orden 5 a 9: las diferencias finitas no son confiables pasado el orden 4 (la comprobacion rechazaba resultados correctos); se comprueba como la
+    // derivada primera (numerica, confiable) de la derivada simbolica de orden n−1, que a su vez quedo comprobada (hasta llegar al orden 4)
+    const n = Number(ast.args[2].v), x = ast.args[1].v;
+    const prev = symScalar({ ...ast, args: [ast.args[0], ast.args[1], { k: 'num', v: String(n - 1) }] }, vars, deg);
+    good = verify(`deriv(${prev}${argText()} ${x})`, text, [...new Set([...free, ...freeNames(toAst(prev))])].filter((q) => !vars?.[q]?.fn), vars);
+  }
   else good = verify(srcOf(numericAst(inline(ast, vars))), text, free, vars);
   if (!good) throw err('El resultado no coincide con la expresión al comprobarlo con números: no lo muestro');
   return text;

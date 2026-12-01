@@ -301,6 +301,7 @@ export const REF_EN = {
   "3h5mtu1m": "Remainder of a divided by b, with the sign of a (mod takes the sign of b).",
   "38ctr41j": "Greatest common divisor and least common multiple (integers).",
   "yxvbo0p": "n! (n an integer from 0 to 170).",
+  "19stqmo5d": "The factorial with its notation: <code>5!</code>, <code>(n+1)!</code>, <code>x^n/n!</code>. It applies before the power (<code>3!^2</code> is 36), and <code>!=</code> is still \"not equal to\".",
   "l856r8o": "Combinations of n taken k at a time.",
   "1lf541y7a": "Uniform random numbers in [0, 1): one, an n×n or n×m matrix (<code>rand(1; 200)</code>, a row). The sequence is <b>reproducible</b>: each calculation of the drawing starts from the same seed, so an output and its graph show the same values.",
   "1xhn3b3l": "Like rand, with a standard normal distribution (mean 0, deviation 1). For mean μ and deviation s: <code>μ + s*randn(1; n)</code>.",

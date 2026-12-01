@@ -254,7 +254,9 @@ function tokenize(src, vars = null, loose = false) {
       else if (vars && (raw + '.x') in vars && (raw + '.y') in vars && !((raw + '.r') in vars) && !((raw + '.ra') in vars) && inGenArgs(toks)) toks.push({ t: inGenArgs(toks) === 'gen' ? 'str' : 'dpt', v: raw, i, j: i + L }); // un punto del dibujo: como extremo de line/arc/spline o centro de circle es su nombre (line(p5; b)); como argumento de una funcion propia, su nombre y su lugar (pru(p5))
       else if (inGenArgs(toks) === 'ufn' && topoOf(raw)) toks.push({ t: 'dpt', v: raw, i, j: i + L }); // un elemento del dibujo (l5, c2, a8, s3, k1) como valor de una funcion propia o de typeof: su nombre y sus datos
       else if (FUTURE_VARS.has(raw)) throw new Error(`${reservedWhy(raw)} (todavía no tiene valor)`);
-      else if (/^(nargin|varargin)(_|$)/.test(raw)) throw new Error(raw.startsWith('nargin') ? '«nargin» solo vale dentro de una función: es cuántos valores recibió' : '«varargin» solo vale dentro de una función que lo tenga como último parámetro: f(a, varargin):…');      else throw new Error(`No reconozco «${raw}»` + (/\d/.test(raw) || raw.length === 1 ? ' (no hay una variable con ese nombre)' : ''));
+      else if (/^(nargin|varargin)(_|$)/.test(raw)) throw new Error(raw.startsWith('nargin') ? '«nargin» solo vale dentro de una función: es cuántos valores recibió' : '«varargin» solo vale dentro de una función que lo tenga como último parámetro: f(a, varargin):…');
+      else if (/^(.+?)_[(A-Za-z0-9]/.test(raw) && vars?.[/^(.+?)_[(A-Za-z0-9]/.exec(raw)[1]]?.fn) { const b = /^(.+?)_[(A-Za-z0-9]/.exec(raw)[1]; throw new Error(`«${b}» es una función: «${raw}» no es una posición de un vector; para guardar valores en posiciones usa otro nombre (d_(i):…)`); } // f(x):sin(x) y luego f_(i):…
+      else throw new Error(`No reconozco «${raw}»` + (/\d/.test(raw) || raw.length === 1 ? ' (no hay una variable con ese nombre)' : ''));
       i += L; continue;
     }
     if (c === '.' && src[i + 1] === '.') { toks.push({ t: 'op', v: '..', i, j: i + 2 }); i += 2; continue; } // rango de for: 1..n
@@ -270,6 +272,7 @@ function tokenize(src, vars = null, loose = false) {
       if (lg) { toks.push({ t: 'lg', v: LOGIC_BS[lg[1]], i, j: i + lg[0].length }); i += lg[0].length; continue; }
       if (c === '\\' && /^\\det(?![A-Za-z])/.test(src.slice(i))) { i++; continue; } // «\det(A)» es det(A) (solo se dibuja distinto: |A|)
     }
+    if (c === '!' && last && (last.t === 'num' || last.t === 'var' || last.t === 'idx' || (last.t === 'op' && (last.v === ')' || last.v === ']')))) { toks.push({ t: 'op', v: '!', i, j: i + 1 }); i++; continue; } // «n!»: factorial («!=» ya se leyo como comparacion)
     if ('+-*/^()[]×÷·⋅−'.includes(c)) { toks.push({ t: 'op', v: c === '×' || c === '·' || c === '⋅' ? '*' : c === '÷' ? '/' : c === '−' ? '-' : c, ...(c === '×' ? { x: true } : c === '·' || c === '⋅' ? { d: true } : {}), i, j: i + 1 }); i++; continue; }
     if (c === ',' && decimalMode() === ',') throw new Error('Con coma decimal los argumentos se separan con «;» (la coma es el decimal)');
     if (c === '.' && last && (last.t === 'var' || last.t === 'idx')) { // pt_i.x: el guion bajo marca un indice, y un elemento no lleva «.x»
@@ -2251,6 +2254,11 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (isS(a) || a.cells) throw new Error('El elemento de un resultado se toma solo de un vector o una matriz de números: guárdalo primero en un nombre (A:…) y usa A_(i,j)');
       if (!isM(a)) throw new Error('El resultado no es un vector ni una matriz: no lleva índice');
       a = elemOf({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}), d: a.d }, k.src, '…'); // «…»: el resultado (sin un nombre propio en los mensajes, que valen igual en ingles)
+    }
+    while (isOp('!')) { // «n!», «(n+1)!»: el factorial, como factorial(n) (se aplica antes que ^: 3!^2 es 36)
+      p++;
+      if (isS(a) || isC(a) || a.d) throw new Error('«!» (factorial) es de un número entero sin unidades');
+      a = isM(a) ? wd(mapM(a, FUNCS.factorial)) : { v: FUNCS.factorial(a.v), r: false };
     }
     if (isS(a) && (isOp('^') || isOp('.^')) && toks[p + 1]?.t !== 'tr') throw new Error('Una cadena no se eleva a una potencia');
     if (isOp('^')) {

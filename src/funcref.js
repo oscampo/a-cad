@@ -71,6 +71,7 @@ export const FUNC_GROUPS = [
       ['<code>rem(a; b)</code>', 'Resto de a entre b, con el signo de a (mod lleva el de b).', 'rem(-7; 3)', '-1', 'n'],
       ['<code>gcd(a; b)</code>, <code>lcm(a; b)</code>', 'Máximo común divisor y mínimo común múltiplo (enteros).', 'gcd(12; 18)+lcm(4; 6)', '18', 'n'],
       ['<code>factorial(n)</code>', 'n! (n entero de 0 a 170).', 'factorial(5)', '120', 'n'],
+      ['<code>n!</code>', 'El factorial con su notación: <code>5!</code>, <code>(n+1)!</code>, <code>x^n/n!</code>. Se aplica antes que la potencia (<code>3!^2</code> es 36), y <code>!=</code> sigue siendo «distinto de».', '4!', '24', 'n'],
       ['<code>nchoosek(n; k)</code>', 'Combinaciones de n en k.', 'nchoosek(5; 2)', '10', 'n'],
       ['<code>rand()</code>, <code>rand(n)</code>, <code>rand(n; m)</code>', 'Números aleatorios uniformes en [0, 1): uno, una matriz de n×n o de n×m (<code>rand(1; 200)</code>, una fila). La secuencia es <b>reproducible</b>: cada cálculo del dibujo empieza en la misma semilla, para que una salida y su gráfica muestren los mismos valores.', 'size(rand(2; 3))', '[2, 3]', 'm'],
       ['<code>randn(…)</code>', 'Como rand, con distribución normal estándar (media 0, desviación 1). Para media μ y desviación s: <code>μ + s*randn(1; n)</code>.', 'numel(randn(1; 5))', '5', 'n'],

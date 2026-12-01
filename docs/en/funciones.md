@@ -75,6 +75,7 @@ The angles in **calculation texts and Graphs** follow the drawing option **Setti
 | `rem(a; b)` | Remainder of a divided by b, with the sign of a (mod takes the sign of b). | `rem(-7; 3)` | `-1` |
 | `gcd(a; b)`, `lcm(a; b)` | Greatest common divisor and least common multiple (integers). | `gcd(12; 18)+lcm(4; 6)` | `18` |
 | `factorial(n)` | n! (n an integer from 0 to 170). | `factorial(5)` | `120` |
+| `n!` | The factorial with its notation: `5!`, `(n+1)!`, `x^n/n!`. It applies before the power (`3!^2` is 36), and `!=` is still "not equal to". | `4!` | `24` |
 | `nchoosek(n; k)` | Combinations of n taken k at a time. | `nchoosek(5; 2)` | `10` |
 | `rand()`, `rand(n)`, `rand(n; m)` | Uniform random numbers in [0, 1): one, an n×n or n×m matrix (`rand(1; 200)`, a row). The sequence is **reproducible**: each calculation of the drawing starts from the same seed, so an output and its graph show the same values. | `size(rand(2; 3))` | `[2, 3]` |
 | `randn(…)` | Like rand, with a standard normal distribution (mean 0, deviation 1). For mean μ and deviation s: `μ + s*randn(1; n)`. | `numel(randn(1; 5))` | `5` |
