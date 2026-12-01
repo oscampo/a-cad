@@ -3115,16 +3115,15 @@ t('formulas: redondeo, comparacion y trigonometria extra', () => {
   // nombres reservados: no se pueden usar como nombre de cota
   for (const n of ['round', 'max', 'atan2', 'si', 'if', 'deg', 'sinh']) assert.ok(checkName(newDoc(), n, null), 'reservado: ' + n);
   assert.deepEqual(exprRefs('max(D1; round(L2; 1))'), ['D1', 'L2']);
-  // «t» esta reservada para el tiempo (solo en minuscula): no es nombre de cota ni de variable y todavia no vale nada
-  assert.match(checkName(newDoc(), 't', null), /tiempo/); assert.equal(checkName(newDoc(), 'T', null), null);
-  assert.throws(() => evalExpr('2*t'), /reservada para el tiempo/);
-  for (const n of ['ω', 'θ', 'α']) { assert.match(checkName(newDoc(), n, null), /uso futuro/); assert.throws(() => evalExpr('2*' + n), /uso futuro/); }
+  // «t», «ω», «θ» y «α» ya no estan reservadas (decision del 2026-11-30): son nombres libres de cota y de variable, como x e y
+  for (const n of ['t', 'T', 'ω', 'θ', 'α']) assert.equal(checkName(newDoc(), n, null), null, n);
+  assert.throws(() => evalExpr('2*t'), /No reconozco «t»/);
   assert.match(checkName(newDoc(), 'j', null), /unidad imaginaria/); assert.throws(() => evalExpr('2*j'), /número complejo/); // j es la unidad imaginaria (un real hace falta en una cota)
   for (const n of ['J', 'Ω', 'Θ', 'Α', 'β', 'i']) assert.equal(checkName(newDoc(), n, null), null, n); // solo esas minusculas exactas
   for (const n of ['π', 'pi', 'e']) assert.match(checkName(newDoc(), n, null), /constante/);
   const dt = newDoc(); addText(dt, addPoint(dt, 0, 0), '$t:5$  $T:2$', {});
-  assert.deepEqual(textVarErrors(dt).map((e) => e.msg), ['«t» está reservada para el tiempo']);
-  assert.equal(varsOf(dt).T.v, 2); assert.ok(!('t' in varsOf(dt)));
+  assert.deepEqual(textVarErrors(dt).map((e) => e.msg), []);
+  assert.equal(varsOf(dt).T.v, 2); assert.equal(varsOf(dt).t.v, 5);
 });
 t('variables de texto: $x:valor$ se lee en salidas, en cursiva, se puede redefinir y no puede chocar con una cota', () => {
   const d = newDoc();

@@ -1,4 +1,4 @@
-<!-- es: 6f7c089312 -->
+<!-- es: 913f123454 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -163,7 +163,7 @@ The values are separated with `;` (or with a comma followed by a space or after 
 
 ### Reserved names
 
-The names of these functions cannot be used as a dimension or variable name, nor can `t` (time), `j`, `ω`, `θ` or `α` (only those lowercase letters). They are reserved for future engines, animations and dynamic calculations; for now they have no value.
+The names of these functions cannot be used as a dimension or variable name, nor can `j` (the imaginary unit, lowercase only). `t`, `ω`, `θ` and `α` are free names, like `x` and `y`; inside an actuator and a graph that simulates, `t` is always time and takes precedence over a `t` defined in a text.
 
 ## Dimension names and formulas between dimensions
 

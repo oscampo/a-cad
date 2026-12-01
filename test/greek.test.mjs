@@ -68,14 +68,14 @@ t('«alpha» y «α» son la misma variable', () => {
   assert.equal(page('$$varphi:2\nφ=$$'), '$$φ:=2\nφ=2$$');
   assert.equal(page('$$phi:1\nϕ=$$'), '$$ϕ:=1\nϕ=1$$');
   assert.equal(page('$$pi=$$'), '$$pi=3.142$$');
-  // α sigue reservada (decision del 2026-11-14), escrita como sea
-  assert.match(page('$$alpha:1$$'), /⚠/);
-  assert.match(page('$$α:1$$'), /⚠/);
+  // α ya no esta reservada (decision del 2026-11-30, antes lo estaba desde el 2026-11-14), escrita como sea
+  assert.equal(page('$$alpha:1\nα*2=$$'), '$$α:=1\nα*2=2$$');
+  assert.equal(page('$$θ:3\ntheta=$$'), '$$θ:=3\ntheta=3$$');
 });
 
 t('cotas: el nombre se guarda con la letra', () => {
   const d = { pts: {}, lines: {}, circles: {}, arcs: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {}, cons: { k1: { t: 'DIS', refs: [], name: 'D1' }, k2: { t: 'DIS', refs: [], name: 'β' } } };
-  assert.match(checkName(d, 'alpha', 'k1'), /reservada/);
+  assert.equal(checkName(d, 'alpha', 'k1'), null);
   assert.match(checkName(d, 'beta', 'k1'), /Ya existe una cota llamada «β»/);
   assert.equal(checkName(d, 'gamma', 'k1'), null);
   renameDim(d, 'k1', 'gamma');

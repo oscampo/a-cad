@@ -316,7 +316,7 @@ Names that a formula can read. They always equal what the drawing has at that mo
 | `x:…` | Variables of the texts, read from top to bottom and from left to right. |  |  |
 | `t` | Time, in actuators and graphs. |  |  |
 | `MR1`, `ML1`, `MR1.v` | In graphs: the displacement of an actuator (also `.d`) and its velocity. |  |  |
-| Reserved | They cannot be used as a dimension or variable name: the functions and constants in this list, `t`, `j`, `ω`, `θ` and `α`. |  |  |
+| Reserved | They cannot be used as a dimension or variable name: the functions and constants in this list and `j` (the imaginary unit). `t`, `ω`, `θ` and `α` are free names; in an actuator and in a graph that simulates, `t` is time. |  |  |
 
 ---
 

@@ -68,10 +68,11 @@ const MATFN = new Set(['inv', 'det', 'sum', 'prod', 'mean', 'median', 'std', 'va
 const rt = (m) => { const e = new Error(m); e.rt = true; return e; };
 
 // Nombres que no puede llevar una cota: funciones y constantes del evaluador.
-// Nombres reservados para uso futuro (solo en esa minuscula exacta; «T» o «Ω» siguen libres): «t» es el tiempo y «j», «ω», «θ» y «α»
-// quedan guardadas para los motores, las animaciones y los calculos dinamicos. Todavia no valen nada.
+// «j» (solo en esa minuscula exacta) es la unidad imaginaria: no puede ser un nombre. «t», «α», «θ» y «ω» estuvieron reservadas para el
+// tiempo y los calculos dinamicos, pero eso impedia usarlas en los textos («A::[1,-sin(t)]», «f(θ):…»): ahora son nombres libres, como x e y.
+// «t» sigue siendo el tiempo dentro de los actuadores y de las graficas que simulan (ahi el tiempo manda sobre una t de los textos).
 export const TIME_VAR = 't';
-export const FUTURE_VARS = new Set([TIME_VAR, 'j', 'ω', 'θ', 'α']);
+export const FUTURE_VARS = new Set(['j']);
 export const LOGIC_WORDS = ['and', 'or', 'not', 'xor']; // operadores logicos: solo en esa minuscula exacta
 const LOGIC_BS = { and: 'and', wedge: 'and', land: 'and', or: 'or', vee: 'or', lor: 'or', not: 'not', neg: 'not', lnot: 'not', xor: 'xor', oplus: 'xor' }; // con barra: «\and», «\wedge», «\lor»…
 export const isReservedName = (n) => { const l = String(n).toLowerCase(); return FUTURE_VARS.has(n) || LOGIC_WORDS.includes(n) || l in FUNCS || l in MULTI || l in CONSTS || LAZY.has(l) || MATFN.has(l) || l in NF || l in SFL || l === 'log10' || l === 'clear' || l === 'all' || l === 'solve'; };
@@ -2451,6 +2452,18 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (k.v === 'rfile') return lazyRfile();
       if (k.v === 'entered') return lazyEntered();
       if (LAZY.has(k.v)) return lazyIf(k.v);
+      if (SHAPE_FN.has(k.v) && peek()?.t === 'ufn' && vars[peek().v]?.formula && toks[p + 1]?.t === 'op' && toks[p + 1].v === ')') { // «cols(A)» con «A::[1, -sin(t)]»: el tamaño no necesita los valores
+        const nm = peek().v;
+        let a;
+        try { a = formulaValue(nm); } catch (e) {
+          if (e.pending || !SYM_CALL) throw e;
+          const sh = matShape(SYM_CALL(nm, vars));
+          if (!sh) throw e;
+          a = { cells: Array.from({ length: sh[0] }, () => Array.from({ length: sh[1] }, () => ({ v: 0 }))) };
+        }
+        p += 2;
+        return call(k.v, [a]);
+      }
       const A = [];
       if (isOp(')') && (k.v === 'rand' || k.v === 'randn')) { p++; return call(k.v, A); } // rand() y randn(): un numero
       if (isOp(')')) throw new Error(`«${k.v}» necesita al menos un valor`);
@@ -2509,6 +2522,23 @@ function fileNamePos(toks) {
 // Una matriz con celdas como texto simple, para mostrarla: [“Datos”, “col1”; “fil1”, 1] (la tabla dibujada es otra cosa).
 export function cellsPlain(grid) {
   return '[' + grid.map((r) => r.map((c) => (c.str !== undefined ? '“' + c.str + '”' : numText({ v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}) }))).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
+}
+// El tamaño [filas, columnas] de un resultado simbolico escrito («[1, 2, -sin(t)]», «[a; b]»; con coma decimal «[a; b | c; d]»); un escalar es 1×1.
+// null si las filas no tienen el mismo numero de elementos. Solo cuenta los separadores de primer nivel (no los de «atan2(a, b)»).
+const SHAPE_FN = new Set(['rows', 'cols', 'size', 'numel', 'len', 'length', 'isempty']);
+function matShape(txt) {
+  const s = String(txt).trim();
+  if (s[0] !== '[' || s.at(-1) !== ']') return [1, 1];
+  const rc = rowChar(), ec = elemChar(), rows = [1];
+  let d = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if ('([{'.includes(c)) d++;
+    else if (')]}'.includes(c)) { d--; if (d === 0 && i < s.length - 1) return null; }
+    else if (d === 1 && c === rc) rows.push(1);
+    else if (d === 1 && c === ec) rows[rows.length - 1]++;
+  }
+  return rows.every((n) => n === rows[0]) ? [rows.length, rows[0]] : null;
 }
 // Las funciones que entienden una matriz con celdas tal cual (el resto la recibe numerica o de cadenas, o da un error): medidas, transponer, juntar y el tipo.
 function cellsCall(name, A) {

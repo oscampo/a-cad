@@ -211,7 +211,7 @@ function* graphGen(doc, g, solveFn) {
       const t = i * dt;
       if (sim) { const r = simStep(clone, sim, t, solveFn); if (!r.ok) { out.error = 'Se detuvo en t = ' + Math.round(t * 1000) / 1000 + ': ' + r.error; break; } }
       const env = { t: { v: t, r: false } };
-      for (const [nm, x] of Object.entries(at().vars)) if (!x.vec && !x.mat) env[nm] = x;
+      for (const [nm, x] of Object.entries(at().vars)) if (!x.vec && !x.mat && nm !== 't') env[nm] = x; // una t de los textos no tapa el tiempo de la simulacion
       try {
         for (const [k, a] of Object.entries(acts)) {
           const d = actDisp(clone, a, t, cch);

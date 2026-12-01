@@ -298,7 +298,7 @@ export const FUNC_GROUPS = [
       ['<code>x:…</code>', 'Variables de los textos, leídas de arriba a abajo y de izquierda a derecha.', '', '', ''],
       ['<code>t</code>', 'El tiempo, en los actuadores y las gráficas.', '', '', ''],
       ['<code>MR1</code>, <code>ML1</code>, <code>MR1.v</code>', 'En las gráficas: el desplazamiento de un actuador (también <code>.d</code>) y su velocidad.', '', '', ''],
-      ['Reservados', 'No se pueden usar como nombre de cota ni de variable: las funciones y constantes de esta lista, <code>t</code>, <code>j</code>, <code>ω</code>, <code>θ</code> y <code>α</code>.', '', '', ''],
+      ['Reservados', 'No se pueden usar como nombre de cota ni de variable: las funciones y constantes de esta lista y <code>j</code> (la unidad imaginaria). <code>t</code>, <code>ω</code>, <code>θ</code> y <code>α</code> son nombres libres; en un actuador y en una gráfica que simula, <code>t</code> es el tiempo.', '', '', ''],
     ],
   },
 ];

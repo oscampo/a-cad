@@ -162,7 +162,7 @@ Los valores se separan con `;` (o con una coma seguida de espacio o tras una var
 
 ### Nombres reservados
 
-Los nombres de estas funciones no se pueden usar como nombre de cota o de variable, y tampoco `t` (el tiempo), `j`, `ω`, `θ` ni `α` (solo esas minúsculas). Están reservadas para los futuros motores, animaciones y cálculos dinámicos; por ahora no tienen valor.
+Los nombres de estas funciones no se pueden usar como nombre de cota o de variable, y tampoco `j` (la unidad imaginaria, solo en minúscula). `t`, `ω`, `θ` y `α` son nombres libres, como `x` e `y`; dentro de un actuador y de una gráfica que simula, `t` es siempre el tiempo y manda sobre una `t` definida en un texto.
 
 ## Nombres de cotas y fórmulas entre cotas
 

@@ -316,7 +316,7 @@ Nombres que una fórmula puede leer. Siempre valen lo que tiene el dibujo en ese
 | `x:…` | Variables de los textos, leídas de arriba a abajo y de izquierda a derecha. |  |  |
 | `t` | El tiempo, en los actuadores y las gráficas. |  |  |
 | `MR1`, `ML1`, `MR1.v` | En las gráficas: el desplazamiento de un actuador (también `.d`) y su velocidad. |  |  |
-| Reservados | No se pueden usar como nombre de cota ni de variable: las funciones y constantes de esta lista, `t`, `j`, `ω`, `θ` y `α`. |  |  |
+| Reservados | No se pueden usar como nombre de cota ni de variable: las funciones y constantes de esta lista y `j` (la unidad imaginaria). `t`, `ω`, `θ` y `α` son nombres libres; en un actuador y en una gráfica que simula, `t` es el tiempo. |  |  |
 
 ---
 

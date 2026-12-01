@@ -346,4 +346,16 @@ await t('«\\det(A)» calcula como det(A) (simbólico y numérico) y se dibuja e
   assert.match(shown(d), /\$\$k=-2\$\$/);
 });
 
+await t('RungeKutta5: t libre, el tamaño de una fórmula con símbolos y una ecuación con derivadas', () => {
+  setDecimal('.');
+  const d = page('A::[1,2,10,-sin(t)]', 'cols(A)=', 'size(A)=', 'B::[a,b;c,s]', 'rows(B)=');
+  d.decimal = '.';
+  assert.match(shown(d), /cols\(A\)=4/); assert.match(shown(d), /size\(A\)=\[1, 4\]/); assert.match(shown(d), /rows\(B\)=2/);
+  const e = page('deriv(y(t),t,2)+2*deriv(y(t),t)+10*y(t)==sin(t)'); e.decimal = '.';
+  assert.equal(shown(e), '$$(d^2)/(dt^2)\\ y(t)+2*(d)/(dt)\\ y(t)+10*y(t)==sin(t)$$'); // sin calcular, pero con la notación de la derivada
+  const f = page('t:3', 'θ:2', 't*θ='); f.decimal = '.';
+  assert.match(shown(f), /t\*θ=6/);
+  setDecimal(null);
+});
+
 console.log(`\n${passed} pruebas de cálculo simbólico`);

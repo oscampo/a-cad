@@ -177,10 +177,11 @@ function textValue1(doc, t) {
   const s = String(t.text ?? '');
   if (s[0] === '%') return scriptShown(doc, t, s);
   const hasSub = s.includes('$') && s.includes('_(');
-  if (!hasSub && !(s.includes('$') && /[:=`]/.test(s))) return showFlat(s);
+  const dn = s.includes('$') && /(?<![A-Za-z0-9_.α-ωΑ-Ω])(?:deriv|integral)\s*\(/.test(s); // una ecuacion con derivadas («deriv(y(t),t,2)+y(t)==sin(t)») se dibuja con su notacion (d²/dt²) aunque no calcule nada
+  if (!hasSub && !dn && !(s.includes('$') && /[:=`]/.test(s))) return showFlat(s);
   const toks = calcParse(s), pieces = toks.flatMap((tk) => (tk.t === 'math' ? tk.lines.flat() : []));
   const badU = (p) => p.k === 'code' && UDEF_ERR.has(String(p.s).trim()) && unitDefOf(p.s); // definicion de unidad que no vale: ⚠
-  if (!hasSub && pieces.every((p) => p.k === 'code' && !badU(p))) return showFlat(s);
+  if (!hasSub && !dn && pieces.every((p) => p.k === 'code' && !badU(p))) return showFlat(s);
   const hasDef = pieces.some((p) => p.k === 'def'), hasOut = pieces.some((p) => p.k === 'out');
   let vars = null, st = null, tid = null, idx = 0, oidx = 0;
   // Orden de lectura: cada salida y cada definicion ve las variables tal como estaban en ese punto de la pagina (ver textVarState)
