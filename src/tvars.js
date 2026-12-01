@@ -577,7 +577,7 @@ function indexedDef(name, cur, dimVars) {
 export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = []) {
   setAngleMode(doc);
   const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), symRes: new Map(), goals: [] };
-  const blockSeeds = new Map(); // tid de un bloque sin firma -> sus asignaciones iniciales (blockSeed)
+  const blockSeeds = new Map(), blockCur = new Map(); // tid de un bloque sin firma -> sus asignaciones iniciales (blockSeed) y las variables de antes del bloque
   const events = readingEvents(doc, probes);
   if (!events.some((e) => e.kind !== 'dim')) return st; // sin definiciones ni salidas: nada que leer
   const key = JSON.stringify([events, dimVars, [...dimNames], listNames(), angleRad(), unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
@@ -717,7 +717,10 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     st.win.set(e.name, e);
     (st.byName.get(e.name) || st.byName.set(e.name, []).get(e.name)).push(e);
     let val = null, ixfull = null, ixbase = null;
-    if (e.block && !blockSeeds.has(e.tid)) blockSeeds.set(e.tid, blockSeed(e.bnames, cur)); // una vez por bloque, antes de su primera variable: lo que valia ANTES del bloque
+    if (e.block && !blockSeeds.has(e.tid)) { blockSeeds.set(e.tid, blockSeed(e.bnames, cur)); blockCur.set(e.tid, { ...cur }); } // una vez por bloque, antes de su primera variable: lo que valia ANTES del bloque
+    // cada variable de un bloque vuelve a ejecutar el bloque: siempre con las variables de antes del bloque, no con las que ya cambio una
+    // variable anterior del mismo bloque (si no, «x:horzcat(x, …)» agregaba una columna de mas por cada variable que venia antes)
+    const ecur = e.block ? blockCur.get(e.tid) : cur;
     // «x:expr==» / «g(x):expr==»: el resultado simbolico se muestra; en una funcion, ademas, es su formula (exacta y mas rapida: «g(x):deriv(f(x); x)==»
     // deriva una vez y no en cada llamada). Mientras el motor carga, la funcion usa la formula escrita (deriv numerica).
     let symBody = null;
@@ -731,7 +734,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       try {
         const rg = e.script ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango
         genAsg(e.name); takeMembers(); // takeMembers: descarta los de una llamada anterior
-        const r = rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...cur, ...e.lib } : cur); // las funciones locales de un script
+        const r = rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur); // las funciones locales de un script
         val = valOf(r);
         if (!e.script && !rg) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
           const ixd = indexedDef(e.name, cur, dimVars);
@@ -746,7 +749,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         if (e.block) {
           const seed = blockSeeds.get(e.tid);
           if (seed) body = body.replace(/^seq\(/, 'seq(' + seed);
-          try { symEval(body, { vars: cur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; }
+          try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; }
         }
         if (asFormula) val = { fn: { params: [], body, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
         else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(err.message)}`); }

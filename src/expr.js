@@ -254,8 +254,7 @@ function tokenize(src, vars = null, loose = false) {
       else if (vars && (raw + '.x') in vars && (raw + '.y') in vars && !((raw + '.r') in vars) && !((raw + '.ra') in vars) && inGenArgs(toks)) toks.push({ t: inGenArgs(toks) === 'gen' ? 'str' : 'dpt', v: raw, i, j: i + L }); // un punto del dibujo: como extremo de line/arc/spline o centro de circle es su nombre (line(p5; b)); como argumento de una funcion propia, su nombre y su lugar (pru(p5))
       else if (inGenArgs(toks) === 'ufn' && topoOf(raw)) toks.push({ t: 'dpt', v: raw, i, j: i + L }); // un elemento del dibujo (l5, c2, a8, s3, k1) como valor de una funcion propia o de typeof: su nombre y sus datos
       else if (FUTURE_VARS.has(raw)) throw new Error(`${reservedWhy(raw)} (todavía no tiene valor)`);
-      else if (/^(nargin|varargin)(_|$)/.test(raw)) throw new Error(raw.startsWith('nargin') ? '«nargin» solo vale dentro de una función: es cuántos valores recibió' : '«varargin» solo vale dentro de una función que lo tenga como último parámetro: f(a, varargin):…');
-      else throw new Error(`No reconozco «${raw}»` + (/\d/.test(raw) || raw.length === 1 ? ' (no hay una cota con ese nombre)' : ''));
+      else if (/^(nargin|varargin)(_|$)/.test(raw)) throw new Error(raw.startsWith('nargin') ? '«nargin» solo vale dentro de una función: es cuántos valores recibió' : '«varargin» solo vale dentro de una función que lo tenga como último parámetro: f(a, varargin):…');      else throw new Error(`No reconozco «${raw}»` + (/\d/.test(raw) || raw.length === 1 ? ' (no hay una cota con ese nombre)' : ''));
       i += L; continue;
     }
     if (c === '.' && src[i + 1] === '.') { toks.push({ t: 'op', v: '..', i, j: i + 2 }); i += 2; continue; } // rango de for: 1..n
@@ -1336,11 +1335,13 @@ function evalExpr0(src, opts) {
 // asigna o que es la variable de un for, para poder leer la formula antes de que tenga valor.
 const PROG_RE = /(?:^|[^A-Za-z0-9_])(?:seq|for|while)\s*\(/i;
 const ASG_RE = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*'*)\s*:(?!=)/g;
+const ASG_IDX_RE = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]*)_\((?:[^()]|\([^()]*\))*\)\s*:(?![:=])/g;
 const FOR_RE = /(?:^|[^A-Za-z0-9_])for\s*\(\s*([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*'*)\s*[,;]/g;
 function withLocals(s, vars) {
   if (!PROG_RE.test(s)) return vars;
   const out = { ...(vars || {}) }, names = new Set();
   for (const re of [ASG_RE, FOR_RE]) for (const m of s.matchAll(re)) names.add(normName(m[1]));
+  for (const m of s.matchAll(ASG_IDX_RE)) { const b = normName(m[1]); if (!Object.prototype.hasOwnProperty.call(out, b)) names.add(b); } // «v_(1,3):5» con v sin valor: v es local y se crea al asignarle el elemento
   const has = (n) => Object.prototype.hasOwnProperty.call(out, n) || names.has(n);
   const usedProps = new Set(); // los «nombre.prop» que el texto lee: una variable local asignada con un objeto dibujado los tendra
   for (const m of s.matchAll(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\.((?:a|b|c|p1|p2)\.(?:x|y)|x|y|L|len|ang|r|d|n|area|a|b|c|p1|p2)(?![A-Za-z0-9_])/g)) { usedProps.add(normName(m[1]) + '.' + m[2]); if (m[2].includes('.')) usedProps.add(normName(m[1]) + '.' + m[2].split('.')[0]); } // «o.a.x» pide tambien «o.a»
@@ -1551,7 +1552,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
   // Las variables con «end» (el ultimo indice de esa direccion); sin «end» en el indice no hace falta copiar todas las variables en cada lectura (A_i, n_i…: es lo mas frecuente)
   const endEnv = (src, n) => (src.includes('end') ? { ...vars, end: { v: n, r: false } } : vars);
   function assignElem(k, a) {
-    const x = vars[k.base], name = `${k.base}_(${k.src})`;
+    const x = vars[k.base]?.unset ? { mat: [[0]] } : vars[k.base], name = `${k.base}_(${k.src})`; // sin valor («v_(1,3):5» sin v antes): como en MATLAB, se crea con ceros hasta el indice
     if (!x || (!x.vec && !x.mat && !x.strs && !x.cells)) throw new Error(x?.unset ? `«${k.base}» se usa antes de darle un valor` : `«${k.base}» no es un vector ni una matriz: no se le asigna un elemento`);
     if (a?.fn) throw new Error(`A «${name}» se le asigna un valor, no una función`);
     const grid0 = x.cells ? x.cells : x.strs ? [x.strs.map((t) => ({ str: t }))] : gridOf({ m: x.mat || [x.vec], ...(x.mi ? { mi: x.mi } : {}), ...(x.d ? { d: x.d } : {}) });
@@ -2210,7 +2211,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (isS(a) && (isOp('^') || isOp('.^')) && toks[p + 1]?.t !== 'tr') throw new Error('Una cadena no se eleva a una potencia');
     if (isOp('^')) {
       p++;
-      if (peek()?.t === 'tr') { p++; return a.cells ? cellsToValue(transposeGrid(a.cells)) : isM(a) ? wd(isC(a) ? ctransposeM(a) : transposeM(a), a.d) : a; } // x^T (un vector de cadenas queda igual)
+      // «A^T» con una variable T en el dibujo (T:6): sobre una matriz o un vector es la transpuesta (elevar una matriz a T casi nunca es lo que se
+      // quiere, y una no cuadrada ni se puede); sobre un numero, la potencia. Antes una T del dibujo convertia toda transpuesta en «^6».
+      const trVar = peek()?.t === 'var' && peek().v === 'T' && (isM(a) || !!a.cells) && !(toks[p + 1]?.t === 'op' && (toks[p + 1].v === '(' || toks[p + 1].v === '['));
+      if (peek()?.t === 'tr' || trVar) { p++; return a.cells ? cellsToValue(transposeGrid(a.cells)) : isM(a) ? wd(isC(a) ? ctransposeM(a) : transposeM(a), a.d) : a; } // x^T (un vector de cadenas queda igual)
       a = nc(a, '^');
       const b = nc(unary(), '^');
       if (isS(b)) throw new Error('El exponente no puede ser una cadena');

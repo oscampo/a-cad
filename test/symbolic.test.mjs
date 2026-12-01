@@ -398,4 +398,20 @@ await t('for con paso «a..h..b» y «f(t,x):f» (f como función de una fórmul
   setDecimal(null);
 });
 
+await t('Runge-Kutta adaptativo: crear con un elemento, ^T con una T del dibujo y un bloque que modifica una variable previa', () => {
+  setDecimal('.');
+  const V = { x: { mat: [[1, 2], [3, 4]], r: false }, T: { v: 6, r: false } };
+  assert.deepEqual(evalExpr('seq(v_(1,cols(x)):5; v)', { vars: V, allowMat: true }).mat, [[0, 5]]); // antes «No reconozco»
+  assert.throws(() => evalExpr('seq(v_(1,2):v_(1,1)+3; v)', { vars: V, allowMat: true }), /antes de darle un valor/);
+  assert.deepEqual(evalExpr('[1,2]^T', { vars: V, allowMat: true }).mat, [[1], [2]]); // antes [1,2]^6
+  assert.equal(evalExpr('2^T', { vars: V }).value, 64);
+  const d = page('x:[1;0]', 'x=', 's=');
+  d.decimal = '.';
+  d.texts.b = { pt: 'q', h: 1, font: '', open: true, text: '%\nx:horzcat(x,[2;3])\ns_(1,cols(x)):7' }; d.pts.q = { x: 0, y: -5 };
+  d.pts.p1.y = -15; d.pts.p2.y = -17;
+  const s = shown(d);
+  assert.match(s, /x=\[1, 2; 0, 3\]/); assert.match(s, /s=\[0, 7\]/); // antes s tenía 3 elementos: el bloque se repetía con la x ya cambiada
+  setDecimal(null);
+});
+
 console.log(`\n${passed} pruebas de cálculo simbólico`);
