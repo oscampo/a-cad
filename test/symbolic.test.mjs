@@ -442,6 +442,19 @@ await t('lectura de programas: subíndice con paréntesis dentro, «and» antes 
   setDecimal(null);
 });
 
+await t('Jacobiano: x_(1) y x_1 son el mismo símbolo; una función cuyo cuerpo es una fórmula-matriz o usa det se expande', () => {
+  setDecimal('.');
+  const f = { fn: { params: [], body: '[-5*x_(1)+x_(2); 2*x_(2)^2]' }, formula: true }, n = { v: 2, r: false };
+  assert.equal(sym('seq(for(j; 1..n; for(k; 1..n; m_(j,k):deriv(f_(j),x_(k)))); m)', { f, n }), '[-5, 1; 0, 4*x_2]'); // antes [0, 0; 0, 0]: x_(2) en f y x_2 del contador eran símbolos distintos
+  assert.equal(sym('deriv(f_(2),x_(2))', { f }), '4*x_2');
+  const V = { m: { fn: { params: [], body: '[-5, 1; 0, 4*x_2]' }, formula: true } };
+  V.Jacobi = { fn: { params: ['x'], body: 'm' } }; V.Jacobian = { fn: { params: ['x'], body: '\\det(Jacobi(x))' } };
+  assert.equal(sym('Jacobi(x)', V), '[-5, 1; 0, 4*x_2]'); // antes: «Aquí no puede ir una matriz»
+  assert.equal(sym('Jacobian(x)', V), '-20*x_2'); // antes: «det no se puede usar en cálculo simbólico»
+  assert.equal(evalExpr('Jacobian([1;3])', { vars: V, allowMat: true }).value, -60);
+  setDecimal(null);
+});
+
 await t('HermitePolynomials: orden de deriv como variable, e^a·e^b, «T_(1)::expr» como elemento de un vector de fórmulas', () => {
   setAngleMode({ angles: 'rad', decimal: '.' });
   const V = { n: { v: 5, r: false }, H: { fn: { params: ['z', 'n'], body: '(-1)^n*e^((z^2)/2)*deriv(e^(-(z^2)/2),z,n)' } } };

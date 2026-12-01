@@ -100,7 +100,10 @@ function lex(src) {
       if (s[j] === '_' && s[j + 1] === '(') { // subindice «C_(surf)», «steps_(1,cols(x))»: hasta su parentesis de cierre (con parentesis dentro)
         let d = 0, q = j + 1;
         for (; q < s.length; q++) { if (s[q] === '(') d++; else if (s[q] === ')' && --d === 0) break; else if (s[q] === '\n' || s[q] === '{' || s[q] === '}') { q = -1; break; } }
-        if (q > 0 && q < s.length) { name += s.slice(j, q + 1); j = q + 1; }
+        if (q > 0 && q < s.length) {
+          const sub = s.slice(j, q + 1), num = /^_\(\s*(\d+)\s*\)$/.exec(sub);
+          name += num ? '_' + num[1] : sub; j = q + 1; // «x_(1)» es el mismo simbolo que «x_1» (dentro de un programa, x_(k) con k = 1 ya lo era: deriv(f; x_(k)) daba 0 con f escrita con x_(1))
+        }
       }
       while (s[j] === "'" && !/[A-Za-zµμΩ°%]/.test(s[j + 1] || '')) { name += "'"; j++; } // primas: «x'», no la unidad de «x'kN»
       out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
@@ -591,6 +594,19 @@ function algebra(f, args) {
   }
   throw err(`«${f}» con símbolos todavía no se calcula (por ahora, solo con números)`);
 }
+// ¿el arbol usa una formula del dibujo, una funcion de matrices (det, inv…) o una funcion del dibujo que a su vez las usa (o tiene una matriz)?
+// Entonces una funcion del dibujo con ese cuerpo se expande al calcular (Jacobi(x):m, Jacobian(x):\det(Jacobi(x))).
+function usesMatStuff(a, vars, depth = 0) {
+  if (!a || typeof a !== 'object' || depth > 12) return false;
+  if (a.k === 'name' && vars?.[a.v]?.formula) return true;
+  if (a.k === 'mat') return true;
+  if (a.k === 'call') {
+    if (MATF.has(a.f)) return true;
+    const fn = vars?.[a.f]?.fn;
+    if (fn) { if (/\[/.test(String(fn.body))) return true; try { if (usesMatStuff(toAst(fn.body), vars, depth + 1)) return true; } catch (e) { /* no se lee */ } }
+  }
+  return [a.a, a.b, ...(a.args || []), ...(a.rows ? a.rows.flat() : [])].some((x) => usesMatStuff(x, vars, depth));
+}
 function lift(n, vars, depth = 0) {
   const L = (x) => lift(x, vars, depth);
   switch (n.k) {
@@ -657,7 +673,15 @@ function lift(n, vars, depth = 0) {
     }
     case 'call': {
       const fn = vars?.[n.f]?.fn;
-      if (fn && /\[/.test(String(fn.body))) { // una funcion del documento cuya formula tiene matrices: se expande
+      // una funcion del documento cuya formula tiene matrices, o usa una formula del dibujo (Jacobi(x):m, con m una matriz): se expande
+      let viaFormula = false;
+      if (fn && !/\[/.test(String(fn.body))) { try { viaFormula = usesMatStuff(toAst(fn.body), vars, depth); } catch (e) { /* cuerpo que no se lee: como antes */ } }
+      if (fn && viaFormula && !/\[/.test(String(fn.body))) { // Jacobian(x):\det(Jacobi(x)): el cuerpo, expandido (det recibe la matriz)
+        if (fn.params.length !== n.args.length) throw err(`«${n.f}» recibe ${fn.params.length} valor${fn.params.length === 1 ? '' : 'es'}`);
+        if (depth > 12) throw err(`«${n.f}» se llama a sí misma demasiadas veces`);
+        return lift(substAst(toAst(fn.body), Object.fromEntries(fn.params.map((q, i) => [String(q).trim(), n.args[i]]))), vars, depth + 1);
+      }
+      if (fn && /\[/.test(String(fn.body))) {
         if (fn.params.length !== n.args.length) throw err(`«${n.f}» recibe ${fn.params.length} valor${fn.params.length === 1 ? '' : 'es'}`);
         if (depth > 12) throw err(`«${n.f}» se llama a sí misma demasiadas veces`);
         const sub = Object.fromEntries(fn.params.map((q, i) => [String(q).trim(), n.args[i]]));
