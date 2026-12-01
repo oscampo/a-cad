@@ -587,7 +587,7 @@ function parenBalance(s) {
   }
   return d === 1 ? 'falta cerrar un «(»: revisa los paréntesis' : d > 1 ? `faltan por cerrar ${d} «(»: revisa los paréntesis` : null;
 }
-function indexedDef(name, cur, dimVars, strict = false) {
+function indexedDef(name, cur, dimVars, strict = false, digits = false) {
   // «B_(…):expr» con parentesis: se leen las variables de adentro. Si todas existen y son numeros (o no hay ninguna: «B_(1)», «A_(2,3)»), es una
   // posicion de B, como dentro de un programa: «p_(m+1):1» con m:3 es p_(4). Si alguna no existe o no es un numero, es parte del nombre:
   // «masa_(total)» (total no es una variable) es una variable llamada asi. Una llamada a una funcion («cols(…)») no cuenta como variable.
@@ -606,6 +606,14 @@ function indexedDef(name, cur, dimVars, strict = false) {
     }
     if (old && !(old.vec || old.mat || old.cells || old.strs)) return null; // un escalar o una funcion con ese nombre: «B_(1)» es otra variable
     return { base, at: inner, init: old || { v: NaN, r: false, loc: true, unset: true } };
+  }
+  // «x_1:4» (cifras sin parentesis) es lo mismo que «x_(1):4»: define el elemento 1 del vector x (x_(i) = x_i con i un entero positivo). Una funcion, un escalar con
+  // ese nombre, un nombre con «.» (alias de biblioteca) y una biblioteca no entran (digits: solo las definiciones propias del dibujo).
+  const dg = digits ? /^([^.]+?)_([1-9]\d*)$/u.exec(name) : null;
+  if (dg) {
+    const [, base, i] = dg, old = cur[base];
+    if ((name in cur) || (base in dimVars) || (old && !(old.vec || old.mat || old.cells || old.strs))) return null;
+    return { base, at: i, init: old || { v: NaN, r: false, loc: true, unset: true } };
   }
   const m = /^(.+)_([\p{L}][\p{L}\p{N}_]*)$/u.exec(name);
   if (!m) return null;
@@ -798,7 +806,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         const r = rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur); // las funciones locales de un script
         val = valOf(r);
         if (!e.script && !rg) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
-          const ixd = indexedDef(e.name, cur, dimVars, !e.lib && !e.params && !doc.lib?.on);
+          const ixd = indexedDef(e.name, cur, dimVars, !e.lib && !e.params && !doc.lib?.on, !e.lib && !e.params && !doc.lib?.on);
           if (ixd) ixfull = valOf(evalExpr('seq(' + ixd.base + '_(' + (ixd.at ?? 'zzix') + '):zzrhs; ' + ixd.base + ')', { vars: { ...cur, [ixd.base]: ixd.init, ...(ixd.at ? {} : { zzix: cur[ixd.sub] }), zzrhs: val }, allowMat: true, allowCplx: true })), ixbase = ixd.base;
         }
       } catch (err) {

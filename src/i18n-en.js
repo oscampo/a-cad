@@ -1875,6 +1875,8 @@ export const EN = {
   "Copiar A-CAD": "Copy A-CAD",
   "con paréntesis es la posición (el elemento {0} de {1}), y «{2}» no es una variable numérica con valor. Si «{3}» es parte del nombre, escribe {4}_{{5}}": "with parentheses it is the position (element {0} of {1}), and «{2}» is not a numeric variable with a value. If «{3}» is part of the name, write {4}_{{5}}",
   "Subíndices actualizados en {0} texto{1}: nombre_(texto) pasó a nombre_{texto} (el paréntesis es la posición en un vector)": "Subscripts updated in {0} text{1}: nombre_(texto) became nombre_{texto} (the parenthesis is the position in a vector)",
+  "deriv: «{0}_({1})» no es un elemento numérico de un vector. Para la derivada como fórmula escribe «==» al final": "deriv: \"{0}_({1})\" is not a numeric element of a vector. For the derivative as a formula write «==» at the end",
+  "deriv: {0}_({1}) está fuera del vector (de {2} elemento{3})": "deriv: {0}_({1}) is outside the vector (of {2} element{3})",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

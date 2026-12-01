@@ -1381,6 +1381,8 @@ function withLocals(s, vars) {
   // local desde el comienzo; si no, C nacia dentro del cuerpo del for y se perdia al salir (un bloque que arma C_2, C_3… no la entregaba)
   const counters = new Set([...s.matchAll(FOR_RE)].map((m) => normName(m[1])));
   if (counters.size) for (const m of s.matchAll(ASG_RE)) { const sb = /^(.+)_([A-Za-zα-ωΑ-Ωϑϕϖɛ][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]*)$/.exec(normName(m[1])); if (sb && counters.has(sb[2]) && !Object.prototype.hasOwnProperty.call(out, sb[1])) names.add(sb[1]); }
+  // «v_1:…» (cifras) es lo mismo que «v_(1):…»: el elemento 1 de v (v_(i) = v_i con i entero positivo); v es local desde el comienzo, y no se crea una variable «v_1»
+  for (const m of s.matchAll(ASG_RE)) { const dg = /^([^.]+?)_([1-9]\d*)$/.exec(normName(m[1])); if (dg && !Object.prototype.hasOwnProperty.call(out, dg[1])) names.add(dg[1]); }
   const has = (n) => Object.prototype.hasOwnProperty.call(out, n) || names.has(n);
   const usedProps = new Set(); // los «nombre.prop» que el texto lee: una variable local asignada con un objeto dibujado los tendra
   for (const m of s.matchAll(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\.((?:a|b|c|p1|p2)\.(?:x|y)|x|y|L|len|ang|r|d|n|area|a|b|c|p1|p2)(?![A-Za-z0-9_])/g)) { usedProps.add(normName(m[1]) + '.' + m[2]); if (m[2].includes('.')) usedProps.add(normName(m[1]) + '.' + m[2].split('.')[0]); } // «o.a.x» pide tambien «o.a»
@@ -1995,7 +1997,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (a1 === a0 || peek()?.t !== 'sep') throw new Error(DER_MSG());
     p++;
     const xt = peek();
-    if (xt?.t !== 'var' && xt?.t !== 'ufn') throw new Error(DER_MSG());
+    if (xt?.t !== 'var' && xt?.t !== 'ufn' && xt?.t !== 'idx') throw new Error(DER_MSG());
     p++;
     let n = 1;
     if (peek()?.t === 'sep') {
@@ -2006,7 +2008,16 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     if (!isOp(')')) throw new Error(DER_MSG());
     p++;
-    const name = xt.v, here = vars?.[name];
+    // respecto de un elemento de un vector («deriv(f; x_1)» con x:[2;1], x_1 = x_(1)): se perturba solo ese elemento
+    let elem = null, name = xt.v, here;
+    if (xt.t === 'idx') {
+      const bv = vars?.[xt.base];
+      if (!bv || !(bv.vec || bv.mat) || bv.im || bv.mi || /[,;]/.test(xt.src)) throw new Error(`deriv: «${xt.base}_(${xt.src})» no es un elemento numérico de un vector. Para la derivada como fórmula escribe «==» al final`);
+      const pos = Math.round(evalExpr(xt.src, { vars, radians }).value), flat = bv.vec || bv.mat.flat();
+      if (!Number.isInteger(pos) || pos < 1 || pos > flat.length) throw new Error(`deriv: ${xt.base}_(${xt.src}) está fuera del vector (de ${flat.length} elemento${flat.length === 1 ? '' : 's'})`);
+      const put = (x) => (bv.vec ? { ...bv, vec: bv.vec.map((v, i) => (i === pos - 1 ? x : v)) } : { ...bv, mat: bv.mat.map((r, i) => r.map((v, j) => (i * r.length + j === pos - 1 ? x : v))) });
+      elem = { base: xt.base, bv, put }; name = xt.base + '_' + pos; here = { v: flat[pos - 1], r: false, ...(bv.d ? { d: bv.d } : {}) };
+    } else here = vars?.[name];
     if (!here || here.unk || here.fn || here.vec || here.mat || here.im || !Number.isFinite(here.v)) throw new Error(`deriv: «${name}» no tiene un valor numérico en este punto. Para la derivada como fórmula escribe «==» al final`);
     const src = S.slice(toks[a0].i, toks[a1 - 1].j), x0 = here.v;
     if (n === 0) { // orden 0: la expresion misma (H(z; 0) = (-1)^0·e^(z²/2)·e^(-z²/2) = 1, polinomios de Hermite)
@@ -2024,11 +2035,12 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const scope = { ...(vars || {}) };
     // las funciones del documento leen las variables que no son sus parametros de «globals»: alli tambien debe cambiar x (con
     // f(x):x_1^2*x_2, deriv(f(x); x_1) daba 0). Solo si es la misma variable: un parametro local con ese nombre no es la global
-    const gscope = !globals ? scope : globals[name] === here ? { ...globals } : globals;
+    const gscope = !globals ? scope : (elem ? globals[elem.base] === elem.bv : globals[name] === here) ? { ...globals } : globals;
     let fd;
     const f = (x) => {
-      scope[name] = { ...here, v: x };
-      if (gscope !== scope && gscope !== globals) gscope[name] = scope[name];
+      const key = elem ? elem.base : name; // un elemento: se reemplaza el vector entero con ese elemento cambiado
+      scope[key] = elem ? elem.put(x) : { ...here, v: x };
+      if (gscope !== scope && gscope !== globals) gscope[key] = scope[key];
       const r = evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: gscope });
       if (r.mat) throw new Error('deriv: la expresión da un vector; deriva un número');
       if (r.im) throw new Error('deriv: la expresión da un número complejo');

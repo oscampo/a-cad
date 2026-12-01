@@ -59,8 +59,8 @@ function parseBlock(raw) {
   if (r.err) return r;
   const counters = new Set(r.counters), names = [];
   for (const a of r.assigned) {
-    const m = /^(.+?)_(?:\((.+)\)|([A-Za-z]\w*))$/.exec(a); // «m_(j,k)», «v_i» con i un contador: la variable es m (o v)
-    const n = m && (m[2] !== undefined || counters.has(m[3])) ? m[1] : a;
+    const m = /^([^.]+?)_(?:\((.+)\)|([A-Za-z]\w*)|([1-9]\d*))$/.exec(a); // «m_(j,k)», «v_i» con i un contador, «v_1» (= v_(1)): la variable es m (o v)
+    const n = m && (m[2] !== undefined || m[4] !== undefined || counters.has(m[3])) ? m[1] : a;
     if (!counters.has(n) && !names.includes(n)) names.push(n);
   }
   for (const g of Object.keys(r.lib)) if (!names.includes(g)) names.push(g);

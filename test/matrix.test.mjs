@@ -361,10 +361,23 @@ t('«B_(…):valor» en el dibujo es SIEMPRE una posicion: lo de adentro debe se
   assert.match(page(['x:[1;2;3]', 'x_(2):9', 'x=']), /x=\[1; 9; 3\]/); // antes: una variable aparte llamada «x_(2)» y x sin cambiar
   assert.match(page(['B_(2):5', 'B=']), /B=\[0; 5\]/);
   assert.match(page(['A_(2,3):7', 'A=']), /A=\[0, 0, 0; 0, 0, 7\]/);
-  assert.match(page(['B_1:5', 'B_1=', 'B=']), /B_1=5\nB=⚠/); // sin parentesis: una variable con ese nombre
+  assert.match(page(['B_1:5', 'B_1=', 'B=']), /B_1=5\nB=\[5\]/); // B_1:5 = B_(1):5: define el elemento 1 del vector B
+  assert.match(page(['x_1:4', 'x_2:7', 'x=', 'x_(1)=', 'x_(2)=']), /x=\[4; 7\]\nx_\(1\)=4\nx_\(2\)=7/); // x_1 y x_(1): el mismo elemento
+  assert.match(page(['x:5', 'x_1:4', 'x_1=', 'x=']), /x_1=4\nx=5/); // x ya es un escalar: x_1 es una variable aparte, no lo pisa
+  assert.match(page(['f_1(a):a+1', 'f_1(2)=']), /f_1\(2\)=3/); // una funcion con ese nombre sigue siendo una funcion
   assert.match(page(['masa_(total):3', 'masa_(total)=', 'masa=']), /masa_\(total\):=3 ⚠\nmasa_\(total\)=⚠\nmasa=⚠/); // total no es una variable: antes un nombre; ahora un aviso (con paréntesis es la posición)
   const errOf = (src) => { const d = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: { t: { pt: 'p', h: 1, font: '', text: src } }, decimal: '.' }; return textVarErrors(d).map((e) => e.msg).join('|'); };
   assert.match(errOf('$$masa_(total):3$$'), /escribe masa_\{total\}/); // el aviso dice qué escribir
+  // x_1:4 = x_(1):4 también dentro de un programa %: el bloque entrega el vector v, no variables v_1 y v_2
+  const blk = { pts: { p: { x: 0, y: 0 }, q: { x: 0, y: -50 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, decimal: '.',
+    texts: { b: { pt: 'p', h: 1, font: '', open: true, text: '%\nv_1:5\nv_2:6\nw:2*v_1' }, o: { pt: 'q', h: 1, font: '', text: '$$v=\nw=\nv_1=\nv_(2)=$$' } } };
+  assert.match(plainText(textValue(blk, blk.texts.o)), /v=\[5; 6\]\nw=10\nv_1=5\nv_\(2\)=6/);
+  assert.match(plainText(textValue(blk, blk.texts.b)), /▾ % v, w/); // el bloque entrega v y w (antes: v_1, v_2 y w)
+  // deriv respecto de un elemento de un vector: x_1 = x_(1)
+  const X = { x: { vec: [2, 1], r: false } };
+  assert.ok(Math.abs(evalExpr('deriv(x_1^2*x_2^3; x_1)', { vars: X }).value - 4) < 1e-6);
+  assert.ok(Math.abs(evalExpr('deriv(deriv(x_1^2*x_2^3; x_2); x_(1))', { vars: X }).value - 12) < 1e-6);
+  assert.throws(() => evalExpr('deriv(x_1^2; x_3)', { vars: X }), /fuera del vector/);
   assert.match(page(['total:2', 'masa_(total):3', 'masa=']), /masa=\[0; 3\]/); // total es una variable numerica: posicion
   assert.match(page(['t:"x"', 'v_(t):1', 'v=']), /v_\(t\):=1 ⚠/); // t no es un numero: aviso (ya no un nombre)
   assert.match(page(['m:3', 'p:[1;2;3]', 'p_(m+1):9', 'p=']), /p=\[1; 2; 3; 9\]/); // SylvesterFormula: p_(m+1):1
