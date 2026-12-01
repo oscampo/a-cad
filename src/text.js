@@ -152,7 +152,8 @@ export function textValue(doc, t) {
 function scriptShown(doc, t, s) {
   const p = scriptStmt(s);
   let err = p.err || null;
-  for (const n of p.defs ? p.defs.map((d) => d.name) : [p.name]) { if (err || !n) break; const e = textVars(doc).errs.get(n); if (e) err = e.replace(/^script «[^»]*»: /, ''); } // un bloque sin firma: el error de cualquiera de sus variables
+  if (!err && p.block) { const st = textVars(doc), tid = Object.keys(doc.texts || {}).find((x) => doc.texts[x] === t); err = st.blockErrs?.get(tid) || null; } // un bloque sin firma: solo el error de lo que se calculo en el (no el de otro bloque mas abajo que asigna la misma variable)
+  else for (const n of p.defs ? p.defs.map((d) => d.name) : [p.name]) { if (err || !n) break; const e = textVars(doc).errs.get(n); if (e) err = e.replace(/^script «[^»]*»: /, ''); }
   const fence = (body) => '```\n' + body + '\n```';
   if (!t.open) return fence('▸ ' + p.sig + (err ? '  ⚠' : ''));
   const lines = s.split('\n'), head = lines[0].replace(/^%\s*/, '');
@@ -304,6 +305,8 @@ function textValue1(doc, t) {
   // «expr==»: el resultado simbolico con las variables y funciones de ese punto de la lectura (cuenta como una salida en el orden)
   function symVal(p) {
     const k0 = tid + ':' + oidx++, env = st?.outEnv.get(k0) || (vars ||= varsOf(doc));
+    const bad = st?.outFailed?.get(k0); // una variable cuya definicion fallo mas arriba no es una letra libre: «f==» da ⚠, no «f»
+    if (bad && (String(p.expr).match(/[\p{L}_][\p{L}\p{N}_]*/gu) || []).some((w) => bad.has(w) || bad.has(w.split('_')[0]))) return '⚠';
     try { return symShow(symEval(p.expr, { vars: env })); } catch (e) { return e.pending ? '…' : '⚠'; }
   }
   // «Mostrar solo el resultado» con un bloque que es solo «expr=» y da una cadena: la cadena como texto normal, en la fuente del texto y con

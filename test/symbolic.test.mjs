@@ -400,6 +400,14 @@ await t('for con paso «a..h..b» y «f(t,x):f» (f como función de una fórmul
   const s2 = shown(d);
   assert.match(s2, /«f»: Para multiplicar matrices, las columnas de la primera deben ser las filas de la segunda \(hay 1×4 y 1×4\)/);
   assert.doesNotMatch(s2, /No reconozco «x_\(1\)»/);
+  assert.equal(s2.match(/⚠ «f»/g).length, 1); // solo en el bloque que falla (el de abajo); el de arriba, que también asigna f, queda limpio
+  d.texts.o1 = { pt: 'q3', h: 1, font: '', text: '$$f==\nzz==$$' }; d.pts.q3 = { x: 0, y: -21 };
+  assert.match(shown(d), /f-=⚠\nzz-=zz/); // f falló más arriba: no es una letra libre
+  delete d.texts.o1;
+  d.pts.q2.y = -40; // el segundo bloque, bien abajo
+  d.texts.o0 = { pt: 'q0', h: 1, font: '', text: '$$f==$$' }; d.pts.q0 = { x: 0, y: -20 }; // entre los dos bloques (y antes de f(t,x):f, en -25): f vale lo del primero (el error está más abajo)
+  assert.match(plainText(textValue(d, d.texts.o0)), /f-=\[x_2\]/);
+  delete d.texts.o0; d.pts.q2.y = -18;
   setDecimal(null);
 });
 

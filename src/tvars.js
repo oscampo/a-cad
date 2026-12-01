@@ -579,6 +579,11 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
   setAngleMode(doc);
   const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), symRes: new Map(), goals: [] };
   const blockSeeds = new Map(), blockCur = new Map(); // tid de un bloque sin firma -> sus asignaciones iniciales (blockSeed) y las variables de antes del bloque
+  // los errores de un bloque sin firma, por bloque (tid): el bloque muestra solo lo que fallo en el, no el error de otro bloque mas abajo que
+  // asigna la misma variable (st.errs va por nombre). El primero de cada bloque.
+  st.blockErrs = new Map(); st.outFailed = new Map();
+  const failed = new Set(); // nombres cuya definicion mas reciente en el orden de lectura fallo (quedan sin definir)
+  const blockErr = (tid, msg) => { if (!st.blockErrs.has(tid)) st.blockErrs.set(tid, msg); };
   const events = readingEvents(doc, probes);
   if (!events.some((e) => e.kind !== 'dim')) return st; // sin definiciones ni salidas: nada que leer
   const key = JSON.stringify([events, dimVars, [...dimNames], listNames(), angleRad(), emptyIsStr(), unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
@@ -657,7 +662,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     if (e.kind === 'out' || e.kind === 'def') st.at.set(k, { live: new Set(Object.keys(env)), expr: e.expr });
     if (e.kind === 'out') {
       st.outEnv.set(k, { ...cur });
-      if (e.sym) continue; // «expr==»: solo muestra (lo calcula symbolic.js al dibujar el texto, con estas variables); no asigna nada
+      if (e.sym) { if (failed.size) st.outFailed.set(k, new Set(failed)); continue; } // las variables cuya ultima definicion (antes de aqui) fallo: «f==» no las toma como letras libres // «expr==»: solo muestra (lo calcula symbolic.js al dibujar el texto, con estas variables); no asigna nada
       if (genActive() && GEN_RE.test(e.expr)) { try { genAsg('_o' + e.idx); evalExpr(e.expr, { vars: cur, allowMat: true, allowCplx: true }); } catch (err) { (st.genBad ||= new Set()).add(e.tid); st.errs.set('gen:' + k, hint(err.message)); } } // una salida «line(a; b)=» tambien dibuja
       st.outRng.set(k, rngMix(rngState(), st.outRng.size)); // rand en una salida: siempre la misma tirada, distinta de la de otra salida
       if (/(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(e.expr)) { try { st.rngOut.set(k, evalExpr(e.expr, { vars: cur, allowMat: true, allowCplx: true })); } catch (err) { /* el error se ve en la salida */ } } // «rng(7)=»: cambia la secuencia desde aqui; la salida muestra ESTE resultado (con «shuffle», la semilla que se uso)
@@ -714,7 +719,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       }
       continue;
     }
-    if (e.why) { st.bad.add(k); st.errs.set(e.name, e.why); continue; }
+    if (e.why) { st.bad.add(k); st.errs.set(e.name, e.why); if (e.block) blockErr(e.tid, e.why); failed.add(e.name); continue; }
     st.win.set(e.name, e);
     (st.byName.get(e.name) || st.byName.set(e.name, []).get(e.name)).push(e);
     let val = null, ixfull = null, ixbase = null;
@@ -755,9 +760,10 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
           try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; if (!asFormula && /^No reconozco/.test(why)) why = e2.message; }
         }
         if (asFormula) val = { fn: { params: [], body, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
-        else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); }
+        else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
       }
     }
+    if (val) failed.delete(ixfull ? ixbase : e.name); else failed.add(e.name);
     if (val && ixfull) { cur[ixbase] = ixfull; env[ixbase] = ixfull; st.names.add(ixbase); st.defVal.set(k, val); } // una definicion por indices: el valor que se muestra es el de la formula; la variable es toda la lista
     else if (val) {
       dropGen(e.name); cur[e.name] = val; env[e.name] = val; st.defVal.set(k, val); if (e.eq) st.fnEnv.set(k, { ...cur });
