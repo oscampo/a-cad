@@ -2,7 +2,7 @@
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
 import { dataVersion } from './datastore.js';
-import { argChar, decimalMode } from './locale.js';
+import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
 import { evalExpr, convertExpr, setAngleMode, angleRad, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
 import { nameToId, listNames } from './names.js';
@@ -160,6 +160,22 @@ function joinOpen(src, ex) {
   return { src: out, conts, imp };
 }
 // El texto como se dibuja si tiene formulas partidas dentro de parentesis o corchetes (ver joinOpen); si no, tal cual.
+// Las asignaciones con que empieza un bloque sin firma que se calcula como formula: «B:(…); f:(…); » con los valores que ya tenian sus
+// variables antes del bloque (una formula, por su resultado simbolico ya calculado: su programa no se vuelve a ejecutar ahi, porque
+// dejaria tambien sus otras variables; un numero o una matriz sin unidades, escritos). '' si ninguna tenia valor.
+function blockSeed(names, cur) {
+  const num = (x) => (decimalMode() === ',' ? String(x).replace('.', ',') : String(x));
+  const lit = (x) => {
+    if (x.formula && x.fn) { try { return '(' + symEval(x.fn.body, { vars: cur }).text + ')'; } catch (e) { return null; } } // cargando el motor: se recalcula al llegar
+    if (x.fn || x.d || x.im || x.mi || x.str !== undefined || x.strs || x.cells || x.gen) return null; // con unidades, complejos, cadenas: el bloque empieza sin ella
+    const m = x.mat || (x.vec ? [x.vec] : null);
+    if (m) return m.every((r) => r.every(Number.isFinite)) ? '[' + m.map((r) => r.map(num).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']' : null;
+    return Number.isFinite(x.v) ? num(x.v) : null;
+  };
+  let out = '';
+  for (const n of names || []) { const x = cur[n], l = x ? lit(x) : null; if (l !== null) out += n + ':' + l + '; '; }
+  return out;
+}
 export function showFlat(s) {
   s = String(s ?? '');
   if (!s.includes('$') || !s.includes('\n')) return s;
@@ -178,7 +194,7 @@ export function scriptStmt(s) {
       const S = '; ', lib = q.lib && Object.keys(q.lib).length ? { lib: q.lib } : {};
       const defs = q.err ? [{ k: 'def', script: true, block: true, name: '', expr: '0', err: q.err }] : q.names.map((n) => q.lib[n]
         ? { k: 'def', script: true, name: n, params: q.lib[n].fn.params.join(';'), expr: q.lib[n].fn.body, ...lib } // una funcion local del bloque: del dibujo
-        : { k: 'def', script: true, block: true, name: n, expr: `seq(${q.body}${S}${n})`, ...lib });
+        : { k: 'def', script: true, block: true, name: n, expr: `seq(${q.body}${S}${n})`, bnames: q.names.filter((x) => !q.lib[x]), ...lib });
       r = { k: 'def', script: true, block: true, name: '', sig: q.sig, expr: '0', defs, ...(q.err ? { err: q.err } : {}) };
       if (SCRIPTS.size > 500) SCRIPTS.clear();
       SCRIPTS.set(s, r);
@@ -355,7 +371,7 @@ function readingEvents(doc, probes = []) {
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {
-      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}) });
+      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true, bnames: p.bnames } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}) });
       else out.push({ kind: 'out', tid: it.tid, idx: oi++, expr: p.expr, ...(p.sym ? { sym: true } : {}) });
     }
   }
@@ -550,6 +566,7 @@ function indexedDef(name, cur, dimVars) {
 export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = []) {
   setAngleMode(doc);
   const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), symRes: new Map(), goals: [] };
+  const blockSeeds = new Map(); // tid de un bloque sin firma -> sus asignaciones iniciales (blockSeed)
   const events = readingEvents(doc, probes);
   if (!events.some((e) => e.kind !== 'dim')) return st; // sin definiciones ni salidas: nada que leer
   const key = JSON.stringify([events, dimVars, [...dimNames], listNames(), angleRad(), unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
@@ -689,6 +706,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     st.win.set(e.name, e);
     (st.byName.get(e.name) || st.byName.set(e.name, []).get(e.name)).push(e);
     let val = null, ixfull = null, ixbase = null;
+    if (e.block && !blockSeeds.has(e.tid)) blockSeeds.set(e.tid, blockSeed(e.bnames, cur)); // una vez por bloque, antes de su primera variable: lo que valia ANTES del bloque
     // «x:expr==» / «g(x):expr==»: el resultado simbolico se muestra; en una funcion, ademas, es su formula (exacta y mas rapida: «g(x):deriv(f(x); x)==»
     // deriva una vez y no en cada llamada). Mientras el motor carga, la funcion usa la formula escrita (deriv numerica).
     let symBody = null;
@@ -711,9 +729,15 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       } catch (err) {
         // un bloque sin firma que con numeros no se puede (deriva una formula «f::…», usa x_k como simbolo): la variable queda como
         // formula (el bloque, que se ejecuta de forma simbolica donde se usa), si el calculo simbolico lo acepta o todavia esta cargando
-        let asFormula = false;
-        if (e.block) { try { symEval(e.expr, { vars: cur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; } }
-        if (asFormula) val = { fn: { params: [], body: e.expr, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
+        // Como un script, el bloque sigue con lo que ya valian las variables que asigna (un segundo bloque que agrega «B_(n+1)» no
+        // empieza B de cero): sus valores de antes entran al comienzo del programa. Sin esto, «B» dentro de su propia formula era ella misma.
+        let asFormula = false, body = e.expr;
+        if (e.block) {
+          const seed = blockSeeds.get(e.tid);
+          if (seed) body = body.replace(/^seq\(/, 'seq(' + seed);
+          try { symEval(body, { vars: cur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; }
+        }
+        if (asFormula) val = { fn: { params: [], body, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
         else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(err.message)}`); }
       }
     }

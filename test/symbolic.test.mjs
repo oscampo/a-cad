@@ -358,4 +358,29 @@ await t('RungeKutta5: t libre, el tamaño de una fórmula con símbolos y una ec
   setDecimal(null);
 });
 
+await t('RungeKutta5 (2): «)_1», índices con variables del dibujo y un bloque que sigue con lo que ya valían sus variables', () => {
+  setDecimal('.');
+  assert.equal(sym('([a,b,c]/2)_2'), sym('b/2')); // antes «_2» era un nombre que multiplicaba
+  assert.equal(evalExpr('([4,6,8]/2)_3', { allowMat: true }).value, 4);
+  const d = page('A::[1,2,10,-sin(t)]', 'n:cols(A)-2=', 'f==', 'B==', 'f_n==');
+  d.decimal = '.';
+  d.texts.b1 = { pt: 'p0', h: 1, font: '', open: true, text: '%\nfor i in 2..n:\n  f_(i-1):x_i\n  B_i:x_(n-i+2)' }; d.pts.q1 = { x: 0, y: -15 }; d.texts.b1.pt = 'q1';
+  d.texts.b2 = { pt: 'q2', h: 1, font: '', open: true, text: '%\nB_(n+1):x_1\nB_(n+2):1\nf_(n):-(A/A_1)_4' }; d.pts.q2 = { x: 0, y: -18 };
+  for (const [k, y] of [['t2', -25], ['t3', -27], ['t4', -29]]) d.pts['p' + k.slice(1)].y = y;
+  const s = shown(d);
+  assert.match(s, /f-=\[x_2, sin\(t\)\]/); // f_(n) del segundo bloque agrega a la f del primero
+  assert.match(s, /B-=\[0, x_2, x_1, 1\]/); // B_2 del primer bloque se conserva
+  assert.match(s, /f_n-=f_n\$/m); // f_(n) es un elemento: no crea la variable f_n (queda como símbolo)
+  setDecimal(null);
+});
+
+await t('la caché de «==» ve que «f_2» depende de f, y que un programa depende del valor de n', () => {
+  const F = (body) => ({ fn: { params: [], body }, formula: true });
+  assert.throws(() => sym('f_2', { f: F('[a]') }), /1×1/);
+  assert.equal(sym('f_2', { f: F('[a, b]') }), 'b'); // antes devolvía el error guardado con f = [a]
+  const P = 'seq(for(i; 1..n; v_(i):x_i); v)';
+  assert.equal(sym('v', { n: { v: 2, r: false }, v: F(P) }), '[x_1, x_2]');
+  assert.equal(sym('v', { n: { v: 3, r: false }, v: F(P) }), '[x_1, x_2, x_3]'); // antes, el de n = 2
+});
+
 console.log(`\n${passed} pruebas de cálculo simbólico`);

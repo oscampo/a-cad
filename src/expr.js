@@ -175,6 +175,8 @@ function tokenize(src, vars = null, loose = false) {
       if (d) throw new Error('Falta cerrar un paréntesis');
       toks.push({ t: 'pidx', src: src.slice(i + 2, q - 1), i, j: q }); i = q; continue;
     }
+    { const pm = c === '_' && last?.t === 'op' && (last.v === ')' || last.v === ']') ? /^_(\d+)(?![\w.])/.exec(src.slice(i)) : null; // «(A/2)_1»: como «(A/2)_(1)»
+      if (pm) { toks.push({ t: 'pidx', src: pm[1], i, j: i + pm[0].length }); i += pm[0].length; continue; } }
     if (c === '|' && depth > 0 && decimalMode() === ',') { toks.push({ t: 'sep', c, d: depth, i, j: i + 1 }); i++; continue; } // con coma decimal, «|» separa las filas de una matriz
     if (c === "'") { // unidad: «250'N», «3'(m/s)», «20'°»
       const um = /^'\s*(\([^()]*\)|[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*[²³]?)/.exec(src.slice(i));

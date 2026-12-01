@@ -77,6 +77,7 @@ function lex(src) {
     }
     const prev = out.at(-1);
     if (c === '_' && s[i + 1] === '(' && prev?.t === 'op' && (prev.v === ')' || prev.v === ']')) { out.push({ t: 'op', v: '_' }); i++; continue; } // «H(x;y)_(1;2)»: un elemento
+    if (c === '_' && prev?.t === 'op' && (prev.v === ')' || prev.v === ']') && (m = /^_(\d+)(?![\w.])/.exec(s.slice(i)))) { out.push({ t: 'op', v: '_' }, { t: 'op', v: '(' }, { t: 'num', v: m[1] }, { t: 'op', v: ')' }); i += m[0].length; continue; } // «(A/2)_1» es «(A/2)_(1)» (antes, un nombre «_1» que multiplicaba)
     if (c === '\\' && /^\\det(?![A-Za-z])/.test(s.slice(i))) { i++; continue; } // «\det(A)» es det(A) (solo se dibuja distinto: |A|)
     if ((m = NAME.exec(s.slice(i)))) {
       let name = m[0], j = i + name.length;
@@ -347,7 +348,7 @@ const ZERO = { k: 'num', v: '0' };
 function splitSub(name) {
   const m = /^(.+?)_(?:\((.+)\)|([A-Za-z0-9α-ωΑ-Ω]+))$/.exec(name);
   if (!m) return null;
-  try { return { base: m[1], at: m[2] !== undefined ? splitArgs(m[2]).map(toAst) : [toAst(m[3])] }; } catch (e) { return null; }
+  try { return { base: m[1], at: m[2] !== undefined ? splitArgs(m[2]).map(toAst) : [toAst(m[3])], paren: m[2] !== undefined }; } catch (e) { return null; }
 }
 function splitArgs(s) { // separa por «,» o «;» de primer nivel
   const out = []; let d = 0, cur = '';
@@ -363,7 +364,12 @@ function execProg(n, env, vars, depth, steps) {
     case 'asg': { const v = X(n.v); progAssign(n.t, v, env, vars, X); return v; }
     case 'name': {
       if (env.has(n.v)) return env.get(n.v);
-      if (vars?.[n.v]?.formula) return X(formulaAst(n.v, vars)); // «f::expr»: su formula (con las variables locales de aqui)
+      if (vars?.[n.v]?.formula) { // «f::expr»: su formula (con las variables locales de aqui)
+        const open = (steps.open ||= new Set());
+        if (open.has(n.v)) throw err(`«${n.v}» se usa dentro de su propia fórmula antes de tener valor`);
+        open.add(n.v);
+        try { return X(formulaAst(n.v, vars)); } finally { open.delete(n.v); }
+      }
       const sb = splitSub(n.v);
       if (sb && (env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)))) {
         const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
@@ -429,7 +435,11 @@ function progList(r, vars, X) {
 // «a:valor», «m_(j;k):valor» (la matriz crece con ceros, como en el evaluador numerico)
 function progAssign(t, v, env, vars, X) {
   const sb = splitSub(t);
-  if (!sb || !(env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)) || sb.at.every((a) => a.k === 'num'))) { env.set(t, v); return; }
+  // celda si la base ya es una matriz local, o si las posiciones se calculan con numeros: contadores, cifras o variables numericas del
+  // dibujo entre parentesis («B_(n+1)» con n:2 es B_(3)); si no, «x_k» es un nombre (como en script.js: «f_n» sin parentesis es la
+  // variable f_n, salvo que n sea un contador)
+  const numPos = (a) => [...freeNames(a)].every((x) => env.has(x) || (vars?.[x] && !vars[x].fn && Number.isFinite(vars[x].v)));
+  if (!sb || !(env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)) || (sb.paren && sb.at.every(numPos)) || sb.at.every((a) => a.k === 'num'))) { env.set(t, v); return; }
   if (isMat(v)) throw err(`«${t}»: una celda recibe un solo valor, no una matriz`);
   const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
   if (pos.length > 2 || pos.some((q) => q < 1)) throw err(`«${t}»: un elemento lleva una o dos posiciones, desde 1`);
@@ -863,10 +873,16 @@ function varsKey(vars, src) {
   if (!vars) return '';
   const used = new Set((String(src).match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/g) || []));
   let k = '';
-  const seen = new Set(), visit = (n) => { if (seen.has(n)) return; seen.add(n); const f = vars[n]?.fn; if (f) { k += n + '(' + f.params.join(';') + ')' + f.body + '|'; for (const m of String(f.body).match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/g) || []) visit(m); } };
+  // «f_2» depende tambien de f (un elemento de una formula): se visitan las bases de un nombre con subindice
+  const seen = new Set(), visit = (n) => {
+    if (seen.has(n)) return; seen.add(n);
+    for (let i = n.indexOf('_'); i > 0; i = n.indexOf('_', i + 1)) visit(n.slice(0, i));
+    const f = vars[n]?.fn; if (f) { k += n + '(' + f.params.join(';') + ')' + f.body + '|'; for (const m of String(f.body).match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/g) || []) visit(m); }
+  };
   for (const n of used) visit(n);
-  // el valor de una variable no cambia el resultado, pero si si es un numero o una funcion (o si tiene unidades): que entre en la clave
-  for (const n of used) { const v = vars[n]; if (v && !v.fn) k += n + ':' + (v.d ? JSON.stringify(v.d) : '') + (v.r ? 'r' : '') + '|'; }
+  // si es un numero o una funcion (o si tiene unidades) cambia el resultado, y tambien su valor: un programa lo usa en sus limites y
+  // subindices («for i in 2..n», «B_(n+1)»). Tambien los nombres que se leen dentro de las formulas, no solo los del texto.
+  for (const n of seen) { const v = vars[n]; if (v && !v.fn) k += n + ':' + (v.d ? JSON.stringify(v.d) : '') + (v.r ? 'r' : '') + '=' + (v.mat ? JSON.stringify(v.mat) : v.vec ? JSON.stringify(v.vec) : v.v) + '|'; }
   return k;
 }
 // lo que el evaluador numerico de A-CAD sabe calcular de una expresion simbolica: expand(e), factor(e) y simplify(e) valen lo mismo que e

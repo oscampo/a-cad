@@ -891,3 +891,4 @@ dist: los dos puntos deben tener el mismo número de coordenadas (hay {0} y {1})
 Con símbolos, los valores propios son de matrices de hasta 2×2 (con más, la fórmula es enorme o no existe): con números sí	With symbols, eigenvalues are for matrices up to 2×2 (beyond that the formula is huge or does not exist): with numbers they work
 Con símbolos, roots es para polinomios de grado 1 o 2: con números, de cualquier grado	With symbols, roots is for polynomials of degree 1 or 2: with numbers, any degree
 La potencia de una matriz en cálculo simbólico es con un número entero	The power of a matrix in symbolic calculation takes a whole number
+«{0}» se usa dentro de su propia fórmula antes de tener valor	«{0}» is used inside its own formula before it has a value
