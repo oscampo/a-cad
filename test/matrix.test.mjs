@@ -91,10 +91,10 @@ t('variables: vector (vec) y matriz (mat)', () => {
 
 t('textos: definiciones y salidas con vectores y matrices', () => {
   const doc = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {} };
-  doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$x:1..3;3$\n$A:[1,2;3,4]$\n$y:2*x$\n$B:A*A$\n$d:x*y^T$\n$x+y=$ | $x^T=$ | $A=$ | $B=$ | $d=$ | $[1,2;3,4]*[1;1]=$ | $A^T=$' };
+  doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$x:1..3;3$\n$A:[1,2;3,4]$\n$y:2*x$\n$B:A*A$\n$d:x^T*y$\n$x+y=$ | $x^T=$ | $A=$ | $B=$ | $d=$ | $[1,2;3,4]*[1;1]=$ | $A^T=$' };
   const s = plainText(textValue(doc, doc.texts.t1));
-  assert.match(s, /\$x\+y=\[3, 6, 9\]\$ \| \$x\^T=\[1; 2; 3\]\$ \| \$A=\[1, 2; 3, 4\]\$ \| \$B=\[7, 10; 15, 22\]\$ \| \$d=28\$ \| \$\[1,2;3,4\]\*\[1;1\]=\[3; 7\]\$ \| \$A\^T=\[1, 3; 2, 4\]\$$/);
-  assert.match(s, /^\$x:=\[1, 2, 3\]\$\n\$A:=\[1, 2; 3, 4\]\$\n\$y:=2\*x\$\n\$B:=A\*A\$\n\$d:=x\*y\^T\$\n/); // un literal [..] o un rango muestra su valor; una formula (aunque sea de vectores), su fuente: el valor sale con «=» al final
+  assert.match(s, /\$x\+y=\[3; 6; 9\]\$ \| \$x\^T=\[1, 2, 3\]\$ \| \$A=\[1, 2; 3, 4\]\$ \| \$B=\[7, 10; 15, 22\]\$ \| \$d=28\$ \| \$\[1,2;3,4\]\*\[1;1\]=\[3; 7\]\$ \| \$A\^T=\[1, 3; 2, 4\]\$$/);
+  assert.match(s, /^\$x:=\[1; 2; 3\]\$\n\$A:=\[1, 2; 3, 4\]\$\n\$y:=2\*x\$\n\$B:=A\*A\$\n\$d:=x\^T\*y\$\n/); // un literal [..] o un rango muestra su valor; una formula (aunque sea de vectores), su fuente: el valor sale con «=» al final
 });
 
 t('textos: dentro de $...$ salen como matrices dibujadas, sin comas', () => {

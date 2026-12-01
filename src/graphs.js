@@ -16,6 +16,8 @@ import { autoUnit, sameDim } from './units.js';
 
 export const GRAPH_COLORS = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2'];
 const DEG = 180 / Math.PI;
+// Los valores de una variable vector, fila o columna (los rangos son columnas); null si no es un vector.
+const flatVec = (x) => (x?.vec ? x.vec : x?.mat && x.mat.length > 1 && x.mat.every((r) => r.length === 1) ? x.mat.map((r) => r[0]) : null);
 
 export function addGraph(doc, x, y, w, h, series = []) {
   doc.graphs ||= {};
@@ -160,7 +162,7 @@ function* graphGen(doc, g, solveFn) {
   const vecOf = (side) => {
     if (vecs.has(side)) return vecs.get(side);
     let v = null, d;
-    if (bareRe.test(side) && base[side]?.vec) { v = base[side].vec; d = base[side].d; }
+    if (bareRe.test(side) && flatVec(base[side]) && !base[side].mi) { v = flatVec(base[side]); d = base[side].d; }
     else if (bareRe.test(side) ? base[side]?.mat : exprRefs(side).some((nm) => base[nm]?.vec || base[nm]?.mat)) {
       const r = bareRe.test(side) ? { mat: base[side].mat, dim: base[side].d } : evalExpr(side, { vars: base, allowMat: true, radians: rad }), m = r.mat;
       d = r.dim;
@@ -184,7 +186,7 @@ function* graphGen(doc, g, solveFn) {
     for (const side of [sp.x, sp.y]) {
       for (const r of exprRefs(side)) if (!known(r) && !(gen && r === 'x')) { out.error = later.has(r) ? `«${r}» se define después de la gráfica (más abajo, o a su derecha en la misma fila): la gráfica ve solo lo que está antes en el orden de lectura` : 'No reconozco «' + r + '»'; return out; }
       try { vecOf(side); } catch (e) {
-        if (side === sp.y && bareRe.test(sp.x) && base[sp.x]?.vec) { elem.add(sp); vecs.set(side, null); } else { out.error = e.message; return out; }
+        if (side === sp.y && bareRe.test(sp.x) && flatVec(base[sp.x])) { elem.add(sp); vecs.set(side, null); } else { out.error = e.message; return out; }
       }
     }
     if (gen && [sp.x, sp.y].some((s) => exprRefs(s).some(isTime))) { out.error = `«${sp.y} vs ${sp.x}»: la x genérica no se combina con t ni con actuadores`; return out; }
@@ -323,7 +325,7 @@ function* graphGen(doc, g, solveFn) {
     if (usesGen(sp) || elem.has(sp)) { // «y vs x» con x generica o con un vector del dibujo: se evalua para cada valor de x
       const gen = usesGen(sp), env0 = {};
       for (const [nm, v] of Object.entries(base)) if (nm !== sp.x || gen) env0[nm] = v; // los vectores tambien: una funcion del dibujo (phi, con sus tablas n, d, t…) los lee; solo la x dibujada se reemplaza por cada valor
-      const list = gen ? genSamples(sp, env0) : base[sp.x].vec;
+      const list = gen ? genSamples(sp, env0) : flatVec(base[sp.x]);
       // la unidad de y se elige con un valor del medio (el primero suele ser 0, y con 0 quedaria la del SI sin prefijo: 5368 N·m en vez de 5,37 kN·m)
       if (list.length > 2) { const xm = list[list.length >> 1]; try { value(sp.y, { ...env0, [gen ? 'x' : sp.x]: gen ? { v: xm, r: false } : { v: xm, r: false, d: base[sp.x].d } }); } catch (e) { /* lo dira el calculo */ } }
       pts = [];

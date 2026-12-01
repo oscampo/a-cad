@@ -204,11 +204,11 @@ t('asciimath.org: simbolos con espacios y palabras', () => {
   assert.equal(parse('a -<= b').c[1].s, '⪯');
 });
 
-t('rangos: dentro de $...$ el vector es un vector fila', () => {
+t('rangos: dentro de $...$ el vector es un vector columna', () => {
   const doc = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {} };
   doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$a:1..5;5$\n$b:0..0.5..1$\nvalen $a=$ y $b=$ y $$A:2..8;3\n`M =` a=$$' };
   const shown = textValue(doc, doc.texts.t1);
-  assert.match(plainText(shown), /valen \$a=\[1, 2, 3, 4, 5\]\$ y \$b=\[0, 0\.5, 1\]\$ y /);
+  assert.match(plainText(shown), /valen \$a=\[1; 2; 3; 4; 5\]\$ y \$b=\[0; 0\.5; 1\]\$ y /);
   assert.equal(plainText(shown).includes(''), false);
   const m = layoutText(shown, measure, '').prims;
   const nums = m.filter((p) => p.k === 't').map((p) => p.s);

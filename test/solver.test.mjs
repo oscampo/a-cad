@@ -3669,16 +3669,17 @@ t('redondeo: las 12 esquinas de pruebas-redondeo.json, por esquina y todas a la 
   }
 });
 
-t('rangos: $x:a..b;n$ y $x:a..paso..b$ son vectores', () => {
+t('rangos: $x:a..b;n$ y $x:a..paso..b$ son vectores columna', () => {
   const d = newDoc(), P = addPoint(d, 0, 0);
   addText(d, P, '$v:0..1;5$  $w:1..2..10$  $u:10..-3..0$  $s:2*2..3*3;2$', {});
   const vs = varsOf(d);
-  assert.deepEqual(vs.v.vec, [0, 0.25, 0.5, 0.75, 1]);
-  assert.deepEqual(vs.w.vec, [1, 3, 5, 7, 9]);
-  assert.deepEqual(vs.u.vec, [10, 7, 4, 1]);
-  assert.deepEqual(vs.s.vec, [4, 9]);
+  const col = (x) => x.mat.map((r) => { assert.equal(r.length, 1); return r[0]; });
+  assert.deepEqual(col(vs.v), [0, 0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(col(vs.w), [1, 3, 5, 7, 9]);
+  assert.deepEqual(col(vs.u), [10, 7, 4, 1]);
+  assert.deepEqual(col(vs.s), [4, 9]);
   const o = addText(d, P, 'a $v=$ b $w+1=$ c $w*w=$', {});
-  assert.equal(plainText(textValue(d, d.texts[o])), 'a $v=[0, 0.25, 0.5, 0.75, 1]$ b $w+1=[2, 4, 6, 8, 10]$ c $w*w=⚠$'); // un numero se suma a cada elemento; vector por vector (1×5 por 1×5) no cuadra
+  assert.equal(plainText(textValue(d, d.texts[o])), 'a $v=[0; 0.25; 0.5; 0.75; 1]$ b $w+1=[2; 4; 6; 8; 10]$ c $w*w=⚠$'); // un numero se suma a cada elemento; vector por vector (5×1 por 5×1) no cuadra
   const e = newDoc(), Q = addPoint(e, 0, 0);
   addText(e, Q, '$a:1..2..0$  $b:1..0;3.5$  $c:1..2..3..4$  $d:1..0..5$', {});
   assert.equal(Object.keys(varsOf(e)).filter((k) => !k.includes('.')).length, 0);
@@ -3784,7 +3785,7 @@ t('graficas: variable1 vs variable2 con varias series, actuadores y vectores', (
   // con unidades, cada lado se grafica en su unidad (la de la variable, o la del SI con prefijo) y la leyenda la dice; las series de un mismo eje
   // con la misma magnitud comparten la unidad de la primera (k*x, una fuerza en el eje de F, va en kN como F)
   const fu = newDoc(), U = addPoint(fu, 0, 0);
-  addText(fu, U, "$$x:5..10;3'mm\nF:[1,2,3]'kN\nk:2'N/mm\nL:250'mm$$", {});
+  addText(fu, U, "$$x:5..10;3'mm\nF:[1;2;3]'kN\nk:2'N/mm\nL:250'mm$$", {});
   const ku = addGraph(fu, 0, -100, 100, 60, ['F vs x', 'k*x vs x', 'F./x vs x', 'L vs t']);
   fu.tEnd = 1; fu.graphs[ku].n = 2;
   const ru = computeGraph(fu, fu.graphs[ku], solve);

@@ -78,11 +78,13 @@ t('el 0 sin unidades por cualquier cosa sigue valiendo con cualquier unidad (la 
   assert.deepEqual(ev("2'm*3").dim, [1, 0, 0, 0, 0, 0, 0]);
 });
 
-t('asignar a un elemento dentro de un programa: p_i, A_(i,j) y cadenas, sobre una copia local; crece como en MATLAB', () => {
+t('asignar a un elemento dentro de un programa: p_i, A_(i,j) y cadenas, sobre una copia local; crece con ceros (uno nuevo o de un elemento, como columna)', () => {
   const q = { vec: [1, 2, 3], r: false };
   assert.deepEqual(ev('seq(p:[1, 2, 3], for(i, 1..3, p_i:p_i + 1), p)').mat, [[2, 3, 4]]);
   assert.deepEqual(ev('seq(q_1:9, q)', { q }).mat, [[9, 2, 3]]); assert.deepEqual(q.vec, [1, 2, 3]); // la del documento no cambia
-  assert.deepEqual(ev('seq(p:[0], for(i, 1..4, p_i:i^2), p)').mat, [[1, 4, 9, 16]]); // crece con cada asignación
+  assert.deepEqual(ev('seq(p:[0], for(i, 1..4, p_i:i^2), p)').mat, [[1], [4], [9], [16]]); // crece con cada asignación, como columna
+  assert.deepEqual(ev('seq(for(i, 1..3, w_i:i^2), w)', { w: { v: NaN, r: false, loc: true, unset: true } }).mat, [[1], [4], [9]]); // sin valor antes: nace columna
+  assert.deepEqual(ev('seq(p:[0, 0], for(i, 1..3, p_i:i), p)').mat, [[1, 2, 3]]); // una fila ya existente sigue creciendo como fila
   assert.deepEqual(ev('seq(A:[1, 2; 3, 4], A_(3,3):7, A)').mat, [[1, 2, 0], [3, 4, 0], [0, 0, 7]]);
   assert.deepEqual(evalExpr('seq(s:["a", "b"], s_2:"z", s)', { vars: {}, allowMat: true, allowCplx: true }).strs, ['a', 'z']); // allowCplx: también cadenas
   assert.deepEqual(ev("seq(p:zeros(1, 3), p_2:5'mm, p)").dim, [1, 0, 0, 0, 0, 0, 0]); // ceros sin unidades: toma la del valor
@@ -139,7 +141,7 @@ t('una definición cuyo valor es el vector que devuelve una función se dibuja c
   assert.equal(s(a), '$$w:=doble([1, 2])$$'); // la fórmula, no el vector
   assert.match(s(b), /^\$\$z:=doble\(\[1, 2\]\)=.*2.*4/); // la fórmula y su valor
   assert.equal(s(c), '$$u:=[1, 2]$$'); // escrito a mano: el vector, como siempre
-  assert.equal(s(r), '$$q:=[0, 1, 2]$$'); // un rango: su vector, como siempre
+  assert.equal(s(r), '$$q:=[0; 1; 2]$$'); // un rango: su vector (columna), como siempre
 });
 
 t('el reparto de semillas del Mancala: una función que modifica su parámetro y un script con while', () => {

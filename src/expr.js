@@ -1583,7 +1583,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       grow(hi);
       return Array.from({ length: hi - lo + 1 }, (_, t) => lo + t);
     });
-    const rs = parts.length === 2 ? sel[0] : R === 1 ? [1] : sel[0], cs = parts.length === 2 ? sel[1] : R === 1 ? sel[0] : [1];
+    const row = R === 1 && C > 1; // un indice: crece en su direccion; uno nuevo o de un elemento crece como columna (x_i en un for da un vector columna)
+    const rs = parts.length === 2 ? sel[0] : row ? [1] : sel[0], cs = parts.length === 2 ? sel[1] : row ? sel[0] : [1];
     if ((x.vec || x.mat) && !isS(a) && !a.cells && !sameDim(x.d, a.d) && !zero0(a)) { // un destino numerico con unidades no recibe otra magnitud (con ceros sin unidades, toma la del valor)
       if (!(!x.d && (x.mat || [x.vec]).every((row) => row.every((v) => v === 0)))) throw new Error(`«${name}» lleva ${unitMsg(x.d)}: no se le asigna ${unitMsg(a.d)}`);
     }

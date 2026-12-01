@@ -448,7 +448,7 @@ function progAssign(t, v, env, vars, X) {
   const old = env.get(sb.base);
   if (old && old.k !== 'mat') throw err(`«${sb.base}» no es un vector ni una matriz: no lleva índice`);
   const rows = old ? old.rows.map((r) => r.slice()) : [[]];
-  const [i, j] = pos.length === 2 ? pos : rows.length === 1 ? [1, pos[0]] : [pos[0], 1];
+  const [i, j] = pos.length === 2 ? pos : rows.length === 1 && rows[0].length > 1 ? [1, pos[0]] : [pos[0], 1]; // uno nuevo o de un elemento crece como columna
   const C = Math.max(rows[0].length, j);
   while (rows.length < i) rows.push([]);
   for (const r of rows) while (r.length < C) r.push(ZERO);

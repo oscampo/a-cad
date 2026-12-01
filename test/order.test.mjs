@@ -25,8 +25,8 @@ const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, `${a} != ${b}`)
 
 t('el caso f(v): una funcion, un rango y f(v) con un vector (un numero se suma a cada elemento)', () => {
   const { d, ids, show } = mk([[0, 0, '$$f(y):3*y+2$$\n$$v:0..1;10$$\n$$f(v)=$$']]);
-  assert.match(show(0), /\n\[2, 2\.333, 2\.667, 3, …, 4\.667, 5\]$/);
-  assert.match(plainText(textValue(d, d.texts[ids[0]])), /^\$\$f\(y\):=3\*y\+2\$\$\n.*\n\$\$f\(v\)=\[2, 2\.333, 2\.667, 3, …, 4\.667, 5\]\$\$$/); // se dibuja f(v)=valor
+  assert.match(show(0), /\n\[2; 2\.333; 2\.667; 3; ⋮; 4\.667; 5\]$/); // un rango es un vector columna
+  assert.match(plainText(textValue(d, d.texts[ids[0]])), /^\$\$f\(y\):=3\*y\+2\$\$\n.*\n\$\$f\(v\)=\[2; 2\.333; 2\.667; 3; ⋮; 4\.667; 5\]\$\$/); // se dibuja f(v)=valor
   assert.equal(show(0).includes('⚠'), false);
 });
 
@@ -159,7 +159,7 @@ t('mecanismos: durante una simulacion el orden de lectura de las cotas se congel
 
 t('las funciones de varios textos, vectores y funciones recursivas siguen valiendo en este orden', () => {
   const { show } = mk([[0, 20, '$fact(n):si(n<=1; 1; n*fact(n-1))$'], [0, 10, '$v:1..3;3$\n$sq(x):x.^2$'], [0, 0, '$fact(5)=$ $sq(v)=$ $sum(sq(v))=$']]);
-  assert.equal(show(2), '120 [1, 4, 9] 14');
+  assert.equal(show(2), '120 [1; 4; 9] 14');
 });
 
 console.log(`\n${passed} pruebas de orden de lectura pasaron`);

@@ -38,7 +38,7 @@ t('«x:expr=» asigna y muestra el valor en la misma linea', () => {
   assert.deepEqual(stmts('$$x:2*3=$$'), ['x:2*3']);
   assert.equal(page('$$x:2*3=\ny:x+1 =\ny*2=$$'), '$$x:=2*3=6\ny:=x+1=7\ny*2=14$$');
   assert.equal(page('$$k:=4=$$'), '$$k:=4=4$$');
-  assert.equal(page('$$v:1..3;3=$$'), '$$v:=[1, 2, 3]$$'); // un vector ya muestra su valor
+  assert.equal(page('$$v:1..3;3=$$'), '$$v:=[1; 2; 3]$$'); // un vector ya muestra su valor (un rango es un vector columna)
   assert.equal(page('$$b:3==3$$'), '$$b:=3==3$$'); // «==» al final es una comparacion, no «=»
   assert.equal(page('$$q:sqrt(-1)=$$').replace(/[\uE000-\uF8FF]/g, ''), '$$q:=sqrt(-1)=1j$$'); // como en MATLAB: un complejo
   assert.equal(page('$$q:1/0=$$').includes('⚠'), true);
@@ -47,7 +47,7 @@ t('«x:expr=» asigna y muestra el valor en la misma linea', () => {
 });
 
 t('«f(x):expr=» define la funcion y muestra f(x) con las variables de ese punto', () => {
-  assert.equal(page('$$x:0..1;3\nf(x):x.^2=\nf(x)=\nf(3)=$$'), '$$x:=[0, 0.5, 1]\nf(x):=x.^2=[0, 0.25, 1]\nf(x)=[0, 0.25, 1]\nf(3)=9$$');
+  assert.equal(page('$$x:0..1;3\nf(x):x.^2=\nf(x)=\nf(3)=$$'), '$$x:=[0; 0.5; 1]\nf(x):=x.^2=[0; 0.25; 1]\nf(x)=[0; 0.25; 1]\nf(3)=9$$');
   assert.equal(page('$$a:2\nb:5\ng(a; b):a*b+1=$$'), '$$a:=2\nb:=5\ng(a; b):=a*b+1=11$$');
   assert.equal(page('$$f(x):x^2=\nf(3)=$$'), '$$f(x):=x^2\nf(3)=9$$'); // sin x no muestra nada, pero la funcion queda definida
   assert.equal(page('$$x:-1\nf(x):sqrt(x)=$$'), '$$x:=-1\nf(x):=sqrt(x)=1j$$'); // con x = -1, sqrt da un complejo (como en MATLAB)
@@ -96,7 +96,7 @@ t('vectores y matrices con unidades: una sola unidad para todos los elementos', 
   const u = (s) => page(s).replaceAll(' " ', ' ').replaceAll('"', '');
   assert.equal(u("$$v:[1,2,3]'mm\nv=\nv*2=\nsum(v)=\nv='m\nv='N$$"), '$$v:=[1, 2, 3] mm\nv=[1, 2, 3] mm\nv*2=[2, 4, 6] mm\nsum(v)=6 mm\nv=[0.001, 0.002, 0.003] m\nv=⚠$$');
   assert.equal(u("$$w:[1'm,20'cm]\nw=$$"), '$$w:=[1, 0.2] m\nw=[1, 0.2] m$$'); // cada elemento con su unidad, se muestran en una
-  assert.equal(u("$$x:0..10;5'mm\nx=\ny:1'm..3'm;3\ny=$$"), '$$x:=[0, 2.5, 5, 7.5, 10] mm\nx=[0, 2.5, 5, 7.5, 10] mm\ny:=[1, 2, 3] m\ny=[1, 2, 3] m$$'); // rangos
+  assert.equal(u("$$x:0..10;5'mm\nx=\ny:1'm..3'm;3\ny=$$"), '$$x:=[0; 2.5; 5; 7.5; 10] mm\nx=[0; 2.5; 5; 7.5; 10] mm\ny:=[1; 2; 3] m\ny=[1; 2; 3] m$$'); // rangos (vectores columna)
   assert.equal(u("$$a:[1'm,2'N]$$").includes('⚠'), true); // magnitudes mezcladas
   assert.equal(u("$$b:[1,2]'m+[1,2]'N=$$").includes('⚠'), true);
   assert.equal(u("$$F:[1,2,3]'N\nd:[1,0,0]'m\ndot(F;d)=\nmax(F)=$$"), '$$F:=[1, 2, 3] N\nd:=[1, 0, 0] m\ndot(F;d)=1 N·m\nmax(F)=3 N$$');

@@ -439,7 +439,7 @@ export function evalRangeDef(rg, unit, vars) {
   const ends = rg.kind === 'n' ? [dims[0], dims[1]] : dims; // en «a..b;n», n es un numero sin unidades
   if (rg.kind === 'n' && dims[2]) throw new Error('n (el número de elementos) va sin unidades');
   if (ends.some((d) => !sameDim(d, ends[0]))) throw new Error(`los extremos${rg.kind === 'step' ? ' y el paso' : ''} deben tener las mismas unidades (hay ${ends.map(unitMsg).join(', ')})`);
-  const r = { mat: [vec], value: NaN, rad: false, dim: ends[0] };
+  const r = { mat: vec.map((x) => [x]), value: NaN, rad: false, dim: ends[0] }; // un vector columna (la convencion del algebra; antes era fila)
   if (!unit) return r;
   const u = parseUnit(unit), fit = withUnit(r, unit, u);
   if (!fit) throw new Error(`da ${unitMsg(r.dim)}, que no se puede expresar en ${unit} (${unitMsg(u.d)})`);

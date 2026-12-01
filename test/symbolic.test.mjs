@@ -153,12 +153,12 @@ await t('programas: seq, for, while e if con formulas (Hessian.json: «%Hesse(f)
     sg: { fn: { params: ['a'], body: 'if(a>0; x^a; 1/x)' } } };
   assert.equal(sym('Hesse(f(x))', V), '[2*x_2^3, 6*x_1*x_2^2; 6*x_1*x_2^2, 6*x_2*x_1^2]');
   assert.equal(sym('Hesse(f(x))_(1; 2)', V), '6*x_1*x_2^2');
-  assert.equal(sym('grad(f(x))', V), '[2*x_1*x_2^3-5, 3*x_2^2*x_1^2+1]');
+  assert.equal(sym('grad(f(x))', V), '[2*x_1*x_2^3-5; 3*x_2^2*x_1^2+1]'); // el gradiente nace columna
   assert.equal(sym('pw(3)', V), 'x^3');
   assert.equal(sym('sg(2)', V), 'x^2');
   assert.equal(sym('sg(-1)', V), '1/x');
   assert.equal(sym('seq(a:x^2; b:deriv(a; x); a*b)'), '2*x^3');
-  assert.equal(sym('seq(for(k; 1..3; v_k:x^k); deriv(v; x))'), '[1, 2*x, 3*x^2]');
+  assert.equal(sym('seq(for(k; 1..3; v_k:x^k); deriv(v; x))'), '[1; 2*x; 3*x^2]'); // v nace columna
   assert.equal(sym('factorial(4)'), '24');
   assert.throws(() => sym('seq(for(k; 1..m; v_k:x^k); v)'), /El final del rango se calcula con números/);
   assert.throws(() => sym('if(y>0; 1; 2)'), /La condición se calcula con números/);
@@ -288,7 +288,7 @@ await t('bloque sin firma («%» solo): se ejecuta en su lugar y lo que asigna e
   // numerico: variables, un vector por indices y una funcion; el contador no sale
   const s2 = shown(mk('% # sumas\ns:0\nfor i in 1..4:\n  v_i:i^2\n  s:s+i\ng(x): x+s', '$$s=\nv=\ng(1)=\ni=$$'));
   assert.match(s2, /▸ s, v, g/);
-  assert.match(s2, /s=10\nv=\[1, 4, 9, 16\]\ng\(1\)=11\ni=⚠/);
+  assert.match(s2, /s=10\nv=\[1; 4; 9; 16\]\ng\(1\)=11\ni=⚠/);
   // errores: sin asignar nada, o un error de verdad (que tampoco se puede de forma simbolica)
   assert.match(shown(mk('%\nfor i in 1..3:\n  q', '$$1=$$')), /▸ bloque {2}⚠/);
   assert.match(shown(mk('%\na:b+', '$$a=$$')), /▸ a {2}⚠[\s\S]*a=⚠/);
@@ -368,8 +368,8 @@ await t('RungeKutta5 (2): «)_1», índices con variables del dibujo y un bloque
   d.texts.b2 = { pt: 'q2', h: 1, font: '', open: true, text: '%\nB_(n+1):x_1\nB_(n+2):1\nf_(n):-(A/A_1)_4' }; d.pts.q2 = { x: 0, y: -18 };
   for (const [k, y] of [['t2', -25], ['t3', -27], ['t4', -29]]) d.pts['p' + k.slice(1)].y = y;
   const s = shown(d);
-  assert.match(s, /f-=\[x_2, sin\(t\)\]/); // f_(n) del segundo bloque agrega a la f del primero
-  assert.match(s, /B-=\[0, x_2, x_1, 1\]/); // B_2 del primer bloque se conserva
+  assert.match(s, /f-=\[x_2; sin\(t\)\]/); // f_(n) del segundo bloque agrega a la f del primero
+  assert.match(s, /B-=\[0; x_2; x_1; 1\]/); // B_2 del primer bloque se conserva
   assert.match(s, /f_n-=f_n\$/m); // f_(n) es un elemento: no crea la variable f_n (queda como símbolo)
   setDecimal(null);
 });
@@ -379,8 +379,8 @@ await t('la caché de «==» ve que «f_2» depende de f, y que un programa depe
   assert.throws(() => sym('f_2', { f: F('[a]') }), /1×1/);
   assert.equal(sym('f_2', { f: F('[a, b]') }), 'b'); // antes devolvía el error guardado con f = [a]
   const P = 'seq(for(i; 1..n; v_(i):x_i); v)';
-  assert.equal(sym('v', { n: { v: 2, r: false }, v: F(P) }), '[x_1, x_2]');
-  assert.equal(sym('v', { n: { v: 3, r: false }, v: F(P) }), '[x_1, x_2, x_3]'); // antes, el de n = 2
+  assert.equal(sym('v', { n: { v: 2, r: false }, v: F(P) }), '[x_1; x_2]');
+  assert.equal(sym('v', { n: { v: 3, r: false }, v: F(P) }), '[x_1; x_2; x_3]'); // antes, el de n = 2
 });
 
 await t('for con paso «a..h..b» y «f(t,x):f» (f como función de una fórmula)', () => {
@@ -392,9 +392,9 @@ await t('for con paso «a..h..b» y «f(t,x):f» (f como función de una fórmul
   const d = page('A::[1,2,10,-sin(t)]', 'n:cols(A)-2=', 'f(t,x):f', 'f(0.5,[1;0])=');
   d.decimal = '.'; d.angles = 'rad';
   d.texts.b1 = { pt: 'q1', h: 1, font: '', open: true, text: '%\nfor i in 2..n:\n  f_(i-1):x_(i)\n  B_(i):x_(n-i+2)' }; d.pts.q1 = { x: 0, y: -15 };
-  d.texts.b2 = { pt: 'q2', h: 1, font: '', open: true, text: '%\nB_(n+1):x_(1)\nB_(n+2):1\nf_(n):-(A*(B./A_(1))^T)' }; d.pts.q2 = { x: 0, y: -18 };
+  d.texts.b2 = { pt: 'q2', h: 1, font: '', open: true, text: '%\nB_(n+1):x_(1)\nB_(n+2):1\nf_(n):-(A*(B./A_(1)))' }; d.pts.q2 = { x: 0, y: -18 };
   d.pts.p2.y = -25; d.pts.p3.y = -27;
-  assert.match(shown(d), /f\(0\.5,\[1;0\]\)=\[0, -9\.521\]/); // -10*1 + sin(0.5)
+  assert.match(shown(d), /f\(0\.5,\[1;0\]\)=\[0; -9\.521\]/); // -10*1 + sin(0.5); B y f nacen columna (sin ^T)
   setDecimal(null);
 });
 
