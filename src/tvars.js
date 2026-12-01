@@ -21,7 +21,7 @@ export const IT0 = '', IT1 = '';
 export const VB0 = '', VB1 = '';
 // Nombre de variable con subindice dentro de una formula: lo que va entre NM0 y NM1 se dibuja como nombre (cursiva) con el subindice como texto.
 export const NM0 = '', NM1 = '';
-const MARKS = /[-]/g; // IT0 a NM1 y la marca de llamada a funcion (E006, ver text.js)
+const MARKS = /[-]/g; // IT0 a NM1, la marca de llamada a funcion (E006, ver text.js) y las de formula en un script abierto (MC0/MC1, ver mathlayout.js)
 const VBM = /[-]/g;
 export const plainText = (s) => String(s).replace(MARKS, '');
 // Tramos de una linea: [{ s, it }] (it: cursiva).

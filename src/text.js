@@ -9,7 +9,7 @@ import { parseUnit, sameDim, autoUnit } from './units.js';
 import { prefUnit } from './cells.js';
 export { runsOf, plainText } from './tvars.js';
 import { fmtNum } from './dims.js';
-import { hasMath, layoutText, splitMath } from './mathlayout.js';
+import { hasMath, layoutText, splitMath, MC0, MC1 } from './mathlayout.js';
 import { isWord } from './asciimath.js';
 import { hasMd } from './markdown.js';
 import { localNum, elemChar, rowChar, argText, sciFrom, sciText, decimalMode } from './locale.js';
@@ -157,7 +157,29 @@ function scriptShown(doc, t, s) {
   if (!t.open) return fence('▸ ' + p.sig + (err ? '  ⚠' : ''));
   const lines = s.split('\n'), head = lines[0].replace(/^%\s*/, '');
   const title = p.block ? '% ' + (head.replace(/^#\s*/, '') || p.sig) : head; // un bloque sin firma: «▾ % m» (sus variables) o su comentario
-  return fence(['▾ ' + title, ...lines.slice(1), ...(err ? ['⚠ ' + err] : [])].join('\n'));
+  return fence(['▾ ' + title, ...lines.slice(1).map(scriptLineMath), ...(err ? ['⚠ ' + err] : [])].join('\n'));
+}
+// Una linea de un script abierto: la sangria, las palabras del programa (for, in, while, if, elif, else, return, break, continue) y los
+// comentarios quedan como codigo; las expresiones, entre MC0/MC1, se dibujan como formula (con la notacion del calculo: d²/dx², ∫…),
+// para leer y revisar el programa como se escribe en papel. «a:expr» se dibuja «a := expr».
+const SNAME = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\([^()]*\\))?';
+const S_FOR = new RegExp('^for\\s+(' + SNAME + ')\\s+in\\s+(.+?)\\s*:$'), S_COND = /^(while|if|elif)\s+(.+?)\s*:$/, S_RET = /^return\s+(.+)$/;
+const S_ASG = new RegExp('^(' + SNAME + '(?:\\([^()]*\\))?)\\s*:=?\\s*(.+)$');
+const mc = (e) => MC0 + calcNotation(e.trim()) + MC1;
+function scriptLineMath(line) {
+  const ci = (() => { let q = null; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === q || (q === '“' && c === '”')) q = null; } else if (c === '"' || c === '“') q = c; else if (c === '#') return i; } return -1; })();
+  const code = ci < 0 ? line : line.slice(0, ci), com = ci < 0 ? '' : line.slice(ci);
+  const ind = /^\s*/.exec(code)[0], st = code.trim();
+  if (!st) return line;
+  let m, out;
+  if ((m = S_FOR.exec(st))) out = 'for ' + mc(m[1]) + ' in ' + mc(m[2]) + ':';
+  else if ((m = S_COND.exec(st))) out = m[1] + ' ' + mc(m[2]) + ':';
+  else if (/^(else\s*:|break|continue)$/.test(st)) out = st;
+  else if ((m = S_RET.exec(st))) out = 'return ' + mc(m[1]);
+  else if ((m = S_ASG.exec(st)) && !/^=/.test(m[2])) out = mc(m[1] + ':=' + m[2]);
+  else if (/:\s*$/.test(st)) out = st; // «g(x):» con el cuerpo debajo
+  else out = mc(st);
+  return ind + out + (com ? ' ' + com.trim() : '');
 }
 // Una biblioteca insertada (t.lib, ver library.js y tvars.js) se dibuja como un bloque: colapsado, «▸ Nombre (alias) · v3», con ⚠ si algo
 // suyo falla o sus ángulos no son los del documento, y «⟳ v4» si en MyLibrary/ hay una versión nueva; expandido (t.open), sus nombres públicos.

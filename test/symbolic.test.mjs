@@ -294,7 +294,7 @@ await t('bloque sin firma («%» solo): se ejecuta en su lugar y lo que asigna e
   assert.match(shown(mk('%\na:b+', '$$a=$$')), /▸ a {2}⚠[\s\S]*a=⚠/);
   // expandido: «▾ % comentario» (o sus nombres)
   const d3 = mk('% # sumas\ns:1'); d3.texts.t0.open = true;
-  assert.match(shown(d3), /▾ % sumas\ns:1/);
+  assert.match(shown(d3), /▾ % sumas\ns:=1/);
 });
 
 await t('sin indicador decimal: un error de indice da su motivo, no «H recibe 2 valores» (la lectura de 1,1 como decimal)', () => {

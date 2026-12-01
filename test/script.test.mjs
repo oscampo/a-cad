@@ -5,6 +5,7 @@ import { codeKey } from '../src/codeedit.js';
 import { evalExpr } from '../src/expr.js';
 import { newDoc, addPoint, addText } from '../src/model.js';
 import { shownText } from '../src/text.js';
+import { plainText } from '../src/tvars.js';
 import { textVarErrors } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
 
@@ -62,7 +63,8 @@ t('en el dibujo: es una definicion en el orden de lectura; colapsado muestra la 
   assert.equal(shownText(d, sc).text, '```\n▸ suma2(n)\n```');
   assert.equal(shownText(d, vs).text, '```\n▸ total\n```');
   sc.open = true;
-  assert.equal(shownText(d, sc).text, '```\n▾ suma2(n):\n  s:0\n  for i in 1..n:\n    s:s+i^2\n  s\n```');
+  assert.equal(plainText(shownText(d, sc).text), '```\n▾ suma2(n):\n  s:=0\n  for i in 1..n:\n    s:=s+i^2\n  s\n```'); // las expresiones van como formula (marcas MC0/MC1)
+  assert.ok(shownText(d, sc).text.includes('\uE010s:=s+i^2\uE011'));
   const bad = d.texts[addText(d, addPoint(d, 0, -20), '%mal(x):\n  for i 1..3:\n    i', {})];
   assert.equal(shownText(d, bad).text, '```\n▸ mal(x)  ⚠\n```');
   assert.ok(textVarErrors(d).some((x) => /script «mal»: línea 2/.test(x.msg)));

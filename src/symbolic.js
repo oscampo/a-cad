@@ -357,6 +357,8 @@ function splitArgs(s) { // separa por «,» o «;» de primer nivel
   return out;
 }
 const usesLocal = (a, env) => [...freeNames(a)].some((x) => env.has(x));
+// ¿la posicion se calcula con numeros? (cifras, variables locales o variables numericas del dibujo)
+const numPos = (a, env, vars) => [...freeNames(a)].every((x) => env.has(x) || (vars?.[x] && !vars[x].fn && Number.isFinite(vars[x].v)));
 function execProg(n, env, vars, depth, steps) {
   const X = (x) => execProg(x, env, vars, depth, steps);
   if (++steps.c > MAX_STEPS) throw err('El programa da demasiadas vueltas (más de 100 000 pasos)');
@@ -371,7 +373,8 @@ function execProg(n, env, vars, depth, steps) {
         try { return X(formulaAst(n.v, vars)); } finally { open.delete(n.v); }
       }
       const sb = splitSub(n.v);
-      if (sb && (env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)))) {
+      // también «x_(1)» y «x_(n)» (con n del dibujo): el mismo símbolo x_1 / x_2 que da «x_(i)» con i un contador
+      if (sb && (env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)) || (sb.paren && sb.at.every((a) => numPos(a, env, vars))))) {
         const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
         const base = env.get(sb.base);
         if (base) { // un elemento de una matriz local
@@ -438,8 +441,7 @@ function progAssign(t, v, env, vars, X) {
   // celda si la base ya es una matriz local, o si las posiciones se calculan con numeros: contadores, cifras o variables numericas del
   // dibujo entre parentesis («B_(n+1)» con n:2 es B_(3)); si no, «x_k» es un nombre (como en script.js: «f_n» sin parentesis es la
   // variable f_n, salvo que n sea un contador)
-  const numPos = (a) => [...freeNames(a)].every((x) => env.has(x) || (vars?.[x] && !vars[x].fn && Number.isFinite(vars[x].v)));
-  if (!sb || !(env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)) || (sb.paren && sb.at.every(numPos)) || sb.at.every((a) => a.k === 'num'))) { env.set(t, v); return; }
+  if (!sb || !(env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)) || (sb.paren && sb.at.every((a) => numPos(a, env, vars))) || sb.at.every((a) => a.k === 'num'))) { env.set(t, v); return; }
   if (isMat(v)) throw err(`«${t}»: una celda recibe un solo valor, no una matriz`);
   const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
   if (pos.length > 2 || pos.some((q) => q < 1)) throw err(`«${t}»: un elemento lleva una o dos posiciones, desde 1`);

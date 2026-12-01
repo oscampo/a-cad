@@ -9,6 +9,9 @@ import { iconStrokes } from './iconpaths.js';
 // Icono en un texto (![Linea](icon:line)): ocupa ICON_W de ancho (en alturas de letra), se dibuja en un cuadro de ICON_BOX centrado,
 // con su borde de arriba ICON_TOP por encima de la linea base.
 const ICON_W = 1.15, ICON_BOX = 0.95, ICON_TOP = 0.78;
+// Marcas de formula dentro de un bloque de codigo (solo las pone un script abierto, ver scriptShown en text.js): MC0 formula MC1.
+export const MC0 = '', MC1 = '';
+const MC_RE = /([^]*)/;
 const noIT = (s) => s.replace(/[\uE000\uE001]/g, ''); // las marcas de cursiva no van a la formula; las de vector (VB0/VB1) si
 
 const MF = 'serif'; // fuente de la formula (claves de FONTS en text.js)
@@ -465,7 +468,9 @@ function compute(text, measure, font, opt = {}) {
       if (c.t === 'md') mdRows(joinLines(c.lines).join('\n'));
       else if (c.t === 'code') {
         const ls = c.lines.length ? c.lines : [''];
-        ls.forEach((ln, i) => rows.push({ items: ln ? [{ k: 't', runs: [{ s: noIT(ln).replace(/\t/g, '    '), code: true, blk: true }] }] : [], code: { first: i === 0, last: i === ls.length - 1 } }));
+        // un script abierto (scriptShown en text.js) marca sus expresiones entre MC0 y MC1: se dibujan como formula dentro del cuadro de codigo
+        const codeItems = (ln) => ln.split(MC_RE).map((p, k) => (k % 2 ? { k: 'm', box: layoutMath(noIT(p), false, measure) } : p ? { k: 't', runs: [{ s: noIT(p).replace(/\t/g, '    '), code: true, blk: true }] } : null)).filter(Boolean);
+        ls.forEach((ln, i) => rows.push({ items: ln ? codeItems(ln) : [], code: { first: i === 0, last: i === ls.length - 1 } }));
       } else {
         const T = { al: c.al, n: c.head.length, colW: [] };
         [c.head, ...c.body].forEach((cs, ri) => rows.push({ tbl: T, hdr: ri === 0, cells: Array.from({ length: T.n }, (_, k) => itemsOf(cs[k] ?? '')), items: [] }));
