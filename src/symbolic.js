@@ -85,6 +85,9 @@ function lex(src) {
     if (c === '_' && s[i + 1] === '(' && prev?.t === 'op' && (prev.v === ')' || prev.v === ']')) { out.push({ t: 'op', v: '_' }); i++; continue; } // «H(x;y)_(1;2)»: un elemento
     if (c === '_' && prev?.t === 'op' && (prev.v === ')' || prev.v === ']') && (m = /^_(\d+)(?![\w.])/.exec(s.slice(i)))) { out.push({ t: 'op', v: '_' }, { t: 'op', v: '(' }, { t: 'num', v: m[1] }, { t: 'op', v: ')' }); i += m[0].length; continue; } // «(A/2)_1» es «(A/2)_(1)» (antes, un nombre «_1» que multiplicaba)
     if (c === '\\' && /^\\det(?![A-Za-z])/.test(s.slice(i))) { i++; continue; } // «\det(A)» es det(A) (solo se dibuja distinto: |A|)
+    if (c === '\\' && (m = /^\\(and|or|not|xor|wedge|vee|neg|land|lor|lnot|oplus)(?![A-Za-z])/.exec(s.slice(i)))) { // «\and», «\lor»…: como en el evaluador numerico (LOGIC_BS)
+      out.push({ t: 'name', v: { wedge: 'and', land: 'and', vee: 'or', lor: 'or', neg: 'not', lnot: 'not', oplus: 'xor' }[m[1]] || m[1] }); i += m[0].length; continue;
+    }
     if (c === '"' || c === '“') { // una cadena: un simbolo opaco (ver strAtom); con comillas rectas o tipograficas (las del teclado del iPad)
       const j = s.slice(i + 1).search(c === '"' ? /"/ : /[”"]/);
       if (j < 0) throw err('Una cadena sin cerrar: van entre comillas, "texto"');
@@ -93,8 +96,12 @@ function lex(src) {
     if ((m = NAME.exec(s.slice(i)))) {
       let name = m[0], j = i + name.length;
       if (name.endsWith('_') && s[j] === '(') { name = name.slice(0, -1); j--; } // «C_(surf)»: el «_» es del subindice
-      const sub = /^_\([^(){}\n]+\)/.exec(s.slice(j)); // subindice de texto «C_(surf)»
-      if (sub) { name += sub[0]; j += sub[0].length; }
+      if (!name) throw err('Un «_» suelto: el subíndice va pegado a un nombre, como x_(1)'); // nunca un nombre vacio (no avanzaria: un ciclo sin fin)
+      if (s[j] === '_' && s[j + 1] === '(') { // subindice «C_(surf)», «steps_(1,cols(x))»: hasta su parentesis de cierre (con parentesis dentro)
+        let d = 0, q = j + 1;
+        for (; q < s.length; q++) { if (s[q] === '(') d++; else if (s[q] === ')' && --d === 0) break; else if (s[q] === '\n' || s[q] === '{' || s[q] === '}') { q = -1; break; } }
+        if (q > 0 && q < s.length) { name += s.slice(j, q + 1); j = q + 1; }
+      }
       while (s[j] === "'" && !/[A-Za-zµμΩ°%]/.test(s[j + 1] || '')) { name += "'"; j++; } // primas: «x'», no la unidad de «x'kN»
       out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
     }
@@ -125,7 +132,8 @@ export function toAst(src) {
   const peek = () => T[p], isOp = (v) => T[p]?.t === 'op' && T[p].v === v;
   const CMP = ['<', '>', '<=', '>=', '!='];
   // condiciones de if y while: «or» < «xor» < «and» < «not» < comparaciones (como en el evaluador numerico)
-  const isW = (w) => T[p]?.t === 'name' && T[p].v === w && !(T[p + 1]?.t === 'op' && T[p + 1].v === '(' && w !== 'not');
+  // detras de un operando, «and (b≤2)» es el operador (antes, con «(» detras, se tomaba como una llamada and(...) y daba «Sobra and»)
+  const isW = (w) => T[p]?.t === 'name' && T[p].v === w;
   const lor = () => { let a = lxor(); while (isW('or')) { p++; a = { k: 'logic', op: 'or', a, b: lxor() }; } return a; };
   const lxor = () => { let a = land(); while (isW('xor')) { p++; a = { k: 'logic', op: 'xor', a, b: land() }; } return a; };
   const land = () => { let a = lnot(); while (isW('and')) { p++; a = { k: 'logic', op: 'and', a, b: lnot() }; } return a; };

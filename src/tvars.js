@@ -755,9 +755,10 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         if (e.block) {
           const seed = blockSeeds.get(e.tid);
           if (seed) body = body.replace(/^seq\(/, 'seq(' + seed);
-          // si con numeros fallo porque un nombre no existe (x_(1) como simbolo), el bloque es simbolico: si tampoco asi se puede, el motivo
-          // es el del calculo simbolico (unas dimensiones que no cuadran), no el «No reconozco» del primer intento
-          try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; if (!asFormula && /^No reconozco/.test(why)) why = e2.message; }
+          // si con numeros fallo porque un nombre no existe, puede ser un simbolo (x_(1) en una formula) o un nombre mal escrito (To por T):
+          // no se sabe cual, asi que si tampoco se puede como formula se dicen los dos motivos (antes, solo el primero escondia el de las
+          // dimensiones; y solo el segundo escondia el nombre mal escrito)
+          try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; if (!asFormula && /^No reconozco/.test(why) && !String(e2.message).includes(why)) why = `${why}. Como fórmula tampoco se puede: ${e2.message}`; }
         }
         if (asFormula) val = { fn: { params: [], body, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
         else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }

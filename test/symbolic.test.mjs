@@ -395,11 +395,11 @@ await t('for con paso «a..h..b» y «f(t,x):f» (f como función de una fórmul
   d.texts.b2 = { pt: 'q2', h: 1, font: '', open: true, text: '%\nB_(n+1):x_(1)\nB_(n+2):1\nf_(n):-(A*(B./A_(1)))' }; d.pts.q2 = { x: 0, y: -18 };
   d.pts.p2.y = -25; d.pts.p3.y = -27;
   assert.match(shown(d), /f\(0\.5,\[1;0\]\)=\[0; -9\.521\]/); // -10*1 + sin(0.5); B y f nacen columna (sin ^T)
-  // con el ^T de antes (B fila), el motivo es el del calculo simbolico, no el «No reconozco x_(1)» del intento con numeros
+  // con el ^T de antes (B fila): los dos motivos, el del intento con numeros (x_(1) no existe: ¿un simbolo o un nombre mal escrito?) y el
+  // del calculo simbolico (las dimensiones); antes solo el primero
   d.texts.b2.text = '%\nB_(n+1):x_(1)\nB_(n+2):1\nf_(n):-(A*(B./A_(1))^T)';
   const s2 = shown(d);
-  assert.match(s2, /«f»: Para multiplicar matrices, las columnas de la primera deben ser las filas de la segunda \(hay 1×4 y 1×4\)/);
-  assert.doesNotMatch(s2, /No reconozco «x_\(1\)»/);
+  assert.match(s2, /«f»: No reconozco «x_\(1\)» \(no hay una variable con ese nombre\)\. Como fórmula tampoco se puede: Para multiplicar matrices, las columnas de la primera deben ser las filas de la segunda \(hay 1×4 y 1×4\)/);
   assert.equal(s2.match(/⚠ «f»/g).length, 1); // solo en el bloque que falla (el de abajo); el de arriba, que también asigna f, queda limpio
   d.texts.o1 = { pt: 'q3', h: 1, font: '', text: '$$f==\nzz==$$' }; d.pts.q3 = { x: 0, y: -21 };
   assert.match(shown(d), /f-=⚠\nzz-=zz/); // f falló más arriba: no es una letra libre
@@ -424,6 +424,21 @@ await t('Runge-Kutta adaptativo: crear con un elemento, ^T con una T del dibujo 
   d.pts.p1.y = -15; d.pts.p2.y = -17;
   const s = shown(d);
   assert.match(s, /x=\[1, 2; 0, 3\]/); assert.match(s, /s=\[0, 7\]/); // antes s tenía 3 elementos: el bloque se repetía con la x ya cambiada
+  setDecimal(null);
+});
+
+await t('lectura de programas: subíndice con paréntesis dentro, «and» antes de un paréntesis, «\\and», y un nombre mal escrito en el rango', () => {
+  setDecimal('.');
+  assert.equal(sym('seq(x:[1,2]; steps_(1,cols(x)):7; steps)'), '[0, 7]'); // antes: un ciclo sin fin al leer «_(1,cols(x))» (se quedaba sin memoria)
+  assert.throws(() => toAst('_(1)'), /«_» suelto/);
+  assert.equal(sym('seq(a:1; b:5; if((a≤1) and (b≤2); 10; 20))'), '20'); // antes: «Sobra and»
+  assert.equal(sym('seq(a:1; b:5; if((a≤1) \\or (b≤2); 10; 20))'), '10'); // «\or» como en el numérico
+  const blk = '%\nfor i in (t_1+h)..(h)..(To+t_1+h):\n  s:s+i\n  if (s≥0) \\and (s≤100):\n    k_(1,cols([s])):i\n  else:\n    i:i-h';
+  const d = page('t_1:0', 'h:0.5', 's:0');
+  d.texts.b = { pt: 'qb', h: 1, font: '', open: true, text: blk }; d.pts.qb = { x: 0, y: -40 };
+  assert.match(shown(d), /⚠ «s»: No reconozco «To»/); // el motivo, una sola vez (antes: «\» no se puede usar en cálculo simbólico)
+  d.texts.b.text = blk.replace('To+', '2+');
+  assert.doesNotMatch(shown(d), /⚠/);
   setDecimal(null);
 });
 

@@ -163,7 +163,7 @@ function scriptShown(doc, t, s) {
 // Una linea de un script abierto: la sangria, las palabras del programa (for, in, while, if, elif, else, return, break, continue) y los
 // comentarios quedan como codigo; las expresiones, entre MC0/MC1, se dibujan como formula (con la notacion del calculo: d²/dx², ∫…),
 // para leer y revisar el programa como se escribe en papel. «a:expr» se dibuja «a := expr».
-const SNAME = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\([^()]*\\))?';
+const SNAME = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\((?:[^()]|\\([^()]*\\))*\\))?'; // el subindice puede llevar un parentesis dentro: steps_(1,cols(x))
 const S_FOR = new RegExp('^for\\s+(' + SNAME + ')\\s+in\\s+(.+?)\\s*:$'), S_COND = /^(while|if|elif)\s+(.+?)\s*:$/, S_RET = /^return\s+(.+)$/;
 const S_ASG = new RegExp('^(' + SNAME + '(?:\\([^()]*\\))?)\\s*:=?\\s*(.+)$');
 const mc = (e) => MC0 + calcNotation(e.trim()) + MC1;
