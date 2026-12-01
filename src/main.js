@@ -30,6 +30,7 @@ import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphV
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
 import { textValue } from './text.js';
+import { migrateSubscripts } from './migrate.js'; // «nombre_(texto)» -> «nombre_{texto}» al abrir un dibujo anterior
 import { shownAs } from './copytext.js'; // Copiar los resultados de los textos (legible, LaTeX, A-CAD)
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
 import { attachAutoPair, alignMatrices } from './autopair.js';
@@ -4748,6 +4749,8 @@ function loadDoc(d) {
   ensureNumbers(doc); ensureMarkRefs(doc);
   const nMig = migrateCalcDoc(doc); // dibujos anteriores a la v2: «x{=v}» -> «$x:v$», «[=e]» -> «$e=$»
   if (nMig) setTimeout(() => toast(`Sintaxis de cálculo actualizada en ${nMig} texto${nMig > 1 ? 's' : ''}: x:valor asigna, expr= muestra el valor`), 1200);
+  const nSub = migrateSubscripts(doc); // var_(texto) es siempre una posicion: los nombres con texto pasan a var_{texto}
+  if (nSub) setTimeout(() => toast(`Subíndices actualizados en ${nSub} texto${nSub > 1 ? 's' : ''}: nombre_(texto) pasó a nombre_{texto} (el paréntesis es la posición en un vector)`), 2600);
   if (!(doc.tEnd > 0)) { const m = Math.max(0, ...Object.values(doc.graphs || {}).map((g) => Number(g.t1) || 0)); if (m > 0) doc.tEnd = m; } // dibujos anteriores: el tiempo final de sus graficas
   for (const g of Object.values(doc.graphs || {})) delete g.t1; // una grafica ya no tiene tiempo final propio: lo define el reproductor
   undoStack = []; redoStack = []; sel = []; pending = null;

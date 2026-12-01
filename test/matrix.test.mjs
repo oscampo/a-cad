@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { evalExpr, exprRefs } from '../src/expr.js';
 import { newDoc, addPoint, addLine, addCon } from '../src/model.js';
-import { recompute, pruneFormulas } from '../src/params.js';
+import { recompute, pruneFormulas, textVarErrors } from '../src/params.js';
 import { textValue, plainText } from '../src/text.js';
 import { layoutText } from '../src/mathlayout.js';
 
@@ -357,16 +357,18 @@ const page = (lines) => {
   return plainText(textValue(doc, doc.texts.t1));
 };
 
-t('«B_(…):valor» en el dibujo: posicion si lo de adentro lee solo variables numericas (o ninguna); si no, nombre. «B_1:valor» es un nombre', () => {
+t('«B_(…):valor» en el dibujo es SIEMPRE una posicion: lo de adentro debe ser numeros o variables numericas con valor; si no, avisa y pide «B_{…}». «B_1:valor» es un nombre', () => {
   assert.match(page(['x:[1;2;3]', 'x_(2):9', 'x=']), /x=\[1; 9; 3\]/); // antes: una variable aparte llamada «x_(2)» y x sin cambiar
   assert.match(page(['B_(2):5', 'B=']), /B=\[0; 5\]/);
   assert.match(page(['A_(2,3):7', 'A=']), /A=\[0, 0, 0; 0, 0, 7\]/);
   assert.match(page(['B_1:5', 'B_1=', 'B=']), /B_1=5\nB=⚠/); // sin parentesis: una variable con ese nombre
-  assert.match(page(['masa_(total):3', 'masa_(total)=', 'masa=']), /masa_\(total\)=3\nmasa=⚠/); // total no es una variable: parte del nombre
+  assert.match(page(['masa_(total):3', 'masa_(total)=', 'masa=']), /masa_\(total\):=3 ⚠\nmasa_\(total\)=⚠\nmasa=⚠/); // total no es una variable: antes un nombre; ahora un aviso (con paréntesis es la posición)
+  const errOf = (src) => { const d = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: { t: { pt: 'p', h: 1, font: '', text: src } }, decimal: '.' }; return textVarErrors(d).map((e) => e.msg).join('|'); };
+  assert.match(errOf('$$masa_(total):3$$'), /escribe masa_\{total\}/); // el aviso dice qué escribir
   assert.match(page(['total:2', 'masa_(total):3', 'masa=']), /masa=\[0; 3\]/); // total es una variable numerica: posicion
-  assert.match(page(['t:"x"', 'v_(t):1', 'v_(t)=', 'v=']), /v_\(t\)=1\nv=⚠/); // t no es un numero: nombre
+  assert.match(page(['t:"x"', 'v_(t):1', 'v=']), /v_\(t\):=1 ⚠/); // t no es un numero: aviso (ya no un nombre)
   assert.match(page(['m:3', 'p:[1;2;3]', 'p_(m+1):9', 'p=']), /p=\[1; 2; 3; 9\]/); // SylvesterFormula: p_(m+1):1
-  assert.match(page(['p:[1;2;3]', 'p_(z+1):9', 'p=']), /p=\[1; 2; 3\]/); // z no existe: «p_(z+1)» es un nombre
+  assert.match(page(['p:[1;2;3]', 'p_(z+1):9', 'p=']), /p_\(z\+1\):=9 ⚠\np=\[1; 2; 3\]/); // z no existe: aviso, y p no cambia
   assert.match(page(['r:2', 'c:3', 'M_(r,c):5', 'M=']), /M=\[0, 0, 0; 0, 0, 5\]/);
   assert.match(page(['m:2.5', 'p_(m):1']), /p_\(m\):=1 ⚠/); // numerica pero no entera: el error del indice, no un nombre
   assert.match(page(['k:5', 'k_(2):1', 'k_(2)=', 'k=']), /k_\(2\)=1\nk=5/); // k es un escalar: k_(2) es otra variable, no cambia k
@@ -399,7 +401,7 @@ t('«var_{id}» es siempre un nombre (la variable «var sub id»); «var_(id)» 
   // el dibujo es el de siempre: nombre en cursiva y subíndice recto
   const measure = (s) => s.length * 0.5;
   const lay = (src) => { const d = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: { t: { pt: 'p', h: 1, font: '', text: src } }, decimal: '.' }; return layoutText(textValue(d, d.texts.t), measure, '').prims.filter((q) => q.k === 't').map((q) => q.s + '@' + q.sz).join(' '); };
-  assert.equal(lay('$$masa_{total}:3$$'), lay('$$masa_(total):3$$'));
+  assert.equal(lay('$$masa_{total}:3$$'), 'masa@1 total@0.7 :=@1 3@1'); // nombre en cursiva y subíndice recto, como lo era masa_(total)
 });
 
 console.log(`\n${passed} pruebas de vectores y matrices pasaron`);

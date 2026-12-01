@@ -131,7 +131,7 @@ const rangeSplit = (s) => {
 // es la constante (π ya lo es).
 const GREEK_CHAR = { ...GREEK, ...GREEK_UP };
 export const greekName = (s) => String(s).replace(/^[A-Za-z]+(?=_|'|$)/, (w) => (w !== 'pi' && Object.prototype.hasOwnProperty.call(GREEK_CHAR, w) ? GREEK_CHAR[w] : w));
-export const normName = (s) => greekName(String(s).replace(/_\(\s*([^()]*?)\s*\)$/, '_($1)').replace(/_\{\s*([^{}]*?)\s*\}/g, (m, c) => (/^(?:\d+|[A-Za-zα-ωΑ-Ωϑϕϖɛ])$/.test(c) ? '_' + c : '_{' + c + '}'))); // x_{2} es x_2; masa_{total} queda con llaves
+export const normName = (s) => greekName(String(s).replace(/_\(\s*([^()]*?)\s*\)$/, '_($1)').replace(/_\{\s*([^{}]*?)\s*\}/g, (m, c, off, str) => (/^(?:\d+|[A-Za-zα-ωΑ-Ωϑϕϖɛ])$/.test(c) && str[off - 1] !== "'" ? '_' + c : '_{' + c + '}'))); // x_{2} es x_2; masa_{total} y σ'_{a} (con prima) quedan con llaves
 
 // Numeros segun el indicador decimal del dibujo: «.» solo punto; «,» punto o coma (la coma decimal vale tambien dentro de corchetes);
 // sin indicador (dibujos anteriores) los dos, y dentro de corchetes solo el punto.
@@ -206,7 +206,7 @@ function tokenize(src, vars = null, loose = false) {
       if (after === ')' || after === ',' || after === ';') { toks.push({ t: 'var', v: fm[0], file: true, i, j: i + fm[0].length }); i += fm[0].length; continue; }
     }
     m = BRACE_RE.exec(src.slice(i)) || SUB_RE.exec(src.slice(i)) || ID_RE.exec(src.slice(i));
-    if (m && m[0].endsWith(')')) { const ex = IDX_TAIL.exec(src.slice(i + m[0].length)); if (ex) m = [m[0] + ex[0]]; } // «T_(st)_(1,2)»: el indice de un nombre con subindice
+    if (m && (m[0].endsWith(')') || m[0].endsWith('}'))) { const ex = IDX_TAIL.exec(src.slice(i + m[0].length)); if (ex) m = [m[0] + ex[0]]; } // «T_(st)_(1,2)»: el indice de un nombre con subindice
     if (m && !m[0].endsWith(')')) { const q = primesAt(src, i + m[0].length, m[0], vars); if (q) m = [m[0] + "'".repeat(q)]; } // «Se'»: primas del nombre
     if (m) {
       let ix = null;

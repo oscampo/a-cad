@@ -77,11 +77,12 @@ t('fase 2: una biblioteca insertada vale desde su lugar, atada a sus propias tab
   const P = libPayload(src);
   assert.deepEqual(P.defs.map((x) => x.name), ['T_(st)', 'g', 'h']); assert.equal(P.alias, 'PR'); assert.equal(P.version, 2);
   const d = newDoc(); d.decimal = '.';
-  const L = ['a:PR.h(1)', null, 'T_(st):[1, 2]', 'PR.h(1)=', 'PR.h(2)=', 'T_(st)_2=', 'PR.T_(st)_2=', 'PR.ej=', 'clear(all)=', 'PR.h(1)='];
+  const L = ['a:PR.h(1)', null, 'T_{st}:[1, 2]', 'PR.h(1)=', 'PR.h(2)=', 'T_{st}_2=', 'PR.T_(st)_2=', 'PR.ej=', 'clear(all)=', 'PR.h(1)='];
   const T = L.map((q, i) => { const id = addText(d, addPoint(d, 0, 300 - i * 10), q === null ? '▸ Prueba' : '$$' + q + '$$', {}); if (q === null) d.texts[id].lib = P; return d.texts[id]; });
   const show = (k) => shownText(d, T[k]).text.replace(/[\uE000-\uF8FF]/g, '').replace(/color\(gray\)\(PR\.\)/g, 'PR.');
   assert.equal(show(3), '$$PR.h(1)=202$$'); assert.equal(show(4), '$$PR.h(2)=402$$'); // usa su T_(st), no la del documento
-  assert.equal(show(5), '$$T_(st)_2=2$$'); assert.equal(show(6), '$$PR.T_(st)_2=200$$');
+  assert.equal(show(5), '$$T_{st}_2=2$$'); // la tabla propia del dibujo: con llaves, siempre un nombre
+  assert.equal(show(6), '$$PR.T_(st)_2=200$$');
   assert.match(show(7), /⚠/); assert.match(show(9), /⚠/); // el ejemplo no viaja; tras clear(all) ya no vale
   assert.match(textVarErrors(d).map((e) => e.msg).join('|'), /«PR» es una biblioteca que está más abajo/);
   const gris = (k) => shownText(d, T[k]).text.replace(/\uE004PR\uE005/g, 'PR').replace(/\uE004h\uE006\uE005/g, 'h'); // \u00ABPR\u00BB (varias letras) y \u00ABh(\u00BB (una funcion de la biblioteca) van marcados: aqui no cuentan

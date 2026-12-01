@@ -587,7 +587,7 @@ function parenBalance(s) {
   }
   return d === 1 ? 'falta cerrar un «(»: revisa los paréntesis' : d > 1 ? `faltan por cerrar ${d} «(»: revisa los paréntesis` : null;
 }
-function indexedDef(name, cur, dimVars) {
+function indexedDef(name, cur, dimVars, strict = false) {
   // «B_(…):expr» con parentesis: se leen las variables de adentro. Si todas existen y son numeros (o no hay ninguna: «B_(1)», «A_(2,3)»), es una
   // posicion de B, como dentro de un programa: «p_(m+1):1» con m:3 es p_(4). Si alguna no existe o no es un numero, es parte del nombre:
   // «masa_(total)» (total no es una variable) es una variable llamada asi. Una llamada a una funcion («cols(…)») no cuenta como variable.
@@ -597,7 +597,13 @@ function indexedDef(name, cur, dimVars) {
     const [, base, inner] = par, old = cur[base];
     const ids = [...inner.matchAll(/([\p{L}_][\p{L}\p{N}_]*)(\s*\()?/gu)].filter((q) => !q[2]).map((q) => normName(q[1]));
     const num = (n) => { const v = cur[n]; return !!v && !v.fn && !v.unset && !v.unk && !v.vec && !v.mat && !v.cells && !v.strs && v.str === undefined && !v.im && Number.isFinite(v.v); };
-    if (!ids.every(num) || (name in cur) || (base in dimVars)) return null;
+    if ((name in cur) || (base in dimVars)) return null;
+    if (!ids.every(num)) {
+      // con parentesis es la POSICION: «var_(id)» es el elemento id del vector var, y lo de adentro debe ser un numero ya definido. Si es parte del nombre
+      // se escribe «var_{id}». (Las funciones y las bibliotecas insertadas no entran: un nombre con parentesis de una funcion no puede ser un elemento.)
+      if (strict) { const bad = ids.find((n) => !num(n)); throw new Error(`con paréntesis es la posición (el elemento ${inner} de ${base}), y «${bad}» no es una variable numérica con valor. Si «${inner}» es parte del nombre, escribe ${base}_{${inner}}`); }
+      return null;
+    }
     if (old && !(old.vec || old.mat || old.cells || old.strs)) return null; // un escalar o una funcion con ese nombre: «B_(1)» es otra variable
     return { base, at: inner, init: old || { v: NaN, r: false, loc: true, unset: true } };
   }
@@ -792,7 +798,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         const r = rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur); // las funciones locales de un script
         val = valOf(r);
         if (!e.script && !rg) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
-          const ixd = indexedDef(e.name, cur, dimVars);
+          const ixd = indexedDef(e.name, cur, dimVars, !e.lib && !e.params && !doc.lib?.on);
           if (ixd) ixfull = valOf(evalExpr('seq(' + ixd.base + '_(' + (ixd.at ?? 'zzix') + '):zzrhs; ' + ixd.base + ')', { vars: { ...cur, [ixd.base]: ixd.init, ...(ixd.at ? {} : { zzix: cur[ixd.sub] }), zzrhs: val }, allowMat: true, allowCplx: true })), ixbase = ixd.base;
         }
       } catch (err) {
@@ -812,7 +818,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
           try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; if (!asFormula && /^No reconozco/.test(why) && !String(e2.message).includes(why)) why = `${why}. Como fórmula tampoco se puede: ${e2.message}`; }
         }
         if (asFormula) val = { fn: { params: [], body, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
-        else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
+        else { val = null; ixfull = null; st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
       }
     }
     if (val) failed.delete(ixfull ? ixbase : e.name); else failed.add(e.name);

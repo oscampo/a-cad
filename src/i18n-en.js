@@ -1873,6 +1873,8 @@ export const EN = {
   "Copiar legible": "Copy readable",
   "Copiar LaTeX": "Copy LaTeX",
   "Copiar A-CAD": "Copy A-CAD",
+  "con paréntesis es la posición (el elemento {0} de {1}), y «{2}» no es una variable numérica con valor. Si «{3}» es parte del nombre, escribe {4}_{{5}}": "with parentheses it is the position (element {0} of {1}), and «{2}» is not a numeric variable with a value. If «{3}» is part of the name, write {4}_{{5}}",
+  "Subíndices actualizados en {0} texto{1}: nombre_(texto) pasó a nombre_{texto} (el paréntesis es la posición en un vector)": "Subscripts updated in {0} text{1}: nombre_(texto) became nombre_{texto} (the parenthesis is the position in a vector)",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",
