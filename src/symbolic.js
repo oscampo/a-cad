@@ -77,6 +77,7 @@ function lex(src) {
     }
     const prev = out.at(-1);
     if (c === '_' && s[i + 1] === '(' && prev?.t === 'op' && (prev.v === ')' || prev.v === ']')) { out.push({ t: 'op', v: '_' }); i++; continue; } // «H(x;y)_(1;2)»: un elemento
+    if (c === '\\' && /^\\det(?![A-Za-z])/.test(s.slice(i))) { i++; continue; } // «\det(A)» es det(A) (solo se dibuja distinto: |A|)
     if ((m = NAME.exec(s.slice(i)))) {
       let name = m[0], j = i + name.length;
       if (name.endsWith('_') && s[j] === '(') { name = name.slice(0, -1); j--; } // «C_(surf)»: el «_» es del subindice

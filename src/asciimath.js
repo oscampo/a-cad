@@ -42,8 +42,9 @@ const REL = { ne: '≠', lt: '<', gt: '>', le: '≤', ge: '≥', ll: '≪', gg: 
   rArr: '⇒', Rightarrow: '⇒', lArr: '⇐', Leftarrow: '⇐', hArr: '⇔', Leftrightarrow: '⇔', rightarrowtail: '↣', twoheadrightarrow: '↠' };
 const WORD = { and: 'and', or: 'or', not: 'not', xor: 'xor', if: 'if' }; // se escriben como palabra, con espacios a los lados
 // Los operadores logicos con «\»: «\and» ∧, «\or» ∨, «\xor» ⊕, «\not» ¬ (sin barra son la palabra: lo que escribes es lo que ves). Tambien «\land» «\lor» «\lnot» «\wedge» «\vee» «\neg» «\oplus».
-const BS_SYM = { and: { t: 'op', v: '∧', k: 'bin' }, or: { t: 'op', v: '∨', k: 'bin' }, xor: { t: 'op', v: '⊕', k: 'bin' }, not: { t: 'sym', v: '¬' } };
-export const BS_LOGIC = ['and', 'or', 'not', 'xor']; // con barra son simbolos, aunque sin barra sean palabras (PLAIN): el editor las ha de conocer
+// «\det(A)» se dibuja |A| (con una matriz escrita, la matriz entre barras); sin barra es la funcion «det(A)».
+const BS_SYM = { and: { t: 'op', v: '∧', k: 'bin' }, or: { t: 'op', v: '∨', k: 'bin' }, xor: { t: 'op', v: '⊕', k: 'bin' }, not: { t: 'sym', v: '¬' }, det: { t: 'kw', v: 'det' } };
+export const BS_LOGIC = ['and', 'or', 'not', 'xor', 'det']; // con barra son simbolos, aunque sin barra sean palabras (PLAIN): el editor las ha de conocer
 const OPEN = { langle: '⟨', lfloor: '⌊', lceiling: '⌈' }, CLOSE = { rangle: '⟩', rfloor: '⌋', rceiling: '⌉' };
 
 const WORDS = new Map();
@@ -291,6 +292,10 @@ function parseS(p) {
         case 'frac': { const a = unwrap(parseS(p)); return { t: 'frac', a, b: unwrap(parseS(p)) }; }
         case 'abs': return { t: 'group', l: '|', r: '|', body: unwrap(parseS(p)) };
         case 'norm': return { t: 'group', l: '‖', r: '‖', body: unwrap(parseS(p)) };
+        case 'det': { // |A|; «\det([a,b;c,d])»: la matriz con barras en vez de corchetes
+          const b = unwrap(parseS(p)), m = b.t === 'mat' ? b : b.t === 'row' && b.c.length === 1 && b.c[0].t === 'mat' ? b.c[0] : null;
+          return m ? { ...m, l: '|', r: '|' } : { t: 'group', l: '|', r: '|', body: b };
+        }
         case 'floor': return { t: 'group', l: '⌊', r: '⌋', body: unwrap(parseS(p)) };
         case 'ceil': return { t: 'group', l: '⌈', r: '⌉', body: unwrap(parseS(p)) };
         case 'acc': return { t: 'acc', k: arg, body: unwrap(parseS(p)) };

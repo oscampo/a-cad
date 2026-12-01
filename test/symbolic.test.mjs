@@ -339,4 +339,11 @@ await t('lector: nombres con subindice y primas, unidades, multiplicacion implic
   assert.equal(toAst("3'kN").b.k, 'unit');
 });
 
+await t('«\\det(A)» calcula como det(A) (simbólico y numérico) y se dibuja entre barras', () => {
+  assert.equal(sym('\\det([a,b;c,d])'), sym('det([a,b;c,d])'));
+  assert.equal(evalExpr('\\det([1,2;3,4])', {}).value, -2);
+  const d = page('A:[1,2;3,4]', 'k:\\det(A)', 'k=');
+  assert.match(shown(d), /\$\$k=-2\$\$/);
+});
+
 console.log(`\n${passed} pruebas de cálculo simbólico`);

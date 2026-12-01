@@ -266,6 +266,7 @@ function tokenize(src, vars = null, loose = false) {
       if (lx) { toks.push({ t: 'op', v: '*', ...(lx[1] === 'times' ? { x: true } : { d: true }), i, j: i + lx[0].length }); i += lx[0].length; continue; }
       const lg = c === '\\' ? /^\\(and|or|not|xor|wedge|vee|neg|land|lor|lnot|oplus)(?![A-Za-z])/.exec(src.slice(i)) : null; // los operadores logicos con barra: «\and» ∧, «\or» ∨, «\not» ¬, «\xor» ⊕ (y sus nombres de LaTeX)
       if (lg) { toks.push({ t: 'lg', v: LOGIC_BS[lg[1]], i, j: i + lg[0].length }); i += lg[0].length; continue; }
+      if (c === '\\' && /^\\det(?![A-Za-z])/.test(src.slice(i))) { i++; continue; } // «\det(A)» es det(A) (solo se dibuja distinto: |A|)
     }
     if ('+-*/^()[]×÷·⋅−'.includes(c)) { toks.push({ t: 'op', v: c === '×' || c === '·' || c === '⋅' ? '*' : c === '÷' ? '/' : c === '−' ? '-' : c, ...(c === '×' ? { x: true } : c === '·' || c === '⋅' ? { d: true } : {}), i, j: i + 1 }); i++; continue; }
     if (c === ',' && decimalMode() === ',') throw new Error('Con coma decimal los argumentos se separan con «;» (la coma es el decimal)');
