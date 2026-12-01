@@ -104,7 +104,10 @@ function lex(src) {
       if (s[j] === '_' && s[j + 1] === '(') { // subindice «C_(surf)», «steps_(1,cols(x))»: hasta su parentesis de cierre (con parentesis dentro)
         let d = 0, q = j + 1;
         for (; q < s.length; q++) { if (s[q] === '(') d++; else if (s[q] === ')' && --d === 0) break; else if (s[q] === '\n' || s[q] === '{' || s[q] === '}') { q = -1; break; } }
-        if (q > 0 && q < s.length) { name += s.slice(j, q + 1); j = q + 1; } // «x_(1)» (el elemento 1 de x) no es «x_1» (la variable x₁): son simbolos distintos
+        if (q > 0 && q < s.length) {
+          const sub = s.slice(j, q + 1), num = /^_\(\s*([1-9]\d*)\s*\)$/.exec(sub);
+          name += num ? '_' + num[1] : sub; j = q + 1; // «x_(1)» y «x_1» son lo mismo (el elemento 1 de x) cuando el indice es un entero positivo; «x_{1}» es otro nombre
+        }
       }
       while (s[j] === "'" && !/[A-Za-zµμΩ°%]/.test(s[j + 1] || '')) { name += "'"; j++; } // primas: «x'», no la unidad de «x'kN»
       out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
@@ -407,7 +410,7 @@ function execProg(n, env, vars, depth, steps) {
           if (base.k !== 'mat') throw err(`«${sb.base}» no es un vector ni una matriz: no lleva índice`);
           return lift({ k: 'idx', a: base, at: pos }, vars);
         }
-        return { k: 'name', v: normName(sb.base + '_' + (pos.length === 1 && !sb.paren ? pos[0] : '(' + pos.join(argText()) + ')')) }; // x_k con k = 2: x_2; x_(k): x_(2)
+        return { k: 'name', v: normName(sb.base + '_' + (pos.length === 1 ? pos[0] : '(' + pos.join(argText()) + ')')) }; // x_k y x_(k) con k = 2: el mismo simbolo x_2
       }
       return n;
     }

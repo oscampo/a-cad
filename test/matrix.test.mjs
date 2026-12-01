@@ -390,10 +390,12 @@ t('almacén de objetos: un vector o una matriz en una posición (SylvesterFormul
   assert.match(o, /B\*2=⚠/); // el almacén entero no se opera
 });
 
-t('«var_{id}» es siempre un nombre (la variable «var sub id»); «var_(id)» es el elemento; «x_{2}» es x_2', () => {
+t('«var_{id}» es siempre un nombre propio, distinto de «var_id» y «var_(id)»; «var_(i)» y «var_i» son el elemento i', () => {
   assert.match(page(['masa_{total}:3', 'masa_{total}=', '2*masa_{total}=']), /masa_\{total\}=3\n2\*masa_\{total\}=6/);
   assert.match(page(['σ_{max}:7', 'σ_{max}+1=']), /σ_\{max\}\+1=8/);
-  assert.match(page(['x_{1}:4', 'x_1=']), /x_1=4/); // una letra o cifras entre llaves: la misma variable que x_1
+  assert.match(page(['x_{1}:4', 'x_{1}=', 'x_1=']), /x_\{1\}=4\nx_1=⚠/); // x_{1} no es x_1, aunque se dibujen igual
+  assert.match(page(['x:[10;20;30]', 'x_{2}:7', 'x_{2}=', 'x_2=', 'x_(2)=']), /x_\{2\}=7\nx_2=20\nx_\(2\)=20/); // x_2 y x_(2) son el elemento; x_{2}, un nombre aparte
+  assert.match(page(['i:3', 'x:[10;20;30]', 'x_i=', 'x_(i)=', 'x_{i}:5', 'x_{i}=']), /x_i=30\nx_\(i\)=30\nx_\{i\}:=5\nx_\{i\}=5/); // x_i = x_(i) = x_3; x_{i} es otro nombre, valga lo que valga i
   // con llaves nunca es una posición, aunque haya un vector con ese nombre y una variable llamada igual que el subíndice
   assert.match(page(['total:2', 'masa:[10;20;30]', 'masa_{total}:5', 'masa_{total}=', 'masa_(total)=']), /masa_\{total\}=5\nmasa_\(total\)=20/);
   assert.equal(evalExpr('masa_{total}+1', { vars: { 'masa_{total}': { v: 3, r: false } } }).value, 4);

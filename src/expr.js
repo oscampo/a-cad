@@ -131,7 +131,7 @@ const rangeSplit = (s) => {
 // es la constante (π ya lo es).
 const GREEK_CHAR = { ...GREEK, ...GREEK_UP };
 export const greekName = (s) => String(s).replace(/^[A-Za-z]+(?=_|'|$)/, (w) => (w !== 'pi' && Object.prototype.hasOwnProperty.call(GREEK_CHAR, w) ? GREEK_CHAR[w] : w));
-export const normName = (s) => greekName(String(s).replace(/_\(\s*([^()]*?)\s*\)$/, '_($1)').replace(/_\{\s*([^{}]*?)\s*\}/g, (m, c, off, str) => (/^(?:\d+|[A-Za-zα-ωΑ-Ωϑϕϖɛ])$/.test(c) && str[off - 1] !== "'" ? '_' + c : '_{' + c + '}'))); // x_{2} es x_2; masa_{total} y σ'_{a} (con prima) quedan con llaves
+export const normName = (s) => greekName(String(s).replace(/_\(\s*([^()]*?)\s*\)$/, '_($1)').replace(/_\{\s*([^{}]*?)\s*\}/g, '_{$1}')); // «x_{i}» es siempre un nombre propio: distinto de «x_i» y de «x_(i)», valga lo que valga i (solo se quitan los espacios de adentro)
 
 // Numeros segun el indicador decimal del dibujo: «.» solo punto; «,» punto o coma (la coma decimal vale tambien dentro de corchetes);
 // sin indicador (dibujos anteriores) los dos, y dentro de corchetes solo el punto.
