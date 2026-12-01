@@ -395,6 +395,11 @@ await t('for con paso «a..h..b» y «f(t,x):f» (f como función de una fórmul
   d.texts.b2 = { pt: 'q2', h: 1, font: '', open: true, text: '%\nB_(n+1):x_(1)\nB_(n+2):1\nf_(n):-(A*(B./A_(1)))' }; d.pts.q2 = { x: 0, y: -18 };
   d.pts.p2.y = -25; d.pts.p3.y = -27;
   assert.match(shown(d), /f\(0\.5,\[1;0\]\)=\[0; -9\.521\]/); // -10*1 + sin(0.5); B y f nacen columna (sin ^T)
+  // con el ^T de antes (B fila), el motivo es el del calculo simbolico, no el «No reconozco x_(1)» del intento con numeros
+  d.texts.b2.text = '%\nB_(n+1):x_(1)\nB_(n+2):1\nf_(n):-(A*(B./A_(1))^T)';
+  const s2 = shown(d);
+  assert.match(s2, /«f»: Para multiplicar matrices, las columnas de la primera deben ser las filas de la segunda \(hay 1×4 y 1×4\)/);
+  assert.doesNotMatch(s2, /No reconozco «x_\(1\)»/);
   setDecimal(null);
 });
 

@@ -746,14 +746,16 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         // formula (el bloque, que se ejecuta de forma simbolica donde se usa), si el calculo simbolico lo acepta o todavia esta cargando
         // Como un script, el bloque sigue con lo que ya valian las variables que asigna (un segundo bloque que agrega «B_(n+1)» no
         // empieza B de cero): sus valores de antes entran al comienzo del programa. Sin esto, «B» dentro de su propia formula era ella misma.
-        let asFormula = false, body = e.expr;
+        let asFormula = false, body = e.expr, why = err.message;
         if (e.block) {
           const seed = blockSeeds.get(e.tid);
           if (seed) body = body.replace(/^seq\(/, 'seq(' + seed);
-          try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; }
+          // si con numeros fallo porque un nombre no existe (x_(1) como simbolo), el bloque es simbolico: si tampoco asi se puede, el motivo
+          // es el del calculo simbolico (unas dimensiones que no cuadran), no el «No reconozco» del primer intento
+          try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; if (!asFormula && /^No reconozco/.test(why)) why = e2.message; }
         }
         if (asFormula) val = { fn: { params: [], body, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
-        else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(err.message)}`); }
+        else { st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); }
       }
     }
     if (val && ixfull) { cur[ixbase] = ixfull; env[ixbase] = ixfull; st.names.add(ixbase); st.defVal.set(k, val); } // una definicion por indices: el valor que se muestra es el de la formula; la variable es toda la lista
