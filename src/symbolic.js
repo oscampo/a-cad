@@ -269,8 +269,8 @@ function callMj(ctx, n) {
   if (f === 'deriv') {
     if (A.length < 2 || A.length > 3) throw err(`deriv(expresión${argText()} x) o deriv(expresión${argText()} x${argText()} n)`);
     const x = sym(ctx, varArg(A[1], 'deriv')), o = A.length === 3 ? derivOrder(A[2], ctx.vars) : 1;
-    if (o === null) throw err('deriv: el orden es un entero de 1 a 9 (un número, o una variable del dibujo que vale uno)');
-    return ['D', arg(0), ...Array(o).fill(x)];
+    if (o === null) throw err('deriv: el orden es un entero de 0 a 9 (un número, o una variable del dibujo que vale uno)');
+    return o === 0 ? arg(0) : ['D', arg(0), ...Array(o).fill(x)]; // orden 0: la expresion misma
   }
   if (f === 'integral') {
     if (A.length === 2) { ctx.indef = (ctx.indef || 0) + 1; return ['Integrate', arg(0), sym(ctx, varArg(A[1], 'integral'))]; }
@@ -1068,7 +1068,7 @@ function joinExps(j) {
 // El orden de deriv(e; x; n): un numero entero de 1 a 9, o una variable del dibujo que vale uno (n:5 y deriv(…; z; n)); null si no.
 function derivOrder(k, vars) {
   const v = k?.k === 'num' ? Number(k.v) : k?.k === 'name' && vars?.[k.v] && !vars[k.v].fn && !vars[k.v].mat && !vars[k.v].vec ? vars[k.v].v : NaN;
-  return Number.isInteger(v) && v >= 1 && v <= 9 ? v : null;
+  return Number.isInteger(v) && v >= 0 && v <= 9 ? v : null;
 }
 // Las derivadas de orden 5 a 9 dentro de una expresion, cambiadas por su resultado simbolico (ya comprobado, ver symScalar): la comprobacion
 // con numeros no puede calcularlas (las diferencias finitas no son confiables pasado el orden 4) y rechazaba resultados correctos.

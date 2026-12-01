@@ -94,7 +94,7 @@ await t('lo que no se puede: un ⚠ con el motivo, nunca un resultado sin compro
   assert.throws(() => sym('nthroot([x, y]; 3)'), /sobre una matriz/);
   assert.throws(() => sym('[x, 1; 2]'), /mismo número de elementos/);
   assert.throws(() => sym('[x, y]+[x; y]'), /mismo tamaño/);
-  assert.throws(() => sym('[x, deriv(e^(x^2); y; 0)]'), /elemento 2: deriv: el orden/);
+  assert.throws(() => sym('[x, deriv(e^(x^2); y; 10)]'), /elemento 2: deriv: el orden/); // el orden va de 0 a 9 (el 0 es la expresión misma)
   assert.throws(() => sym('solve(x+1; x)'), /primero las ecuaciones/);
 });
 
@@ -449,6 +449,9 @@ await t('HermitePolynomials: orden de deriv como variable, e^a·e^b, «T_(1)::ex
   assert.equal(sym('H(z,n)', V), '(-z^5+10*z^3-15*z)*(-1)^n'); // antes: los exponenciales sin juntar (y n como 4,15 en la comprobación)
   assert.equal(sym('e^(a)*e^(-a)*z'), 'z');
   assert.throws(() => evalExpr('e^{2}'), /Carácter no válido «\{»/); // las llaves quedan reservadas
+  // orden 0: la expresión misma. H(x,0) = 1 (antes: «el orden es un entero de 1 a 4»)
+  assert.equal(evalExpr('H(0.7,0)', { vars: V }).value, 1); assert.equal(sym('H(z,0)', V), '1'); assert.equal(sym('deriv(sin(x); x; 0)'), 'sin(x)');
+  assert.ok(Math.abs(evalExpr('H(0.7,2)', { vars: V }).value - (0.49 - 1)) < 1e-6); // x² − 1
   const d = page('n:5', 'H(z,n):(-1)^n*e^((z^2)/2)*deriv(e^(-(z^2)/2),z,n)', 'T_(1)::H(z,n)');
   d.angles = 'rad'; d.decimal = '.';
   d.texts.b = { pt: 'qb', h: 1, font: '', open: true, text: '%\nfor k in 1..n:\n  T_(k+1):(deriv(T_(k),z))/k' }; d.pts.qb = { x: 0, y: -40 };

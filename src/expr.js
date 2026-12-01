@@ -1997,7 +1997,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (peek()?.t === 'sep') {
       p++;
       const k = cmp();
-      if (isM(k) || isC(k) || isS(k) || k.d || !Number.isInteger(k.v) || k.v < 1 || k.v > 4) throw new Error('deriv: el orden es un entero de 1 a 4 (con «==» al final, hasta 9)');
+      if (isM(k) || isC(k) || isS(k) || k.d || !Number.isInteger(k.v) || k.v < 0 || k.v > 4) throw new Error('deriv: el orden es un entero de 0 a 4 (con «==» al final, hasta 9)');
       n = k.v;
     }
     if (!isOp(')')) throw new Error(DER_MSG());
@@ -2005,6 +2005,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const name = xt.v, here = vars?.[name];
     if (!here || here.unk || here.fn || here.vec || here.mat || here.im || !Number.isFinite(here.v)) throw new Error(`deriv: «${name}» no tiene un valor numérico en este punto. Para la derivada como fórmula escribe «==» al final`);
     const src = S.slice(toks[a0].i, toks[a1 - 1].j), x0 = here.v;
+    if (n === 0) { // orden 0: la expresion misma (H(z; 0) = (-1)^0·e^(z²/2)·e^(-z²/2) = 1, polinomios de Hermite)
+      const r0 = evalExpr(src, { radians, vars, depth: depth + 1, globals });
+      return wd({ v: r0.value, ...(r0.im ? { im: r0.im } : {}), r: !!r0.rad }, r0.dim);
+    }
     const scope = { ...(vars || {}) };
     // las funciones del documento leen las variables que no son sus parametros de «globals»: alli tambien debe cambiar x (con
     // f(x):x_1^2*x_2, deriv(f(x); x_1) daba 0). Solo si es la misma variable: un parametro local con ese nombre no es la global

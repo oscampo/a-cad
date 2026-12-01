@@ -783,7 +783,7 @@ A escala real en mm, con corte y marcado	Real scale in mm, with cut and mark
 Para AutoCAD y otros programas CAD	For AutoCAD and other CAD programs
 integral(expresión{0} x) es la integral indefinida: una fórmula, no un número. Para verla escribe «==» al final; para un valor, da los límites: integral(expresión{1} x{2} a{3} b)	integral(expression{0} x) is the indefinite integral: a formula, not a number. To see it, write «==» at the end; for a value, give the limits: integral(expression{1} x{2} a{3} b)
 deriv(expresión{0} x) o deriv(expresión{1} x{2} n): la expresión, el nombre de la variable y, si quieres, el orden	deriv(expression{0} x) or deriv(expression{1} x{2} n): the expression, the variable name and, if you want, the order
-deriv: el orden es un entero de 1 a 4 (con «==» al final, hasta 9)	deriv: the order is an integer from 1 to 4 (with «==» at the end, up to 9)
+deriv: el orden es un entero de 0 a 4 (con «==» al final, hasta 9)	deriv: the order is an integer from 0 to 4 (with «==» at the end, up to 9)
 deriv: «{0}» no tiene un valor numérico en este punto. Para la derivada como fórmula escribe «==» al final	deriv: «{0}» has no numeric value at this point. For the derivative as a formula, write «==» at the end
 deriv: la expresión da un vector; deriva un número	deriv: the expression gives a vector; differentiate a number
 deriv: la expresión da un número complejo	deriv: the expression gives a complex number
@@ -913,4 +913,4 @@ El resultado es un almacén de objetos (una matriz que guarda matrices en sus ce
 sobra un «)»: revisa los paréntesis	there is an extra «)»: check the parentheses
 falta cerrar un «(»: revisa los paréntesis	a «(» is not closed: check the parentheses
 faltan por cerrar {0} «(»: revisa los paréntesis	{0} «(» are not closed: check the parentheses
-deriv: el orden es un entero de 1 a 9 (un número, o una variable del dibujo que vale uno)	deriv: the order is a whole number from 1 to 9 (a number, or a drawing variable that equals one)
+deriv: el orden es un entero de 0 a 9 (un número, o una variable del dibujo que vale uno)	deriv: the order is a whole number from 0 to 9 (a number, or a drawing variable that equals one)
