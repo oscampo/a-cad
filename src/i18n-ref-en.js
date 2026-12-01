@@ -371,7 +371,7 @@ export const REF_EN = {
   "5wcgyt1a": "<code>interp1</code> with <code>\"spline\"</code>",
   "9cdqsma7": "<b>Cubic</b> interpolation (spline, as in MATLAB): a smooth curve through all the points of the table, with continuous first and second derivatives. With 3 points it is the parabola through them. To graph it, a dense x vector: <code>tt:0..0.01..6</code> and the series <code>interp1(xs; ys; tt; \"spline\") vs tt</code>. It also accepts <code>\"extrap\"</code>.",
   "1yb15frp": "Value of the polynomial at x.",
-  "1c7ismv13": "Roots (column); complex if there are any.",
+  "wmfe6k7b": "Roots (column); complex if there are any. The coefficients go <b>from the highest degree to the lowest</b>, as in MATLAB; SMath's <code>polyroots</code> takes them the other way round (from the constant term to the highest degree): with a vector written that way, use <code>roots(flip(p))</code>.",
   "1mg99hg17": "Degree-n polynomial by least squares.",
   "1fchh1tn": "Product of polynomials.",
   "43krui12": "Derivative and integral (with constant 0).",

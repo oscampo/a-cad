@@ -169,7 +169,7 @@ A polynomial is the vector of its coefficients, from highest degree to lowest: [
 | `interp1(xs; ys; x)` | Linear interpolation in a table (x a number or a vector; keeps the units of ys). Outside the table it gives ⚠; with `interp1(xs; ys; x; "extrap")` it extrapolates using the first or last segment. | `interp1([0,1,2]; [0,10,40]; 1.5)` | `25` |
 | `interp1` with `"spline"` | **Cubic** interpolation (spline, as in MATLAB): a smooth curve through all the points of the table, with continuous first and second derivatives. With 3 points it is the parabola through them. To graph it, a dense x vector: `tt:0..0.01..6` and the series `interp1(xs; ys; tt; "spline") vs tt`. It also accepts `"extrap"`. | `interp1([0,1,2,3]; [0,1,8,27]; 1.5; "spline")` | `3.375` |
 | `polyval(p; x)` | Value of the polynomial at x. | `polyval([1,0,-2]; 3)` | `7` |
-| `roots(p)` | Roots (column); complex if there are any. | `roots([1,-6,11,-6])` | `[3; 2; 1]` |
+| `roots(p)` | Roots (column); complex if there are any. The coefficients go **from the highest degree to the lowest**, as in MATLAB; SMath's `polyroots` takes them the other way round (from the constant term to the highest degree): with a vector written that way, use `roots(flip(p))`. | `roots([1,-6,11,-6])` | `[3; 2; 1]` |
 |  |  | `roots([1,0,1])=` | `[1j; -1j]` |
 | `polyfit(x; y; n)` | Degree-n polynomial by least squares. | `polyfit([0,1,2]; [1,3,5]; 1)` | `[2, 1]` |
 | `conv(p; q)` | Product of polynomials. | `conv([1,1]; [1,-1])` | `[1, 0, -1]` |
