@@ -369,7 +369,7 @@ await t('RungeKutta5 (2): «)_1», índices con variables del dibujo y un bloque
   for (const [k, y] of [['t2', -25], ['t3', -27], ['t4', -29]]) d.pts['p' + k.slice(1)].y = y;
   const s = shown(d);
   assert.match(s, /f-=\[x_2; sin\(t\)\]/); // f_(n) del segundo bloque agrega a la f del primero
-  assert.match(s, /B-=\[0; x_2; x_1; 1\]/); // B_2 del primer bloque se conserva
+  assert.match(s, /B-=\[0; x_\(2\); x_1; 1\]/); // B_2 del primer bloque se conserva; B_i:x_(n-i+2) es el elemento x_(2), B_(n+1):x_1 el nombre x_1
   assert.match(s, /f_n-=f_n\$/m); // f_(n) es un elemento: no crea la variable f_n (queda como símbolo)
   setDecimal(null);
 });
@@ -406,7 +406,7 @@ await t('for con paso «a..h..b» y «f(t,x):f» (f como función de una fórmul
   delete d.texts.o1;
   d.pts.q2.y = -40; // el segundo bloque, bien abajo
   d.texts.o0 = { pt: 'q0', h: 1, font: '', text: '$$f==$$' }; d.pts.q0 = { x: 0, y: -20 }; // entre los dos bloques (y antes de f(t,x):f, en -25): f vale lo del primero (el error está más abajo)
-  assert.match(plainText(textValue(d, d.texts.o0)), /f-=\[x_2\]/);
+  assert.match(plainText(textValue(d, d.texts.o0)), /f-=\[x_\(2\)\]/); // f_(i-1):x_(i): el elemento 2 de x
   delete d.texts.o0; d.pts.q2.y = -18;
   setDecimal(null);
 });
@@ -442,11 +442,15 @@ await t('lectura de programas: subíndice con paréntesis dentro, «and» antes 
   setDecimal(null);
 });
 
-await t('Jacobiano: x_(1) y x_1 son el mismo símbolo; una función cuyo cuerpo es una fórmula-matriz o usa det se expande', () => {
+await t('Jacobiano: x_(1) es el elemento 1 de x y x_1 la variable x₁ (distintos); x_(k)/x_k con k contador conservan su forma; funciones que usan fórmulas-matriz o det se expanden', () => {
   setDecimal('.');
   const f = { fn: { params: [], body: '[-5*x_(1)+x_(2); 2*x_(2)^2]' }, formula: true }, n = { v: 2, r: false };
-  assert.equal(sym('seq(for(j; 1..n; for(k; 1..n; m_(j,k):deriv(f_(j),x_(k)))); m)', { f, n }), '[-5, 1; 0, 4*x_2]'); // antes [0, 0; 0, 0]: x_(2) en f y x_2 del contador eran símbolos distintos
-  assert.equal(sym('deriv(f_(2),x_(2))', { f }), '4*x_2');
+  const g = { fn: { params: [], body: '[-5*x_1+x_2; 2*x_2^2]' }, formula: true };
+  assert.equal(sym('seq(for(j; 1..n; for(k; 1..n; m_(j,k):deriv(f_(j),x_(k)))); m)', { f, n }), '[-5, 1; 0, 4*x_(2)]'); // antes [0, 0; 0, 0]: x_(k) del contador era x_2, no x_(2)
+  assert.equal(sym('seq(for(j; 1..n; for(k; 1..n; m_(j,k):deriv(g_(j),x_k))); m)', { g, n }), '[-5, 1; 0, 4*x_2]'); // con nombres (Hessian.json): x_k es x_2
+  assert.equal(sym('seq(for(j; 1..n; for(k; 1..n; m_(j,k):deriv(g_(j),x_(k)))); m)', { g, n }), '[0, 0; 0, 0]'); // elementos contra nombres: variables distintas
+  assert.equal(sym('x_(1)-x_1'), 'x_(1)-x_1');
+  assert.equal(sym('deriv(f_(2),x_(2))', { f }), '4*x_(2)');
   const V = { m: { fn: { params: [], body: '[-5, 1; 0, 4*x_2]' }, formula: true } };
   V.Jacobi = { fn: { params: ['x'], body: 'm' } }; V.Jacobian = { fn: { params: ['x'], body: '\\det(Jacobi(x))' } };
   assert.equal(sym('Jacobi(x)', V), '[-5, 1; 0, 4*x_2]'); // antes: «Aquí no puede ir una matriz»

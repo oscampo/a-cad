@@ -100,10 +100,7 @@ function lex(src) {
       if (s[j] === '_' && s[j + 1] === '(') { // subindice «C_(surf)», «steps_(1,cols(x))»: hasta su parentesis de cierre (con parentesis dentro)
         let d = 0, q = j + 1;
         for (; q < s.length; q++) { if (s[q] === '(') d++; else if (s[q] === ')' && --d === 0) break; else if (s[q] === '\n' || s[q] === '{' || s[q] === '}') { q = -1; break; } }
-        if (q > 0 && q < s.length) {
-          const sub = s.slice(j, q + 1), num = /^_\(\s*(\d+)\s*\)$/.exec(sub);
-          name += num ? '_' + num[1] : sub; j = q + 1; // «x_(1)» es el mismo simbolo que «x_1» (dentro de un programa, x_(k) con k = 1 ya lo era: deriv(f; x_(k)) daba 0 con f escrita con x_(1))
-        }
+        if (q > 0 && q < s.length) { name += s.slice(j, q + 1); j = q + 1; } // «x_(1)» (el elemento 1 de x) no es «x_1» (la variable x₁): son simbolos distintos
       }
       while (s[j] === "'" && !/[A-Za-zµμΩ°%]/.test(s[j + 1] || '')) { name += "'"; j++; } // primas: «x'», no la unidad de «x'kN»
       out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
@@ -397,7 +394,8 @@ function execProg(n, env, vars, depth, steps) {
         try { return X(formulaAst(n.v, vars)); } finally { open.delete(n.v); }
       }
       const sb = splitSub(n.v);
-      // también «x_(1)» y «x_(n)» (con n del dibujo): el mismo símbolo x_1 / x_2 que da «x_(i)» con i un contador
+      // «x_(i)» con i un contador (o «x_(n)» con n del dibujo): el elemento i de x, el simbolo «x_(2)»; «x_k» sin parentesis con k un contador:
+      // el nombre «x_2». Se conserva la forma escrita: x_(1) (elemento 1 del vector x) y x_1 (la variable x₁) son cosas distintas
       if (sb && (env.has(sb.base) || sb.at.some((a) => usesLocal(a, env)) || (sb.paren && sb.at.every((a) => numPos(a, env, vars))))) {
         const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
         const base = env.get(sb.base);
@@ -405,7 +403,7 @@ function execProg(n, env, vars, depth, steps) {
           if (base.k !== 'mat') throw err(`«${sb.base}» no es un vector ni una matriz: no lleva índice`);
           return lift({ k: 'idx', a: base, at: pos }, vars);
         }
-        return { k: 'name', v: normName(sb.base + '_' + (pos.length === 1 ? pos[0] : '(' + pos.join(argText()) + ')')) }; // x_k con k = 2: el simbolo x_2
+        return { k: 'name', v: normName(sb.base + '_' + (pos.length === 1 && !sb.paren ? pos[0] : '(' + pos.join(argText()) + ')')) }; // x_k con k = 2: x_2; x_(k): x_(2)
       }
       return n;
     }
