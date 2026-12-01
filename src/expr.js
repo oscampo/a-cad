@@ -84,9 +84,12 @@ const ID_RE = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/;
 const SUB_HEAD = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'*_\(/;
 // Desde k (justo despues de un «(»): donde termina el parentesis que lo cierra (indice siguiente), o -1 (sin cerrar, salto de linea o llaves)
 function closeParen(s, k) { let d = 1; for (let q = k; q < s.length; q++) { const c = s[q]; if (c === '\n' || c === '{' || c === '}') return -1; if (c === '(') d++; else if (c === ')' && !--d) return q + 1; } return -1; }
+// Nombre con subindice entre llaves, «masa_{total}», «σ_{max}», «T_{a b}»: SIEMPRE parte del nombre (la variable «masa sub total»), nunca una
+// posicion. La posicion es «x_(2)» (con parentesis). Una letra o cifras solas («x_{2}», «σ_{y}») son lo mismo que «x_2», «σ_y» (normName).
+const BRACE_RE = { exec: (s) => { const m = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'*_\{[^{}()\n]+\}/.exec(s); return m ? [m[0]] : null; } };
 const SUB_RE = { exec: (s) => { const h = SUB_HEAD.exec(s); if (!h) return null; const e = closeParen(s, h[0].length); return e > h[0].length + 1 ? [s.slice(0, e)] : null; } };
 // Un nombre puede terminar en primas: «Se'», «Se''», «σ'_(a)» (ver primesAt para distinguirlas de una unidad).
-export const TEXT_NAME_RE = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'*(?:_\([^(){}\n]+\))?$/;
+export const TEXT_NAME_RE = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'*(?:_\([^(){}\n]+\)|_\{[^{}()\n]+\})?$/;
 // Indices de vectores y matrices con la notacion matematica: «v_2», «v_i» (un indice) y «A_(fila,columna)», «v_(i+1)» (entre parentesis, con formulas).
 // Un nombre que existe como variable (p. ej. «k_(total)» o «x_1») es esa variable: solo es un indice si el nombre entero no existe y su base si.
 export function indexParts(raw) {
@@ -128,7 +131,7 @@ const rangeSplit = (s) => {
 // es la constante (π ya lo es).
 const GREEK_CHAR = { ...GREEK, ...GREEK_UP };
 export const greekName = (s) => String(s).replace(/^[A-Za-z]+(?=_|'|$)/, (w) => (w !== 'pi' && Object.prototype.hasOwnProperty.call(GREEK_CHAR, w) ? GREEK_CHAR[w] : w));
-export const normName = (s) => greekName(String(s).replace(/_\(\s*([^()]*?)\s*\)$/, '_($1)'));
+export const normName = (s) => greekName(String(s).replace(/_\(\s*([^()]*?)\s*\)$/, '_($1)').replace(/_\{\s*([^{}]*?)\s*\}/g, (m, c) => (/^(?:\d+|[A-Za-zα-ωΑ-Ωϑϕϖɛ])$/.test(c) ? '_' + c : '_{' + c + '}'))); // x_{2} es x_2; masa_{total} queda con llaves
 
 // Numeros segun el indicador decimal del dibujo: «.» solo punto; «,» punto o coma (la coma decimal vale tambien dentro de corchetes);
 // sin indicador (dibujos anteriores) los dos, y dentro de corchetes solo el punto.
@@ -202,7 +205,7 @@ function tokenize(src, vars = null, loose = false) {
       const fm = /^[^\s,;()"]+/.exec(src.slice(i)), after = /^\s*(.?)/.exec(src.slice(i + fm[0].length))[1];
       if (after === ')' || after === ',' || after === ';') { toks.push({ t: 'var', v: fm[0], file: true, i, j: i + fm[0].length }); i += fm[0].length; continue; }
     }
-    m = SUB_RE.exec(src.slice(i)) || ID_RE.exec(src.slice(i));
+    m = BRACE_RE.exec(src.slice(i)) || SUB_RE.exec(src.slice(i)) || ID_RE.exec(src.slice(i));
     if (m && m[0].endsWith(')')) { const ex = IDX_TAIL.exec(src.slice(i + m[0].length)); if (ex) m = [m[0] + ex[0]]; } // «T_(st)_(1,2)»: el indice de un nombre con subindice
     if (m && !m[0].endsWith(')')) { const q = primesAt(src, i + m[0].length, m[0], vars); if (q) m = [m[0] + "'".repeat(q)]; } // «Se'»: primas del nombre
     if (m) {

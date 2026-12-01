@@ -259,7 +259,7 @@ function parseS(p) {
     }
     case 'sym': return { t: 'sym', s: k.v };
     case 'name': { // «var_(texto)»: el nombre en cursiva y el subindice como texto
-      const m = /^(.*?)_\((.*)\)$/.exec(k.v);
+      const m = /^(.*?)_\((.*)\)$/.exec(k.v) || /^(.*?)_\{(.*)\}$/.exec(k.v); // «masa_(total)» y «masa_{total}»
       return m ? { t: 'ss', base: { t: 'v', s: m[1] }, sub: { t: 'txt', s: m[2] }, sup: null, nm: true } : { t: 'v', s: k.v, ...(k.call ? { call: true } : {}) };
     }
     case 'vec': { // «[1, 2, 3]», «[1; 2]», «[1, 2; 3, 4]» (viene de una salida x=): matriz sin comas

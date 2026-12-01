@@ -388,4 +388,18 @@ t('almacén de objetos: un vector o una matriz en una posición (SylvesterFormul
   assert.match(o, /B\*2=⚠/); // el almacén entero no se opera
 });
 
+t('«var_{id}» es siempre un nombre (la variable «var sub id»); «var_(id)» es el elemento; «x_{2}» es x_2', () => {
+  assert.match(page(['masa_{total}:3', 'masa_{total}=', '2*masa_{total}=']), /masa_\{total\}=3\n2\*masa_\{total\}=6/);
+  assert.match(page(['σ_{max}:7', 'σ_{max}+1=']), /σ_\{max\}\+1=8/);
+  assert.match(page(['x_{1}:4', 'x_1=']), /x_1=4/); // una letra o cifras entre llaves: la misma variable que x_1
+  // con llaves nunca es una posición, aunque haya un vector con ese nombre y una variable llamada igual que el subíndice
+  assert.match(page(['total:2', 'masa:[10;20;30]', 'masa_{total}:5', 'masa_{total}=', 'masa_(total)=']), /masa_\{total\}=5\nmasa_\(total\)=20/);
+  assert.equal(evalExpr('masa_{total}+1', { vars: { 'masa_{total}': { v: 3, r: false } } }).value, 4);
+  assert.throws(() => evalExpr('e^{2}'), /Carácter no válido «\{»/); // las llaves fuera de «_» siguen reservadas
+  // el dibujo es el de siempre: nombre en cursiva y subíndice recto
+  const measure = (s) => s.length * 0.5;
+  const lay = (src) => { const d = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: { t: { pt: 'p', h: 1, font: '', text: src } }, decimal: '.' }; return layoutText(textValue(d, d.texts.t), measure, '').prims.filter((q) => q.k === 't').map((q) => q.s + '@' + q.sz).join(' '); };
+  assert.equal(lay('$$masa_{total}:3$$'), lay('$$masa_(total):3$$'));
+});
+
 console.log(`\n${passed} pruebas de vectores y matrices pasaron`);

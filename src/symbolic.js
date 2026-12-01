@@ -95,7 +95,11 @@ function lex(src) {
     }
     if ((m = NAME.exec(s.slice(i)))) {
       let name = m[0], j = i + name.length;
-      if (name.endsWith('_') && s[j] === '(') { name = name.slice(0, -1); j--; } // «C_(surf)»: el «_» es del subindice
+      if (name.endsWith('_') && (s[j] === '(' || s[j] === '{')) { name = name.slice(0, -1); j--; } // «C_(surf)», «masa_{total}»: el «_» es del subindice
+      if (s[j] === '_' && s[j + 1] === '{') { // «masa_{total}»: siempre parte del nombre (un solo simbolo); «x_{2}» es x_2
+        const e = s.indexOf('}', j + 2);
+        if (e > 0 && !/[{()\n]/.test(s.slice(j + 2, e))) { name += s.slice(j, e + 1); j = e + 1; }
+      }
       if (!name) throw err('Un «_» suelto: el subíndice va pegado a un nombre, como x_(1)'); // nunca un nombre vacio (no avanzaria: un ciclo sin fin)
       if (s[j] === '_' && s[j + 1] === '(') { // subindice «C_(surf)», «steps_(1,cols(x))»: hasta su parentesis de cierre (con parentesis dentro)
         let d = 0, q = j + 1;

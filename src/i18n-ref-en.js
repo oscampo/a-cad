@@ -154,6 +154,7 @@ export const REF_EN = {
   "1027nto2j": "They follow the rules for Dimension names: letters, numbers and _, starting with a letter.",
   "l91rc16l": "A text with an invalid name, or that uses a variable that does not exist yet, is rejected when you write it (\"undone\"). If it arrives some other way (when pasting a text, for example), that definition is left with ⚠ and the variable undefined from there on.",
   "d5ixwr1r": "Names update on their own if you rename a Dimension that they use.",
+  "189c4mkap": "Name with a <b>subscript in braces</b>: it is <b>always</b> part of the name (the variable \"masa sub total\"), never a position; the subscript can be free text without parentheses or braces. The position is the one in parentheses: <code>x_(2)</code> is element 2 of the vector x, and <code>x_{2}</code> is the variable x₂ (the same as <code>x_2</code>). It is drawn with the subscript in upright type.",
   "933kbe3s": "Name with a <b>text subscript</b>: inside parentheses, free text without parentheses or braces. It is drawn with the subscript in upright type.",
   "1y7lfi78o": "Name with a <b>prime</b> at the end (<code>Se'</code>, <code>Se''</code>, <code>σ'_(a)</code>, and functions such as <code>f'(x)</code>). The quote is a prime if what follows cannot start a unit (<code>Se'=</code>, <code>Se'*2</code>); attached to a unit it is still a unit: <code>x'm</code> is x in meters.",
   "1wod6qce": "Greek letters",

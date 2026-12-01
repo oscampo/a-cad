@@ -169,7 +169,7 @@ function scriptShown(doc, t, s) {
 // Una linea de un script abierto: la sangria, las palabras del programa (for, in, while, if, elif, else, return, break, continue) y los
 // comentarios quedan como codigo; las expresiones, entre MC0/MC1, se dibujan como formula (con la notacion del calculo: d²/dx², ∫…),
 // para leer y revisar el programa como se escribe en papel. «a:expr» se dibuja «a := expr».
-const SNAME = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\((?:[^()]|\\([^()]*\\))*\\))?'; // el subindice puede llevar un parentesis dentro: steps_(1,cols(x))
+const SNAME = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\((?:[^()]|\\([^()]*\\))*\\)|_\\{[^{}()\\n]+\\})?'; // el subindice puede llevar un parentesis dentro: steps_(1,cols(x)); o llaves: masa_{total}
 const S_FOR = new RegExp('^for\\s+(' + SNAME + ')\\s+in\\s+(.+?)\\s*:$'), S_COND = /^(while|if|elif)\s+(.+?)\s*:$/, S_RET = /^return\s+(.+)$/;
 const S_ASG = new RegExp('^(' + SNAME + '(?:\\([^()]*\\))?)\\s*:=?\\s*(.+)$');
 const mc = (e) => MC0 + calcNotation(e.trim()) + MC1;
@@ -229,7 +229,7 @@ function textValue1(doc, t) {
   // numerador entero. Se marca como los nombres con subindice (NM0/NM1). No se tocan: lo que va entre comillas, lo ya marcado, los
   // simbolos con «\», las unidades («'mm»), text(...) y color(...), las palabras de AsciiMath o del calculo (sin, pi, mean…), un nombre
   // pegado a un numero («2e5»), a un punto («p1.x»), seguido de «_» (subindice de AsciiMath) ni el texto de un subindice «_(texto)».
-  const PLAIN_ID = /("[^"]*")|(\uE004[^\uE005]*\uE005)|(\uE002[^\uE003]*\uE003)|((?:color|text)\([^()]*\))|(\\[A-Za-z]+)|('\s*[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*)|(?:_\([^(){}\n]*\))|((?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.\\])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_]))(?=(\()?)/g;
+  const PLAIN_ID = /("[^"]*")|(\uE004[^\uE005]*\uE005)|(\uE002[^\uE003]*\uE003)|((?:color|text)\([^()]*\))|(\\[A-Za-z]+)|('\s*[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*)|(?:_\([^(){}\n]*\))|(?:_\{[^{}()\n]*\})|((?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.\\])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_]))(?=(\()?)/g;
   // Las funciones del documento («f(x):…», «area(r):…», las de una biblioteca): su nombre, seguido de «(», se marca como llamada (\uE006) para que
   // «1/f(x)» tome f(x) entero como denominador; un nombre que no es funcion seguido de «(» es un producto.
   let userFns = null;
@@ -242,10 +242,12 @@ function textValue1(doc, t) {
   });
   const wrapNames = (seg0) => {
     const seg = wrapPlain(calcNotation(seg0));
-    if (!seg.includes('_(')) return seg;
+    if (!seg.includes('_(') && !seg.includes('_{')) return seg;
     subNames ||= new Set([...(st ||= textVars(doc)).names, ...Object.values(doc.texts || {}).flatMap((x) => (x.lib?.defs || []).map((d) => d.name))].filter((n) => n.includes('_('))); // tambien los de las bibliotecas insertadas (UF.Neuber_(steels)_(1,1) como Neuber_(steels)_(1,1))
-    if (!subNames.size) return seg;
-    return seg.replace(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_])[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?_\([^(){}\n]+\)/g, (m) => (subNames.has(normName(m)) ? NM0 + normName(m) + NM1 : m));
+    // «masa_{total}»: el subindice entre llaves es siempre parte del nombre (no hace falta que se haya definido): nombre en cursiva y subindice recto
+    const braced = (s) => s.replace(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_])[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?_\{[^{}()\n]+\}/g, (m) => { const n = normName(m); return n.includes('_{') ? NM0 + n + NM1 : m; });
+    if (!subNames.size) return braced(seg);
+    return braced(seg.replace(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_])[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?_\([^(){}\n]+\)/g, (m) => (subNames.has(normName(m)) ? NM0 + normName(m) + NM1 : m)));
   };
   // Valor de una salida: dentro de una formula un vector sale entre marcas VB0/VB1 y se dibuja como vector fila (sin comas); fuera, como texto «[1, 2, 3]».
   const outVal = (p, math) => {
@@ -290,7 +292,7 @@ function textValue1(doc, t) {
     if (p.k === 'out' && p.sym) return p.pre + (t.valOnly ? '' : outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '-=') + symVal(p) + p.post; // expr== -> expr ≡ resultado
     if (p.k === 'out' && t.valOnly) return p.pre + outVal(p, true).replace(/^("?)“([^”]*)”("?)$/, '$1$2$3') + p.post; // «Mostrar solo el resultado»: expr= -> valor (un tablero, una tabla); una cadena, sin sus comillas
     if (p.k === 'out') return p.pre + outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '=' + outVal(p, true) + p.post; // expr= -> expr=valor
-    const name = normName(p.name), shown = name.includes('_(') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
+    const name = normName(p.name), shown = name.includes('_(') || name.includes('_{') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
     const dk = tid + ':' + idx++, bad = st.bad.has(dk);
     const val = !bad ? st.defVal.get(dk) : null, vm = val?.vec ? [val.vec] : val?.mat; // un vector o una matriz
     // escrito a mano («v:[1, 2, 3]») o un rango («a:1..5») se dibuja como vector; el resultado de una funcion («juego:mancala(…)»,
