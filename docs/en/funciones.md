@@ -271,7 +271,7 @@ A line that ends in `==` is calculated **symbolically** and drawn with **≡**: 
 | Function | What it does | Example | Gives |
 |---|---|---|---|
 | `expr==` | Simplifies: the symbolic result of the expression. | `(x^2-1)/(x-1)==` | `x+1` |
-| `deriv(expr; x)`, `deriv(expr; x; n)` | Derivative with respect to x (of order n, from 0 to 9; order 0 is the expression itself, and n can be a drawing variable). It is drawn d/dx. With `==`, the formula; with `=`, its value at the value x has at that point (numeric, up to order 4), with the units of the expression divided by those of x. | `deriv(x^2*y; x)==` | `2*x*y` |
+| `deriv(expr; x)`, `deriv(expr; x; n)` | Derivative with respect to x (of order n, from 0 to 50; order 0 is the expression itself, and n can be a drawing variable). It is drawn d/dx. With `==`, the formula; with `=`, its value at the value x has at that point, with the units of the expression divided by those of x: up to order 4 with finite differences (numeric) and, from there on, with the exact symbolic derivative evaluated at the point (finite differences lose one or two digits per order). | `deriv(x^2*y; x)==` | `2*x*y` |
 |  | The value of the derivative at x = 3. | `x:3`<br>`deriv(x^2; x)=` | `6` |
 |  | Second derivative. | `deriv(x^3; x; 2)==` | `6*x` |
 |  | Of a function of the document: its formula is used. With `g(x):deriv(f(x); x)==` the formula of g is the derivative (exact, and calculated only once). | `f(x):x^3`<br>`g(x):deriv(f(x); x)==`<br>`g(2)=` | `12` |

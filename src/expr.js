@@ -1331,6 +1331,7 @@ let DEF_RAD = false;
 // Una llamada que recibe una formula «f::…» («Hesse(f)=») se calcula de forma simbolica y despues con numeros: un programa que deriva su
 // parametro necesita la formula, no su valor. symbolic.js pone aqui su calculo al cargarse (este modulo no lo importa: symbolic.js lo importa a el).
 let SYM_CALL = null;
+export const DERIV_MAX = 50; // el orden mayor de deriv: hasta 4 con diferencias finitas; mas, con la derivada simbolica (exacta)
 export const setSymCall = (f) => { SYM_CALL = f; };
 // Tolerancia de «≈» (opción del dibujo doc.approxTol, en Configuración): a ≈ b si |a − b| ≤ tol·máx(1, |a|, |b|)
 export const APPROX_TOL = 1e-12;
@@ -1997,7 +1998,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (peek()?.t === 'sep') {
       p++;
       const k = cmp();
-      if (isM(k) || isC(k) || isS(k) || k.d || !Number.isInteger(k.v) || k.v < 0 || k.v > 4) throw new Error('deriv: el orden es un entero de 0 a 4 (con «==» al final, hasta 9)');
+      if (isM(k) || isC(k) || isS(k) || k.d || !Number.isInteger(k.v) || k.v < 0 || k.v > DERIV_MAX) throw new Error(`deriv: el orden es un entero de 0 a ${DERIV_MAX}`);
       n = k.v;
     }
     if (!isOp(')')) throw new Error(DER_MSG());
@@ -2008,6 +2009,14 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (n === 0) { // orden 0: la expresion misma (H(z; 0) = (-1)^0·e^(z²/2)·e^(-z²/2) = 1, polinomios de Hermite)
       const r0 = evalExpr(src, { radians, vars, depth: depth + 1, globals });
       return wd({ v: r0.value, ...(r0.im ? { im: r0.im } : {}), r: !!r0.rad }, r0.dim);
+    }
+    if (n > 4) { // las diferencias finitas pierden 1 o 2 cifras por orden (con el orden 4 quedan ~8): pasado 4, la derivada exacta (simbolica) evaluada en el punto
+      if (!SYM_CALL) throw new Error('deriv: un orden mayor que 4 se calcula de forma simbólica, que aquí no está disponible');
+      // x como simbolo (sin su valor): la formula derivada es la misma en cada punto y el calculo simbolico la guarda (una grafica la pide una vez, no en cada punto)
+      const sv = { ...(globals || {}), ...(vars || {}), [name]: { v: NaN, r: false, unk: true } };
+      const txt = SYM_CALL(`deriv(${src}${argText()} ${name}${argText()} ${n})`, sv);
+      const rN = evalExpr(txt, { radians, vars, depth: depth + 1, globals });
+      return wd({ v: rN.value, ...(rN.im ? { im: rN.im } : {}), r: !!rN.rad }, rN.dim);
     }
     const scope = { ...(vars || {}) };
     // las funciones del documento leen las variables que no son sus parametros de «globals»: alli tambien debe cambiar x (con

@@ -914,3 +914,6 @@ sobra un «)»: revisa los paréntesis	there is an extra «)»: check the parent
 falta cerrar un «(»: revisa los paréntesis	a «(» is not closed: check the parentheses
 faltan por cerrar {0} «(»: revisa los paréntesis	{0} «(» are not closed: check the parentheses
 deriv: el orden es un entero de 0 a 9 (un número, o una variable del dibujo que vale uno)	deriv: the order is a whole number from 0 to 9 (a number, or a drawing variable that equals one)
+deriv: el orden es un entero de 0 a {0}	deriv: the order is a whole number from 0 to {0}
+deriv: un orden mayor que 4 se calcula de forma simbólica, que aquí no está disponible	deriv: an order greater than 4 is computed symbolically, which is not available here
+deriv: el orden es un entero de 0 a {0} (un número, o una variable del dibujo que vale uno)	deriv: the order is a whole number from 0 to {0} (a number, or a drawing variable that equals one)

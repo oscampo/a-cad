@@ -10,7 +10,7 @@
 // Las variables que ya tienen valor en el dibujo siguen siendo simbolos («a*x^2==» da a·x²): el resultado vale aunque cambien.
 // Angulos: con «Angulos en grados» las funciones trigonometricas reciben grados. Para el motor, sin(u) es Sin(dg·u) (dg = pi/180, un
 // simbolo constante) y asin(u) es Arcsin(u)/dg; de vuelta, Sin(dg·u) es sin(u) y un dg suelto es (pi/180).
-import { evalExpr, angleRad, normName, rewriteSeries, setSymCall } from './expr.js';
+import { evalExpr, angleRad, normName, rewriteSeries, setSymCall, DERIV_MAX } from './expr.js';
 import { decimalMode, setDecimal, argText, localNum, elemChar, rowChar } from './locale.js';
 import { sameDim } from './units.js';
 
@@ -269,7 +269,7 @@ function callMj(ctx, n) {
   if (f === 'deriv') {
     if (A.length < 2 || A.length > 3) throw err(`deriv(expresión${argText()} x) o deriv(expresión${argText()} x${argText()} n)`);
     const x = sym(ctx, varArg(A[1], 'deriv')), o = A.length === 3 ? derivOrder(A[2], ctx.vars) : 1;
-    if (o === null) throw err('deriv: el orden es un entero de 0 a 9 (un número, o una variable del dibujo que vale uno)');
+    if (o === null) throw err(`deriv: el orden es un entero de 0 a ${DERIV_MAX} (un número, o una variable del dibujo que vale uno)`);
     return o === 0 ? arg(0) : ['D', arg(0), ...Array(o).fill(x)]; // orden 0: la expresion misma
   }
   if (f === 'integral') {
@@ -1068,7 +1068,7 @@ function joinExps(j) {
 // El orden de deriv(e; x; n): un numero entero de 1 a 9, o una variable del dibujo que vale uno (n:5 y deriv(…; z; n)); null si no.
 function derivOrder(k, vars) {
   const v = k?.k === 'num' ? Number(k.v) : k?.k === 'name' && vars?.[k.v] && !vars[k.v].fn && !vars[k.v].mat && !vars[k.v].vec ? vars[k.v].v : NaN;
-  return Number.isInteger(v) && v >= 0 && v <= 9 ? v : null;
+  return Number.isInteger(v) && v >= 0 && v <= DERIV_MAX ? v : null;
 }
 // Las derivadas de orden 5 a 9 dentro de una expresion, cambiadas por su resultado simbolico (ya comprobado, ver symScalar): la comprobacion
 // con numeros no puede calcularlas (las diferencias finitas no son confiables pasado el orden 4) y rechazaba resultados correctos.
