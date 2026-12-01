@@ -123,7 +123,7 @@ Las que reordenan conservan las unidades y los complejos.
 | Función | Qué hace | Ejemplo | Da |
 |---|---|---|---|
 | `zeros(n; m)`, `ones(n; m)` | Matriz de ceros o de unos (de n×n con un solo valor). | `zeros(2; 3)` | `[0, 0, 0; 0, 0, 0]` |
-| `linspace(a; b; n)` | n valores igualmente espaciados de a a b (100 si se omite n). | `linspace(0; 1; 5)` | `[0, 0.25, 0.5, 0.75, 1]` |
+| `linspace(a; b; n)` | n valores igualmente espaciados de a a b (100 si se omite n). **Da un vector fila**, como en MATLAB, a diferencia del rango `a..b;n`, que da uno columna: para una columna usa `linspace(a; b; n)^T` o el rango. | `linspace(0; 1; 5)` | `[0, 0.25, 0.5, 0.75, 1]` |
 | `logspace(a; b; n)` | n valores de 10^a a 10^b en escala logarítmica (50 si se omite n). | `logspace(0; 2; 3)` | `[1, 10, 100]` |
 | `numel(A)`, `size(A)` | Número de elementos (también de un vector de cadenas); [filas, columnas]. | `size([1,2,3;4,5,6])` | `[2, 3]` |
 | `transpose(A)` | Transpuesta (como A^T). | `transpose([1,2;3,4])` | `[1, 3; 2, 4]` |

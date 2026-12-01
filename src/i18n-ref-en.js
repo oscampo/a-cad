@@ -336,7 +336,7 @@ export const REF_EN = {
   "g8za6ru": "Building and reordering matrices",
   "a327qx1l": "Those that reorder keep the units and the complex numbers.",
   "1xzf7bb1h": "Matrix of zeros or ones (n×n with a single value).",
-  "132q3jl1p": "n evenly spaced values from a to b (100 if n is omitted).",
+  "1pmdiwp6h": "n evenly spaced values from a to b (100 if n is omitted). <b>It gives a row vector</b>, as in MATLAB, unlike the range <code>a..b;n</code>, which gives a column one: for a column use <code>linspace(a; b; n)^T</code> or the range.",
   "ao1y021u": "n values from 10^a to 10^b on a logarithmic scale (50 if n is omitted).",
   "1i3f8jx21": "Number of elements (also of a string vector); [rows, columns].",
   "q9b4htn": "Transpose (like A^T).",

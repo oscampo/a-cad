@@ -123,7 +123,7 @@ Those that reorder keep the units and the complex numbers.
 | Function | What it does | Example | Gives |
 |---|---|---|---|
 | `zeros(n; m)`, `ones(n; m)` | Matrix of zeros or ones (n×n with a single value). | `zeros(2; 3)` | `[0, 0, 0; 0, 0, 0]` |
-| `linspace(a; b; n)` | n evenly spaced values from a to b (100 if n is omitted). | `linspace(0; 1; 5)` | `[0, 0.25, 0.5, 0.75, 1]` |
+| `linspace(a; b; n)` | n evenly spaced values from a to b (100 if n is omitted). **It gives a row vector**, as in MATLAB, unlike the range `a..b;n`, which gives a column one: for a column use `linspace(a; b; n)^T` or the range. | `linspace(0; 1; 5)` | `[0, 0.25, 0.5, 0.75, 1]` |
 | `logspace(a; b; n)` | n values from 10^a to 10^b on a logarithmic scale (50 if n is omitted). | `logspace(0; 2; 3)` | `[1, 10, 100]` |
 | `numel(A)`, `size(A)` | Number of elements (also of a string vector); [rows, columns]. | `size([1,2,3;4,5,6])` | `[2, 3]` |
 | `transpose(A)` | Transpose (like A^T). | `transpose([1,2;3,4])` | `[1, 3; 2, 4]` |
