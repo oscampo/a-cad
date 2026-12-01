@@ -401,7 +401,7 @@ export const REF_EN = {
   "e09z939": "Programs",
   "trl27tad": "Steps in order and loops inside a formula. Inside, <code>s:valor</code> assigns a <b>local</b> variable: it is valid only in that formula (it does not create document variables or change those outside). They can be written on several lines, with indentation, and are drawn as written. A loop is capped at 100,000 iterations and 1.5 s: if it exceeds that, it warns instead of freezing the app.",
   "11lc6lo15": "Does the steps in order and takes the value of the last one.",
-  "1yv51f33y": "Repeats the body with i = inicio, inicio+1, … up to fin (if fin < inicio, zero times). With a vector instead of the range, i takes each element.",
+  "o43dao75": "Repeats the body with i = inicio, inicio+1, … up to fin (if fin < inicio, zero times). With a step, <code>inicio..paso..fin</code> (<code>0..0.1..1</code>; with a negative step it counts down: <code>10..-1..1</code>). With a vector instead of the range, i takes each element.",
   "11n7hqk2u": "Repeats the body while the condition holds. For several steps in the body, <code>seq(…)</code>.",
   "5v4qn55o": "Inside a for or a while: <code>break()</code> exits the loop; <code>continue()</code> moves on to the next iteration. In a script they are written alone on their line: <code>break</code>, <code>continue</code>.",
   "vrneio2p": "Ends the function (or the script) with the value x, without going on. In a script, <code>return x</code>.",

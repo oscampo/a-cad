@@ -160,6 +160,17 @@ function joinOpen(src, ex) {
   return { src: out, conts, imp };
 }
 // El texto como se dibuja si tiene formulas partidas dentro de parentesis o corchetes (ver joinOpen); si no, tal cual.
+// «f(t, x):f» con f una formula (f::…, o la de un bloque): «f como funcion de t y x». El cuerpo nombra a la propia funcion, que se
+// llamaria a si misma; como en «a:a+1», ese nombre es lo que valia antes: la formula, por su resultado simbolico (x_2 dentro es el
+// elemento 2 del x que recibe). Solo el nombre suelto, no una llamada «f(…)» (eso si es recursion).
+function selfFormula(name, body, cur) {
+  const prev = cur[name];
+  if (!prev?.formula || !prev.fn) return body;
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp(`(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.])${esc}(?![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_(])`, 'g');
+  if (!re.test(body)) return body;
+  let txt; try { txt = symEval(prev.fn.body, { vars: cur }).text; } catch (e) { return body; } // cargando el motor: se recalcula al llegar
+  return body.replace(re, '(' + txt + ')');
+}
 // Las asignaciones con que empieza un bloque sin firma que se calcula como formula: «B:(…); f:(…); » con los valores que ya tenian sus
 // variables antes del bloque (una formula, por su resultado simbolico ya calculado: su programa no se vuelve a ejecutar ahi, porque
 // dejaria tambien sus otras variables; un numero o una matriz sin unidades, escritos). '' si ninguna tenia valor.
@@ -715,7 +726,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       catch (err) { st.symRes.set(k, err.pending ? { pending: true } : { err: err.message }); if (!err.pending) st.errs.set('sym:' + k, `«${e.name}»: ${err.message}`); }
     }
     if (e.formula) val = { fn: { params: [], body: symBody || e.expr }, formula: true }; // «f::expr»: la formula (con «==», ya simplificada); se calcula al usarla
-    else if (e.params) val = { fn: { params: e.params, body: (symBody && e.params) ? symBody : e.expr, ...(e.lib ? { lib: e.lib } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
+    else if (e.params) val = { fn: { params: e.params, body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
         const rg = e.script ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango

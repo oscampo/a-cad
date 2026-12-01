@@ -383,4 +383,19 @@ await t('la caché de «==» ve que «f_2» depende de f, y que un programa depe
   assert.equal(sym('v', { n: { v: 3, r: false }, v: F(P) }), '[x_1, x_2, x_3]'); // antes, el de n = 2
 });
 
+await t('for con paso «a..h..b» y «f(t,x):f» (f como función de una fórmula)', () => {
+  setDecimal('.');
+  assert.equal(evalExpr('seq(s:0; for(i; 0..0.25..1; s:s+i); s)').value, 2.5);
+  assert.equal(evalExpr('seq(s:0; for(i; 10..-3..1; s:s+i); s)').value, 22); // 10+7+4+1
+  assert.equal(evalExpr('seq(c:0; for(i; 1..2..0; c:c+1); c)').value, 0);
+  assert.throws(() => evalExpr('for(i; 1..0..3; 1)'), /paso/);
+  const d = page('A::[1,2,10,-sin(t)]', 'n:cols(A)-2=', 'f(t,x):f', 'f(0.5,[1;0])=');
+  d.decimal = '.'; d.angles = 'rad';
+  d.texts.b1 = { pt: 'q1', h: 1, font: '', open: true, text: '%\nfor i in 2..n:\n  f_(i-1):x_(i)\n  B_(i):x_(n-i+2)' }; d.pts.q1 = { x: 0, y: -15 };
+  d.texts.b2 = { pt: 'q2', h: 1, font: '', open: true, text: '%\nB_(n+1):x_(1)\nB_(n+2):1\nf_(n):-(A*(B./A_(1))^T)' }; d.pts.q2 = { x: 0, y: -18 };
+  d.pts.p2.y = -25; d.pts.p3.y = -27;
+  assert.match(shown(d), /f\(0\.5,\[1;0\]\)=\[0, -9\.521\]/); // -10*1 + sin(0.5)
+  setDecimal(null);
+});
+
 console.log(`\n${passed} pruebas de cálculo simbólico`);

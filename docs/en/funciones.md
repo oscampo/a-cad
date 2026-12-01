@@ -227,7 +227,7 @@ Steps in order and loops inside a formula. Inside, `s:valor` assigns a **local**
 | Function | What it does | Example | Gives |
 |---|---|---|---|
 | `seq(a; b; …; r)` | Does the steps in order and takes the value of the last one. | `seq(a:2; b:a^2; a+b)` | `6` |
-| `for(i; inicio..fin; cuerpo)` | Repeats the body with i = inicio, inicio+1, … up to fin (if fin < inicio, zero times). With a vector instead of the range, i takes each element. | `suma2(n):seq(s:0; for(i; 1..n; s:s+i^2); s)`<br>`suma2(10)=` | `385` |
+| `for(i; inicio..fin; cuerpo)` | Repeats the body with i = inicio, inicio+1, … up to fin (if fin < inicio, zero times). With a step, `inicio..paso..fin` (`0..0.1..1`; with a negative step it counts down: `10..-1..1`). With a vector instead of the range, i takes each element. | `suma2(n):seq(s:0; for(i; 1..n; s:s+i^2); s)`<br>`suma2(10)=` | `385` |
 | `while(condición; cuerpo)` | Repeats the body while the condition holds. For several steps in the body, `seq(…)`. | `seq(k:0; while(k^2<50; k:k+1); k)` | `8` |
 | `break()`, `continue()` | Inside a for or a while: `break()` exits the loop; `continue()` moves on to the next iteration. In a script they are written alone on their line: `break`, `continue`. | `seq(s:0; for(i; 1..10; seq(if(i > 3; break(); 0); s:s + i)); s)` | `6` |
 | `return(x)` | Ends the function (or the script) with the value x, without going on. In a script, `return x`. | `seq(return(5); 7)` | `5` |

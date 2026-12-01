@@ -227,7 +227,7 @@ Pasos en orden y ciclos dentro de una fórmula. Dentro, `s:valor` asigna una var
 | Función | Qué hace | Ejemplo | Da |
 |---|---|---|---|
 | `seq(a; b; …; r)` | Hace los pasos en orden y vale el último. | `seq(a:2; b:a^2; a+b)` | `6` |
-| `for(i; inicio..fin; cuerpo)` | Repite el cuerpo con i = inicio, inicio+1, … hasta fin (si fin < inicio, ninguna vez). Con un vector en lugar del rango, i toma cada elemento. | `suma2(n):seq(s:0; for(i; 1..n; s:s+i^2); s)`<br>`suma2(10)=` | `385` |
+| `for(i; inicio..fin; cuerpo)` | Repite el cuerpo con i = inicio, inicio+1, … hasta fin (si fin < inicio, ninguna vez). Con paso, `inicio..paso..fin` (`0..0.1..1`; con paso negativo baja: `10..-1..1`). Con un vector en lugar del rango, i toma cada elemento. | `suma2(n):seq(s:0; for(i; 1..n; s:s+i^2); s)`<br>`suma2(10)=` | `385` |
 | `while(condición; cuerpo)` | Repite el cuerpo mientras la condición se cumpla. Para varios pasos en el cuerpo, `seq(…)`. | `seq(k:0; while(k^2<50; k:k+1); k)` | `8` |
 | `break()`, `continue()` | Dentro de un for o un while: `break()` sale del ciclo; `continue()` pasa a la vuelta siguiente. En un script se escriben solos en su línea: `break`, `continue`. | `seq(s:0; for(i; 1..10; seq(if(i > 3; break(); 0); s:s + i)); s)` | `6` |
 | `return(x)` | Termina la función (o el script) con el valor x, sin seguir. En un script, `return x`. | `seq(return(5); 7)` | `5` |

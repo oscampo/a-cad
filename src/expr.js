@@ -1628,12 +1628,16 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (isS(a)) { if (isOp('..')) throw new Error('El rango de for va entre números, no entre cadenas'); seq = a.strs ? a.strs.map((x) => ({ str: x })) : [a]; } // recorre las cadenas de un vector
     else if (isOp('..')) {
       p++;
-      const b = cmp();
-      if (isM(a) || isM(b) || isC(a) || isC(b)) throw new Error(`El rango de for va entre dos números reales: for(i${argText()} 1..n${argText()} …)`);
+      let b = cmp(), st = null;
+      if (isOp('..')) { p++; st = b; b = cmp(); } // «inicio..paso..fin», como los rangos de las variables (0..0.1..1)
+      if ([a, b, st].some((x) => x && (isM(x) || isC(x) || isS(x)))) throw new Error(`El rango de for va entre números reales: for(i${argText()} 1..n${argText()} …) o for(i${argText()} 0..0.1..1${argText()} …)`);
       if (!sameDim(a.d, b.d) && !zero0(a) && !zero0(b)) throw new Error(`El rango de for va de ${unitMsg(a.d)} a ${unitMsg(b.d)}: deben tener las mismas unidades`);
-      const d = a.d || b.d, n = Math.floor(b.v - a.v + 1e-9) + 1;
+      if (st && !sameDim(st.d, a.d || b.d) && !zero0(st)) throw new Error(`El paso del rango de for está en ${unitMsg(st.d)} y el rango en ${unitMsg(a.d || b.d)}: deben tener las mismas unidades`);
+      const d = a.d || b.d || st?.d, h = st ? st.v : 1;
+      if (!(Math.abs(h) > 0) || !Number.isFinite(h)) throw new Error('El paso del rango de for no puede ser 0');
+      const span = (b.v - a.v) / h, n = span < -1e-9 ? 0 : Math.floor(span + 1e-9) + 1; // con paso negativo baja (10..-1..1); en la direccion contraria no da vueltas
       if (n > LOOP_MAX) throw new Error(`El rango de for tiene ${n} valores: el tope es ${LOOP_MAX.toLocaleString('es')}`);
-      seq = Array.from({ length: Math.max(0, n) }, (_, q) => ({ v: a.v + q, r: !!a.r, d }));
+      seq = Array.from({ length: Math.max(0, n) }, (_, q) => ({ v: st ? Math.round((a.v + q * h) * 1e12) / 1e12 : a.v + q, r: !!a.r, d }));
     } else if (isM(a)) seq = a.m.flat().map((v, q) => ({ v, r: false, d: a.d, ...(a.mi && a.mi.flat()[q] ? { im: a.mi.flat()[q] } : {}) })); // recorre los elementos de un vector (o de una matriz, fila por fila)
     else seq = [a];
     progSep(FOR_MSG);
