@@ -87,6 +87,9 @@ Los dos se explican en [Redondeo (F) y Chaflán](03-seleccionar-y-editar.md#redo
 
 - ![Copiar](icons/copy.svg) **Copiar la selección (Ctrl+C)**. Es una acción.
 - ![Pegar](icons/paste.svg) **Pegar (Ctrl+V)**: toca el punto donde va el centro de lo copiado.
+- ![Copiar legible](icons/copy-uni.svg) **Copiar como texto legible**: los textos seleccionados, con sus resultados, al portapapeles con símbolos comunes (x⁵ − 10x³ + 15x, √2, ≤), para pegarlos en un correo o un post. Es una acción.
+- ![Copiar LaTeX](icons/copy-tex.svg) **Copiar en LaTeX**: lo mismo, en LaTeX ($x^{5} - 10x^{3} + 15x$), para Overleaf, GitHub o foros con fórmulas.
+- ![Copiar A-CAD](icons/copy-acad.svg) **Copiar en la escritura de A-CAD**: lo mismo, tal como se escribe en A-CAD (x^5-10*x^3+15*x), para pegarlo en otro dibujo.
 
 Ver [Copiar / Pegar](03-seleccionar-y-editar.md#copiar--pegar).
 

@@ -1,0 +1,40 @@
+// Copiar textos con sus resultados (grupo Copiar): legible (Unicode), LaTeX y la escritura de A-CAD. Ver src/copytext.js.
+import assert from 'node:assert/strict';
+import { formulaAs, shownAs } from '../src/copytext.js';
+import { newDoc, addPoint, addText } from '../src/model.js';
+import { textValue } from '../src/text.js';
+import { setDecimal } from '../src/locale.js';
+
+setDecimal('.');
+let passed = 0;
+const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
+const both = (src, uni, tex) => { assert.equal(formulaAs(src, 'uni'), uni); assert.equal(formulaAs(src, 'tex'), tex); };
+
+t('fórmulas: potencias, productos implícitos, fracciones, raíces, índices', () => {
+  both('x^5-10*x^3+15*x', 'x⁵ − 10x³ + 15x', 'x^{5} - 10x^{3} + 15x');
+  both('sqrt(2)/2', '√2/2', '\\frac{\\sqrt{2}}{2}');
+  both('(x+1)/(x-1)', '(x + 1)/(x − 1)', '\\frac{x + 1}{x - 1}');
+  both('root(3)(8)', '³√8', '\\sqrt[3]{8}');
+  both('x_1^2+x_2^2', 'x₁² + x₂²', 'x_{1}^{2} + x_{2}^{2}');
+  both('σ_y:=2', 'σ_y := 2', '\\sigma _{y} := 2');
+  both('-z^5', '−z⁵', '-z^{5}');
+  both('a*b', 'a · b', 'a \\cdot b');
+});
+
+t('relaciones, funciones, matrices y sumatorias', () => {
+  both('sin(x)≡a', 'sin(x) ≡ a', '\\sin (x) \\equiv a');
+  both('α≤3', 'α ≤ 3', '\\alpha \\le 3');
+  both('[1, 2; 3, 4]', '[1, 2; 3, 4]', '\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}');
+  both('sum_(k=1)^3(k^2)=14', '∑ₖ₌₁³(k²) = 14', '\\sum_{k = 1}^{3}\\left(k^{2}\\right) = 14');
+});
+
+t('un texto entero, con sus salidas calculadas, en los tres formatos', () => {
+  const d = newDoc(); d.decimal = '.';
+  const id = addText(d, addPoint(d, 0, 0), 'Polinomio $$He5(x):x^5-10*x^3+15*x\nv:[1;2]\nsqrt(2)/2=$$ y $a:3$', {});
+  const s = textValue(d, d.texts[id]);
+  assert.equal(shownAs(s, 'uni'), 'Polinomio He5(x) := x⁵ − 10x³ + 15x\nv := [1; 2]\n√2/2 = 0.707 y a := 3');
+  assert.equal(shownAs(s, 'tex'), 'Polinomio $$He5(x) := x^{5} - 10x^{3} + 15x$$\n$$v := \\begin{bmatrix} 1 \\\\ 2 \\end{bmatrix}$$\n$$\\frac{\\sqrt{2}}{2} = 0.707$$ y $a := 3$');
+  assert.equal(shownAs(s, 'acad'), 'Polinomio He5(x):=x^5-10*x^3+15*x\nv:=[1; 2]\nsqrt(2)/2=0.707 y a:=3');
+});
+
+console.log(`\n${passed} pruebas de copiar resultados`);

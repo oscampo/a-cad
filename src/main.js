@@ -29,6 +29,8 @@ import { graphPool } from './graphpool.js';
 import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
+import { textValue } from './text.js';
+import { shownAs } from './copytext.js'; // Copiar los resultados de los textos (legible, LaTeX, A-CAD)
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
 import { attachAutoPair, alignMatrices } from './autopair.js';
 import { createMatrixEditor } from './matrixedit.js';
@@ -3189,6 +3191,19 @@ function pasteAt(s) {
   sel = r.made;
   afterChange();
 }
+// Copia al portapapeles los textos seleccionados tal como se ven (con sus salidas calculadas), en orden de lectura, en el formato fmt:
+// 'uni' (legible), 'tex' (LaTeX) o 'acad' (la escritura de A-CAD). Ver copytext.js.
+function copyResults(fmt) {
+  const ids = sel.filter((x) => x.k === 'tx' && doc.texts[x.id]).map((x) => x.id);
+  if (!ids.length) { toast('Selecciona uno o más textos para copiar lo que muestran, con sus resultados'); return; }
+  const pos = (id) => doc.pts[doc.texts[id].pt] || { x: 0, y: 0 };
+  ids.sort((a, b) => pos(b).y - pos(a).y || pos(a).x - pos(b).x); // de arriba a abajo, de izquierda a derecha
+  const out = ids.map((id) => shownAs(textValue(doc, doc.texts[id]), fmt)).filter((s) => s).join('\n\n');
+  const name = { uni: 'texto legible', tex: 'LaTeX', acad: 'escritura de A-CAD' }[fmt];
+  const short = out.length > 60 ? out.slice(0, 57).replace(/\n/g, ' ') + '…' : out.replace(/\n/g, ' ');
+  if (!navigator.clipboard?.writeText) { toast('Este navegador no deja copiar al portapapeles'); return; }
+  navigator.clipboard.writeText(out).then(() => toast(`Copiado (${name}): ${short}`), () => toast('No se pudo copiar al portapapeles'));
+}
 function pasteTool() { if (!clip) { toast('Primero copia algo (selecciona y usa Copiar)'); return; } setTool('paste'); }
 
 // Extender: toca un segmento, arco o spline cerca del extremo que se alarga; llega hasta el primer elemento que encuentre.
@@ -4906,13 +4921,14 @@ const GROUPS = {
   rect: [['rect', 'rect', 'Rectángulo por diagonal (B)'], ['rectc', 'rect-c', 'Rectángulo de centro']],
   act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
   corner: [['fillet', 'fillet', 'Redondeo (F): toca una esquina, o dos elementos, y teclea el radio'], ['chamfer', 'chamfer', 'Chaflán: toca una esquina y teclea la distancia']],
-  clip: [['copy', 'copy', 'Copiar la selección (Ctrl+C)'], ['paste', 'paste', 'Pegar: toca el punto donde va el centro de lo copiado (Ctrl+V)']],
+  clip: [['copy', 'copy', 'Copiar la selección (Ctrl+C)'], ['paste', 'paste', 'Pegar: toca el punto donde va el centro de lo copiado (Ctrl+V)'], ['copyUni', 'copy-uni', 'Copiar los textos seleccionados, con sus resultados, como texto legible (x⁵ − 10x³ + 15x) para un correo o un post', 'Copiar legible'], ['copyTex', 'copy-tex', 'Copiar los textos seleccionados, con sus resultados, en LaTeX (Overleaf, GitHub, foros con fórmulas)', 'Copiar LaTeX'], ['copyAcad', 'copy-acad', 'Copiar los textos seleccionados, con sus resultados, en la escritura de A-CAD (para pegarlos en otro dibujo)', 'Copiar A-CAD']],
 };
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
 const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
 const MENU_ONLY = new Set(['file']); // el boton solo abre el desplegable (nunca ejecuta algo, p. ej. "Nuevo")
-const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id);
+const COPY_FMT = { copyUni: 'uni', copyTex: 'tex', copyAcad: 'acad' }; // las acciones de copiar resultados (grupo Copiar)
+const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id) || id in COPY_FMT;
 // Vector <-> linea con lo seleccionado: con una linea (y uno de sus extremos, la cabeza) seleccionada, «Vector» la convierte;
 // con un vector seleccionado, «Línea» lo convierte en linea. Sin eso, el boton elige la herramienta.
 function selectedLines(wantVec) { return sel.filter((x) => x.k === 'ln' && doc.lines[x.id] && !!doc.lines[x.id].vec === wantVec).map((x) => x.id); }
@@ -5710,6 +5726,7 @@ function runGroupItem(id) {
   else if (id === 'filter') openFilter();
   else if (id === 'copy') copySel();
   else if (id === 'paste') pasteTool();
+  else if (id in COPY_FMT) copyResults(COPY_FMT[id]);
   else setTool(id);
 }
 const grpTool = (g) => { const c = (opts.grp || {})[g]; return GROUPS[g].some((x) => x[0] === c && !isAct(x[0])) ? c : GROUPS[g][0][0]; };

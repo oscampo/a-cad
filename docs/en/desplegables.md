@@ -1,4 +1,4 @@
-<!-- es: 92b96a6544 -->
+<!-- es: 2eebb92520 -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -88,6 +88,9 @@ Both are explained in [Fillet (F) and Chamfer](03-seleccionar-y-editar.md#fillet
 
 - ![Copy](../icons/copy.svg) **Copy the selection (Ctrl+C)**. It is an action.
 - ![Paste](../icons/paste.svg) **Paste (Ctrl+V)**: tap the point where the center of what you copied goes.
+- ![Copy readable](../icons/copy-uni.svg) **Copy as readable text**: the selected texts, with their results, to the clipboard with common symbols (x⁵ − 10x³ + 15x, √2, ≤), to paste them into an email or a post. It is an action.
+- ![Copy LaTeX](../icons/copy-tex.svg) **Copy as LaTeX**: the same, in LaTeX ($x^{5} - 10x^{3} + 15x$), for Overleaf, GitHub or forums with formulas.
+- ![Copy A-CAD](../icons/copy-acad.svg) **Copy in A-CAD notation**: the same, as written in A-CAD (x^5-10*x^3+15*x), to paste it into another drawing.
 
 See [Copy / Paste](03-seleccionar-y-editar.md#copy--paste).
 

@@ -29,6 +29,9 @@ import listTree from 'lucide-static/icons/list-tree.svg?raw';
 import help from 'lucide-static/icons/circle-help.svg?raw';
 import copy from 'lucide-static/icons/copy.svg?raw';
 import paste from 'lucide-static/icons/clipboard-paste.svg?raw';
+import copyUni from 'lucide-static/icons/clipboard-type.svg?raw'; // copiar texto legible (Unicode)
+import copyTex from 'lucide-static/icons/sigma.svg?raw'; // copiar como LaTeX
+import copyAcad from 'lucide-static/icons/code-xml.svg?raw'; // copiar en la escritura de A-CAD
 import ctrGroup from 'lucide-static/icons/group.svg?raw';
 import ctrDissolve from 'lucide-static/icons/link-2-off.svg?raw';
 import ctrMake from 'lucide-static/icons/vector-square.svg?raw';
@@ -144,7 +147,7 @@ const custom = {
   labels: S('<path d="M4 7h16M4 12h10M4 17h16"/>'),
 };
 
-const generic = { 'ctr-group': ctrGroup, 'ctr-dissolve': ctrDissolve, 'ctr-make': ctrMake, ungroup, gear: cog, undo, redo, trash, fit, grid, magnet, eye, 'eye-off': eyeOff, layers, props: settings2, hand, save, 'folder-open': folderOpen, 'file-plus': filePlus, image, download, lock, equal, select: pointer, circle, ruler, 'pencil-ruler': pencilRuler, menu, unlock, 'list-tree': listTree, help, copy, paste, 'gh-save': cloudUp, 'gh-open': cloudDown, library, database, png: fileImage, laser: scissors, export: fileOutput, 'image-plus': imagePlus };
+const generic = { 'copy-uni': copyUni, 'copy-tex': copyTex, 'copy-acad': copyAcad, 'ctr-group': ctrGroup, 'ctr-dissolve': ctrDissolve, 'ctr-make': ctrMake, ungroup, gear: cog, undo, redo, trash, fit, grid, magnet, eye, 'eye-off': eyeOff, layers, props: settings2, hand, save, 'folder-open': folderOpen, 'file-plus': filePlus, image, download, lock, equal, select: pointer, circle, ruler, 'pencil-ruler': pencilRuler, menu, unlock, 'list-tree': listTree, help, copy, paste, 'gh-save': cloudUp, 'gh-open': cloudDown, library, database, png: fileImage, laser: scissors, export: fileOutput, 'image-plus': imagePlus };
 
 function clean(raw) {
   // quita comentarios de licencia y atributos de tamano; el CSS fija el tamano
