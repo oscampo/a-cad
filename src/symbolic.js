@@ -830,13 +830,24 @@ function testEnv(free, vars, k) {
   });
   return env;
 }
+// Con una cadena en la expresion («[a'm, "2"]…»), sus unidades no se pueden comprobar: una cadena es un simbolo opaco y podria llevar
+// cualquier unidad (a'm*"1"+"2"*b no es una suma de metros con algo sin unidades). Entonces cada unidad se comprueba como un simbolo mas
+// (un nombre con valor de prueba), en la expresion y en el resultado. Sin cadenas, las unidades se comprueban como siempre.
+const UNIT_IDX = new Map();
+function opaqueUnits(a, b, free) {
+  if (!/zzstr\d/.test(a + b)) return { a, b, free };
+  const names = new Set(free);
+  const sub = (s) => s.replace(/'([A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%]*)/g, (_, u) => { if (!UNIT_IDX.has(u)) UNIT_IDX.set(u, UNIT_IDX.size); const n = 'zzunit' + UNIT_IDX.get(u); names.add(n); return n; });
+  return { a: sub(a), b: sub(b), free: [...names] };
+}
 function verify(a, b, free, vars, opts) { return checking(() => verify1(a, b, free, vars, opts)); }
 function verify1(a, b, free, vars, { tol = 2e-5 } = {}) {
-  let ok = 0;
+  ({ a, b, free } = opaqueUnits(a, b, free));
+  let ok = 0, unitErr = null;
   for (let k = 0; k < 6 && ok < 3; k++) {
     const env = testEnv(free, vars, k);
     let ra, rb;
-    try { ra = evalExpr(a, { vars: env, allowCplx: true }); } catch (e) { continue; }
+    try { ra = evalExpr(a, { vars: env, allowCplx: true }); } catch (e) { if (UNIT_ERR.test(e.message)) unitErr = e.message; continue; }
     if (!Number.isFinite(ra.value)) continue;
     try { rb = evalExpr(b, { vars: env, allowCplx: true }); } catch (e) { return false; } // la expresion se calcula ahi y el resultado no: no es lo mismo
     if (!Number.isFinite(rb.value)) return false;
@@ -845,8 +856,10 @@ function verify1(a, b, free, vars, { tol = 2e-5 } = {}) {
     if (Math.abs(ra.value - rb.value) > big || Math.abs((ra.im || 0) - (rb.im || 0)) > big) return false;
     ok++;
   }
+  if (!ok && unitErr) throw err(unitErr); // la expresion misma no cuadra en unidades (a'm+2*b): ese es el motivo, no que el resultado no coincida
   return ok >= 2;
 }
+const UNIT_ERR = /unidad|No se puede (sumar|restar|comparar)/i;
 // los nombres sueltos de un texto de A-CAD (variables y parametros; no funciones, constantes ni unidades)
 function freeNames(ast, out = new Set()) {
   if (!ast) return out;
@@ -951,6 +964,7 @@ function wholeCheck(ast, vars) {
 // a (la expresion) y b (el resultado) valen lo mismo, como matrices o numeros, en los puntos de prueba. null: la expresion no se pudo
 // calcular con numeros en ningun punto (un programa que deriva una formula): queda lo comprobado elemento por elemento
 function verifyMat(a, b, free, vars) {
+  ({ a, b, free } = opaqueUnits(a, b, free));
   let ok = 0;
   for (let k = 0; k < 6 && ok < 3; k++) {
     const env = testEnv(free, vars, k);

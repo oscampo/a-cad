@@ -421,6 +421,8 @@ await t('una cadena es un símbolo opaco en «==»: «[a,"2";3,4]*["1";b]» da [
   assert.equal(sym('"a"-"a"'), '0');
   assert.equal(sym('[“1”;b]'), '["1"; b]'); // comillas tipográficas (teclado del iPad)
   assert.throws(() => sym('"abc'), /sin cerrar/);
+  assert.equal(sym("[a'm,\"2\";3,4'kg]*[\"1\";b]"), "['m*a*\"1\"+\"2\"*b; 4*'kg*b+3*\"1\"]"); // con cadenas, las unidades se comprueban como símbolos: "2" podría llevar cualquier unidad
+  assert.throws(() => sym("[a'm,2;3,4'kg]*[1;b]"), /elemento 1: No se puede sumar m y un número sin unidades/); // sin cadenas, el motivo real
   assert.match(shown(page('[a,"2";3,  4]*["1";b]==')), /-=\[a\*"“1”"\+"“2”"\*b; 3\*"“1”"\+4\*b\]/); // en el dibujo, como las cadenas de la entrada
   setDecimal(null);
 });
