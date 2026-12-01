@@ -565,14 +565,18 @@ export function solveCall(expr) {
 // en esas posiciones de base. Si base no existe, se crea como una columna del tamano del mayor indice, con las demas posiciones vacias: 0 por defecto, "" si el dibujo lo pide
 // (doc.emptyCells). null: es una variable llamada asi, como siempre (tambien si «base_sub» ya existe como variable).
 function indexedDef(name, cur, dimVars) {
-  // «B_(1):expr», «A_(2,3):expr»: con numeros enteros entre parentesis es una posicion de B (como dentro de un programa), no una variable llamada
-  // «B_(1)». Sin parentesis («B_1:expr») sigue siendo una variable con ese nombre, y un parentesis con texto («masa_(total)») tambien.
-  const lit = /^(.+?)_\(\s*(\d+)\s*(?:[,;]\s*(\d+)\s*)?\)$/u.exec(name);
-  if (lit) {
-    const [, base, i, j] = lit, old = cur[base];
-    if ((name in cur) || (base in dimVars) || Number(i) < 1 || (j !== undefined && Number(j) < 1)) return null;
+  // «B_(…):expr» con parentesis: se leen las variables de adentro. Si todas existen y son numeros (o no hay ninguna: «B_(1)», «A_(2,3)»), es una
+  // posicion de B, como dentro de un programa: «p_(m+1):1» con m:3 es p_(4). Si alguna no existe o no es un numero, es parte del nombre:
+  // «masa_(total)» (total no es una variable) es una variable llamada asi. Una llamada a una funcion («cols(…)») no cuenta como variable.
+  // Sin parentesis («B_1:expr») sigue siendo una variable con ese nombre.
+  const par = /^(.+?)_\((.+)\)$/u.exec(name);
+  if (par) {
+    const [, base, inner] = par, old = cur[base];
+    const ids = [...inner.matchAll(/([\p{L}_][\p{L}\p{N}_]*)(\s*\()?/gu)].filter((q) => !q[2]).map((q) => normName(q[1]));
+    const num = (n) => { const v = cur[n]; return !!v && !v.fn && !v.unset && !v.unk && !v.vec && !v.mat && !v.cells && !v.strs && v.str === undefined && !v.im && Number.isFinite(v.v); };
+    if (!ids.every(num) || (name in cur) || (base in dimVars)) return null;
     if (old && !(old.vec || old.mat || old.cells || old.strs)) return null; // un escalar o una funcion con ese nombre: «B_(1)» es otra variable
-    return { base, at: j === undefined ? i : i + argChar() + ' ' + j, init: old || { v: NaN, r: false, loc: true, unset: true } };
+    return { base, at: inner, init: old || { v: NaN, r: false, loc: true, unset: true } };
   }
   const m = /^(.+)_([\p{L}][\p{L}\p{N}_]*)$/u.exec(name);
   if (!m) return null;

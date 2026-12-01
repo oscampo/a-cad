@@ -357,12 +357,18 @@ const page = (lines) => {
   return plainText(textValue(doc, doc.texts.t1));
 };
 
-t('«B_(1):valor» en el dibujo es la posicion 1 de B; «B_1:valor» y «masa_(total):valor» siguen siendo nombres', () => {
+t('«B_(…):valor» en el dibujo: posicion si lo de adentro lee solo variables numericas (o ninguna); si no, nombre. «B_1:valor» es un nombre', () => {
   assert.match(page(['x:[1;2;3]', 'x_(2):9', 'x=']), /x=\[1; 9; 3\]/); // antes: una variable aparte llamada «x_(2)» y x sin cambiar
   assert.match(page(['B_(2):5', 'B=']), /B=\[0; 5\]/);
   assert.match(page(['A_(2,3):7', 'A=']), /A=\[0, 0, 0; 0, 0, 7\]/);
   assert.match(page(['B_1:5', 'B_1=', 'B=']), /B_1=5\nB=⚠/); // sin parentesis: una variable con ese nombre
-  assert.match(page(['total:2', 'masa_(total):3', 'masa_(total)=', 'masa=']), /masa_\(total\)=3\nmasa=⚠/); // un parentesis con texto: nombre
+  assert.match(page(['masa_(total):3', 'masa_(total)=', 'masa=']), /masa_\(total\)=3\nmasa=⚠/); // total no es una variable: parte del nombre
+  assert.match(page(['total:2', 'masa_(total):3', 'masa=']), /masa=\[0; 3\]/); // total es una variable numerica: posicion
+  assert.match(page(['t:"x"', 'v_(t):1', 'v_(t)=', 'v=']), /v_\(t\)=1\nv=⚠/); // t no es un numero: nombre
+  assert.match(page(['m:3', 'p:[1;2;3]', 'p_(m+1):9', 'p=']), /p=\[1; 2; 3; 9\]/); // SylvesterFormula: p_(m+1):1
+  assert.match(page(['p:[1;2;3]', 'p_(z+1):9', 'p=']), /p=\[1; 2; 3\]/); // z no existe: «p_(z+1)» es un nombre
+  assert.match(page(['r:2', 'c:3', 'M_(r,c):5', 'M=']), /M=\[0, 0, 0; 0, 0, 5\]/);
+  assert.match(page(['m:2.5', 'p_(m):1']), /p_\(m\):=1 ⚠/); // numerica pero no entera: el error del indice, no un nombre
   assert.match(page(['k:5', 'k_(2):1', 'k_(2)=', 'k=']), /k_\(2\)=1\nk=5/); // k es un escalar: k_(2) es otra variable, no cambia k
 });
 
