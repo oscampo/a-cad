@@ -564,6 +564,18 @@ export function solveCall(expr) {
 // «θ_i:expr»: si el nombre es «base_sub», sub es una variable que vale un entero o un vector de enteros (desde 1) y base no es una cota ni un escalar, la definicion asigna
 // en esas posiciones de base. Si base no existe, se crea como una columna del tamano del mayor indice, con las demas posiciones vacias: 0 por defecto, "" si el dibujo lo pide
 // (doc.emptyCells). null: es una variable llamada asi, como siempre (tambien si «base_sub» ya existe como variable).
+// «T_(1)::expr», «T_(m+1)::expr»: la posicion (un solo indice, la misma regla que «T_(1):valor»: las variables de adentro existen y son
+// numeros) si la base no existe o es un vector de formulas; null si es un nombre.
+function formulaPos(name, cur, dimVars) {
+  const par = /^(.+?)_\((.+)\)$/u.exec(name);
+  if (!par || (name in cur)) return null;
+  const [, base, inner] = par, old = cur[base];
+  if (base in dimVars || (old && !old.formula) || /[,;|]/.test(inner)) return null;
+  const ids = [...inner.matchAll(/([\p{L}_][\p{L}\p{N}_]*)(\s*\()?/gu)].filter((q) => !q[2]).map((q) => normName(q[1]));
+  if (!ids.every((n) => { const v = cur[n]; return !!v && !v.fn && !v.vec && !v.mat && !v.cells && v.str === undefined && Number.isFinite(v.v); })) return null;
+  let p; try { p = evalExpr(inner, { vars: cur }).value; } catch (e) { return null; }
+  return Number.isInteger(p) && p >= 1 && p <= 10000 ? { base, p } : null;
+}
 // null si los parentesis cuadran; si no, el motivo («Sobra un «)»», «Falta cerrar un «(»»). No cuenta los de dentro de una cadena.
 function parenBalance(s) {
   let d = 0, q = false;
@@ -606,6 +618,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
   // los errores de un bloque sin firma, por bloque (tid): el bloque muestra solo lo que fallo en el, no el error de otro bloque mas abajo que
   // asigna la misma variable (st.errs va por nombre). El primero de cada bloque.
   st.blockErrs = new Map(); st.outFailed = new Map();
+  const formulaStores = new Map(); // «T_(k)::expr»: los elementos (texto) de cada vector de formulas armado asi, para agregar el siguiente
   const failed = new Set(); // nombres cuya definicion mas reciente en el orden de lectura fallo (quedan sin definir)
   const blockErr = (tid, msg) => { if (!st.blockErrs.has(tid)) st.blockErrs.set(tid, msg); };
   const events = readingEvents(doc, probes);
@@ -758,7 +771,19 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       try { const r = symEval(e.expr, { vars: e.params ? { ...cur, ...Object.fromEntries(e.params.map((q) => [q, cur[q] && !cur[q].fn ? cur[q] : { v: NaN, r: false, unk: true }])) } : cur }); symBody = r.text; st.symRes.set(k, { text: r.text }); }
       catch (err) { st.symRes.set(k, err.pending ? { pending: true } : { err: err.message }); if (!err.pending) st.errs.set('sym:' + k, `«${e.name}»: ${err.message}`); }
     }
-    if (e.formula) val = { fn: { params: [], body: symBody || e.expr }, formula: true }; // «f::expr»: la formula (con «==», ya simplificada); se calcula al usarla
+    if (e.formula) {
+      val = { fn: { params: [], body: symBody || e.expr }, formula: true }; // «f::expr»: la formula (con «==», ya simplificada); se calcula al usarla
+      // «T_(1)::expr»: con una posicion entre parentesis (la regla de «T_(1):valor»), es el elemento 1 de la formula T (un vector de formulas),
+      // no una variable llamada «T_(1)»: un bloque que despues usa T_(k) la encuentra (HermitePolynomials, como SylvesterFormula con «:»)
+      const pf = formulaPos(e.name, cur, dimVars);
+      if (pf) {
+        const prev = formulaStores.get(pf.base), els = prev && prev.obj === cur[pf.base] ? [...prev.els] : [];
+        while (els.length < pf.p) els.push('0');
+        els[pf.p - 1] = '(' + (symBody || e.expr) + ')';
+        ixfull = { fn: { params: [], body: '[' + els.join(rowChar() === ';' ? '; ' : ' | ') + ']' }, formula: true }; ixbase = pf.base;
+        formulaStores.set(pf.base, { obj: ixfull, els });
+      }
+    }
     else if (e.params) val = { fn: { params: e.params, body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {

@@ -1857,6 +1857,7 @@ export const EN = {
   "sobra un «)»: revisa los paréntesis": "there is an extra «)»: check the parentheses",
   "falta cerrar un «(»: revisa los paréntesis": "a «(» is not closed: check the parentheses",
   "faltan por cerrar {0} «(»: revisa los paréntesis": "{0} «(» are not closed: check the parentheses",
+  "deriv: el orden es un entero de 1 a 9 (un número, o una variable del dibujo que vale uno)": "deriv: the order is a whole number from 1 to 9 (a number, or a drawing variable that equals one)",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

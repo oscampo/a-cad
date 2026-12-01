@@ -442,6 +442,23 @@ await t('lectura de programas: subíndice con paréntesis dentro, «and» antes 
   setDecimal(null);
 });
 
+await t('HermitePolynomials: orden de deriv como variable, e^a·e^b, «T_(1)::expr» como elemento de un vector de fórmulas', () => {
+  setAngleMode({ angles: 'rad', decimal: '.' });
+  const V = { n: { v: 5, r: false }, H: { fn: { params: ['z', 'n'], body: '(-1)^n*e^((z^2)/2)*deriv(e^(-(z^2)/2),z,n)' } } };
+  assert.equal(sym('deriv(e^(-z^2/2); z; n)', V), '-z^5*e^(-1/2*z^2)+10*z^3*e^(-1/2*z^2)-15*z*e^(-1/2*z^2)'); // antes: «el orden es un entero de 1 a 9»
+  assert.equal(sym('H(z,n)', V), '(-z^5+10*z^3-15*z)*(-1)^n'); // antes: los exponenciales sin juntar (y n como 4,15 en la comprobación)
+  assert.equal(sym('e^(a)*e^(-a)*z'), 'z');
+  assert.throws(() => evalExpr('e^{2}'), /Carácter no válido «\{»/); // las llaves quedan reservadas
+  const d = page('n:5', 'H(z,n):(-1)^n*e^((z^2)/2)*deriv(e^(-(z^2)/2),z,n)', 'T_(1)::H(z,n)');
+  d.angles = 'rad'; d.decimal = '.';
+  d.texts.b = { pt: 'qb', h: 1, font: '', open: true, text: '%\nfor k in 1..n:\n  T_(k+1):(deriv(T_(k),z))/k' }; d.pts.qb = { x: 0, y: -40 };
+  d.texts.o = { pt: 'qo', h: 1, font: '', text: '$$D(z):T\nD(0)=\nT_(1)==$$' }; d.pts.qo = { x: 0, y: -60 };
+  const s = shown(d);
+  assert.match(s, /D\(0\)=\[0; 15; 0; -10; 0; 1\]/); // como SMath
+  assert.match(s, /T_\(1\)-=\(-z\^5\+10\*z\^3-15\*z\)\*\(-1\)\^n/);
+  setAngleMode({}); setDecimal(null);
+});
+
 await t('MaclaurinSeries: derivadas de orden 5 a 9, «n!», paréntesis de más y una función usada como vector', () => {
   setAngleMode({ angles: 'rad', decimal: '.' }); // como el dibujo (en grados, d⁵/dx⁵ sin(x) lleva (π/180)⁵)
   assert.equal(sym('deriv(sin(x); x; 5)'), 'cos(x)'); // antes: la comprobación con diferencias finitas (orden > 4) rechazaba el resultado

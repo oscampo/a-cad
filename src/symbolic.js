@@ -268,9 +268,9 @@ function callMj(ctx, n) {
   if (f === 'nthroot') { if (A.length !== 2) throw err('nthroot(x; n) recibe 2 valores'); return ['Root', arg(0), arg(1)]; }
   if (f === 'deriv') {
     if (A.length < 2 || A.length > 3) throw err(`deriv(expresión${argText()} x) o deriv(expresión${argText()} x${argText()} n)`);
-    const x = sym(ctx, varArg(A[1], 'deriv')), k = A.length === 3 ? A[2] : { k: 'num', v: '1' };
-    if (k.k !== 'num' || !/^[1-9]$/.test(k.v)) throw err('deriv: el orden es un entero de 1 a 9');
-    return ['D', arg(0), ...Array(Number(k.v)).fill(x)];
+    const x = sym(ctx, varArg(A[1], 'deriv')), o = A.length === 3 ? derivOrder(A[2], ctx.vars) : 1;
+    if (o === null) throw err('deriv: el orden es un entero de 1 a 9 (un número, o una variable del dibujo que vale uno)');
+    return ['D', arg(0), ...Array(o).fill(x)];
   }
   if (f === 'integral') {
     if (A.length === 2) { ctx.indef = (ctx.indef || 0) + 1; return ['Integrate', arg(0), sym(ctx, varArg(A[1], 'integral'))]; }
@@ -838,7 +838,9 @@ function testEnv(free, vars, k) {
   // a*d-b*c vale 0 en todos los puntos y la comprobacion no tendria donde calcular (antes dependian solo del largo del nombre)
   [...free].sort().forEach((n, j) => {
     const s = scalarOf(vars?.[n]);
-    env[n] = own && s && s.v !== 0 ? { ...s, v: s.v * FACT[i] } : { v: PLAINV[i] * (1 + 0.173 * j + 0.0113 * j * j), r: false, ...(s?.d ? { d: s.d } : {}) };
+    // una variable del dibujo con valor entero y sin unidades (un orden, un exponente, un indice: n:5 en (-1)^n) se prueba con su valor exacto:
+    // con 5·0,83 = 4,15, (-1)^n no es un numero real y la comprobacion no tenia donde calcular
+    env[n] = s && !s.d && Number.isInteger(s.v) && s.v !== 0 ? { ...s } : own && s && s.v !== 0 ? { ...s, v: s.v * FACT[i] } : { v: PLAINV[i] * (1 + 0.173 * j + 0.0113 * j * j), r: false, ...(s?.d ? { d: s.d } : {}) };
   });
   return env;
 }
@@ -1008,20 +1010,26 @@ function symScalar(ast, vars, deg) {
     throw err('No tiene forma simbólica (o no la encuentro): usa integral(…) con límites, que es numérica');
   }
   if (hasHead(r.json, ['D', 'Derivative', 'Apply'])) throw err('No sé derivar alguna de las funciones de la expresión');
-  if (!(ast.k === 'call' && (ast.f === 'factor' || ast.f === 'expand'))) r = r.simplify(); // simplificar desharia lo factorizado o expandido
+  if (!(ast.k === 'call' && (ast.f === 'factor' || ast.f === 'expand'))) {
+    // e^a·e^b en un producto: el motor no los junta (e^(z²/2)·e^(−z²/2) quedaba sin simplificar y ni siquiera cancelaba z^6·X − z^6·X con
+    // los factores en otro orden: HermitePolynomials). Se juntan en e^(a+b) antes de simplificar
+    const cj = joinExps(r.json);
+    if (cj !== r.json) { try { r = ce.box(cj).evaluate(); } catch (e) { /* queda como estaba */ } }
+    r = r.simplify(); // simplificar desharia lo factorizado o expandido
+  }
   const text = fromMj(ctx, r.json);
   // comprobacion
   const free = [...new Set([...freeNames(ast), ...ctx.names.keys()])].filter((n) => !vars?.[n]?.fn); // tambien los nombres que trae la formula de una funcion del documento (x_1, x_2 en f(x))
   let good;
-  const hiDeriv = ast.k === 'call' && ast.f === 'deriv' && ast.args.length === 3 && ast.args[1].k === 'name' && ast.args[2].k === 'num' && Number(ast.args[2].v) > 4;
+  const hiDeriv = ast.k === 'call' && ast.f === 'deriv' && ast.args.length === 3 && ast.args[1].k === 'name' && (derivOrder(ast.args[2], vars) ?? 0) > 4;
   if (topInt) { const x = ast.args[1].v; good = verify(srcOf(inline(ast.args[0], vars)), `deriv(${text}${argText()} ${x})`, free, vars); }
   else if (hiDeriv) { // orden 5 a 9: las diferencias finitas no son confiables pasado el orden 4 (la comprobacion rechazaba resultados correctos); se comprueba como la
     // derivada primera (numerica, confiable) de la derivada simbolica de orden n−1, que a su vez quedo comprobada (hasta llegar al orden 4)
-    const n = Number(ast.args[2].v), x = ast.args[1].v;
+    const n = derivOrder(ast.args[2], vars), x = ast.args[1].v;
     const prev = symScalar({ ...ast, args: [ast.args[0], ast.args[1], { k: 'num', v: String(n - 1) }] }, vars, deg);
     good = verify(`deriv(${prev}${argText()} ${x})`, text, [...new Set([...free, ...freeNames(toAst(prev))])].filter((q) => !vars?.[q]?.fn), vars);
   }
-  else good = verify(srcOf(numericAst(inline(ast, vars))), text, free, vars);
+  else good = verify(srcOf(numericAst(hiDerivsAsSym(inline(ast, vars), vars, deg))), text, free, vars); // una derivada de orden > 4 dentro (H(z; n) con n:5): su resultado ya comprobado
   if (!good) throw err('El resultado no coincide con la expresión al comprobarlo con números: no lo muestro');
   return text;
 }
@@ -1031,6 +1039,52 @@ function symScalar(ast, vars, deg) {
 function declare() {}
 // La expresion con las funciones del documento cambiadas por su formula, para comprobarla con numeros: la derivada numerica cambia la
 // variable en el punto, y una funcion no ve ese cambio si la variable no es su parametro (en f(x):x_1^2*x_2, deriv(f(x); x_1) daria 0)
+// En MathJSON, cada producto con dos o mas exponenciales (["Exp", a] o ["Power", "ExponentialE", a]) queda con uno solo, ["Exp", a + b + …].
+// Devuelve el mismo objeto si no cambio nada.
+function joinExps(j) {
+  if (!Array.isArray(j)) return j;
+  let changed = false;
+  let args = j.slice(1).map((x) => { const y = joinExps(x); if (y !== x) changed = true; return y; });
+  if (j[0] === 'Multiply') {
+    // productos anidados y signos: (−z⁵·e^b)·e^a es un solo producto −1·z⁵·e^b·e^a (si no, los dos exponenciales no se veian juntos)
+    const flat = []; const push = (x) => { if (Array.isArray(x) && x[0] === 'Multiply') x.slice(1).forEach(push); else if (Array.isArray(x) && x[0] === 'Negate') { flat.push(-1); push(x[1]); } else flat.push(x); };
+    args.forEach(push);
+    if (flat.length !== args.length) { args = flat; changed = true; }
+    const expArg = (x) => (Array.isArray(x) && x[0] === 'Exp' ? x[1] : Array.isArray(x) && x[0] === 'Power' && x[1] === 'ExponentialE' ? x[2] : undefined);
+    const ex = args.map(expArg).filter((a) => a !== undefined);
+    if (ex.length >= 2) return ['Multiply', ...args.filter((x) => expArg(x) === undefined), ['Exp', ['Add', ...ex]]];
+    // e^a·(t1·e^b + t2·e^c): el exponencial entra a cada termino de la suma, donde se junta con el suyo
+    const hasExp = (x) => Array.isArray(x) && (expArg(x) !== undefined || x.slice(1).some(hasExp));
+    const si = args.findIndex((x) => Array.isArray(x) && x[0] === 'Add' && x.slice(1).some(hasExp));
+    if (ex.length === 1 && si >= 0) {
+      const e1 = args.find((x) => expArg(x) !== undefined), sum = args[si];
+      const rest = args.filter((x, q) => q !== si && x !== e1);
+      const dist = ['Add', ...sum.slice(1).map((t) => joinExps(['Multiply', t, e1]))];
+      return rest.length ? ['Multiply', ...rest, dist] : dist;
+    }
+  }
+  return changed ? [j[0], ...args] : j;
+}
+// El orden de deriv(e; x; n): un numero entero de 1 a 9, o una variable del dibujo que vale uno (n:5 y deriv(…; z; n)); null si no.
+function derivOrder(k, vars) {
+  const v = k?.k === 'num' ? Number(k.v) : k?.k === 'name' && vars?.[k.v] && !vars[k.v].fn && !vars[k.v].mat && !vars[k.v].vec ? vars[k.v].v : NaN;
+  return Number.isInteger(v) && v >= 1 && v <= 9 ? v : null;
+}
+// Las derivadas de orden 5 a 9 dentro de una expresion, cambiadas por su resultado simbolico (ya comprobado, ver symScalar): la comprobacion
+// con numeros no puede calcularlas (las diferencias finitas no son confiables pasado el orden 4) y rechazaba resultados correctos.
+function hiDerivsAsSym(n, vars, deg) {
+  if (!n || typeof n !== 'object') return n;
+  const R = (x) => hiDerivsAsSym(x, vars, deg);
+  if (n.k === 'call' && n.f === 'deriv' && n.args.length === 3 && n.args[1].k === 'name') {
+    const o = derivOrder(n.args[2], vars);
+    if (o !== null && o > 4) return toAst(symScalar({ ...n, args: [n.args[0], n.args[1], { k: 'num', v: String(o) }] }, vars, deg));
+  }
+  if (n.k === 'call') return { ...n, args: n.args.map(R) };
+  if (n.k === 'neg' || n.k === 'tr' || n.k === 'not') return { ...n, a: R(n.a) };
+  if (n.k === 'bin' || n.k === 'eq' || n.k === 'cmp' || n.k === 'logic') return { ...n, a: R(n.a), b: R(n.b) };
+  if (n.k === 'mat') return { ...n, rows: n.rows.map((r) => r.map(R)) };
+  return n;
+}
 function inline(n, vars, depth = 0) {
   if (!n || typeof n !== 'object') return n;
   const I = (x) => inline(x, vars, depth);
