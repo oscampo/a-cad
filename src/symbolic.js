@@ -61,6 +61,12 @@ export async function symLoadAll() { await loadSym(); await loadRules(); }
 const NAME = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/;
 const LOGIC_W = new Set(['and', 'or', 'not', 'xor']);
 const err = (m) => new Error(m);
+// Una cadena («"1"», «"x"») es un simbolo opaco: no es el numero que parece (a*"1" no se simplifica a a). Dentro del calculo viaja como un
+// nombre interno (zzstr0, zzstr1…), con el que el motor opera y la comprobacion con numeros le da un valor de prueba, como a una letra;
+// al mostrar el resultado vuelve a escribirse entre comillas (strBack).
+const STR_LIST = [], STR_IDX = new Map();
+const strAtom = (t) => { if (!STR_IDX.has(t)) { STR_IDX.set(t, STR_LIST.length); STR_LIST.push(t); } return 'zzstr' + STR_IDX.get(t); };
+const strBack = (s) => String(s).replace(/zzstr(\d+)/g, (_, n) => '"' + STR_LIST[Number(n)] + '"');
 function lex(src) {
   const s = String(src), out = [], dec = decimalMode();
   let i = 0;
@@ -79,6 +85,11 @@ function lex(src) {
     if (c === '_' && s[i + 1] === '(' && prev?.t === 'op' && (prev.v === ')' || prev.v === ']')) { out.push({ t: 'op', v: '_' }); i++; continue; } // «H(x;y)_(1;2)»: un elemento
     if (c === '_' && prev?.t === 'op' && (prev.v === ')' || prev.v === ']') && (m = /^_(\d+)(?![\w.])/.exec(s.slice(i)))) { out.push({ t: 'op', v: '_' }, { t: 'op', v: '(' }, { t: 'num', v: m[1] }, { t: 'op', v: ')' }); i += m[0].length; continue; } // «(A/2)_1» es «(A/2)_(1)» (antes, un nombre «_1» que multiplicaba)
     if (c === '\\' && /^\\det(?![A-Za-z])/.test(s.slice(i))) { i++; continue; } // «\det(A)» es det(A) (solo se dibuja distinto: |A|)
+    if (c === '"' || c === '“') { // una cadena: un simbolo opaco (ver strAtom); con comillas rectas o tipograficas (las del teclado del iPad)
+      const j = s.slice(i + 1).search(c === '"' ? /"/ : /[”"]/);
+      if (j < 0) throw err('Una cadena sin cerrar: van entre comillas, "texto"');
+      out.push({ t: 'name', v: strAtom(s.slice(i + 1, i + 1 + j)) }); i += j + 2; continue;
+    }
     if ((m = NAME.exec(s.slice(i)))) {
       let name = m[0], j = i + name.length;
       if (name.endsWith('_') && s[j] === '(') { name = name.slice(0, -1); j--; } // «C_(surf)»: el «_» es del subindice
@@ -852,7 +863,10 @@ export function symEval(src, { vars = null } = {}) {
   if (CACHE.has(key)) { const c = CACHE.get(key); if (c.err) throw err(c.err); return c; }
   if (!ce) { loadSym(); if (LOAD_ERR) throw err(LOAD_ERR); throw new SymPending(); } // sin conexion o sin cargador: el motivo; si no, «…» hasta que llegue
   let res;
-  try { res = symEval1d(src, vars, deg); } catch (e) { if (e.pending) throw e; CACHE.set(key, { err: e.message }); if (CACHE.size > 400) CACHE.clear(); throw e; }
+  try {
+    res = symEval1d(src, vars, deg);
+    res = { ...res, text: strBack(res.text), ...(res.mat ? { mat: res.mat.map((r) => r.map(strBack)) } : {}) }; // las cadenas, otra vez entre comillas
+  } catch (e) { if (e.pending) throw e; const msg = strBack(e.message); CACHE.set(key, { err: msg }); if (CACHE.size > 400) CACHE.clear(); throw msg === e.message ? e : err(msg); }
   CACHE.set(key, res); if (CACHE.size > 400) CACHE.clear();
   return res;
 }

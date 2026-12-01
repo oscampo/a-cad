@@ -414,4 +414,15 @@ await t('Runge-Kutta adaptativo: crear con un elemento, ^T con una T del dibujo 
   setDecimal(null);
 });
 
+await t('una cadena es un símbolo opaco en «==»: «[a,"2";3,4]*["1";b]» da [a*"1"+"2"*b; 3*"1"+4*b]', () => {
+  setDecimal('.');
+  assert.equal(sym('[a,"2";3,4]*["1";b]'), '[a*"1"+"2"*b; 3*"1"+4*b]');
+  assert.equal(sym('"1"+"1"'), '2*"1"'); // "1" no es el número 1
+  assert.equal(sym('"a"-"a"'), '0');
+  assert.equal(sym('[“1”;b]'), '["1"; b]'); // comillas tipográficas (teclado del iPad)
+  assert.throws(() => sym('"abc'), /sin cerrar/);
+  assert.match(shown(page('[a,"2";3,  4]*["1";b]==')), /-=\[a\*"“1”"\+"“2”"\*b; 3\*"“1”"\+4\*b\]/); // en el dibujo, como las cadenas de la entrada
+  setDecimal(null);
+});
+
 console.log(`\n${passed} pruebas de cálculo simbólico`);

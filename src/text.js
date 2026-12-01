@@ -300,7 +300,7 @@ function textValue1(doc, t) {
     const symShown = p.symq ? '-=' + symShow(st.symRes.get(dk)) : '';
     return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + (p.formula ? ':-=' : ':=') + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
   };
-  const symShow = (res) => (res?.text !== undefined ? showU(wrapNames(res.text)) : res?.pending ? '…' : '⚠');
+  const symShow = (res) => (res?.text !== undefined ? outStr(res.text, (q) => showU(wrapNames(q))) : res?.pending ? '…' : '⚠'); // una cadena del resultado («a*"1"») se dibuja como las de la entrada
   // «expr==»: el resultado simbolico con las variables y funciones de ese punto de la lectura (cuenta como una salida en el orden)
   function symVal(p) {
     const k0 = tid + ':' + oidx++, env = st?.outEnv.get(k0) || (vars ||= varsOf(doc));

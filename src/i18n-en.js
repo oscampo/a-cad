@@ -1844,6 +1844,7 @@ export const EN = {
   "Celdas vacías como texto vacío (\"\") en vez de 0": "Empty cells as empty text (\"\") instead of 0",
   "Opción del dibujo: vale para todas sus matrices y vectores, también al asignar un elemento más allá del final (v_5:1) o a un vector que no existía. Sin marcar, las posiciones vacías valen 0 y se puede calcular con ellas.": "Drawing option: it applies to all its matrices and vectors, also when assigning an element past the end (v_5:1) or to a vector that did not exist. Unchecked, empty positions equal 0 and can be computed with.",
   "al aplicar un cambio pasan a 0": "they become 0 when a change is applied",
+  "Una cadena sin cerrar: van entre comillas, \"texto\"": "An unclosed string: strings go in quotes, \"text\"",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",
