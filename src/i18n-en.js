@@ -1847,6 +1847,8 @@ export const EN = {
   "Una cadena sin cerrar: van entre comillas, \"texto\"": "An unclosed string: strings go in quotes, \"text\"",
   "Un «_» suelto: el subíndice va pegado a un nombre, como x_(1)": "A loose «_»: the subscript goes right after a name, like x_(1)",
   "{0}. Como fórmula tampoco se puede: {1}": "{0}. It cannot be done as a formula either: {1}",
+  "interp1(…, \"spline\"): los valores de xs deben ser distintos": "interp1(…, \"spline\"): the values of xs must be different",
+  "interp1(xs, ys, x, método, \"extrap\"): el método es \"linear\" (por defecto) o \"spline\" (cúbica); \"extrap\" extrapola fuera de la tabla": "interp1(xs, ys, x, method, \"extrap\"): the method is \"linear\" (default) or \"spline\" (cubic); \"extrap\" extrapolates outside the table",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

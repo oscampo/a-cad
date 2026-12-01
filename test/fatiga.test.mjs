@@ -65,7 +65,17 @@ t('interp1 con "extrap" (y "linear"); sin ella fuera de la tabla avisa', () => {
   near(E('interp1([0,1],[0,10],2,"extrap")').value, 20); near(E('interp1([0,1],[0,10],-1,"linear","extrap")').value, -10);
   assert.deepEqual(E('interp1([0,1,2],[0,10,40],[0.5,3],"extrap")').mat, [[5, 70]]);
   const q = E("interp1([0,1]*1'm, [0,10]*1'kN, 2'm, \"extrap\")"); near(q.value, 20000); assert.deepEqual(q.dim, [1, 1, -2, 0, 0, 0, 0]);
-  assert.throws(() => E('interp1([0,1],[0,10],0.5,"spline")'), /solo interpolación lineal/);
+  // "spline": cubica como en MATLAB (not-a-knot): reproduce exacto un polinomio cubico, aun con espaciado irregular y la tabla desordenada
+  near(E('interp1([0,1,2,3],[0,1,8,27],1.5,"spline")').value, 3.375);
+  E('interp1([0,1,2.5,3,4.2],[0,1,15.625,27,74.088],[0.5,2,3.7],"spline")').mat[0].forEach((v, i) => near(v, [0.125, 8, 50.653][i]));
+  near(E('interp1([3,0,2,1],[27,0,8,1],1.5,"spline")').value, 3.375);
+  near(E('interp1([0,1,2],[0,1,4],1.5,"spline")').value, 2.25); // 3 puntos: la parabola
+  near(E('interp1([0,2],[0,4],1.5,"spline")').value, 3); // 2 puntos: la recta
+  assert.throws(() => E('interp1([0,1,2,3],[0,1,8,27],4,"spline")'), /extrap/);
+  near(E('interp1([0,1,2,3],[0,1,8,27],4,"spline","extrap")').value, 64);
+  const qs = E("interp1([0,1,2,3]*1'm, [0,1,8,27]*1'kN, 1.5'm, \"spline\")"); near(qs.value, 3375); assert.deepEqual(qs.dim, [1, 1, -2, 0, 0, 0, 0]); // con unidades
+  assert.throws(() => E('interp1([0,1,1,3],[0,1,8,27],2,"spline")'), /distintos/);
+  assert.throws(() => E('interp1([0,1],[0,10],0.5,"cubica")'), /"linear" \(por defecto\) o "spline"/);
   assert.throws(() => E('interp1("a",[0,10],2)'), /no recibe cadenas/);
 });
 

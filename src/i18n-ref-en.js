@@ -366,6 +366,8 @@ export const REF_EN = {
   "1wd26f2q": "Interpolation and polynomials",
   "ncnyrz2m": "A polynomial is the vector of its coefficients, from highest degree to lowest: [1, 0, -2] is x² − 2.",
   "mkrq725m": "Linear interpolation in a table (x a number or a vector; keeps the units of ys). Outside the table it gives ⚠; with <code>interp1(xs; ys; x; \"extrap\")</code> it extrapolates using the first or last segment.",
+  "5wcgyt1a": "<code>interp1</code> with <code>\"spline\"</code>",
+  "9cdqsma7": "<b>Cubic</b> interpolation (spline, as in MATLAB): a smooth curve through all the points of the table, with continuous first and second derivatives. With 3 points it is the parabola through them. To graph it, a dense x vector: <code>tt:0..0.01..6</code> and the series <code>interp1(xs; ys; tt; \"spline\") vs tt</code>. It also accepts <code>\"extrap\"</code>.",
   "1yb15frp": "Value of the polynomial at x.",
   "1c7ismv13": "Roots (column); complex if there are any.",
   "1mg99hg17": "Degree-n polynomial by least squares.",

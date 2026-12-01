@@ -865,6 +865,27 @@ rngReset();
 function rnd01() { RNG = (RNG + 0x6d2b79f5) >>> 0; let t = RNG; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } // mulberry32
 const gauss = () => { let u = 0; while (u === 0) u = rnd01(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd01()); };
 const randDims = (A, name, from = 0) => { const n = A[from] ? intArg(A[from], `${name}(n, m)`, 'n', 1, 10000) : 1, m = A[from + 1] ? intArg(A[from + 1], `${name}(n, m)`, 'm', 1, 10000) : A[from] ? n : 1; sizeLim(n, m, name); return [n, m]; };
+// Spline cubica de interpolacion, como «spline» de MATLAB: pendientes s_i en los puntos (X creciente) con segunda derivada continua en los
+// interiores y la condicion «not-a-knot» en los extremos (la tercera derivada tambien es continua en el segundo y el penultimo punto). Con 3
+// puntos, la parabola que pasa por ellos; con 2, la recta. Sistema tridiagonal (algoritmo de Thomas).
+function splineSlopes(X, Y) {
+  const n = X.length, h = [], d = [];
+  for (let i = 0; i < n - 1; i++) { h.push(X[i + 1] - X[i]); if (!(h[i] > 0)) throw new Error('interp1(…, "spline"): los valores de xs deben ser distintos'); d.push((Y[i + 1] - Y[i]) / h[i]); }
+  if (n === 2) return [d[0], d[0]];
+  if (n === 3) { // la parabola: pendiente en cada punto
+    const c = (d[1] - d[0]) / (h[0] + h[1]);
+    return [d[0] - c * h[0], d[0] + c * h[0], d[1] + c * h[1]];
+  }
+  const a = new Array(n).fill(0), b = new Array(n).fill(0), c = new Array(n).fill(0), r = new Array(n).fill(0); // a: bajo la diagonal, b: diagonal, c: sobre ella
+  const x31 = h[0] + h[1], xn = h[n - 3] + h[n - 2];
+  b[0] = h[1]; c[0] = x31; r[0] = ((h[0] + 2 * x31) * h[1] * d[0] + h[0] * h[0] * d[1]) / x31;
+  for (let i = 1; i < n - 1; i++) { a[i] = h[i]; b[i] = 2 * (h[i - 1] + h[i]); c[i] = h[i - 1]; r[i] = 3 * (h[i] * d[i - 1] + h[i - 1] * d[i]); }
+  a[n - 1] = xn; b[n - 1] = h[n - 3]; r[n - 1] = (h[n - 2] * h[n - 2] * d[n - 3] + (2 * xn + h[n - 2]) * h[n - 3] * d[n - 2]) / xn;
+  for (let i = 1; i < n; i++) { const w = a[i] / b[i - 1]; b[i] -= w * c[i - 1]; r[i] -= w * r[i - 1]; }
+  const s = new Array(n); s[n - 1] = r[n - 1] / b[n - 1];
+  for (let i = n - 2; i >= 0; i--) s[i] = (r[i] - c[i] * s[i + 1]) / b[i];
+  return s;
+}
 const randOut = ([n, m], f) => (n === 1 && m === 1 ? { v: f(), r: false } : { m: Array.from({ length: n }, () => Array.from({ length: m }, f)) });
 const NF = {
   rand: { n: [0, 2], f: (A) => randOut(randDims(A, 'rand'), rnd01) }, // uniforme en [0, 1): rand(), rand(n) (n×n), rand(1, n) (una fila)
@@ -972,18 +993,21 @@ const NF = {
     let s = [0, 0]; const out = y.arr.map((z, i) => (i ? (s = cadd(s, cscale(cadd(z, y.arr[i - 1]), (x ? x.arr[i] - x.arr[i - 1] : 1) / 2))) : [0, 0]));
     return cvecOut(out, y.col, x ? mulDim(x.d, y.d) : y.d);
   } },
-  interp1: { n: [3, 5], opts: 3, f: (A) => { // interpolacion lineal: interp1(xs, ys, x), x un numero o un vector; con "extrap" (como en MATLAB) extrapola fuera de la tabla
+  interp1: { n: [3, 5], opts: 3, f: (A) => { // interpolacion en una tabla: interp1(xs, ys, x), x un numero o un vector; "linear" (por defecto) o "spline" (cubica, como en MATLAB); con "extrap" extrapola fuera de la tabla
     const xs = realVec(A[0], 'interp1'), ys = realVec(A[1], 'interp1'), q = A[2];
-    let extrap = false;
-    for (const o of A.slice(3)) { const w = typeof o.str === 'string' ? o.str.toLowerCase() : null; if (w === 'extrap') extrap = true; else if (w !== 'linear') throw new Error('interp1(xs, ys, x, "linear", "extrap"): por ahora solo interpolación lineal; "extrap" extrapola fuera de la tabla'); }
+    let extrap = false, cubic = false;
+    for (const o of A.slice(3)) { const w = typeof o.str === 'string' ? o.str.toLowerCase() : null; if (w === 'extrap') extrap = true; else if (w === 'spline') cubic = true; else if (w !== 'linear') throw new Error('interp1(xs, ys, x, método, "extrap"): el método es "linear" (por defecto) o "spline" (cúbica); "extrap" extrapola fuera de la tabla'); }
     if (xs.arr.length !== ys.arr.length || xs.arr.length < 2) throw new Error('interp1(xs, ys, x): xs e ys deben tener el mismo número de elementos (al menos 2)');
     if (!sameDim(xs.d, q.d) && !zero0(q)) throw new Error(`interp1(xs, ys, x): x debe tener las unidades de xs (${unitMsg(xs.d)})`);
     const idx = xs.arr.map((_, i) => i).sort((i, k) => xs.arr[i] - xs.arr[k]), X = idx.map((i) => xs.arr[i]), Y = idx.map((i) => ys.arr[i]);
+    const S = cubic ? splineSlopes(X, Y) : null; // pendientes en cada punto de la tabla (la cubica de cada tramo queda dada por sus extremos y sus pendientes)
     const one = (x) => {
       if (!extrap && (x < X[0] - 1e-12 * Math.abs(X[0]) || x > X[X.length - 1] + 1e-12 * Math.abs(X[X.length - 1]))) throw rt(`interp1: ${x} está fuera de la tabla (de ${X[0]} a ${X[X.length - 1]}); para extrapolar: interp1(xs, ys, x, "extrap")`);
       let k = 1; while (k < X.length - 1 && X[k] < x) k++; // fuera de la tabla, con el primer o el ultimo tramo
-      const t = X[k] === X[k - 1] ? 0 : (x - X[k - 1]) / (X[k] - X[k - 1]);
-      return Y[k - 1] + t * (Y[k] - Y[k - 1]);
+      const h = X[k] - X[k - 1], t = h === 0 ? 0 : (x - X[k - 1]) / h;
+      if (!S) return Y[k - 1] + t * (Y[k] - Y[k - 1]);
+      const t2 = t * t, t3 = t2 * t; // Hermite cubica en el tramo
+      return (2 * t3 - 3 * t2 + 1) * Y[k - 1] + (t3 - 2 * t2 + t) * h * S[k - 1] + (-2 * t3 + 3 * t2) * Y[k] + (t3 - t2) * h * S[k];
     };
     if (isC(q)) throw new Error('«interp1» no admite números complejos');
     return withD(isM(q) ? { m: q.m.map((r) => r.map(one)) } : { v: one(q.v), r: false }, ys.d);
