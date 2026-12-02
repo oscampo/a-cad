@@ -75,6 +75,24 @@ t('en el dibujo: es una definicion en el orden de lectura; colapsado muestra la 
   assert.equal(clean(shownText(d, g).text), '$$g(2)=⚠$$');
 });
 
+t('funcion como argumento y alcance del script: las locales ven los parametros y variables del script, y el nombre suelto de una funcion se pasa a otra', () => {
+  const D = '$$', d = newDoc();
+  const txt = (y, s) => d.texts[addText(d, addPoint(d, 0, y), s, {})];
+  txt(100, D + 'H(s):10/((s+2)*(s+10))' + D);
+  txt(90, D + 'a:100' + D); // una variable del dibujo con el nombre del parametro: dentro del script manda el parametro
+  txt(80, '%f(a):\n  g(w): w+a\n  n:10\n  h(w): g(w)*n\n  n:20\n  h(1)');
+  txt(70, '%resp(G):\n  mf(w): abs(G(w*j))\n  pf(w): angle(G(w*j))\n  [mf(1); pf(1)]');
+  txt(60, '%dos(f,x):\n  f(x)+f(x+1)');
+  const o = (y, s) => clean(shownText(d, txt(y, D + s + D)).text);
+  assert.deepEqual(textVarErrors(d), []);
+  assert.equal(o(50, 'f(5)='), '$$f(5)=120$$'); // g ve a=5 (no la a del dibujo), h ve el n de cuando se llama (20), g ve a desde h
+  assert.equal(o(40, 'resp(H)='), '$$resp(H)=[0.445; -32.276]$$');
+  assert.equal(o(30, 'dos(H; 1)='), '$$dos(H; 1)=0.511$$'); // H(1)+H(2)
+  assert.equal(o(20, 'dos(H; 1)-H(1)-H(2)='), '$$dos(H; 1)-H(1)-H(2)=≈0$$');
+  assert.equal(o(10, 'mf(1)='), '$$mf(1)=⚠$$'); // las locales siguen sin verse afuera
+  assert.equal(o(0, 'H='), '$$H=⚠$$'); // el nombre suelto de una funcion solo se pasa como argumento de una funcion propia
+});
+
 t('edicion como codigo: Enter conserva la sangria (y suma tras «:»), Tab sangra, Shift+Tab quita sangria', () => {
   const v = '%f(x):';
   let r = codeKey('Enter', false, v, v.length, v.length);

@@ -105,6 +105,20 @@ t('fase 3: el bloque se dibuja colapsado o con sus nombres públicos; avisa áng
   d.angles = 'rad'; assert.match(blk(), /⚠ la biblioteca usa ángulos en grados y este documento en radianes/);
 });
 
+t('un script de la biblioteca: sus funciones locales ven sus parametros y una funcion pasada como argumento viaja como tal', () => {
+  setDecimal('.');
+  const L = newDoc(); L.decimal = '.';
+  addText(L, addPoint(L, 0, 100), '%f(a):\n  g(w): w+a\n  n:10\n  h(w): g(w)*n\n  h(1)', {});
+  addText(L, addPoint(L, 0, 90), '%ap(G,x):\n  G(x)+1', {});
+  L.lib = { on: true, name: 'Prueba', alias: 'PR', version: 1, exports: ['f', 'ap'], angles: 'deg' };
+  const d = newDoc(); d.decimal = '.';
+  addText(d, addPoint(d, 0, 300), '▸ Prueba', { anchor: 'tl' }); d.texts[Object.keys(d.texts)[0]].lib = libPayload(L);
+  addText(d, addPoint(d, 0, 250), '$$q(s):s*2$$', {});
+  const o = (y, q) => shownText(d, d.texts[addText(d, addPoint(d, 0, y), '$$' + q + '$$', { anchor: 'tl' })]).text.replace(/[-]/g, '').replace('color(gray)(PR.)', 'PR.');
+  assert.equal(o(240, 'PR.f(5)='), '$$PR.f(5)=60$$');
+  assert.equal(o(230, 'PR.ap(q; 4)='), '$$PR.ap(q; 4)=9$$');
+});
+
 t('una función privada que se usa dentro de un índice viaja con la biblioteca (m_(uno(n)), al leer y al asignar)', () => {
   setDecimal('.');
   const L = newDoc(); L.decimal = '.';

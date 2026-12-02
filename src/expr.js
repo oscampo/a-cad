@@ -1529,9 +1529,10 @@ function withUnknowns(s, vars) {
   }
   return out;
 }
-function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null } = {}) {
+function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null, scope = null } = {}) {
   const S = rewriteSeries(String(src ?? ''));
   vars = withLocals(S, withUnknowns(S, vars));
+  if (scope) scope.v = vars; // el alcance de un script: las variables con que se calcula su programa (ver callUser)
   const toks = tokenizeC(S, vars);
   if (!toks.length) throw new Error('Escribe un valor');
   let p = 0;
@@ -2169,15 +2170,22 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (va && A.length < nFix) throw new Error(`«${name}» recibe al menos ${nFix}: ${name}(${f.params.join(argText() + ' ')})`);
     if (!va && A.length !== f.params.length) throw new Error(`«${name}» recibe ${f.params.length === 1 ? 'un valor' : dotArgs() ? `${f.params.length} valores separados por «,»` : `${f.params.length} valores separados por «;»`}: ${name}(${f.params.join(argText() + ' ')})`);
     if (depth >= 200) throw new Error(`«${name}» se llama a sí misma demasiadas veces (200 niveles)`);
-    const g = globals || vars, local = { ...(vars[name].formula ? vars : g), ...(f.lib || {}) }; // una formula «f::…» ve las variables de donde se usa (las locales de un programa tambien) // f.lib: las funciones locales de un script (ver script.js)
-    const keep = (a) => a.cells ? { cells: a.cells } : isS(a) ? { ...a } : isM(a) ? wd({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}) }, a.d) : { v: a.v, ...(a.im ? { im: a.im } : {}), r: !!a.r, d: a.d };
+    const g = globals || vars, local = f.env ? { ...f.env.v } : { ...(vars[name].formula ? vars : g), ...(f.lib || {}) }; // una formula «f::…» ve las variables de donde se usa (las locales de un programa tambien) // f.lib: las funciones locales de un script (ver script.js)
+    // un script con firma: sus funciones locales ven sus parametros y variables (el alcance del script, con el valor que tengan al llamarlas),
+    // no solo las del dibujo; cada una lleva ese alcance (no enumerable: el estado del dibujo se compara con JSON.stringify)
+    // (el programa se evalua sobre una copia de estas variables: evalExpr deja en scope.v la que usa, para que las locales vean lo que el programa asigna)
+    const scope = f.scope && f.lib && !f.env ? { v: local } : null;
+    if (scope) for (const [gn, lf] of Object.entries(f.lib)) {
+      const w = { params: lf.fn.params, body: lf.fn.body }; Object.defineProperty(w, 'lib', { value: f.lib }); Object.defineProperty(w, 'env', { value: scope }); local[gn] = { fn: w };
+    }
+    const keep = (a) => a.fnv ? { fn: a.fnv.fn } : a.cells ? { cells: a.cells } : isS(a) ? { ...a } : isM(a) ? wd({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}) }, a.d) : { v: a.v, ...(a.im ? { im: a.im } : {}), r: !!a.r, d: a.d };
     if (va) local.varargin = { args: A.slice(nFix).map(keep), loc: true };
     local.nargin = { v: A.length, r: false, loc: true };
-    f.params.slice(0, nFix).forEach((q, i) => { local[q] = A[i].cells ? { cells: A[i].cells } : isS(A[i]) ? { ...A[i] } : isM(A[i]) ? wd({ mat: A[i].m, ...(A[i].mi ? { mi: A[i].mi } : {}) }, A[i].d) : { v: A[i].v, ...(A[i].im ? { im: A[i].im } : {}), r: !!A[i].r, d: A[i].d }; });
+    f.params.slice(0, nFix).forEach((q, i) => { local[q] = A[i].fnv ? { fn: A[i].fnv.fn } : A[i].cells ? { cells: A[i].cells } : isS(A[i]) ? { ...A[i] } : isM(A[i]) ? wd({ mat: A[i].m, ...(A[i].mi ? { mi: A[i].mi } : {}) }, A[i].d) : { v: A[i].v, ...(A[i].im ? { im: A[i].im } : {}), r: !!A[i].r, d: A[i].d }; });
     f.params.slice(0, nFix).forEach((q, i) => { if (A[i]?.gen) bindGen(local, q, A[i].gen, true); }); // un parametro que es un punto, una linea…: tiene sus propiedades (p.x, l.L)
     try {
       const memOut = depth === 0 ? {} : null; // la llamada de mas afuera guarda lo que sus locales dibujaron (takeMembers)
-      const r = evalExpr(f.body, { radians, vars: local, allowMat: true, allowCplx: true, depth: depth + 1, globals: g, members: memOut });
+      const r = evalExpr(f.body, { radians, vars: local, allowMat: true, allowCplx: true, depth: depth + 1, globals: g, members: memOut, scope });
       if (memOut) LAST_MEMBERS = memOut;
       if (typeof r.str === 'string') return r.gen ? { str: r.str, gen: r.gen } : { str: r.str }; // gen: los datos del objeto que dibuja (ver point)
       if (r.strs) return { strs: r.strs, ...(r.col ? { col: true } : {}) };
@@ -2486,7 +2494,12 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const A = [];
       const fp = vars[k.v].fn.params;
       if (isOp(')') && !(fp.length === 1 && fp[0] === 'varargin')) throw new Error(`«${k.v}» necesita al menos un valor`);
-      if (!isOp(')')) for (;;) { A.push(cmp()); if (peek()?.t === 'sep') { p++; continue; } break; } // f() solo con f(varargin)
+      if (!isOp(')')) for (;;) {
+        // una funcion de texto como argumento («bode(H)»): llega como la funcion misma, para llamarla dentro con G(w); solo asi, el nombre suelto
+        const t0 = peek(), t1 = toks[p + 1], fv = t0 && (t0.t === 'ufn' || t0.t === 'var') ? vars[t0.v] : null;
+        if (fv?.fn && !fv.formula && t1 && (t1.t === 'sep' || (t1.t === 'op' && t1.v === ')'))) { p++; A.push({ fnv: fv }); } else A.push(cmp());
+        if (peek()?.t === 'sep') { p++; continue; } break;
+      } // f() solo con f(varargin)
       if (!isOp(')')) throw new Error('Falta cerrar un paréntesis');
       p++;
       return callUser(k.v, A);
