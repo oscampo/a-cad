@@ -567,6 +567,8 @@ export function solveCall(expr) {
 // «T_(1)::expr», «T_(m+1)::expr»: la posicion (un solo indice, la misma regla que «T_(1):valor»: las variables de adentro existen y son
 // numeros) si la base no existe o es un vector de formulas; null si es un nombre.
 function formulaPos(name, cur, dimVars) {
+  const dg = /^([^.]+?)_([1-9]\d*)$/u.exec(name); // «T_1::expr» es lo mismo que «T_(1)::expr» (x_i = x_(i) con i un entero positivo)
+  if (dg && !(name in cur) && !(dg[1] in dimVars) && !(cur[dg[1]] && !cur[dg[1]].formula)) return { base: dg[1], p: Number(dg[2]) };
   const par = /^(.+?)_\((.+)\)$/u.exec(name);
   if (!par || (name in cur)) return null;
   const [, base, inner] = par, old = cur[base];

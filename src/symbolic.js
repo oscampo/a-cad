@@ -277,7 +277,10 @@ function callMj(ctx, n) {
     if (A.length < 2 || A.length > 3) throw err(`deriv(expresión${argText()} x) o deriv(expresión${argText()} x${argText()} n)`);
     const x = sym(ctx, varArg(A[1], 'deriv')), o = A.length === 3 ? derivOrder(A[2], ctx.vars) : 1;
     if (o === null) throw err(`deriv: el orden es un entero de 0 a ${DERIV_MAX} (un número, o una variable del dibujo que vale uno)`);
-    return o === 0 ? arg(0) : ['D', arg(0), ...Array(o).fill(x)]; // orden 0: la expresion misma
+    // el orden dado por una variable (n:5): esa variable vale 5 en toda la expresion que se deriva (z^n es z^5), no solo como orden; si no,
+    // quedaba n como simbolo dentro del resultado (z^(n-5)...), que en z=0 daba 0^(-1)
+    const e0 = A.length === 3 && A[2].k === 'name' ? toMj(ctx, substAst(A[0], { [A[2].v]: { k: 'num', v: String(o) } })) : arg(0);
+    return o === 0 ? e0 : ['D', e0, ...Array(o).fill(x)]; // orden 0: la expresion misma
   }
   if (f === 'integral') {
     if (A.length === 2) { ctx.indef = (ctx.indef || 0) + 1; return ['Integrate', arg(0), sym(ctx, varArg(A[1], 'integral'))]; }
@@ -476,7 +479,10 @@ function progAssign(t, v, env, vars, X) {
   if (isMat(v)) throw err(`«${t}»: una celda recibe un solo valor, no una matriz`);
   const pos = sb.at.map((a) => progInt(X(a), vars, 'Un subíndice'));
   if (pos.length > 2 || pos.some((q) => q < 1)) throw err(`«${t}»: un elemento lleva una o dos posiciones, desde 1`);
-  const old = env.get(sb.base);
+  let old = env.get(sb.base);
+  // un vector de formulas del dibujo (T_(1)::L(z; n), y el bloque agrega T_(k+1)): el programa sigue con lo que ya valia T, no empieza de cero
+  // (sin esto, T_(1) quedaba como 0 en el resultado, aunque la derivada lo leia bien)
+  if (!old && vars?.[sb.base]?.formula) { try { const fa = formulaAst(sb.base, vars, 0); if (fa?.k === 'mat') old = { k: 'mat', rows: fa.rows }; } catch (e) { /* empieza de cero */ } }
   if (old && old.k !== 'mat') throw err(`«${sb.base}» no es un vector ni una matriz: no lleva índice`);
   const rows = old ? old.rows.map((r) => r.slice()) : [[]];
   const [i, j] = pos.length === 2 ? pos : rows.length === 1 && rows[0].length > 1 ? [1, pos[0]] : [pos[0], 1]; // uno nuevo o de un elemento crece como columna
@@ -1055,7 +1061,7 @@ function symScalar(ast, vars, deg) {
   else if (hiDeriv) { // orden 5 a 9: las diferencias finitas no son confiables pasado el orden 4 (la comprobacion rechazaba resultados correctos); se comprueba como la
     // derivada primera (numerica, confiable) de la derivada simbolica de orden n−1, que a su vez quedo comprobada (hasta llegar al orden 4)
     const n = derivOrder(ast.args[2], vars), x = ast.args[1].v;
-    const prev = symScalar({ ...ast, args: [ast.args[0], ast.args[1], { k: 'num', v: String(n - 1) }] }, vars, deg);
+    const prev = symScalar(orderAsNum(ast, n - 1, n), vars, deg);
     good = verify(`deriv(${prev}${argText()} ${x})`, text, [...new Set([...free, ...freeNames(toAst(prev))])].filter((q) => !vars?.[q]?.fn), vars);
   }
   else good = verify(srcOf(numericAst(hiDerivsAsSym(inline(ast, vars), vars, deg))), text, free, vars); // una derivada de orden > 4 dentro (H(z; n) con n:5): su resultado ya comprobado
@@ -1095,6 +1101,11 @@ function joinExps(j) {
   return changed ? [j[0], ...args] : j;
 }
 // El orden de deriv(e; x; n): un numero entero de 1 a 9, o una variable del dibujo que vale uno (n:5 y deriv(…; z; n)); null si no.
+// «deriv(f; x; n)» con el orden como numero (o, si lo daba una variable «n», con esa variable cambiada por su valor dentro de f: z^n -> z^5). from: el valor que tenia la variable.
+function orderAsNum(call, o, from = o) {
+  const a2 = call.args[2], f = a2?.k === 'name' ? substAst(call.args[0], { [a2.v]: { k: 'num', v: String(from) } }) : call.args[0];
+  return { ...call, args: [f, call.args[1], { k: 'num', v: String(o) }] };
+}
 function derivOrder(k, vars) {
   const v = k?.k === 'num' ? Number(k.v) : k?.k === 'name' && vars?.[k.v] && !vars[k.v].fn && !vars[k.v].mat && !vars[k.v].vec ? vars[k.v].v : NaN;
   return Number.isInteger(v) && v >= 0 && v <= DERIV_MAX ? v : null;
@@ -1107,7 +1118,7 @@ function hiDerivsAsSym(n, vars, deg) {
   const R = (x) => hiDerivsAsSym(x, vars, deg);
   if (n.k === 'call' && n.f === 'deriv' && n.args.length === 3 && n.args[1].k === 'name') {
     const o = derivOrder(n.args[2], vars);
-    if (o !== null && o > 4) return toAst(symScalar({ ...n, args: [n.args[0], n.args[1], { k: 'num', v: String(o) }] }, vars, deg));
+    if (o !== null && o > 4) return toAst(symScalar(orderAsNum(n, o), vars, deg));
   }
   if (n.k === 'call' && n.f === 'deriv' && n.args.length >= 2 && n.args[1].k === 'name') {
     // derivadas anidadas (T_(k+1):deriv(T_(k); z)/k en un for, como en LaguerrePolynomials): la comprobacion numerica de cada derivada primera dentro de otra

@@ -179,6 +179,16 @@ await t('derivadas anidadas en un for (LaguerrePolynomials con n:5): la comproba
   assert.ok(Date.now() - t0 < 4000, 'tardo ' + (Date.now() - t0) + ' ms (antes, 6 s con 5 niveles y un minuto con el for de Laguerre)');
 });
 
+await t('LaguerrePolynomials.json: el orden dado por una variable (n:5) vale 5 también dentro de z^n; T_1:: + un bloque con T_(k+1); D(0)=', () => {
+  const V = { L: { fn: { params: ['z', 'n'], body: 'e^z/(n!)*deriv(e^(-z)*z^n,z,n)' } }, n: { v: 3, r: false } };
+  assert.equal(sym('L(z,n)', V), '(-z^3+9*z^2-18*z+6)/factorial(n)'); // antes: z^(n-3)… con n suelto, que en z=0 daba 0^(-1)
+  const d = page('n:5', 'L(z,n):e^z/(n!)*deriv(e^(-z)*z^n,z,n)', 'T_1::L(z,n)', 'D(z):T', 'D(0)=');
+  d.texts.t2b = { pt: 'p0', h: 1, font: '', open: true, text: '%\nfor k in 1..n:\n  T_(k+1):(deriv(T_(k),z))/k' };
+  d.pts.p9 = { x: 0, y: -25 }; d.texts.t2b.pt = 'p9'; d.decimal = '.'; // el bloque va entre T_1:: y D(z)
+  setDecimal('.');
+  try { assert.match(shown(d), /D\(0\)=\[1; -5; 5; -1\.667; 0\.208; -0\.008\]/); } finally { setDecimal(null); } // los coeficientes de L_5: 1, -5, 5, -5/3, 5/24, -1/120
+});
+
 await t('condiciones con and, or, not y xor (y ∧ ∨ ¬ ⊕) en programas', () => {
   const V = { a: { v: 2, r: false }, b: { v: 0, r: false }, pick: { fn: { params: ['p', 'q'], body: 'if(p>0 and q>0; x^p; if(not (p>0) or q<0; 1/x; x))' } } };
   assert.equal(sym('pick(2; 3)', V), 'x^2');
