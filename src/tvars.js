@@ -4,7 +4,7 @@
 import { dataVersion } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
-import { evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
+import { evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, noteFvarsFn, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
 import { nameToId, listNames } from './names.js';
 import { splitMath } from './mathlayout.js';
 import { parseUnit, sameDim, unitMsg, setUserUnits, addUserUnit, onDocUnits, unitsVersion, UNIT_NAME_RE } from './units.js';
@@ -211,7 +211,8 @@ export function scriptStmt(s) {
       SCRIPTS.set(s, r);
       return r;
     }
-    r = { k: 'def', script: true, name: q.name || '', sig: q.sig, expr: q.body || '0', ...(q.params ? { params: q.params.join(';') } : {}), ...(q.lib && Object.keys(q.lib).length ? { lib: q.lib, ...(q.params ? { scope: true } : {}) } : {}), ...(q.err ? { err: q.err } : {}) };
+    if (q.fvars) noteFvarsFn(q.name);
+    r = { k: 'def', script: true, name: q.name || '', sig: q.sig, expr: q.body || '0', ...(q.params ? { params: q.params.join(';') } : {}), ...(q.fvars ? { fvars: q.fvars } : {}), ...(q.lib && Object.keys(q.lib).length ? { lib: q.lib, ...(q.params ? { scope: true } : {}) } : {}), ...(q.err ? { err: q.err } : {}) };
     if (SCRIPTS.size > 500) SCRIPTS.clear();
     SCRIPTS.set(s, r);
   }
@@ -382,7 +383,7 @@ function readingEvents(doc, probes = []) {
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {
-      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true, bnames: p.bnames } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.scope ? { scope: true } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}) });
+      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true, bnames: p.bnames } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.scope ? { scope: true } : {}), ...(p.fvars ? { fvars: p.fvars } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}) });
       else out.push({ kind: 'out', tid: it.tid, idx: oi++, expr: p.expr, ...(p.sym ? { sym: true } : {}) });
     }
   }
@@ -703,7 +704,8 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       for (const d of L.defs || []) {
         const key = A + '.' + d.name, q = qualifyDef(d, names, A);
         let val = null;
-        if (d.params) val = { fn: { params: d.params, body: q.expr, ...(q.lib ? { lib: q.lib, ...(d.scope ? { scope: true } : {}) } : {}) } };
+        if (d.fvars) noteFvarsFn(d.name);
+        if (d.params) val = { fn: { params: d.params, ...(d.fvars ? { fvars: d.fvars } : {}), body: q.expr, ...(q.lib ? { lib: q.lib, ...(d.scope ? { scope: true } : {}) } : {}) } };
         else {
           try { val = valOf(evalDef(q.expr, d.unit, q.lib ? { ...cur, ...q.lib } : cur)); }
           catch (err) { st.errs.set(key, `«${key}»: ${hint(err.message)}`); }
@@ -800,7 +802,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
         formulaStores.set(pf.base, { obj: ixfull, els });
       }
     }
-    else if (e.params) val = { fn: { params: e.params, body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib, ...(e.scope ? { scope: true } : {}) } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
+    else if (e.params) val = { fn: { params: e.params, ...(e.fvars ? { fvars: e.fvars } : {}), body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib, ...(e.scope ? { scope: true } : {}) } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
         const rg = e.script ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango

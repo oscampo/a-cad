@@ -16,7 +16,7 @@ export function libDefs(doc) {
     if (!d.name) continue;
     defs.delete(d.name); // la ultima definicion de cada nombre, en su lugar del orden de lectura
     const help = d.script ? scriptHelp(doc.texts?.[d.tid]?.text) : ''; // las lineas «#» tras la firma: viajan con la biblioteca (el script va compilado)
-    defs.set(d.name, { name: d.name, kind: d.script ? 'script' : d.params ? 'fn' : 'var', expr: d.expr, params: d.params || null, lib: d.lib || null, ...(d.scope ? { scope: true } : {}), ...(d.unit ? { unit: d.unit } : {}), ...(help ? { help } : {}), err: st.errs.get(d.name) || null });
+    defs.set(d.name, { name: d.name, kind: d.script ? 'script' : d.params ? 'fn' : 'var', expr: d.expr, params: d.params || null, lib: d.lib || null, ...(d.scope ? { scope: true } : {}), ...(d.fvars ? { fvars: d.fvars } : {}), ...(d.unit ? { unit: d.unit } : {}), ...(help ? { help } : {}), err: st.errs.get(d.name) || null });
   }
   return { defs, st };
 }

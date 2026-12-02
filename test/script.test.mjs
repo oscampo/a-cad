@@ -92,7 +92,13 @@ t('funcion como argumento y alcance del script: las locales ven los parametros y
   assert.equal(o(40, 'resp(H)='), '$$resp(H)=[0.445; -32.276]$$');
   assert.equal(o(30, 'dos(H; 1)='), '$$dos(H; 1)=0.511$$'); // H(1)+H(2)
   assert.equal(o(20, 'dos(H; 1)-H(1)-H(2)='), '$$dos(H; 1)-H(1)-H(2)=≈0$$');
-  assert.equal(o(12, 'bd(H)='), '$$bd(H)=0.208$$'); // con «G(s)» en la firma
+  assert.equal(o(12, 'bd(H(s))='), '$$bd(H(s))=0.208$$'); // con «G(s)» en la firma, el argumento es una expresion de s: bd(H(s))
+  assert.equal(o(11, 'bd(s^2+1)='), '$$bd(s^2+1)=5$$'); // cualquier expresion de s (s no es una variable del dibujo)
+  assert.equal(o(9, 'bd(H)='), '$$bd(H)=⚠$$'); // el nombre suelto de la funcion no vale aqui: «H es una función: … escríbela con su variable»
+  txt(8, D + 's:100' + D); // una s del dibujo no se mete: dentro del script manda la de la firma
+  assert.equal(o(7, 'bd(s+1)='), '$$bd(s+1)=3$$');
+  txt(6, '%via(G(s), k):\n  bd(G(s))*k'); // la expresion llega a otro script con su firma
+  assert.equal(o(5, 'via(s^2; 10)='), '$$via(s^2; 10)=40$$');
   assert.equal(o(10, 'mf(1)='), '$$mf(1)=⚠$$'); // las locales siguen sin verse afuera
   assert.equal(o(0, 'H='), '$$H=⚠$$'); // el nombre suelto de una funcion solo se pasa como argumento de una funcion propia
 });

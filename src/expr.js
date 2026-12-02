@@ -1515,11 +1515,26 @@ export function rewriteSeries(S) {
   return rewriteIntegrals(rewriteIndef(rewriteSums(S)));
 }
 // La incognita de fzero(…; x; …) puede no existir todavia: se le da un lugar para poder leer la formula (no tiene valor; lo pone fzero).
+const FVN = new Set(); // nombres de las funciones con un parametro «G(s)» en su firma (ver script.js): su argumento es una expresion de s
+export const noteFvarsFn = (n) => { FVN.add(String(n)); };
 function withUnknowns(s, vars) {
-  if (!/fzero|integral|deriv|sumatoria|productoria/i.test(s)) return vars;
+  const fvHit = FVN.size > 0 && [...FVN].some((n) => s.includes(n));
+  if (!fvHit && !/fzero|integral|deriv|sumatoria|productoria/i.test(s)) return vars;
   let out = vars;
   const lt = tokenizeC(s, vars, true);
   for (let i = 0; i < lt.length; i++) {
+    const uf = lt[i].t === 'ufn' ? vars?.[lt[i].v]?.fn : null;
+    if (uf?.fvars && lt[i + 1]?.t === 'op' && lt[i + 1].v === '(') { // «bode(H(s))»: la s del argumento no es una variable del dibujo, es la que declara la firma
+      let d = 0, a = 0;
+      for (let j = i + 2; j < lt.length; j++) {
+        const t = lt[j];
+        if (t.t === 'op' && (t.v === '(' || t.v === '[')) d++;
+        else if (t.t === 'op' && (t.v === ')' || t.v === ']')) { if (d === 0) break; d--; }
+        else if (t.t === 'sep' && d === 0) a++;
+        else if ((t.t === 'var' || t.t === 'ufn') && uf.fvars[uf.params[a]]?.includes(t.v) && !(vars && Object.prototype.hasOwnProperty.call(vars, t.v))) { out = { ...(out || {}) }; out[t.v] = { v: NaN, r: false, unk: true }; }
+      }
+      continue;
+    }
     if (!(lt[i].t === 'id' && (lt[i].v === 'fzero' || lt[i].v === 'integral' || lt[i].v === 'deriv' || lt[i].v === 'sumatoria' || lt[i].v === 'productoria') && lt[i + 1]?.t === 'op' && lt[i + 1].v === '(')) continue; // la incognita de fzero o la variable de integral
     let d = 0, j = i + 2;
     for (; j < lt.length; j++) { const t = lt[j]; if (t.t === 'op' && (t.v === '(' || t.v === '[')) d++; else if (t.t === 'op' && (t.v === ')' || t.v === ']')) { if (d === 0) break; d--; } else if (t.t === 'sep' && d === 0) break; }
@@ -2495,6 +2510,18 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const fp = vars[k.v].fn.params;
       if (isOp(')') && !(fp.length === 1 && fp[0] === 'varargin')) throw new Error(`«${k.v}» necesita al menos un valor`);
       if (!isOp(')')) for (;;) {
+        const fvn = vars[k.v].fn.fvars?.[fp[A.length]]; // un parametro declarado «G(s)» en la firma del script: recibe una expresion de s (bode(H(s))), que no se calcula aqui sino cuando el script llama G(valor)
+        if (fvn) {
+          let q = p, d = 0;
+          for (; q < toks.length; q++) { const t = toks[q]; if (t.t === 'op' && (t.v === '(' || t.v === '[')) d++; else if (t.t === 'op' && (t.v === ')' || t.v === ']')) { if (!d) break; d--; } else if (t.t === 'sep' && !d) break; }
+          if (q === p) throw new Error(`«${k.v}» recibe una expresión de ${fvn.join(', ')}, p. ej. ${k.v}(H(${fvn.join(', ')}))`);
+          const f1 = toks[p];
+          if (q - p === 1 && (f1.t === 'ufn' || f1.t === 'var') && vars[f1.v]?.fn && !vars[f1.v].formula) throw new Error(`«${f1.v}» es una función: para «${k.v}» escríbela con su variable, ${f1.v}(${fvn.join(', ')})`);
+          const w = { params: fvn, body: S.slice(f1.i, toks[q - 1].j) };
+          Object.defineProperty(w, 'env', { value: { v: vars } }); // se calcula con las variables de donde se escribió
+          A.push({ fnv: { fn: w } }); p = q;
+          if (peek()?.t === 'sep') { p++; continue; } break;
+        }
         // una funcion de texto como argumento («bode(H)»): llega como la funcion misma, para llamarla dentro con G(w); solo asi, el nombre suelto
         const t0 = peek(), t1 = toks[p + 1], fv = t0 && (t0.t === 'ufn' || t0.t === 'var') ? vars[t0.v] : null;
         if (fv?.fn && !fv.formula && t1 && (t1.t === 'sep' || (t1.t === 'op' && t1.v === ')'))) { p++; A.push({ fnv: fv }); } else A.push(cmp());

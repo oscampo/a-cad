@@ -1888,6 +1888,8 @@ export const EN = {
   "Imposible con las restricciones actuales: la razón no cambió": "Impossible with the current constraints: the ratio did not change",
   "{0}: razón {1}{2}": "{0}: ratio {1}{2}",
   " (el punto que avanza pasó al otro extremo de la línea de la rueda: es su centro)": " (the moving point moved to the other end of the wheel line: it is its center)",
+  "«{0}» recibe una expresión de {1}, p. ej. {2}(H({3}))": "«{0}» takes an expression of {1}, e.g. {2}(H({3}))",
+  "«{0}» es una función: para «{1}» escríbela con su variable, {2}({3})": "«{0}» is a function: for «{1}», write it with its variable, {2}({3})",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

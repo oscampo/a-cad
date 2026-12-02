@@ -28,7 +28,7 @@ const ASG_RE = new RegExp('^(' + NAME + ')\\s*:=?\\s*(.*)$');
 const S = '; '; // separador de los argumentos que arma la traduccion: «;» separa en cualquier indicador decimal
 
 // los parametros, separados por «,» o «;» fuera de parentesis; «G(s)» declara que G es una funcion (de s): el parametro es G
-const FN_PARAM_RE = /^([^()\s]+)\s*\([^()]*\)$/;
+const FN_PARAM_RE = /^([^()\s]+)\s*\(([^()]*)\)$/;
 function splitFields(s) { const out = []; let d = 0, cur = ''; for (const c of String(s)) { if (c === '(') d++; else if (c === ')') d--; if ((c === ',' || c === ';') && !d) { out.push(cur.trim()); cur = ''; } else cur += c; } out.push(cur.trim()); return out; }
 const splitParams = (s) => splitFields(s).map((q) => normName(q.replace(FN_PARAM_RE, '$1')));
 
@@ -41,6 +41,9 @@ export function parseScript(src) {
   const name = normName(head[1]), params = head[2] !== undefined ? splitParams(head[2]) : null;
   const sig = name + (params ? '(' + splitFields(head[2]).join(', ') + ')' : ''); // con «G(s)» tal como se escribio
   const out = { name, params, sig, lib: {} };
+  // «G(s)» en la firma: G es una funcion y su argumento una expresion de s (se llama «bode(H(s))»): { G: ['s'] }
+  const fvars = {}; if (params) for (const q of splitFields(head[2])) { const m = FN_PARAM_RE.exec(q); if (m) fvars[normName(m[1])] = splitFields(m[2]).map((v) => normName(v)); }
+  if (Object.keys(fvars).length) out.fvars = fvars;
   if (params && params.some((q) => !q || !TEXT_NAME_RE.test(q))) return { ...out, err: 'línea 1: los parámetros son nombres separados por «,»' };
   // las lineas del cuerpo: { n (numero de linea), ind (sangria), s (sin comentario ni espacios) }
   const lines = [];
