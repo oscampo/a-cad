@@ -36,6 +36,14 @@ t('factorial: n! va pegado a lo que factorea (a/n! es a sobre n!, (n!)² con exp
   assert.equal(formulaAs('(z+1)/n!', 'acad'), '(z+1)/n!');
 });
 
+t('derivada respecto de un elemento: d/dx_k f(x)_j, con x_(k) y f(x)_(j) como en el cálculo', () => {
+  const sh = (src) => { const d = newDoc(); d.decimal = '.'; addText(d, addPoint(d, 0, 0), '$$' + src + '$$', {}); return textValue(d, Object.values(d.texts)[0]); };
+  assert.equal(shownAs(sh('deriv(f(x)_(j),x_(k))'), 'tex'), '$$\\frac{d}{\\mathrm{dx_k}} f(x)_{j}$$');
+  assert.equal(shownAs(sh('deriv(f(x)_j,x_k)'), 'tex'), '$$\\frac{d}{\\mathrm{dx_k}} f(x)_{j}$$'); // sin paréntesis, igual
+  assert.match(shownAs(sh('deriv(f(x)_(j),x_(k))'), 'uni'), /^d\/\(dxₖ\) f\(x\)ⱼ$/);
+  assert.equal(shownAs(sh('deriv(sin(x),x)'), 'tex'), '$$\\frac{d}{\\mathrm{dx}} \\sin (x)$$'); // la de siempre no cambia
+});
+
 t('relaciones, funciones, matrices y sumatorias', () => {
   both('sin(x)≡a', 'sin(x) ≡ a', '\\sin (x) \\equiv a');
   both('α≤3', 'α ≤ 3', '\\alpha \\le 3');

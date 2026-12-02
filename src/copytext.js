@@ -76,6 +76,11 @@ function ser(n, f) {
       return (n.idx ? (mapAll(S(n.idx), SUP) ?? '(' + S(n.idx) + ')') : '') + '√' + b;
     }
     case 'ss': {
+      // dx_k, dy_(j): el diferencial con su subindice, todo en romana (\mathrm{dx_k}), como el dx de d/dx
+      const dr = one(n.base);
+      const isDiff = n.sub && !n.sup && dr?.t === 'row' && dr.c.length === 2 && dr.c[0].t === 'v' && dr.c[0].s === 'd' && dr.c[1].t === 'v' && /^[A-Za-zα-ω]$/.test(dr.c[1].s);
+      if (isDiff && !tex) return 'd' + dr.c[1].s + (mapAll(S(n.sub), SUB) ?? wrapIdx('_', S(n.sub)));
+      if (tex && n.sub && !n.sup && dr?.t === 'row' && dr.c.length === 2 && dr.c[0].t === 'v' && dr.c[0].s === 'd' && dr.c[1].t === 'v' && /^[A-Za-zα-ω]$/.test(dr.c[1].s)) { const sb = S(n.sub); return `\\mathrm{d${dr.c[1].s}_${sb.length === 1 ? sb : '{' + sb + '}'}}`; }
       const base = S(n.base), bSimple = simple(n.base) || n.base?.t === 'fn' || one(n.base)?.t === 'group';
       if (tex) {
         const b = n.base?.t === 'fn' && BIG_TEX[n.base.s] ? BIG_TEX[n.base.s] : bSimple ? base : `{${base}}`;

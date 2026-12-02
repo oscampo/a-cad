@@ -52,7 +52,7 @@ const argsAt = (s, open) => { // los argumentos de la llamada cuyo «(» esta en
   }
   return null;
 };
-const atomic = (e) => /^\s*(?:[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*(?:_\([^()]*\))?(?:\([^()]*\))?|\d+(?:[.,]\d+)?)\s*$/.test(e);
+const atomic = (e) => /^\s*(?:[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*(?:_\([^()]*\))?(?:\([^()]*\))?(?:_\([^()]*\)|_[A-Za-z0-9]+)?|\d+(?:[.,]\d+)?)\s*$/.test(e); // f(x)_(j), f(x)_j: una llamada con su posicion tambien va sin parentesis
 export function calcNotation(seg) {
   if (!/(?:deriv|integral|int)\s*[(_]/.test(seg)) return seg;
   // «int_0^1(x^2)dx» e «int(x^2)dx» escritos asi: AsciiMath dibuja «int» como palabra; con «\int», el signo ∫
@@ -65,7 +65,7 @@ export function calcNotation(seg) {
     const A = a.args.map((x) => x.trim());
     let rep = null;
     const body = (e) => { const s2 = calcNotation(e); return atomic(e) ? s2 : '(' + s2 + ')'; };
-    if (m[1] === 'deriv' && (A.length === 2 || A.length === 3) && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*$/.test(A[1])) {
+    if (m[1] === 'deriv' && (A.length === 2 || A.length === 3) && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*(?:_\([^()]*\))?$/.test(A[1])) { // la variable puede ser un elemento: x_k, x_(k)
       const n = A.length === 3 ? A[2] : '';
       rep = (n ? `(d^${n})/(d${A[1]}^${n})` : `(d)/(d${A[1]})`) + '\\ ' + body(A[0]); // «\ »: un espacio fino entre la fraccion y lo que se deriva
     } else if (m[1] === 'integral' && A.length === 2 && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*$/.test(A[1])) rep = `\\int ${body(A[0])}\\ d${A[1]}`;
