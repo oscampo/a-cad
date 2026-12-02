@@ -23,7 +23,7 @@ import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
 import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, diamGeom, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
 import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './vectors.js';
-import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd } from './actuators.js';
+import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
 import { graphPool } from './graphpool.js';
 import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES } from './graphs.js';
@@ -232,7 +232,8 @@ let blobWarned = false;
 const blobFail = () => { if (!blobWarned) { blobWarned = true; toast('No se pudo guardar el dato en este navegador: queda solo mientras la app esté abierta (y viaja dentro de los dibujos que lo usan)'); } };
 setBlobSink({ put: (n, e) => { putBlob(n, e).catch(blobFail); dataChanged(); }, del: (n) => { delBlob(n).catch(blobFail); dataChanged(); } });
 const blobsReady = loadAllBlobs().then((es) => { blobLoad(es); dataChanged(); }).catch(() => {}); // sin IndexedDB: solo memoria
-const docOut = (d) => docForSave(embedBlobs(d)); // el dibujo como se guarda: con lo que lee incrustado
+// el dibujo como se guarda: con lo que lee incrustado; con la simulacion en curso se guarda la copia previa, no el dibujo movido con sus restricciones conductoras
+const docOut = (d) => docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
 setSoundCatalog((n) => (blobHas(n, 'audio') ? 1 : 0));
 let audioCtx = null;
 const audioBufs = new Map(); // clave del sonido -> Promise de su AudioBuffer (se decodifica una vez)
@@ -4770,6 +4771,7 @@ function loadDoc(d) {
   if (txState) endTextLive(); // una edicion abierta no pasa al dibujo nuevo
   doc = { n: 0, cons: {}, hatches: {}, ltypes: {}, arcs: {}, ellipses: {}, texts: {}, splines: {}, traces: {}, cn: {}, layers: {}, curLayer: null, ...d };
   ensureNumbers(doc); ensureMarkRefs(doc);
+  dropSimCons(doc); // archivos guardados con la simulacion en curso traen las restricciones conductoras
   const nMig = migrateCalcDoc(doc); // dibujos anteriores a la v2: «x{=v}» -> «$x:v$», «[=e]» -> «$e=$»
   if (nMig) setTimeout(() => toast(`Sintaxis de cálculo actualizada en ${nMig} texto${nMig > 1 ? 's' : ''}: x:valor asigna, expr= muestra el valor`), 1200);
   const nSub = migrateSubscripts(doc); // var_(texto) es siempre una posicion: los nombres con texto pasan a var_{texto}

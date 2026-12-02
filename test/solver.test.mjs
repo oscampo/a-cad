@@ -12,7 +12,7 @@ import { makeVector, unmakeVector, syncVectors, isVector, vecArrow, vecEnds } fr
 import { varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, checkName, varsOf, settle, hasReactive, textVarErrors, usesTextVars, varsList } from '../src/params.js';
 import { runsOf, plainText } from '../src/tvars.js';
 import { cornerOf, filletCorner, chamferCorner, maxFillet, filletBetween, chamferBetween, filletReach, cornerPair, cornerElements, coincidentIds } from '../src/corners.js';
-import { addRotary, addLinear, actName, actDisp, simBegin, simStep, simEnd, parseTable, actError } from '../src/actuators.js';
+import { addRotary, addLinear, actName, actDisp, simBegin, simStep, simEnd, parseTable, actError, dropSimCons } from '../src/actuators.js';
 import { addGraph, computeGraph, computeGraphAsync, niceTicks, parseSeries, axisLayout } from '../src/graphs.js';
 import { rigidShape, looseShape, isRigid } from '../src/rigid.js';
 import { nameDims, withOp } from '../src/model.js';
@@ -3803,6 +3803,23 @@ t('actuadores: MR gira una linea, ML estira entre dos puntos, la simulacion no t
   assert.ok(actError(e, e.acts[ml]));
   deleteItems(d, [{ k: 'ln', id: l }]); // borrar la linea elimina el actuador
   assert.equal(Object.keys(d.acts).length, 0);
+});
+
+t('actuadores: un archivo guardado con la simulacion en curso se limpia al abrir y simula igual', () => {
+  const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), l = addLine(d, a, b);
+  d.pts[a].fixed = true; addCon(d, { t: 'DIST', refs: [a, b], v: 10 });
+  addRotary(d, l, a, { mode: 'vel', expr: '90' });
+  const limpio = JSON.stringify(d);
+  const sim = simBegin(d); // lo que se guardaba por error: el dibujo con la restriccion conductora oculta
+  const sucio = JSON.parse(JSON.stringify(d));
+  simEnd(d, sim);
+  assert.equal(Object.values(sucio.cons).filter((k) => k.t === 'AZ' && k.hidden).length, 1);
+  assert.equal(dropSimCons(sucio), 1);
+  sucio.n = JSON.parse(limpio).n; // el contador de ids sigue alto: inofensivo
+  assert.equal(JSON.stringify(sucio), limpio, 'queda como el dibujo sin simular');
+  assert.equal(dropSimCons(sucio), 0, 'sin nada que quitar no toca nada');
+  const s2 = simBegin(sucio);
+  assert.ok(simStep(sucio, s2, 1, solve).ok, 'el actuador ya no choca con su propia restriccion');
 });
 
 t('graficas: variable1 vs variable2 con varias series, actuadores y vectores', () => {

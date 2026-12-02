@@ -112,6 +112,20 @@ export function actError(doc, a) {
 }
 
 // ---- simulacion
+// Quita las restricciones ocultas que simBegin anade (angulo de la linea del MR, distancia del ML) si un archivo las trae
+// porque se guardo con la simulacion en curso: con ellas el actuador chocaba con su propia restriccion. Devuelve cuantas quito.
+export function dropSimCons(doc) {
+  let n = 0;
+  for (const a of Object.values(doc.acts || {})) {
+    let want = null;
+    if (a.kind === 'MR') { const l = doc.lines?.[a.line]; if (l) want = ['AZ', a.c, a.c === l.a ? l.b : l.a]; } else want = ['DIST', a.p1, a.p2];
+    if (!want) continue;
+    for (const [id, k] of Object.entries(doc.cons || {})) {
+      if (k.t === want[0] && k.hidden && !k.ref && !k.name && k.refs?.length === 2 && k.refs[0] === want[1] && k.refs[1] === want[2]) { delete doc.cons[id]; n++; }
+    }
+  }
+  return n;
+}
 export function simBegin(doc) {
   freezeDimOrder(doc); // el orden de lectura de las cotas no cambia mientras el mecanismo se mueve
   const snap = JSON.stringify(doc), items = {};
