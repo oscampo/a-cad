@@ -1356,8 +1356,24 @@ export function evalExpr(src, opts = {}) {
   try { return evalExpr0(src, opts); } finally { evalDepth--; }
 }
 const ARITY_RE = /» recibe (?:un|de )?\d* ?valor|lleva \d+ valores/;
+// «rows(f(x))», «size(g(a; b))» con un nombre sin valor dentro: el tamaño de un resultado no necesita los valores, se mide en el resultado simbolico
+// de la llamada (f(x):[x_1^2-4; 2*x_1+4*x_2] da 2×1). null si no es una de esas medidas o no se puede.
+function shapeOfCall(src, opts, e) {
+  if (!SYM_CALL || typeof src !== 'string' || !/^No reconozco/.test(e?.message || '')) return null;
+  const m = /^\s*(rows|cols|size|numel|len|length)\s*\(([\s\S]+)\)\s*$/.exec(src);
+  if (!m) return null;
+  let d = 0;
+  for (let i = 0; i < m[2].length; i++) { const c = m[2][i]; if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') { d--; if (d < 0) return null; } } // el parentesis de afuera cierra al final
+  if (d !== 0) return null;
+  let sh;
+  try { sh = matShape(SYM_CALL(m[2], opts?.vars)); } catch (e2) { return null; }
+  if (!sh) return null;
+  try { return evalExpr0(m[1] + '(zzshape)', { ...opts, vars: { ...(opts?.vars || {}), zzshape: { cells: Array.from({ length: sh[0] }, () => Array.from({ length: sh[1] }, () => ({ v: 0, r: false }))), loc: true } } }); } catch (e3) { return null; }
+}
 function evalExpr0(src, opts) {
   try { return evalExpr1(src, opts); } catch (e) {
+    const sh = shapeOfCall(src, opts, e); // rows(f(x)) con x sin valor: el tamano no necesita los valores
+    if (sh) return sh;
     if (decimalMode() !== null || typeof src !== 'string' || !src.includes(',')) throw e;
     setDecimal('.');
     // si las dos lecturas fallan, vale el motivo de la primera, salvo que sea un numero de valores: «H(1,1)_(3,1)» leido con coma decimal es
