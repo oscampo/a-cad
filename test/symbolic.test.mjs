@@ -172,8 +172,8 @@ await t('programas: seq, for, while e if con formulas (Hessian.json: «%Hesse(f)
 });
 
 await t('rows(f(x)) con x sin valor: el tamaño no necesita los valores (Newton para sistemas)', () => {
-  const o = shown(page(['f(x):[ x_1^2-4; 2*x_1+4*x_2]', 'a:[1; 1]', 'n:rows(f(x))', 'n=', 'rows(f(x))=', 'size(f(x))=', 'cols(f(x))=', 'rows(f(a))=', 'rows(nada(x))='].join('\n')));
-  assert.match(o, /n=2\nrows\(f\(x\)\)=2\nsize\(f\(x\)\)=\[2, 1\]\ncols\(f\(x\)\)=1\nrows\(f\(a\)\)=2\nrows\(nada\(x\)\)=⚠/); // una función que no existe sigue dando el error
+  const o = shown(page(['f(x):[ x_1^2-4; 2*x_1+4*x_2]', 'a:[1; 1]', 'n:rows(f(x))', 'n=', 'rows(f(x))=', 'size(f(x))=', 'cols(f(x))=', 'rows(f(a))=', 'rows(nada(x))=', 'rows(f(x))+1=', '2*cols(f(x))+rows(f(x))=', 'numel(f(x))=', 'rows(f(x))+y='].join('\n')));
+  assert.match(o, /n=2\nrows\(f\(x\)\)=2\nsize\(f\(x\)\)=\[2, 1\]\ncols\(f\(x\)\)=1\nrows\(f\(a\)\)=2\nrows\(nada\(x\)\)=⚠\nrows\(f\(x\)\)\+1=3\n2\*cols\(f\(x\)\)\+rows\(f\(x\)\)=4\nnumel\(f\(x\)\)=2\nrows\(f\(x\)\)\+y=⚠/); // dentro de otra expresión también; y sin valor sigue fallando // una función que no existe sigue dando el error
 });
 
 await t('el factorial se escribe n!, no factorial(n)', () => {

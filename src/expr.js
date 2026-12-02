@@ -1356,19 +1356,28 @@ export function evalExpr(src, opts = {}) {
   try { return evalExpr0(src, opts); } finally { evalDepth--; }
 }
 const ARITY_RE = /» recibe (?:un|de )?\d* ?valor|lleva \d+ valores/;
-// «rows(f(x))», «size(g(a; b))» con un nombre sin valor dentro: el tamaño de un resultado no necesita los valores, se mide en el resultado simbolico
-// de la llamada (f(x):[x_1^2-4; 2*x_1+4*x_2] da 2×1). null si no es una de esas medidas o no se puede.
+// «rows(f(x))», «size(g(a; b))» con un nombre sin valor dentro, solas o dentro de otra expresion («rows(f(x))+1»): el tamaño de un resultado no
+// necesita los valores. Cada medida se cambia por su valor, medido en el resultado simbolico de la llamada (f(x):[x_1^2-4; 2*x_1+4*x_2] da 2×1), y
+// la expresion se calcula de nuevo. null si no hay ninguna que se pueda medir.
 function shapeOfCall(src, opts, e) {
   if (!SYM_CALL || typeof src !== 'string' || !/^No reconozco/.test(e?.message || '')) return null;
-  const m = /^\s*(rows|cols|size|numel|len|length)\s*\(([\s\S]+)\)\s*$/.exec(src);
-  if (!m) return null;
-  let d = 0;
-  for (let i = 0; i < m[2].length; i++) { const c = m[2][i]; if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') { d--; if (d < 0) return null; } } // el parentesis de afuera cierra al final
-  if (d !== 0) return null;
-  let sh;
-  try { sh = matShape(SYM_CALL(m[2], opts?.vars)); } catch (e2) { return null; }
-  if (!sh) return null;
-  try { return evalExpr0(m[1] + '(zzshape)', { ...opts, vars: { ...(opts?.vars || {}), zzshape: { cells: Array.from({ length: sh[0] }, () => Array.from({ length: sh[1] }, () => ({ v: 0, r: false }))), loc: true } } }); } catch (e3) { return null; }
+  const re = /(?<![A-Za-z0-9_α-ωΑ-Ω.])(rows|cols|size|numel|len|length)\s*\(/g;
+  let out = '', last = 0, any = false, m;
+  while ((m = re.exec(src))) {
+    const from = m.index + m[0].length;
+    let d = 0, j = from;
+    for (; j < src.length; j++) { const c = src[j]; if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') { if (!d) break; d--; } }
+    if (j >= src.length || src[j] !== ')') break;
+    let sh = null;
+    try { sh = matShape(SYM_CALL(src.slice(from, j), opts?.vars)); } catch (e2) { /* se deja como estaba */ }
+    if (sh) {
+      const f = m[1], q = f === 'rows' ? String(sh[0]) : f === 'cols' ? String(sh[1]) : f === 'size' ? '[' + sh[0] + elemChar() + ' ' + sh[1] + ']' : f === 'numel' ? String(sh[0] * sh[1]) : String(Math.max(sh[0], sh[1]));
+      out += src.slice(last, m.index) + q; last = j + 1; any = true;
+    }
+    re.lastIndex = j + 1;
+  }
+  if (!any) return null;
+  return evalExpr0(out + src.slice(last), opts); // si falla, el motivo es el que queda (otro nombre sin valor)
 }
 function evalExpr0(src, opts) {
   try { return evalExpr1(src, opts); } catch (e) {
