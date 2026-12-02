@@ -44,6 +44,15 @@ t('derivada respecto de un elemento: d/dx_k f(x)_j, con x_(k) y f(x)_(j) como en
   assert.equal(shownAs(sh('deriv(sin(x),x)'), 'tex'), '$$\\frac{d}{\\mathrm{dx}} \\sin (x)$$'); // la de siempre no cambia
 });
 
+t('derivadas e integrales en la escritura de A-CAD: se copian literales, con el separador que escribió el usuario', () => {
+  const cp = (src, dec = '.') => { const d = newDoc(); d.decimal = dec; const tx = '$$' + src + '$$'; addText(d, addPoint(d, 0, 0), tx, {}); return shownAs(textValue(d, Object.values(d.texts)[0]), 'acad', tx); };
+  for (const src of ['deriv(sin(x),x)', 'deriv(sin(x);x)', 'deriv(x^2+1, x, 2)', 'deriv(deriv(sin(x);x);y)', 'integral(x^2,x)', 'integral(x^2; x)', 'deriv(f(x)_(j),x_(k))']) assert.equal(cp(src), src); // idénticas a lo escrito
+  assert.equal(cp('deriv(x^2,x)', ','), 'deriv(x^2,x)'); // con coma decimal, lo que el usuario escribió
+  assert.equal(cp('deriv(x^2;x)', ','), 'deriv(x^2;x)');
+  const mix = cp('x:3\nderiv(x^3;x)=\nintegral(x^3,x)='); // varias en un texto, cada una con la suya
+  assert.ok(mix.includes('deriv(x^3;x)') && mix.includes('integral(x^3,x)'), mix);
+});
+
 t('relaciones, funciones, matrices y sumatorias', () => {
   both('sin(x)≡a', 'sin(x) ≡ a', '\\sin (x) \\equiv a');
   both('α≤3', 'α ≤ 3', '\\alpha \\le 3');

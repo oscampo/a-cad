@@ -7,6 +7,7 @@
 import { parse, GREEK, GREEK_UP } from './asciimath.js';
 import { splitMath } from './mathlayout.js';
 import { plainText } from './tvars.js';
+import { undoCalcNotation, sourceCalls } from './text.js';
 
 const noMarks = (s) => plainText(s); // las marcas internas (cursiva, nombres, vectores) no van al portapapeles
 
@@ -107,18 +108,19 @@ const acadStrs = (s) => s
   .replace(/"“([^”"]*)”"/g, '"$1"');
 
 // Una formula (una linea de AsciiMath, como la dibuja el texto) en el formato f.
-export function formulaAs(src, f) {
+export function formulaAs(src, f, calls = null) {
   const s = String(src).replace(/[]/g, '');
-  if (f === 'acad') return acadStrs(noMarks(s)).replace(/:-=/g, ' :≡ ').replace(/-=/g, ' ≡ ').replace(/\s+/g, ' ').trim();
+  if (f === 'acad') return undoCalcNotation(acadStrs(noMarks(s)), calls).replace(/:-=/g, ' :≡ ').replace(/-=/g, ' ≡ ').replace(/\s+/g, ' ').trim();
   try { return ser(parse(s), f).replace(/\s+/g, ' ').trim(); } catch (e) { return noMarks(s); }
 }
 
 // Lo que muestra un texto (con sus salidas ya calculadas: textValue) en el formato f. Las formulas en bloque ($$…$$) van una por linea.
-export function shownAs(shown, f) {
-  const out = [];
+// source: el texto tal como se escribio; en A-CAD, deriv(…) e integral(…) se copian literales de ahi (con el separador del usuario).
+export function shownAs(shown, f, source = null) {
+  const out = [], calls = f === 'acad' && source != null ? sourceCalls(String(source)) : null;
   for (const seg of splitMath(String(shown))) {
     if (seg.t !== 'math') { out.push(noMarks(seg.raw ?? seg.s)); continue; }
-    const lines = seg.src.split('\n').map((ln) => formulaAs(ln, f)).filter((ln) => ln !== '');
+    const lines = seg.src.split('\n').map((ln) => formulaAs(ln, f, calls)).filter((ln) => ln !== '');
     if (f === 'tex') out.push(seg.disp ? lines.map((ln) => '$$' + ln + '$$').join('\n') : '$' + lines.join(' ') + '$');
     else out.push(lines.join('\n'));
   }

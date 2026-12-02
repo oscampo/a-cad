@@ -3199,7 +3199,7 @@ function copyResults(fmt) {
   if (!ids.length) { toast('Selecciona uno o más textos para copiar lo que muestran, con sus resultados'); return; }
   const pos = (id) => doc.pts[doc.texts[id].pt] || { x: 0, y: 0 };
   ids.sort((a, b) => pos(b).y - pos(a).y || pos(a).x - pos(b).x); // de arriba a abajo, de izquierda a derecha
-  const out = ids.map((id) => shownAs(textValue(doc, doc.texts[id]), fmt)).filter((s) => s).join('\n\n');
+  const out = ids.map((id) => shownAs(textValue(doc, doc.texts[id]), fmt, doc.texts[id].text)).filter((s) => s).join('\n\n');
   const name = { uni: 'texto legible', tex: 'LaTeX', acad: 'escritura de A-CAD' }[fmt];
   const short = out.length > 60 ? out.slice(0, 57).replace(/\n/g, ' ') + '…' : out.replace(/\n/g, ' ');
   if (!navigator.clipboard?.writeText) { toast('Este navegador no deja copiar al portapapeles'); return; }

@@ -74,6 +74,48 @@ export function calcNotation(seg) {
   }
   return out + seg.slice(at);
 }
+// Lo inverso de calcNotation: la notacion dibujada, (d)/(dx)\ E o \int E\ dx, otra vez como lo que se escribe, deriv(E; x). Para copiar en la escritura de A-CAD.
+const ATOM_HEAD = /^[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.]*/;
+const balanced = (s, open) => { let d = 0; for (let i = open; i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')' && --d === 0) return i; } return -1; };
+const bodyAt = (s, i) => { // el cuerpo que calcNotation dejo en i: un grupo entre parentesis (sin ellos) o un atomo (nombre, posiciones y llamada); { e, end } o null
+  if (s[i] === '(') { const c = balanced(s, i); return c < 0 ? null : { e: s.slice(i + 1, c), end: c + 1 }; }
+  const m = ATOM_HEAD.exec(s.slice(i)); if (!m) return null;
+  let j = i + m[0].length;
+  for (let k = 0; k < 3; k++) { // _(pos), (args), _(pos) | _n en ese orden; mismas formas que atomic()
+    if (s[j] === '_' && s[j + 1] === '(') { const c = balanced(s, j + 1); if (c < 0) return null; j = c + 1; }
+    else if (s[j] === '(') { const c = balanced(s, j); if (c < 0) return null; j = c + 1; }
+    else if (s[j] === '_' && /[A-Za-z0-9]/.test(s[j + 1] || '')) { j += 2; while (/[A-Za-z0-9]/.test(s[j] || '')) j++; }
+    else break;
+  }
+  return { e: s.slice(i, j), end: j };
+};
+// Las llamadas deriv(…) e integral(…) de mas afuera tal como estan escritas en el texto (con el separador del usuario, «,» o «;»), en orden.
+export function sourceCalls(src) {
+  const out = [], re = /(?<![A-Za-z0-9_.α-ωΑ-Ωϑϕϖɛ])(?:deriv|integral)\s*\(/g;
+  let m;
+  while ((m = re.exec(src))) { const open = m.index + m[0].length - 1, c = balanced(src, open); if (c < 0) break; out.push(src.slice(m.index, c + 1)); re.lastIndex = c + 1; }
+  return out;
+}
+const callKey = (s) => s.replace(/\s+/g, '').replace(/;/g, ',');
+// calls: las llamadas literales del texto (sourceCalls). Si una coincide con lo reconstruido, se copia esa, tal como se escribio (el separador es el del usuario).
+// Si no (o sin calls), queda la reconstruida con «;», que el calculo acepta con cualquier separador decimal.
+export function undoCalcNotation(seg, calls = null, top = true) {
+  if (!/\(d(?:\^|\))|\\int /.test(seg)) return seg;
+  const lit = (rec) => { const i = top && calls ? calls.findIndex((c) => callKey(c) === callKey(rec)) : -1; return i < 0 ? rec : calls.splice(i, 1)[0]; };
+  const re = /\(d(?:\^([^)]+))?\)\/\(d([A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'()]*?)(?:\^([^)]+))?\)\\ |\\int /g;
+  let out = '', at = 0, m;
+  while ((m = re.exec(seg))) {
+    const b = bodyAt(seg, m.index + m[0].length); if (!b) continue;
+    const e = undoCalcNotation(b.e, null, false);
+    if (m[0] === '\\int ') { // \int E\ dx
+      const t = /^\\ d([A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]+)/.exec(seg.slice(b.end)); if (!t) continue;
+      out += seg.slice(at, m.index) + lit(`integral(${e}; ${t[1]})`); at = re.lastIndex = b.end + t[0].length;
+    } else {
+      out += seg.slice(at, m.index) + lit(`deriv(${e}; ${m[2]}${m[1] ? '; ' + m[1] : ''})`); at = re.lastIndex = b.end;
+    }
+  }
+  return out + seg.slice(at);
+}
 // Un numero en una unidad: los muy pequeños con 4 cifras significativas (fmtNum los dejaria en 0); sin el «.0» de fmtNum en los miles.
 const fmtQ = (x) => (Math.abs(x) >= sciFrom() && Number.isFinite(x) ? sciText(x) : localNum(x !== 0 && Math.abs(x) < 1e-3 ? String(Number(x.toPrecision(4))) : String(Number(x.toFixed(Math.abs(x) >= 1000 ? 1 : 3)))));
 // Una cantidad con unidades: en la unidad pedida («F='kN»), si no en la de la variable («F:250'N»), en la de una variable de la expresion
