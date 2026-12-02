@@ -28,6 +28,14 @@ t('cadenas: en la escritura de A-CAD llevan solo comillas rectas, "a" y ["a", "b
   assert.match(shownAs(sh, 'uni'), /C = \[“a”, “b”, “c”\]/); // legible: comillas tipograficas
 });
 
+t('factorial: n! va pegado a lo que factorea (a/n! es a sobre n!, (n!)² con exponente)', () => {
+  both('a/n!', 'a/n!', '\\frac{a}{n!}');
+  both('(n+1)!/2', '(n + 1)!/2', '\\frac{(n + 1)!}{2}');
+  assert.equal(formulaAs('x^n/n!', 'tex'), '\\frac{x^{n}}{n!}');
+  assert.match(formulaAs('n!^2', 'uni'), /^\(n!\)/);
+  assert.equal(formulaAs('(z+1)/n!', 'acad'), '(z+1)/n!');
+});
+
 t('relaciones, funciones, matrices y sumatorias', () => {
   both('sin(x)≡a', 'sin(x) ≡ a', '\\sin (x) \\equiv a');
   both('α≤3', 'α ≤ 3', '\\alpha \\le 3');

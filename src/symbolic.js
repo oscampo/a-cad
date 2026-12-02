@@ -834,6 +834,7 @@ function fromMj(ctx, j) {
       case 'Sqrt': return ['sqrt(' + go(a[0])[0] + ')', PREC.atom];
       case 'Root': return ['nthroot(' + go(a[0])[0] + argText() + ' ' + go(a[1])[0] + ')', PREC.atom];
       case 'Log': return a.length === 1 || a[1] === 10 ? ['log(' + go(a[0])[0] + ')', PREC.atom] : ['ln(' + go(a[0])[0] + ')/ln(' + go(a[1])[0] + ')', PREC.div];
+      case 'Factorial': { const q = go(a[0])[0]; return [(/^[A-Za-z0-9_α-ωΑ-Ω.]+$/.test(q) ? q : '(' + q + ')') + '!', PREC.atom]; } // n!, (n+1)!: como se escribe (y se dibuja), no factorial(n)
       case 'Equal': return [go(a[0])[0] + '==' + go(a[1])[0], PREC.eq];
       case 'Sin': case 'Cos': case 'Tan': case 'Sec': case 'Csc': case 'Cot': {
         const fn = BACK[h];

@@ -171,6 +171,13 @@ await t('programas: seq, for, while e if con formulas (Hessian.json: «%Hesse(f)
   try { assert.match(shown(d), /Hesse\(f\(x\)\)-=\[2\*x_2\^3, 6\*x_1\*x_2\^2; 6\*x_1\*x_2\^2, 6\*x_2\*x_1\^2\]/); } finally { setDecimal(null); }
 });
 
+await t('el factorial se escribe n!, no factorial(n)', () => {
+  const V = { n: { v: 5, r: false } };
+  assert.equal(sym('(1+z)/factorial(n)', V), '(z+1)/n!');
+  assert.equal(sym('factorial(n+1)*z', V), 'z*(n+1)!');
+  assert.equal(sym('factorial(5)*x', V), '120*x');
+});
+
 await t('derivadas anidadas en un for (LaguerrePolynomials con n:5): la comprobación no se vuelve exponencial', () => {
   const t0 = Date.now();
   const r = sym('seq(T_1:e^(-z)*z^5; for(k; 1..5; T_(k+1):deriv(T_(k); z)/k); T)');
@@ -181,7 +188,7 @@ await t('derivadas anidadas en un for (LaguerrePolynomials con n:5): la comproba
 
 await t('LaguerrePolynomials.json: el orden dado por una variable (n:5) vale 5 también dentro de z^n; T_1:: + un bloque con T_(k+1); D(0)=', () => {
   const V = { L: { fn: { params: ['z', 'n'], body: 'e^z/(n!)*deriv(e^(-z)*z^n,z,n)' } }, n: { v: 3, r: false } };
-  assert.equal(sym('L(z,n)', V), '(-z^3+9*z^2-18*z+6)/factorial(n)'); // antes: z^(n-3)… con n suelto, que en z=0 daba 0^(-1)
+  assert.equal(sym('L(z,n)', V), '(-z^3+9*z^2-18*z+6)/n!'); // antes: z^(n-3)… con n suelto, que en z=0 daba 0^(-1)
   const d = page('n:5', 'L(z,n):e^z/(n!)*deriv(e^(-z)*z^n,z,n)', 'T_1::L(z,n)', 'D(z):T', 'D(0)=');
   d.texts.t2b = { pt: 'p0', h: 1, font: '', open: true, text: '%\nfor k in 1..n:\n  T_(k+1):(deriv(T_(k),z))/k' };
   d.pts.p9 = { x: 0, y: -25 }; d.texts.t2b.pt = 'p9'; d.decimal = '.'; // el bloque va entre T_1:: y D(z)

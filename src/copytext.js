@@ -30,6 +30,7 @@ const MAT_ENV = { '[': 'bmatrix', '(': 'pmatrix', '|': 'vmatrix', '{': 'Bmatrix'
 const isLetterish = (n) => n && (n.t === 'v' || n.t === 'fn' || n.t === 'group' || (n.t === 'ss' && isLetterish(n.base)) || n.t === 'sqrt');
 const simple = (n) => !n || n.t === 'v' || n.t === 'n' || n.t === 'name' || (n.t === 'row' && n.c.length === 1 && simple(n.c[0]));
 const one = (n) => (n?.t === 'row' && n.c.length === 1 ? n.c[0] : n);
+const isFact = (n) => { const r = one(n); return r?.t === 'row' && r.c.length === 2 && r.c[1].t === 'sym' && r.c[1].s === '!' && (simple(r.c[0]) || one(r.c[0])?.t === 'group'); }; // n!, (n+1)!
 
 function ser(n, f) {
   if (!n) return '';
@@ -66,7 +67,7 @@ function ser(n, f) {
     }
     case 'frac': {
       if (tex) return `\\frac{${S(n.a)}}{${S(n.b)}}`;
-      const w = (x) => (simple(x) || one(x)?.t === 'group' || one(x)?.t === 'sqrt' ? S(x) : '(' + S(x) + ')');
+      const w = (x) => (simple(x) || isFact(x) || one(x)?.t === 'group' || one(x)?.t === 'sqrt' ? S(x) : '(' + S(x) + ')');
       return w(n.a) + '/' + w(n.b);
     }
     case 'sqrt': {

@@ -318,13 +318,16 @@ function transpose(m) {
 }
 
 function parseI(p) {
-  const base = parseS(p);
+  let base = parseS(p), fact = false;
+  // «n!», «(n+1)!»: el factorial va pegado a lo que factorea (a/n! es a sobre n!, no (a/n)!); con exponente, (n!)²
+  while (p.toks[p.i]?.t === 'sym' && p.toks[p.i].v === '!') { p.i++; base = { t: 'row', c: [base, { t: 'sym', s: '!' }] }; fact = true; }
   let sub = null, sup = null;
   for (let n = 0; n < 2; n++) {
     const k = p.toks[p.i];
     if (k?.t === 'sub' && !sub) { p.i++; sub = unwrap(parseS(p)); } else if (k?.t === 'sup' && !sup) { p.i++; sup = unwrap(parseS(p)); } else break;
   }
   if (!sub && !sup) return base;
+  if (fact) return { t: 'ss', base: paren(base), sub, sup }; // (n!)^2
   if (base.cx) return { t: 'ss', base: paren(base), sub, sup }; // (a × b)^2
   if (base.nm && sup && !sub && !base.sup) return { ...base, sup }; // var_(texto)^2: el exponente va junto al subindice
   if (base.t === 'mat' && !sub && isT(sup)) return transpose(base); // v^T, M^T: la transpuesta se dibuja transpuesta (fila <-> columna)
