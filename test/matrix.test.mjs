@@ -403,6 +403,15 @@ t('almacén de objetos: un vector o una matriz en una posición (SylvesterFormul
   assert.match(o, /B\*2=⚠/); // el almacén entero no se opera
 });
 
+t('almacén de objetos: un vector de cadenas o una matriz con texto también cabe en una posición', () => {
+  const o = page(['A:[1, 2; 3, 4]', 'C:["a","b","c"]', 'D_(1,1):A', 'D_(2,1):1', 'D_(2,2):C', 'D=', 'D_(2,2)=', 'size(D)=', 'numel(D_(2,2))=', 'M:[1,"x";2,"y"]', 'Z_(1,1):1', 'Z_(1,2):M', 'Z=']);
+  assert.ok(!o.includes('⚠'), o);
+  assert.match(o, /D=\[\[1, 2; 3, 4\], 0; 1, \[“a”, “b”, “c”\]\]|D=\[\[1, 2; 3, 4\], 0; 1, \["“a”", "“b”", "“c”"\]\]/);
+  assert.match(o, /size\(D\)=\[2, 2\]/);
+  assert.match(o, /numel\(D_\(2,2\)\)=3/); // la celda guarda los tres textos, enteros
+  assert.match(o, /Z=\[1, \[1, "“x”"; 2, "“y”"\]\]|Z=\[1, \[1, “x”; 2, “y”\]\]/);
+});
+
 t('«var_{id}» es siempre un nombre propio, distinto de «var_id» y «var_(id)»; «var_(i)» y «var_i» son el elemento i', () => {
   assert.match(page(['masa_{total}:3', 'masa_{total}=', '2*masa_{total}=']), /masa_\{total\}=3\n2\*masa_\{total\}=6/);
   assert.match(page(['σ_{max}:7', 'σ_{max}+1=']), /σ_\{max\}\+1=8/);

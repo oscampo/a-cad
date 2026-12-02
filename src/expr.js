@@ -1627,11 +1627,12 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const row = R === 1 && C > 1; // un indice: crece en su direccion; uno nuevo o de un elemento crece como columna (x_i en un for da un vector columna)
     const rs = parts.length === 2 ? sel[0] : row ? [1] : sel[0], cs = parts.length === 2 ? sel[1] : row ? sel[0] : [1];
     // una matriz o un vector en UNA posicion: se guarda entero en esa celda (un almacen de objetos, como las matrices anidadas de SMath: B_n:C_n-q_n*eye(m))
-    const nest = rs.length * cs.length === 1 && isM(a) && (a.m.length > 1 || a.m[0].length > 1);
+    const multiStr = !!a.strs && a.strs.length > 1, multiCells = !!a.cells && a.cells.flat().length > 1; // un vector de cadenas o una matriz con celdas (texto y numeros) tambien se guarda entero en una posicion
+    const nest = rs.length * cs.length === 1 && ((isM(a) && (a.m.length > 1 || a.m[0].length > 1)) || multiStr || multiCells);
     if (!nest && (x.vec || x.mat) && !isS(a) && !a.cells && !sameDim(x.d, a.d) && !zero0(a)) { // un destino numerico con unidades no recibe otra magnitud (con ceros sin unidades, toma la del valor)
       if (!(!x.d && (x.mat || [x.vec]).every((row) => row.every((v) => v === 0)))) throw new Error(`«${name}» lleva ${unitMsg(x.d)}: no se le asigna ${unitMsg(a.d)}`);
     }
-    const vg = nest ? [[{ obj: { m: a.m, ...(a.mi ? { mi: a.mi } : {}), ...(a.d ? { d: a.d } : {}) } }]] : gridOf(a), nr = rs.length, nc = cs.length, vr = vg.length, vc = vg[0].length;
+    const vg = nest ? [[{ obj: multiStr ? { strs: a.strs } : multiCells ? { cells: a.cells } : { m: a.m, ...(a.mi ? { mi: a.mi } : {}), ...(a.d ? { d: a.d } : {}) } }]] : gridOf(a), nr = rs.length, nc = cs.length, vr = vg.length, vc = vg[0].length;
     let place;
     if (vr === 1 && vc === 1) place = () => vg[0][0]; // un valor para todas las celdas
     else if (vr === nr && vc === nc) place = (i, j) => vg[i][j];
@@ -2613,7 +2614,7 @@ function fileNamePos(toks) {
 }
 // Una matriz con celdas como texto simple, para mostrarla: [“Datos”, “col1”; “fil1”, 1] (la tabla dibujada es otra cosa).
 export function cellsPlain(grid) {
-  return '[' + grid.map((r) => r.map((c) => (c.obj !== undefined ? cellsPlain((c.obj.m || [[c.obj.v]]).map((row) => row.map((v) => ({ v, r: false, ...(c.obj.d ? { d: c.obj.d } : {}) })))) : c.str !== undefined ? '“' + c.str + '”' : numText({ v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}) }))).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
+  return '[' + grid.map((r) => r.map((c) => (c.obj !== undefined ? c.obj.strs ? cellsPlain([c.obj.strs.map((t) => ({ str: t }))]) : c.obj.cells ? cellsPlain(c.obj.cells) : cellsPlain((c.obj.m || [[c.obj.v]]).map((row) => row.map((v) => ({ v, r: false, ...(c.obj.d ? { d: c.obj.d } : {}) })))) : c.str !== undefined ? '“' + c.str + '”' : numText({ v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}) }))).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
 }
 // El tamaño [filas, columnas] de un resultado simbolico escrito («[1, 2, -sin(t)]», «[a; b]»; con coma decimal «[a; b | c; d]»); un escalar es 1×1.
 // null si las filas no tienen el mismo numero de elementos. Solo cuenta los separadores de primer nivel (no los de «atan2(a, b)»).
