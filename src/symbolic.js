@@ -183,7 +183,7 @@ export function toAst(src) {
     while (isOp('_')) {
       p += 2; // «_» y «(»
       const at = [];
-      for (;;) { const s0 = p, e = eq(); if (e.k !== 'num' || !/^[1-9]\d*$/.test(e.v)) throw err('En cálculo simbólico, el elemento de una matriz se pide con números enteros: M_(1; 2)'); at.push(Number(e.v)); if (peek()?.t === 'sep') { p++; continue; } break; }
+      for (;;) { const e = eq(); at.push(e.k === 'num' && /^[1-9]\d*$/.test(e.v) ? Number(e.v) : e); if (peek()?.t === 'sep') { p++; continue; } break; }
       if (!isOp(')')) throw err('Falta cerrar un paréntesis');
       p++;
       if (at.length > 2) throw err('Un elemento de una matriz lleva una o dos posiciones');
@@ -309,7 +309,7 @@ function substAst(n, sub) {
     case 'bin': case 'eq': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
     case 'call': return { ...n, args: n.args.map((x) => substAst(x, sub)) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map((x) => substAst(x, sub))) };
-    case 'idx': return { ...n, a: substAst(n.a, sub) };
+    case 'idx': return { ...n, a: substAst(n.a, sub), at: n.at.map((q) => (typeof q === 'number' ? q : substAst(q, sub))) };
     case 'asg': return { ...n, v: substAst(n.v, sub) };
     case 'cmp': case 'logic': return { ...n, a: substAst(n.a, sub), b: substAst(n.b, sub) };
     case 'not': return { ...n, a: substAst(n.a, sub) };
@@ -360,7 +360,7 @@ function runProgs(n, vars, depth = 0) {
     case 'neg': case 'tr': return { ...n, a: R(n.a) };
     case 'bin': case 'eq': return { ...n, a: R(n.a), b: R(n.b) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map(R)) };
-    case 'idx': return { ...n, a: R(n.a) };
+    case 'idx': return { ...n, a: R(n.a), at: n.at.map((q) => (typeof q === 'number' ? q : R(q))) };
     default: return n;
   }
 }
@@ -421,7 +421,7 @@ function execProg(n, env, vars, depth, steps) {
     case 'bin': case 'eq': case 'cmp': case 'logic': return { ...n, a: X(n.a), b: X(n.b) };
     case 'not': return { ...n, a: X(n.a) };
     case 'mat': return { ...n, rows: n.rows.map((r) => r.map(X)) };
-    case 'idx': return lift({ ...n, a: X(n.a) }, vars);
+    case 'idx': return lift({ ...n, a: X(n.a), at: n.at.map((q) => (typeof q === 'number' ? q : progInt(X(q), vars, 'Una posición'))) }, vars); // (f(x))_(j) con j un contador
     case 'range': throw err('Un rango «a..b» solo va en for');
     case 'call': {
       const A = n.args;
@@ -639,6 +639,7 @@ function lift(n, vars, depth = 0) {
       return n;
     }
     case 'idx': { // un elemento: con una posicion, de un vector; con dos, fila y columna
+      if (n.at.some((q) => typeof q !== 'number')) throw err('En cálculo simbólico, el elemento de una matriz se pide con números enteros: M_(1; 2)'); // una posicion calculada solo vale dentro de un programa
       const a = L(n.a);
       if (!isMat(a)) throw err('Solo se puede pedir un elemento de un vector o una matriz');
       const R = a.rows.length, C = a.rows[0].length;

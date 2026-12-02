@@ -176,6 +176,17 @@ await t('rows(f(x)) con x sin valor: el tamaño no necesita los valores (Newton 
   assert.match(o, /n=2\nrows\(f\(x\)\)=2\nsize\(f\(x\)\)=\[2, 1\]\ncols\(f\(x\)\)=1\nrows\(f\(a\)\)=2\nrows\(nada\(x\)\)=⚠\nrows\(f\(x\)\)\+1=3\n2\*cols\(f\(x\)\)\+rows\(f\(x\)\)=4\nnumel\(f\(x\)\)=2\nrows\(f\(x\)\)\+y=⚠/); // dentro de otra expresión también; y sin valor sigue fallando // una función que no existe sigue dando el error
 });
 
+await t('un elemento de un resultado con la posición de un contador: (f(x))_(j) en un for (Jacobiana para Newton)', () => {
+  const V = { f: { fn: { params: ['x'], body: '[ x_1^2-4; 2*x_1+4*x_2]' } }, n: { v: 2, r: false } };
+  assert.equal(sym('seq(for(j; 1..n; for(k; 1..n; m_(j,k):deriv((f(x))_(j),x_(k)))); m)', V), '[2*x_1, 0; 2, 4]');
+  assert.throws(() => sym('(f(x))_(j)', V), /números enteros/); // fuera de un programa, la posición sigue siendo un número
+  const d = page('f(x):[ x_1^2-4; 2*x_1+4*x_2]', 'n:rows(f(x))', 'x:[3;1]', 'm==', 'm=');
+  d.texts.tb = { pt: 'p9', h: 1, font: '', open: true, text: '%\nfor j in 1..n:\n  for k in 1..n:\n    m_(j,k):deriv((f(x))_(j),x_(k))' };
+  d.pts.p9 = { x: 0, y: -25 }; d.decimal = '.'; // el bloque va entre x y m==
+  setDecimal('.');
+  try { assert.match(shown(d), /m-=\[2\*x_1, 0; 2, 4\][\s\S]*m=\[6, 0; 2, 4\]/); } finally { setDecimal(null); }
+});
+
 await t('el factorial se escribe n!, no factorial(n)', () => {
   const V = { n: { v: 5, r: false } };
   assert.equal(sym('(1+z)/factorial(n)', V), '(z+1)/n!');
