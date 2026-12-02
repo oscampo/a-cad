@@ -1,4 +1,4 @@
-<!-- es: 4bc49d0318 -->
+<!-- es: f3b2a48209 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -184,6 +184,7 @@ The pose at that moment is the starting point and from then on the rotation of b
 - It is negative if they turn in opposite directions.
 - It accepts a formula, e.g. `-17/34`.
 - With equal modules it is −z1/z2, or the ratio of the pitch or base diameters, not of the outside ones.
+- **To correct it**, double-click (or double-tap) the label of the relation (`G1`, `G2`…): the ratio opens with its current value (`7/3` if it is a simple fraction). On accepting, the pose at that moment becomes the starting point, as when it was created, and it can be undone.
 
 ### Use and conditions
 
@@ -210,6 +211,8 @@ Then type the ratio.
 ### The ratio
 
 It is how far the point advances for each radian the wheel turns (signed; the radius of the wheel). A wheel rolling to the right on the ground turns clockwise, so the ratio is −radius.
+
+To correct it, double-click (or double-tap) the label of the relation (`Cr1`, `Cr2`…). With the new ratio the point that advances must still be the center of the wheel (at |ratio| from the rack line); if not, the app says so and changes nothing.
 
 ### Which point to choose
 

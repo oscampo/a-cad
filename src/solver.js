@@ -688,6 +688,29 @@ export function makeGear(doc, lineA, lineB, ratio) {
   const a = lineDir(doc, lineA), b = lineDir(doc, lineB);
   return { t: 'GEAR', refs: [lineA, lineB], ratio, a0: [a, b], cur: [a, b] };
 }
+// Cambia la razon de una relacion que ya existe (doble toque sobre su etiqueta G o Cr). Como al crearla, la postura de ese momento pasa a ser
+// el punto de partida (si no, el dibujo saltaria a la postura que corresponde a la razon nueva). En una cremallera el punto que avanza tiene que
+// seguir siendo valido con la razon nueva (checkRack). No toca k si falla: { ok: false, dist } o { ok: false, bad: true }.
+export function retuneRel(doc, k, ratio) {
+  if (!k || (k.t !== 'GEAR' && k.t !== 'RACK') || !Number.isFinite(ratio) || ratio === 0) return { ok: false, bad: true };
+  if (k.t === 'GEAR') {
+    if (!relOk(doc, { ...k, ratio })) return { ok: false, bad: true };
+    const g = makeGear(doc, k.refs[0], k.refs[1], ratio);
+    k.ratio = ratio; k.a0 = g.a0; k.cur = g.cur;
+    return { ok: true };
+  }
+  if (!relOk(doc, { ...k, ratio })) return { ok: false, bad: true };
+  const chk = checkRack(doc, k.refs[0], k.refs[1], k.refs[2], ratio);
+  if (!chk.ok) return chk;
+  k.ratio = ratio; k.refs[1] = chk.q;
+  return { ok: true, q: chk.q, changed: !!chk.changed };
+}
+// La razon como se escribe: «7/3» si es una fraccion sencilla (denominador hasta 100), si no el numero.
+export function ratioText(x) {
+  if (!Number.isFinite(x)) return String(x);
+  for (let q = 1; q <= 100; q++) { const p = Math.round(x * q); if (p !== 0 && Math.abs(x - p / q) < 1e-9 * Math.max(1, Math.abs(x))) return q === 1 ? String(p) : `${p}/${q}`; }
+  return String(Math.round(x * 1e10) / 1e10);
+}
 
 // ---------------------------------------------------------------- relaciones finitas
 // Una relacion con k.finite = true solo vale mientras su punto de contacto cae dentro de los limites graficos de los elementos (el

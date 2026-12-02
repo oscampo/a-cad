@@ -20,7 +20,7 @@ import { trimAt, extendEnd, cutsOf, curveCuts, linearArray, mirrorCopy, circular
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from '../src/shapes.js';
 import { FONTS, fontCss } from '../src/text.js';
 import { lineLock, lockConstraints, originsOfPoint, originsOfSnap } from '../src/lock.js';
-import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, makeGear, makeRack, checkRack, beginSession, endSession, finiteInactive, dragToStops } from '../src/solver.js';
+import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, makeGear, makeRack, checkRack, retuneRel, ratioText, beginSession, endSession, finiteInactive, dragToStops } from '../src/solver.js';
 import { readFileSync } from 'node:fs';
 import { bsplineThrough, bsplinePoint } from '../src/bspline.js';
 import { boxSelect } from '../src/boxsel.js';
@@ -2191,6 +2191,53 @@ t('engranaje: un tren A-B, B-C, C-D con constantes en vueltas distintas no desfa
     near(wrapD(dir(C) - (-0.5 * grados)), 0, 1e-6, 'C a ' + grados);
     near(wrapD(dir(D) - (180 + 0.25 * grados)), 0, 1e-6, 'D a ' + grados);
   }
+});
+
+t('corregir la razón de un engranaje (doble toque en G): la postura de ahora es el punto de partida y el giro sigue la razón nueva', () => {
+  const d = newDoc();
+  const mk = (cx, r, a) => { const c = addPoint(d, cx, 0, false); d.pts[c].fixed = true; const m = addPoint(d, cx + r * Math.cos(a), r * Math.sin(a), false); addCon(d, { t: 'DIST', refs: [c, m], v: r, hidden: true }); return { c, m, l: addLine(d, c, m, {}) }; };
+  const A = mk(0, 10, 0), B = mk(40, 10, Math.PI);
+  const g = addCon(d, makeGear(d, A.l, B.l, -2)); // razón mal escrita: -2
+  assert.ok(solve(d, []).ok);
+  const dirB = () => Math.atan2(d.pts[B.m].y - d.pts[B.c].y, d.pts[B.m].x - d.pts[B.c].x);
+  const wrap = (x) => x - 2 * Math.PI * Math.round(x / (2 * Math.PI));
+  for (let s = 1; s <= 12; s++) assert.ok(solve(d, [{ id: A.m, x: 10 * Math.cos(s * 0.1), y: 10 * Math.sin(s * 0.1) }]).ok); // el engranaje A gira 1,2 rad
+  near(wrap(dirB() - (Math.PI - 2 * 1.2)), 0, 1e-6, 'con -2');
+  const antes = dirB();
+  const r = retuneRel(d, d.cons[g], -0.5); // corregida: -0.5, desde la postura actual
+  assert.ok(r.ok); assert.equal(d.cons[g].ratio, -0.5);
+  assert.ok(solve(d, []).ok);
+  near(wrap(dirB() - antes), 0, 1e-6, 'al corregir la razón nada salta');
+  for (let s = 13; s <= 24; s++) assert.ok(solve(d, [{ id: A.m, x: 10 * Math.cos(s * 0.1), y: 10 * Math.sin(s * 0.1) }]).ok); // otro 1,2 rad de A
+  near(wrap(dirB() - (antes - 0.5 * 1.2)), 0, 1e-6, 'desde ahí, la razón nueva');
+  assert.deepEqual(retuneRel(d, d.cons[g], 0), { ok: false, bad: true }); // 0 o no numérica: no cambia nada
+  assert.equal(retuneRel(d, d.cons[g], NaN).ok, false);
+  assert.equal(d.cons[g].ratio, -0.5);
+});
+
+t('corregir la razón de una rueda y cremallera: el punto que avanza tiene que seguir siendo el centro (a |razón| de la cremallera)', () => {
+  const d = newDoc(), r = 10;
+  const g1 = addPoint(d, -200, 0, false), g2 = addPoint(d, 200, 0, false); d.pts[g1].fixed = true; d.pts[g2].fixed = true;
+  const ground = addLine(d, g1, g2, {});
+  const f = addPoint(d, 0, r, false); d.pts[f].fixed = true;
+  const q = addPoint(d, 0, r, false), m = addPoint(d, 0, 2 * r, false);
+  addCon(d, { t: 'H', refs: [q, f], hidden: true }); addCon(d, { t: 'DIST', refs: [q, m], v: r, hidden: true });
+  const wheel = addLine(d, q, m, {});
+  const k = addCon(d, makeRack(d, wheel, q, ground, -5)); // razón mal escrita (-5 en vez de -10)
+  const bad = retuneRel(d, d.cons[k], -7); // un valor que no es el radio: el punto no sirve, y no cambia nada
+  assert.equal(bad.ok, false); assert.ok(Math.abs(bad.dist - 10) < 1e-9); assert.equal(d.cons[k].ratio, -5);
+  const ok = retuneRel(d, d.cons[k], -r);
+  assert.ok(ok.ok); assert.equal(d.cons[k].ratio, -r); assert.equal(d.cons[k].refs[1], q);
+  assert.ok(solve(d, []).ok);
+});
+
+t('ratioText: la razón como se escribe, una fracción sencilla o el número', () => {
+  assert.equal(ratioText(2.33333333333), '7/3');
+  assert.equal(ratioText(-17 / 34), '-1/2');
+  assert.equal(ratioText(-0.5), '-1/2');
+  assert.equal(ratioText(-2), '-2');
+  assert.equal(ratioText(-10), '-10');
+  assert.equal(ratioText(Math.PI), String(Math.round(Math.PI * 1e10) / 1e10));
 });
 
 t('rueda y cremallera: una rueda que rueda sin deslizar por el suelo; arrastrar la rueda la hace girar lo que avanza', () => {

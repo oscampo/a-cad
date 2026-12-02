@@ -183,6 +183,7 @@ La postura de ese momento es el punto de partida y de ahí en adelante el giro d
 - Es negativa si giran en sentido contrario.
 - Admite fórmula, p. ej. `-17/34`.
 - Con módulos iguales es −z1/z2, o la razón de los diámetros primitivos o de base, no la de los exteriores.
+- **Para corregirla**, haz doble clic (o doble toque) sobre la etiqueta de la relación (`G1`, `G2`…): se abre la razón con su valor actual (`7/3` si es una fracción sencilla). Al aceptar, la postura de ese momento pasa a ser el punto de partida, como al crearla, y se puede deshacer.
 
 ### Uso y condiciones
 
@@ -209,6 +210,8 @@ Luego teclea la razón.
 ### La razón
 
 Es cuánto avanza el punto por cada radián que gira la rueda (con signo; el radio de la rueda). Una rueda que rueda hacia la derecha por el suelo gira en sentido horario, así que la razón es −radio.
+
+Para corregirla, haz doble clic (o doble toque) sobre la etiqueta de la relación (`Cr1`, `Cr2`…). Con la razón nueva el punto que avanza tiene que seguir siendo el centro de la rueda (a |razón| de la línea de la cremallera); si no, la app lo avisa y no cambia nada.
 
 ### Qué punto elegir
 

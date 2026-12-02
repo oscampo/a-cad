@@ -1,5 +1,5 @@
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
-import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, makeGear, makeRack, checkRack, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats } from './solver.js';
+import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -2553,7 +2553,7 @@ function selectAt(p) {
     const now = performance.now(), dbl = lastCoTap && lastCoTap.id === h.id && now - lastCoTap.t < 450 && dist(lastCoTap, p) < 24;
     lastCoTap = dbl ? null : { id: h.id, t: now, x: p.x, y: p.y };
     sel = [h]; afterChange();
-    if (dbl) { if (doc.cons[h.id]?.t === 'LEAD') editLeader(h.id); else editDimension(h.id); }
+    if (dbl) { const kt = doc.cons[h.id]?.t; if (kt === 'LEAD') editLeader(h.id); else if (kt === 'GEAR' || kt === 'RACK') editMech(h.id); else editDimension(h.id); }
     return;
   }
   // doble toque sobre un elemento: ventana de propiedades
@@ -4398,6 +4398,29 @@ async function editDimension(id) {
   if (k.scale && dlgSrep) k.srep = true; else delete k.srep;
   const r = settle(doc, solve, []); // las cotas definidas con formulas se actualizan con el nuevo valor (y se repite si leen medidas)
   if (!r.ok) { rollback(); toast(r.error || (r.count ? 'Imposible con las restricciones actuales (con las cotas que dependen de esta). Usa «Solo lectura» para solo medirla' : 'Valor imposible con las restricciones actuales. Usa «Solo lectura» para solo medirla')); }
+  afterChange();
+}
+// Doble toque sobre la etiqueta de un engranaje (G) o de una rueda y cremallera (Cr): corrige su razón. La postura de ese momento pasa a ser
+// el punto de partida, como al crearla (en una cremallera, el punto que avanza tiene que seguir siendo válido con la razón nueva).
+async function editMech(id) {
+  const k = doc.cons[id];
+  if (!k || (k.t !== 'GEAR' && k.t !== 'RACK')) return;
+  const gear = k.t === 'GEAR';
+  dlgCtx = { vars: varsOf(doc), list: varsList(doc) };
+  const val = await askNumber(gear
+    ? 'Giro de la 2.ª línea por cada giro de la 1.ª (negativo si giran en sentido contrario; admite fórmula, ej. -17/34)'
+    : 'Avance del punto por cada radián que gira la rueda (con signo: radio de la rueda; una rueda que rueda hacia la derecha por el suelo, −radio; admite fórmula)', ratioText(k.ratio));
+  if (val === null || !Number.isFinite(val) || val === 0 || Math.abs(val - k.ratio) < 1e-9 * Math.max(1, Math.abs(val))) return; // sin cambio: nada que hacer
+  pushUndo();
+  const r = retuneRel(doc, k, val);
+  if (!r.ok) {
+    undoStack.pop(); updateButtons();
+    toast(r.bad ? 'Esa razón no sirve: tiene que ser un número distinto de 0' : `El punto que avanza debe ser el centro de la rueda (a ${Math.round(Math.abs(val) * 1000) / 1000} de la línea de la cremallera) o un punto de la cremallera; está a ${Math.round(r.dist * 1000) / 1000}. Cambia la razón al radio de la rueda`);
+    return;
+  }
+  const s = solve(doc, []);
+  if (!s.ok) { rollback(); toast('Imposible con las restricciones actuales: la razón no cambió'); afterChange(); return; }
+  toast(`${conTag(k)}: razón ${ratioText(val)}${r.changed ? ` (el punto que avanza pasó al otro extremo de la línea de la rueda: es su centro)` : ''}`);
   afterChange();
 }
 
