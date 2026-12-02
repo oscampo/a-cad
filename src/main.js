@@ -6285,7 +6285,7 @@ function openProps(h, extra) {
             if (!t0) continue;
             try {
               const v = evalExpr(t0, { vars, allowMat: true, allowCplx: true });
-              const sh = v.mat ? [v.mat.length, v.mat[0].length] : v.strs ? [1, v.strs.length] : v.cells ? [v.cells.length, v.cells[0].length] : null;
+              const sh = v.mat ? [v.mat.length, v.mat[0].length] : v.strs ? (v.col ? [v.strs.length, 1] : [1, v.strs.length]) : v.cells ? [v.cells.length, v.cells[0].length] : null;
               if (sh && (sh[0] > 1 || sh[1] > 1)) return { r, c, msg: `da ${sh[0]}×${sh[1]} valores: en una matriz ocupa varias filas o columnas (se pega como bloque)` };
             } catch (e) { return { r, c, msg: e.message }; }
           }

@@ -12,7 +12,7 @@ const zero0 = (c) => isNum(c) && c.v === 0 && !c.im && !c.d; // un 0 sin unidade
 // Cualquier valor del evaluador como una cuadricula de celdas (para armar y juntar).
 export function gridOf(a) {
   if (a.cells) return a.cells;
-  if (a.strs) return [a.strs.map((s) => ({ str: s }))];
+  if (a.strs) return a.col ? a.strs.map((s) => [{ str: s }]) : [a.strs.map((s) => ({ str: s }))]; // col: un vector columna de cadenas
   if (a.str !== undefined) return [[{ str: a.str }]];
   if (a.m) return a.m.map((r, i) => r.map((v, j) => ({ v, ...(a.mi && a.mi[i][j] ? { im: a.mi[i][j] } : {}), ...(a.d ? { d: a.d } : {}), r: false })));
   return [[{ v: a.v, ...(a.im ? { im: a.im } : {}), ...(a.d ? { d: a.d } : {}), ...(a.pu ? { pu: a.pu, pf: a.pf, ...(a.po ? { po: a.po } : {}) } : {}), r: !!a.r }]];
@@ -33,14 +33,14 @@ export function cellsToValue(grid) {
     if (R === 1 && C === 1) return { v: flat[0].v, ...(flat[0].im ? { im: flat[0].im } : {}), r: !!flat[0].r, ...(d ? { d } : {}), ...(flat[0].pu ? { pu: flat[0].pu, pf: flat[0].pf, ...(flat[0].po ? { po: flat[0].po } : {}) } : {}) };
     return { m: grid.map((r) => r.map((c) => c.v)), ...(cplx ? { mi: grid.map((r) => r.map((c) => c.im || 0)) } : {}), ...(d ? { d } : {}) };
   }
-  if (flat.every(isStr) && (R === 1 || C === 1)) return flat.length === 1 ? { str: flat[0].str } : { strs: flat.map((c) => c.str) };
+  if (flat.every(isStr) && (R === 1 || C === 1)) return flat.length === 1 ? { str: flat[0].str } : { strs: flat.map((c) => c.str), ...(C === 1 ? { col: true } : {}) };
   return { cells: grid };
 }
 
 // La razon por la que una matriz con celdas no vale para una funcion u operador (what): { msg: plantilla, args } o null si si vale.
 export function whyNotNumeric(grid, what) {
   const R = grid.length, C = grid[0].length;
-  for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) if (isObjCell(grid[i][j])) { const o = grid[i][j].obj, sz = o.m ? `${o.m.length}×${o.m[0].length}` : o.strs ? `1×${o.strs.length}` : o.cells ? `${o.cells.length}×${o.cells[0].length}` : '1×1'; return [`«${what}» no recibe un almacén de objetos: la celda ${R === 1 || C === 1 ? i + j + 1 : `(${i + 1}, ${j + 1})`} guarda una matriz de ${sz}; elige el objeto con su posición, p. ej. B_(2)`, []]; }
+  for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) if (isObjCell(grid[i][j])) { const o = grid[i][j].obj, sz = o.m ? `${o.m.length}×${o.m[0].length}` : o.strs ? (o.col ? `${o.strs.length}×1` : `1×${o.strs.length}`) : o.cells ? `${o.cells.length}×${o.cells[0].length}` : '1×1'; return [`«${what}» no recibe un almacén de objetos: la celda ${R === 1 || C === 1 ? i + j + 1 : `(${i + 1}, ${j + 1})`} guarda una matriz de ${sz}; elige el objeto con su posición, p. ej. B_(2)`, []]; }
   for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) if (!isNum(grid[i][j])) {
     if (grid.flat().every(isStr)) return [`«${what}» no recibe una matriz de texto de varias filas y columnas: elige una fila o una columna`, []];
     return [`«${what}» no recibe una matriz con texto y números mezclados (la celda de la fila ${i + 1}, columna ${j + 1} es texto): elige las filas y columnas que sean de un solo tipo, p. ej. C_(2..4,2)`, []];

@@ -422,6 +422,15 @@ t('un elemento de lo que guarda una posición: (D_(1,1))_(2,2), (D_(2,2))_(2)', 
   assert.throws(() => evalExpr('D_(1,1)_(2,2)', { allowMat: true, vars: { D: { cells: [[{ obj: { m: [[1, 2], [3, 4]] } }]], loc: true } } }), /encierra la posición entre paréntesis: \(D_\(1,1\)\)_\(…\)/); // sin paréntesis no vale, y el error dice cómo
 });
 
+t('vectores de cadenas con orientación: ["a","b"] es fila, ["a";"b"] y los que crecen con S_i son columna', () => {
+  const o = page(['C:["a","b","c"]', 'S:["a";"b"]', 'size(C)=', 'size(S)=', 'rows(S)=', 'cols(S)=', 'S=', 'S_(2,1)=', 'size(S_(1..2))=', 'size(S+"x")=']);
+  assert.match(o, /size\(C\)=\[1, 3\]\nsize\(S\)=\[2, 1\]\nrows\(S\)=2\ncols\(S\)=1\nS="\[“a”; “b”\]"\nS_\(2,1\)="“b”"\nsize\(S_\(1\.\.2\)\)=\[2, 1\]\nsize\(S\+"“x”"\)=\[2, 1\]/);
+  const doc = { pts: { q: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {}, decimal: '.' };
+  doc.texts.t = { pt: 'q', h: 1, font: '', open: true, text: '%\nfor i in 1..3:\n  G_i:"v"' };
+  doc.texts.u = { pt: 'q', h: 1, font: '', text: '$$size(G)=\nH_(2,2):G\nsize(H)=$$' };
+  assert.match(plainText(textValue(doc, doc.texts.u)), /size\(G\)=\[3, 1\]/); // lo que crece en un for nace columna, como los numéricos
+});
+
 t('«var_{id}» es siempre un nombre propio, distinto de «var_id» y «var_(id)»; «var_(i)» y «var_i» son el elemento i', () => {
   assert.match(page(['masa_{total}:3', 'masa_{total}=', '2*masa_{total}=']), /masa_\{total\}=3\n2\*masa_\{total\}=6/);
   assert.match(page(['σ_{max}:7', 'σ_{max}+1=']), /σ_\{max\}\+1=8/);

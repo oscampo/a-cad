@@ -6,7 +6,7 @@ import { varsOf, textVars } from './params.js';
 import { IT0, IT1, VB0, VB1, NM0, NM1, parseRange, runsOf, calcParse, calcStmts, contBack, showFlat, scriptStmt, clearCall, solveCall, unitDefOf, UDEF_ERR } from './tvars.js';
 import { normName, exprRefs } from './expr.js';
 import { parseUnit, sameDim, autoUnit } from './units.js';
-import { prefUnit } from './cells.js';
+import { prefUnit, gridOf } from './cells.js';
 export { runsOf, plainText } from './tvars.js';
 import { fmtNum } from './dims.js';
 import { hasMath, layoutText, splitMath, MC0, MC1 } from './mathlayout.js';
@@ -107,7 +107,7 @@ const asText = (s) => '"' + String(s).replace(/"/g, '″') + '"'; // texto de As
 const cellText = (c) => {
   if (c.obj !== undefined) { // un objeto guardado en la celda (almacen): la matriz anidada, como en SMath
     const o = c.obj;
-    if (o.strs) return matText([o.strs.map((s) => ({ str: s }))], cellText);
+    if (o.strs) return matText(gridOf(o), cellText);
     if (o.cells) return matText(o.cells, cellText);
     const m = o.m || [[o.v]];
     if (!o.d) return matText(m, fmtPlain);
@@ -120,7 +120,7 @@ const cellText = (c) => {
   const u = c.pu ? { name: c.pu, f: c.pf, o: c.po || 0 } : autoUnit(c.v, c.d);
   return u ? fmtQ((c.v - (u.o || 0)) / u.f) + tailOf(u.name, true) : '⚠';
 };
-const showStr = (r, math) => { if (r.cells && math) return VB0 + matText(r.cells, cellText) + VB1; const q = (x) => '“' + x + '”', t = r.cells ? cellsPlain(r.cells) : r.strs ? '[' + r.strs.map(q).join(elemChar() + ' ') + ']' : q(r.str); return math ? asText(t) : t; };
+const showStr = (r, math) => { if (r.cells && math) return VB0 + matText(r.cells, cellText) + VB1; const q = (x) => '“' + x + '”', t = r.cells ? cellsPlain(r.cells) : r.strs ? (r.col ? cellsPlain(gridOf(r)) : '[' + r.strs.map(q).join(elemChar() + ' ') + ']') : q(r.str); return math ? asText(t) : t; };
 // Una formula con cadenas literales: lo de afuera pasa por f (unidades, subindices); cada cadena se dibuja como texto, sin tocar su interior («"it's"» no tiene segundos)
 const outStr = (seg, f) => { let out = '', at = 0; for (const m of seg.matchAll(STR_RE)) { out += f(seg.slice(at, m.index)) + asText('“' + m[0].slice(1, -1).replace(/""/g, '"') + '”'); at = m.index + m[0].length; } return out + f(seg.slice(at)); };
 const parC = (s) => (/[+-]/.test(s.slice(1)) ? '(' + s + ')' : s); // «(3+4j) Ω»

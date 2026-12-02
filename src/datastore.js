@@ -59,7 +59,7 @@ const cellText = (c) => {
 export function valueText(a, units, check) {
   if (a?.cells) return '[' + a.cells.map((r) => r.map(cellText).join(', ')).join('; ') + ']';
   if (typeof a?.str === 'string') return '"' + a.str.replace(/"/g, '""') + '"';
-  if (a?.strs) return '[' + a.strs.map((s) => '"' + s.replace(/"/g, '""') + '"').join(', ') + ']';
+  if (a?.strs) return '[' + a.strs.map((s) => '"' + s.replace(/"/g, '""') + '"').join(a.col ? '; ' : ', ') + ']';
   const body = (f, o = 0) => { // o: el cero de la escala (°C, °F)
     if (a.m) { const rows = a.m.map((r, i) => r.map((x, q) => (a.mi ? cplxText(x / f, a.mi[i][q] / f) : numText((x - o) / f))).join(', ')); return '[' + rows.join('; ') + ']'; }
     const s = cplxText((a.v - o) / f, (a.im || 0) / f);

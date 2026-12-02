@@ -498,9 +498,9 @@ const strErr = (what) => new Error(`${what}: para un número dentro de una caden
 function strAdd(a, b, s) {
   if (s < 0) throw new Error('Las cadenas no se restan');
   if (!isS(a) || !isS(b)) throw strErr('No se puede sumar una cadena con un número');
-  if (a.strs && b.strs) { if (a.strs.length !== b.strs.length) throw new Error(`No se pueden unir vectores de cadenas de distinto tamaño (${a.strs.length} y ${b.strs.length})`); return { strs: a.strs.map((x, i) => x + b.strs[i]) }; }
-  if (a.strs) return { strs: a.strs.map((x) => x + b.str) };
-  if (b.strs) return { strs: b.strs.map((x) => a.str + x) };
+  if (a.strs && b.strs) { if (a.strs.length !== b.strs.length) throw new Error(`No se pueden unir vectores de cadenas de distinto tamaño (${a.strs.length} y ${b.strs.length})`); return { strs: a.strs.map((x, i) => x + b.strs[i]), ...(a.col ? { col: true } : {}) }; }
+  if (a.strs) return { strs: a.strs.map((x) => x + b.str), ...(a.col ? { col: true } : {}) };
+  if (b.strs) return { strs: b.strs.map((x) => a.str + x), ...(b.col ? { col: true } : {}) };
   return { str: a.str + b.str };
 }
 // ---- Numeros complejos ----
@@ -1067,7 +1067,7 @@ function numText(a, n) {
   return '[' + a.m.map((r, i) => r.map((x, k) => one(x, a.mi ? a.mi[i][k] : 0, a.d)).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
 }
 const strArg = (a, fn, what = 'el texto') => { if (typeof a?.str !== 'string') throw new Error(`${fn}: ${what} debe ser una cadena`); return a.str; };
-const strOrVec = (a, fn, f) => { if (a?.strs) return { strs: a.strs.map(f) }; return { str: f(strArg(a, fn)) }; };
+const strOrVec = (a, fn, f) => { if (a?.strs) return { strs: a.strs.map(f), ...(a.col ? { col: true } : {}) }; return { str: f(strArg(a, fn)) }; };
 const bool = (x) => ({ v: x ? 1 : 0, r: false });
 // sprintf(formato, valores…): %d %i %f %e %g %s y %% (con ancho y decimales: %8.3f); los valores se recorren en orden (un vector, elemento por elemento) y el formato se repite si sobran
 function sprintfA(A) {
@@ -1263,7 +1263,7 @@ const SF = {
   strrep: { n: [3, 3], f: (A) => { const o = strArg(A[1], 'strrep(s, viejo, nuevo)', 'viejo'), nw = strArg(A[2], 'strrep(s, viejo, nuevo)', 'nuevo'); if (!o) throw new Error('strrep: el texto a reemplazar no puede estar vacío'); return strOrVec(A[0], 'strrep(s, viejo, nuevo)', (x) => x.split(o).join(nw)); } },
   strsplit: { n: [1, 2], f: (A) => { const t = strArg(A[0], 'strsplit(s, separador)'), d = A[1] ? strArg(A[1], 'strsplit(s, separador)', 'el separador') : null; return { strs: d ? t.split(d) : t.trim().split(/\s+/) }; } },
   strjoin: { n: [1, 2], f: (A) => { if (!A[0].strs && typeof A[0].str !== 'string') throw new Error('strjoin(v, separador): v es un vector de cadenas'); const d = A[1] ? strArg(A[1], 'strjoin(v, separador)', 'el separador') : ' '; return { str: (A[0].strs || [A[0].str]).join(d) }; } },
-  strlength: { n: [1, 1], f: (A) => (A[0].strs ? { m: [A[0].strs.map((x) => [...x].length)] } : { v: [...strArg(A[0], 'strlength(s)')].length, r: false }) },
+  strlength: { n: [1, 1], f: (A) => (A[0].strs ? { m: A[0].col ? A[0].strs.map((x) => [[...x].length]) : [A[0].strs.map((x) => [...x].length)] } : { v: [...strArg(A[0], 'strlength(s)')].length, r: false }) },
   importData: { n: [1, 9], f: (A) => importData(A) }, // lee un archivo de la carpeta Datos como una matriz o un vector (ver importData mas abajo)
   contains: { n: [2, 2], f: (A) => bool(strArg(A[0], 'contains(s, patrón)').includes(strArg(A[1], 'contains(s, patrón)', 'el patrón'))) },
   startsWith: { n: [2, 2], f: (A) => bool(strArg(A[0], 'startsWith(s, patrón)').startsWith(strArg(A[1], 'startsWith(s, patrón)', 'el patrón'))) },
@@ -1597,7 +1597,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const fresh = !!vars[k.base]?.unset, x = fresh ? { mat: [[0]] } : vars[k.base], name = `${k.base}_(${k.src})`; // sin valor («v_(1,3):5» sin v antes): se crea hasta el indice, con las demas posiciones vacias (0, o "" si el dibujo lo pide)
     if (!x || (!x.vec && !x.mat && !x.strs && !x.cells)) throw new Error(x?.unset ? `«${k.base}» se usa antes de darle un valor` : `«${k.base}» no es un vector ni una matriz: no se le asigna un elemento`);
     if (a?.fn) throw new Error(`A «${name}» se le asigna un valor, no una función`);
-    const grid0 = fresh ? [[{ pad: 1 }]] : x.cells ? x.cells : x.strs ? [x.strs.map((t) => ({ str: t }))] : gridOf({ m: x.mat || [x.vec], ...(x.mi ? { mi: x.mi } : {}), ...(x.d ? { d: x.d } : {}) });
+    const grid0 = fresh ? [[{ pad: 1 }]] : x.cells ? x.cells : x.strs ? gridOf(x) : gridOf({ m: x.mat || [x.vec], ...(x.mi ? { mi: x.mi } : {}), ...(x.d ? { d: x.d } : {}) });
     const R = grid0.length, C = grid0[0].length, parts = splitIdx(k.src);
     if (parts.length > 2) throw new Error('Un elemento lleva un índice (vector) o dos (matriz): A_(fila,columna)');
     if (parts.length === 1 && (parts[0] === ':' || (R > 1 && C > 1))) throw new Error(parts[0] === ':' ? 'Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)' : `«${k.base}» es una matriz de ${R}×${C}: lleva dos índices, ${k.base}_(fila,columna)`);
@@ -1633,7 +1633,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (!nest && (x.vec || x.mat) && !isS(a) && !a.cells && !sameDim(x.d, a.d) && !zero0(a)) { // un destino numerico con unidades no recibe otra magnitud (con ceros sin unidades, toma la del valor)
       if (!(!x.d && (x.mat || [x.vec]).every((row) => row.every((v) => v === 0)))) throw new Error(`«${name}» lleva ${unitMsg(x.d)}: no se le asigna ${unitMsg(a.d)}`);
     }
-    const vg = nest ? [[{ obj: multiStr ? { strs: a.strs } : multiCells ? { cells: a.cells } : { m: a.m, ...(a.mi ? { mi: a.mi } : {}), ...(a.d ? { d: a.d } : {}) } }]] : gridOf(a), nr = rs.length, nc = cs.length, vr = vg.length, vc = vg[0].length;
+    const vg = nest ? [[{ obj: multiStr ? { strs: a.strs, ...(a.col ? { col: true } : {}) } : multiCells ? { cells: a.cells } : { m: a.m, ...(a.mi ? { mi: a.mi } : {}), ...(a.d ? { d: a.d } : {}) } }]] : gridOf(a), nr = rs.length, nc = cs.length, vr = vg.length, vc = vg[0].length;
     let place;
     if (vr === 1 && vc === 1) place = () => vg[0][0]; // un valor para todas las celdas
     else if (vr === nr && vc === nc) place = (i, j) => vg[i][j];
@@ -1647,7 +1647,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     for (const row of g) row.forEach((c, j) => { if (c.pad) row[j] = padStr ? { str: '' } : { v: 0, r: false }; });
     const val = cellsToValue(g);
     if (val.cells || g.some((row) => row.some((c) => c.obj !== undefined))) vars[k.base] = { cells: g, loc: true }; // con un objeto: siempre el almacen (aunque sea de una sola celda)
-    else if (val.str !== undefined || val.strs) vars[k.base] = { strs: g.flat().map((c) => c.str), loc: true };
+    else if (val.str !== undefined || val.strs) vars[k.base] = { strs: g.flat().map((c) => c.str), ...(g[0].length === 1 && g.length > 1 ? { col: true } : {}), loc: true };
     else {
       const m = g.map((row) => row.map((c) => c.v)), mi = g.some((row) => row.some((c) => c.im)) ? { mi: g.map((row) => row.map((c) => c.im || 0)) } : {}, d = val.d;
       vars[k.base] = g.length === 1 && !x.mat ? { vec: m[0], ...mi, r: false, d, loc: true } : { mat: m, ...mi, d, loc: true };
@@ -2084,7 +2084,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (!code.trim()) throw new Error(name === 'eval' ? 'eval: la cadena está vacía' : 'str2num: la cadena está vacía');
       try { r = evalExpr(name === 'eval' ? `seq(${code})` : code, { radians, vars, allowMat: true, allowCplx: true, depth: depth + 1, globals: globals || vars }); } catch (e) { throw /^(str2num|eval)/.test(e.message) ? e : name === 'eval' && /Carácter no válido «=»/.test(e.message) ? new Error(`eval: «${A[0].str}»: «=» solo vale al final (muestra el valor); para asignar usa «:», p. ej. a:4`) : new Error(`${name}: «${A[0].str}»: ${e.message}`); }
       if (r.str !== undefined) return { str: r.str };
-      if (r.strs) return { strs: r.strs };
+      if (r.strs) return { strs: r.strs, ...(r.col ? { col: true } : {}) };
       if (r.cells) return { cells: r.cells };
       if (r.mat) return wd({ m: r.mat, ...(r.mi ? { mi: r.mi } : {}) }, r.dim);
       return wd({ v: r.value, ...(r.im ? { im: r.im } : {}), r: !!r.rad }, r.dim);
@@ -2096,8 +2096,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     if ((name === 'repmat' || name === 'horzcat' || name === 'vertcat') && A.some(isS)) return strLists(name, A, sep); // vectores de cadenas: repmat("a"; 1; 24), horzcat(nm; "x")
     if (A.length === 1 && isS(A[0]) && ['size', 'rows', 'cols', 'len', 'length'].includes(name)) { // las medidas de una lista de textos: un vector fila de n cadenas es 1×n (una cadena sola, 1×1)
-      const n = A[0].strs ? A[0].strs.length : 1;
-      return name === 'size' ? { m: [[1, n]] } : { v: name === 'rows' ? 1 : n, r: false };
+      const n = A[0].strs ? A[0].strs.length : 1, col = !!A[0].col; // un vector columna de cadenas es n×1
+      return name === 'size' ? { m: [col ? [n, 1] : [1, n]] } : { v: name === 'rows' ? (col ? n : 1) : name === 'cols' ? (col ? 1 : n) : n, r: false };
     }
     if (A.some((a, k) => isS(a) && !(NF[name]?.opts !== undefined && k >= NF[name].opts))) throw new Error(`«${name}» no recibe cadenas`); // opts: desde que argumento acepta opciones de texto («"extrap"»)
     if (name in NF) { // funciones de MATLAB (tanda 1)
@@ -2155,7 +2155,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const r = evalExpr(f.body, { radians, vars: local, allowMat: true, allowCplx: true, depth: depth + 1, globals: g, members: memOut });
       if (memOut) LAST_MEMBERS = memOut;
       if (typeof r.str === 'string') return r.gen ? { str: r.str, gen: r.gen } : { str: r.str }; // gen: los datos del objeto que dibuja (ver point)
-      if (r.strs) return { strs: r.strs };
+      if (r.strs) return { strs: r.strs, ...(r.col ? { col: true } : {}) };
       if (r.cells) return { cells: r.cells };
       return r.mat ? wd({ m: r.mat, ...(r.mi ? { mi: r.mi } : {}) }, r.dim) : { v: r.value, ...(r.im ? { im: r.im } : {}), r: r.rad, d: r.dim };
     } catch (e) {
@@ -2402,6 +2402,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     if (k.t === 'idx' && vars[k.base]?.strs) { // un elemento de un vector de cadenas: s_2
       const L = vars[k.base].strs, ix = splitIdx(k.src);
+      if (ix.length === 2) return cellsToValue(cellsPick(gridOf(vars[k.base]), k.src, k.base)); // S_(2,1): como una matriz de una fila o una columna
       if (ix.length !== 1) throw new Error(`«${k.base}» es un vector de cadenas: lleva un índice`);
       const evi = (e) => Math.round(evalExpr(e, { vars: endEnv(e, L.length), depth: depth + 1, globals }).value); // «end»: la ultima
       const rg = rangeSplit(ix[0]);
@@ -2409,10 +2410,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         const a = evi(rg[0]), b = evi(rg[1]);
         if (!(a >= 1 && b <= L.length && a <= b)) throw new Error(`Rango fuera de «${k.base}»: pides ${a}..${b} y tiene ${L.length} cadenas (de menor a mayor)`);
         const sl = L.slice(a - 1, b);
-        return sl.length === 1 ? { str: sl[0] } : { strs: sl };
+        return sl.length === 1 ? { str: sl[0] } : { strs: sl, ...(vars[k.base].col ? { col: true } : {}) };
       }
       const ev0 = evalExpr(ix[0], { vars: endEnv(ix[0], L.length), depth: depth + 1, globals, allowMat: true });
-      if (ev0.mat) { const l = idxList(ev0.mat, ix[0], k.base).list, bad = l.find((t) => t < 1 || t > L.length); if (bad !== undefined) throw new Error(`Índice fuera de rango: «${k.base}» tiene ${L.length} cadenas y pides la ${bad}`); return l.length === 1 ? { str: L[l[0] - 1] } : { strs: l.map((t) => L[t - 1]) }; } // un vector de indices
+      if (ev0.mat) { const l = idxList(ev0.mat, ix[0], k.base).list, bad = l.find((t) => t < 1 || t > L.length); if (bad !== undefined) throw new Error(`Índice fuera de rango: «${k.base}» tiene ${L.length} cadenas y pides la ${bad}`); return l.length === 1 ? { str: L[l[0] - 1] } : { strs: l.map((t) => L[t - 1]), ...(vars[k.base].col ? { col: true } : {}) }; } // un vector de indices
       const q = evi(ix[0]);
       if (!(q >= 1 && q <= L.length)) throw new Error(`Índice fuera de rango: «${k.base}» tiene ${L.length} cadenas y pides la ${q}`);
       return { str: L[q - 1] };
@@ -2469,7 +2470,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const x = vars[k.v];
       if (x.unset) throw new Error(`«${k.v}» se usa antes de darle un valor (dentro del programa: ${k.v}:valor)`);
       if (typeof x.str === 'string') return x.gen ? { str: x.str, gen: x.gen } : { str: x.str };
-      if (x.strs) return { strs: x.strs };
+      if (x.strs) return { strs: x.strs, ...(x.col ? { col: true } : {}) };
       if (x.cells) return { cells: x.cells };
       if (x.fn) throw new Error(`«${k.v}» es una función: escríbela con paréntesis, p. ej. ${k.v}(…)`);
       if (x.args) throw new Error(`«${k.v}» es la lista de los valores de más: usa ${k.v}_1, ${k.v}_(k) y nargin`);
@@ -2497,6 +2498,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       p++;
       if (mixed) { // una matriz con texto: celdas de distinto tipo (cells.js); un vector de cadenas de una fila sigue siendo { strs }, y lo que sea de un solo tipo vuelve a ser numerico
         if (raw.length === 1 && raw[0].every((a) => a.str !== undefined)) return { strs: raw[0].map((a) => a.str) };
+        if (raw.length > 1 && raw.every((r) => r.length === 1 && r[0].str !== undefined)) return { strs: raw.map((r) => r[0].str), col: true }; // ["a"; "b"]: un vector columna de cadenas
         return cellsToValue(stackGrids(raw.map((r) => r.map(gridOf)), rowChar(), elemChar()));
       }
       let d0 = null, z0 = true; // todos los elementos con la misma dimension (la de la matriz); z0: hasta aqui solo ceros sin unidades
@@ -2592,7 +2594,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
   // un complejo solo sale donde se acepta (los textos de calculo y las funciones); una cota, un actuador o una grafica necesitan un real
   if (isS(res)) { // una cadena solo sale en los textos de calculo (y las funciones); una cota o una grafica necesitan un numero
     if (!allowCplx) throw new Error('El resultado es una cadena: aquí hace falta un número');
-    return res.strs ? { strs: res.strs, value: NaN } : { str: res.str, ...(res.gen ? { gen: res.gen } : {}), value: NaN };
+    return res.strs ? { strs: res.strs, ...(res.col ? { col: true } : {}), value: NaN } : { str: res.str, ...(res.gen ? { gen: res.gen } : {}), value: NaN };
   }
   if (res.cells) { // una matriz con celdas de distinto tipo: solo sale en los textos de calculo y las funciones
     if (!allowCplx) throw new Error(res.cells.some((r) => r.some((c) => c.obj !== undefined)) ? 'El resultado es un almacén de objetos (una matriz que guarda matrices en sus celdas): aquí hace falta un número' : 'El resultado es una matriz con texto: aquí hace falta un número');
@@ -2624,7 +2626,7 @@ function fileNamePos(toks) {
 }
 // Una matriz con celdas como texto simple, para mostrarla: [“Datos”, “col1”; “fil1”, 1] (la tabla dibujada es otra cosa).
 export function cellsPlain(grid) {
-  return '[' + grid.map((r) => r.map((c) => (c.obj !== undefined ? c.obj.strs ? cellsPlain([c.obj.strs.map((t) => ({ str: t }))]) : c.obj.cells ? cellsPlain(c.obj.cells) : cellsPlain((c.obj.m || [[c.obj.v]]).map((row) => row.map((v) => ({ v, r: false, ...(c.obj.d ? { d: c.obj.d } : {}) })))) : c.str !== undefined ? '“' + c.str + '”' : numText({ v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}) }))).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
+  return '[' + grid.map((r) => r.map((c) => (c.obj !== undefined ? c.obj.strs ? cellsPlain(gridOf(c.obj)) : c.obj.cells ? cellsPlain(c.obj.cells) : cellsPlain((c.obj.m || [[c.obj.v]]).map((row) => row.map((v) => ({ v, r: false, ...(c.obj.d ? { d: c.obj.d } : {}) })))) : c.str !== undefined ? '“' + c.str + '”' : numText({ v: c.v, ...(c.im ? { im: c.im } : {}), r: !!c.r, ...(c.d ? { d: c.d } : {}) }))).join(elemChar() + ' ')).join(rowChar() === ';' ? '; ' : ' | ') + ']';
 }
 // El tamaño [filas, columnas] de un resultado simbolico escrito («[1, 2, -sin(t)]», «[a; b]»; con coma decimal «[a; b | c; d]»); un escalar es 1×1.
 // null si las filas no tienen el mismo numero de elementos. Solo cuenta los separadores de primer nivel (no los de «atan2(a, b)»).
@@ -2665,7 +2667,7 @@ function readData(t) {
   let r;
   try { r = evalExpr(t, { allowCplx: true, allowMat: true }); } finally { setDecimal(prev); }
   if (r.str !== undefined) return { str: r.str };
-  if (r.strs) return { strs: r.strs };
+  if (r.strs) return { strs: r.strs, ...(r.col ? { col: true } : {}) };
   if (r.cells) return { cells: r.cells };
   const x = r.mat ? { m: r.mat, ...(r.mi ? { mi: r.mi } : {}) } : { v: r.value, ...(r.im ? { im: r.im } : {}), r: !!r.rad };
   if (r.dim) x.d = r.dim;
