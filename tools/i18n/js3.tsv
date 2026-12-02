@@ -935,3 +935,4 @@ deriv: «{0}_({1})» no es un elemento numérico de un vector. Para la derivada 
 deriv: {0}_({1}) está fuera del vector (de {2} elemento{3})	deriv: {0}_({1}) is outside the vector (of {2} element{3})
 «{0}»: para un elemento de lo que guarda una posición, encierra la posición entre paréntesis: ({1})_(…)	"{0}": for an element of what a position stores, put the position in parentheses: ({1})_(…)
 Una cadena sola no lleva índice: solo un vector de cadenas, una matriz o un vector de números	A single string takes no index: only a vector of strings, a matrix or a vector of numbers
+Una posición	A position
