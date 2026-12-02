@@ -1101,12 +1101,20 @@ function derivOrder(k, vars) {
 }
 // Las derivadas de orden 5 a 9 dentro de una expresion, cambiadas por su resultado simbolico (ya comprobado, ver symScalar): la comprobacion
 // con numeros no puede calcularlas (las diferencias finitas no son confiables pasado el orden 4) y rechazaba resultados correctos.
+const hasDeriv = (n) => !!n && typeof n === 'object' && ((n.k === 'call' && n.f === 'deriv') || [n.a, n.b, ...(n.args || []), ...(n.rows ? n.rows.flat() : [])].some(hasDeriv));
 function hiDerivsAsSym(n, vars, deg) {
   if (!n || typeof n !== 'object') return n;
   const R = (x) => hiDerivsAsSym(x, vars, deg);
   if (n.k === 'call' && n.f === 'deriv' && n.args.length === 3 && n.args[1].k === 'name') {
     const o = derivOrder(n.args[2], vars);
     if (o !== null && o > 4) return toAst(symScalar({ ...n, args: [n.args[0], n.args[1], { k: 'num', v: String(o) }] }, vars, deg));
+  }
+  if (n.k === 'call' && n.f === 'deriv' && n.args.length >= 2 && n.args[1].k === 'name') {
+    // derivadas anidadas (T_(k+1):deriv(T_(k); z)/k en un for, como en LaguerrePolynomials): la comprobacion numerica de cada derivada primera dentro de otra
+    // cuesta ~14^profundidad (con 5 niveles, un minuto). Lo de adentro, que ya es una expresion simbolica comprobada, se cambia por su resultado: queda un solo nivel
+    const inner = R(n.args[0]);
+    if (hasDeriv(inner)) { try { return { ...n, args: [toAst(symScalar(inner, vars, deg)), ...n.args.slice(1)] }; } catch (e) { /* queda anidada: se comprueba como antes */ } }
+    return { ...n, args: [inner, ...n.args.slice(1)] };
   }
   if (n.k === 'call') return { ...n, args: n.args.map(R) };
   if (n.k === 'neg' || n.k === 'tr' || n.k === 'not') return { ...n, a: R(n.a) };

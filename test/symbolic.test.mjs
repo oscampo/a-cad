@@ -171,6 +171,14 @@ await t('programas: seq, for, while e if con formulas (Hessian.json: «%Hesse(f)
   try { assert.match(shown(d), /Hesse\(f\(x\)\)-=\[2\*x_2\^3, 6\*x_1\*x_2\^2; 6\*x_1\*x_2\^2, 6\*x_2\*x_1\^2\]/); } finally { setDecimal(null); }
 });
 
+await t('derivadas anidadas en un for (LaguerrePolynomials con n:5): la comprobación no se vuelve exponencial', () => {
+  const t0 = Date.now();
+  const r = sym('seq(T_1:e^(-z)*z^5; for(k; 1..5; T_(k+1):deriv(T_(k); z)/k); T)');
+  assert.match(r, /^\[z\^5\*e\^\(-z\); -z\^5\*e\^\(-z\)\+5\*z\^4\*e\^\(-z\)/);
+  assert.match(r, /; -1\/120\*z\^5\*e\^\(-z\)\+5\/24\*z\^4/); // la ultima: la derivada 5 de z^5 e^(-z), dividida entre 5!
+  assert.ok(Date.now() - t0 < 4000, 'tardo ' + (Date.now() - t0) + ' ms (antes, 6 s con 5 niveles y un minuto con el for de Laguerre)');
+});
+
 await t('condiciones con and, or, not y xor (y ∧ ∨ ¬ ⊕) en programas', () => {
   const V = { a: { v: 2, r: false }, b: { v: 0, r: false }, pick: { fn: { params: ['p', 'q'], body: 'if(p>0 and q>0; x^p; if(not (p>0) or q<0; 1/x; x))' } } };
   assert.equal(sym('pick(2; 3)', V), 'x^2');
