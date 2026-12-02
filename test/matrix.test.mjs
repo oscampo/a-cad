@@ -396,8 +396,8 @@ t('almacén de objetos: un vector o una matriz en una posición (SylvesterFormul
   doc.texts.t3 = { pt: 'o', h: 1, font: '', text: '$$q=\np=\nB_(3)=\nC_(2)=\nsize(B)=\nB=\nB*2=$$' };
   const o = plainText(textValue(doc, doc.texts.t3));
   assert.match(o, /q=\[-3; 85; 204\]\np=\[0; 3; -85\]/);
-  assert.match(o, /B_\(3\)=\[0, 0, 0; 0, 0, 0; 0, 0, 0\]/); // Cayley-Hamilton: la ultima B es nula
-  assert.match(o, /C_\(2\)=\[50, 29, 4; 74, 47, 44; 3, 15, 73\]/); // C nace dentro del for (C_n con n contador) y sale del bloque
+  assert.match(o, /B_\(3\)=\[\[0, 0, 0; 0, 0, 0; 0, 0, 0\]\]/); // Cayley-Hamilton: la ultima B es nula; una celda sola se muestra como celda, [[…]]
+  assert.match(o, /C_\(2\)=\[\[50, 29, 4; 74, 47, 44; 3, 15, 73\]\]/); // C nace dentro del for (C_n con n contador) y sale del bloque
   assert.match(o, /size\(B\)=\[3, 1\]/);
   assert.match(o, /B=\[\[2, 2, 7; 5, 5, 9; 6, 3, -1\]; \[-35, 29, 4; 74, -38, 44; 3, 15, -12\]; \[0, 0, 0; 0, 0, 0; 0, 0, 0\]\]/); // matrices anidadas
   assert.match(o, /B\*2=⚠/); // el almacén entero no se opera

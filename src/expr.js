@@ -2407,7 +2407,9 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       };
       let rs, cs;
       if (ix.length === 2) { rs = pick(ix[0], R, 'f'); cs = pick(ix[1], C, 'c'); } else if (R === 1) { rs = [1]; cs = pick(ix[0], C, 'e'); } else { rs = pick(ix[0], R, 'e'); cs = [1]; }
-      return cellsToValue(rs.map((r) => cs.map((c) => grid[r - 1][c - 1])));
+      const sub = rs.map((r) => cs.map((c) => grid[r - 1][c - 1]));
+      if (allowCplx && toks.length === 1 && sub.length === 1 && sub[0].length === 1 && sub[0][0].obj !== undefined) return { cells: sub }; // «Y_1=» (la expresion es solo ese elemento): se muestra como la celda que es, [[…]], no como la matriz suelta
+      return cellsToValue(sub);
     }
     if (k.t === 'idx' && vars[k.base]?.formula) { // «m::[…]» o un programa que da una matriz: el elemento de su valor
       const a = formulaValue(k.base);

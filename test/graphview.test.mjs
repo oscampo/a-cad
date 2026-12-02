@@ -52,6 +52,16 @@ t('una formula con if() que no admite vectores se evalua elemento por elemento',
   assert.deepEqual(r.series[0].pts, [[0, 0], [1, 1], [2, 1]]);
 });
 
+t('series con elementos de un vector o de un almacen: x_(1,:), Y_1, Y_(2) (RungeKutta5.json)', () => {
+  const d = mk('$$x:[1, 2, 3; 4, 5, 6]\nsteps:[0, 1, 2]\nY_1:x_(1,:)\nY_2:x_(2,:)$$');
+  const pts = (series) => { const r = run(d, [series], { y: -300 }); assert.equal(r.error, null, series); return r.series[0].pts; };
+  assert.deepEqual(pts('x_(1,:) vs steps'), [[0, 1], [1, 2], [2, 3]]);
+  assert.deepEqual(pts('x_(2,:) vs steps'), [[0, 4], [1, 5], [2, 6]]);
+  assert.deepEqual(pts('Y_1 vs steps'), [[0, 1], [1, 2], [2, 3]]); // Y_1 es la primera celda de Y: una fila guardada
+  assert.deepEqual(pts('Y_(2) vs steps'), [[0, 4], [1, 5], [2, 6]]);
+  assert.match(run(d, ['x_(1,:) vs nada'], { y: -300 }).error, /No reconozco «nada»/);
+});
+
 t('la x generica no se combina con t', () => {
   const r = run(mk(), ['t vs x']);
   assert.match(r.error, /x genérica no se combina con t/);

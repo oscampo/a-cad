@@ -146,13 +146,14 @@ function* graphGen(doc, g, solveFn) {
   // ANTES en el orden de lectura. Una x que se define mas abajo no cuenta: la grafica usa su x generica.
   const at = () => varsAt(clone, g.y + g.h, g.x);
   const { vars: base, later } = at();
+  const has0 = (nm) => nm in base;
   // Un lado con unidades se grafica en una unidad fija: la de la variable, la de una variable de la expresion con la misma magnitud o
   // la del SI con prefijo (segun el primer valor, o el mayor de un vector). units: lado -> { name, f }; la leyenda la muestra.
   const units = new Map(), udim = new Map(); // unidad con que se muestra cada lado, y su magnitud
   const unitOf = (side, dim, v) => {
     if (units.has(side)) return units.get(side);
     let u = null;
-    if (dim) for (const nm of [side, ...exprRefs(side)]) { const x = base[nm]; if (x?.pu && !x.dv && sameDim(x.d, dim)) { u = { name: x.pu, f: x.pf, o: x.po || 0 }; break; } }
+    if (dim) for (const nm of [side, ...exprRefs(side, has0)]) { const x = base[nm]; if (x?.pu && !x.dv && sameDim(x.d, dim)) { u = { name: x.pu, f: x.pf, o: x.po || 0 }; break; } }
     if (dim && !u) u = autoUnit(v, dim);
     units.set(side, u); if (dim) udim.set(side, dim);
     return u;
@@ -163,8 +164,8 @@ function* graphGen(doc, g, solveFn) {
     if (vecs.has(side)) return vecs.get(side);
     let v = null, d;
     if (bareRe.test(side) && flatVec(base[side]) && !base[side].mi) { v = flatVec(base[side]); d = base[side].d; }
-    else if (bareRe.test(side) ? base[side]?.mat : exprRefs(side).some((nm) => base[nm]?.vec || base[nm]?.mat)) {
-      const r = bareRe.test(side) ? { mat: base[side].mat, dim: base[side].d } : evalExpr(side, { vars: base, allowMat: true, radians: rad }), m = r.mat;
+    else if (bareRe.test(side) && side in base ? base[side]?.mat : exprRefs(side, has0).some((nm) => base[nm]?.vec || base[nm]?.mat || base[nm]?.cells)) {
+      const r = bareRe.test(side) && side in base ? { mat: base[side].mat, dim: base[side].d } : evalExpr(side, { vars: base, allowMat: true, radians: rad }), m = r.mat;
       d = r.dim;
       if (!m) throw new Error('«' + side + '»: no da un vector');
       if (m.length === 1) v = m[0]; else if (m.every((row) => row.length === 1)) v = m.map((row) => row[0]);
@@ -184,7 +185,7 @@ function* graphGen(doc, g, solveFn) {
   for (const sp of specs) {
     const gen = usesGen(sp);
     for (const side of [sp.x, sp.y]) {
-      for (const r of exprRefs(side)) if (!known(r) && !(gen && r === 'x')) { out.error = later.has(r) ? `«${r}» se define después de la gráfica (más abajo, o a su derecha en la misma fila): la gráfica ve solo lo que está antes en el orden de lectura` : 'No reconozco «' + r + '»'; return out; }
+      for (const r of exprRefs(side, known)) if (!known(r) && !(gen && r === 'x')) { out.error = later.has(r) ? `«${r}» se define después de la gráfica (más abajo, o a su derecha en la misma fila): la gráfica ve solo lo que está antes en el orden de lectura` : 'No reconozco «' + r + '»'; return out; }
       try { vecOf(side); } catch (e) {
         if (side === sp.y && bareRe.test(sp.x) && flatVec(base[sp.x])) { elem.add(sp); vecs.set(side, null); } else { out.error = e.message; return out; }
       }
@@ -241,7 +242,7 @@ function* graphGen(doc, g, solveFn) {
     if (!dimX) return null;
     const vals = [], seen = new Set();
     const walk = (src) => {
-      for (const nm of exprRefs(src)) {
+      for (const nm of exprRefs(src, has0)) {
         if (seen.has(nm)) continue;
         seen.add(nm);
         const v = base[nm];
@@ -348,7 +349,7 @@ function* graphGen(doc, g, solveFn) {
   for (const sp of fieldSpecs) {
     const name = sp.field + (sp.levels ? '=' + sp.levels : '');
     if (('x' in base) || ('y' in base) || ('x' in acts) || ('y' in acts)) { out.error = `«${name}»: un campo necesita x e y sin definir (aquí ${('x' in base) || ('x' in acts) ? 'x' : 'y'} ya existe)`; return out; }
-    const bad = exprRefs(sp.field).find((r) => !known(r) && r !== 'x' && r !== 'y');
+    const bad = exprRefs(sp.field, known).find((r) => !known(r) && r !== 'x' && r !== 'y');
     if (bad) { out.error = later.has(bad) ? `«${bad}» se define después de la gráfica (más abajo, o a su derecha en la misma fila): la gráfica ve solo lo que está antes en el orden de lectura` : 'No reconozco «' + bad + '»'; return out; }
     if (exprRefs(sp.field).some(isTime)) { out.error = `«${name}»: un campo no se combina con t ni con actuadores`; return out; }
     const [x0, x1] = genericRange(g, sp.ax), [y0, y1] = genericRange(g, sp.ay);
