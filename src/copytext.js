@@ -95,10 +95,15 @@ function ser(n, f) {
   }
 }
 
+// Las cadenas se muestran con comillas tipograficas dentro de las rectas ("“a”", y un vector, "[“a”, “b”]"); en la escritura de A-CAD son solo "a" y ["a", "b"].
+const acadStrs = (s) => s
+  .replace(/"\[((?:“[^”"]*”(?:[,;|] ?)?)+)\]"/g, (m, inner) => '[' + inner.replace(/“([^”"]*)”/g, '"$1"') + ']')
+  .replace(/"“([^”"]*)”"/g, '"$1"');
+
 // Una formula (una linea de AsciiMath, como la dibuja el texto) en el formato f.
 export function formulaAs(src, f) {
   const s = String(src).replace(/[]/g, '');
-  if (f === 'acad') return noMarks(s).replace(/:-=/g, ' :≡ ').replace(/-=/g, ' ≡ ').replace(/\s+/g, ' ').trim();
+  if (f === 'acad') return acadStrs(noMarks(s)).replace(/:-=/g, ' :≡ ').replace(/-=/g, ' ≡ ').replace(/\s+/g, ' ').trim();
   try { return ser(parse(s), f).replace(/\s+/g, ' ').trim(); } catch (e) { return noMarks(s); }
 }
 

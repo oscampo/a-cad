@@ -410,6 +410,7 @@ t('almacén de objetos: un vector de cadenas o una matriz con texto también cab
   assert.match(o, /size\(D\)=\[2, 2\]/);
   assert.match(o, /numel\(D_\(2,2\)\)=3/); // la celda guarda los tres textos, enteros
   assert.match(o, /Z=\[1, \[1, "“x”"; 2, "“y”"\]\]|Z=\[1, \[1, “x”; 2, “y”\]\]/);
+  assert.match(page(['C:["a","b","c"]', 'size(C)=', 'rows(C)=', 'cols(C)=', 'len(C)=', 'numel(C)=']), /size\(C\)=\[1, 3\]\nrows\(C\)=1\ncols\(C\)=3\nlen\(C\)=3\nnumel\(C\)=3/); // un vector de cadenas es una fila de n
 });
 
 t('«var_{id}» es siempre un nombre propio, distinto de «var_id» y «var_(id)»; «var_(i)» y «var_i» son el elemento i', () => {

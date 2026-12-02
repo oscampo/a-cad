@@ -2094,6 +2094,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       return SF[name].f(A, { radians });
     }
     if ((name === 'repmat' || name === 'horzcat' || name === 'vertcat') && A.some(isS)) return strLists(name, A, sep); // vectores de cadenas: repmat("a"; 1; 24), horzcat(nm; "x")
+    if (A.length === 1 && isS(A[0]) && ['size', 'rows', 'cols', 'len', 'length'].includes(name)) { // las medidas de una lista de textos: un vector fila de n cadenas es 1×n (una cadena sola, 1×1)
+      const n = A[0].strs ? A[0].strs.length : 1;
+      return name === 'size' ? { m: [[1, n]] } : { v: name === 'rows' ? 1 : n, r: false };
+    }
     if (A.some((a, k) => isS(a) && !(NF[name]?.opts !== undefined && k >= NF[name].opts))) throw new Error(`«${name}» no recibe cadenas`); // opts: desde que argumento acepta opciones de texto («"extrap"»)
     if (name in NF) { // funciones de MATLAB (tanda 1)
       const [lo, hi] = NF[name].n;

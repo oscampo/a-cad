@@ -21,6 +21,13 @@ t('fórmulas: potencias, productos implícitos, fracciones, raíces, índices', 
   both('a*b', 'a · b', 'a \\cdot b');
 });
 
+t('cadenas: en la escritura de A-CAD llevan solo comillas rectas, "a" y ["a", "b"] (no "“a”")', () => {
+  const d = newDoc(); addText(d, addPoint(d, 0, 0), '$$C:["a","b","c"]\nC=\nD_(2,2):C\nm:"x"\nm=\nD=$$', {});
+  const sh = textValue(d, Object.values(d.texts)[0]);
+  assert.equal(shownAs(sh, 'acad'), 'C:=["a","b","c"]\nC=["a", "b", "c"]\nD_(2,2):=C\nm:="x"\nm="x"\nD=[0, 0; 0, ["a", "b", "c"]]');
+  assert.match(shownAs(sh, 'uni'), /C = \[“a”, “b”, “c”\]/); // legible: comillas tipograficas
+});
+
 t('relaciones, funciones, matrices y sumatorias', () => {
   both('sin(x)≡a', 'sin(x) ≡ a', '\\sin (x) \\equiv a');
   both('α≤3', 'α ≤ 3', '\\alpha \\le 3');
