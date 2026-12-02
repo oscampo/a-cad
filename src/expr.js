@@ -1261,7 +1261,7 @@ const SF = {
   numel: { n: [1, 1], f: (A) => ({ v: A[0]?.strs ? A[0].strs.length : isM(A[0]) ? A[0].m.length * A[0].m[0].length : 1, r: false }) }, // tambien un vector de cadenas (el de strsplit)
   replace: { n: [3, 3], f: (A) => SF.strrep.f(A) }, // como strrep (MATLAB tiene los dos)
   strrep: { n: [3, 3], f: (A) => { const o = strArg(A[1], 'strrep(s, viejo, nuevo)', 'viejo'), nw = strArg(A[2], 'strrep(s, viejo, nuevo)', 'nuevo'); if (!o) throw new Error('strrep: el texto a reemplazar no puede estar vacío'); return strOrVec(A[0], 'strrep(s, viejo, nuevo)', (x) => x.split(o).join(nw)); } },
-  strsplit: { n: [1, 2], f: (A) => { const t = strArg(A[0], 'strsplit(s, separador)'), d = A[1] ? strArg(A[1], 'strsplit(s, separador)', 'el separador') : null; return { strs: d ? t.split(d) : t.trim().split(/\s+/) }; } },
+  strsplit: { n: [1, 2], f: (A) => { const t = strArg(A[0], 'strsplit(s, separador)'), d = A[1] ? strArg(A[1], 'strsplit(s, separador)', 'el separador') : null; return { strs: d ? t.split(d) : t.trim().split(/\s+/), col: true }; } }, // un vector columna, como los demas
   strjoin: { n: [1, 2], f: (A) => { if (!A[0].strs && typeof A[0].str !== 'string') throw new Error('strjoin(v, separador): v es un vector de cadenas'); const d = A[1] ? strArg(A[1], 'strjoin(v, separador)', 'el separador') : ' '; return { str: (A[0].strs || [A[0].str]).join(d) }; } },
   strlength: { n: [1, 1], f: (A) => (A[0].strs ? { m: A[0].col ? A[0].strs.map((x) => [[...x].length]) : [A[0].strs.map((x) => [...x].length)] } : { v: [...strArg(A[0], 'strlength(s)')].length, r: false }) },
   importData: { n: [1, 9], f: (A) => importData(A) }, // lee un archivo de la carpeta Datos como una matriz o un vector (ver importData mas abajo)

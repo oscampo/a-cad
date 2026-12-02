@@ -33,7 +33,7 @@ t('num2str con la unidad (como la muestra la app), decimales y complejos; sprint
 t('funciones de cadenas', () => {
   assert.equal(S('upper("abc")'), 'ABC'); assert.equal(S('strtrim("  x ")'), 'x'); assert.equal(S('reverse("abc")'), 'cba');
   assert.equal(S('strrep("a-b-c", "-", "+")'), 'a+b+c');
-  assert.deepEqual(E('strsplit("a,b,c", ",")').strs, ['a', 'b', 'c']); assert.equal(S('strjoin(["a","b"], "-")'), 'a-b');
+  assert.deepEqual(E('strsplit("a,b,c", ",")').strs, ['a', 'b', 'c']); assert.equal(E('strsplit("a,b,c", ",")').col, true); assert.equal(S('strjoin(["a","b"], "-")'), 'a-b');
   assert.equal(E('strlength("hola")').value, 4); assert.equal(E('contains("hola mundo", "mun")').value, 1);
   assert.equal(E('StartsWith("hola", "ho")').value, 1); // sin importar mayusculas
   assert.deepEqual(E('strfind("abcabc", "bc")').mat, [[2, 5]]); assert.equal(E('strfind("abc", "z")').value, 0);
@@ -58,7 +58,7 @@ t('en los textos: “…”, vectores, indices; las unidades y los # no se tocan
   const out = d.texts[addText(d, addPoint(d, 0, -10), '$$etiqueta(3)=$$', {})];
   const show = (q) => shownText(d, q).text.replace(/[\uE000-\uF8FF]/g, '');
   assert.equal(show(T[3]), '$$msg="“σ = 210.254 MPa → Cumple”"$$');
-  assert.equal(show(T[5]), '$$v="[“a”, “b”, “c”]"$$');
+  assert.equal(show(T[5]), '$$v="[“a”; “b”; “c”]"$$'); // strsplit da un vector columna
   assert.equal(show(T[6]), '$$v_2="“b”"$$');
   assert.equal(show(T[7]), '$$"“it\'s ok”"="“it\'s ok”"$$'); // «'s» no es la unidad segundo; la cadena escrita tambien lleva sus comillas
   assert.equal(show(T[2]), '$$msg:="“σ = ”" + num2str(σ) + "“ → ”" + if(σ<Sy, "“Cumple”", "“No cumple”")$$');
