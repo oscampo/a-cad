@@ -60,7 +60,7 @@ export const REF_EN = {
   "wf3x7ah": "Angle with unit",
   "xfx4ez3i": "<code>deg</code>, <code>°</code> and <code>rad</code> make an angle. In a dimension, a length with units is converted to mm.",
   "25q8po87": "<b>Range</b>: n values from a to b, a column vector. With a decimal point it is also written <code>x:a..b,n</code>; with a decimal comma, always with <code>;</code>. <b>Inside an expression</b> (or a graph) the range goes in parentheses: <code>(1..10,10)^T</code>, <code>(0..0.5..2)</code>.",
-  "8vvqipf": "Range with step.",
+  "1g7pj404o": "Range with a step. To make it go down, the step is negative: <code>x:n-1..-1..1</code> gives n-1, n-2, …, 1 (<code>n-1..1</code> without a step only goes up, and does not say how many values there are).",
   "1wlsu9tj": "Vector with units",
   "oonix175": "One unit for all the elements: <code>[1,2,3]'mm</code>, <code>[1'm, 20'cm]</code> or a range <code>0..10;5'mm</code>. All are shown in the same unit, and a graph uses them in that unit (the legend says so). Mixing magnitudes in a vector gives ⚠.",
   "1osy6xig": "Your own units",
