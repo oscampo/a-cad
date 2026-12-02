@@ -59,7 +59,7 @@ export const REF_EN = {
   "2ceq80by": "Adding, subtracting or comparing different magnitudes gives ⚠, just like a number without units added to one with units. The exception is <b>0</b>: it is valid with any unit (0 m = 0 kN), so <code>x>0</code> with x in in, <code>x+0</code> or <code>[0, x]</code> work, and a function such as <code>if(x>a; x-a; 0)</code> works with or without units. Functions (sin, ln...) require numbers without units; sqrt, abs and round keep them.",
   "wf3x7ah": "Angle with unit",
   "xfx4ez3i": "<code>deg</code>, <code>°</code> and <code>rad</code> make an angle. In a dimension, a length with units is converted to mm.",
-  "1mh1sy44i": "<b>Range</b>: n values from a to b, a column vector. With a decimal point it is also written <code>x:a..b,n</code>; with a decimal comma, always with <code>;</code>.",
+  "25q8po87": "<b>Range</b>: n values from a to b, a column vector. With a decimal point it is also written <code>x:a..b,n</code>; with a decimal comma, always with <code>;</code>. <b>Inside an expression</b> (or a graph) the range goes in parentheses: <code>(1..10,10)^T</code>, <code>(0..0.5..2)</code>.",
   "8vvqipf": "Range with step.",
   "1wlsu9tj": "Vector with units",
   "oonix175": "One unit for all the elements: <code>[1,2,3]'mm</code>, <code>[1'm, 20'cm]</code> or a range <code>0..10;5'mm</code>. All are shown in the same unit, and a graph uses them in that unit (the legend says so). Mixing magnitudes in a vector gives ⚠.",

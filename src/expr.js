@@ -2551,6 +2551,33 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     if (k.t === 'op' && k.v === '(') {
       const a = cmp();
+      if (isOp('..')) { // un rango dentro de una expresion: (1..10,10) o (1..10;10) son n valores de a hasta b, (0..0.5..2) va de paso en paso; un vector columna, como x:1..10;10
+        p++;
+        let b = cmp(), st = null, n = null;
+        if (isOp('..')) { p++; st = b; b = cmp(); }
+        else if (peek()?.t === 'sep' && (peek().c === ';' || peek().c === ',')) { p++; n = cmp(); }
+        else throw new Error(`un rango se escribe (inicio..fin${decimalMode() === '.' ? ',' : ';'}n) o (inicio..paso..fin)`);
+        if (!isOp(')')) throw new Error('Falta cerrar un paréntesis');
+        p++;
+        if ([a, b, st, n].some((x) => x && (isM(x) || isC(x) || isS(x)))) throw new Error('un rango va entre números reales');
+        if (!sameDim(a.d, b.d) && !zero0(a) && !zero0(b)) throw new Error(`El rango va de ${unitMsg(a.d)} a ${unitMsg(b.d)}: deben tener las mismas unidades`);
+        const d = a.d || b.d || st?.d, vals = [];
+        if (st) {
+          if (st.v === 0 || !Number.isFinite(st.v)) { if (st.v === 0 && a.v === b.v) vals.push(a.v); else throw new Error('el paso no puede ser 0'); }
+          else {
+            const span = b.v - a.v;
+            if (span !== 0 && Math.sign(span) !== Math.sign(st.v)) throw new Error('el paso lleva el sentido contrario al de inicio a fin');
+            const cnt = Math.floor(span / st.v + 1e-9) + 1;
+            if (cnt > 10000) throw new Error('un rango admite hasta 10000 elementos');
+            for (let q = 0; q < cnt; q++) vals.push(a.v + st.v * q);
+          }
+        } else {
+          if (isM(n) || !Number.isInteger(n.v) || n.v < 1) throw new Error('n debe ser un entero de 1 o más');
+          if (n.v > 10000) throw new Error('un rango admite hasta 10000 elementos');
+          for (let q = 0; q < n.v; q++) vals.push(n.v === 1 ? a.v : a.v + ((b.v - a.v) * q) / (n.v - 1));
+        }
+        return wd({ m: vals.map((v) => [v]) }, d);
+      }
       if (!isOp(')')) throw new Error('Falta cerrar un paréntesis');
       p++;
       return a;

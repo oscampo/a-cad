@@ -170,6 +170,14 @@ function* graphGen(doc, g, solveFn) {
       if (!m) throw new Error('«' + side + '»: no da un vector');
       if (m.length === 1) v = m[0]; else if (m.every((row) => row.length === 1)) v = m.map((row) => row[0]);
       else throw new Error('«' + side + '»: da una matriz, no un vector');
+    } else if ((side.includes('..') || (side.includes('(') && /^[^\d]/.test(side))) && !exprRefs(side).some((nm) => isTime(nm) || !(nm in base))) { // un rango dentro de la expresion, (1..10,10) o (0..0.5..2), o una llamada que da un vector (randi(10; 10; 1), randn(…)) sin usar tiempo ni la x generica: se calcula una vez; si no da un vector, el lado se trata como siempre
+      let r = null; try { r = evalExpr(side, { vars: base, allowMat: true, radians: rad }); } catch (e) { r = null; }
+      const m = r?.mat;
+      if (m) {
+        d = r.dim;
+        if (m.length === 1) v = m[0]; else if (m.every((row) => row.length === 1)) v = m.map((row) => row[0]);
+        else throw new Error('«' + side + '»: da una matriz, no un vector');
+      }
     }
     if (v && d) { const u = unitOf(side, d, Math.max(...v.map(Math.abs))); v = v.map((x) => (x - (u.o || 0)) / u.f); }
     vecs.set(side, v);

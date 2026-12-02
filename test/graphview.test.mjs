@@ -241,4 +241,14 @@ t('campo con un borde donde la funcion no existe (ln(0)): la curva llega cerca d
   for (const [x, y] of r.series[1].pts) if (Number.isFinite(x)) near(y, -Math.log(x), 0.05);
 });
 
+t('rangos y llamadas que dan un vector, como lados de una gráfica', () => {
+  const d = mk();
+  const pts = (s) => { const r = run(d, [s]); assert.equal(r.error, null, s); return r.series[0].pts; };
+  assert.deepEqual(pts('(1..4,4).^2 vs (0..3,4)'), [[0, 1], [1, 4], [2, 9], [3, 16]]);
+  assert.deepEqual(pts('(0..3,4)*2 vs (0..1..3)'), [[0, 0], [1, 2], [2, 4], [3, 6]]);
+  const r = pts('randi(10; 6; 1) vs (1..6,6)'); // un vector de una llamada contra un rango
+  assert.equal(r.length, 6); assert.deepEqual(r.map((q) => q[0]), [1, 2, 3, 4, 5, 6]);
+  assert.ok(run(d, ['(1..4,4) vs (1..5,5)']).error); // distinto tamaño: sigue siendo un error
+});
+
 console.log(`\n${passed} pruebas de ventana de graficas pasaron`);

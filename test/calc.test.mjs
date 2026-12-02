@@ -173,4 +173,11 @@ t("nombres con prima: «Se'», «Se''», «β'», «σ'_(a)» y la funcion «f'(
   assert.match(p("$$S_e'(Sut):Sut/2\nS_e'(500'MPa)=$$"), /S_e'\(500 MPa\)=250 MPa/); // la unidad dentro del argumento de una funcion con prima
 });
 
+t('un rango dentro de una expresión: (1..10,10), (1..10;10) y (0..2..10), un vector columna', () => {
+  assert.equal(page('$$a:(1..4,4)^T=$$'), '$$a:=(1..4,4)^T=[1, 2, 3, 4]$$');
+  assert.equal(page('$$a:(1..4;4)+1\na=$$'), '$$a:=(1..4;4)+1\na=[2; 3; 4; 5]$$');
+  assert.equal(page('$$a:(0..2..6)\na=$$'), '$$a:=(0..2..6)\na=[0; 2; 4; 6]$$');
+  assert.match(page('$$a:(1..4)\na=$$'), /⚠/); // sin n ni paso no es un rango
+});
+
 console.log(`\n${passed} pruebas de la sintaxis de calculo`);
