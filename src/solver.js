@@ -646,6 +646,19 @@ function gearPlan(doc, targets) {
         }
       }
     }
+    // sin raton: si una linea del tren la manda una direccion (AZ: un actuador rotatorio en la simulacion, o una cota de direccion), esa
+    // es la maestra y los demas giran con la razon; si no, el angulo fijo de las relaciones (el actual) chocaba con el del actuador
+    if (bodyKey === null) {
+      outerAz: for (const nd of comp) {
+        if (nd.kind !== 'ang') continue;
+        const l = doc.lines[nd.id];
+        for (const k of Object.values(doc.cons)) {
+          if (k.t !== 'AZ' || k.ref || !Number.isFinite(k.v)) continue;
+          const az = k.refs[0] === l.a && k.refs[1] === l.b ? (k.v * Math.PI) / 180 : k.refs[0] === l.b && k.refs[1] === l.a ? (k.v * Math.PI) / 180 + Math.PI : null;
+          if (az !== null) { master = nd; d0 = wrapPi(az - nd.meas); break outerAz; }
+        }
+      }
+    }
     delta.set(master, d0);
     const queue = [master];
     while (queue.length) {

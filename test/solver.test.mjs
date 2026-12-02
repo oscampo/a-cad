@@ -2193,6 +2193,38 @@ t('engranaje: un tren A-B, B-C, C-D con constantes en vueltas distintas no desfa
   }
 });
 
+t('engranaje con un actuador rotatorio (o una dirección) en una de sus líneas: esa manda y la otra gira con la razón, sin chocar', () => {
+  const d = newDoc();
+  const mk = (cx, r, a) => { const c = addPoint(d, cx, 0, false); d.pts[c].fixed = true; const m = addPoint(d, cx + r * Math.cos(a), r * Math.sin(a), false); addCon(d, { t: 'DIST', refs: [c, m], v: r, hidden: true }); return { c, m, l: addLine(d, c, m, {}) }; };
+  const A = mk(0, 10, 0), B = mk(40, 10, Math.PI / 2);
+  addCon(d, makeGear(d, A.l, B.l, -2 / 3));
+  const dirOf = (g) => Math.atan2(d.pts[g.m].y - d.pts[g.c].y, d.pts[g.m].x - d.pts[g.c].x);
+  const wrap = (x) => x - 2 * Math.PI * Math.round(x / (2 * Math.PI));
+  assert.ok(solve(d, []).ok);
+  const b0 = dirOf(B);
+  // una direccion (AZ) sobre la linea de A: A queda a 50 grados, B gira -2/3 de ese cambio
+  const az = addCon(d, { t: 'AZ', refs: [A.c, A.m], v: 50, hidden: true });
+  assert.ok(solve(d, []).ok, 'con una direccion en A');
+  near(wrap(dirOf(A) - (50 * Math.PI) / 180), 0, 1e-6);
+  near(wrap(dirOf(B) - (b0 - (2 / 3) * ((50 * Math.PI) / 180))), 0, 1e-6, 'B con la razón');
+  // la direccion cambia (lo que hace el actuador en cada paso de la simulacion): el tren la sigue
+  for (const grados of [20, -30, 120, 200]) {
+    d.cons[az].v = grados;
+    assert.ok(solve(d, []).ok, 'a ' + grados);
+    near(wrap(dirOf(A) - (grados * Math.PI) / 180), 0, 1e-6, 'A a ' + grados);
+    near(wrap(dirOf(B) - (b0 - (2 / 3) * (((grados - 0) * Math.PI) / 180))), 0, 1e-6, 'B a ' + grados);
+  }
+  // lo mismo con la direccion puesta al reves (de la cabeza al centro): sigue valiendo
+  const d2 = newDoc();
+  const mk2 = (cx, r, a) => { const c = addPoint(d2, cx, 0, false); d2.pts[c].fixed = true; const m = addPoint(d2, cx + r * Math.cos(a), r * Math.sin(a), false); addCon(d2, { t: 'DIST', refs: [c, m], v: r, hidden: true }); return { c, m, l: addLine(d2, c, m, {}) }; };
+  const A2 = mk2(0, 10, 0), B2 = mk2(40, 10, 0);
+  addCon(d2, makeGear(d2, A2.l, B2.l, -1));
+  addCon(d2, { t: 'AZ', refs: [A2.m, A2.c], v: 180 + 40, hidden: true }); // del extremo al centro: la linea queda a 40 grados
+  assert.ok(solve(d2, []).ok, 'direccion al reves');
+  near(wrap(Math.atan2(d2.pts[A2.m].y, d2.pts[A2.m].x) - (40 * Math.PI) / 180), 0, 1e-6, 'A a 40');
+  near(wrap(Math.atan2(d2.pts[B2.m].y, d2.pts[B2.m].x - 40) + (40 * Math.PI) / 180), 0, 1e-6, 'B a -40');
+});
+
 t('corregir la razón de un engranaje (doble toque en G): la postura de ahora es el punto de partida y el giro sigue la razón nueva', () => {
   const d = newDoc();
   const mk = (cx, r, a) => { const c = addPoint(d, cx, 0, false); d.pts[c].fixed = true; const m = addPoint(d, cx + r * Math.cos(a), r * Math.sin(a), false); addCon(d, { t: 'DIST', refs: [c, m], v: r, hidden: true }); return { c, m, l: addLine(d, c, m, {}) }; };
