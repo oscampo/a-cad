@@ -413,6 +413,15 @@ t('almacén de objetos: un vector de cadenas o una matriz con texto también cab
   assert.match(page(['C:["a","b","c"]', 'size(C)=', 'rows(C)=', 'cols(C)=', 'len(C)=', 'numel(C)=']), /size\(C\)=\[1, 3\]\nrows\(C\)=1\ncols\(C\)=3\nlen\(C\)=3\nnumel\(C\)=3/); // un vector de cadenas es una fila de n
 });
 
+t('un elemento de lo que guarda una posición: (D_(1,1))_(2,2), (D_(2,2))_(2)', () => {
+  const L = ['A:[1, 2; 3, 4]', 'B:[1; 2; 3; 4; 5]', 'C:["a","b","c"]', 'D_(1,1):A', 'D_(1,2):B', 'D_(2,1):1', 'D_(2,2):C'];
+  const o = page([...L, '(D_(1,1))_(2,2)=', '(D_(1,2))_(3)=', '(D_(2,2))_(2)=', '2*(D_(1,1))_(2,1)+1=', '(D_(1,1))_(1,:)=', 'a:(D_(1,1))_(2,2)', 'a=']);
+  assert.match(o, /\(D_\(1,1\)\)_\(2,2\)=4\n\(D_\(1,2\)\)_\(3\)=3\n\(D_\(2,2\)\)_\(2\)="“b”"\n2\*\(D_\(1,1\)\)_\(2,1\)\+1=7\n\(D_\(1,1\)\)_\(1,:\)=\[1, 2\]/);
+  assert.match(o, /a=4/);
+  assert.match(page([...L, '(D_(1,1))_(3,3)=']), /⚠/); // fuera de la matriz guardada
+  assert.throws(() => evalExpr('D_(1,1)_(2,2)', { allowMat: true, vars: { D: { cells: [[{ obj: { m: [[1, 2], [3, 4]] } }]], loc: true } } }), /encierra la posición entre paréntesis: \(D_\(1,1\)\)_\(…\)/); // sin paréntesis no vale, y el error dice cómo
+});
+
 t('«var_{id}» es siempre un nombre propio, distinto de «var_id» y «var_(id)»; «var_(i)» y «var_i» son el elemento i', () => {
   assert.match(page(['masa_{total}:3', 'masa_{total}=', '2*masa_{total}=']), /masa_\{total\}=3\n2\*masa_\{total\}=6/);
   assert.match(page(['σ_{max}:7', 'σ_{max}+1=']), /σ_\{max\}\+1=8/);
