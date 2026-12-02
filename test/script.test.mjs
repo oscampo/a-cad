@@ -83,12 +83,16 @@ t('funcion como argumento y alcance del script: las locales ven los parametros y
   txt(80, '%f(a):\n  g(w): w+a\n  n:10\n  h(w): g(w)*n\n  n:20\n  h(1)');
   txt(70, '%resp(G):\n  mf(w): abs(G(w*j))\n  pf(w): angle(G(w*j))\n  [mf(1); pf(1)]');
   txt(60, '%dos(f,x):\n  f(x)+f(x+1)');
+  const sg = parseScript('%bode(G(s), n):\n  G(n)'); // la firma puede declarar la funcion con su variable: el parametro es G
+  assert.equal(sg.err, undefined); assert.deepEqual(sg.params, ['G', 'n']); assert.equal(sg.sig, 'bode(G(s), n)');
+  txt(55, '%bd(G(s)):\n  G(2)');
   const o = (y, s) => clean(shownText(d, txt(y, D + s + D)).text);
   assert.deepEqual(textVarErrors(d), []);
   assert.equal(o(50, 'f(5)='), '$$f(5)=120$$'); // g ve a=5 (no la a del dibujo), h ve el n de cuando se llama (20), g ve a desde h
   assert.equal(o(40, 'resp(H)='), '$$resp(H)=[0.445; -32.276]$$');
   assert.equal(o(30, 'dos(H; 1)='), '$$dos(H; 1)=0.511$$'); // H(1)+H(2)
   assert.equal(o(20, 'dos(H; 1)-H(1)-H(2)='), '$$dos(H; 1)-H(1)-H(2)=≈0$$');
+  assert.equal(o(12, 'bd(H)='), '$$bd(H)=0.208$$'); // con «G(s)» en la firma
   assert.equal(o(10, 'mf(1)='), '$$mf(1)=⚠$$'); // las locales siguen sin verse afuera
   assert.equal(o(0, 'H='), '$$H=⚠$$'); // el nombre suelto de una funcion solo se pasa como argumento de una funcion propia
 });

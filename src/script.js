@@ -18,7 +18,7 @@ import { TEXT_NAME_RE, normName, isReservedName, reservedWhy } from './expr.js';
 
 export const isScript = (s) => typeof s === 'string' && s[0] === '%';
 const NAME = "[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\))?'*"; // con subindice de varias letras: «C_(surf)»; o un indice con parentesis dentro (dos niveles): «b_(k + 7*(j - 1))»
-const HEAD_RE = new RegExp('^%\\s*(' + NAME + ')(?<!_)\\s*(?:\\(([^()]*)\\))?\\s*:=?\\s*(.*)$');
+const HEAD_RE = new RegExp('^%\\s*(' + NAME + ')(?<!_)\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?\\s*:=?\\s*(.*)$'); // un parametro puede ser una funcion con sus variables: «bode(G(s))»
 const FOR_RE = new RegExp('^for\\s+(' + NAME + ')\\s+in\\s+(.+?)\\s*:$');
 const WHILE_RE = /^while\s+(.+?)\s*:$/;
 const IF_RE = /^if\s+(.+?)\s*:$/;
@@ -27,7 +27,10 @@ const FN_RE = new RegExp('^(' + NAME + ')(?<!_)\\s*\\(([^()]*)\\)\\s*:=?\\s*(.*)
 const ASG_RE = new RegExp('^(' + NAME + ')\\s*:=?\\s*(.*)$');
 const S = '; '; // separador de los argumentos que arma la traduccion: «;» separa en cualquier indicador decimal
 
-const splitParams = (s) => String(s).split(/[;,]/).map((q) => normName(q.trim()));
+// los parametros, separados por «,» o «;» fuera de parentesis; «G(s)» declara que G es una funcion (de s): el parametro es G
+const FN_PARAM_RE = /^([^()\s]+)\s*\([^()]*\)$/;
+function splitFields(s) { const out = []; let d = 0, cur = ''; for (const c of String(s)) { if (c === '(') d++; else if (c === ')') d--; if ((c === ',' || c === ';') && !d) { out.push(cur.trim()); cur = ''; } else cur += c; } out.push(cur.trim()); return out; }
+const splitParams = (s) => splitFields(s).map((q) => normName(q.replace(FN_PARAM_RE, '$1')));
 
 // { name, params (array o null si es variable), body (formula del motor), lib ({ nombre: { fn } } funciones locales), err, sig }
 export function parseScript(src) {
@@ -36,7 +39,7 @@ export function parseScript(src) {
   const head = HEAD_RE.exec(raw[0] || '');
   if (!head) return { err: 'línea 1: un script empieza con su firma, p. ej. %f(x): (y debajo, con sangría, el programa)', sig: (raw[0] || '%').slice(1).trim() || '…' };
   const name = normName(head[1]), params = head[2] !== undefined ? splitParams(head[2]) : null;
-  const sig = name + (params ? '(' + params.join(', ') + ')' : '');
+  const sig = name + (params ? '(' + splitFields(head[2]).join(', ') + ')' : ''); // con «G(s)» tal como se escribio
   const out = { name, params, sig, lib: {} };
   if (params && params.some((q) => !q || !TEXT_NAME_RE.test(q))) return { ...out, err: 'línea 1: los parámetros son nombres separados por «,»' };
   // las lineas del cuerpo: { n (numero de linea), ind (sangria), s (sin comentario ni espacios) }
