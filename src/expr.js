@@ -60,7 +60,7 @@ Object.assign(MULTI, {
   nchoosek: { n: [2, 2], f: (A) => { const n = intOf(A[0], 'nchoosek(n, k)', 'n'), k = intOf(A[1], 'nchoosek(n, k)', 'k'); if (k < 0 || n < 0 || k > n) throw new Error('nchoosek(n, k): hace falta 0 ≤ k ≤ n'); let c = 1; for (let i = 1; i <= Math.min(k, n - k); i++) c = (c * (n - Math.min(k, n - k) + i)) / i; return { v: Math.round(c), r: false }; } },
   nthroot: { n: [2, 2], f: (A) => { const x = A[0].v, n = A[1].v; if (!Number.isInteger(n) || n === 0) throw new Error('nthroot(x, n): n debe ser un entero distinto de 0'); if (x < 0 && n % 2 === 0) throw rt('nthroot(x, n): con x negativo, n debe ser impar (para un complejo usa x^(1/n))'); return { v: Math.sign(x) * Math.abs(x) ** (1 / n), r: false }; } },
 });
-const LAZY = new Set(['if', 'si', 'fzero', 'seq', 'for', 'while', 'integral', 'ode', 'deriv', 'sumatoria', 'productoria', 'wfile', 'rfile', 'break', 'continue', 'return', 'entered']); // break, continue y return: senales de los programas (ver lazyFor) // wfile/rfile: el nombre del archivo no se evalua (ver lazyWfile) // fzero(ecuacion; x; inicial): la ecuacion se calcula muchas veces (ver lazyFzero) // if(condicion; si_verdadero; si_falso), o si(...) como alias: solo se evalua la rama elegida
+const LAZY = new Set(['if', 'si', 'fzero', 'seq', 'for', 'while', 'integral', 'ode', 'odesolve', 'deriv', 'sumatoria', 'productoria', 'wfile', 'rfile', 'break', 'continue', 'return', 'entered']); // break, continue y return: senales de los programas (ver lazyFor) // wfile/rfile: el nombre del archivo no se evalua (ver lazyWfile) // fzero(ecuacion; x; inicial): la ecuacion se calcula muchas veces (ver lazyFzero) // if(condicion; si_verdadero; si_falso), o si(...) como alias: solo se evalua la rama elegida
 // Funciones de vectores y matrices (reciben un vector o una matriz): inv, det; resumenes (sobre todos los elementos): sum, prod, mean, median, std, variance, norm, len;
 // forma: rows, cols, trace, diag, eye(n); acumuladas: cumsum, cumprod; entre dos vectores: dot, cross. min(x) y max(x) con un solo vector tambien resumen.
 const MATFN = new Set(['inv', 'det', 'sum', 'prod', 'mean', 'median', 'std', 'variance', 'norm', 'len', 'rows', 'cols', 'trace', 'diag', 'eye', 'cumsum', 'cumprod', 'dot', 'cross']);
@@ -1609,8 +1609,40 @@ function withUnknowns(s, vars) {
 // f'(a), f''(a): la derivada de la funcion f (de un solo parametro) cuando f' no esta definida: deriv(f(x); x; n). Una f' definida (por el usuario) manda,
 // como hasta ahora: la prima sigue siendo parte del nombre (Se', σ'_(a), f'(x) como funcion propia).
 const PRIME_CALL = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.'])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)('+)\s*\(/g;
+// odesolve(ecuaciones; condiciones; [y(t); …]; a; b): las incognitas y su variable no existen fuera de la llamada: se les da un lugar (y también y', y'', …:
+// una prima, no una unidad, como en «v'(t)»). Lo que ya existe en el dibujo no se toca.
+const ODE_UNKNOWN = /([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\s*\(\s*([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\s*\)/g; // «h(t)»
+function splitTop(str) { // los argumentos de una llamada (fuera de parentesis y corchetes), separados por «;» (o «,» si la coma no es decimal)
+  const out = []; let d = 0, cur = '', q = false;
+  for (const c of str) {
+    if (c === '"') q = !q;
+    if (!q) { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; }
+    if (!q && d === 0 && (c === ';' || (c === ',' && decimalMode() !== ','))) { out.push(cur); cur = ''; } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+function odesolveNames(s, vars) {
+  let out = vars, from = 0, o;
+  const add = (nm) => { if (!Object.prototype.hasOwnProperty.call(out, nm)) { if (out === vars) out = { ...vars }; out[nm] = { v: NaN, r: false, unk: true }; } };
+  while ((o = s.indexOf('odesolve', from)) >= 0) {
+    from = o + 8;
+    const open = /^\s*\(/.exec(s.slice(from));
+    if (!open) continue;
+    const op = from + open[0].length - 1, cl = matchClose(s, op);
+    if (cl < 0) continue;
+    const third = splitTop(s.slice(op + 1, cl))[2] || '';
+    for (const m of third.matchAll(ODE_UNKNOWN)) {
+      for (let k = 0; k < 8; k++) add(m[1] + "'".repeat(k));
+      add(m[2]);
+    }
+  }
+  return out;
+}
 function withPrimes(s, vars) {
-  if (!vars || !s.includes("'")) return vars;
+  if (s.includes('odesolve')) vars = odesolveNames(s, vars || {});
+  if (!vars) return vars;
+  if (!s.includes("'")) return vars;
   let out = vars, m;
   PRIME_CALL.lastIndex = 0;
   while ((m = PRIME_CALL.exec(s))) {
@@ -2134,6 +2166,148 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     };
     const stop = stopSrc ? (t, y) => { setS(t, y); const r = ev(stopSrc); if (r.mat || r.im || r.str !== undefined) throw new Error('la condición de parada da un número: una comparación como h<=0'); return r.value !== 0 && !Number.isNaN(r.value); } : null;
     try { return { m: odeSolve(F, y0, lo.v, hi.v, nn, stop, loopTick) }; } catch (e) { throw new Error(/^ode:/.test(e.message) || /^El ciclo/.test(e.message) ? e.message : `ode: ${e.message}`); }
+  }
+  // odesolve([ecuaciones]; [condiciones iniciales]; [y(t); …]; a; b): lo mismo que ode, con las ecuaciones escritas como en el papel: m*v'(t) == …, v(t) == h'(t)
+  // (o deriv(v(t), t)), las condiciones h(0) == h0 (y v'(0) == … para las de orden mayor) y las funciones desconocidas con su variable. Las derivadas se
+  // despejan numericamente en cada paso (las ecuaciones son lineales en ellas): asi valen las funciones y las tablas del dibujo. Una ecuacion de orden mayor
+  // pasa a primer orden (y'' lleva los estados y, y'). Opcional: n tramos y una condicion de parada (h(t)<=0). La salida es la de ode: [t, estados…].
+  const OS_MSG = () => `odesolve([ecuaciones]${argText()} [condiciones iniciales]${argText()} [y(t)${rowChar()} …]${argText()} a${argText()} b): las ecuaciones, las condiciones iniciales, las funciones desconocidas con su variable y el intervalo; después, si quieres, el número de tramos y una condición de parada`;
+  function lazyOdesolve() { // ya se leyo «odesolve(»
+    const isO = (t, v) => t?.t === 'op' && t.v === v;
+    const isN = (t) => t?.t === 'var' || t?.t === 'ufn';
+    const sepNext = () => { if (peek()?.t !== 'sep') throw new Error(OS_MSG()); p++; };
+    const srcOf = (a, b) => S.slice(toks[a].i, toks[b].j);
+    const listArg = () => { // un argumento «[a; b; c]» (o un solo elemento): los intervalos de tokens de cada elemento
+      const a0 = p; skipArg(); const a1 = p;
+      if (a1 === a0) throw new Error(OS_MSG());
+      let lo0 = a0, hi0 = a1 - 1;
+      if (isO(toks[lo0], '[')) { let d = 0, q = lo0; for (; q <= hi0; q++) { if (isO(toks[q], '[') || isO(toks[q], '(')) d++; else if (isO(toks[q], ']') || isO(toks[q], ')')) { d--; if (d === 0) break; } } if (q === hi0) { lo0++; hi0--; } }
+      const items = []; let d = 0, st = lo0;
+      for (let q = lo0; q <= hi0; q++) {
+        const t = toks[q];
+        if (isO(t, '(') || isO(t, '[')) d++; else if (isO(t, ')') || isO(t, ']')) d--; else if (t.t === 'sep' && d === 0) { items.push([st, q - 1]); st = q + 1; }
+      }
+      items.push([st, hi0]);
+      return items.filter(([x, y]) => y >= x);
+    };
+    const eqs = listArg(); sepNext();
+    const ics = listArg(); sepNext();
+    const unks = listArg(); sepNext();
+    const lo = cmp(); sepNext();
+    const hi = cmp();
+    let nn = 200, stopR = null;
+    if (peek()?.t === 'sep') {
+      p++; const nv = cmp();
+      if (isM(nv) || isC(nv) || !Number.isInteger(nv.v) || nv.v < 1 || nv.v > 100000) throw new Error('ode: el número de tramos es un entero de 1 a 100000');
+      nn = nv.v;
+      if (peek()?.t === 'sep') { p++; const s0 = p; skipArg(); if (p === s0) throw new Error(OS_MSG()); stopR = [s0, p - 1]; }
+    }
+    if (!isOp(')')) throw new Error(OS_MSG());
+    p++;
+    if ([lo, hi].some((x) => isC(x) || isS(x) || x.cells || isM(x))) throw new Error('ode: los límites del intervalo son números');
+    if (lo.d || hi.d) throw new Error('ode: por ahora no admite magnitudes con unidades: escribe los valores sin unidades');
+    if (!(hi.v > lo.v)) throw new Error('ode: el intervalo va de a hasta b, con a menor que b');
+    // las funciones desconocidas, con su variable: [h(t); v(t)]
+    const names = []; let tname = null;
+    for (const [a, b] of unks) {
+      if (b - a !== 3 || !isN(toks[a]) || !isO(toks[a + 1], '(') || !isN(toks[a + 2]) || !isO(toks[a + 3], ')')) throw new Error('odesolve: las funciones desconocidas se escriben con su variable, p. ej. [h(t); v(t)]');
+      if (tname !== null && tname !== toks[a + 2].v) throw new Error('odesolve: todas las funciones desconocidas llevan la misma variable');
+      tname = toks[a + 2].v; names.push(toks[a].v);
+    }
+    if (new Set([...names, tname]).size !== names.length + 1) throw new Error('odesolve: la variable y las funciones desconocidas deben tener nombres distintos');
+    const idxOfName = new Map(names.map((nm, j) => [nm, j]));
+    // la fuente de una ecuacion con nombres internos: h(t) y v'(t) o deriv(v(t), t) son simbolos (orden o, funcion j) y t es zzT
+    const symOf = (o, j) => `zzD${o}Q${j}`;
+    const norm = (a, b) => {
+      let out = '', last = toks[a].i;
+      for (let q = a; q <= b; q++) {
+        const t = toks[q];
+        let rep = null, end = q;
+        if (t.v === 'deriv' && isO(toks[q + 1], '(') && isN(toks[q + 2]) && idxOfName.has(toks[q + 2].v) && isO(toks[q + 3], '(') && toks[q + 4]?.v === tname && isO(toks[q + 5], ')') && toks[q + 6]?.t === 'sep' && toks[q + 7]?.v === tname) {
+          if (isO(toks[q + 8], ')')) { rep = symOf(1, idxOfName.get(toks[q + 2].v)); end = q + 8; }
+          else if (toks[q + 8]?.t === 'sep' && toks[q + 9]?.t === 'num' && Number.isInteger(toks[q + 9].v) && isO(toks[q + 10], ')')) { rep = symOf(toks[q + 9].v, idxOfName.get(toks[q + 2].v)); end = q + 10; }
+        } else if (isN(t) && isO(toks[q + 1], '(') && toks[q + 2]?.v === tname && isO(toks[q + 3], ')') && idxOfName.has(t.v.replace(/'+$/, ''))) {
+          const base = t.v.replace(/'+$/, '');
+          rep = symOf(t.v.length - base.length, idxOfName.get(base)); end = q + 3;
+        } else if (isN(t) && t.v === tname) rep = 'zzT';
+        if (rep !== null) { out += S.slice(last, t.i) + rep; last = toks[end].j; q = end; }
+      }
+      return out + S.slice(last, toks[b].j);
+    };
+    const eqSplit = (a, b, ic) => { // lado == lado: la posicion del == de nivel superior
+      let d = 0, e = -1;
+      for (let q = a; q <= b; q++) {
+        const t = toks[q];
+        if (isO(t, '(') || isO(t, '[')) d++; else if (isO(t, ')') || isO(t, ']')) d--; else if (d === 0 && t.t === 'cmp' && t.v === '==') { if (e >= 0) throw new Error(ic ? 'odesolve: cada condición inicial lleva un solo ==' : 'odesolve: cada ecuación lleva un solo =='); e = q; }
+      }
+      if (e <= a || e >= b) throw new Error(ic ? `odesolve: cada condición inicial se escribe lado == lado: ${srcOf(a, b)}` : `odesolve: cada ecuación se escribe lado == lado: ${srcOf(a, b)}`);
+      return e;
+    };
+    const resid = eqs.map(([a, b]) => { const e = eqSplit(a, b, false); return `(${norm(a, e - 1)}) - (${norm(e + 1, b)})`; });
+    const K = names.map(() => 0); // el orden mayor con que aparece cada funcion
+    for (const r of resid) for (const m of r.matchAll(/zzD(\d+)Q(\d+)/g)) K[+m[2]] = Math.max(K[+m[2]], +m[1]);
+    names.forEach((nm) => { if (K[idxOfName.get(nm)] < 1) throw new Error(`odesolve: «${nm}» no aparece derivada en ninguna ecuación`); });
+    if (resid.length !== names.length) throw new Error(`odesolve: hay ${names.length} función(es) desconocida(s) y ${resid.length} ecuación(es): tiene que haber una ecuación por función`);
+    const states = [], idxOf = new Map(); // los estados: y, y', …, hasta el orden anterior al mayor
+    names.forEach((nm, j) => { for (let o = 0; o < K[j]; o++) { idxOf.set(o + ':' + j, states.length); states.push({ o, j, sym: symOf(o, j) }); } });
+    const dsym = names.map((nm, j) => symOf(K[j], j));
+    const scope = { ...(vars || {}) };
+    const ev = (src) => evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars, allowMat: true });
+    // las condiciones iniciales: h(0) == h_{0}, v'(0) == …
+    const y0 = new Array(states.length).fill(null);
+    for (const [a, b] of ics) {
+      const e = eqSplit(a, b, true);
+      const t0 = toks[a], base = isN(t0) ? t0.v.replace(/'+$/, '') : null;
+      if (!base || !idxOfName.has(base) || !isO(toks[a + 1], '(') || !isO(toks[e - 1], ')') || e - 1 <= a + 1) throw new Error(`odesolve: una condición inicial se escribe y(a) == valor, p. ej. h(0) == 100: ${srcOf(a, b)}`);
+      const j = idxOfName.get(base), o = t0.v.length - base.length;
+      if (o >= K[j]) throw new Error(`odesolve: sobra la condición inicial de ${t0.v}(…): el sistema solo necesita hasta la de orden ${K[j] - 1}`);
+      const tv = ev(srcOf(a + 2, e - 2)), vv = ev(srcOf(e + 1, b));
+      if (tv.mat || vv.mat || tv.im || vv.im || tv.str !== undefined || vv.str !== undefined) throw new Error('ode: los valores iniciales y los límites son números reales');
+      if (tv.dim || vv.dim) throw new Error('ode: por ahora no admite magnitudes con unidades: escribe los valores sin unidades');
+      if (Math.abs(tv.value - lo.v) > 1e-9 * Math.max(1, Math.abs(lo.v))) throw new Error(`odesolve: las condiciones iniciales son en ${tv.value} y el intervalo empieza en ${lo.v}`);
+      const k = idxOf.get(o + ':' + j);
+      if (y0[k] !== null) throw new Error(`odesolve: la condición inicial de ${t0.v}(${lo.v}) está repetida`);
+      y0[k] = vv.value;
+    }
+    const miss = y0.findIndex((x) => x === null);
+    if (miss >= 0) throw new Error(`odesolve: falta la condición inicial de ${names[states[miss].j]}${"'".repeat(states[miss].o)}(${lo.v})`);
+    const setT = (t, y) => { scope.zzT = { v: t, r: false }; for (let i = 0; i < states.length; i++) scope[states[i].sym] = { v: y[i], r: false }; };
+    const setD = (d) => { for (let j = 0; j < names.length; j++) scope[dsym[j]] = { v: d[j], r: false }; };
+    const res = () => resid.map((src) => {
+      const r = ev(src);
+      if (r.mat || r.im || r.dim || r.str !== undefined || r.strs || r.cells) throw new Error('las ecuaciones dan números reales');
+      if (!Number.isFinite(r.value)) throw new Error('una ecuación no da un número finito');
+      return r.value;
+    });
+    const n = names.length;
+    let checked = false;
+    const F = (t, y) => {
+      setT(t, y);
+      const zero = new Array(n).fill(0);
+      setD(zero);
+      const r0 = res(), M = Array.from({ length: n }, () => new Array(n + 1).fill(0));
+      for (let j = 0; j < n; j++) { const e = zero.slice(); e[j] = 1; setD(e); const rj = res(); for (let i = 0; i < n; i++) M[i][j] = rj[i] - r0[i]; }
+      for (let i = 0; i < n; i++) M[i][n] = -r0[i];
+      const Amat = M.map((rw) => rw.slice(0, n)), scale = Math.max(...Amat.map((rw) => Math.max(...rw.map(Math.abs))));
+      for (let c = 0; c < n; c++) { // Gauss-Jordan con pivote
+        let piv = c; for (let i = c + 1; i < n; i++) if (Math.abs(M[i][c]) > Math.abs(M[piv][c])) piv = i;
+        if (!(Math.abs(M[piv][c]) > 1e-12 * scale)) throw new Error('odesolve: las ecuaciones no se pueden despejar para las derivadas (¿falta una ecuación, o hay una que no lleva derivadas?)');
+        [M[c], M[piv]] = [M[piv], M[c]];
+        for (let i = 0; i < n; i++) if (i !== c) { const f = M[i][c] / M[c][c]; for (let k = c; k <= n; k++) M[i][k] -= f * M[c][k]; }
+      }
+      const sol = M.map((rw, i) => rw[n] / rw[i]);
+      if (!checked) { // lineales en las derivadas: en otro punto, el residuo es el predicho por la recta (no basta ver que la solucion lo anula: y'^2 == 1 tambien lo hace)
+        const probe = Array.from({ length: n }, (_, j) => 0.5 + j), pred = r0.map((r, i) => r + Amat[i].reduce((a2, c, j) => a2 + c * probe[j], 0));
+        setD(probe);
+        const rr = res(), sc = Math.max(1, ...r0.map(Math.abs), ...pred.map(Math.abs));
+        if (rr.some((x, i) => Math.abs(x - pred[i]) > 1e-6 * sc)) throw new Error('odesolve: las ecuaciones deben ser lineales en las derivadas (despéjalas a mano y usa ode)');
+        checked = true;
+      }
+      return states.map((st) => (st.o + 1 < K[st.j] ? y[idxOf.get((st.o + 1) + ':' + st.j)] : sol[st.j]));
+    };
+    const stopSrc = stopR ? norm(stopR[0], stopR[1]) : null;
+    const stop = stopSrc ? (t, y) => { setT(t, y); setD(new Array(n).fill(0)); const r = ev(stopSrc); if (r.mat || r.im || r.str !== undefined) throw new Error('la condición de parada da un número: una comparación como h(t)<=0'); return r.value !== 0 && !Number.isNaN(r.value); } : null;
+    try { return { m: odeSolve(F, y0, lo.v, hi.v, nn, stop, loopTick) }; } catch (e) { throw new Error(/^(odesolve|ode):/.test(e.message) || /^El ciclo/.test(e.message) ? e.message : `odesolve: ${e.message}`); }
   }
   function lazyIntegral() { // ya se leyo «integral(»
     const a0 = p; skipArg(); const a1 = p;
@@ -2780,6 +2954,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (k.v === 'fzero') return lazyFzero();
       if (k.v === 'integral') return lazyIntegral();
       if (k.v === 'ode') return lazyOde();
+      if (k.v === 'odesolve') return lazyOdesolve();
       if (k.v === 'deriv') return lazyDeriv();
       if (k.v === 'sumatoria' || k.v === 'productoria') return lazySeries(k.v);
       if (k.v === 'seq') return lazySeq();

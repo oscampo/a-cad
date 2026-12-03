@@ -964,3 +964,23 @@ la condición de parada da un número: una comparación como h<=0	the stop condi
 No se pueden comparar vectores o matrices con números complejos: usa abs(…) o real(…)	Vectors or matrices cannot be compared with complex numbers: use abs(…) or real(…)
 Para comparar dos matrices deben tener el mismo tamaño ({0}×{1} y {2}×{3})	To compare two matrices they must have the same size ({0}×{1} and {2}×{3})
 «{0}» es la derivada de «{1}», que recibe {2} valores: escribe deriv({3}({4}); {5})	«{0}» is the derivative of «{1}», which takes {2} values: write deriv({3}({4}); {5})
+odesolve([ecuaciones]{0} [condiciones iniciales]{1} [y(t){2} …]{3} a{4} b): las ecuaciones, las condiciones iniciales, las funciones desconocidas con su variable y el intervalo; después, si quieres, el número de tramos y una condición de parada	odesolve([equations]{0} [initial conditions]{1} [y(t){2} …]{3} a{4} b): the equations, the initial conditions, the unknown functions with their variable and the interval; then, if you want, the number of intervals and a stop condition
+odesolve: las funciones desconocidas se escriben con su variable, p. ej. [h(t); v(t)]	odesolve: the unknown functions are written with their variable, e.g. [h(t); v(t)]
+odesolve: todas las funciones desconocidas llevan la misma variable	odesolve: all the unknown functions take the same variable
+odesolve: la variable y las funciones desconocidas deben tener nombres distintos	odesolve: the variable and the unknown functions must have different names
+odesolve: cada condición inicial lleva un solo ==	odesolve: each initial condition has a single ==
+odesolve: cada ecuación lleva un solo ==	odesolve: each equation has a single ==
+odesolve: cada condición inicial se escribe lado == lado: {0}	odesolve: each initial condition is written side == side: {0}
+odesolve: cada ecuación se escribe lado == lado: {0}	odesolve: each equation is written side == side: {0}
+odesolve: «{0}» no aparece derivada en ninguna ecuación	odesolve: «{0}» does not appear differentiated in any equation
+odesolve: hay {0} función(es) desconocida(s) y {1} ecuación(es): tiene que haber una ecuación por función	odesolve: there are {0} unknown function(s) and {1} equation(s): there must be one equation per function
+odesolve: una condición inicial se escribe y(a) == valor, p. ej. h(0) == 100: {0}	odesolve: an initial condition is written y(a) == value, e.g. h(0) == 100: {0}
+odesolve: sobra la condición inicial de {0}(…): el sistema solo necesita hasta la de orden {1}	odesolve: the initial condition of {0}(…) is not needed: the system only needs up to the one of order {1}
+odesolve: las condiciones iniciales son en {0} y el intervalo empieza en {1}	odesolve: the initial conditions are at {0} and the interval starts at {1}
+odesolve: la condición inicial de {0}({1}) está repetida	odesolve: the initial condition of {0}({1}) is repeated
+odesolve: falta la condición inicial de {0}{1}({2})	odesolve: the initial condition of {0}{1}({2}) is missing
+las ecuaciones dan números reales	the equations give real numbers
+una ecuación no da un número finito	an equation does not give a finite number
+odesolve: las ecuaciones no se pueden despejar para las derivadas (¿falta una ecuación, o hay una que no lleva derivadas?)	odesolve: the equations cannot be solved for the derivatives (is an equation missing, or is there one without derivatives?)
+odesolve: las ecuaciones deben ser lineales en las derivadas (despéjalas a mano y usa ode)	odesolve: the equations must be linear in the derivatives (solve them by hand and use ode)
+la condición de parada da un número: una comparación como h(t)<=0	the stop condition gives a number: a comparison such as h(t)<=0

@@ -35,7 +35,7 @@ const showU = (seg) => (seg.includes("'") ? seg.replace(/'\s*(\([^()]*\)|[A-Za-z
   const v = u.replace(/^\(|\)$/g, '');
   // pegada a un nombre, la comilla es una prima si lo que sigue no es una unidad: «f'(3)», «σ'_(a)» (ver primesAt en expr.js)
   const keep = () => "'" + showU(m.slice(1)); // una prima: lo que sigue se sigue revisando («S_e'(500'MPa)»: la unidad de dentro si se dibuja)
-  if (/[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']/.test(seg[at - 1] || '')) { if (u[0] === '(' && !/[A-Za-zµμΩ°%]/.test(v)) return keep(); try { parseUnit(v); } catch (e) { return keep(); } }
+  if (/[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']/.test(seg[at - 1] || '')) { if (u[0] === '(' && !/[A-Za-zµμΩ°%]/.test(v)) return keep(); if (/^\(\s*[ts]\s*\)$/.test(u) && /[A-Za-zα-ωΑ-Ωϑϕϖɛ_']/.test(seg[at - 1])) return keep(); /* «v'(t)»: la derivada respecto del tiempo, no «v en toneladas» */ try { parseUnit(v); } catch (e) { return keep(); } }
   return unitMath(v);
 }) : seg);
 // Notacion del calculo al dibujar (lo escrito no cambia): deriv(E; x) -> d/dx E, deriv(E; x; 2) -> d²/dx² E, integral(E; x) -> ∫ E dx.
