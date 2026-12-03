@@ -1928,6 +1928,7 @@ export const EN = {
   "odesolve: las ecuaciones no se pueden despejar para las derivadas (¿falta una ecuación, o hay una que no lleva derivadas?)": "odesolve: the equations cannot be solved for the derivatives (is an equation missing, or is there one without derivatives?)",
   "odesolve: las ecuaciones deben ser lineales en las derivadas (despéjalas a mano y usa ode)": "odesolve: the equations must be linear in the derivatives (solve them by hand and use ode)",
   "la condición de parada da un número: una comparación como h(t)<=0": "the stop condition gives a number: a comparison such as h(t)<=0",
+  "odesolve: «{0}» está vacía": "odesolve: «{0}» is empty",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

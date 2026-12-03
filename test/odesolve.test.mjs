@@ -93,4 +93,21 @@ t("al dibujar la formula, v'(t) es v con prima y (t), no v en toneladas; una uni
   assert.equal(am("L'(m)"), 'var:L str: m'); // otra unidad: L en metros
 });
 
+t('ecuaciones y condiciones con nombre (Ec1::…): se usan como si estuvieran escritas en la llamada, y se pueden mezclar', () => {
+  const D = '$$', d = newDoc(); d.decimal = '.';
+  const txt = (y, s) => d.texts[addText(d, addPoint(d, 0, y), D + s + D, {})];
+  let y = 200;
+  for (const s of ['g:9.81', 'k:2', "Ec1::deriv(v(t),t) == -g", "Ec2::v(t) == h'(t)", 'C1::h(0) == 10', 'C2::v(0) == 0', 'E3::v(t)+1']) txt(y -= 10, s);
+  const o = (s) => clean(shownText(d, txt(y -= 10, s)).text);
+  txt(y -= 10, 'S1:odesolve([Ec1; Ec2], [C1; C2], [h(t); v(t)], 0, 1, 10)');
+  txt(y -= 10, "S2:odesolve([deriv(v(t),t) == -g; v(t) == h'(t)], [h(0) == 10; v(0) == 0], [h(t); v(t)], 0, 1, 10)");
+  txt(y -= 10, "S3:odesolve([Ec1; v(t) == h'(t)], [C1; v(0) == 0], [h(t); v(t)], 0, 1, 10)");
+  assert.equal(o('S1_(11,:)='), '$$S1_(11,:)=[1, 5.095, -9.81]$$');
+  assert.equal(o('S1_(11,2)==S2_(11,2)='), '$$S1_(11,2)==S2_(11,2)=1$$');
+  assert.equal(o('S3_(11,2)==S2_(11,2)='), '$$S3_(11,2)==S2_(11,2)=1$$'); // mezcla de nombres y ecuaciones escritas
+  assert.deepEqual(textVarErrors(d), []);
+  txt(y -= 10, 'S4:odesolve([Ec1; E3], [C1; C2], [h(t); v(t)], 0, 1)'); // una formula sin ==: no es una ecuacion
+  assert.ok(textVarErrors(d).some((x) => /cada ecuación se escribe lado == lado: v\(t\)\+1/.test(x.msg)));
+});
+
 console.log(`\n${passed} pruebas de odesolve pasaron`);

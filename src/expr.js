@@ -2192,7 +2192,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const isO = (t, v) => t?.t === 'op' && t.v === v;
     const isN = (t) => t?.t === 'var' || t?.t === 'ufn';
     const sepNext = () => { if (peek()?.t !== 'sep') throw new Error(OS_MSG()); p++; };
-    const srcOf = (a, b) => S.slice(toks[a].i, toks[b].j);
+    // c: de donde sale un trozo: la llamada misma ({ T: toks, X: S }) o el texto de una formula con nombre (Ec1::m*v'(t) == …), leido aparte
+    const srcOf = (c, a, b) => c.X.slice(c.T[a].i, c.T[b].j);
     const listArg = () => { // un argumento «[a; b; c]» (o un solo elemento): los intervalos de tokens de cada elemento
       const a0 = p; skipArg(); const a1 = p;
       if (a1 === a0) throw new Error(OS_MSG());
@@ -2234,33 +2235,43 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const idxOfName = new Map(names.map((nm, j) => [nm, j]));
     // la fuente de una ecuacion con nombres internos: h(t) y v'(t) o deriv(v(t), t) son simbolos (orden o, funcion j) y t es zzT
     const symOf = (o, j) => `zzD${o}Q${j}`;
-    const norm = (a, b) => {
-      let out = '', last = toks[a].i;
+    const norm = (c, a, b) => {
+      const T = c.T;
+      let out = '', last = T[a].i;
       for (let q = a; q <= b; q++) {
-        const t = toks[q];
+        const t = T[q];
         let rep = null, end = q;
-        if (t.v === 'deriv' && isO(toks[q + 1], '(') && isN(toks[q + 2]) && idxOfName.has(toks[q + 2].v) && isO(toks[q + 3], '(') && toks[q + 4]?.v === tname && isO(toks[q + 5], ')') && toks[q + 6]?.t === 'sep' && toks[q + 7]?.v === tname) {
-          if (isO(toks[q + 8], ')')) { rep = symOf(1, idxOfName.get(toks[q + 2].v)); end = q + 8; }
-          else if (toks[q + 8]?.t === 'sep' && toks[q + 9]?.t === 'num' && Number.isInteger(toks[q + 9].v) && isO(toks[q + 10], ')')) { rep = symOf(toks[q + 9].v, idxOfName.get(toks[q + 2].v)); end = q + 10; }
-        } else if (isN(t) && isO(toks[q + 1], '(') && toks[q + 2]?.v === tname && isO(toks[q + 3], ')') && idxOfName.has(t.v.replace(/'+$/, ''))) {
+        if (t.v === 'deriv' && isO(T[q + 1], '(') && isN(T[q + 2]) && idxOfName.has(T[q + 2].v) && isO(T[q + 3], '(') && T[q + 4]?.v === tname && isO(T[q + 5], ')') && T[q + 6]?.t === 'sep' && T[q + 7]?.v === tname) {
+          if (isO(T[q + 8], ')')) { rep = symOf(1, idxOfName.get(T[q + 2].v)); end = q + 8; }
+          else if (T[q + 8]?.t === 'sep' && T[q + 9]?.t === 'num' && Number.isInteger(T[q + 9].v) && isO(T[q + 10], ')')) { rep = symOf(T[q + 9].v, idxOfName.get(T[q + 2].v)); end = q + 10; }
+        } else if (isN(t) && isO(T[q + 1], '(') && T[q + 2]?.v === tname && isO(T[q + 3], ')') && idxOfName.has(t.v.replace(/'+$/, ''))) {
           const base = t.v.replace(/'+$/, '');
           rep = symOf(t.v.length - base.length, idxOfName.get(base)); end = q + 3;
         } else if (isN(t) && t.v === tname) rep = 'zzT';
-        if (rep !== null) { out += S.slice(last, t.i) + rep; last = toks[end].j; q = end; }
+        if (rep !== null) { out += c.X.slice(last, t.i) + rep; last = T[end].j; q = end; }
       }
-      return out + S.slice(last, toks[b].j);
+      return out + c.X.slice(last, T[b].j);
     };
-    const eqSplit = (a, b, ic) => { // lado == lado: la posicion del == de nivel superior
+    const eqSplit = (c, a, b, ic) => { // lado == lado: la posicion del == de nivel superior
       let d = 0, e = -1;
       for (let q = a; q <= b; q++) {
-        const t = toks[q];
+        const t = c.T[q];
         if (isO(t, '(') || isO(t, '[')) d++; else if (isO(t, ')') || isO(t, ']')) d--; else if (d === 0 && t.t === 'cmp' && t.v === '==') { if (e >= 0) throw new Error(ic ? 'odesolve: cada condición inicial lleva un solo ==' : 'odesolve: cada ecuación lleva un solo =='); e = q; }
       }
-      if (e <= a || e >= b) throw new Error(ic ? `odesolve: cada condición inicial se escribe lado == lado: ${srcOf(a, b)}` : `odesolve: cada ecuación se escribe lado == lado: ${srcOf(a, b)}`);
+      if (e <= a || e >= b) throw new Error(ic ? `odesolve: cada condición inicial se escribe lado == lado: ${srcOf(c, a, b)}` : `odesolve: cada ecuación se escribe lado == lado: ${srcOf(c, a, b)}`);
       return e;
     };
-    const eqAt = eqs.map(([a, b]) => ({ a, b, e: eqSplit(a, b, false) }));
-    const resid = eqAt.map(({ a, b, e }) => `(${norm(a, e - 1)}) - (${norm(e + 1, b)})`);
+    // un elemento que es solo el nombre de una formula (Ec1::m*v'(t) == …, C1::h(0) == h_{0}) vale lo que ella dice, como si estuviera escrita ahi
+    const MAIN = { T: toks, X: S };
+    const itemOf = ([a, b]) => {
+      const t = toks[a], f = a === b && isN(t) ? vars?.[t.v] : null;
+      if (!f?.formula || typeof f.fn?.body !== 'string') return { c: MAIN, a, b };
+      const T = tokenizeC(f.fn.body, vars);
+      if (!T.length) throw new Error(`odesolve: «${t.v}» está vacía`);
+      return { c: { T, X: f.fn.body }, a: 0, b: T.length - 1 };
+    };
+    const eqAt = eqs.map((it) => { const { c, a, b } = itemOf(it); return { c, a, b, e: eqSplit(c, a, b, false) }; });
+    const resid = eqAt.map(({ c, a, b, e }) => `(${norm(c, a, e - 1)}) - (${norm(c, e + 1, b)})`);
     const K = names.map(() => 0); // el orden mayor con que aparece cada funcion
     for (const r of resid) for (const m of r.matchAll(/zzD(\d+)Q(\d+)/g)) K[+m[2]] = Math.max(K[+m[2]], +m[1]);
     names.forEach((nm) => { if (K[idxOfName.get(nm)] < 1) throw new Error(`odesolve: «${nm}» no aparece derivada en ninguna ecuación`); });
@@ -2272,13 +2283,14 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const ev = (src) => evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars, allowMat: true });
     // las condiciones iniciales: h(0) == h_{0}, v'(0) == …
     const y0 = new Array(states.length).fill(null);
-    for (const [a, b] of ics) {
-      const e = eqSplit(a, b, true);
-      const t0 = toks[a], base = isN(t0) ? t0.v.replace(/'+$/, '') : null;
-      if (!base || !idxOfName.has(base) || !isO(toks[a + 1], '(') || !isO(toks[e - 1], ')') || e - 1 <= a + 1) throw new Error(`odesolve: una condición inicial se escribe y(a) == valor, p. ej. h(0) == 100: ${srcOf(a, b)}`);
+    for (const it of ics) {
+      const { c, a, b } = itemOf(it), T = c.T;
+      const e = eqSplit(c, a, b, true);
+      const t0 = T[a], base = isN(t0) ? t0.v.replace(/'+$/, '') : null;
+      if (!base || !idxOfName.has(base) || !isO(T[a + 1], '(') || !isO(T[e - 1], ')') || e - 1 <= a + 1) throw new Error(`odesolve: una condición inicial se escribe y(a) == valor, p. ej. h(0) == 100: ${srcOf(c, a, b)}`);
       const j = idxOfName.get(base), o = t0.v.length - base.length;
       if (o >= K[j]) throw new Error(`odesolve: sobra la condición inicial de ${t0.v}(…): el sistema solo necesita hasta la de orden ${K[j] - 1}`);
-      const tv = ev(srcOf(a + 2, e - 2)), vv = ev(srcOf(e + 1, b));
+      const tv = ev(srcOf(c, a + 2, e - 2)), vv = ev(srcOf(c, e + 1, b));
       if (tv.mat || vv.mat || tv.im || vv.im || tv.str !== undefined || vv.str !== undefined) throw new Error('ode: los valores iniciales y los límites son números reales');
       if (tv.dim || vv.dim) throw new Error('ode: por ahora no admite magnitudes con unidades: escribe los valores sin unidades');
       if (Math.abs(tv.value - lo.v) > 1e-9 * Math.max(1, Math.abs(lo.v))) throw new Error(`odesolve: las condiciones iniciales son en ${tv.value} y el intervalo empieza en ${lo.v}`);
@@ -2295,21 +2307,22 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     // contienen. Es la misma suma: solo cambia cuantas veces se calcula cada parte. Un lado con comparaciones o «and» no se parte (queda entero).
     const dset = new Set(dsym), DRE = /zzD\d+Q\d+/g;
     const endsOperand = (t) => !!t && (t.t === 'num' || isN(t) || t.t === 'str' || isO(t, ')') || isO(t, ']') || isO(t, '!'));
-    const termsOf = (a, b, sgn) => {
+    const termsOf = (c, a, b, sgn) => {
+      const T = c.T;
       let d = 0;
-      for (let q = a; q <= b; q++) { const t = toks[q]; if (isO(t, '(') || isO(t, '[')) d++; else if (isO(t, ')') || isO(t, ']')) d--; else if (d === 0 && (t.t === 'cmp' || t.t === 'lg' || t.t === 'asg' || isO(t, '..'))) return [{ sgn, src: norm(a, b) }]; }
+      for (let q = a; q <= b; q++) { const t = T[q]; if (isO(t, '(') || isO(t, '[')) d++; else if (isO(t, ')') || isO(t, ']')) d--; else if (d === 0 && (t.t === 'cmp' || t.t === 'lg' || t.t === 'asg' || isO(t, '..'))) return [{ sgn, src: norm(c, a, b) }]; }
       const out = []; let st = a, s = sgn; d = 0;
       for (let q = a; q <= b; q++) {
-        const t = toks[q];
+        const t = T[q];
         if (isO(t, '(') || isO(t, '[')) d++; else if (isO(t, ')') || isO(t, ']')) d--;
-        else if (d === 0 && q > st && (isO(t, '+') || isO(t, '-')) && endsOperand(toks[q - 1])) { out.push({ sgn: s, src: norm(st, q - 1) }); s = t.v === '-' ? -sgn : sgn; st = q + 1; }
+        else if (d === 0 && q > st && (isO(t, '+') || isO(t, '-')) && endsOperand(T[q - 1])) { out.push({ sgn: s, src: norm(c, st, q - 1) }); s = t.v === '-' ? -sgn : sgn; st = q + 1; }
       }
-      out.push({ sgn: s, src: norm(st, b) });
+      out.push({ sgn: s, src: norm(c, st, b) });
       return out;
     };
     const joinT = (ts) => ts.map((x, k) => (x.sgn < 0 ? '-' : k ? '+' : '') + '(' + x.src + ')').join(' ');
-    const parts = eqAt.map(({ a, b, e }) => {
-      const ts = [...termsOf(a, e - 1, 1), ...termsOf(e + 1, b, -1)], dOf = (src) => (src.match(DRE) || []).filter((x) => dset.has(x));
+    const parts = eqAt.map(({ c, a, b, e }) => {
+      const ts = [...termsOf(c, a, e - 1, 1), ...termsOf(c, e + 1, b, -1)], dOf = (src) => (src.match(DRE) || []).filter((x) => dset.has(x));
       const withD = ts.filter((x) => dOf(x.src).length), free = ts.filter((x) => !dOf(x.src).length);
       return { free: free.length ? joinT(free) : '', dpart: withD.length ? joinT(withD) : '', js: new Set(withD.flatMap((x) => dOf(x.src)).map((x) => dsym.indexOf(x))) };
     });
@@ -2351,7 +2364,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       }
       return states.map((st) => (st.o + 1 < K[st.j] ? y[idxOf.get((st.o + 1) + ':' + st.j)] : sol[st.j]));
     };
-    const stopSrc = stopR ? norm(stopR[0], stopR[1]) : null;
+    const stopSrc = stopR ? norm(MAIN, stopR[0], stopR[1]) : null;
     const stop = stopSrc ? (t, y) => { setT(t, y); setD(new Array(n).fill(0)); const r = ev(stopSrc); if (r.mat || r.im || r.str !== undefined) throw new Error('la condición de parada da un número: una comparación como h(t)<=0'); return r.value !== 0 && !Number.isNaN(r.value); } : null;
     try { return { m: odeSolve(F, y0, lo.v, hi.v, nn, stop, loopTick) }; } catch (e) { throw new Error(/^(odesolve|ode):/.test(e.message) || /^El ciclo/.test(e.message) ? e.message : `odesolve: ${e.message}`); }
   }
