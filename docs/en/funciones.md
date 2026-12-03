@@ -17,7 +17,7 @@ They work in Dimensions, Texts (`x:…` and `expr=`), actuators and Graphs.
 | Implicit | A number next to a parenthesis, π or a name multiplies. | `3(4+1)` | `15` |
 | `√` | Square root of what follows. | `√16` | `4` |
 | `;` y `, ` | They separate the values of a multi-argument function. `2,5` without a space is the number 2.5. | `max(3; 8)` | `8` |
-| `< > <= >= == !=` | They compare: give 1 if true and 0 if not. Also `≤ ≥ ≠`. `==` and `!=` tolerate rounding. | `0.1+0.2==0.3` | `1` |
+| `< > <= >= == !=` | They compare: give 1 if true and 0 if not. Also `≤ ≥ ≠`. `==` and `!=` tolerate rounding. With a vector or a matrix they compare **element by element** (against a number, or against another of the same size) and give another of 0s and 1s: `[1, 5, 9] > 4` is `[0, 1, 1]`. | `0.1+0.2==0.3` | `1` |
 | `a and b`, `a or b`, `not a`, `a xor b` | Logical operators. With a backslash they are drawn as a symbol and calculate the same: `\and` ∧, `\or` ∨, `\not` ¬, `\xor` ⊕ (also `\land \lor \lnot \wedge \vee \neg \oplus` and the characters `∧ ∨ ¬ ⊕`); without a backslash they are drawn as a word. A value is true if it is not 0; they give 1 or 0. Order: comparison first, then `not`, `and` and finally `or` and `xor`. `and` and `or` do not calculate the second side if the first already decides (like the branch `if` does not choose), so `n > 0 and f(n-1) > 0` can call itself. They are reserved words. | `2>1 and not 3<2` | `1` |
 | `if(c; a; b)` (`si`) | If the condition `c` is not 0 the value is `a`, otherwise `b`. It only calculates the chosen branch. | `if(0==0; 0; 1/0)` | `0` |
 | `a ≈ b` (`a ~~ b`) | Almost equal: 1 if |a − b| ≤ tolerance × max(1, |a|, |b|), otherwise 0. The tolerance (1e-12 by default) is changed in **Settings**. Use it to compare rounded results; `==` remains the app's equality. With the same tolerance, a unitless result (or each element of a vector or matrix) other than 0 with |x| ≤ tolerance is shown as `≈0` (rounding noise, not an exact zero). | `0.1+0.2 ~~ 0.3` | `1` |
@@ -135,7 +135,7 @@ Those that reorder keep the units and the complex numbers.
 | `horzcat(A; B; …)`, `vertcat(A; B; …)` | Side by side and one below the other (like [A, B] and [A; B]). With strings and vectors of strings it joins them into a single vector of strings: `nm:horzcat(nm; "x")` makes it longer. | `vertcat([1,2]; [3,4])` | `[1, 2; 3, 4]` |
 | `kron(A; B)` | Kronecker product. | `kron([1,2]; [1;1])` | `[1, 2; 1, 2]` |
 | `any(v)` | 1 if any element is not 0. | `any([0,0,3])` | `1` |
-| `find(v)` | The positions (from 1; in a matrix, column by column) of the elements that are not 0; 0 if there are none. With a comparison, which elements meet it: `find(v > 100)`. | `find([0,3,0,5])` | `[2, 4]` |
+| `find(v)` | The positions (from 1; in a matrix, column by column) of the elements that are not 0; 0 if there are none. With a comparison, which elements meet it: `find(v > 100)` gives the positions, and `v_(find(v > 100))` the values. | `find([4,120,7,300] > 100)` | `[2, 4]` |
 
 ## Linear algebra
 

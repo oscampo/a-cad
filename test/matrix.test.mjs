@@ -70,7 +70,7 @@ t('errores claros', () => {
   fails('[1,2]/0', /División entre cero/);
   fails('[1,2]^2', /cuadradas/); // un vector no es cuadrado
   fails('2^[1,2]', /exponente/);
-  fails('[1,2]<[3,4]', /comparar/);
+  fails('[1,2,3]<[3,4]', /mismo tamaño \(1×3 y 1×2\)/); // comparar vectores es elemento a elemento: tienen que ser del mismo tamaño
   assert.deepEqual(mat('[[1,2],[3,4]]'), [[1, 2, 3, 4]]); // por bloques, como en MATLAB: lado a lado (antes daba error)
   assert.throws(() => evalExpr('[1,2]'), /El resultado es un vector fila de 2, no un número/); // en una cota, por ejemplo
   assert.throws(() => evalExpr('[1,2;3,4]'), /una matriz de 2×2/);
@@ -445,6 +445,20 @@ t('«var_{id}» es siempre un nombre propio, distinto de «var_id» y «var_(id)
   const measure = (s) => s.length * 0.5;
   const lay = (src) => { const d = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: { t: { pt: 'p', h: 1, font: '', text: src } }, decimal: '.' }; return layoutText(textValue(d, d.texts.t), measure, '').prims.filter((q) => q.k === 't').map((q) => q.s + '@' + q.sz).join(' '); };
   assert.equal(lay('$$masa_{total}:3$$'), 'masa@1 total@0.7 :=@1 3@1'); // nombre en cursiva y subíndice recto, como lo era masa_(total)
+});
+
+t('comparar un vector o una matriz: elemento a elemento, 0 o 1 (find(v > 100) da las posiciones)', () => {
+  const R = (src, vars = {}) => evalExpr(src, { vars, allowMat: true }).mat;
+  const v = { v: { vec: [4, 120, 7, 300] } };
+  assert.deepEqual(R('[1, 5, 9] > 4'), [[0, 1, 1]]);
+  assert.deepEqual(R('[1,2]<[3,4]'), [[1, 1]]);
+  assert.deepEqual(R('v >= 120', v), [[0, 1, 0, 1]]);
+  assert.deepEqual(R('[1,2;3,4] >= [1,0;5,4]'), [[1, 1], [0, 1]]); // dos del mismo tamano
+  assert.deepEqual(R('find(v > 100)', v), [[2, 4]]);
+  assert.deepEqual(R('v_(find(v > 100))', v), [[120, 300]]); // los valores, no las posiciones
+  assert.equal(evalExpr('find(v > 1000)', { vars: v, allowMat: true }).value, 0); // ninguno: 0
+  assert.throws(() => R('[1+2j, 3] > 1'), /números complejos/);
+  assert.throws(() => evalExpr('if([1,2]>0; 1; 2)'), /condición de if\(\) es un número/); // una condicion sigue siendo un numero
 });
 
 console.log(`\n${passed} pruebas de vectores y matrices pasaron`);

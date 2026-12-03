@@ -1877,7 +1877,17 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (a.strs || b.strs) throw new Error('Para comparar vectores de cadenas usa strcmp(…)');
       return { v: (a.str === b.str) === (k.v === '==') ? 1 : 0, r: false };
     }
-    if (isM(a) || isM(b)) throw new Error('No se pueden comparar vectores o matrices');
+    const cmpNum = (x, y, hasD) => { // dos numeros reales: 1 si se cumple, 0 si no (la igualdad tolera el redondeo; con unidades la tolerancia es relativa: 3'pF no es 0)
+      const eq = Math.abs(x - y) <= 1e-9 * Math.max(hasD ? 0 : 1, Math.abs(x), Math.abs(y));
+      return { '<': x < y && !eq, '>': x > y && !eq, '<=': x < y || eq, '>=': x > y || eq, '==': eq, '!=': !eq, '≈': Math.abs(x - y) <= TOL * Math.max(1, Math.abs(x), Math.abs(y)) }[k.v] ? 1 : 0;
+    };
+    if (isM(a) || isM(b)) { // un vector o una matriz contra un numero (o dos del mismo tamano): elemento a elemento, 0 o 1, como en find(v > 100)
+      if (isC(a) || isC(b) || a.mi || b.mi) throw new Error('No se pueden comparar vectores o matrices con números complejos: usa abs(…) o real(…)');
+      if (!sameDim(a.d, b.d) && !(!isM(a) && zero0(a)) && !(!isM(b) && zero0(b))) throw new Error(`No se puede comparar ${unitMsg(a.d)} con ${unitMsg(b.d)}`);
+      const A = isM(a) ? a.m : null, B = isM(b) ? b.m : null, R = (A || B).length, C = (A || B)[0].length;
+      if (A && B && (A.length !== B.length || A[0].length !== B[0].length)) throw new Error(`Para comparar dos matrices deben tener el mismo tamaño (${A.length}×${A[0].length} y ${B.length}×${B[0].length})`);
+      return { m: Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => cmpNum(A ? A[i][j] : a.v, B ? B[i][j] : b.v, !!(a.d || b.d)))) };
+    }
     if (isC(a) || isC(b)) { // con complejos solo == y != (no hay orden): para comparar tamaños, abs() o real()
       if (k.v !== '==' && k.v !== '!=' && k.v !== '≈') throw new Error(`No se pueden comparar números complejos con «${k.v}»: usa abs(…) o real(…)`);
       if (!sameDim(a.d, b.d) && !zero0(a) && !zero0(b)) throw new Error(`No se puede comparar ${unitMsg(a.d)} con ${unitMsg(b.d)}`);

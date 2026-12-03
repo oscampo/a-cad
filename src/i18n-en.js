@@ -1905,6 +1905,8 @@ export const EN = {
   "hay {0} estado{1} y las derivadas son {2}": "the system has {0} state{1} and the derivatives are {2}",
   "una derivada no es un número finito": "a derivative is not a finite number",
   "la condición de parada da un número: una comparación como h<=0": "the stop condition gives a number: a comparison such as h<=0",
+  "No se pueden comparar vectores o matrices con números complejos: usa abs(…) o real(…)": "Vectors or matrices cannot be compared with complex numbers: use abs(…) or real(…)",
+  "Para comparar dos matrices deben tener el mismo tamaño ({0}×{1} y {2}×{3})": "To compare two matrices they must have the same size ({0}×{1} and {2}×{3})",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

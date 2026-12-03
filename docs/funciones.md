@@ -17,7 +17,7 @@ Sirven en cotas, textos (`x:…` y `expr=`), actuadores y gráficas.
 | Implícita | Un número pegado a un paréntesis, a π o a un nombre multiplica. | `3(4+1)` | `15` |
 | `√` | Raíz cuadrada de lo que sigue. | `√16` | `4` |
 | `;` y `, ` | Separan los valores de una función de varios. `2,5` sin espacio es el número 2,5. | `max(3; 8)` | `8` |
-| `< > <= >= == !=` | Comparan: dan 1 si se cumple y 0 si no. También `≤ ≥ ≠`. `==` y `!=` toleran el redondeo. | `0.1+0.2==0.3` | `1` |
+| `< > <= >= == !=` | Comparan: dan 1 si se cumple y 0 si no. También `≤ ≥ ≠`. `==` y `!=` toleran el redondeo. Con un vector o una matriz comparan **elemento a elemento** (contra un número, o contra otra del mismo tamaño) y dan otra de 0 y 1: `[1, 5, 9] > 4` es `[0, 1, 1]`. | `0.1+0.2==0.3` | `1` |
 | `a and b`, `a or b`, `not a`, `a xor b` | Operadores lógicos. Con barra se dibujan como símbolo y se calculan igual: `\and` ∧, `\or` ∨, `\not` ¬, `\xor` ⊕ (también `\land \lor \lnot \wedge \vee \neg \oplus` y los caracteres `∧ ∨ ¬ ⊕`); sin barra se dibujan como palabra. Un valor es verdadero si no es 0; dan 1 o 0. Orden: primero la comparación, luego `not`, `and` y al final `or` y `xor`. `and` y `or` no calculan el segundo lado si el primero ya decide (como la rama que `if` no elige), así que `n > 0 and f(n-1) > 0` puede llamarse a sí misma. Son palabras reservadas. | `2>1 and not 3<2` | `1` |
 | `if(c; a; b)` (`si`) | Si la condición `c` no es 0 vale `a`, si no `b`. Solo calcula la rama elegida. | `if(0==0; 0; 1/0)` | `0` |
 | `a ≈ b` (`a ~~ b`) | Casi igual: 1 si |a − b| ≤ tolerancia × máx(1, |a|, |b|), si no 0. La tolerancia (1e-12 por defecto) se cambia en **Configuración**. Sirve para comparar resultados con redondeo; `==` sigue siendo la igualdad de la app. Con la misma tolerancia, un resultado sin unidades (o cada elemento de un vector o una matriz) distinto de 0 y con |x| ≤ tolerancia se muestra `≈0` (ruido de redondeo, no un cero exacto). | `0.1+0.2 ~~ 0.3` | `1` |
@@ -135,7 +135,7 @@ Las que reordenan conservan las unidades y los complejos.
 | `horzcat(A; B; …)`, `vertcat(A; B; …)` | Lado a lado y uno debajo del otro (como [A, B] y [A; B]). Con cadenas y vectores de cadenas los une en un solo vector de cadenas: `nm:horzcat(nm; "x")` lo agranda. | `vertcat([1,2]; [3,4])` | `[1, 2; 3, 4]` |
 | `kron(A; B)` | Producto de Kronecker. | `kron([1,2]; [1;1])` | `[1, 2; 1, 2]` |
 | `any(v)` | 1 si algún elemento no es 0. | `any([0,0,3])` | `1` |
-| `find(v)` | Las posiciones (desde 1; en una matriz, por columnas) de los elementos que no son 0; 0 si no hay ninguno. Con una comparación, qué elementos cumplen: `find(v > 100)`. | `find([0,3,0,5])` | `[2, 4]` |
+| `find(v)` | Las posiciones (desde 1; en una matriz, por columnas) de los elementos que no son 0; 0 si no hay ninguno. Con una comparación, qué elementos cumplen: `find(v > 100)` da las posiciones, y `v_(find(v > 100))` los valores. | `find([4,120,7,300] > 100)` | `[2, 4]` |
 
 ## Álgebra lineal
 
