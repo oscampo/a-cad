@@ -1606,9 +1606,26 @@ function withUnknowns(s, vars) {
   }
   return out;
 }
+// f'(a), f''(a): la derivada de la funcion f (de un solo parametro) cuando f' no esta definida: deriv(f(x); x; n). Una f' definida (por el usuario) manda,
+// como hasta ahora: la prima sigue siendo parte del nombre (Se', σ'_(a), f'(x) como funcion propia).
+const PRIME_CALL = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.'])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)('+)\s*\(/g;
+function withPrimes(s, vars) {
+  if (!vars || !s.includes("'")) return vars;
+  let out = vars, m;
+  PRIME_CALL.lastIndex = 0;
+  while ((m = PRIME_CALL.exec(s))) {
+    const name = m[1] + m[2], base = vars[m[1]];
+    if (Object.prototype.hasOwnProperty.call(out, name) || !base?.fn || base.formula) continue;
+    const ps = base.fn.params;
+    if (ps.length !== 1 || ps[0] === 'varargin') throw new Error(`«${name}» es la derivada de «${m[1]}», que recibe ${ps.length} valores: escribe deriv(${m[1]}(${ps.join('; ')}); ${ps[0] || 'x'})`);
+    if (out === vars) out = { ...vars };
+    out[name] = { fn: { params: [ps[0]], body: `deriv(${m[1]}(${ps[0]}); ${ps[0]}; ${m[2].length})` } };
+  }
+  return out;
+}
 function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null, scope = null } = {}) {
   const S = rewriteSeries(String(src ?? ''));
-  vars = withLocals(S, withUnknowns(S, vars));
+  vars = withLocals(S, withUnknowns(S, withPrimes(S, vars)));
   if (scope) scope.v = vars; // el alcance de un script: las variables con que se calcula su programa (ver callUser)
   const toks = tokenizeC(S, vars);
   if (!toks.length) throw new Error('Escribe un valor');

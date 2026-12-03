@@ -299,6 +299,20 @@ function callMj(ctx, n) {
     const sub = Object.fromEntries(fn.params.map((q, i) => [String(q).trim(), A[i]]));
     return toMj({ ...ctx, depth: (ctx.depth || 0) + 1 }, substAst(body, sub));
   }
+  // f'(a), f''(a): la derivada de la funcion f (de un solo parametro) cuando f' no esta definida: el cuerpo derivado respecto de su parametro, con el parametro cambiado por a
+  if (!ctx.vars?.[f] && /'+$/.test(f)) {
+    const base = f.replace(/'+$/, ''), bf = ctx.vars?.[base]?.fn;
+    if (bf && !ctx.vars[base].formula) {
+      if (bf.params.length !== 1) throw err(`«${f}» es la derivada de «${base}», que recibe ${bf.params.length} valores: escribe deriv(${base}(${bf.params.join(';')}); ${bf.params[0] || 'x'})`);
+      if (A.length !== 1) throw err(`«${f}» recibe un valor`);
+      if ((ctx.depth || 0) > 12) throw err(`«${f}» se llama a sí misma demasiadas veces`);
+      ctx.depth = (ctx.depth || 0) + 1; // el cuerpo se traduce con el mismo contexto: asi su parametro y el de la derivada son el mismo simbolo
+      let body;
+      try { body = toMj(ctx, toAst(bf.body)); } finally { ctx.depth--; }
+      const x = sym(ctx, String(bf.params[0]).trim());
+      return ce.box(['D', body, ...Array(f.length - base.length).fill(x)]).evaluate().subs({ [x]: ce.box(arg(0)) }).json; // primero se deriva y despues se evalua en a: f'(2*x) no es la derivada de f(2*x)
+    }
+  }
   if (f === 'solve') throw err('solve(…)== va solo en su línea');
   throw err(`«${f}» no se puede usar en cálculo simbólico`);
 }

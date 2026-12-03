@@ -1907,6 +1907,7 @@ export const EN = {
   "la condición de parada da un número: una comparación como h<=0": "the stop condition gives a number: a comparison such as h<=0",
   "No se pueden comparar vectores o matrices con números complejos: usa abs(…) o real(…)": "Vectors or matrices cannot be compared with complex numbers: use abs(…) or real(…)",
   "Para comparar dos matrices deben tener el mismo tamaño ({0}×{1} y {2}×{3})": "To compare two matrices they must have the same size ({0}×{1} and {2}×{3})",
+  "«{0}» es la derivada de «{1}», que recibe {2} valores: escribe deriv({3}({4}); {5})": "«{0}» is the derivative of «{1}», which takes {2} values: write deriv({3}({4}); {5})",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",
