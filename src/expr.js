@@ -1977,10 +1977,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
   function lazyIf(name) { // ya se leyo «if(» (o «si(»)
     if (isOp(')')) throw new Error(`«${name}» necesita al menos un valor`);
     const c = nc(cmp(), 'if');
-    if (isM(c)) throw new Error('La condición de if() es un número, no un vector ni una matriz');
     if (isC(c)) throw new Error('La condición de if() no puede ser un número complejo: usa abs(…), real(…) o imag(…)');
     if (isS(c)) throw new Error('La condición de if() no puede ser una cadena: compárala, p. ej. s == "sí"');
     const sep = () => { if (peek()?.t !== 'sep') throw new Error(SI_MSG()); p++; };
+    if (isM(c)) return ifEach(c, sep);
     const yes = c.v !== 0;
     let pick;
     sep();
@@ -1988,6 +1988,30 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (!isOp(')')) throw new Error(peek()?.t === 'sep' ? SI_MSG() : 'Falta cerrar un paréntesis');
     p++;
     return pick;
+  }
+  // if(v > 0; a; b) con un vector o una matriz de condición: elemento a elemento, como 0.3*(h>h1) + 20*(h<=h1). Cada rama es un número o un vector/matriz del
+  // tamaño de la condición; una rama se calcula solo si algún elemento la elige (así una que fallaría, o una recursión, no se toca sin necesidad).
+  function ifEach(c, sep) {
+    const R = c.m.length, C = c.m[0].length, flat = c.m.flat();
+    const branch = (need) => {
+      if (!need) { skipArg(); return null; }
+      const b = nc(stmt(), 'if');
+      if (isS(b) || b.cells) throw new Error('Con una condición vector o matriz, cada rama de if() es un número o un vector del mismo tamaño, no una cadena');
+      if (isC(b)) throw new Error('Con una condición vector o matriz, las ramas de if() no pueden ser números complejos');
+      if (isM(b) && (b.m.length !== R || b.m[0].length !== C)) throw new Error(`Las ramas de if() son números o del tamaño de la condición (${dimsOf(c)}), no de ${dimsOf(b)}`);
+      return b;
+    };
+    sep(); const a = branch(flat.some((x) => x !== 0));
+    sep(); const b = branch(flat.some((x) => x === 0));
+    if (!isOp(')')) throw new Error(peek()?.t === 'sep' ? SI_MSG() : 'Falta cerrar un paréntesis');
+    p++;
+    const z0 = (x) => !x || (!isM(x) && zero0(x));
+    if (a && b && !sameDim(a.d, b.d) && !z0(a) && !z0(b)) throw new Error(`Las ramas de if() deben tener las mismas unidades (${unitMsg(a.d)} y ${unitMsg(b.d)})`);
+    const at = (x, i, j) => (isM(x) ? x.m[i][j] : x.v);
+    const out = { m: c.m.map((r, i) => r.map((v, j) => at(v !== 0 ? a : b, i, j))) };
+    const d = (a && !z0(a) && a.d) || (b && !z0(b) && b.d) || a?.d || b?.d;
+    if (d) out.d = d;
+    return out;
   }
   // fzero(ecuacion; x) o fzero(ecuacion; x; inicial): el valor de x que cumple la ecuacion («a == b», o una expresion que vale 0).
   // Sin valor inicial usa el de x en ese punto (si x es una variable) o 1. La x de la ecuacion es la incognita, no la variable de afuera.

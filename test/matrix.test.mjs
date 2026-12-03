@@ -198,7 +198,7 @@ t('funciones elemento a elemento', () => {
   fails('ln([0,1])', /no es un número/); // ln(0) = -inf
   fails('max([1,2]; [1,2,3])', /mismo tamaño/);
   fails('sin([1,2],[3,4])', /un solo valor/);
-  fails('si([1,0]; 1; 2)', /condición/);
+  assert.deepEqual(mat('si([1,0]; 1; 2)'), [[1, 2]]); // una condicion vector elige elemento a elemento
   assert.equal(num('sin(30)'), Math.sin(Math.PI / 6)); // los escalares no cambian
   assert.deepEqual(mat('si(1; [1,2]; [3,4])'), [[1, 2]]); // las ramas de si() si pueden ser vectores
 });
@@ -458,7 +458,25 @@ t('comparar un vector o una matriz: elemento a elemento, 0 o 1 (find(v > 100) da
   assert.deepEqual(R('v_(find(v > 100))', v), [[120, 300]]); // los valores, no las posiciones
   assert.equal(evalExpr('find(v > 1000)', { vars: v, allowMat: true }).value, 0); // ninguno: 0
   assert.throws(() => R('[1+2j, 3] > 1'), /números complejos/);
-  assert.throws(() => evalExpr('if([1,2]>0; 1; 2)'), /condición de if\(\) es un número/); // una condicion sigue siendo un numero
+  assert.throws(() => evalExpr('while([1,2]>0; 1)'), /condición de while es un número/); // la de while sigue siendo un numero
+});
+
+t('if() con una condicion vector o matriz: elemento a elemento; cada rama es un numero o del mismo tamano, y solo se calcula si algun elemento la elige', () => {
+  assert.deepEqual(mat('if([1,5,3]>2; 10; 20)'), [[20, 10, 10]]);
+  assert.deepEqual(mat('if([1;5;3]>2; [7;8;9]; 0)'), [[0], [8], [9]]); // columna, una rama vector
+  assert.deepEqual(mat('if([1,2;3,4]>2; 1; 0)'), [[0, 0], [1, 1]]);
+  assert.deepEqual(mat('if([1,5]>9; 1/0; 2)'), [[2, 2]]); // ningun elemento elige la primera rama: no se calcula
+  assert.deepEqual(mat('if([1,5]>0; 4; 1/0)'), [[4, 4]]);
+  fails('if([1,5]>2; 1/0; 2)', /cero/);
+  const u = M("if([1,5]>2; 3'm; 200'mm)"); assert.deepEqual(u.mat, [[0.2, 3]]); assert.deepEqual(u.dim, [1, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(M("if([1,5]>2; 3'm; 0)").dim, [1, 0, 0, 0, 0, 0, 0]); // el 0 sin unidad vale con cualquiera
+  fails("if([1,5]>2; 3'm; 2'kg)", /mismas unidades/);
+  fails('if([1,5]>2; [1,2,3]; 0)', /tamaño de la condición \(1×2\), no de 1×3/);
+  fails('if([1,5]>2; "a"; 0)', /cadena/);
+  assert.equal(num('if(3>2; 1; 0)'), 1); // con un numero, igual que antes
+  const doc = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {} };
+  doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$h_{1}:3000$\n$s(h):if(h>h_{1}; 0.3; 20)$\n$s([5000; 1000; 3000])=$ | $s(4000)=$' }; // una funcion propia con if recibe una columna
+  assert.equal(plainText(textValue(doc, doc.texts.t1)).split('\n').pop(), '$s([5000; 1000; 3000])=[0.3; 20; 20]$ | $s(4000)=0.3$');
 });
 
 console.log(`\n${passed} pruebas de vectores y matrices pasaron`);
