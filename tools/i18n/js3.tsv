@@ -946,3 +946,18 @@ Imposible con las restricciones actuales: la razón no cambió	Impossible with t
  (el punto que avanza pasó al otro extremo de la línea de la rueda: es su centro)	 (the moving point moved to the other end of the wheel line: it is its center)
 «{0}» recibe una expresión de {1}, p. ej. {2}(H({3}))	«{0}» takes an expression of {1}, e.g. {2}(H({3}))
 «{0}» es una función: para «{1}» escríbela con su variable, {2}({3})	«{0}» is a function: for «{1}», write it with its variable, {2}({3})
+ode: demasiados pasos (100000): ¿el sistema es muy rígido o el intervalo muy largo?	ode: too many steps (100000): is the system very stiff or the interval very long?
+ode: no se puede seguir desde t = {0}: {1}	ode: cannot continue from t = {0}: {1}
+ode: no se puede seguir desde t = {0}: la solución no es finita	ode: cannot continue from t = {0}: the solution is not finite
+ode(derivadas{0} t{1} [estados]{2} [iniciales]{3} a{4} b): las derivadas (una por estado), la variable independiente, los nombres de los estados, sus valores iniciales y el intervalo; después, si quieres, el número de tramos y una condición de parada	ode(derivatives{0} t{1} [states]{2} [initial]{3} a{4} b): the derivatives (one per state), the independent variable, the names of the states, their initial values and the interval; then, if you want, the number of intervals and a stop condition
+ode: la variable independiente y los estados deben tener nombres distintos	ode: the independent variable and the states must have different names
+ode: el número de tramos es un entero de 1 a 100000	ode: the number of intervals is an integer from 1 to 100000
+ode: los valores iniciales y los límites son números reales	ode: the initial values and the limits are real numbers
+ode: por ahora no admite magnitudes con unidades: escribe los valores sin unidades	ode: it does not support quantities with units for now: write the values without units
+ode: los límites del intervalo son números	ode: the limits of the interval are numbers
+ode: el intervalo va de a hasta b, con a menor que b	ode: the interval goes from a to b, with a less than b
+las derivadas son números reales	the derivatives are real numbers
+las derivadas llevan unidades: por ahora ode no las admite	the derivatives carry units: ode does not support them for now
+hay {0} estado{1} y las derivadas son {2}	the system has {0} state{1} and the derivatives are {2}
+una derivada no es un número finito	a derivative is not a finite number
+la condición de parada da un número: una comparación como h<=0	the stop condition gives a number: a comparison such as h<=0

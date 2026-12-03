@@ -60,7 +60,7 @@ Object.assign(MULTI, {
   nchoosek: { n: [2, 2], f: (A) => { const n = intOf(A[0], 'nchoosek(n, k)', 'n'), k = intOf(A[1], 'nchoosek(n, k)', 'k'); if (k < 0 || n < 0 || k > n) throw new Error('nchoosek(n, k): hace falta 0 ≤ k ≤ n'); let c = 1; for (let i = 1; i <= Math.min(k, n - k); i++) c = (c * (n - Math.min(k, n - k) + i)) / i; return { v: Math.round(c), r: false }; } },
   nthroot: { n: [2, 2], f: (A) => { const x = A[0].v, n = A[1].v; if (!Number.isInteger(n) || n === 0) throw new Error('nthroot(x, n): n debe ser un entero distinto de 0'); if (x < 0 && n % 2 === 0) throw rt('nthroot(x, n): con x negativo, n debe ser impar (para un complejo usa x^(1/n))'); return { v: Math.sign(x) * Math.abs(x) ** (1 / n), r: false }; } },
 });
-const LAZY = new Set(['if', 'si', 'fzero', 'seq', 'for', 'while', 'integral', 'deriv', 'sumatoria', 'productoria', 'wfile', 'rfile', 'break', 'continue', 'return', 'entered']); // break, continue y return: senales de los programas (ver lazyFor) // wfile/rfile: el nombre del archivo no se evalua (ver lazyWfile) // fzero(ecuacion; x; inicial): la ecuacion se calcula muchas veces (ver lazyFzero) // if(condicion; si_verdadero; si_falso), o si(...) como alias: solo se evalua la rama elegida
+const LAZY = new Set(['if', 'si', 'fzero', 'seq', 'for', 'while', 'integral', 'ode', 'deriv', 'sumatoria', 'productoria', 'wfile', 'rfile', 'break', 'continue', 'return', 'entered']); // break, continue y return: senales de los programas (ver lazyFor) // wfile/rfile: el nombre del archivo no se evalua (ver lazyWfile) // fzero(ecuacion; x; inicial): la ecuacion se calcula muchas veces (ver lazyFzero) // if(condicion; si_verdadero; si_falso), o si(...) como alias: solo se evalua la rama elegida
 // Funciones de vectores y matrices (reciben un vector o una matriz): inv, det; resumenes (sobre todos los elementos): sum, prod, mean, median, std, variance, norm, len;
 // forma: rows, cols, trace, diag, eye(n); acumuladas: cumsum, cumprod; entre dos vectores: dot, cross. min(x) y max(x) con un solo vector tambien resumen.
 const MATFN = new Set(['inv', 'det', 'sum', 'prod', 'mean', 'median', 'std', 'variance', 'norm', 'len', 'rows', 'cols', 'trace', 'diag', 'eye', 'cumsum', 'cumprod', 'dot', 'cross']);
@@ -842,6 +842,56 @@ function gk(f, a, b) {
   }
   return { v: k * h, e: Math.abs((k - g) * h) };
 }
+// ode(...): Dormand-Prince 5(4) con paso adaptativo (tolerancia relativa 1e-6, absoluta 1e-9). F(t, y) da las derivadas, stop(t, y) (opcional) dice si ya
+// se cumplio la condicion de parada y tick() cuenta el tiempo. Los pasos terminan justo en cada instante de salida (n tramos iguales de a a b), asi la
+// salida no se interpola. Si F falla en un punto de prueba (p. ej. fuera de una tabla), el paso se achica; si ni asi se puede avanzar, es un error.
+// Con stop, un punto de prueba que ya cumple la condicion tambien achica el paso: la integracion llega hasta el instante en que se cumple y termina ahi.
+function odeSolve(F, y0, a, b, n, stop, tick) {
+  const RTOL = 1e-6, ATOL = 1e-9, MAXST = 100000;
+  const C = [0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1];
+  const A = [[], [1 / 5], [3 / 40, 9 / 40], [44 / 45, -56 / 15, 32 / 9], [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729], [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656], [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84]];
+  const B5 = [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84, 0];
+  const B4 = [5179 / 57600, 0, 7571 / 16695, 393 / 640, -92097 / 339200, 187 / 2100, 1 / 40];
+  const span = b - a, dg = span / n, hmin = span * 1e-10, m = y0.length;
+  const rows = [[a, ...y0]];
+  let t = a, y = y0.slice();
+  if (stop && stop(t, y)) return rows;
+  let K1 = F(t, y), h = dg, next = 1, count = 0;
+  while (next <= n) {
+    tick();
+    if (++count > MAXST) throw new Error('ode: demasiados pasos (100000): ¿el sistema es muy rígido o el intervalo muy largo?');
+    const target = next === n ? b : a + next * dg, hT = Math.min(h, target - t);
+    const K = [K1];
+    let bad = null, crossed = false;
+    try {
+      for (let q = 1; q < 7 && !crossed; q++) {
+        const ys = y.map((yi, i) => { let acc = 0; for (let j = 0; j < q; j++) acc += A[q][j] * K[j][i]; return yi + hT * acc; });
+        if (stop && stop(t + C[q] * hT, ys)) crossed = true; else K.push(F(t + C[q] * hT, ys));
+      }
+    } catch (e) { bad = e; }
+    if (bad || crossed) {
+      h = hT * (crossed ? 0.5 : 0.25);
+      if (h < hmin) {
+        if (crossed) { if (t > rows[rows.length - 1][0]) rows.push([t, ...y]); return rows; } // llego al instante en que se cumple la condicion
+        throw new Error(`ode: no se puede seguir desde t = ${t}: ${bad.message}`);
+      }
+      continue;
+    }
+    const y5 = new Array(m), y4 = new Array(m);
+    for (let i = 0; i < m; i++) { let s5 = 0, s4 = 0; for (let j = 0; j < 7; j++) { s5 += B5[j] * K[j][i]; s4 += B4[j] * K[j][i]; } y5[i] = y[i] + hT * s5; y4[i] = y[i] + hT * s4; }
+    let err = 0;
+    for (let i = 0; i < m; i++) err = Math.max(err, Math.abs(y5[i] - y4[i]) / (ATOL + RTOL * Math.max(Math.abs(y[i]), Math.abs(y5[i]))));
+    if (!Number.isFinite(err)) { h = hT * 0.25; if (h < hmin) throw new Error(`ode: no se puede seguir desde t = ${t}: la solución no es finita`); continue; }
+    const fac = err === 0 ? 5 : Math.min(5, Math.max(0.2, 0.9 * Math.pow(err, -0.2)));
+    if (err <= 1) {
+      t += hT; y = y5; K1 = K[6];
+      if (stop && stop(t, y)) { rows.push([t, ...y]); return rows; }
+      if (target - t <= span * 1e-12) { t = target; rows.push([t, ...y]); next++; }
+      h = hT < h ? Math.max(h, hT * fac) : hT * fac; // un paso recortado por el instante de salida no baja el paso que ya iba bien
+    } else h = hT * Math.min(fac, 0.9);
+  }
+  return rows;
+}
 function integrate(f, a, b) {
   let segs = [{ a, b, ...gk(f, a, b) }];
   for (let it = 0; it < 200; it++) {
@@ -1520,10 +1570,21 @@ const FVN = new Set(); // nombres de las funciones con un parametro «G(s)» en 
 export const noteFvarsFn = (n) => { FVN.add(String(n)); };
 function withUnknowns(s, vars) {
   const fvHit = FVN.size > 0 && [...FVN].some((n) => s.includes(n));
-  if (!fvHit && !/fzero|integral|deriv|sumatoria|productoria/i.test(s)) return vars;
+  if (!fvHit && !/fzero|integral|deriv|sumatoria|productoria|\bode\s*\(/i.test(s)) return vars;
   let out = vars;
   const lt = tokenizeC(s, vars, true);
   for (let i = 0; i < lt.length; i++) {
+    if (lt[i].t === 'id' && lt[i].v === 'ode' && lt[i + 1]?.t === 'op' && lt[i + 1].v === '(') { // ode(…; t; [h; v]; …): la variable independiente y los estados no existen todavia fuera de la llamada
+      let d = 0, a = 0;
+      for (let j = i + 2; j < lt.length; j++) {
+        const t = lt[j];
+        if (t.t === 'op' && (t.v === '(' || t.v === '[')) d++;
+        else if (t.t === 'op' && (t.v === ')' || t.v === ']')) { if (d === 0) break; d--; }
+        else if (t.t === 'sep' && d === 0) a++;
+        else if ((a === 1 || a === 2) && (t.t === 'var' || t.t === 'ufn') && !(vars && Object.prototype.hasOwnProperty.call(vars, t.v))) { out = { ...(out || {}) }; out[t.v] = { v: NaN, r: false, unk: true }; }
+      }
+      continue;
+    }
     const uf = lt[i].t === 'ufn' ? vars?.[lt[i].v]?.fn : null;
     if (uf?.fvars && lt[i + 1]?.t === 'op' && lt[i + 1].v === '(') { // «bode(H(s))»: la s del argumento no es una variable del dibujo, es la que declara la firma
       let d = 0, a = 0;
@@ -1996,6 +2057,56 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     if (gen) return gen.mat ? wd({ m: gen.mat, ...(gen.mi ? { mi: gen.mi } : {}) }, gen.d) : wd({ v: gen.v, ...(gen.im ? { im: gen.im } : {}), r: !!gen.r }, gen.d);
     return n === 0 ? { v: prod ? 1 : 0, r: false } : { v: acc, r: false, ...(prod ? (d ? { d: powDim(d, n) } : {}) : (d ? { d } : {})) };
+  }
+  // ode(derivadas; t; [estados]; [iniciales]; a; b): resuelve el sistema y' = derivadas (numerico, paso adaptativo) de a hasta b. Las derivadas son un
+  // vector con una expresion por estado, escritas con la variable t y los nombres de los estados, como en fzero(…; x; …). La salida es una matriz con una
+  // fila [t, y1, y2, …] por instante. Opcional: ode(…; n) pone n tramos iguales (201 filas con 200) y ode(…; n; parada) termina cuando se cumple la condicion.
+  const ODE_MSG = () => `ode(derivadas${argText()} t${argText()} [estados]${argText()} [iniciales]${argText()} a${argText()} b): las derivadas (una por estado), la variable independiente, los nombres de los estados, sus valores iniciales y el intervalo; después, si quieres, el número de tramos y una condición de parada`;
+  function lazyOde() { // ya se leyo «ode(»
+    const a0 = p; skipArg(); const a1 = p;
+    const sepNext = () => { if (peek()?.t !== 'sep') throw new Error(ODE_MSG()); p++; };
+    const nameTok = () => { const t = peek(); if (t?.t !== 'var' && t?.t !== 'ufn') throw new Error(ODE_MSG()); p++; return t; };
+    if (a1 === a0) throw new Error(ODE_MSG());
+    sepNext();
+    const tt = nameTok();
+    sepNext();
+    const names = [];
+    if (isOp('[')) { p++; for (;;) { names.push(nameTok().v); if (peek()?.t === 'sep') { p++; continue; } break; } if (!isOp(']')) throw new Error(ODE_MSG()); p++; } else names.push(nameTok().v);
+    if (new Set([...names, tt.v]).size !== names.length + 1) throw new Error('ode: la variable independiente y los estados deben tener nombres distintos');
+    sepNext();
+    const y0v = cmp(); sepNext();
+    const lo = cmp(); sepNext();
+    const hi = cmp();
+    let nn = 200, stopSrc = null;
+    if (peek()?.t === 'sep') {
+      p++; const nv = cmp();
+      if (isM(nv) || isC(nv) || !Number.isInteger(nv.v) || nv.v < 1 || nv.v > 100000) throw new Error('ode: el número de tramos es un entero de 1 a 100000');
+      nn = nv.v;
+      if (peek()?.t === 'sep') { p++; const s0 = p; skipArg(); if (p === s0) throw new Error(ODE_MSG()); stopSrc = S.slice(toks[s0].i, toks[p - 1].j); }
+    }
+    if (!isOp(')')) throw new Error(ODE_MSG());
+    p++;
+    if ([y0v, lo, hi].some((x) => isC(x) || isS(x) || x.cells)) throw new Error('ode: los valores iniciales y los límites son números reales');
+    if (y0v.d || lo.d || hi.d) throw new Error('ode: por ahora no admite magnitudes con unidades: escribe los valores sin unidades');
+    if (isM(lo) || isM(hi)) throw new Error('ode: los límites del intervalo son números');
+    const y0 = isM(y0v) ? y0v.m.flat() : [y0v.v];
+    if (y0.length !== names.length) throw new Error(`ode: hay ${names.length} estado${names.length === 1 ? '' : 's'} (${names.join(', ')}) y ${y0.length} valor${y0.length === 1 ? '' : 'es'} iniciales`);
+    if (!(hi.v > lo.v)) throw new Error('ode: el intervalo va de a hasta b, con a menor que b');
+    const dsrc = S.slice(toks[a0].i, toks[a1 - 1].j), scope = { ...(vars || {}) };
+    const setS = (t, y) => { scope[tt.v] = { v: t, r: false }; for (let i = 0; i < names.length; i++) scope[names[i]] = { v: y[i], r: false }; };
+    const ev = (src) => evalExpr(src, { radians, vars: scope, depth: depth + 1, globals: globals || vars, allowMat: true });
+    const F = (t, y) => {
+      setS(t, y);
+      const r = ev(dsrc);
+      if (r.im || r.str !== undefined || r.strs || r.cells) throw new Error('las derivadas son números reales');
+      if (r.dim) throw new Error('las derivadas llevan unidades: por ahora ode no las admite');
+      const d = r.mat ? r.mat.flat() : [r.value];
+      if (d.length !== names.length) throw new Error(`hay ${names.length} estado${names.length === 1 ? '' : 's'} y las derivadas son ${d.length}`);
+      if (d.some((x) => !Number.isFinite(x))) throw new Error('una derivada no es un número finito');
+      return d;
+    };
+    const stop = stopSrc ? (t, y) => { setS(t, y); const r = ev(stopSrc); if (r.mat || r.im || r.str !== undefined) throw new Error('la condición de parada da un número: una comparación como h<=0'); return r.value !== 0 && !Number.isNaN(r.value); } : null;
+    try { return { m: odeSolve(F, y0, lo.v, hi.v, nn, stop, loopTick) }; } catch (e) { throw new Error(/^ode:/.test(e.message) || /^El ciclo/.test(e.message) ? e.message : `ode: ${e.message}`); }
   }
   function lazyIntegral() { // ya se leyo «integral(»
     const a0 = p; skipArg(); const a1 = p;
@@ -2641,6 +2752,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       p++;
       if (k.v === 'fzero') return lazyFzero();
       if (k.v === 'integral') return lazyIntegral();
+      if (k.v === 'ode') return lazyOde();
       if (k.v === 'deriv') return lazyDeriv();
       if (k.v === 'sumatoria' || k.v === 'productoria') return lazySeries(k.v);
       if (k.v === 'seq') return lazySeq();
