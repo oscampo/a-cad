@@ -31,6 +31,10 @@ t('traduccion: for, while, if/elif/else, varios pasos por vuelta, funciones loca
   assert.equal(call('%f(x):\n\tx*2', 4), 8); // un tabulador cuenta como sangria
   assert.equal(call('%g(x):\n  v:x-1\n  if(v == 0, 7, v)', 1), 7);
   assert.equal(call('%C_(surf)(x):\n  k:2\n  k*x', 4), 8); // nombre con subindice de varias letras
+  assert.equal(call('%foo_{SubName}(a, b):\n  s_{loc}:a*b\n  s_{loc}+1', '2, 3'), 7); // nombre con subindice entre llaves (en la firma y en una local)
+  assert.equal(parseScript('%foo_{Sub Name}( a ):\n  a').sig, 'foo_{Sub Name}(a)');
+  assert.equal(parseScript('%k_{max}:\n  7').name, 'k_{max}'); // una variable
+  assert.equal(call('%h(n):\n  g_{a}(k): k^2\n  g_{a}(n)+1', 3), 10); // funcion local con llaves
   assert.equal(parseScript('%k_(a):\n  5').params, null); // la funcion if(…) con el parentesis pegado es una expresion, no un bloque
 });
 
@@ -65,6 +69,13 @@ t('en el dibujo: es una definicion en el orden de lectura; colapsado muestra la 
   sc.open = true;
   assert.equal(plainText(shownText(d, sc).text), '```\n▾ suma2(n):\n  s:=0\n  for i in 1..n:\n    s:=s+i^2\n  s\n```'); // las expresiones van como formula (marcas MC0/MC1)
   assert.ok(shownText(d, sc).text.includes('\uE010s:=s+i^2\uE011'));
+  const br = d.texts[addText(d, addPoint(d, 0, -10), '%foo_{SubName}(a, b):\n  a*b+1', {})];
+  const blk = d.texts[addText(d, addPoint(d, 0, -12), '%\n  masa_{tot}:5\n  f_{q}(x): x*masa_{tot}', {})];
+  const out3 = d.texts[addText(d, addPoint(d, 0, -14), D + 'foo_{SubName}(2,3)+f_{q}(2)+masa_{tot}=' + D, {})];
+  assert.deepEqual(textVarErrors(d), []);
+  assert.equal(shownText(d, br).text, '```\n▸ foo_{SubName}(a, b)\n```');
+  assert.equal(shownText(d, blk).text, '```\n▸ masa_{tot}, f_{q}\n```');
+  assert.equal(clean(shownText(d, out3).text), '$$foo_{SubName}(2,3)+f_{q}(2)+masa_{tot}=22$$');
   const bad = d.texts[addText(d, addPoint(d, 0, -20), '%mal(x):\n  for i 1..3:\n    i', {})];
   assert.equal(shownText(d, bad).text, '```\n▸ mal(x)  ⚠\n```');
   assert.ok(textVarErrors(d).some((x) => /script «mal»: línea 2/.test(x.msg)));

@@ -1397,11 +1397,12 @@ function evalExpr0(src, opts) {
 const PROG_RE = /(?:^|[^A-Za-z0-9_])(?:seq|for|while)\s*\(/i;
 const ASG_RE = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*'*)\s*:(?!=)/g;
 const ASG_IDX_RE = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]*)_\((?:[^()]|\([^()]*\))*\)\s*:(?![:=])/g;
+const ASG_BRACE_RE = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?_\{[^{}()\n]+\})\s*:(?![:=])/g; // «masa_{tot}:5»: el subindice entre llaves es parte del nombre
 const FOR_RE = /(?:^|[^A-Za-z0-9_])for\s*\(\s*([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*'*)\s*[,;]/g;
 function withLocals(s, vars) {
   if (!PROG_RE.test(s)) return vars;
   const out = { ...(vars || {}) }, names = new Set();
-  for (const re of [ASG_RE, FOR_RE]) for (const m of s.matchAll(re)) names.add(normName(m[1]));
+  for (const re of [ASG_RE, ASG_BRACE_RE, FOR_RE]) for (const m of s.matchAll(re)) names.add(normName(m[1]));
   for (const m of s.matchAll(ASG_IDX_RE)) { const b = normName(m[1]); if (!Object.prototype.hasOwnProperty.call(out, b)) names.add(b); } // «v_(1,3):5» con v sin valor: v es local y se crea al asignarle el elemento
   // «C_n:…» con n el contador de un for: tambien es una posicion de C (C_n sin parentesis lo es cuando n es un contador), asi que C es
   // local desde el comienzo; si no, C nacia dentro del cuerpo del for y se perdia al salir (un bloque que arma C_2, C_3… no la entregaba)
