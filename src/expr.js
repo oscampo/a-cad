@@ -331,8 +331,10 @@ function stillValid(e, vars) {
 }
 function tokenizeC(src, vars = null, loose = false) {
   if (!TOKCACHE_ON) return tokenize(src, vars, loose);
-  const key = (loose ? 'L' : 'S') + decimalMode() + '|' + unitsVersion() + '|' + src;
-  const list = TOK_CACHE.get(key);
+  // por la formula y, dentro, por el modo (corto): sin armar en cada lectura una clave con la formula entera (un ode lee las mismas miles de veces)
+  const mode = (loose ? 'L' : 'S') + decimalMode() + '|' + unitsVersion();
+  let byMode = TOK_CACHE.get(src);
+  const list = byMode?.get(mode);
   if (list) for (const e of list) if (stillValid(e, vars)) {
     tokCacheStats.hits++;
     if (TOKCHECK) { const fresh = JSON.stringify(tokenize(src, vars, loose)); if (fresh !== JSON.stringify(e.toks)) throw new Error('TOKCHECK: la lectura guardada de «' + src + '» no coincide con una nueva'); }
@@ -342,7 +344,7 @@ function tokenizeC(src, vars = null, loose = false) {
   const e = recordTokens(src, vars, loose); // si falla (un nombre que no existe…), el error sale como siempre y no se guarda nada
   if (!e.wild) {
     if (list) { list.unshift(e); if (list.length > 4) list.pop(); } // la misma formula en otros contextos (otra funcion la llama con otras variables)
-    else { if (TOK_CACHE.size >= TOK_MAX) TOK_CACHE.clear(); TOK_CACHE.set(key, [e]); }
+    else { if (!byMode) { if (TOK_CACHE.size >= TOK_MAX) TOK_CACHE.clear(); TOK_CACHE.set(src, (byMode = new Map())); } byMode.set(mode, [e]); }
   }
   return e.toks;
 }
@@ -925,6 +927,20 @@ const randDims = (A, name, from = 0) => { const n = A[from] ? intArg(A[from], `$
 // Spline cubica de interpolacion, como «spline» de MATLAB: pendientes s_i en los puntos (X creciente) con segunda derivada continua en los
 // interiores y la condicion «not-a-knot» en los extremos (la tercera derivada tambien es continua en el segundo y el penultimo punto). Con 3
 // puntos, la parabola que pasa por ellos; con 2, la recta. Sistema tridiagonal (algoritmo de Thomas).
+// La tabla de interp1 ya ordenada ({ X, Y, S: pendientes de la spline cuando se piden, err }): se guarda por el par de vectores. Los de una variable
+// del dibujo son siempre el mismo arreglo de una llamada a otra (H y D en ρ(h):interp1(H, D, h, "spline")), y ordenarla y armar la spline en cada
+// llamada era lo que mas costaba dentro de un ode. Un vector escrito en la formula es nuevo en cada llamada: no se guarda nada util, pero da lo mismo.
+const INTERP_TABLES = new WeakMap();
+function interpTable(a0, a1) {
+  const keep = isM(a0) && isM(a1) && !isC(a0) && !isC(a1);
+  let byY = keep ? INTERP_TABLES.get(a0.m) : null, e = byY?.get(a1.m);
+  if (e) return e;
+  const xs = realVec(a0, 'interp1'), ys = realVec(a1, 'interp1');
+  if (xs.arr.length !== ys.arr.length || xs.arr.length < 2) e = { err: 'interp1(xs, ys, x): xs e ys deben tener el mismo número de elementos (al menos 2)' };
+  else { const idx = xs.arr.map((_, i) => i).sort((i, k) => xs.arr[i] - xs.arr[k]); e = { X: idx.map((i) => xs.arr[i]), Y: idx.map((i) => ys.arr[i]), S: null }; }
+  if (keep) { if (!byY) INTERP_TABLES.set(a0.m, (byY = new WeakMap())); byY.set(a1.m, e); }
+  return e;
+}
 function splineSlopes(X, Y) {
   const n = X.length, h = [], d = [];
   for (let i = 0; i < n - 1; i++) { h.push(X[i + 1] - X[i]); if (!(h[i] > 0)) throw new Error('interp1(…, "spline"): los valores de xs deben ser distintos'); d.push((Y[i + 1] - Y[i]) / h[i]); }
@@ -1051,13 +1067,13 @@ const NF = {
     return cvecOut(out, y.col, x ? mulDim(x.d, y.d) : y.d);
   } },
   interp1: { n: [3, 5], opts: 3, f: (A) => { // interpolacion en una tabla: interp1(xs, ys, x), x un numero o un vector; "linear" (por defecto) o "spline" (cubica, como en MATLAB); con "extrap" extrapola fuera de la tabla
-    const xs = realVec(A[0], 'interp1'), ys = realVec(A[1], 'interp1'), q = A[2];
+    const T = interpTable(A[0], A[1]), q = A[2];
     let extrap = false, cubic = false;
     for (const o of A.slice(3)) { const w = typeof o.str === 'string' ? o.str.toLowerCase() : null; if (w === 'extrap') extrap = true; else if (w === 'spline') cubic = true; else if (w !== 'linear') throw new Error('interp1(xs, ys, x, método, "extrap"): el método es "linear" (por defecto) o "spline" (cúbica); "extrap" extrapola fuera de la tabla'); }
-    if (xs.arr.length !== ys.arr.length || xs.arr.length < 2) throw new Error('interp1(xs, ys, x): xs e ys deben tener el mismo número de elementos (al menos 2)');
-    if (!sameDim(xs.d, q.d) && !zero0(q)) throw new Error(`interp1(xs, ys, x): x debe tener las unidades de xs (${unitMsg(xs.d)})`);
-    const idx = xs.arr.map((_, i) => i).sort((i, k) => xs.arr[i] - xs.arr[k]), X = idx.map((i) => xs.arr[i]), Y = idx.map((i) => ys.arr[i]);
-    const S = cubic ? splineSlopes(X, Y) : null; // pendientes en cada punto de la tabla (la cubica de cada tramo queda dada por sus extremos y sus pendientes)
+    if (T.err) throw new Error(T.err);
+    if (!sameDim(A[0].d, q.d) && !zero0(q)) throw new Error(`interp1(xs, ys, x): x debe tener las unidades de xs (${unitMsg(A[0].d)})`);
+    const X = T.X, Y = T.Y;
+    const S = cubic ? (T.S ||= splineSlopes(X, Y)) : null; // pendientes en cada punto de la tabla (la cubica de cada tramo queda dada por sus extremos y sus pendientes)
     const one = (x) => {
       if (!extrap && (x < X[0] - 1e-12 * Math.abs(X[0]) || x > X[X.length - 1] + 1e-12 * Math.abs(X[X.length - 1]))) throw rt(`interp1: ${x} está fuera de la tabla (de ${X[0]} a ${X[X.length - 1]}); para extrapolar: interp1(xs, ys, x, "extrap")`);
       let k = 1; while (k < X.length - 1 && X[k] < x) k++; // fuera de la tabla, con el primer o el ultimo tramo
@@ -1067,7 +1083,7 @@ const NF = {
       return (2 * t3 - 3 * t2 + 1) * Y[k - 1] + (t3 - 2 * t2 + t) * h * S[k - 1] + (-2 * t3 + 3 * t2) * Y[k] + (t3 - t2) * h * S[k];
     };
     if (isC(q)) throw new Error('«interp1» no admite números complejos');
-    return withD(isM(q) ? { m: q.m.map((r) => r.map(one)) } : { v: one(q.v), r: false }, ys.d);
+    return withD(isM(q) ? { m: q.m.map((r) => r.map(one)) } : { v: one(q.v), r: false }, A[1].d);
   } },
   polyval: { n: [2, 2], f: (A) => {
     const p = anyVec(A[0], 'polyval'), x = A[1]; noU(A[0], 'polyval'); noU(x, 'polyval');
@@ -2243,7 +2259,8 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (e <= a || e >= b) throw new Error(ic ? `odesolve: cada condición inicial se escribe lado == lado: ${srcOf(a, b)}` : `odesolve: cada ecuación se escribe lado == lado: ${srcOf(a, b)}`);
       return e;
     };
-    const resid = eqs.map(([a, b]) => { const e = eqSplit(a, b, false); return `(${norm(a, e - 1)}) - (${norm(e + 1, b)})`; });
+    const eqAt = eqs.map(([a, b]) => ({ a, b, e: eqSplit(a, b, false) }));
+    const resid = eqAt.map(({ a, b, e }) => `(${norm(a, e - 1)}) - (${norm(e + 1, b)})`);
     const K = names.map(() => 0); // el orden mayor con que aparece cada funcion
     for (const r of resid) for (const m of r.matchAll(/zzD(\d+)Q(\d+)/g)) K[+m[2]] = Math.max(K[+m[2]], +m[1]);
     names.forEach((nm) => { if (K[idxOfName.get(nm)] < 1) throw new Error(`odesolve: «${nm}» no aparece derivada en ninguna ecuación`); });
@@ -2273,20 +2290,49 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (miss >= 0) throw new Error(`odesolve: falta la condición inicial de ${names[states[miss].j]}${"'".repeat(states[miss].o)}(${lo.v})`);
     const setT = (t, y) => { scope.zzT = { v: t, r: false }; for (let i = 0; i < states.length; i++) scope[states[i].sym] = { v: y[i], r: false }; };
     const setD = (d) => { for (let j = 0; j < names.length; j++) scope[dsym[j]] = { v: d[j], r: false }; };
-    const res = () => resid.map((src) => {
+    // Cada ecuacion, separada en sus sumandos (de nivel superior, en los dos lados): los que no llevan las derivadas que se despejan (casi siempre lo
+    // caro: tablas, funciones del dibujo) se calculan una vez por paso; los que si (m*v'(t), casi siempre baratos), una vez mas por cada derivada que
+    // contienen. Es la misma suma: solo cambia cuantas veces se calcula cada parte. Un lado con comparaciones o «and» no se parte (queda entero).
+    const dset = new Set(dsym), DRE = /zzD\d+Q\d+/g;
+    const endsOperand = (t) => !!t && (t.t === 'num' || isN(t) || t.t === 'str' || isO(t, ')') || isO(t, ']') || isO(t, '!'));
+    const termsOf = (a, b, sgn) => {
+      let d = 0;
+      for (let q = a; q <= b; q++) { const t = toks[q]; if (isO(t, '(') || isO(t, '[')) d++; else if (isO(t, ')') || isO(t, ']')) d--; else if (d === 0 && (t.t === 'cmp' || t.t === 'lg' || t.t === 'asg' || isO(t, '..'))) return [{ sgn, src: norm(a, b) }]; }
+      const out = []; let st = a, s = sgn; d = 0;
+      for (let q = a; q <= b; q++) {
+        const t = toks[q];
+        if (isO(t, '(') || isO(t, '[')) d++; else if (isO(t, ')') || isO(t, ']')) d--;
+        else if (d === 0 && q > st && (isO(t, '+') || isO(t, '-')) && endsOperand(toks[q - 1])) { out.push({ sgn: s, src: norm(st, q - 1) }); s = t.v === '-' ? -sgn : sgn; st = q + 1; }
+      }
+      out.push({ sgn: s, src: norm(st, b) });
+      return out;
+    };
+    const joinT = (ts) => ts.map((x, k) => (x.sgn < 0 ? '-' : k ? '+' : '') + '(' + x.src + ')').join(' ');
+    const parts = eqAt.map(({ a, b, e }) => {
+      const ts = [...termsOf(a, e - 1, 1), ...termsOf(e + 1, b, -1)], dOf = (src) => (src.match(DRE) || []).filter((x) => dset.has(x));
+      const withD = ts.filter((x) => dOf(x.src).length), free = ts.filter((x) => !dOf(x.src).length);
+      return { free: free.length ? joinT(free) : '', dpart: withD.length ? joinT(withD) : '', js: new Set(withD.flatMap((x) => dOf(x.src)).map((x) => dsym.indexOf(x))) };
+    });
+    const num = (src) => {
+      if (!src) return 0;
       const r = ev(src);
       if (r.mat || r.im || r.dim || r.str !== undefined || r.strs || r.cells) throw new Error('las ecuaciones dan números reales');
       if (!Number.isFinite(r.value)) throw new Error('una ecuación no da un número finito');
       return r.value;
-    });
+    };
     const n = names.length;
     let checked = false;
     const F = (t, y) => {
       setT(t, y);
       const zero = new Array(n).fill(0);
       setD(zero);
-      const r0 = res(), M = Array.from({ length: n }, () => new Array(n + 1).fill(0));
-      for (let j = 0; j < n; j++) { const e = zero.slice(); e[j] = 1; setD(e); const rj = res(); for (let i = 0; i < n; i++) M[i][j] = rj[i] - r0[i]; }
+      const fr = parts.map((pt) => num(pt.free)), d0 = parts.map((pt) => num(pt.dpart)), r0 = fr.map((x, i) => x + d0[i]);
+      const M = Array.from({ length: n }, () => new Array(n + 1).fill(0));
+      for (let j = 0; j < n; j++) { // la columna j: solo cambian las ecuaciones que llevan esa derivada
+        const e = zero.slice(); e[j] = 1; setD(e);
+        for (let i = 0; i < n; i++) if (parts[i].js.has(j)) M[i][j] = num(parts[i].dpart) - d0[i];
+      }
+      const res = () => parts.map((pt, i) => fr[i] + num(pt.dpart)); // con las derivadas que esten puestas (la parte libre no depende de ellas)
       for (let i = 0; i < n; i++) M[i][n] = -r0[i];
       const Amat = M.map((rw) => rw.slice(0, n)), scale = Math.max(...Amat.map((rw) => Math.max(...rw.map(Math.abs))));
       for (let c = 0; c < n; c++) { // Gauss-Jordan con pivote

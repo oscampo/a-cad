@@ -67,7 +67,7 @@ const zero = (d) => !d || d.every((x) => x === 0);
 export const norm = (d) => (zero(d) ? undefined : d.map((x) => Math.round(x * 1e9) / 1e9));
 // Las dimensiones pueden tener mas de 7 componentes (unidades base de usuario): se comparan y combinan hasta la mas larga.
 export const sameDim = (a, b) => (zero(a) && zero(b)) || (!zero(a) && !zero(b) && Array.from({ length: Math.max(a.length, b.length) }, (_, i) => i).every((i) => Math.abs((a[i] ?? 0) - (b[i] ?? 0)) < 1e-9));
-export const mulDim = (a, b, s = 1) => norm(Array.from({ length: Math.max(BASE.length, a?.length ?? 0, b?.length ?? 0) }, (_, i) => (a?.[i] ?? 0) + s * (b?.[i] ?? 0)));
+export const mulDim = (a, b, s = 1) => (!a && !b ? undefined : norm(Array.from({ length: Math.max(BASE.length, a?.length ?? 0, b?.length ?? 0) }, (_, i) => (a?.[i] ?? 0) + s * (b?.[i] ?? 0)))); // sin unidades en ninguno: sin unidades, sin armar el arreglo (es casi toda cuenta)
 export const powDim = (a, n) => (zero(a) ? undefined : norm(a.map((x) => x * n)));
 
 // Una expresión de unidades: «m/s^2», «kg*m^2», «N·m», «N m», «kg/(m*s^2)», «m²», «1/s». Devuelve { f, d, r } o lanza un error.
