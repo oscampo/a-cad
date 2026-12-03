@@ -5,6 +5,7 @@ import { newDoc, addPoint, addText } from '../src/model.js';
 import { shownText } from '../src/text.js';
 import { textVarErrors } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
+import { tokenize as amTokens } from '../src/asciimath.js';
 
 setDecimal('.');
 let passed = 0;
@@ -82,6 +83,14 @@ t('en un dibujo: skydiver con odesolve da lo mismo que con ode, y la prima se di
   assert.equal(o('rows(S)==rows(S2)='), '$$rows(S)==rows(S2)=1$$'); // lo mismo que con ode: las mismas filas…
   assert.equal(o('S_(rows(S),3)==S2_(rows(S2),3)='), '$$S_(rows(S),3)==S2_(rows(S2),3)=1$$'); // …y la misma velocidad al aterrizar
   assert.ok(clean(shownText(d, eq).text).includes("m*v'(t) ==") && clean(shownText(d, eq).text).includes("h'(t)]")); // v'(t) y h'(t) como primas, no como unidades (t es tonelada)
+});
+
+t("al dibujar la formula, v'(t) es v con prima y (t), no v en toneladas; una unidad sigue siendo unidad", () => {
+  const am = (src) => amTokens(src).map((x) => x.t + ':' + (x.v ?? '')).join(' ');
+  assert.equal(am("m*v'(t)"), 'var:m op:⋅ var:v sym:′ open:( var:t close:)');
+  assert.equal(am("h'(s)"), 'var:h sym:′ open:( var:s close:)');
+  assert.equal(am("5'(t)"), 'num:5 str: t'); // despues de un numero: 5 toneladas
+  assert.equal(am("L'(m)"), 'var:L str: m'); // otra unidad: L en metros
 });
 
 console.log(`\n${passed} pruebas de odesolve pasaron`);

@@ -125,7 +125,8 @@ export function tokenize(s) {
     if (ch === "'") {
       UNIT_RE.lastIndex = i + 1;
       const um = UNIT_RE.exec(s), u = um && (um[1] ?? um[2]);
-      if (u && isUnit(u)) { out.push({ t: 'str', v: (out.length ? ' ' : '') + u.replace(/\^2(?!\d)/g, '²').replace(/\^3(?!\d)/g, '³') }); i = UNIT_RE.lastIndex; continue; }
+      const timePrime = um?.[1] !== undefined && /^\s*[ts]\s*$/.test(um[1]) && /[\p{L}_']/u.test(s[i - 1] || ''); // «v'(t)»: la derivada respecto del tiempo, no «v en toneladas» (como en text.js)
+      if (u && !timePrime && isUnit(u)) { out.push({ t: 'str', v: (out.length ? ' ' : '') + u.replace(/\^2(?!\d)/g, '²').replace(/\^3(?!\d)/g, '³') }); i = UNIT_RE.lastIndex; continue; }
     }
     const NR = commaMode() ? NUM_RE_COMMA : NUM_RE;
     NR.lastIndex = i;
