@@ -275,7 +275,7 @@ En **Configuración → Biblioteca** marca «Es una biblioteca» y llena su fich
 
 ### Guardar
 
-«Guardar en [GitHub](11-archivo-y-exportacion.md#github)» la deja en la carpeta `MyLibrary/` del repositorio, con la extensión `.alib.json` y una versión que sube sola (v1, v2…). Si se había abierto desde otra carpeta, ofrece mandar el original a la papelera.
+«Guardar en [GitHub](11-archivo-y-exportacion.md#github)» la deja en la carpeta `MyLibrary/` del repositorio, con la extensión `.acad.lib` (antes `.alib.json`, que se sigue abriendo y se reemplaza al guardar) y una versión que sube sola (v1, v2…). Si se había abierto desde otra carpeta, ofrece mandar el original a la papelera.
 
 «Abrir de GitHub» tiene la pestaña **Bibliotecas** para reabrirla.
 

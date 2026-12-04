@@ -1,4 +1,4 @@
-<!-- es: 56fcbe7234 -->
+<!-- es: face7a664e -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -276,7 +276,7 @@ In **Settings → Library** check "It is a library" and fill in its card:
 
 ### Saving
 
-"Save to [GitHub](11-archivo-y-exportacion.md#github)" leaves it in the `MyLibrary/` folder of the repository, with the extension `.alib.json` and a version that goes up by itself (v1, v2…). If it had been opened from another folder, it offers to send the original to the trash.
+"Save to [GitHub](11-archivo-y-exportacion.md#github)" leaves it in the `MyLibrary/` folder of the repository, with the extension `.acad.lib` (before, `.alib.json`, which still opens and is replaced when saving) and a version that goes up by itself (v1, v2…). If it had been opened from another folder, it offers to send the original to the trash.
 
 "Open from GitHub" has the **Libraries** tab to reopen it.
 

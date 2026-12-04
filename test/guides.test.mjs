@@ -19,7 +19,7 @@ await initSolver();
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const root = new URL('../', import.meta.url);
-const load = (name, lang = 'es') => { const d = JSON.parse(readFileSync(new URL(`ejemplos/guias/${name}${lang === 'en' ? '.en' : ''}.json`, root), 'utf8')).doc; ensureNumbers(d); return d; };
+const load = (name, lang = 'es') => { const d = JSON.parse(readFileSync(new URL(`ejemplos/guias/${name}${lang === 'en' ? '.en' : ''}.acad`, root), 'utf8')).doc; ensureNumbers(d); return d; };
 const dims = (d) => Object.values(d.cons).filter((k) => k.t === 'DIST' || k.t === 'RAD');
 
 t('lineas, circulos, arcos y splines de cada ejemplo llevan color, tipo y grosor (sin w la app no pinta el halo de seleccion)', () => {
@@ -44,7 +44,7 @@ t('cada ejemplo existe en español y en ingles, se abre, se resuelve y no tiene 
 
 t('cada ejemplo declara lo que hay que encender en Vista para ver lo que la guia nombra (cotas, restricciones, textos)', () => {
   for (const name of EXAMPLE_NAMES) for (const lang of ['es', 'en']) {
-    const j = JSON.parse(readFileSync(new URL(`ejemplos/guias/${name}${lang === 'en' ? '.en' : ''}.json`, root), 'utf8'));
+    const j = JSON.parse(readFileSync(new URL(`ejemplos/guias/${name}${lang === 'en' ? '.en' : ''}.acad`, root), 'utf8'));
     const want = viewNeeds(j.doc, { points: !!j.view.pts });
     assert.deepEqual(j.view, want, `${name} (${lang}): view no coincide con lo que el dibujo muestra`);
     assert.ok(Object.keys(j.view).every((k) => ['texts', 'dims', 'cons', 'pts'].includes(k)));
@@ -225,11 +225,11 @@ t('cada ejemplo que nombra el manual existe y la app puede abrirlo', () => {
   const globs = /import\.meta\.glob\(\[([^\]]*)\]/.exec(main)?.[1] || '';
   for (const [lang, file] of [['es', 'docs/guias.md'], ['en', 'docs/en/guias.md']]) {
     const md = readFileSync(new URL(file, root), 'utf8');
-    for (const m of md.matchAll(/\(((?:\.\.\/)+ejemplos\/(guias\/)?([\w-]+)\.json)\)/g)) {
+    for (const m of md.matchAll(/\(((?:\.\.\/)+ejemplos\/(guias\/)?([\w-]+)\.acad)\)/g)) {
       const [, , guia, name] = m;
-      assert.ok(existsSync(new URL(`ejemplos/${guia ? 'guias/' : ''}${name}.json`, root)), `${file}: falta el ejemplo ${name}`);
-      if (guia) assert.ok(existsSync(new URL(`ejemplos/guias/${name}.en.json`, root)), `falta ${name}.en.json`);
-      assert.ok(guia ? globs.includes('ejemplos/guias/*.json') : globs.includes(`ejemplos/${name}.json`), `${file}: la app no puede abrir ${name} (revisa import.meta.glob en main.js)`);
+      assert.ok(existsSync(new URL(`ejemplos/${guia ? 'guias/' : ''}${name}.acad`, root)), `${file}: falta el ejemplo ${name}`);
+      if (guia) assert.ok(existsSync(new URL(`ejemplos/guias/${name}.en.acad`, root)), `falta ${name}.en.acad`);
+      assert.ok(guia ? globs.includes('ejemplos/guias/*.acad') : globs.includes(`ejemplos/${name}.acad`), `${file}: la app no puede abrir ${name} (revisa import.meta.glob en main.js)`);
     }
   }
 });

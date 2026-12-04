@@ -1,4 +1,4 @@
-<!-- es: 3e897c91ad -->
+<!-- es: b00bce83a3 -->
 # Task guides
 
 Each guide solves a concrete task, step by step, with an example drawing that opens in the app. For the detail of each tool, follow the links to the chapter that explains it.
@@ -13,7 +13,7 @@ When you open an example, the app **turns on in [View](10-estilo-capas-y-vista.m
 
 A plate with a centered hole: when you change the length or the height, the plate adjusts and the hole stays at the center with a proportional diameter.
 
-**Example:** [Open the example](../../ejemplos/guias/pieza-parametrica.json).
+**Example:** [Open the example](../../ejemplos/guias/pieza-parametrica.acad).
 
 ### Steps
 
@@ -37,7 +37,7 @@ If you do not see the dimensions (D1, D2, O1) or the constraint labels, turn on 
 
 A text can store a value and do calculations, and a dimension can read that value: you change a number and the drawing is recalculated.
 
-**Example:** [Open the example](../../ejemplos/guias/calculo-y-cotas.json).
+**Example:** [Open the example](../../ejemplos/guias/calculo-y-cotas.acad).
 
 ### Steps
 
@@ -64,7 +64,7 @@ A variable is valid from the place on the page where it is defined, reading from
 
 A system of equations is solved in a text, without leaving the drawing.
 
-**Example:** [Open the example](../../ejemplos/guias/ecuaciones.json).
+**Example:** [Open the example](../../ejemplos/guias/ecuaciones.acad).
 
 ### Steps
 
@@ -85,7 +85,7 @@ The second system has two solutions (3 and 4, or 4 and 3): the one that appears 
 
 Three forces placed head to tail and their resultant: when you move a point, the magnitudes update.
 
-**Example:** [Open the example](../../ejemplos/guias/poligono-de-fuerzas.json).
+**Example:** [Open the example](../../ejemplos/guias/poligono-de-fuerzas.acad).
 
 ### Steps
 
@@ -106,7 +106,7 @@ The magnitudes (D1, D2…) are named reference dimensions, so you can use them i
 
 A crank that turns with an actuator, and a graph of the height and the horizontal position of its end.
 
-**Example:** [Open the example](../../ejemplos/guias/manivela-y-grafica.json).
+**Example:** [Open the example](../../ejemplos/guias/manivela-y-grafica.acad).
 
 ### Steps
 
@@ -123,13 +123,13 @@ A goes around O, and the graph draws two shifted waves: height and horizontal po
 ### To continue
 
 - Rolling, gears and rack: [Graphical simulations](09-simulaciones-graficas.md).
-- A wheel rolling without slipping: [Open the cycloid example](../../ejemplos/cicloide-rodando.json).
+- A wheel rolling without slipping: [Open the cycloid example](../../ejemplos/cicloide-rodando.acad).
 
 ## Prepare a part for laser cutting
 
 The cut lines and the marking lines (a fold, for example) are separated by color and line type.
 
-**Example:** [Open the example](../../ejemplos/guias/corte-laser.json).
+**Example:** [Open the example](../../ejemplos/guias/corte-laser.acad).
 
 ### Steps
 
@@ -147,7 +147,7 @@ A real-scale SVG in millimeters, with two groups, "cut" and "mark". Dimensions, 
 
 A text that shows several calculated lines, like a game status or a data panel.
 
-**Example:** [Open the example](../../ejemplos/guias/consola-de-texto.json).
+**Example:** [Open the example](../../ejemplos/guias/consola-de-texto.acad).
 
 ### Steps
 
@@ -169,7 +169,7 @@ Three lines of normal text: "ESTADO", "Vidas: 3" and "Puntos: 300", on the backg
 
 A counter that is not lost when you close the drawing, and a sound that plays when something changes.
 
-**Example:** [Open the example](../../ejemplos/guias/contador-y-sonido.json). When opened it writes the `contador` data and copies the `ding` sound to this device (if you already have a different `ding`, yours stays).
+**Example:** [Open the example](../../ejemplos/guias/contador-y-sonido.acad). When opened it writes the `contador` data and copies the `ding` sound to this device (if you already have a different `ding`, yours stays).
 
 ### Steps
 
@@ -192,7 +192,7 @@ A counter that is not lost when you close the drawing, and a sound that plays wh
 
 Six equal holes on a flange, which all change together when you modify one.
 
-**Example:** [Open the example](../../ejemplos/guias/patron-circular.json).
+**Example:** [Open the example](../../ejemplos/guias/patron-circular.acad).
 
 ### Steps
 
@@ -215,7 +215,7 @@ Six holes 60° apart. Change the distance dimension or the radius of one and all
 
 A rectangular plate with its four corners rounded, whose radius is driven from a single dimension.
 
-**Example:** [Open the example](../../ejemplos/guias/placa-redondeada.json).
+**Example:** [Open the example](../../ejemplos/guias/placa-redondeada.acad).
 
 ### Steps
 
@@ -238,7 +238,7 @@ Four arcs of radius 8. Change R1 and the four corners follow; change the length 
 
 A spline that passes through real points of the drawing and deforms when you drag them.
 
-**Example:** [Open the example](../../ejemplos/guias/curva-suave.json).
+**Example:** [Open the example](../../ejemplos/guias/curva-suave.acad).
 
 ### Steps
 
@@ -261,7 +261,7 @@ A smooth curve that passes exactly through every point. Open, it has no curvatur
 
 Dimensions that say a unit (inches) while the drawing measures the real thing, and a dimension drawn to scale.
 
-**Example:** [Open the example](../../ejemplos/guias/cotas-en-pulgadas.json).
+**Example:** [Open the example](../../ejemplos/guias/cotas-en-pulgadas.acad).
 
 ### Steps
 
@@ -283,7 +283,7 @@ The plate says "4 in" and "2 in", and the drawing (in mm) measures 101.6 by 50.8
 
 Two forces in kN drawn with a representation scale that you change in a single place.
 
-**Example:** [Open the example](../../ejemplos/guias/escala-de-fuerzas.json).
+**Example:** [Open the example](../../ejemplos/guias/escala-de-fuerzas.acad).
 
 ### Steps
 
@@ -306,7 +306,7 @@ The dimensions say "30 kN" and "45 kN", and the lines measure 30 and 45 mm. Unli
 
 Functions you define once and reuse in any drawing, with a short prefix (the alias).
 
-**Examples:** [the library](../../ejemplos/guias/biblioteca-geometria.json) and [a drawing that uses it](../../ejemplos/guias/usar-biblioteca.json). The second one carries an already inserted copy; it does not come from GitHub.
+**Examples:** [the library](../../ejemplos/guias/biblioteca-geometria.acad) and [a drawing that uses it](../../ejemplos/guias/usar-biblioteca.acad). The second one carries an already inserted copy; it does not come from GitHub.
 
 ### Steps
 

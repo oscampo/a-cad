@@ -43,14 +43,14 @@
   "texts": {
    "t2": {
     "pt": "p1",
-    "text": "▸ Basic geometry",
+    "text": "▸ Geometría básica",
     "h": 3.2,
     "ang": 0,
     "anchor": "tl",
     "color": "auto",
     "readable": true,
     "lib": {
-     "name": "Basic geometry",
+     "name": "Geometría básica",
      "alias": "GEO",
      "version": 1,
      "exports": [
@@ -78,7 +78,7 @@
        ]
       }
      ],
-     "path": "MyLibrary/GeometriaBasica.alib.json"
+     "path": "MyLibrary/GeometriaBasica.acad.lib"
     }
    },
    "t4": {
@@ -101,7 +101,7 @@
    },
    "t8": {
     "pt": "p7",
-    "text": "The block above is the inserted library (a copy: it works offline). Its names are used with the alias: GEO.AreaCirculo(…).",
+    "text": "El bloque de arriba es la biblioteca insertada (una copia: funciona sin red). Sus nombres se usan con el alias: GEO.AreaCirculo(…).",
     "h": 3,
     "ang": 0,
     "anchor": "tl",
@@ -110,7 +110,7 @@
    },
    "t10": {
     "pt": "p9",
-    "text": "Double tap the block to see its properties. This example does not come from GitHub, so \"Update\" will find nothing.",
+    "text": "Doble toque en el bloque para ver sus propiedades. Este ejemplo no viene de GitHub, así que «Actualizar» no encontrará nada.",
     "h": 3,
     "ang": 0,
     "anchor": "tl",

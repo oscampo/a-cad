@@ -6,7 +6,7 @@ import { buildDoc, EXAMPLE_NAMES } from './build-guide-examples.mjs';
 
 const [file, nameArg] = process.argv.slice(2);
 if (!file) { console.error('Uso: npm run examples:diff -- guardado.json [nombre]\nEjemplos: ' + EXAMPLE_NAMES.join(', ')); process.exit(2); }
-const base = basename(file).replace(/\.json$/, '');
+const base = basename(file).replace(/\.(acad|json)$/, '');
 const lang = base.endsWith('.en') ? 'en' : 'es';
 const name = nameArg || base.replace(/\.en$/, '');
 const saved = JSON.parse(readFileSync(file, 'utf8'));

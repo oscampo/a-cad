@@ -59,7 +59,7 @@ import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
-import { LIB_DIR, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, legacyLibPath, newLibPath } from './library.js';
+import { LIB_DIR, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepAspect, IMG_MAX, imgRect, syncImages, ensureImagePoints, anchorPoint } from './images.js';
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
@@ -69,7 +69,7 @@ import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
 // Los dibujos de ejemplo de las guias (ejemplos/guias/ y dos de ejemplos/): se cargan solo cuando se abren
-const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.json', '../ejemplos/cicloide-rodando.json'], { query: '?raw', import: 'default' });
+const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad'], { query: '?raw', import: 'default' });
 import { search, snippet, wordsOf, norm as helpNorm } from './helpsearch.js';
 import { colorPicker } from './colorpicker.js';
 import { lineLock, lockConstraints, originsOfPoint, originsOfSnap } from './lock.js';
@@ -869,7 +869,7 @@ function enableView(need) {
 }
 // Abre un dibujo de ejemplo de las guias (en ingles, el «.en» si existe); pregunta antes si el dibujo actual tiene algo
 async function openExample(name) {
-  const base = (n) => Object.keys(EXAMPLES).find((k) => k.endsWith('/' + n + '.json'));
+  const base = (n) => Object.keys(EXAMPLES).find((k) => k.endsWith('/' + n + '.acad'));
   const key = (getLang() === 'en' && base(name + '.en')) || base(name);
   if (!key) { toast(getLang() === 'en' ? 'That example is not available' : 'Ese ejemplo no está disponible'); return; }
   const filled = Object.keys(doc.lines).length + Object.keys(doc.circles).length + Object.keys(doc.texts).length + Object.keys(doc.arcs || {}).length > 0;
@@ -7044,7 +7044,7 @@ $('ltDel').onclick = () => {
 };
 
 $('fNew').onclick = () => { if (confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) { loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); } };
-$('fSave').onclick = () => saveFile(doc.lib?.on ? 'alib.json' : FILE_EXT, '', () => new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: doc.lib?.on ? 'application/json' : FILE_MIME }));
+$('fSave').onclick = () => saveFile(doc.lib?.on ? LIB_EXT : FILE_EXT, '', () => new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: FILE_MIME }));
 $('fLoad').onclick = () => $('fileIn').click();
 // Abre un archivo del dispositivo: un .acad o un .json de antes (el contenido es el mismo)
 async function openLocalFile(f) {
@@ -7134,9 +7134,11 @@ async function ghSaveCmd() {
     if (libNext) {
       doc.lib = libNext; afterChange();
       let moved = '';
-      try { // la version con el nombre de antes (MyLibrary/X.json): queda solo la nueva (los documentos que la insertaron la encuentran al buscar versiones)
-        const old = legacyLibPath(path), osha = old !== path && (await gh.currentSha(c, old));
-        if (osha) { await gh.remove(c, old, osha, `A-CAD: ${old} -> ${path}`); moved = ` (reemplaza a ${old})`; }
+      try { // las versiones con el nombre de antes (MyLibrary/X.json, X.alib.json): queda solo la nueva (los documentos que la insertaron la encuentran al buscar versiones)
+        for (const old of oldLibPaths(path)) {
+          const osha = await gh.currentSha(c, old);
+          if (osha) { await gh.remove(c, old, osha, `A-CAD: ${old} -> ${path}`); moved += ` (reemplaza a ${old})`; }
+        }
       } catch (e) { toast('No se pudo quitar la versión con el nombre anterior: ' + e.message); }
       toast(`Biblioteca guardada en GitHub: ${path} (v${libNext.version})${moved}`);
       // el documento venia de otra carpeta (dibujos/): el original puede ir a la papelera, para no tener dos archivos iguales
@@ -7263,12 +7265,13 @@ async function ghOpenCmd() {
     const pairs = [];
     run('Eliminando', names, async (n) => { const sha = lists.trash.find((f) => f.name === n)?.sha || await gh.currentSha(c, path(n)); await gh.remove(c, path(n), sha, `ipad-cad: eliminar ${key(n)}`); pairs.push([key(n), null]); }, () => moveKeys(pairs)());
   };
+  const EXT_RE = /\.(acad\.lib|alib\.json|acad|json)$/i;
   const rename = () => {
-    const [n] = [...sel], v = prompt('Nuevo nombre (sin la extensión)', n.replace(/\.(acad|json)$/i, ''));
+    const [n] = [...sel], v = prompt('Nuevo nombre (sin la extensión)', n.replace(EXT_RE, ''));
     if (v === null) return;
     const base = cleanFileBase(v, FILE_EXT);
     if (!base) { say('Escribe un nombre válido', true); return; }
-    const to = base + (/\.json$/i.test(n) ? '.json' : '.' + FILE_EXT); // renombrar no cambia la extension
+    const to = base + ((EXT_RE.exec(n) || [])[0] || '.' + FILE_EXT); // renombrar no cambia la extension
     if (to === n) return;
     if (lists.files.some((f) => f.name === to)) { say(`Ya existe «${to}»`, true); return; }
     run('Renombrando', [n], (x) => gh.moveFile(c, path(x), path(to)), moveKeys([[key(n), key(to)]]));
@@ -7393,14 +7396,20 @@ function placeLibrary(it, alias) {
   toast(`${P.name} v${P.version} insertada como ${alias}: ${P.exports.length} nombres públicos (${alias}.${P.exports[0] || '…'}…). Va antes de donde se usa, en el orden de lectura.`);
   const w = libAngleWarn(P); if (w) setTimeout(() => toast(w), 3500);
 }
+// sha de una biblioteca insertada: en su ruta guardada o, si ya no esta, con alguno de sus otros nombres (X.json, X.alib.json, X.acad.lib); si lo encuentra, la ruta pasa a ser esa
+async function findLibSha(c, lib) {
+  let sha = await gh.currentSha(c, lib.path);
+  if (sha) return sha;
+  for (const p of libPathVariants(lib.path)) { if (p === lib.path) continue; if ((sha = await gh.currentSha(c, p))) { lib.path = p; return sha; } }
+  return null;
+}
 // En segundo plano: si una biblioteca insertada cambio en GitHub, su bloque lo indica («⟳ v4»); sin red o sin GitHub no hace nada
 async function checkLibUpdates() {
   const c = gh.loadCfg();
   if (!gh.isReady(c) || !libTexts().length) return;
   for (const [id, t] of libTexts()) {
     try {
-      let sha = await gh.currentSha(c, t.lib.path);
-      if (!sha && newLibPath(t.lib.path) !== t.lib.path && (sha = await gh.currentSha(c, newLibPath(t.lib.path)))) t.lib.path = newLibPath(t.lib.path); // se renombro a .alib.json
+      const sha = await findLibSha(c, t.lib);
       if (!sha || sha === t.lib.sha) continue;
       const j = JSON.parse(await gh.read(c, t.lib.path)), v = (j.doc || j).lib?.version || 0;
       if (v > (t.lib.version || 0) && doc.texts[id] === t && t.libNew !== v) { t.libNew = v; draw(); }
@@ -7413,8 +7422,7 @@ async function updateLibrary(id) {
   if (!gh.isReady(c)) { toast('Para buscar versiones nuevas hace falta configurar GitHub'); return; }
   try {
     toast('Buscando en GitHub…');
-    let sha = await gh.currentSha(c, t.lib.path);
-    if (!sha && newLibPath(t.lib.path) !== t.lib.path && (sha = await gh.currentSha(c, newLibPath(t.lib.path)))) t.lib.path = newLibPath(t.lib.path); // se renombro a .alib.json
+    const sha = await findLibSha(c, t.lib);
     if (!sha) { toast(`${t.lib.path} ya no está en GitHub: queda la copia de este documento`); return; }
     const j = JSON.parse(await gh.read(c, t.lib.path)), d = j.doc || j, L = d.lib || {};
     if (!L.on) { toast(`${t.lib.path} ya no está marcado como biblioteca`); return; }

@@ -10,7 +10,7 @@ This manual explains every tool and concept in detail, for people who are starti
 
 1. Read [Basic concepts](conceptos.md): what it means for a drawing to be parametric and how the solver thinks.
 2. Follow chapter [1. Getting started](01-empezar.md) with the app open.
-3. Open one of the [examples](../../ejemplos/) (File → Open) and drag it: the [rolling cycloid](../../ejemplos/cicloide-rodando.json) and the [reference mark](../../ejemplos/marca-de-referencia.json) have instructions inside the drawing.
+3. Open one of the [examples](../../ejemplos/) (File → Open) and drag it: the [rolling cycloid](../../ejemplos/cicloide-rodando.acad) and the [reference mark](../../ejemplos/marca-de-referencia.acad) have instructions inside the drawing.
 
 ## Chapters
 

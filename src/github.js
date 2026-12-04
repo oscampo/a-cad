@@ -100,7 +100,7 @@ export async function remove(c, path, sha, message, f = fetch) {
 
 // Nombre que no choca con los de taken: «a.json» -> «a (2).json»; con tag («copia»): «a copia.json», «a copia (2).json».
 export function uniqueName(name, taken, tag = '') {
-  const set = new Set(taken), m = /^(.*?)(\.(?:acad|json))$/i.exec(name), base = m ? m[1] : name, ext = m ? m[2] : '';
+  const set = new Set(taken), m = /^(.*?)(\.(?:acad\.lib|acad|json))$/i.exec(name), base = m ? m[1] : name, ext = m ? m[2] : '';
   const first = tag ? `${base} ${tag}${ext}` : name;
   if (!set.has(first)) return first;
   for (let i = 2; ; i++) { const n = `${tag ? base + ' ' + tag : base} (${i})${ext}`; if (!set.has(n)) return n; }

@@ -1,7 +1,7 @@
 // Bibliotecas (fase 1): definiciones del documento, lo que viaja (publico + dependencias), revision antes de guardar y alias.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addText, addLine } from '../src/model.js';
-import { libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, refsOf, LIB_DIR, libPayload } from '../src/library.js';
+import { libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, refsOf, LIB_DIR, libPayload, libPathVariants, oldLibPaths } from '../src/library.js';
 import { qualify, qualifyDef } from '../src/qualify.js';
 import { evalExpr } from '../src/expr.js';
 import { shownText } from '../src/text.js';
@@ -46,7 +46,9 @@ t('revisión antes de guardar: nombre, alias, nada público, un público que ya 
 t('alias y nombre del archivo', () => {
   assert.equal(aliasProblem('UF'), null); assert.equal(aliasProblem('Fat2'), null);
   for (const [a, re] of [['', /falta/], ['U F', /letras y números/], ['2UF', /letras y números/], ['p1', /elemento del dibujo/], ['D3', /elemento del dibujo/], ['sin', /reservado/]]) assert.match(aliasProblem(a), re, a);
-  assert.equal(libFileName({ name: 'Utilidades: Fatiga/2' }), 'Utilidades- Fatiga-2.alib.json'); // una biblioteca se distingue de un dibujo por su extension
+  assert.equal(libFileName({ name: 'Utilidades: Fatiga/2' }), 'Utilidades- Fatiga-2.acad.lib'); // una biblioteca se distingue de un dibujo por su extension
+  assert.deepEqual(libPathVariants('MyLibrary/X.alib.json'), ['MyLibrary/X.acad.lib', 'MyLibrary/X.alib.json', 'MyLibrary/X.json']); // los tres nombres que ha tenido
+  assert.deepEqual(oldLibPaths('MyLibrary/X.acad.lib'), ['MyLibrary/X.alib.json', 'MyLibrary/X.json']);
   assert.equal(LIB_DIR, 'MyLibrary');
 });
 

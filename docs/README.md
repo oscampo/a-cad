@@ -10,7 +10,7 @@ Este manual explica cada herramienta y concepto en detalle, para quien empieza o
 
 1. Lee [Conceptos básicos](conceptos.md): qué significa que un dibujo sea paramétrico y cómo piensa el solver.
 2. Sigue el capítulo [1. Empezar](01-empezar.md) con la app abierta.
-3. Abre uno de los [ejemplos](../ejemplos/) (Archivo → Abrir) y arrástralo: la [cicloide que rueda](../ejemplos/cicloide-rodando.json) y la [marca de referencia](../ejemplos/marca-de-referencia.json) traen instrucciones dentro del dibujo.
+3. Abre uno de los [ejemplos](../ejemplos/) (Archivo → Abrir) y arrástralo: la [cicloide que rueda](../ejemplos/cicloide-rodando.acad) y la [marca de referencia](../ejemplos/marca-de-referencia.acad) traen instrucciones dentro del dibujo.
 
 ## Capítulos
 

@@ -12,7 +12,7 @@ Al abrir un ejemplo, la app **enciende en [Vista](10-estilo-capas-y-vista.md#vis
 
 Una placa con un agujero centrado: al cambiar el largo o el alto, la placa se ajusta y el agujero se mantiene en el centro con un diámetro proporcional.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/pieza-parametrica.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/pieza-parametrica.acad).
 
 ### Pasos
 
@@ -36,7 +36,7 @@ Si no ves las cotas (D1, D2, O1) o las etiquetas de las restricciones, enciende 
 
 Un texto puede guardar un valor y hacer cuentas, y una cota puede leer ese valor: cambias un número y el dibujo se recalcula.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/calculo-y-cotas.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/calculo-y-cotas.acad).
 
 ### Pasos
 
@@ -63,7 +63,7 @@ Una variable vale desde el lugar de la página donde se define, leyendo de arrib
 
 Un sistema de ecuaciones se resuelve en un texto, sin salir del dibujo.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/ecuaciones.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/ecuaciones.acad).
 
 ### Pasos
 
@@ -84,7 +84,7 @@ El segundo sistema tiene dos soluciones (3 y 4, o 4 y 3): la que aparece depende
 
 Tres fuerzas puestas punta con cola y su resultante: al mover un punto, las magnitudes se actualizan.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/poligono-de-fuerzas.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/poligono-de-fuerzas.acad).
 
 ### Pasos
 
@@ -105,7 +105,7 @@ Las magnitudes (D1, D2…) son cotas de referencia con nombre, así que puedes u
 
 Una manivela que gira con un actuador, y una gráfica de la altura y la posición horizontal de su extremo.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/manivela-y-grafica.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/manivela-y-grafica.acad).
 
 ### Pasos
 
@@ -122,13 +122,13 @@ A da vueltas alrededor de O, y la gráfica traza dos ondas desfasadas: altura y 
 ### Para seguir
 
 - Rodadura, engranajes y cremallera: [Simulaciones gráficas](09-simulaciones-graficas.md).
-- Una rueda que rueda sin deslizar: [Abrir el ejemplo de la cicloide](../ejemplos/cicloide-rodando.json).
+- Una rueda que rueda sin deslizar: [Abrir el ejemplo de la cicloide](../ejemplos/cicloide-rodando.acad).
 
 ## Preparar una pieza para corte láser
 
 Las líneas de corte y las de marcado (un pliegue, por ejemplo) se separan por color y tipo de línea.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/corte-laser.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/corte-laser.acad).
 
 ### Pasos
 
@@ -146,7 +146,7 @@ Un SVG a escala real en milímetros, con dos grupos, «corte» y «marcado». No
 
 Un texto que muestra varias líneas calculadas, como el estado de un juego o un panel de datos.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/consola-de-texto.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/consola-de-texto.acad).
 
 ### Pasos
 
@@ -168,7 +168,7 @@ Tres líneas de texto normal: «ESTADO», «Vidas: 3» y «Puntos: 300», sobre 
 
 Un contador que no se pierde al cerrar el dibujo, y un sonido que suena cuando algo cambia.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/contador-y-sonido.json). Al abrirlo escribe el dato `contador` y copia el sonido `ding` a este dispositivo (si ya tienes otro `ding`, se queda el tuyo).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/contador-y-sonido.acad). Al abrirlo escribe el dato `contador` y copia el sonido `ding` a este dispositivo (si ya tienes otro `ding`, se queda el tuyo).
 
 ### Pasos
 
@@ -191,7 +191,7 @@ Un contador que no se pierde al cerrar el dibujo, y un sonido que suena cuando a
 
 Seis agujeros iguales en una brida, que cambian todos juntos al modificar uno.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/patron-circular.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/patron-circular.acad).
 
 ### Pasos
 
@@ -214,7 +214,7 @@ Seis agujeros a 60° uno del otro. Cambia la cota de distancia o el radio de uno
 
 Una placa rectangular con las cuatro esquinas redondeadas, cuyo radio se gobierna desde una sola cota.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/placa-redondeada.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/placa-redondeada.acad).
 
 ### Pasos
 
@@ -237,7 +237,7 @@ Cuatro arcos de radio 8. Cambia R1 y las cuatro esquinas lo siguen; cambia el la
 
 Un spline que pasa por puntos reales del dibujo y que se deforma al arrastrarlos.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/curva-suave.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/curva-suave.acad).
 
 ### Pasos
 
@@ -260,7 +260,7 @@ Una curva suave que pasa exactamente por cada punto. Abierta, no se curva en los
 
 Cotas que dicen una unidad (pulgadas) mientras el dibujo mide lo real, y una cota que se dibuja a escala.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/cotas-en-pulgadas.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/cotas-en-pulgadas.acad).
 
 ### Pasos
 
@@ -282,7 +282,7 @@ La placa dice «4 in» y «2 in», y el dibujo (en mm) mide 101,6 por 50,8. La l
 
 Dos fuerzas en kN dibujadas con una escala de representación que se cambia en un solo lugar.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/escala-de-fuerzas.json).
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/guias/escala-de-fuerzas.acad).
 
 ### Pasos
 
@@ -305,7 +305,7 @@ Las cotas dicen «30 kN» y «45 kN», y las líneas miden 30 y 45 mm. A diferen
 
 Funciones que defines una vez y reutilizas en cualquier dibujo, con un prefijo corto (el alias).
 
-**Ejemplos:** [la biblioteca](../ejemplos/guias/biblioteca-geometria.json) y [un dibujo que la usa](../ejemplos/guias/usar-biblioteca.json). El segundo lleva una copia ya insertada; no viene de GitHub.
+**Ejemplos:** [la biblioteca](../ejemplos/guias/biblioteca-geometria.acad) y [un dibujo que la usa](../ejemplos/guias/usar-biblioteca.acad). El segundo lleva una copia ya insertada; no viene de GitHub.
 
 ### Pasos
 

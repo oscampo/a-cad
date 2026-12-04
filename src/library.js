@@ -72,10 +72,12 @@ export function aliasProblem(alias) {
   return null;
 }
 // Nombre del archivo en MyLibrary/: el de la biblioteca, sin caracteres que GitHub o un sistema de archivos no acepten
-export const libFileName = (lib) => String(lib?.name || 'Biblioteca').trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') + '.alib.json'; // .alib.json: se distingue de un dibujo tambien fuera de A-CAD
-// La ruta vieja de una biblioteca (antes de .alib.json): «MyLibrary/X.json» para «MyLibrary/X.alib.json»
-export const legacyLibPath = (p) => String(p).replace(/\.alib\.json$/i, '.json');
-export const newLibPath = (p) => (/\.alib\.json$/i.test(p) ? p : String(p).replace(/\.json$/i, '.alib.json'));
+export const libFileName = (lib) => String(lib?.name || 'Biblioteca').trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') + '.' + LIB_EXT; // .acad.lib: se distingue de un dibujo (.acad) tambien fuera de A-CAD
+export const LIB_EXT = 'acad.lib';
+// Una biblioteca ha tenido tres nombres: «X.json», luego «X.alib.json» y hoy «X.acad.lib». Todas las rutas posibles de la misma, la actual primero.
+export const libPathVariants = (p) => { const b = String(p).replace(/\.(acad\.lib|alib\.json|json)$/i, ''); return [b + '.acad.lib', b + '.alib.json', b + '.json']; };
+// Las demas rutas de esa biblioteca (las que quedan viejas al guardar con el nombre de hoy)
+export const oldLibPaths = (p) => libPathVariants(p).filter((v) => v.toLowerCase() !== String(p).toLowerCase());
 
 // Revision antes de guardar: [] si esta lista; si no, los problemas, uno por linea
 export function checkLibrary(doc) {

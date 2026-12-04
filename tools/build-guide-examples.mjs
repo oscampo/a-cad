@@ -1,5 +1,5 @@
 // Los dibujos de ejemplo de las guias por tarea del manual (docs/guias.md): se arman aqui con la propia libreria de la app, se resuelven y se
-// escriben en ejemplos/guias/<nombre>.json (español) y <nombre>.en.json (ingles). La ayuda los abre con «Abrir el ejemplo».
+// escriben en ejemplos/guias/<nombre>.acad (español) y <nombre>.en.acad (ingles). La ayuda los abre con «Abrir el ejemplo».
 // Uso: npm run examples. Los comprueba test/guides.test.mjs (se abren, se resuelven y no tienen errores de calculo).
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -305,7 +305,7 @@ const EXAMPLES = {
   'usar-biblioteca': (L) => {
     const d = newDoc(); d.decimal = '.';
     const blk = addText(d, addPoint(d, 0, 100), '▸ ' + (L.es ? 'Geometría básica' : 'Basic geometry'), { h: 3.2, anchor: 'tl' });
-    d.texts[blk].lib = { ...libPayload(geometryLib(L)), decimal: '.', path: 'MyLibrary/GeometriaBasica.alib.json' }; // sin sha: no existe en GitHub, solo es un ejemplo
+    d.texts[blk].lib = { ...libPayload(geometryLib(L)), decimal: '.', path: 'MyLibrary/GeometriaBasica.acad.lib' }; // sin sha: no existe en GitHub, solo es un ejemplo
     txt(d, 0, 88, '$GEO.AreaCirculo(10)=$');
     txt(d, 0, 78, '$GEO.AreaAnillo(50; 30)=$');
     note(d, 0, 62, L.es ? [
@@ -350,7 +350,7 @@ export async function buildAll() {
       ensureNumbers(doc);
       const r = settle(doc, solve, []);
       if (r && r.ok === false) throw new Error(`${name} (${lang}): no se pudo resolver: ${r.msg || ''}`);
-      const file = DIR + name + (lang === 'es' ? '' : '.en') + '.json';
+      const file = DIR + name + (lang === 'es' ? '' : '.en') + '.acad';
       writeFileSync(file, JSON.stringify({ app: 'a-cad', version: VERSION, doc, view: viewNeeds(doc, { points: SHOW_POINTS.has(name) }) }, null, 1) + '\n');
       out[name + (lang === 'es' ? '' : '.en')] = doc;
     }

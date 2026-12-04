@@ -42,12 +42,12 @@ En la carpeta [`ejemplos/`](ejemplos/) hay dibujos listos para abrir. Descárgal
 
 | Archivo | Qué muestra |
 |---|---|
-| [`cicloide.json`](ejemplos/cicloide.json) | La cicloide `x = r(θ − sen θ)`, `y = r(1 − cos θ)` con la rueda en cinco posiciones, por capas, y su trazado convertido a spline. |
-| [`cicloide-rodando.json`](ejemplos/cicloide-rodando.json) | Una rueda que rueda sin deslizar (`A1 = D1/r`). Al arrastrar el punto de contacto, un punto del borde traza la cicloide. |
-| [`rueda-rodando.json`](ejemplos/rueda-rodando.json) | Rueda y cremallera: la rodadura con la relación mecánica y la trayectoria de un punto. |
-| [`marca-de-referencia.json`](ejemplos/marca-de-referencia.json) | Marca de referencia frente a punto fijo sobre un riel. La marca recuerda el camino recorrido y el punto fijo no. Trae una guía paso a paso dentro del dibujo. |
-| [`marca-de-referencia-2.json`](ejemplos/marca-de-referencia-2.json) | Prueba de memoria con giro: marca de referencia frente a punto coincidente en dos rieles. |
-| [`engrane_recto_giro.json`](ejemplos/engrane_recto_giro.json) | Engrane recto paramétrico (módulo `m` y número de dientes `z`) hecho con matrices circulares, con dos ruedas. Tiene dos variantes: [`_ligero`](ejemplos/engrane_recto_giro_ligero.json) y [`_relacion`](ejemplos/engrane_recto_giro_relacion.json) (con relación de engranaje). |
+| [`cicloide.acad`](ejemplos/cicloide.acad) | La cicloide `x = r(θ − sen θ)`, `y = r(1 − cos θ)` con la rueda en cinco posiciones, por capas, y su trazado convertido a spline. |
+| [`cicloide-rodando.acad`](ejemplos/cicloide-rodando.acad) | Una rueda que rueda sin deslizar (`A1 = D1/r`). Al arrastrar el punto de contacto, un punto del borde traza la cicloide. |
+| [`rueda-rodando.acad`](ejemplos/rueda-rodando.acad) | Rueda y cremallera: la rodadura con la relación mecánica y la trayectoria de un punto. |
+| [`marca-de-referencia.acad`](ejemplos/marca-de-referencia.acad) | Marca de referencia frente a punto fijo sobre un riel. La marca recuerda el camino recorrido y el punto fijo no. Trae una guía paso a paso dentro del dibujo. |
+| [`marca-de-referencia-2.acad`](ejemplos/marca-de-referencia-2.acad) | Prueba de memoria con giro: marca de referencia frente a punto coincidente en dos rieles. |
+| [`engrane_recto_giro.acad`](ejemplos/engrane_recto_giro.acad) | Engrane recto paramétrico (módulo `m` y número de dientes `z`) hecho con matrices circulares, con dos ruedas. Tiene dos variantes: [`_ligero`](ejemplos/engrane_recto_giro_ligero.acad) y [`_relacion`](ejemplos/engrane_recto_giro_relacion.acad) (con relación de engranaje). |
 
 ## Documentación
 
