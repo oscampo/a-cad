@@ -51,7 +51,14 @@ await t('listar: solo .json de la carpeta, sin la papelera ni los metadatos', as
   assert.deepEqual(await gh.list(C, 'no-existe', g.f), []);
 });
 
+await t('listar: los .acad y los .json de antes, juntos', async () => {
+  const g = fakeGitHub({ 'dibujos/a.acad': '1', 'dibujos/b.json': '2', 'dibujos/c.ACAD': '3', 'dibujos/nota.txt': 'x' });
+  assert.deepEqual((await gh.list(C, '', g.f)).map((x) => x.name), ['a.acad', 'b.json', 'c.ACAD']);
+});
+
 await t('uniqueName: no choca con los existentes', () => {
+  assert.equal(gh.uniqueName('a.acad', ['a.acad']), 'a (2).acad');
+  assert.equal(gh.uniqueName('a.acad', [], 'copia'), 'a copia.acad');
   assert.equal(gh.uniqueName('a.json', ['b.json']), 'a.json');
   assert.equal(gh.uniqueName('a.json', ['a.json']), 'a (2).json');
   assert.equal(gh.uniqueName('a.json', ['a.json', 'a (2).json']), 'a (3).json');

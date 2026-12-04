@@ -924,6 +924,9 @@ t('arbol de elementos: grupos, puntos de cada elemento y relaciones', () => {
 t('nombres de archivo: limpia caracteres invalidos y la extension tecleada', () => {
   assert.equal(cleanFileBase('mecanismo 4 barras', 'json'), 'mecanismo 4 barras');
   assert.equal(cleanFileBase('leva.JSON', 'json'), 'leva');
+  assert.equal(cleanFileBase('leva.acad', 'acad'), 'leva');
+  assert.equal(cleanFileBase('leva.json', 'acad'), 'leva'); // un dibujo de antes
+  assert.equal(cleanFileBase('MiLib.alib.json', 'acad'), 'MiLib');
   assert.equal(cleanFileBase('a/b|c:d*e?', 'svg'), 'a b c d e');
   assert.equal(cleanFileBase('  ..oculto.. ', 'png'), 'oculto');
   assert.equal(cleanFileBase('   ', 'dxf'), '');

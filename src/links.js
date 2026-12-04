@@ -36,13 +36,13 @@ export function linkTarget(raw) {
       if (!/^\+?[\d\s().-]{3,}$/.test(n)) return { kind: 'bad', label: u, why: 'El número de teléfono no es válido' };
       return { kind: 'tel', href: 'tel:' + n.replace(/[\s().-]/g, ''), label: n };
     }
-    return { kind: 'bad', label: u, why: `No se abren enlaces «${s}:» (solo web, correo, teléfono, lugares del dibujo y dibujos .json)` };
+    return { kind: 'bad', label: u, why: `No se abren enlaces «${s}:» (solo web, correo, teléfono, lugares del dibujo y dibujos .acad o .json)` };
   }
   if (u.startsWith('//')) return { kind: 'bad', label: u, why: 'Escribe la dirección completa, con https://' };
   if (/^www\.[^\s/]+\.[^\s/]+/i.test(u)) return linkTarget('https://' + u);
   const k = u.indexOf('#'), p = dec(k >= 0 ? u.slice(0, k) : u).trim(), a = k >= 0 ? dec(u.slice(k + 1)).trim() : '';
-  if (/\.json$/i.test(p)) return { kind: 'file', path: p, anchor: a, label: p.split('/').pop() + (a ? ' #' + a : '') };
-  return { kind: 'bad', label: u, why: 'Solo se abren páginas web (https://…), correo, teléfono, lugares del dibujo (#…) y dibujos .json' };
+  if (/\.(acad|json)$/i.test(p)) return { kind: 'file', path: p, anchor: a, label: p.split('/').pop() + (a ? ' #' + a : '') };
+  return { kind: 'bad', label: u, why: 'Solo se abren páginas web (https://…), correo, teléfono, lugares del dibujo (#…) y dibujos .acad o .json' };
 }
 
 // Ruta de un .json enlazado dentro del repositorio: relativa a la carpeta configurada (dir), o a la raiz si empieza con «/».

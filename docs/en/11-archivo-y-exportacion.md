@@ -1,4 +1,4 @@
-<!-- es: 14306c4a1c -->
+<!-- es: 6f2fd976d5 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -31,7 +31,7 @@ The last format you used is highlighted. The order does not change.
 
 ## GitHub
 
-![Open from GitHub](../icons/folder-open.svg) **GitHub** (File → Save to GitHub / Open from GitHub / ![Set up GitHub](../icons/props.svg) Set up GitHub) saves and opens .json files in a **private repository**.
+![Open from GitHub](../icons/folder-open.svg) **GitHub** (File → Save to GitHub / Open from GitHub / ![Set up GitHub](../icons/props.svg) Set up GitHub) saves and opens drawings (.acad, and the older .json) in a **private repository**.
 
 It lets you continue a drawing on another device and keep the version history. Each save is a commit (a record of changes in git).
 
@@ -46,7 +46,7 @@ Done once per device. The app asks you for:
 
 ### Token security
 
-The token stays only in this browser's storage. It is not included in the files or the .json.
+The token stays only in this browser's storage. It is not included in the files or the .acad.
 
 Anyone with access to your browser could use it. That is why you should give the minimum permission and use a repository only for drawings.
 
@@ -70,7 +70,7 @@ Each row has a checkbox to **select several** ("All" / "None"). With the selecti
 
 - **Trash:** moves the files to the repository's `_papelera` subfolder. It does not delete them.
 - **Rename:** one at a time.
-- **Duplicate:** creates "name copia.json".
+- **Duplicate:** creates "name copia.acad".
 - **Protect** / "Remove protection".
 
 ### Trash
@@ -105,9 +105,9 @@ It exists only on this device and reopens by itself when the app starts.
 
 ## Save / Open
 
-The app saves the drawing to a .json file and asks you for the name.
+The app saves the drawing to an **.acad** file and asks you for the name. Inside it is JSON, so any text editor opens it, but the own extension lets you recognize it. Drawings saved earlier as .json still open the same way, and you can also link or list them in GitHub.
 
-In addition, the app remembers the last drawing **only in this browser**. Save a .json to back it up.
+In addition, the app remembers the last drawing **only in this browser**. Save an .acad to back it up.
 
 ### Google Drive, iCloud and other folders
 

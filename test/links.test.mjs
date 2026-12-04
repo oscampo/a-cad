@@ -31,6 +31,7 @@ t('que destinos se abren', () => {
   assert.equal(linkTarget('tel:+57 (2) 318-8000').href, 'tel:+5723188000');
   assert.equal(k('#graficas'), 'anchor');
   assert.equal(k('cicloide.json'), 'file');
+  assert.equal(k('sub/pieza.acad'), 'file');
   assert.deepEqual([linkTarget('sub/a%20b.json#Gráficas').path, linkTarget('sub/a%20b.json#Gr%C3%A1ficas').anchor], ['sub/a b.json', 'Gráficas']);
   for (const bad of ['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:x', 'data:text/html,hi', 'file:///C:/x', 'vbscript:x', 'C:\\x.json', '//evil.org/a', 'notas.pdf', '', '#', 'tel:abc', 'mailto:', 'https://']) {
     assert.equal(k(bad), 'bad', bad);

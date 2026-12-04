@@ -34,7 +34,7 @@ La app se actualiza sola cuando hay una versión nueva. La versión y la compila
 - **Trazar splines y trayectorias:** crea B-splines cúbicos que pasan por puntos del dibujo, con intersecciones y tangencias. Traza la trayectoria de un punto y conviértela en spline. Genera la curva equidistante para levas.
 - **Simular:** usa actuadores rotacionales y lineales con una expresión o una tabla en el tiempo. Hay un reproductor de la simulación y gráficas de cualquier medida contra el tiempo o contra otra medida. Incluye engranajes, rueda y cremallera, y relaciones que valen solo mientras los elementos se tocan (topes, levas).
 - **Organizar:** usa capas, estilos de línea (propios incluidos), colores, grosores y rellenos. El árbol de elementos tiene vista por tipo o por capa, agrupa las relaciones por su origen y muestra cada contorno con su abertura.
-- **Guardar y exportar:** guarda un archivo `.json` o usa el administrador de archivos en un repositorio de GitHub (papelera, renombrar, duplicar, proteger). Exporta a PNG, SVG, DXF y SVG para corte láser a escala real.
+- **Guardar y exportar:** guarda un archivo `.acad` (por dentro es JSON) o usa el administrador de archivos en un repositorio de GitHub (papelera, renombrar, duplicar, proteger). Exporta a PNG, SVG, DXF y SVG para corte láser a escala real.
 
 ## Ejemplos
 

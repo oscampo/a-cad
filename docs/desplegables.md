@@ -106,7 +106,7 @@ El botón **Archivo** solo abre el desplegable: no ejecuta nada por sí mismo. T
 
 El desplegable está ordenado en secciones:
 
-- ![Nuevo dibujo](icons/file-plus.svg) **Nuevo dibujo**, ![Abrir](icons/folder-open.svg) **Abrir…** y ![Guardar](icons/save.svg) **Guardar (.json)**: ver [Guardar / Abrir](11-archivo-y-exportacion.md#guardar--abrir).
+- ![Nuevo dibujo](icons/file-plus.svg) **Nuevo dibujo**, ![Abrir](icons/folder-open.svg) **Abrir…** y ![Guardar](icons/save.svg) **Guardar (.acad)**: ver [Guardar / Abrir](11-archivo-y-exportacion.md#guardar--abrir).
 - **GitHub**: ![Abrir de GitHub](icons/gh-open.svg) **Abrir de GitHub…**, ![Guardar en GitHub](icons/gh-save.svg) **Guardar en GitHub…** y ![Configurar GitHub](icons/props.svg) **Configurar GitHub…**: ver [GitHub](11-archivo-y-exportacion.md#github).
 - **Insertar**: ![Insertar imagen](icons/image-plus.svg) **Insertar imagen…** (ver [Imágenes](03-seleccionar-y-editar.md#imágenes)) e ![Insertar biblioteca](icons/library.svg) **Insertar biblioteca…** (ver [Bibliotecas](09-simulaciones-graficas.md#bibliotecas)).
 - ![Datos](icons/database.svg) **Datos…**: ver [Datos del dispositivo](11-archivo-y-exportacion.md#datos-del-dispositivo).

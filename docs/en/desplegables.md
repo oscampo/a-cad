@@ -1,4 +1,4 @@
-<!-- es: cd7857db7d -->
+<!-- es: b3bddb8830 -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -107,7 +107,7 @@ The **File** button only opens the dropdown: it does not run anything by itself.
 
 The dropdown is arranged in sections:
 
-- ![New drawing](../icons/file-plus.svg) **New drawing**, ![Open](../icons/folder-open.svg) **Open…** and ![Save](../icons/save.svg) **Save (.json)**: see [Save / Open](11-archivo-y-exportacion.md#save--open).
+- ![New drawing](../icons/file-plus.svg) **New drawing**, ![Open](../icons/folder-open.svg) **Open…** and ![Save](../icons/save.svg) **Save (.acad)**: see [Save / Open](11-archivo-y-exportacion.md#save--open).
 - **GitHub**: ![Open from GitHub](../icons/gh-open.svg) **Open from GitHub…**, ![Save to GitHub](../icons/gh-save.svg) **Save to GitHub…** and ![Set up GitHub](../icons/props.svg) **Set up GitHub…**: see [GitHub](11-archivo-y-exportacion.md#github).
 - **Insert**: ![Insert image](../icons/image-plus.svg) **Insert image…** (see [Images](03-seleccionar-y-editar.md#images)) and ![Insert library](../icons/library.svg) **Insert library…** (see [Libraries](09-simulaciones-graficas.md#libraries)).
 - ![Data](../icons/database.svg) **Data…**: see [Device data](11-archivo-y-exportacion.md#device-data).

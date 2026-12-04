@@ -1,7 +1,9 @@
-// Guardar y abrir dibujos (.json) en un repositorio de GitHub mediante la API de contenidos.
+// Guardar y abrir dibujos (.acad, y los .json de antes) en un repositorio de GitHub mediante la API de contenidos.
 // Sin servidor propio: el navegador habla directo con api.github.com (permite CORS) usando un token de acceso
 // personal de grano fino con permiso "Contents: read and write" sobre UN repositorio. El token vive solo en el
 // navegador de cada dispositivo (localStorage) y nunca entra en el archivo del dibujo.
+
+import { isDrawingName } from './files.js';
 
 const API = 'https://api.github.com';
 const CFG_KEY = 'ipad-cad-gh', SHA_KEY = 'ipad-cad-gh-sha';
@@ -67,7 +69,7 @@ export async function list(c, sub = '', f = fetch, abs = null) {
   try { r = await call(c, 'GET', url, null, undefined, f); } catch (e) { if (e.status === 404) { await call(c, 'GET', `${API}/repos/${c.repo}`, null, undefined, f); return []; } throw e; }
   const j = await r.json();
   if (!Array.isArray(j)) return [];
-  return j.filter((x) => x.type === 'file' && /\.json$/i.test(x.name) && x.name !== META).map((x) => ({ name: x.name, sha: x.sha, size: x.size })).sort((a, b) => a.name.localeCompare(b.name));
+  return j.filter((x) => x.type === 'file' && isDrawingName(x.name) && x.name !== META).map((x) => ({ name: x.name, sha: x.sha, size: x.size })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // sha actual del archivo en la rama, o null si no existe.
@@ -98,7 +100,7 @@ export async function remove(c, path, sha, message, f = fetch) {
 
 // Nombre que no choca con los de taken: «a.json» -> «a (2).json»; con tag («copia»): «a copia.json», «a copia (2).json».
 export function uniqueName(name, taken, tag = '') {
-  const set = new Set(taken), m = /^(.*?)(\.json)$/i.exec(name), base = m ? m[1] : name, ext = m ? m[2] : '';
+  const set = new Set(taken), m = /^(.*?)(\.(?:acad|json))$/i.exec(name), base = m ? m[1] : name, ext = m ? m[2] : '';
   const first = tag ? `${base} ${tag}${ext}` : name;
   if (!set.has(first)) return first;
   for (let i = 2; ; i++) { const n = `${tag ? base + ' ' + tag : base} (${i})${ext}`; if (!set.has(n)) return n; }

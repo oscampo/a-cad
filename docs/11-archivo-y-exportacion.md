@@ -30,7 +30,7 @@ El último formato que usaste queda resaltado. El orden no cambia.
 
 ## GitHub
 
-![Abrir de GitHub](icons/folder-open.svg) **GitHub** (Archivo → Guardar en GitHub / Abrir de GitHub / ![Configurar GitHub](icons/props.svg) Configurar GitHub) guarda y abre los .json en un **repositorio privado**.
+![Abrir de GitHub](icons/folder-open.svg) **GitHub** (Archivo → Guardar en GitHub / Abrir de GitHub / ![Configurar GitHub](icons/props.svg) Configurar GitHub) guarda y abre los dibujos (.acad, y los .json de antes) en un **repositorio privado**.
 
 Te deja seguir un dibujo en otro dispositivo y tener el historial de versiones. Cada guardado es un commit (un registro de cambios en git).
 
@@ -45,7 +45,7 @@ Se hace una vez por dispositivo. La app te pide:
 
 ### Seguridad del token
 
-El token queda solo en el almacenamiento de este navegador. No entra en los archivos ni en el .json.
+El token queda solo en el almacenamiento de este navegador. No entra en los archivos ni en el .acad.
 
 Quien tenga acceso a tu navegador podría usarlo. Por eso conviene dar el permiso mínimo y usar un repositorio solo para dibujos.
 
@@ -69,7 +69,7 @@ Cada fila tiene una casilla para **seleccionar varios** («Todos» / «Ninguno»
 
 - **Papelera:** mueve los archivos a la subcarpeta `_papelera` del repositorio. No los borra.
 - **Renombrar:** uno a la vez.
-- **Duplicar:** crea «nombre copia.json».
+- **Duplicar:** crea «nombre copia.acad».
 - **Proteger** / «Quitar protección».
 
 ### Papelera
@@ -104,9 +104,9 @@ Solo existe en este dispositivo y se reabre solo al iniciar la app.
 
 ## Guardar / Abrir
 
-La app guarda el dibujo en un archivo .json y te pide el nombre.
+La app guarda el dibujo en un archivo **.acad** y te pide el nombre. Por dentro es JSON, así que cualquier editor de texto lo abre, pero la extensión propia permite reconocerlo. Los dibujos guardados antes como .json se siguen abriendo igual, y también puedes enlazarlos o listarlos en GitHub.
 
-Además, la app recuerda el último dibujo **solo en este navegador**. Guarda un .json para respaldarlo.
+Además, la app recuerda el último dibujo **solo en este navegador**. Guarda un .acad para respaldarlo.
 
 ### Google Drive, iCloud y otras carpetas
 

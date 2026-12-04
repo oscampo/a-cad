@@ -351,7 +351,7 @@ export async function buildAll() {
       const r = settle(doc, solve, []);
       if (r && r.ok === false) throw new Error(`${name} (${lang}): no se pudo resolver: ${r.msg || ''}`);
       const file = DIR + name + (lang === 'es' ? '' : '.en') + '.json';
-      writeFileSync(file, JSON.stringify({ app: 'ipad-cad', version: VERSION, doc, view: viewNeeds(doc, { points: SHOW_POINTS.has(name) }) }, null, 1) + '\n');
+      writeFileSync(file, JSON.stringify({ app: 'a-cad', version: VERSION, doc, view: viewNeeds(doc, { points: SHOW_POINTS.has(name) }) }, null, 1) + '\n');
       out[name + (lang === 'es' ? '' : '.en')] = doc;
     }
   }

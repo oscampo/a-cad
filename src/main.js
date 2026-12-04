@@ -58,7 +58,7 @@ setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Line
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
-import { cleanFileBase } from './files.js';
+import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, legacyLibPath, newLibPath } from './library.js';
 import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepAspect, IMG_MAX, imgRect, syncImages, ensureImagePoints, anchorPoint } from './images.js';
 import { needsReload, reloadAllowed } from './update.js';
@@ -330,13 +330,13 @@ function persist() {
   if (sim) return; // no se guarda el dibujo movido por la simulacion
   saveTimer = setTimeout(() => {
     autosaveAt = Date.now();
-    try { localStorage.setItem(STORE, JSON.stringify({ doc: docOut(doc), view, cur, opts, at: autosaveAt })); quotaWarned = false; } catch { if (doc.images && Object.keys(doc.images).length && !quotaWarned) { quotaWarned = true; toast('Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.json) para no perder cambios'); } }
+    try { localStorage.setItem(STORE, JSON.stringify({ doc: docOut(doc), view, cur, opts, at: autosaveAt })); quotaWarned = false; } catch { if (doc.images && Object.keys(doc.images).length && !quotaWarned) { quotaWarned = true; toast('Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios'); } }
   }, 300);
 }
 // afterChange tambien mantiene al dia las cotas que leen medidas (si no se estabilizan, se deja como estaba)
 // Nombre del archivo actual, arriba a la derecha del dibujo (con el estilo de la version). Se actualiza al abrir, guardar y empezar uno nuevo.
 function updateFileTag() {
-  const el = $('fileTag'), t = opts.fileBase ? opts.fileBase + '.json' : 'sin nombre';
+  const el = $('fileTag'), t = opts.fileBase ? opts.fileBase + '.' + FILE_EXT : 'sin nombre';
   if (el && el.textContent !== t) el.textContent = t;
 }
 // Dibujo generado por scripts (gen.js): los textos que llaman a point/line/circle se vuelven a leer tras cada cambio y lo generado se reconcilia
@@ -2623,7 +2623,7 @@ async function openRepoLink(L) {
     if (sha) gh.rememberSha(c, path, sha);
     // el nombre para «Guardar en GitHub» solo si esta en la carpeta configurada (guardar siempre escribe alli)
     const name = path.split('/').pop(), inDir = path === gh.filePath(c, name);
-    opts.fileBase = inDir ? cleanFileBase(name, 'json') || '' : '';
+    opts.fileBase = inDir ? cleanFileBase(name, FILE_EXT) || '' : '';
     fitView(); afterChange();
     toast('Abierto de GitHub: ' + path);
     if (L.anchor) goAnchor(L.anchor); // si no existe ese lugar, lo dice (y el dibujo queda abierto)
@@ -4936,7 +4936,7 @@ document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setT
 // toca la esquina marcada o mantén presionado para ver las demás.
 const GROUPS = {
   // ['-', null, 'Titulo'] es un separador de seccion (titulo vacio: solo la linea); no es una herramienta
-  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fLoad', 'folder-open', 'Abrir…'], ['fSave', 'save', 'Guardar (.json)'],
+  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fLoad', 'folder-open', 'Abrir…'], ['fSave', 'save', 'Guardar (.acad)'],
     ['-', null, 'GitHub'], ['ghOpen', 'gh-open', 'Abrir de GitHub…'], ['ghSave', 'gh-save', 'Guardar en GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'],
     ['-', null, 'Insertar'], ['fImg', 'image-plus', 'Insertar imagen…'], ['libIns', 'library', 'Insertar biblioteca…'],
     ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ['fExport', 'export', 'Exportar…']],
@@ -7044,15 +7044,25 @@ $('ltDel').onclick = () => {
 };
 
 $('fNew').onclick = () => { if (confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) { loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); } };
-$('fSave').onclick = () => saveFile(doc.lib?.on ? 'alib.json' : 'json', '', () => new Blob([JSON.stringify({ app: 'ipad-cad', version: VERSION, doc: docOut(doc) }, null, 1)], { type: 'application/json' }));
+$('fSave').onclick = () => saveFile(doc.lib?.on ? 'alib.json' : FILE_EXT, '', () => new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: doc.lib?.on ? 'application/json' : FILE_MIME }));
 $('fLoad').onclick = () => $('fileIn').click();
-$('fileIn').onchange = async (e) => {
+// Abre un archivo del dispositivo: un .acad o un .json de antes (el contenido es el mismo)
+async function openLocalFile(f) {
   opts.ghPath = null; // un archivo del dispositivo, no de GitHub
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  try { const j = JSON.parse(await f.text()); loadDoc(j.doc || j); const b = cleanFileBase(f.name, 'json'); if (b) opts.fileBase = b; fitView(); afterChange(); toast('Abierto: ' + f.name); setTimeout(warnRedundant, 2800); }
+  try { const j = JSON.parse(await f.text()); loadDoc(j.doc || j); const b = cleanFileBase(f.name, FILE_EXT); if (b) opts.fileBase = b; fitView(); afterChange(); toast('Abierto: ' + f.name); setTimeout(warnRedundant, 2800); }
   catch (err) { toast('No se pudo abrir: ' + err.message); }
+}
+$('fileIn').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f) openLocalFile(f);
+  else opts.ghPath = null;
 };
+// Un .acad abierto desde el sistema (doble clic o «Abrir con», con la app instalada en Chrome o Edge)
+if ('launchQueue' in window) window.launchQueue.setConsumer(async (p) => {
+  const h = p.files?.[0];
+  if (!h) return;
+  try { openLocalFile(await h.getFile()); } catch (err) { toast('No se pudo abrir: ' + err.message); }
+});
 $('fPng').onclick = exportPNG;
 $('fPdf').onclick = exportPDF;
 // «Exportar…»: un cuadro con los formatos; el ultimo usado queda marcado (el orden no cambia, para no perder la costumbre)
@@ -7108,7 +7118,7 @@ async function ghSaveCmd() {
   if (!gh.isReady(c)) { toast('Primero configura GitHub'); openGhCfg(); return; }
   const isLib = !!doc.lib?.on; // una biblioteca va a MyLibrary/ con el nombre de su ficha y su version sube sola
   if (isLib) { const pr = checkLibrary(doc); if (pr.length && !confirm(['La biblioteca tiene problemas:', ...pr.map((q) => '• ' + q), '', '¿Guardarla igual?'].join('\n'))) return; }
-  const name = isLib ? libFileName(doc.lib) : await askFileName('json');
+  const name = isLib ? libFileName(doc.lib) : await askFileName(FILE_EXT);
   if (!name) return;
   const path = isLib ? LIB_DIR + '/' + name : gh.filePath(c, name);
   const libNext = isLib ? { ...doc.lib, version: (doc.lib.version || 0) + 1, decimal: doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : null, angles: doc.angles === 'rad' ? 'rad' : 'deg' } : null;
@@ -7118,7 +7128,7 @@ async function ghSaveCmd() {
     if (cur && cur !== known && !confirm(known
       ? `«${name}» cambió en GitHub desde la última vez que lo abriste o guardaste en este dispositivo (quizá lo editaste en otro). ¿Sobrescribirlo con este dibujo?`
       : `Ya existe «${name}» en GitHub. ¿Sobrescribirlo con este dibujo?`)) { toast('No se guardó'); return; }
-    const text = JSON.stringify({ app: 'ipad-cad', version: VERSION, doc: docOut(libNext ? { ...doc, lib: libNext } : doc) }, null, 1);
+    const text = JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(libNext ? { ...doc, lib: libNext } : doc) }, null, 1);
     const sha = await gh.write(c, path, text, `A-CAD: ${name}` + (libNext ? ` (biblioteca v${libNext.version})` : ''), cur);
     if (sha) gh.rememberSha(c, path, sha);
     if (libNext) {
@@ -7141,7 +7151,19 @@ async function ghSaveCmd() {
         } catch (e) { toast('No se pudo mover el original a la papelera: ' + e.message); }
       }
       opts.ghPath = path; persist();
-    } else { opts.ghPath = path; persist(); toast(`Guardado en GitHub: ${path}`); }
+    } else {
+      const old = opts.ghPath; // el .json de antes con el mismo nombre: queda solo el .acad
+      opts.ghPath = path; persist(); toast(`Guardado en GitHub: ${path}`);
+      if (old && old !== path && /\.json$/i.test(old) && old.replace(/\.json$/i, '') === path.replace(/\.acad$/i, '')) {
+        try {
+          if ((await gh.currentSha(c, old)) && confirm(`Este dibujo se abrió como «${old}» y ahora queda en «${path}». ¿Mandar el .json anterior a la papelera de GitHub? Desde la papelera se puede restaurar.`)) {
+            const taken = (await gh.list(c, gh.TRASH)).map((f) => f.name);
+            await gh.moveFile(c, old, gh.filePath(c, gh.TRASH + '/' + gh.uniqueName(old.split('/').pop(), taken)));
+            toast(`«${old}» quedó en la papelera`);
+          }
+        } catch (e) { toast('No se pudo mover el .json anterior a la papelera: ' + e.message); }
+      }
+    }
   } catch (e) { toast('No se pudo guardar en GitHub: ' + e.message + (e.status === 409 || e.status === 422 ? '. Ábrelo de nuevo y reintenta.' : '')); }
 }
 // Gestor de archivos de GitHub: abrir, seleccion multiple, papelera (restaurar / eliminar definitivamente), renombrar, duplicar y proteger.
@@ -7199,7 +7221,7 @@ async function ghOpenCmd() {
       const j = JSON.parse(await gh.read(c, p));
       loadDoc(j.doc || j);
       gh.rememberSha(c, p, f.sha); opts.ghPath = p; // de donde vino (al guardarlo como biblioteca, el original puede ir a la papelera)
-      const base = cleanFileBase(f.name, 'json'); if (base) opts.fileBase = base;
+      const base = cleanFileBase(f.name, FILE_EXT); if (base) opts.fileBase = base;
       fitView(); afterChange(); toast('Abierto de GitHub: ' + f.name); setTimeout(warnRedundant, 2800);
     } catch (e) { toast('No se pudo abrir: ' + e.message); }
   }
@@ -7242,11 +7264,11 @@ async function ghOpenCmd() {
     run('Eliminando', names, async (n) => { const sha = lists.trash.find((f) => f.name === n)?.sha || await gh.currentSha(c, path(n)); await gh.remove(c, path(n), sha, `ipad-cad: eliminar ${key(n)}`); pairs.push([key(n), null]); }, () => moveKeys(pairs)());
   };
   const rename = () => {
-    const [n] = [...sel], v = prompt('Nuevo nombre (sin «.json»)', n.replace(/\.json$/i, ''));
+    const [n] = [...sel], v = prompt('Nuevo nombre (sin la extensión)', n.replace(/\.(acad|json)$/i, ''));
     if (v === null) return;
-    const base = cleanFileBase(v, 'json');
+    const base = cleanFileBase(v, FILE_EXT);
     if (!base) { say('Escribe un nombre válido', true); return; }
-    const to = base + '.json';
+    const to = base + (/\.json$/i.test(n) ? '.json' : '.' + FILE_EXT); // renombrar no cambia la extension
     if (to === n) return;
     if (lists.files.some((f) => f.name === to)) { say(`Ya existe «${to}»`, true); return; }
     run('Renombrando', [n], (x) => gh.moveFile(c, path(x), path(to)), moveKeys([[key(n), key(to)]]));
@@ -7287,7 +7309,7 @@ async function ghOpenCmd() {
     // lista
     const st = box.scrollTop;
     box.textContent = '';
-    if (!files.length) { box.textContent = query.trim() && lists[tab].length ? 'Ningún nombre coincide con «' + query.trim() + '».' : tab === 'files' ? 'No hay dibujos .json en esa carpeta todavía. Guarda uno con «Guardar en GitHub».' : tab === 'lib' ? 'Todavía no hay bibliotecas. Declara un documento como biblioteca en Configuración y guárdalo en GitHub: queda en MyLibrary/.' : 'La papelera está vacía.'; return; }
+    if (!files.length) { box.textContent = query.trim() && lists[tab].length ? 'Ningún nombre coincide con «' + query.trim() + '».' : tab === 'files' ? 'No hay dibujos .acad en esa carpeta todavía. Guarda uno con «Guardar en GitHub».' : tab === 'lib' ? 'Todavía no hay bibliotecas. Declara un documento como biblioteca en Configuración y guárdalo en GitHub: queda en MyLibrary/.' : 'La papelera está vacía.'; return; }
     for (const f of files) {
       const row = document.createElement('div'); row.className = 'gm-row';
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = sel.has(f.name); cb.disabled = busy; cb.setAttribute('aria-label', 'Seleccionar ' + f.name);

@@ -155,9 +155,9 @@ El enlace no tiene destino	The link has no target
 La dirección no es válida	The address is not valid
 El correo no tiene dirección	The email has no address
 El número de teléfono no es válido	The phone number is not valid
-No se abren enlaces «{0}:» (solo web, correo, teléfono, lugares del dibujo y dibujos .json)	Links «{0}:» are not opened (only web, email, phone, places in the drawing and .json drawings)
+No se abren enlaces «{0}:» (solo web, correo, teléfono, lugares del dibujo y dibujos .acad o .json)	Links «{0}:» are not opened (only web, email, phone, places in the drawing and .acad or .json drawings)
 Escribe la dirección completa, con https://	Type the full address, with https://
-Solo se abren páginas web (https://…), correo, teléfono, lugares del dibujo (#…) y dibujos .json	Only web pages (https://…), email, phone, places in the drawing (#…) and .json drawings are opened
+Solo se abren páginas web (https://…), correo, teléfono, lugares del dibujo (#…) y dibujos .acad o .json	Only web pages (https://…), email, phone, places in the drawing (#…) and .acad or .json drawings are opened
 sin nombre	unnamed
 {0}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual	{0}: the dimension it depended on no longer exists or is a reference; it keeps its current value
 … {0} más	… {0} more
