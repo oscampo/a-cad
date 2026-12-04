@@ -1,4 +1,4 @@
-<!-- es: f3b2a48209 -->
+<!-- es: 73c593cad9 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -69,7 +69,7 @@ They are written "variable1 vs variable2", one per line. The first goes on the v
 
 **Operations.** Each side accepts operations and functions with those variables: `p1.x/p1.y vs t`, `ML1.d-p1.x vs t`.
 
-**Reading order.** The graph is read at its place on the page, in the [reading order](07-texto-y-calculo.md#reading-order) (from top to bottom and, within a row, from left to right, by its upper left corner), like a dimension with a formula. It sees the variables and functions defined **before** it; what is defined or redefined further down does not affect it.
+**Reading order.** The graph is read at its place on the page, like a dimension with a formula, following the [reading order](07-texto-y-calculo.md#reading-order): from top to bottom and, within a row, from left to right, by its upper left corner. It sees the variables and functions defined **before** it. What is defined or redefined further down does not affect it.
 
 **Time.** The time `t` is defined only by the simulation player (its "to"): the graph no longer has an end time.
 
@@ -90,7 +90,7 @@ A relation **without «vs»** that uses `x` and `y` (undefined) draws the **cont
 - **Automatic levels.** About 8, with "round" values, ignoring outliers (near a singularity the function overflows and would flatten the rest). Each curve carries its value and a color, from blue to red.
 - **Chosen levels.** With `=`: `h(x,y)=2`, `h(x,y)=[1,2,5]`, `h(x,y)=0..0.5..3` or `h(x,y)=0..3;7` (like a range in a definition). The levels are fixed numbers: they do not see `x` or `y`.
 - **Style.** A style in quotes chooses a single color and the line: `h(x,y)=[1,2] "r--"`.
-- **Resolution.** It adapts to how costly the function is to compute: a coarse grid and then, repeatedly, only the cells that cross a level or sit at the edge of where the function exists (like `ln(0)`) are halved. *Samples* scales it in proportion (100 is automatic, 300 gives three times the points per side). The computation is split among the device's cores (Web Workers), so the screen does not freeze; a drawing that reads saved data (`rfile`, `importData`) is computed in the page.
+- **Resolution.** It adapts to how costly the function is to compute. It starts with a coarse grid and then, repeatedly, halves only the cells that cross a level or sit at the edge of where the function exists (like `ln(0)`). *Samples* scales the resolution in proportion (100 is automatic, 300 gives three times the points per side). The computation is split among the device's cores (Web Workers), so the screen does not freeze. A drawing that reads saved data (`rfile`, `importData`) is computed in the page.
 - **Gaps.** Where the function fails (an `ln` of a negative number) nothing is drawn; the rest continues.
 
 A relation of x and y can go next to other «y vs x» relations in the same graph. It cannot be combined with `t` or actuators, and `x` and `y` must not be defined in the drawing.
@@ -114,7 +114,7 @@ With the graph selected (a tap, or when dragging it), controls appear on its sid
 - Bottom: horizontal zoom (↔).
 - Left: vertical zoom (↕).
 
-While you hold them away from the center the window moves (to the right or upward, or the opposite) or zooms in (right or up) or out, faster the further you move them. The pan is slow near the center, for fine adjustment. When you release them they return to the center.
+While you hold a slider away from the center, the window changes: it moves (to the right or upward, or the opposite) or zooms in (right or up) or out. It changes faster the further you move the slider. The pan is slow near the center, for fine adjustment. When you release the slider, it returns to the center.
 
 The **⤢ Fit** button in the upper right corner puts all the axes in automatic limits with one tap (the saved view does not change).
 
@@ -184,7 +184,7 @@ The pose at that moment is the starting point and from then on the rotation of b
 - It is negative if they turn in opposite directions.
 - It accepts a formula, e.g. `-17/34`.
 - With equal modules it is −z1/z2, or the ratio of the pitch or base diameters, not of the outside ones.
-- **To correct it**, double-click (or double-tap) the label of the relation (`G1`, `G2`…): the ratio opens with its current value (`7/3` if it is a simple fraction). On accepting, the pose at that moment becomes the starting point, as when it was created, and it can be undone.
+- **To correct it**, double-click (or double-tap) the label of the relation (`G1`, `G2`…). The ratio opens with its current value (`7/3` if it is a simple fraction). On accepting, the pose at that moment becomes the starting point, as when it was created. It can be undone.
 
 ### Use and conditions
 
@@ -216,7 +216,7 @@ To correct it, double-click (or double-tap) the label of the relation (`Cr1`, `C
 
 ### Which point to choose
 
-- For a wheel rolling without slipping, the point is its **center** (not a point on the rim: the app checks this and, if you chose the end of the wheel line at the rim, it uses the other end).
+- For a wheel rolling without slipping, the point is its **center**, not a point on the rim. The app checks this: if you chose the end of the wheel line at the rim, it uses the other end.
 - For a pinion with its rack, a point of the rack.
 
 ### Use and conditions

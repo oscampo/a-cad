@@ -1,4 +1,4 @@
-<!-- es: 628ebc32b7 -->
+<!-- es: bde400819a -->
 # 2. Drawing
 
 The tools that create geometry (points, lines, circles, arcs, ellipses, splines, rectangles and polygons) and the drawing aids: the soft lock and the intersection magnet.
@@ -43,7 +43,7 @@ Esc or [Select](03-seleccionar-y-editar.md#select-v) ends it.
 
 ### Unit and scale
 
-**Unit and scale.** The vector's properties also have **Unit** and **Scale**: with Magnitude 30, Unit kN and Scale `1'mm/kN` (or a text variable, `eF`) the vector measures 30 mm and its text says "30 kN", and in formulas and texts the magnitude is worth 30 kN.
+**Unit and scale.** The vector's properties also have **Unit** and **Scale**. For example, with Magnitude 30, Unit kN and Scale `1'mm/kN` (or a text variable, `eF`), the vector measures 30 mm and its text says "30 kN". In formulas and texts, the magnitude is worth 30 kN.
 
 **Magnitude not fixed.** If the magnitude is not fixed, the unit and the scale say how much the vector's measured length is worth: the resultant of a force polygon is read from the drawing in kN (see [Dimension with unit](06-cotas.md#dimension-with-unit)).
 
@@ -79,7 +79,7 @@ It gets a [midpoint](05-restricciones.md#midpoint) (M) constraint and the soft l
 
 ## Construction line (K)
 
-![Construction line](../icons/cline.svg) **Construction line (K)** (in the [Line dropdown](desplegables.md#line)): gray (#C3C3C3), "thin" weight, with a continuous stroke in the middle and a point at each end, separated by a gap; the points look like those of the "dash-dot" type.
+![Construction line](../icons/cline.svg) **Construction line (K)** (in the [Line dropdown](desplegables.md#line)): it is gray (#C3C3C3) with "thin" weight. It has a continuous stroke in the middle and a point at each end, separated by a gap. The points look like those of the "dash-dot" type.
 
 It is drawn like a normal line, with soft lock.
 
@@ -95,7 +95,7 @@ It does not appear in the laser-cut SVG unless you change its class to Cut or Ma
 
 ## Ellipse (O)
 
-![Ellipse](../icons/ellipse.svg) **Ellipse (O)**: tap the center; then tap (or drag to) the end of the first axis and, finally, a point of the second axis (the ellipse passes through the projection of that point onto the perpendicular to the first axis).
+![Ellipse](../icons/ellipse.svg) **Ellipse (O)**: tap the center. Then tap (or drag to) the end of the first axis. Finally, tap a point of the second axis: the ellipse passes through the projection of that point onto the perpendicular to the first axis.
 
 You can also drag from the center to the end of the first axis.
 
@@ -133,7 +133,7 @@ It is an element of its own:
 
 The circle looks "dash-dot"; the arcs have a point at each end.
 
-You can also *convert* any chosen element to the "Construction" type in the [Style panel](10-estilo-capas-y-vista.md#style) (it takes its color and weight).
+You can also *convert* any element to construction: choose it and change its type to "Construction" in the [Style panel](10-estilo-capas-y-vista.md#style). The element takes the color and weight of the construction line.
 
 ## Arc by 3 points (A)
 
@@ -187,7 +187,7 @@ If the locked direction crosses a line, an arc or a circle near the cursor, the 
 
 ### Near an arc or circle
 
-**tangent (T)**, with the end on the curve. Also if you start on a curve.
+The line becomes **tangent (T)**, with the end on the curve. It also becomes tangent if you start on a curve.
 
 - If you start on a line or at its end, it also gives parallel and perpendicular to it.
 
@@ -203,7 +203,7 @@ If the line ends up horizontal, vertical, perpendicular, parallel or tangent bec
 
 ![Magnet](../icons/magnet.svg) **Intersection magnet**: if the start or the end of the line is near the intersection of two elements (lines, arcs, circles or splines), the line starts or ends there (∩) and the point stays on both.
 
-With the cursor, you have to stay close for a few milliseconds (80 by default, configurable in View; 0 = instantly); a tap or the start of a drag takes it instantly.
+With the cursor, you have to stay close for a few milliseconds (80 by default, configurable in View; 0 = instantly). A tap or the start of a drag takes it instantly.
 
 If the constraint conflicts with the existing ones, it is removed and the line is left as is.
 

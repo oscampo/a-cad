@@ -1,4 +1,4 @@
-<!-- es: d897adc3f9 -->
+<!-- es: 81388039f8 -->
 # 3. Selecting and editing
 
 Learn to select (by tap, box or filter), to view and change an element's properties, and to use the tools that modify what you drew: copy, trim, extend, fillet and chamfer.
@@ -171,8 +171,8 @@ At a corner of two lines that share the point, **the point is not deleted**. It 
 
 A tap **edits the text in place**. The input is the same as the [Text](07-texto-y-calculo.md#write-a-text-t) tool and appears over the text, with the cursor where you tapped. It shows an equation without its `$$`, a normal text as it is, and a script with its code.
 
-- **Enter** saves (in a script, Shift+Enter).
-- **Shift+Enter** makes a new line.
+- **Enter** saves the text. In a script, it makes a new line.
+- **Shift+Enter** makes a new line. In a script, it saves (so does Ctrl/Cmd+Enter).
 - **Tapping outside** also saves.
 - **Esc** leaves it as it was.
 

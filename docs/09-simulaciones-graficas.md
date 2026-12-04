@@ -68,7 +68,7 @@ Se escriben «variable1 vs variable2», una por línea. La primera va en el eje 
 
 **Operaciones.** Cada lado admite operaciones y funciones con esas variables: `p1.x/p1.y vs t`, `ML1.d-p1.x vs t`.
 
-**Orden de lectura.** La gráfica se lee en su lugar de la página, en el [orden de lectura](07-texto-y-calculo.md#orden-de-lectura) (de arriba a abajo y, en una fila, de izquierda a derecha, por su esquina superior izquierda), como una cota con fórmula. Ve las variables y funciones definidas **antes** de ella; lo que se define o redefine más abajo no la afecta.
+**Orden de lectura.** La gráfica se lee en su lugar de la página, como una cota con fórmula, según el [orden de lectura](07-texto-y-calculo.md#orden-de-lectura): de arriba a abajo y, en una fila, de izquierda a derecha, por su esquina superior izquierda. Ve las variables y funciones definidas **antes** de ella. Lo que se define o redefine más abajo no la afecta.
 
 **El tiempo.** El tiempo `t` lo define solo el reproductor de la simulación (su «hasta»): la gráfica ya no tiene tiempo final.
 
@@ -89,7 +89,7 @@ Una relación **sin «vs»** que usa `x` e `y` (sin definirlas) dibuja las **cur
 - **Niveles automáticos.** Unos 8, con valores «redondos», sin contar los valores atípicos (cerca de una singularidad la función se desborda y aplastaría al resto). Cada curva lleva su valor y su color, del azul al rojo.
 - **Niveles elegidos.** Con `=`: `h(x,y)=2`, `h(x,y)=[1,2,5]`, `h(x,y)=0..0.5..3` o `h(x,y)=0..3;7` (como un rango de una definición). Los niveles son números fijos: no ven `x` ni `y`.
 - **Estilo.** Un estilo entre comillas elige un solo color y la línea: `h(x,y)=[1,2] "r--"`.
-- **Resolución.** Se adapta a lo que cuesta calcular la función: una rejilla gruesa y, después, se parten por la mitad (varias veces) solo las celdas que cruzan un nivel o están en el borde de donde existe la función (como `ln(0)`). *Muestras* la escala en proporción (100 es lo automático, 300 da el triple de puntos por lado). El cálculo se reparte entre los núcleos del equipo (Web Workers), así la pantalla no se congela; un dibujo que lee datos guardados (`rfile`, `importData`) se calcula en la página.
+- **Resolución.** Se adapta a lo que cuesta calcular la función. Empieza con una rejilla gruesa y después parte por la mitad, varias veces, solo las celdas que cruzan un nivel o están en el borde de donde existe la función (como `ln(0)`). *Muestras* escala la resolución en proporción (100 es lo automático, 300 da el triple de puntos por lado). El cálculo se reparte entre los núcleos del equipo (Web Workers), así la pantalla no se congela. Un dibujo que lee datos guardados (`rfile`, `importData`) se calcula en la página.
 - **Huecos.** Donde la función falla (un `ln` de un número negativo) no se dibuja nada; el resto sigue.
 
 Una relación de x e y puede ir junto a otras relaciones «y vs x» en la misma gráfica. No se combina con `t` ni con actuadores, y `x` e `y` no pueden estar definidas en el dibujo.
@@ -113,7 +113,7 @@ Con la gráfica seleccionada (un toque, o al arrastrarla) aparecen controles en 
 - Abajo: zoom horizontal (↔).
 - A la izquierda: zoom vertical (↕).
 
-Mientras los mantienes desplazados del centro la ventana se mueve (hacia la derecha o hacia arriba, o al revés) o se acerca (derecha o arriba) o se aleja, más rápido cuanto más los desplazas. El paneo va lento cerca del centro, para afinar. Al soltarlos vuelven al centro.
+Mientras mantienes un deslizador desplazado del centro, la ventana cambia: se mueve (hacia la derecha o hacia arriba, o al revés) o se acerca (derecha o arriba) o se aleja. Cambia más rápido cuanto más desplazas el deslizador. El paneo va lento cerca del centro, para afinar. Al soltar el deslizador, vuelve al centro.
 
 El botón **⤢ Ajustar** de la esquina superior derecha pone todos los ejes en límites automáticos de un toque (la vista guardada no cambia).
 
@@ -183,7 +183,7 @@ La postura de ese momento es el punto de partida y de ahí en adelante el giro d
 - Es negativa si giran en sentido contrario.
 - Admite fórmula, p. ej. `-17/34`.
 - Con módulos iguales es −z1/z2, o la razón de los diámetros primitivos o de base, no la de los exteriores.
-- **Para corregirla**, haz doble clic (o doble toque) sobre la etiqueta de la relación (`G1`, `G2`…): se abre la razón con su valor actual (`7/3` si es una fracción sencilla). Al aceptar, la postura de ese momento pasa a ser el punto de partida, como al crearla, y se puede deshacer.
+- **Para corregirla**, haz doble clic (o doble toque) sobre la etiqueta de la relación (`G1`, `G2`…). Se abre la razón con su valor actual (`7/3` si es una fracción sencilla). Al aceptar, la postura de ese momento pasa a ser el punto de partida, como al crearla. Se puede deshacer.
 
 ### Uso y condiciones
 
@@ -215,7 +215,7 @@ Para corregirla, haz doble clic (o doble toque) sobre la etiqueta de la relació
 
 ### Qué punto elegir
 
-- Para una rueda que rueda sin deslizar, el punto es su **centro** (no un punto del borde: la app lo comprueba y, si elegiste el extremo del borde de la línea de la rueda, usa el otro extremo).
+- Para una rueda que rueda sin deslizar, el punto es su **centro**, no un punto del borde. La app lo comprueba: si elegiste el extremo del borde de la línea de la rueda, usa el otro extremo.
 - Para un piñón con su cremallera, un punto de la cremallera.
 
 ### Uso y condiciones

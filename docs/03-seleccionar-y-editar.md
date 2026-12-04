@@ -170,8 +170,8 @@ En una esquina de dos líneas que comparten el punto, **el punto no se borra**. 
 
 Un toque **edita el texto en el lugar**. La entrada es la misma de la herramienta [Texto](07-texto-y-calculo.md#escribir-un-texto-t) y aparece encima del texto, con el cursor donde tocaste. Muestra una ecuación sin sus `$$`, un texto normal tal cual y un script con su código.
 
-- **Enter** guarda (en un script, Shift+Enter).
-- **Shift+Enter** hace otra línea.
+- **Enter** guarda el texto. En un script, hace otra línea.
+- **Shift+Enter** hace otra línea. En un script, guarda (también con Ctrl/Cmd+Enter).
 - **Tocar fuera** también guarda.
 - **Esc** lo deja como estaba.
 

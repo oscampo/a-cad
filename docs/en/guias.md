@@ -1,4 +1,4 @@
-<!-- es: 7b778032b6 -->
+<!-- es: 3e897c91ad -->
 # Task guides
 
 Each guide solves a concrete task, step by step, with an example drawing that opens in the app. For the detail of each tool, follow the links to the chapter that explains it.
@@ -323,7 +323,7 @@ A block `▸ Basic geometry (GEO) · v1` with a copy of the definitions, which w
 
 ### To continue
 
-- If you change the library and save it again, the drawings that use it show `⟳ v2`; in the block's properties, "Update" brings the new version and first warns you which names change (see [Update](09-simulaciones-graficas.md#updating)).
+- If you change the library and save it again, the drawings that use it show `⟳ v2`. In the block's properties, "Update" brings the new version and first warns you which names change (see [Update](09-simulaciones-graficas.md#updating)).
 - A library should not depend on the dimensions or measurements of its drawing: the check before saving warns you.
 - To type a name without remembering it, use the `ƒx` suggestions ([Text and calculation](07-texto-y-calculo.md)).
 

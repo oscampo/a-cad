@@ -322,7 +322,7 @@ Un bloque `▸ Geometría básica (GEO) · v1` con una copia de las definiciones
 
 ### Para seguir
 
-- Si cambias la biblioteca y la guardas de nuevo, los dibujos que la usan muestran `⟳ v2`; en las propiedades del bloque, «Actualizar» trae la versión nueva y antes avisa qué nombres cambian (ver [Actualizar](09-simulaciones-graficas.md#actualizar)).
+- Si cambias la biblioteca y la guardas de nuevo, los dibujos que la usan muestran `⟳ v2`. En las propiedades del bloque, «Actualizar» trae la versión nueva y antes avisa qué nombres cambian (ver [Actualizar](09-simulaciones-graficas.md#actualizar)).
 - Una biblioteca no debería depender de las cotas ni de las medidas de su dibujo: la revisión antes de guardar te lo avisa.
 - Para escribir el nombre sin acordarte de él, usa las sugerencias `ƒx` ([Texto y cálculo](07-texto-y-calculo.md)).
 

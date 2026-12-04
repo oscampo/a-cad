@@ -42,7 +42,7 @@ Esc o [Seleccionar](03-seleccionar-y-editar.md#seleccionar-v) termina.
 
 ### Unidad y escala
 
-**Unidad y escala.** Las propiedades del vector también tienen **Unidad** y **Escala**: con Magnitud 30, Unidad kN y Escala `1'mm/kN` (o una variable de texto, `eF`) el vector mide 30 mm y su texto dice «30 kN», y en fórmulas y textos la magnitud vale 30 kN.
+**Unidad y escala.** Las propiedades del vector también tienen **Unidad** y **Escala**. Por ejemplo, con Magnitud 30, Unidad kN y Escala `1'mm/kN` (o una variable de texto, `eF`), el vector mide 30 mm y su texto dice «30 kN». En fórmulas y textos, la magnitud vale 30 kN.
 
 **Magnitud no fija.** Si la magnitud no está fija, la unidad y la escala dicen cuánto vale lo que mide el vector: la resultante de un polígono de fuerzas se lee del dibujo en kN (ver [Cota con unidad](06-cotas.md#cota-con-unidad)).
 
@@ -78,7 +78,7 @@ Queda con una restricción de [punto medio](05-restricciones.md#punto-medio) (M)
 
 ## Línea constructiva (K)
 
-![Línea constructiva](icons/cline.svg) **Línea constructiva (K)** (en el [desplegable de Línea](desplegables.md#línea)): gris (#C3C3C3), del grosor «fino» y con un trazo continuo en el medio y un punto en cada extremo, separados por un hueco; los puntos se ven como los del tipo «traza y punto».
+![Línea constructiva](icons/cline.svg) **Línea constructiva (K)** (en el [desplegable de Línea](desplegables.md#línea)): es gris (#C3C3C3) y de grosor «fino». Lleva un trazo continuo en el medio y un punto en cada extremo, separados por un hueco. Los puntos se ven como los del tipo «traza y punto».
 
 Se dibuja como una línea normal, con bloqueo suave.
 
@@ -94,7 +94,7 @@ No sale en el SVG de corte láser salvo que cambies su clase a Corte o Marcado.
 
 ## Elipse (O)
 
-![Elipse](icons/ellipse.svg) **Elipse (O)**: toca el centro; luego toca (o arrastra hasta) el extremo del primer eje y, por último, un punto del segundo eje (la elipse pasa por la proyección de ese punto sobre la perpendicular al primer eje).
+![Elipse](icons/ellipse.svg) **Elipse (O)**: toca el centro. Luego toca (o arrastra hasta) el extremo del primer eje. Por último, toca un punto del segundo eje: la elipse pasa por la proyección de ese punto sobre la perpendicular al primer eje.
 
 También puedes arrastrar desde el centro hasta el extremo del primer eje.
 
@@ -132,7 +132,7 @@ Es un elemento propio:
 
 El círculo se ve en «traza y punto»; los arcos llevan un punto en cada extremo.
 
-También puedes *convertir* cualquier elemento elegido el tipo «Constructiva» en el [panel de Estilo](10-estilo-capas-y-vista.md#estilo) (toma su color y grosor).
+También puedes *convertir* cualquier elemento en constructivo: elígelo y cambia su tipo a «Constructiva» en el [panel de Estilo](10-estilo-capas-y-vista.md#estilo). El elemento toma el color y el grosor de la línea constructiva.
 
 ## Arco por 3 puntos (A)
 
@@ -186,7 +186,7 @@ Si la dirección bloqueada cruza una línea, un arco o un círculo cerca del cur
 
 ### Cerca de un arco o círculo
 
-**tangente (T)**, con el extremo sobre la curva. También si empiezas en una curva.
+La línea se vuelve **tangente (T)**, con el extremo sobre la curva. También se vuelve tangente si empiezas en una curva.
 
 - Si empiezas en una línea o en su extremo, también da paralela y perpendicular a ella.
 
@@ -202,7 +202,7 @@ Los 45° y demás ángulos intermedios no agregan restricción.
 
 ![Imán](icons/magnet.svg) **Imán a intersecciones**: si el inicio o el final de la línea está cerca de la intersección de dos elementos (líneas, arcos, círculos o splines), la línea empieza o termina ahí (∩) y el punto queda sobre ambos.
 
-Con el cursor, hay que quedarse cerca unos milisegundos (por defecto 80, configurable en Vista; 0 = al instante); un toque o el inicio de un arrastre la toman al instante.
+Con el cursor, hay que quedarse cerca unos milisegundos (por defecto 80, configurable en Vista; 0 = al instante). Un toque o el inicio de un arrastre la toman al instante.
 
 Si la restricción choca con las existentes, se quita y la línea queda tal cual.
 
