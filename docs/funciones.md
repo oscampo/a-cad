@@ -592,30 +592,43 @@ Se resuelven numéricamente (Levenberg-Marquardt): desde un valor inicial se bus
 
   Con unidades: la fuerza que da un momento de 30 kN·m con un brazo de 2 m (en kN). Ejemplo: `fzero(F*2'm == 30'kN*'m; F; 1'kN)/(1'kN)`. Da: `15`.
 
-- **`ode(derivadas; t; [estados]; [iniciales]; a; b)`**: Resuelve un sistema de **ecuaciones diferenciales** y′ = f(t, y) de a hasta b (numérico, paso adaptativo, tolerancia relativa 10⁻⁶). Sin unidades por ahora.
+- **`ode(derivadas; t; [estados]; [iniciales]; a; b)`**: Resuelve un sistema de **ecuaciones diferenciales** y′ = f(t, y) entre a y b. Es numérico, de paso adaptativo y con tolerancia relativa 10⁻⁶. Por ahora todos los valores son números reales sin unidades.
 
-  - **Derivadas.** Son un vector con una expresión por estado. Se escriben con la variable independiente y los nombres de los estados, como en `fzero`, y pueden usar las variables y las funciones del dibujo.
-  - **Salida.** Una matriz con una fila `[t, y₁, y₂, …]` por instante (201 filas por defecto).
-  - **Orden mayor.** Una ecuación de orden mayor se escribe como sistema: `x″ = −x` son los estados `[x; v]` con las derivadas `[v; -x]`.
+  Argumentos, en este orden:
 
-  Ejemplo: `ode(-y; t; y; 1; 0; 1; 2)`. Da: `[0, 1; 0.5, 0.6065; 1, 0.3679]`.
+  - **derivadas.** Un vector con una expresión por estado, en el mismo orden que *estados*: `[v; -x]`. Con un solo estado basta una expresión. Se escriben con la variable independiente y los nombres de los estados, como en `fzero`, y pueden usar las variables y las funciones del dibujo. Cada una debe dar un número finito.
+  - **t.** El nombre de la variable independiente (por ejemplo, el tiempo), no un valor. Debe ser distinto de los nombres de los estados.
+  - **estados.** El nombre del estado, o un vector con los nombres de todos: `[x; v]`. Son las incógnitas.
+  - **iniciales.** El valor de cada estado en t = a: un número, o un vector del mismo tamaño y en el mismo orden que *estados*.
+  - **a y b.** Los extremos del intervalo, con a menor que b. La integración empieza en a con los valores iniciales.
 
-- **`ode(…; n)`, `ode(…; n; parada)`**: `n` es el número de tramos iguales de la salida (n + 1 filas). `parada` es una condición, como `h<=0`: la integración termina donde se cumple y la última fila es ese instante.
+  La salida es una matriz con una fila `[t, y₁, y₂, …]` por instante: la primera columna es t y las demás son los estados, en su orden. Por defecto tiene 201 filas (200 tramos iguales).
+
+  Una ecuación de orden mayor se escribe como sistema: `x″ = −x` son los estados `[x; v]` con las derivadas `[v; -x]`. Ejemplo: `ode(-y; t; y; 1; 0; 1; 2)`. Da: `[0, 1; 0.5, 0.6065; 1, 0.3679]`.
+
+- **`ode(…; n)`, `ode(…; n; parada)`**: Dos argumentos opcionales que van después de b:
+
+  - **n.** El número de tramos iguales de la salida, un entero de 1 a 100000. La salida tiene n + 1 filas. Si lo omites, n vale 200.
+  - **parada.** Una condición con t y los estados, como `h<=0`. La integración termina en el primer instante en que se cumple, y la última fila de la salida es ese instante. Para dar *parada* hay que dar antes n.
 
   Si la derivada no se puede calcular en un punto (por ejemplo, fuera de una tabla), el paso se achica. Si no hay forma de seguir, avisa en qué t.
 
   Las filas se grafican como columnas: `S_(:,2) vs S_(:,1)`.
 
-- **`odesolve([ecuaciones]; [condiciones]; [y(t); …]; a; b)`**: Lo mismo que `ode`, con las ecuaciones **escritas como en el papel**. Sin unidades por ahora. Tarda casi lo mismo que `ode`, que sigue siendo la forma explícita.
+- **`odesolve([ecuaciones]; [condiciones]; [y(t); …]; a; b)`**: Lo mismo que `ode`, con las ecuaciones **escritas como en el papel**. Por ahora todos los valores son números reales sin unidades. Tarda casi lo mismo que `ode`, que sigue siendo la forma explícita.
 
-  - **Ecuaciones.** `m*v'(t) == …`, `v(t) == h'(t)` (o `deriv(v(t), t)`). Cada una lleva un solo `==` y puede mezclar las derivadas: son lineales en ellas y se despejan numéricamente en cada paso, así que valen tus funciones y tablas.
-  - **Condiciones iniciales.** `h(0) == h_{0}` (y `v'(0) == …` en las de orden mayor). Son en el instante donde empieza el intervalo, una por estado.
-  - **Incógnitas.** Las funciones desconocidas van con su variable: `[h(t); v(t)]`. Dan el orden de las columnas de la salida: `[t, h, v]`.
-  - **Orden mayor.** Una ecuación de orden mayor pasa sola a primer orden: `x''(t) == -x(t)` da las columnas `[t, x, x']`.
-  - **Tramos y parada.** Como en `ode`, después puedes dar los tramos y una condición de parada con las incógnitas (`h(t)<=0`).
-  - **Fórmulas con nombre.** Una ecuación o una condición puede ser el **nombre de una fórmula** definida antes. Con `Ec1::m*v'(t) == …` y `C1::h(0) == h_{0}`, vale `odesolve([Ec1; Ec2]; [C1; C2]; …)`. Se pueden mezclar con las escritas ahí.
+  Argumentos, en este orden:
 
-  Ejemplo: `odesolve([y'(t) == -y(t)]; [y(0)==1]; [y(t)]; 0; 1; 2)`. Da: `[0, 1; 0.5, 0.6065; 1, 0.3679]`.
+  - **ecuaciones.** Un vector con una ecuación por función desconocida: `[x''(t) == -x(t)]`. Cada una lleva un solo `==`. En lugar de `v'(t)` también vale `deriv(v(t), t)`. Una ecuación puede mezclar las derivadas de varias funciones: son lineales en ellas y se despejan numéricamente en cada paso, así que valen tus funciones y tablas.
+  - **condiciones.** Un vector con las condiciones iniciales: `[x(0) == 1; x'(0) == 0]`. Cada una se escribe `y(a) == valor`, o `y'(a) == valor` para una derivada. Todas son en el instante donde empieza el intervalo (a). Hace falta una por cada estado: una ecuación de primer orden necesita el valor de la función, y una de segundo orden necesita también el de su derivada.
+  - **incógnitas.** Las funciones desconocidas, cada una con su variable: `[h(t); v(t)]`. Todas llevan la misma variable, con un nombre distinto del de las funciones. Su orden es el de las columnas de la salida: `[t, h, v]`.
+  - **a y b.** Los extremos del intervalo, con a menor que b.
+
+  Después de b puedes dar, como en `ode`, el número de tramos n y una condición de parada con las incógnitas (`h(t)<=0`). La salida es la de `ode`: una matriz con una fila `[t, estados…]` por instante.
+
+  Una ecuación de orden mayor pasa sola a primer orden: `x''(t) == -x(t)` da las columnas `[t, x, x']`.
+
+  Una ecuación o una condición puede ser el **nombre de una fórmula** definida antes. Con `Ec1::m*v'(t) == …` y `C1::h(0) == h_{0}`, vale `odesolve([Ec1; Ec2]; [C1; C2]; …)`. Se pueden mezclar con las escritas ahí. Ejemplo: `odesolve([y'(t) == -y(t)]; [y(0)==1]; [y(t)]; 0; 1; 2)`. Da: `[0, 1; 0.5, 0.6065; 1, 0.3679]`.
 
 - **`solve(ec1; ec2; x; y)=`**: Resuelve un sistema. Las expresiones con `==` son las ecuaciones y los nombres sueltos son las incógnitas (al menos tantas ecuaciones como incógnitas). Cada incógnita se define antes con su valor inicial, que fija su unidad.
 
