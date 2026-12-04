@@ -1,7 +1,7 @@
-<!-- es: c07bbd4175 -->
+<!-- es: 9c3ef61bd6 -->
 # 12. Keyboard shortcuts
 
-The keys for each tool, for working with the keyboard.
+Work with the keyboard: each tool has its own key.
 
 [← 11. File and export](11-archivo-y-exportacion.md) · [Index](README.md) · [13. Known limits →](13-limites-conocidos.md)
 
@@ -9,21 +9,42 @@ The keys for each tool, for working with the keyboard.
 
 ## Tools
 
-One letter, without Ctrl.
+Press the letter alone, without Ctrl.
 
-- **V** ![Select](../icons/select.svg) select, **P** ![Point](../icons/point.svg) point, **I** ![Intersection](../icons/intersect.svg) intersection.
-- **L** ![Line](../icons/line.svg) line, **K** ![Construction line](../icons/cline.svg) construction line, **M** ![Midpoint line](../icons/mline.svg) midpoint line, **W** ![Vector](../icons/vector.svg) vector.
-- **C** ![Circle](../icons/circle.svg) circle, **O** ![Ellipse](../icons/ellipse.svg) ellipse, **R** ![Arc by center](../icons/arc-c.svg) arc by center, **A** ![Arc by 3 points](../icons/arc-3.svg) arc by 3 points, **S** ![Spline](../icons/spline.svg) spline.
-- **B** ![Rectangle](../icons/rect.svg) rectangle, **G** ![Polygon](../icons/polygon.svg) polygon.
-- **T** ![Text](../icons/text.svg) text, **D** ![Dimension](../icons/dim-dist.svg) dimension.
-- **X** ![Trim](../icons/trim.svg) trim, **E** ![Extend](../icons/extend.svg) extend, **F** ![Fillet](../icons/fillet.svg) fillet.
+| Key | Tool |
+|---|---|
+| **V** | ![Select](../icons/select.svg) Select |
+| **P** | ![Point](../icons/point.svg) Point |
+| **I** | ![Intersection](../icons/intersect.svg) Intersection |
+| **L** | ![Line](../icons/line.svg) Line |
+| **K** | ![Construction line](../icons/cline.svg) Construction line |
+| **M** | ![Midpoint line](../icons/mline.svg) Midpoint line |
+| **W** | ![Vector](../icons/vector.svg) Vector |
+| **C** | ![Circle](../icons/circle.svg) Circle |
+| **O** | ![Ellipse](../icons/ellipse.svg) Ellipse |
+| **R** | ![Arc by center](../icons/arc-c.svg) Arc by center |
+| **A** | ![Arc by 3 points](../icons/arc-3.svg) Arc by 3 points |
+| **S** | ![Spline](../icons/spline.svg) Spline |
+| **B** | ![Rectangle](../icons/rect.svg) Rectangle |
+| **G** | ![Polygon](../icons/polygon.svg) Polygon |
+| **T** | ![Text](../icons/text.svg) Text |
+| **D** | ![Dimension](../icons/dim-dist.svg) Dimension |
+| **X** | ![Trim](../icons/trim.svg) Trim |
+| **E** | ![Extend](../icons/extend.svg) Extend |
+| **F** | ![Fillet](../icons/fillet.svg) Fillet |
 
 ## Editing
 
-- **Ctrl/Cmd+C** copy and **Ctrl/Cmd+V** paste.
-- **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Y** (or **Ctrl/Cmd+Shift+Z**) redo.
-- **Del** or **Backspace** deletes the selection.
-- **Esc** cancels or finishes what you are doing.
+**Ctrl/Cmd** means the Ctrl key or the Cmd key, whichever your keyboard has.
+
+| Key | Action |
+|---|---|
+| **Ctrl/Cmd+C** | Copy |
+| **Ctrl/Cmd+V** | Paste |
+| **Ctrl/Cmd+Z** | Undo |
+| **Ctrl/Cmd+Y** or **Ctrl/Cmd+Shift+Z** | Redo |
+| **Del** or **Backspace** | Delete the selection |
+| **Esc** | Cancel or finish what you are doing |
 
 ---
 
