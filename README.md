@@ -1,53 +1,65 @@
 # A-CAD
 
-A-CAD es un editor de dibujo 2D **paramétrico** para iOS, Android y el navegador. Dibujas puntos, líneas, círculos, arcos, elipses y splines, los relacionas con **restricciones** (horizontal, paralela, tangente...) y **cotas**, y un solver geométrico mantiene todo consistente: si mueves un punto o cambias una medida, el resto del dibujo se reacomoda. Los textos del dibujo **calculan** (variables, fórmulas, vectores y matrices) y pueden gobernar las cotas, y los mecanismos se mueven a mano o con **simulaciones gráficas** en el tiempo, con actuadores y gráficas. Sirve para croquis, geometría descriptiva, estática gráfica, mecanismos y piezas para corte láser.
+A-CAD es un editor de dibujo 2D **paramétrico** para iOS, Android y el navegador. Sirve para croquis, geometría descriptiva, estática gráfica, mecanismos y piezas para corte láser.
 
-**Abrir la app:** <https://oscampo.github.io/a-cad/>
+[Abrir A-CAD en el navegador](https://oscampo.github.io/a-cad/)
 
-Es una aplicación web instalable (PWA): no necesita tienda de aplicaciones ni servidor propio, funciona sin conexión una vez abierta y guarda el dibujo en el dispositivo. Se usa con Apple Pencil o el dedo en tableta y teléfono, y con ratón y teclado en el computador. Las restricciones las resuelve **PlaneGCS**, el solver geométrico del Sketcher de FreeCAD, compilado a WebAssembly.
+## Cómo funciona
+
+1. **Dibujas** puntos, líneas, círculos, arcos, elipses y splines.
+2. **Los relacionas** con restricciones (horizontal, paralela, tangente...) y con cotas.
+3. **Un solver geométrico mantiene todo consistente.** Si mueves un punto o cambias una medida, el resto del dibujo se reacomoda.
+
+Los textos del dibujo también **calculan**: tienen variables, fórmulas, vectores y matrices, y pueden gobernar las cotas. Los mecanismos se mueven a mano o con **simulaciones gráficas** en el tiempo, con actuadores y gráficas.
+
+A-CAD es una aplicación web instalable (PWA). No necesita tienda de aplicaciones ni servidor propio. Funciona sin conexión una vez abierta y guarda el dibujo en el dispositivo.
+
+- **Entrada:** Apple Pencil o dedo en tableta y teléfono; ratón y teclado en el computador.
+- **Solver:** **PlaneGCS**, el solver geométrico del Sketcher de FreeCAD, compilado a WebAssembly.
 
 ## Instalar
 
-- **iPad o iPhone**: abre <https://oscampo.github.io/a-cad/> en **Safari**, toca **Compartir** y luego **Añadir a pantalla de inicio**.
-- **Android**: abre el enlace en **Chrome**, toca el menú **⋮** y luego **Instalar app** (o **Añadir a pantalla de inicio**).
-- **Computador**: basta con abrir el enlace en el navegador. Chrome y Edge también ofrecen instalarla desde la barra de direcciones.
+- **iPad o iPhone:** abre [A-CAD](https://oscampo.github.io/a-cad/) en **Safari**, toca **Compartir** y luego **Añadir a pantalla de inicio**.
+- **Android:** abre [A-CAD](https://oscampo.github.io/a-cad/) en **Chrome**, toca el menú **⋮** y luego **Instalar app** (o **Añadir a pantalla de inicio**).
+- **Computador:** abre [A-CAD](https://oscampo.github.io/a-cad/) en el navegador. Chrome y Edge también ofrecen instalarla desde la barra de direcciones.
 
-La app se actualiza sola cuando hay una versión nueva. La versión y la compilación que corre se ven abajo a la izquierda del dibujo (por ejemplo, *v2.9.0 a1b2c3d*).
+La app se actualiza sola cuando hay una versión nueva. La versión y la compilación que corre aparecen abajo a la izquierda del dibujo, por ejemplo *v2.9.0 a1b2c3d*.
 
 ## Qué puedes hacer
 
-- **Dibujar**: puntos, líneas, vectores, líneas constructivas, círculos, arcos, elipses y arcos elípticos, splines, rectángulos y polígonos. Bloqueo suave a horizontal, vertical, paralela, perpendicular y tangente, e imán a intersecciones y puntos medios.
-- **Editar**: seleccionar (también con cuadro y con filtro), propiedades con doble toque, copiar y pegar, recortar, extender, dividir, redondeo y chaflán, matrices lineal y circular, y copia espejo vinculadas al original.
-- **Restringir y acotar**: horizontal, vertical, paralela, perpendicular, coincidente, punto medio, concéntrica, igual, tangente, fijar y marca de referencia; cotas de distancia, ángulo, radio y diámetro, con fórmulas, nombres (D1, A1, R1, O1), cotas a escala (`4[*10]`) y cotas de solo lectura que alimentan otras.
-- **Calcular en el dibujo**: textos con fórmulas en AsciiMath, variables, vectores y matrices (inversa, determinante, índices), funciones propias y salidas `expresión=`, leídos en orden de arriba a abajo y de izquierda a derecha, como en una hoja de cálculo matemática.
-- **Splines y trayectorias**: B-splines cúbicos que pasan por puntos del dibujo, con intersecciones y tangencias; trazado de la trayectoria de un punto y conversión a spline; curva equidistante para levas.
-- **Simulaciones gráficas**: actuadores rotacionales y lineales con una expresión o una tabla en el tiempo, reproductor de la simulación, gráficas de cualquier medida contra el tiempo o contra otra medida, engranajes, rueda y cremallera, y relaciones que valen solo mientras los elementos se tocan (topes, levas).
-- **Organizar**: capas, estilos de línea (propios incluidos), colores, grosores y rellenos, y un árbol de elementos con vista por tipo o por capa, relaciones agrupadas por su origen y contornos con su abertura.
-- **Guardar y exportar**: archivo `.json`, guardado y administrador de archivos en un repositorio de GitHub (papelera, renombrar, duplicar, proteger), y exportación a PNG, SVG, DXF y SVG para corte láser a escala real.
+- **Dibujar:** puntos, líneas, vectores, líneas constructivas, círculos, arcos, elipses, arcos elípticos, splines, rectángulos y polígonos. La app bloquea suavemente a horizontal, vertical, paralela, perpendicular y tangente, y tiene imán a intersecciones y puntos medios.
+- **Editar:** selecciona (también con cuadro y con filtro), cambia propiedades con doble toque, copia, pega, recorta, extiende y divide. Hay redondeo, chaflán, matrices lineal y circular, y copia espejo vinculada al original.
+- **Restringir y acotar:** hay restricciones horizontal, vertical, paralela, perpendicular, coincidente, punto medio, concéntrica, igual, tangente, fijar y marca de referencia. Las cotas son de distancia, ángulo, radio y diámetro. Admiten fórmulas, nombres (D1, A1, R1, O1), escala (`4[*10]`) y modo de solo lectura para alimentar otras cotas.
+- **Calcular en el dibujo:** escribe textos con fórmulas en AsciiMath, variables, vectores y matrices (inversa, determinante, índices), funciones propias y salidas `expresión=`. La app los lee de arriba a abajo y de izquierda a derecha, como una hoja de cálculo matemática.
+- **Trazar splines y trayectorias:** crea B-splines cúbicos que pasan por puntos del dibujo, con intersecciones y tangencias. Traza la trayectoria de un punto y conviértela en spline. Genera la curva equidistante para levas.
+- **Simular:** usa actuadores rotacionales y lineales con una expresión o una tabla en el tiempo. Hay un reproductor de la simulación y gráficas de cualquier medida contra el tiempo o contra otra medida. Incluye engranajes, rueda y cremallera, y relaciones que valen solo mientras los elementos se tocan (topes, levas).
+- **Organizar:** usa capas, estilos de línea (propios incluidos), colores, grosores y rellenos. El árbol de elementos tiene vista por tipo o por capa, agrupa las relaciones por su origen y muestra cada contorno con su abertura.
+- **Guardar y exportar:** guarda un archivo `.json` o usa el administrador de archivos en un repositorio de GitHub (papelera, renombrar, duplicar, proteger). Exporta a PNG, SVG, DXF y SVG para corte láser a escala real.
 
 ## Ejemplos
 
-En [`ejemplos/`](ejemplos/) hay dibujos listos para abrir (descárgalos y usa **Archivo → Abrir**):
+En la carpeta [`ejemplos/`](ejemplos/) hay dibujos listos para abrir. Descárgalos y usa **Archivo → Abrir**.
 
 | Archivo | Qué muestra |
 |---|---|
 | [`cicloide.json`](ejemplos/cicloide.json) | La cicloide `x = r(θ − sen θ)`, `y = r(1 − cos θ)` con la rueda en cinco posiciones, por capas, y su trazado convertido a spline. |
-| [`cicloide-rodando.json`](ejemplos/cicloide-rodando.json) | Una rueda que rueda sin deslizar (`A1 = D1/r`): al arrastrar el punto de contacto, un punto del borde traza la cicloide. |
-| [`rueda-rodando.json`](ejemplos/rueda-rodando.json) | Rueda y cremallera: la rodadura con la relación mecánica, y la trayectoria de un punto. |
-| [`marca-de-referencia.json`](ejemplos/marca-de-referencia.json) | Marca de referencia frente a punto fijo sobre un riel: la marca recuerda el camino recorrido, el punto fijo no. Guía paso a paso dentro del dibujo. |
+| [`cicloide-rodando.json`](ejemplos/cicloide-rodando.json) | Una rueda que rueda sin deslizar (`A1 = D1/r`). Al arrastrar el punto de contacto, un punto del borde traza la cicloide. |
+| [`rueda-rodando.json`](ejemplos/rueda-rodando.json) | Rueda y cremallera: la rodadura con la relación mecánica y la trayectoria de un punto. |
+| [`marca-de-referencia.json`](ejemplos/marca-de-referencia.json) | Marca de referencia frente a punto fijo sobre un riel. La marca recuerda el camino recorrido y el punto fijo no. Trae una guía paso a paso dentro del dibujo. |
 | [`marca-de-referencia-2.json`](ejemplos/marca-de-referencia-2.json) | Prueba de memoria con giro: marca de referencia frente a punto coincidente en dos rieles. |
-| [`engrane_recto_giro.json`](ejemplos/engrane_recto_giro.json) | Engrane recto paramétrico (módulo `m` y número de dientes `z`) hecho con matrices circulares, con dos ruedas. Variantes [`_ligero`](ejemplos/engrane_recto_giro_ligero.json) y [`_relacion`](ejemplos/engrane_recto_giro_relacion.json) (con relación de engranaje). |
+| [`engrane_recto_giro.json`](ejemplos/engrane_recto_giro.json) | Engrane recto paramétrico (módulo `m` y número de dientes `z`) hecho con matrices circulares, con dos ruedas. Tiene dos variantes: [`_ligero`](ejemplos/engrane_recto_giro_ligero.json) y [`_relacion`](ejemplos/engrane_recto_giro_relacion.json) (con relación de engranaje). |
 
 ## Documentación
 
-- **[Manual](docs/README.md)**: cada herramienta y concepto en detalle, con un capítulo por tema. Es la referencia para quien empieza o quiere entender cómo funciona algo.
-- **Ayuda dentro de la app** (botón **?**): la misma información, compacta y con buscador.
-- **[Historial de cambios](CHANGELOG.md)** y [Releases](https://github.com/oscampo/a-cad/releases): qué trae cada versión.
-- **Límites conocidos**: al final del manual y de la ayuda.
+- **[Manual](docs/README.md):** un capítulo por tema, con cada herramienta y concepto en detalle. Es la referencia para empezar o para entender cómo funciona algo.
+- **Ayuda dentro de la app:** el botón **?** abre la misma información, compacta y con buscador.
+- **[Historial de cambios](CHANGELOG.md) y [Releases](https://github.com/oscampo/a-cad/releases):** qué trae cada versión.
+- **[Manifiesto de diseño](MANIFIESTO.md):** los principios con los que se decide cada función nueva.
+- **Límites conocidos:** están al final del manual y de la ayuda.
 
 ## Desarrollo
 
-Requiere Node.js.
+Necesitas Node.js. Estos comandos instalan, prueban y compilan la app:
 
 ```bash
 npm install
@@ -56,19 +68,32 @@ npm test         # pruebas: solver, matemática, matrices, orden de lectura, ár
 npm run build    # compilación en dist/
 ```
 
-- `src/`: la app, sin framework. `main.js` (interfaz y herramientas), `model.js` (documento y elementos), `solver.js` (puente con PlaneGCS), `dims.js` y `params.js` (cotas y fórmulas), `tvars.js` y `expr.js` (cálculo en textos), `tree.js` (árbol de elementos), `help.js` (ayuda).
-- `test/`: pruebas en Node (`node test/<archivo>.test.mjs`).
-- Publicación: cada push a `main` se publica en GitHub Pages (`.github/workflows/pages.yml`). Una etiqueta `vX.Y.Z` crea el Release con las notas de su sección en `CHANGELOG.md` (`.github/workflows/release.yml`).
+La carpeta `src/` contiene la app, sin framework:
+
+- `main.js`: interfaz y herramientas.
+- `model.js`: documento y elementos.
+- `solver.js`: puente con PlaneGCS.
+- `dims.js` y `params.js`: cotas y fórmulas.
+- `tvars.js` y `expr.js`: cálculo en textos.
+- `tree.js`: árbol de elementos.
+- `help.js`: ayuda.
+
+Otras carpetas y publicación:
+
+- `test/`: pruebas en Node. Ejecuta una con `node test/<archivo>.test.mjs`.
+- **Publicación de la app:** cada push a `main` se publica en GitHub Pages (`.github/workflows/pages.yml`).
+- **Publicación de un Release:** una etiqueta `vX.Y.Z` crea el Release con las notas de su sección en `CHANGELOG.md` (`.github/workflows/release.yml`).
 
 ## Créditos
 
-- [PlaneGCS](https://github.com/FreeCAD/FreeCAD), solver geométrico 2D del Sketcher de FreeCAD, mediante el paquete [@salusoft89/planegcs](https://github.com/Salusoft89/planegcs) (WebAssembly).
-- Íconos [Lucide](https://lucide.dev) (licencia ISC). Empaquetado con [Vite](https://vite.dev) (licencia MIT).
+- [PlaneGCS](https://github.com/FreeCAD/FreeCAD): solver geométrico 2D del Sketcher de FreeCAD, mediante el paquete [@salusoft89/planegcs](https://github.com/Salusoft89/planegcs) (WebAssembly).
+- [Lucide](https://lucide.dev): íconos, con licencia ISC.
+- [Vite](https://vite.dev): empaquetado, con licencia MIT.
 - Inspirado en Updraw.
 
 ## Licencia
 
-- **Código**: [MIT](LICENSE). Puedes usarlo, modificarlo y redistribuirlo, conservando el aviso de copyright.
-- **Documentación** (`docs/`, este README y el CHANGELOG): [CC BY 4.0](docs/LICENSE.md). Puedes reutilizarla y adaptarla, también en cursos, dando el crédito correspondiente.
+- **Código:** [MIT](LICENSE). Puedes usarlo, modificarlo y redistribuirlo si conservas el aviso de copyright.
+- **Documentación** (`docs/`, este README y el CHANGELOG): [CC BY 4.0](docs/LICENSE.md). Puedes reutilizarla y adaptarla, también en cursos, si das el crédito correspondiente.
 
 © 2026 Oscar Campo
