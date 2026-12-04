@@ -1,4 +1,4 @@
-<!-- es: f83c4b5b91 -->
+<!-- es: 13199ae26d -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -17,13 +17,13 @@ Select the elements and press the button. Each button states what selection it n
 
 ![Distribute ↔](../icons/con-dsh.svg) ![Distribute ↕](../icons/con-dsv.svg) **Distribute ↔ / Distribute ↕** apply to 3 or more points or texts (a text, by its insertion point).
 
-**Result.** They end up **evenly spaced** horizontally (x) or vertically (y), between the two at the ends (the leftmost and the rightmost, or the lowest and the highest), which do not move when you apply it.
+**Result.** The points end up **evenly spaced** horizontally (x) or vertically (y). The two at the ends (the leftmost and the rightmost, or the lowest and the highest) do not move when you apply it.
 
 **The other coordinate.** It stays free: to align them as well, use Horizontal or Vertical.
 
-**Behavior.** It is a constraint like the others: the spacing is an unknown, so if you drag an end point the ones in between are spread out again, and if you drag one in between they all move.
+**Behavior.** It is a constraint like the others: the spacing is an unknown. If you drag an end point, the ones in between are spread out again. If you drag one in between, they all move.
 
-**Label.** It is labeled ↔1, ↕1 next to each point.
+**Label.** Each point carries the label ↔1 or ↕1.
 
 ## Parallel / Perpendicular
 
@@ -49,13 +49,13 @@ Select the elements and press the button. Each button states what selection it n
 
 **Which one governs.** The center of the first one governs and the other centers coincide with it.
 
-**If they already coincide.** If they already share the center, you are warned and nothing is added.
+**If they already coincide.** If they already share the center, the app warns you and adds nothing.
 
 ## Equal
 
 ![Equal](../icons/equal.svg) **Equal** applies to 2 lines (equal length) or to 2 circles/arcs (equal radius).
 
-**Fillet and chamfer.** When you fillet or chamfer a corner, the length equality of the lines that get shortened becomes an equality of distances between their other end and the virtual vertex of the corner (it shows as "=" next to those points).
+**Fillet and chamfer.** When you fillet or chamfer a corner, the lines get shorter. Then the equality of their lengths becomes an equality of distances, between the other end of each line and the virtual vertex of the corner. It shows as "=" next to those points.
 
 ## Tangent
 
@@ -77,19 +77,19 @@ With ellipses and splines the contact point appears.
 
 ## Reference mark
 
-**Reference mark** (properties of a point, **Reference mark at** and the line): a mark **is not a fixed point**.
+**Reference mark** is set in the properties of a point, with **Reference mark at** and the line. A mark **is not a fixed point**.
 
 ### How it works
 
-The solver does not move it while solving, but after each change it is **projected onto its line**, which is already in its new position and orientation. This way it slides along the line by itself, carried by it, and **remembers the distance traveled**: the distance between the mark and another point on the line accumulates the path.
+The solver does not move it while solving. After each change, the mark is **projected onto its line**, which is already in its new position and orientation. This way it slides along the line by itself, carried by it, and **remembers the distance traveled**: the distance between the mark and another point on the line accumulates the path.
 
-**Versus a position dimension.** A position dimension cannot do this, because it returns to the same value when a trip is closed; the mark can.
+**Versus a position dimension.** A position dimension cannot remember the distance traveled, because it returns to the same value when a trip is closed. The mark can.
 
 **Appearance.** It is drawn as an **x**.
 
 ### Reset marks
 
-![Reset marks](../icons/mark-reset.svg) **Reset marks** (button in the Spline group, or **Reset** in the point's properties) returns each mark to its *reference*: the distance along the line, from its first end, that it had when it was assigned.
+![Reset marks](../icons/mark-reset.svg) **Reset marks** (button in the Spline group, or **Reset** in the point's properties) returns each mark to its *reference*. The reference is the distance along the line, from its first end, that the mark had when it was assigned.
 
 **What it is for.** It is useful for placing the mechanism somewhere else and starting the reading again from zero.
 
@@ -97,9 +97,9 @@ The solver does not move it while solving, but after each change it is **project
 
 ### Uses
 
-It is useful for rails, wheels that roll on a rotating line and planimeters.
+Use it for rails, wheels that roll on a rotating line and planimeters.
 
-**Example, the polar planimeter.** The pole and the arm with the tracer P follow the outline of a figure; the rail (perpendicular to the arm) passes through P and carries a mark.
+**Example, the polar planimeter.** The pole and the arm with the tracer P follow the outline of a figure. The rail (perpendicular to the arm) passes through P and carries a mark.
 
 - D = distance from the mark to P (read-only).
 - The wheel's rotation is `(D-D0)/(O1/2)`.
@@ -107,30 +107,30 @@ It is useful for rails, wheels that roll on a rotating line and planimeters.
 
 ### Rules and limit
 
-- A mark belongs to a single line and cannot be an end of it.
-- If the line is deleted, it stops being a mark.
-- Copies and arrays reassign it to the copy of its line.
+- **A single line:** a mark belongs to a single line and cannot be an end of it.
+- **Deleting the line:** if the line is deleted, the mark stops being a mark.
+- **Copies and arrays:** copies and arrays reassign the mark to the copy of its line.
 
-**Limit.** The mark advances in steps (each solve), so the accumulated travel has an error that decreases with finer drags (in the planimeter, 2 to 4 % with a normal drag).
+**Limit.** The mark advances in steps (each solve), so the accumulated travel has an error. The error decreases with finer drags (in the planimeter, 2 to 4 % with a normal drag).
 
 ## Indicators
 
-Each relation is labeled with its letter and number next to the elements it involves (the same number and letter on all of them).
+Each relation is labeled with its letter and number next to the elements it involves. All of them carry the same letter and number.
 
 - **A point with a line, circle or arc:** next to the point and the element.
 - **A horizontal or vertical between 2 points:** next to both.
-- **Gear:** marked with **G**.
-- ![Rack](../icons/rack.svg) **[Rack](09-simulaciones-graficas.md#rack):** wheel-and-rack ones are marked with **Cr**.
+- **Gear:** gear relations are marked with **G**.
+- ![Rack](../icons/rack.svg) **[Rack](09-simulaciones-graficas.md#rack):** wheel-and-rack relations are marked with **Cr**.
 
 ## Redundant constraints
 
-![Redundant](../icons/redundant.svg) A redundant constraint adds no information (others already imply the same thing) and slows down every calculation, because the solver solves twice and diagnoses them.
+![Redundant](../icons/redundant.svg) A redundant constraint adds no information, because others already imply the same thing. It slows down every calculation, because the solver solves twice and diagnoses them.
 
-**Removing them.** The **Redundant** button (Constraints group) lists them and offers to remove them; when you open a file that has them, a notice appears.
+**Removing them.** The **Redundant** button (Constraints group) lists them and offers to remove them. When you open a file that has them, a notice appears.
 
-**Named dimensions.** Named dimensions are not removed automatically (they may feed formulas).
+**Named dimensions.** Named dimensions are not removed automatically, because they may feed formulas.
 
-**If something will not move.** If you drag something and nothing moves because the solver finds no solution with the current relations, a notice says so and names the relations whose removal unblocks it (removing one is enough). A typical case: a tangency between two pieces of the same ellipse, which are almost the same curve.
+**If something will not move.** If you drag something and nothing moves, because the solver finds no solution with the current relations, a notice says so. The notice names the relations whose removal unblocks it (removing one is enough). A typical case: a tangency between two pieces of the same ellipse, which are almost the same curve.
 
 ## Numbering
 
@@ -140,7 +140,7 @@ Each constraint carries a number per type (H1, H2, ⟂1, ∥1, =1, ●1, T1...).
 
 **Reuse.** The number is not reused if you delete the constraint.
 
-**Element tree.** In the [element tree](10-estilo-capas-y-vista.md#element-tree) each constraint appears with its number: tap it to select it together with its elements and bring the canvas to it.
+**Element tree.** In the [element tree](10-estilo-capas-y-vista.md#element-tree) each constraint appears with its number. Tap it to select it together with its elements and bring the canvas to it.
 
 **Automatic ones.** The automatic constraints that place a point on an element while drawing (●) are not labeled.
 

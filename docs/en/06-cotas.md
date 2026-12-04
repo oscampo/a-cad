@@ -1,4 +1,4 @@
-<!-- es: 913f123454 -->
+<!-- es: 1b188a0cd5 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -63,7 +63,7 @@ They follow the ANSI standard:
 
 **What it measures and what it says.** The **drawing measures value × k** (here 40 units) and the **dimension says the value** ("4"), <u>underlined</u> as in ISO 129 / UNE 1-039. With `4[*0.1]` the drawing measures 0.4 and the dimension still says "4".
 
-**Formulas.** The value can be a formula (`D1/2[*10]`) and **so can the scale**: a number, a text variable (`30[*k]` with `k:25` in a text) or a formula with dimensions (`4[*2*D1]`). If the variable changes, the drawing is recalculated and the dimension still says 30.
+**Formulas.** The value can be a formula (`D1/2[*10]`) and **so can the scale**. The scale can be a number, a text variable (`30[*k]` with `k:25` in a text) or a formula with dimensions (`4[*2*D1]`). If the variable changes, the drawing is recalculated and the dimension still says 30.
 
 **Read-only dimensions.** When you check "Read-only" the **Scale (×)** field appears (empty = no scale) and the dimension says the **measurement ÷ scale**, underlined and in italics (a measurement of 13.333 with scale 10 says "1.333").
 
@@ -85,7 +85,7 @@ They follow the ANSI standard:
 - With a number it converts it: `126'in` becomes `3200.4'mm`.
 - With a formula it only changes the unit at the end: `D2*2'ft`.
 
-**Formula with no unit at the end.** It uses the unit of a dimension in the formula that has the same quantity (`D2*2` with D2 in inches says in), or else the SI unit.
+**Formula with no unit at the end.** The dimension says the unit of a dimension in the formula that has the same quantity (`D2*2` with D2 in inches says in). If there is none, it says the SI unit.
 
 **Seeing it smaller or larger.** Use the scale: `126'in[*0.1]` draws 320.04 and the dimension still says "126 in", underlined.
 
@@ -97,11 +97,11 @@ They follow the ANSI standard:
 
 **Example.** `30'kN[*1'mm/kN]` measures 30 mm and the dimension says "30 kN", **not underlined** (it is not out of scale, it is at the scale you declared).
 
-**Scale as a variable.** The scale can be a text variable, `eF:1'mm/kN`, and each dimension or vector uses it with `[*eF]`. It reads the eF defined earlier in the [reading order](07-texto-y-calculo.md#reading-order), so if you redefine it further down (`eF:10'mm/kN`) the scale of everything below changes.
+**Scale as a variable.** The scale can be a text variable, `eF:1'mm/kN`, and each dimension or vector uses it with `[*eF]`. Each one reads the `eF` defined earlier, following the [reading order](07-texto-y-calculo.md#reading-order). If you redefine it further down (`eF:10'mm/kN`), the scale of everything below changes.
 
-**Warnings.** If the quantity times the scale does not give a length (`30'kN[*2'mm]`) it warns with ⚠. Without a scale, `30'kN` measures 30000 (in SI) and the app warns you.
+**Warnings.** If the quantity times the scale does not give a length (`30'kN[*2'mm]`), the app warns with ⚠. Without a scale, `30'kN` measures 30000 (in SI), and the app warns you too.
 
-**Read-only with another quantity.** A **read-only** dimension with a unit of another quantity (kN) needs a scale with units to read the measurement: it says "⚠ kN" until it has one. With it, it says the measurement divided by the scale (45 mm with `1'mm/kN` says "45 kN").
+**Read-only with another quantity.** A **read-only** dimension with a unit of another quantity (kN) needs a scale with units to read the measurement. Until it has one, it says "⚠ kN". With the scale, it says the measurement divided by the scale (45 mm with `1'mm/kN` says "45 kN").
 
 ### Dimensions with unit in formulas
 
@@ -180,7 +180,7 @@ This gives D1, D2, A1, R1, O1...; the number is not reused.
 
 **Using it in formulas.** A dimension's name can be used in another's formula: `D1*sin(3π/4)`, `D1/2+1`, `2*O1`.
 
-**Recalculation.** When you change a dimension's value, the ones that depend on it are recalculated automatically and the geometry is solved again. If the result is impossible (a conflict, or a distance or radius that would end up zero or negative) everything is undone and you are warned.
+**Recalculation.** When you change a dimension's value, the ones that depend on it are recalculated automatically and the geometry is solved again. If the result is impossible, the app undoes everything and warns you. A result is impossible if there is a conflict, or if a distance or radius would end up zero or negative.
 
 ### Rules
 
@@ -196,11 +196,11 @@ The formula of a driving dimension can read a reference dimension, that is, a me
 
 ### How it is solved
 
-Since the measurement depends on the geometry and the geometry on the dimension, the app **solves and recalculates in rounds** until the formula matches the measurement (secant method, and if it does not converge, damped iteration).
+The measurement depends on the geometry, and the geometry depends on the dimension. So the app **solves and recalculates in rounds** until the formula matches the measurement. It uses the secant method and, if that does not converge, damped iteration.
 
 This happens when editing a dimension, when creating one and **while you drag**, so the output dimension moves with the drawing.
 
-**Fixed points.** So that the output does not push the input, **the points measured by the read-only dimensions that the formulas read are kept fixed** while solving (in an involute, the chord D1 = R·A1 gets longer without moving the tangent point that A1 measures). If the drawing needs them to move, the app retries without fixing them.
+**Fixed points.** So that the output does not push the input, the app **keeps fixed the points measured by the read-only dimensions that the formulas read** while solving. In an involute, for example, the chord D1 = R·A1 gets longer without moving the tangent point that A1 measures. If the drawing needs those points to move, the app retries without fixing them.
 
 **While dragging.** When you drag a mechanism with formulas that read measurements, a point on a circle that the mouse cannot reach exactly is pulled in on its own in the first calculation pass.
 
@@ -254,7 +254,7 @@ The color is only visible on screen: points do not appear in exports.
 
 **With a formula.** With `[$fórmula$]` or `[$$fórmula$$]` the label is drawn with the text engine (subscripts, Greek letters, fractions): `50[$D/2$]`, `8[$r_1$]`.
 
-**With the value.** Inside a quoted label, `<>` is the dimension's value (the number with its unit, without the ⌀ or R symbol): `["Acetabulum diameter : <>"]` reads "Acetabulum diameter : 40.052 mm" and follows the dimension if it changes. It can go at the start, at the end or in the middle (`["<> (nominal)"]`), and can be repeated. If you want the symbol, type it: `["⌀<> H7"]`. It also works on a reference dimension, which has no value to type. In a label with a formula (`$…$`) and in leader lines it is not replaced.
+**With the value.** Inside a quoted label, `<>` is the dimension's value (the number with its unit, without the ⌀ or R symbol). For example, `["Acetabulum diameter : <>"]` reads "Acetabulum diameter : 40.052 mm" and follows the dimension if it changes. The `<>` can go at the start, at the end or in the middle (`["<> (nominal)"]`), and can be repeated. If you want the symbol, type it: `["⌀<> H7"]`. It also works on a reference dimension, which has no value to type. In a label with a formula (`$…$`) and in leader lines, `<>` is not replaced.
 
 **With a scale.** It combines with the scale, in that order: `30[*1'mm/kN]["F"]`.
 
@@ -284,7 +284,7 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 
 ### Depending on the chosen point
 
-- **Endpoint** of a line, an arc, an elliptical arc or an open spline: **the element itself becomes the leader**. The arrow goes at that endpoint, in the direction of the curve; its color, line type and width are the element's (change them in the [Style](10-estilo-capas-y-vista.md#style) panel, with the leader or the element selected), and the element does not appear in the laser-cut SVG.
+- **Endpoint** of a line, an arc, an elliptical arc or an open spline: **the element itself becomes the leader**. The arrow goes at that endpoint, in the direction of the curve. The color, line type and width are the element's. Change them in the [Style](10-estilo-capas-y-vista.md#style) panel, with the leader or the element selected. The element does not appear in the laser-cut SVG.
 - **Center** of a circle or arc, or an **intermediate point**: a straight line of its own is drawn with the arrow at the point and the panel's style.
 
 ### The label

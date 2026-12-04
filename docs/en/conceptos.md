@@ -1,7 +1,7 @@
-<!-- es: 26618d0419 -->
+<!-- es: 1ee26e8c1d -->
 # Basic concepts
 
-The ideas behind A-CAD. If you have never used a parametric CAD, start here: with these ideas clear, the rest of the manual explains itself.
+The ideas behind A-CAD. If you have never used a parametric CAD (a computer-aided design program whose measurements control the drawing), start here. With these ideas clear, the rest of the manual explains itself.
 
 [Index](README.md) · [1. Getting started →](01-empezar.md)
 
@@ -15,7 +15,7 @@ In a **parametric** drawing, each element keeps its relationships with the other
 
 **Parametric drawing.** Each element also keeps its **relationships** with the others: this line is horizontal, that circle is tangent to it, this point lies on that arc, this distance measures 40.
 
-**What happens when you change something.** When you move something or change a measurement, the program repositions everything else so those relationships still hold.
+**What happens when you change something.** When you move something or change a measurement, the app repositions everything else so those relationships still hold.
 
 ### Two steps
 
@@ -24,7 +24,7 @@ In A-CAD you work in two steps:
 1. **Draw the approximate shape**, without worrying about exact measurements.
 2. **Add constraints and dimensions** until the shape is the way you want it. Exact measurements come from the dimensions, not from the hand.
 
-**The advantage** shows up later: to change the design it is enough to change one dimension, and everything that depends on it adjusts.
+**The advantage** shows up later. To change the design, it is enough to change one dimension, and everything that depends on it adjusts.
 
 ## Constraints
 
@@ -32,21 +32,21 @@ A **constraint** is a geometric relationship that is always maintained: horizont
 
 **How to add them.** Select the elements and tap the constraint's button (see [Constraints](05-restricciones.md)).
 
-**Automatic ones.** Many are created on their own while drawing: if a line ends up horizontal or tangent because you accepted the soft lock, the constraint is added (see [Drawing](02-dibujar.md)).
+**Automatic ones.** Many are created on their own while drawing. If a line ends up horizontal or tangent because you accepted the soft lock, the constraint is added (see [Drawing](02-dibujar.md)).
 
-**Numbering.** Each constraint carries a number per type (H1, ∥2, T1...), labeled next to its elements and shown with the same number in the [element tree](10-estilo-capas-y-vista.md#element-tree); only the points that end up on an element while drawing (●) are not labeled.
+**Numbering.** Each constraint carries a number per type (H1, ∥2, T1...). The number is labeled next to its elements and shown in the [element tree](10-estilo-capas-y-vista.md#element-tree). Only the points that end up on an element while drawing (●) are not labeled.
 
 ## Degrees of freedom
 
 **Degrees of freedom** are the independent ways in which an element can move.
 
-- A free point has two (it can move in x and in y).
-- A line has those of its two endpoints.
-- Each constraint and each dimension removes degrees of freedom: a horizontal line can no longer tilt; if you also fix its length with a dimension, it can only translate.
+- **A free point** has two (it can move in x and in y).
+- **A line** has those of its two endpoints.
+- **Each constraint and each dimension** removes degrees of freedom. A horizontal line can no longer tilt. If you also fix its length with a dimension, it can only translate.
 
 ### Fully defined
 
-A drawing in which nothing can move without breaking a relationship is **fully defined**. You do not need to get there: in a mechanism, in fact, you deliberately leave free the movements you care about. To see what is still free, **drag**: whatever moves still has freedom.
+A drawing in which nothing can move without breaking a relationship is **fully defined**. You do not need to get there. In a mechanism, in fact, you deliberately leave free the movements you care about. To see what is still free, **drag**: whatever moves still has freedom.
 
 ### Typical errors
 
@@ -63,7 +63,7 @@ The **solver** is the engine that, after each change, looks for positions for al
 
 **Why the approximate shape matters.** The solver starts from where things are and looks for the closest solution. That is why **the approximate shape matters**: if a tangency can occur on the inside or the outside, the solver picks the one closest to what you drew.
 
-**If it does not converge.** If a constraint does not converge, move the elements a little closer to the position you want and try again.
+**If it does not converge.** If the solver finds no solution for a constraint (it does not converge), move the elements a little closer to the position you want and try again.
 
 ## Driving and reference dimensions
 
@@ -84,25 +84,25 @@ Dimensions have names: D1 for distances, A1 for angles, R1 for radii, O1 for dia
 
 Texts in the drawing can calculate (see [Text and calculation](07-texto-y-calculo.md)).
 
-**Variables and results.** `k:25` defines a variable, `2*k=` shows a result, and dimension formulas can use those variables. There are also vectors, matrices and built-in functions.
+**Variables and results.** `k:25` defines a variable and `2*k=` shows a result. Dimension formulas can use those variables. There are also vectors, matrices and built-in functions.
 
 ### Reading order
 
-The page reads like a mathematical spreadsheet: **from top to bottom and, within the same row, from left to right**. A variable has the value of its last definition before the point where it is used, and it can be redefined further down.
+The page reads like a mathematical spreadsheet: **from top to bottom and, within the same row, from left to right**. A variable has the value of its last definition before the point where it is used. You can redefine it further down.
 
-**Use before defining.** If you use it before defining it, the app warns you that it is defined further down.
+**Use before defining.** If you use a variable before defining it, the app warns you that it is defined further down.
 
 ## Graphical simulations
 
-A mechanism is a drawing with degrees of freedom on purpose: when you drag a link, the solver repositions the others. A **simulation** does the same but over time (see [Graphical simulations](09-simulaciones-graficas.md)).
+A mechanism is a drawing with degrees of freedom on purpose: when you drag a link, the solver repositions the others. A **simulation** does the same over time (see [Graphical simulations](09-simulaciones-graficas.md)).
 
 ### How it works
 
-1. A ![Rotational actuator](../icons/act-r.svg) ![Linear actuator](../icons/act-l.svg) **actuator** says how a part moves: a rotation (rotational) or a displacement (linear), with an expression of time `t` such as `90*t`, or with a table.
+1. A ![Rotational actuator](../icons/act-r.svg) ![Linear actuator](../icons/act-l.svg) **actuator** says how a part moves: a rotation (rotational) or a displacement (linear). It is defined with an expression of time `t`, such as `90*t`, or with a table.
 2. At each instant, the solver solves the drawing with the actuator in its position.
-3. **Graphs** record any measurement (a dimension, a point's coordinate) against time or against another measurement, and **traces** leave the trajectory of a point.
+3. **Graphs** record any measurement (a dimension, a point's coordinate) against time or against another measurement. **Traces** leave the trajectory of a point.
 
-**What else can be simulated.** Gears, rack and pinion, and relationships that hold only while two elements touch (stops, cams) extend what can be simulated.
+**What else can be simulated.** You can also simulate gears, rack and pinion, and relationships that hold only while two elements touch (stops, cams).
 
 ## Glossary
 

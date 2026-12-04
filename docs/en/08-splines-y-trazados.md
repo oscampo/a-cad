@@ -1,4 +1,4 @@
-<!-- es: bc1f2b4212 -->
+<!-- es: 4ccc0b6df2 -->
 # 8. Splines and paths (cams and trajectories)
 
 Free curves that pass through points of the drawing, the path of a moving point and offset curves, the basis of cams and trajectories.
@@ -16,24 +16,24 @@ Those points behave as free points until you constrain them.
 
 ## It is a first-class element
 
-It can have points on it, intersections and tangencies with lines, circles and arcs.
+A spline can have points on it, intersections and tangencies with lines, circles and arcs.
 
-The solver solves them exactly, not approximately, together with the rest of the drawing.
+The solver solves these relationships exactly, not approximately, together with the rest of the drawing.
 
 ## Deformation
 
-Dragging a point of the spline, or a point attached to it, deforms the curve and the rest of the drawing follows.
+Drag a point of the spline, or a point attached to it. The curve deforms and the rest of the drawing follows.
 
-**Follower.** A follower (a point on the spline and on a straight line, for example) runs along the profile while you move the line.
+**Follower.** A follower (for example, a point on the spline and on a straight line) runs along the profile while you move the line.
 
-- A point attached to an **open** spline cannot go beyond its ends: if you try, the app warns of a conflict and undoes the move.
-- When you release a drag, a spline with relations recalculates its internal parameters so that it does not ripple if the points moved a lot; its shape may change slightly.
+- **Open spline:** a point attached to an open spline cannot go beyond its ends. If you try, the app warns of a conflict and undoes the move.
+- **When you release a drag:** a spline with relations recalculates its internal parameters, so that it does not ripple if the points moved a lot. Its shape may change slightly.
 
 ## Spline button
 
 ![Spline](../icons/spline.svg) **Spline button** (toolbar): tap to draw a spline.
 
-**Dropdown.** Tap again or press and hold to open the [dropdown](desplegables.md#spline-and-paths), which contains:
+**Dropdown.** Tap the button again or press and hold it to open the [dropdown](desplegables.md#spline-and-paths), which contains:
 
 - Trace point
 - Clear trace
@@ -45,31 +45,31 @@ Dragging a point of the spline, or a point attached to it, deforms the curve and
 
 ## Trace point
 
-![Trace point](../icons/trace.svg) **Trace point** makes a point draw its path as the mechanism moves.
+![Trace point](../icons/trace.svg) **Trace point** makes a point draw its path when you move the mechanism.
 
 **Trace to spline.** ![Trace to spline](../icons/spline.svg) **Trace to spline** converts the path (the first turn) into an editable spline.
 
 ## Offset
 
-![Offset](../icons/spline.svg) **Offset** is a curve parallel to a spline at a given distance (for example the roller radius of a cam).
+![Offset](../icons/spline.svg) **Offset** is a curve parallel to a spline, at a given distance (for example, the roller radius of a cam).
 
-It warns you if the distance exceeds the radius of curvature.
+The app warns you if the distance exceeds the radius of curvature.
 
 ## Close / open
 
-![Close or open the spline](../icons/spline-closed.svg) **Close / open** the selected spline.
+![Close or open the spline](../icons/spline-closed.svg) **Close / open** closes or opens the selected spline.
 
-In the SVG for laser cutting and in the DXF they are exported as exact curves.
+In the SVG for laser cutting and in the DXF, splines are exported as exact curves.
 
 ## Fixed shape of a spline
 
-**Fixed shape of a spline** (spline properties) ties its control points to each other with hidden distances.
+**Fixed shape of a spline** (in the spline properties) ties its control points to each other with hidden distances.
 
-**Effect.** The curve moves and turns like a rigid body and **does not deform** when something drags one of its points (for example, the profile of a gear tooth that turns with its wheel).
+**Effect.** The curve moves and turns like a rigid body. It **does not deform** when something drags one of its points (for example, the profile of a gear tooth that turns with its wheel).
 
-**Clearing it.** Clear it to edit the curve point by point again.
+**Clearing it.** Clear the option to edit the curve point by point again.
 
-**With arrays.** Use it before copying the spline in an array.
+**With arrays.** Turn it on before copying the spline in an array.
 
 ---
 

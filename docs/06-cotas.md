@@ -62,7 +62,7 @@ Siguen la norma ANSI:
 
 **Qué mide y qué dice.** El **dibujo mide valor × k** (aquí 40 unidades) y la **cota dice el valor** («4»), <u>subrayada</u> como en ISO 129 / UNE 1-039. Con `4[*0.1]` el dibujo mide 0,4 y la cota sigue diciendo «4».
 
-**Fórmulas.** El valor puede ser una fórmula (`D1/2[*10]`) y **la escala también**: un número, una variable de texto (`30[*k]` con `k:25` en un texto) o una fórmula con cotas (`4[*2*D1]`). Si cambia la variable, el dibujo se recalcula y la cota sigue diciendo 30.
+**Fórmulas.** El valor puede ser una fórmula (`D1/2[*10]`) y **la escala también**. La escala puede ser un número, una variable de texto (`30[*k]` con `k:25` en un texto) o una fórmula con cotas (`4[*2*D1]`). Si cambia la variable, el dibujo se recalcula y la cota sigue diciendo 30.
 
 **Cotas de solo lectura.** Al marcar «Solo lectura» aparece el campo **Escala (×)** (vacío = sin escala) y la cota dice la **medida ÷ escala**, subrayada y en cursiva (medida 13,333 con escala 10 dice «1,333»).
 
@@ -84,7 +84,7 @@ Siguen la norma ANSI:
 - Con un número lo convierte: `126'in` pasa a `3200,4'mm`.
 - Con una fórmula solo cambia la unidad del final: `D2*2'ft`.
 
-**Fórmula sin unidad al final.** Dice la de una cota de la fórmula con la misma magnitud (`D2*2` con D2 en in dice in) o la del SI.
+**Fórmula sin unidad al final.** La cota dice la unidad de una cota de la fórmula que tenga la misma magnitud (`D2*2` con D2 en in dice in). Si no hay ninguna, dice la unidad del SI.
 
 **Verla más pequeña o más grande.** Usa la escala: `126'in[*0.1]` dibuja 320,04 y la cota sigue diciendo «126 in», subrayada.
 
@@ -96,11 +96,11 @@ Siguen la norma ANSI:
 
 **Ejemplo.** `30'kN[*1'mm/kN]` mide 30 mm y la cota dice «30 kN», **sin subrayar** (no está fuera de escala, está a la escala que declaraste).
 
-**Escala como variable.** La escala puede ser una variable de texto, `eF:1'mm/kN`, y cada cota o vector la usa con `[*eF]`. Lee la eF definida antes en el [orden de lectura](07-texto-y-calculo.md#orden-de-lectura), así que si la redefines más abajo (`eF:10'mm/kN`) cambia la escala de lo que queda debajo.
+**Escala como variable.** La escala puede ser una variable de texto, `eF:1'mm/kN`, y cada cota o vector la usa con `[*eF]`. Cada uno lee la `eF` definida antes, según el [orden de lectura](07-texto-y-calculo.md#orden-de-lectura). Si la redefines más abajo (`eF:10'mm/kN`), cambia la escala de lo que queda debajo.
 
-**Avisos.** Si la escala por la magnitud no da una longitud (`30'kN[*2'mm]`) avisa con ⚠. Sin escala, `30'kN` mide 30000 (en el SI) y la app lo avisa.
+**Avisos.** Si la escala por la magnitud no da una longitud (`30'kN[*2'mm]`), la app avisa con ⚠. Sin escala, `30'kN` mide 30000 (en el SI), y la app también lo avisa.
 
-**Solo lectura con otra magnitud.** Una cota de **solo lectura** con unidad de otra magnitud (kN) necesita una escala con unidades para leer la medida: dice «⚠ kN» hasta tenerla. Con ella dice la medida entre la escala (45 mm con `1'mm/kN` dicen «45 kN»).
+**Solo lectura con otra magnitud.** Una cota de **solo lectura** con unidad de otra magnitud (kN) necesita una escala con unidades para leer la medida. Hasta tenerla, dice «⚠ kN». Con la escala, dice la medida entre la escala (45 mm con `1'mm/kN` dicen «45 kN»).
 
 ### Cotas con unidad en fórmulas
 
@@ -179,7 +179,7 @@ Así salen D1, D2, A1, R1, O1...; el número no se reutiliza.
 
 **Usarlo en fórmulas.** El nombre de una cota entra en la fórmula de otra: `D1*sin(3π/4)`, `D1/2+1`, `2*O1`.
 
-**Recalcular.** Al cambiar el valor de una cota, las que dependen de ella se recalculan solas y la geometría se vuelve a resolver. Si el resultado es imposible (conflicto o una distancia o radio que quedaría en cero o negativo) se deshace todo y se avisa.
+**Recalcular.** Al cambiar el valor de una cota, las que dependen de ella se recalculan solas y la geometría se vuelve a resolver. Si el resultado es imposible, la app deshace todo y avisa. Es imposible si hay un conflicto, o si una distancia o radio quedaría en cero o negativo.
 
 ### Reglas
 
@@ -195,11 +195,11 @@ La fórmula de una cota conductora puede leer una cota de referencia, es decir u
 
 ### Cómo se resuelve
 
-Como la medida depende de la geometría y esta de la cota, la app **resuelve y recalcula en vueltas** hasta que la fórmula concuerde con lo medido (método de la secante, y si no cierra, repetición amortiguada).
+La medida depende de la geometría, y la geometría depende de la cota. Por eso la app **resuelve y recalcula en vueltas** hasta que la fórmula concuerde con lo medido. Usa el método de la secante y, si no cierra, una repetición amortiguada.
 
 Esto ocurre al editar una cota, al crear una y **mientras arrastras**, así que la cota de salida se mueve con el dibujo.
 
-**Puntos fijos.** Para que la salida no empuje a la entrada, **los puntos que miden las cotas de solo lectura que leen las fórmulas se dejan fijos** mientras se resuelve (en una evolvente, la cuerda D1 = R·A1 se alarga sin mover el punto tangente que mide A1). Si el dibujo necesita que se muevan, la app lo reintenta sin fijarlos.
+**Puntos fijos.** Para que la salida no empuje a la entrada, la app **deja fijos los puntos que miden las cotas de solo lectura que leen las fórmulas** mientras resuelve. En una evolvente, por ejemplo, la cuerda D1 = R·A1 se alarga sin mover el punto tangente que mide A1. Si el dibujo necesita que esos puntos se muevan, la app lo reintenta sin fijarlos.
 
 **Al arrastrar.** En un mecanismo con fórmulas que leen medidas, un punto sobre un círculo que el mouse no puede alcanzar exactamente se atrae solo en la primera vuelta de cálculo.
 
@@ -253,7 +253,7 @@ El color solo se ve en pantalla: los puntos no salen en las exportaciones.
 
 **Con fórmula.** Con `[$fórmula$]` o `[$$fórmula$$]` la etiqueta se dibuja con el motor de los textos (subíndices, griegas, fracciones): `50[$D/2$]`, `8[$r_1$]`.
 
-**Con el valor.** Dentro de una etiqueta entre comillas, `<>` es el valor de la cota (el número con su unidad, sin el símbolo ⌀ ni R): `["Diámetro del acetábulo : <>"]` se lee «Diámetro del acetábulo : 40.052 mm» y sigue a la cota si cambia. Puede ir al principio, al final o en medio (`["<> (nominal)"]`), y se puede repetir. Si quieres el símbolo, escríbelo: `["⌀<> H7"]`. Sirve también en una cota de referencia, que no tiene valor que escribir. En una etiqueta con fórmula (`$…$`) y en las líneas indicativas no se sustituye.
+**Con el valor.** Dentro de una etiqueta entre comillas, `<>` es el valor de la cota (el número con su unidad, sin el símbolo ⌀ ni R). Por ejemplo, `["Diámetro del acetábulo : <>"]` se lee «Diámetro del acetábulo : 40.052 mm» y sigue a la cota si cambia. El `<>` puede ir al principio, al final o en medio (`["<> (nominal)"]`), y se puede repetir. Si quieres el símbolo, escríbelo: `["⌀<> H7"]`. También sirve en una cota de referencia, que no tiene valor que escribir. En una etiqueta con fórmula (`$…$`) y en las líneas indicativas, `<>` no se sustituye.
 
 **Con escala.** Se combina con la escala, en ese orden: `30[*1'mm/kN]["F"]`.
 
@@ -283,7 +283,7 @@ Las flechas y las separaciones crecen con la letra. Las cabezas de flecha siguen
 
 ### Según el punto elegido
 
-- **Extremo** de una línea, un arco, un arco elíptico o un spline abierto: **el elemento mismo pasa a ser la línea indicativa**. La flecha va en ese extremo, en la dirección de la curva; su color, tipo de línea y grosor son los del elemento (cámbialos en el panel [Estilo](10-estilo-capas-y-vista.md#estilo), con la línea indicativa o el elemento seleccionado), y el elemento no sale en el SVG de corte láser.
+- **Extremo** de una línea, un arco, un arco elíptico o un spline abierto: **el elemento mismo pasa a ser la línea indicativa**. La flecha va en ese extremo, en la dirección de la curva. El color, el tipo de línea y el grosor son los del elemento. Cámbialos en el panel [Estilo](10-estilo-capas-y-vista.md#estilo), con la línea indicativa o el elemento seleccionado. El elemento no sale en el SVG de corte láser.
 - **Centro** de un círculo o arco, o **punto intermedio**: se dibuja una línea recta propia con la flecha en el punto y el estilo del panel.
 
 ### La etiqueta

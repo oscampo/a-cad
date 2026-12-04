@@ -14,7 +14,7 @@ Toca la esquina, vuelve a tocar el botón cuando ya está activo, o mantenlo pre
 
 Algunos elementos de un desplegable no son herramientas sino **acciones**: se ejecutan al tocarlos y no quedan activos (por ejemplo, Filtrar, Guardar o Cerrar / abrir el spline).
 
-Si no encuentras un botón, toca su ícono en la ayuda: la ayuda se cierra, el desplegable se abre y el botón se resalta (ver [Ayuda y búsqueda](01-empezar.md#ayuda-y-búsqueda)).
+Si no encuentras un botón, toca su ícono en la ayuda. La ayuda se cierra, el desplegable se abre y el botón se resalta (ver [Ayuda y búsqueda](01-empezar.md#ayuda-y-búsqueda)).
 
 ## Los grupos de un vistazo
 
@@ -87,9 +87,9 @@ Los dos se explican en [Redondeo (F) y Chaflán](03-seleccionar-y-editar.md#redo
 
 - ![Copiar](icons/copy.svg) **Copiar la selección (Ctrl+C)**. Es una acción.
 - ![Pegar](icons/paste.svg) **Pegar (Ctrl+V)**: toca el punto donde va el centro de lo copiado.
-- ![Copiar legible](icons/copy-uni.svg) **Copiar como texto legible**: los textos seleccionados, con sus resultados, al portapapeles con símbolos comunes (x⁵ − 10x³ + 15x, √2, ≤), para pegarlos en un correo o un post. Es una acción.
-- ![Copiar LaTeX](icons/copy-tex.svg) **Copiar en LaTeX**: lo mismo, en LaTeX ($x^{5} - 10x^{3} + 15x$), para Overleaf, GitHub o foros con fórmulas.
-- ![Copiar A-CAD](icons/copy-acad.svg) **Copiar en la escritura de A-CAD**: lo mismo, tal como se escribe en A-CAD (x^5-10*x^3+15*x), para pegarlo en otro dibujo.
+- ![Copiar legible](icons/copy-uni.svg) **Copiar como texto legible**: copia al portapapeles los textos seleccionados, con sus resultados, con símbolos comunes (x⁵ − 10x³ + 15x, √2, ≤). Sirve para pegarlos en un correo o un post. Es una acción.
+- ![Copiar LaTeX](icons/copy-tex.svg) **Copiar en LaTeX**: copia lo mismo, en LaTeX ($x^{5} - 10x^{3} + 15x$). Sirve para Overleaf, GitHub o foros con fórmulas.
+- ![Copiar A-CAD](icons/copy-acad.svg) **Copiar en la escritura de A-CAD**: copia lo mismo, tal como se escribe en A-CAD (x^5-10*x^3+15*x). Sirve para pegarlo en otro dibujo.
 
 Ver [Copiar / Pegar](03-seleccionar-y-editar.md#copiar--pegar).
 
@@ -110,7 +110,7 @@ El desplegable está ordenado en secciones:
 - **GitHub**: ![Abrir de GitHub](icons/gh-open.svg) **Abrir de GitHub…**, ![Guardar en GitHub](icons/gh-save.svg) **Guardar en GitHub…** y ![Configurar GitHub](icons/props.svg) **Configurar GitHub…**: ver [GitHub](11-archivo-y-exportacion.md#github).
 - **Insertar**: ![Insertar imagen](icons/image-plus.svg) **Insertar imagen…** (ver [Imágenes](03-seleccionar-y-editar.md#imágenes)) e ![Insertar biblioteca](icons/library.svg) **Insertar biblioteca…** (ver [Bibliotecas](09-simulaciones-graficas.md#bibliotecas)).
 - ![Datos](icons/database.svg) **Datos…**: ver [Datos del dispositivo](11-archivo-y-exportacion.md#datos-del-dispositivo).
-- ![Exportar](icons/export.svg) **Exportar…**: abre un cuadro con los formatos, ![PDF](icons/pdf.svg) PDF, ![PNG](icons/png.svg) PNG, ![SVG](icons/svg.svg) SVG, ![SVG para corte láser](icons/laser.svg) SVG para corte láser y ![DXF](icons/dxf.svg) DXF; ver [Exportar](11-archivo-y-exportacion.md#exportar).
+- ![Exportar](icons/export.svg) **Exportar…**: abre un cuadro con estos formatos: ![PDF](icons/pdf.svg) PDF, ![PNG](icons/png.svg) PNG, ![SVG](icons/svg.svg) SVG, ![SVG para corte láser](icons/laser.svg) SVG para corte láser y ![DXF](icons/dxf.svg) DXF. Ver [Exportar](11-archivo-y-exportacion.md#exportar).
 
 ---
 

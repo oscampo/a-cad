@@ -1,4 +1,4 @@
-<!-- es: 0f6f256895 -->
+<!-- es: 76465130da -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -14,22 +14,29 @@ Color, line type, width and fills; layers; what the view shows; and the element 
 - **Color.**
 - **Line type:** continuous, hidden, axis, phantom, dashed, dotted, dash-dot, or a new one with its own pattern.
 - **Width:** thin, normal, thick.
-- **Layer:** assigns the selection to a layer (or to "None"). It appears when what is selected can carry a layer (lines, circles, arcs, ellipses, splines, fills, texts, dimensions and leader lines) and, if they are on different layers, it says "(various)". It does not change the current layer, the one for new things. If you pick a hidden layer, what was assigned gets hidden. It can be undone.
+- **Layer:** assigns the selection to a layer (or to "None"). It appears when what is selected can carry a layer (lines, circles, arcs, ellipses, splines, fills, texts, dimensions and leader lines). If the elements are on different layers, it says "(various)". It does not change the current layer, which is the one for new things. If you pick a hidden layer, what was assigned gets hidden. It can be undone.
 
-**Mixed selection.** Each property changes only the elements it applies to: color reaches lines, texts and hatches; line type and width, the graphics (lines, circles, arcs, ellipses, splines, leader lines and traces), not the text or the hatch; **font** and **height** (rows that appear when a text is selected), only the texts. The **insertion point** (the nine-point grid, as in the properties window) also appears with texts selected and changes it for all at once: the point stays and each text arranges itself around it. Rows that do not apply to the selection are dimmed. If the elements have different values the control says "(various)" and only changes what you choose.
+**Mixed selection.** Each property changes only the elements it applies to:
+
+- **Color:** it reaches lines, texts and hatches.
+- **Line type and width:** they reach the graphics (lines, circles, arcs, ellipses, splines, leader lines and traces). They do not reach the text or the hatch.
+- **Font and height:** they reach only the texts. Their rows appear when a text is selected.
+- **Insertion point:** it is the nine-point grid, as in the properties window. It also appears with texts selected and changes it for all of them at once. The point stays and each text arranges itself around it.
+
+Rows that do not apply to the selection are dimmed. If the elements have different values, the control says "(various)" and only changes what you choose.
 
 ## Arrange texts
 
 With texts selected, **Arrange texts** appears: actions that move the texts **once**, without creating constraints between them (unlike Align and Distribute in Constraints). They help build a document: write above, push down, reorganize equations or move them to another sheet. Everything can be undone.
 
-- **Left, Right, Center:** aligns the left edges (with the leftmost), the right edges (with the rightmost) or the centers (with the center of the group). Horizontal only.
-- **Top, Middle, Bottom:** aligns the top edges (with the highest), the vertical middles (with the middle of the group) or the bottom edges (with the lowest), for example equations in the same row. Vertical only.
-- **Stack:** in reading order (top to bottom and, at the same height, left to right), each text goes below the previous one with the given **Spacing**. The first one does not move.
-- **Distribute vertically / horizontally:** the top and bottom ones (or the leftmost and rightmost) do not move; the ones in between get equal spacing (3 or more texts).
-- **Open space:** moves the selection and everything at its height or below (texts, graphs and images) down by the given **Spacing**, leaving a gap above.
-- **Previous / next page** (with a page): the same place within the sheet, one sheet up or down.
+- **Left, Right, Center:** aligns the left edges (with the leftmost), the right edges (with the rightmost) or the centers (with the center of the group). It acts horizontally only.
+- **Top, Middle, Bottom:** aligns the top edges (with the highest), the vertical middles (with the middle of the group) or the bottom edges (with the lowest). It is useful, for example, for equations in the same row. It acts vertically only.
+- **Stack:** it follows reading order (top to bottom and, at the same height, left to right). Each text goes below the previous one, with the given **Spacing**. The first one does not move.
+- **Distribute vertically / horizontally:** the top and bottom ones (or the leftmost and rightmost) do not move. The ones in between get equal spacing. It needs 3 or more texts.
+- **Open space:** moves the selection, and everything at its height or below (texts, graphs and images), down by the given **Spacing**. It leaves a gap above.
+- **Previous / next page** (with a page): takes the text to the same place within the sheet, one sheet up or down.
 
-With a page, the spacing is in millimeters. A text tied to a constraint or to the geometry (its point has a constraint or belongs to a line, arc or circle) does not move; the message says how many stayed.
+With a page, the spacing is in millimeters. A text tied to a constraint or to the geometry does not move. It is tied if its point has a constraint, or if it is the point of a line, an arc or a circle. The message says how many stayed.
 
 ## Fill / hatch
 
@@ -39,9 +46,9 @@ It can be hatching, cross-hatching or solid, with angle, spacing and opacity.
 
 ## Page
 
-In Settings → Page you choose the format (Letter, A4 or custom sizes), the width, the height and the margins. Sheets repeat **downward** from the top edge of the first one: whatever is drawn **above** that edge falls outside the page (for example, a script that draws upward from the origin).
+In Settings → Page you choose the format (Letter, A4 or custom sizes), the width, the height and the margins. Sheets repeat **downward** from the top edge of the first one. Whatever is drawn **above** that edge falls outside the page (for example, a script that draws upward from the origin).
 
-**Fit the page to what is drawn** moves the first sheet: its top edge a margin above the highest thing and, only if what is drawn goes past the sides, its left edge. It does not touch what is drawn, counts only what is visible (a hidden layer does not) and can be undone. If what is drawn does not fit on one sheet, the notice says how many it takes.
+**Fit the page to what is drawn** moves the first sheet. Its top edge ends up a margin above the highest thing. Its left edge moves only if what is drawn goes past the sides. It does not touch what is drawn, counts only what is visible (a hidden layer does not) and can be undone. If what is drawn does not fit on one sheet, the notice says how many it takes.
 
 ## Layers
 
@@ -61,15 +68,21 @@ At first there are none, and what you draw belongs to no layer.
 
 The eye **turns the layer off or on**.
 
-When it is off, its elements, the points used only by them, and their constraints and dimensions are not visible, cannot be selected, do not cut when [trimming or extending](03-seleccionar-y-editar.md#trim-x), and are not exported. They still exist and the solver respects them.
+When the layer is off, this happens with its elements, with the points used only by them, and with their constraints and dimensions:
+
+- They are not visible and cannot be selected.
+- They do not cut when [trimming or extending](03-seleccionar-y-editar.md#trim-x).
+- They are not exported.
+
+They still exist and the solver respects them.
 
 Turning off the current layer leaves you with no current layer.
 
 ### Lock
 
-The padlock ![Lock](../icons/lock.svg) **locks or unlocks** the layer: its elements are **still visible**, but they cannot be selected, either by tapping or with a selection box, and they are not edited by accident (not when trimming or extending either). It is useful so that, when you work on another layer, the selection box does not take what is on the layer you already finished. You can still **snap** to locked elements.
+The padlock ![Lock](../icons/lock.svg) **locks or unlocks** the layer. Its elements are **still visible**, but they cannot be selected, either by tapping or with a selection box. They are also not edited by accident (not when trimming or extending either). It is useful so that, when you work on another layer, the selection box does not take what is on the layer you already finished. You can still **snap** to locked elements.
 
-Locking the current layer leaves you with no current layer, and a locked layer cannot be the current one until you unlock it. From the tree grouped by layer you can lock it too.
+Locking the current layer leaves you with no current layer. A locked layer cannot be the current one until you unlock it. From the tree grouped by layer you can lock it too.
 
 ### Change the layer of an element
 
@@ -79,9 +92,9 @@ Copy and paste, split and trim keep the layer of the original.
 
 ### Dimensions and leaders
 
-**Dimensions** and **leaders** also have a layer: the current one when you create them, and you change it in their window, with a double tap.
+**Dimensions** and **leaders** also have a layer. When you create them they get the current one, and you change it in their window, with a double tap.
 
-With the layer off they are not visible and are not exported, but a dimension still measures or drives through its formula, for example one that moves a part from a calculation.
+With the layer off they are not visible and are not exported. A dimension still measures or drives through its formula, for example one that moves a part from a calculation.
 
 ## View
 
@@ -90,14 +103,14 @@ With the layer off they are not visible and are not exported, but a dimension st
 - **Grid.**
 - **Magnet** (to the grid).
 - **Soft lock** (and every how many degrees).
-- **Snap when moving**: when dragging, the pointer (the point you grab, or the place where you grabbed a line) snaps to other points, midpoints and the edge of lines, circles and arcs that do not move (a ring shows where it snaps). A whole line or circle that you move ends up exactly tangent to a nearby circle, arc or line that does not move. With a finger ("Finger draws" mode) the 2x circular loupe also appears above the finger while you drag, so you can see where the crosshair lands. With no object nearby, and the **Magnet** on, they fall on the grid. It creates no constraints.
+- **Snap when moving:** when dragging, the pointer snaps to other points, midpoints and the edge of lines, circles and arcs that do not move. The pointer is the point you grab, or the place where you grabbed a line. A ring shows where it snaps. A whole line or circle that you move ends up exactly tangent to a nearby circle, arc or line that does not move. With a finger ("Finger draws" mode) the 2x circular loupe also appears above the finger while you drag, so you can see where the crosshair lands. With no object nearby, and the **Magnet** on, they fall on the grid. The snap creates no constraints.
 - **Time for the snap** to intersections.
 - **Show or hide** constraints, points, dimensions and texts.
 - **Finger draws.**
 - **Panel labels.**
 - **Dash scale.**
 
-**Version and build.** In the bottom left corner of the drawing you see in italics the **app version and its build**, the commit it was compiled from (for example *v1.6.1 7bc0108*; with "+" if it had uncommitted changes), so you know exactly which build each device is running.
+**Version and build.** In the bottom left corner of the drawing you see in italics the **app version and its build**. The build is the commit the app was compiled from (for example *v1.6.1 7bc0108*; with "+" if it had uncommitted changes). It tells you exactly which build each device is running.
 
 **Current file.** In the top right corner you see the **name of the current file** (or "unnamed").
 
@@ -111,7 +124,7 @@ Tap an element to select it and see its points and constraints.
 
 Each thing has a single place of its own.
 
-**Points.** A point lives in the first element that uses it (centers, in their circle) and appears in the others as a link *↗* ("↗ Point p1 (in Circle c2)"). Under "Loose points" you only find those that belong to no element.
+**Points.** A point lives in the first element that uses it (centers, in their circle). In the others it appears as a link *↗* ("↗ Point p1 (in Circle c2)"). Under "Loose points" you only find those that belong to no element.
 
 **Links.** Tapping a link selects the element and opens its own place.
 
@@ -119,55 +132,55 @@ Each thing has a single place of its own.
 
 Relations live in "Relations and dimensions", separated into Dimensions, Geometric, Mechanical and Automatic.
 
-**Automatic.** They are grouped by the operation that created them, numbered in the order it was done ("Circular array 2", "Fillet 1", "Mirror copy 1", "Chamfer", "Split", "Polygon"), and those of fixed shapes and vectors by their element.
+**Automatic.** They are grouped by the operation that created them, numbered in the order it was done ("Circular array 2", "Fillet 1", "Mirror copy 1", "Chamfer", "Split", "Polygon"). Those of fixed shapes and vectors are grouped by their element.
 
-**No origin.** Those with no origin (drawings made before this version, or those the magnet adds when drawing on an element) are grouped by type.
+**No origin.** Those with no origin are grouped by type. They are the ones from drawings made before this version, and the ones the magnet adds when drawing on an element.
 
-**Per element.** Under each element there is a single "Relations (n)" row with links to its own and to those of its points, which also counts the automatic ones.
+**Per element.** Under each element there is a single "Relations (n)" row. It has links to its own relations and to those of its points, and it also counts the automatic ones.
 
 ### Group by layer
 
 If the drawing has layers, the layers button in the header groups the tree **by layer**.
 
-First comes each layer (empty ones too), with its eye to turn it on or off, and inside it the same groups by type. Then "No layer" and the relations, actuators, graphs and paths, which have no layer.
+First comes each layer (empty ones too), with its eye to turn it on or off, and inside it the same groups by type. Then come "No layer" and the relations, actuators, graphs and paths, which have no layer.
 
 A point follows its element even if it is on another layer.
 
 ### Outlines
 
-The **Outlines** group joins the lines and arcs with stroke (not construction), elliptical arcs and open splines chained by their ends: "Outline 2 · closed · 4 lines, 2 arcs" (closed, open or branched if three or more meet at a node).
+The **Outlines** group joins the lines and arcs with stroke (not construction), elliptical arcs and open splines, chained by their ends. A row looks like this: "Outline 2 · closed · 4 lines, 2 arcs". The outline can be closed, open or branched (if three or more meet at a node).
 
-**When two ends touch.** Two ends touch if they are the same point, if a [coincidence](05-restricciones.md#coincident) ties them, or if they are in the same place with nothing tying them. Those are flagged ("1 join without constraint"), because they can open when the drawing is moved; to tie them, add a coincidence.
+**When two ends touch.** Two ends touch in three cases: they are the same point, a [coincidence](05-restricciones.md#coincident) ties them, or they are in the same place with nothing tying them. In the last case the app flags it ("1 join without constraint"), because the join can open when the drawing is moved. To tie it, add a coincidence.
 
-**Selecting.** Tapping an outline selects all its elements; inside it they appear as links, in the order they are traversed.
+**Selecting.** Tapping an outline selects all its elements. Inside it they appear as links, in the order they are traversed.
 
-**Gap.** If a free end is near another (within 1 % of the drawing size), the outline says how large that **gap** is and with which outline ("gap 0.0143 with 2"), or "between its ends" if it almost closes by itself. This is the typical reason a profile that should be closed comes out open.
+**Gap.** If a free end is near another (within 1 % of the drawing size), the outline says how large that **gap** is and with which outline ("gap 0.0143 with 2"). If the outline almost closes by itself, it says "between its ends". This is the typical reason a profile that should be closed comes out open.
 
 ### Grouping an outline
 
-A detected outline can be **grouped**: the *Create a contour from these elements* button on its row creates an **outline group** (`k1`, `k2`…) with its elements. You can also select stroke elements and use the *Create a contour from the selection* button in the tree header.
+A detected outline can be **grouped**. The *Create a contour from these elements* button on its row creates an **outline group** (`k1`, `k2`…) with its elements. You can also select stroke elements and use the *Create a contour from the selection* button in the tree header.
 
-A group is a declaration of yours: its lines and arcs now live **under it**, in "Outlines" (and leave "Lines" and "Arcs"), with everything that belongs to them. The row shows its state, measured every time: "closed", "open · gap 0.05 between its ends", or "disconnected (2 parts)" if the members do not form a chain. You can group elements even if they are not connected and look at the state afterwards.
+A group is a declaration of yours. Its lines and arcs now live **under it**, in "Outlines" (and leave "Lines" and "Arcs"), with everything that belongs to them. The row shows its state, measured every time: "closed", "open · gap 0.05 between its ends", or "disconnected (2 parts)" if the members do not form a chain. You can group elements even if they are not connected and look at the state afterwards.
 
-- Tapping the group selects all its elements.
-- **Properties** (the row button): the group's **name**, which is what the tree shows (without a name, its id), its state and its elements; from there you can also select, dissolve or delete.
+- **Select:** tapping the group selects all its elements.
+- **Properties** (the row button): they show the group's **name**, which is what the tree shows (without a name, its id), its state and its elements. From there you can also select, dissolve or delete.
 - **Dissolve** (*Dissolve the contour*): the elements stay where they were, without a group, and go back to "Lines" and "Arcs".
 - **Delete** (the trash can): deletes the group **and** its elements.
-- An element is in only one group. A circle, a vector, a construction element or a closed spline cannot join.
-- **Repair** (in the group properties, only when needed): the state warns about **repeated edges** (the same element drawn twice, which leaves the contour "branched") and **unconstrained joints** (two different points in the same place). *Remove repeated* keeps one of each, the one with the most relations; *Join coincident points* joins each pair into one, and whatever used one now uses the other (relations between the two points disappear, and it refuses if a line, an arc or a spline uses both). Both can be undone.
-- **Copying** a **complete** group (paste, arrays, mirror copy) forms a new group **without a name** for each copy; if you copy only some of its elements, the copy inherits nothing. Splitting an element leaves the pieces in the group, and a fillet or chamfer between two elements of the same group adds the new piece to the group. If a group is left with fewer than two elements, it disappears on its own.
+- **A single group:** an element is in only one group. A circle, a vector, a construction element or a closed spline cannot join.
+- **Repair** (in the group properties, only when needed): the state warns about **repeated edges** (the same element drawn twice, which leaves the contour "branched") and **unconstrained joints** (two different points in the same place). *Remove repeated* keeps one of each, the one with the most relations. *Join coincident points* joins each pair into one, and whatever used one now uses the other. Relations between the two points disappear, and the app refuses if a line, an arc or a spline uses both. Both can be undone.
+- **Copying:** copying a **complete** group (paste, arrays, mirror copy) forms a new group **without a name** for each copy. If you copy only some of its elements, the copy inherits nothing. Splitting an element leaves the pieces in the group. A fillet or chamfer between two elements of the same group adds the new piece to the group. If a group is left with fewer than two elements, it disappears on its own.
 
 ### Groups
 
-A **group** (`g1`, `g2`…) gathers **anything** you want to treat as one unit: elements, texts, dimensions, fills, loose points, outlines and other groups, even if they are not connected (the front view of a part: its outline, a circle, its dimensions and its title). The *Group the selection* button in the tree header creates it; the one that creates an outline is *Create a contour from the selection*.
+A **group** (`g1`, `g2`…) gathers **anything** you want to treat as one unit: elements, texts, dimensions, fills, loose points, outlines and other groups, even if they are not connected. One example is the front view of a part: its outline, a circle, its dimensions and its title. The *Group the selection* button in the tree header creates it. The one that creates an outline is *Create a contour from the selection*.
 
-- It is a **hierarchy**: every object has **a single group**. A group can be inside another; when you group objects that are already in the same group, the new one stays there, and if they come from different places, at the root.
-- In the tree its children **hang from the group** (under "Groups") and leave their by-type list. Tapping the group selects everything it contains.
-- An element of an outline goes in with its **whole outline**; a point used by an element follows its element (only loose points are members); of the relations only dimensions go in.
-- **Properties** (the row button): the name, how many objects it contains, and select, dissolve or delete.
+- **Hierarchy:** every object has **a single group**. A group can be inside another. If you group objects that are already in the same group, the new group stays there. If they come from different places, it stays at the root.
+- **In the tree:** the group's children **hang from it** (under "Groups") and leave their by-type list. Tapping the group selects everything it contains.
+- **What goes in:** an element of an outline goes in with its **whole outline**. A point used by an element follows its element (only loose points are members). Of the relations only dimensions go in.
+- **Properties** (the row button): they show the name and how many objects it contains, and let you select, dissolve or delete.
 - **Dissolve** (*Dissolve the group*): what it contains moves up one level (to the group above, or to the root). **Delete** (the trash can): deletes the group and everything it contains.
-- A group with nothing left disappears on its own. **Copying** (paste, arrays and mirror) a whole group gives a **new group** with the same name, its hierarchy and its own outlines; if you copy only a part, the copy does not enter the original's group; **splitting** one leaves the pieces in their group.
-- In the by-layer tree, groups list their children as links and each one stays in its layer.
+- **Copying and splitting:** a group with nothing left disappears on its own. Copying a whole group (paste, arrays and mirror) gives a **new group** with the same name, its hierarchy and its own outlines. If you copy only a part, the copy does not enter the original's group. Splitting a group leaves the pieces in their group.
+- **Tree by layers:** groups list their children as links, and each child stays in its layer.
 
 ---
 

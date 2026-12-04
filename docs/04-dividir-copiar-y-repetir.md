@@ -1,6 +1,6 @@
 # 4. Dividir, copiar y repetir
 
-Partir un elemento en tramos y repetir geometría con matrices lineales, circulares y copias espejo, vinculadas o no al original.
+Aprende a partir un elemento en tramos y a repetir geometría con matrices lineales, matrices circulares y copias espejo, vinculadas o no al original.
 
 [← 3. Seleccionar y editar](03-seleccionar-y-editar.md) · [Índice](README.md) · [5. Restricciones →](05-restricciones.md)
 
@@ -8,36 +8,66 @@ Partir un elemento en tramos y repetir geometría con matrices lineales, circula
 
 ## Dividir
 
-![Dividir](icons/split.svg) **Dividir** (panel, sección Cotas...): con 1 segmento, arco o círculo más los puntos que están sobre él, lo parte en esos puntos.
+![Dividir](icons/split.svg) **Dividir** (en el panel, sección Cotas...) parte un elemento en tramos. Selecciona 1 segmento, arco o círculo, más los puntos que están sobre él. Dividir lo parte en esos puntos.
 
-Sin puntos, lo divide en **n partes iguales**:
+Si no seleccionas puntos, lo divide en **n partes iguales**:
 
-- En líneas, las partes quedan con restricción de igual longitud.
-- En arcos y círculos no hay restricción de igual ángulo.
+- En líneas, cada parte queda con restricción de igual longitud.
+- En arcos y círculos no queda restricción de igual ángulo.
 
 ## Fusionar y disolver puntos
 
-**Fusionar puntos** (junto a Dividir): con 2 o más puntos seleccionados, los une en **uno solo**. Se queda el que más pesa (fijo, generado, con más relaciones, visible) y todo lo que usaba los otros pasa a usarlo a él. Sirve para arreglar dos puntos distintos que están en el mismo lugar y no deberían (los elementos no se encadenan). Se niega si una línea, un arco o un spline usa los dos puntos. Si los puntos no están en el mismo lugar, o hay relaciones entre ellos que se perderían (una cota entre los dos, por ejemplo), avisa y **pide confirmación** antes de tocar nada.
+**Fusionar puntos** (junto a Dividir) une en **uno solo** 2 o más puntos seleccionados.
 
-**Disolver punto** es lo contrario de Dividir: con 1 punto seleccionado que es el extremo común de **dos líneas alineadas**, de dos arcos del mismo círculo que se continúan, o de dos arcos elípticos de la misma elipse (aunque cada uno tenga sus propios puntos de eje, como los que deja un script `earc` ejecutado a mano, con diferencias de ruido), las dos partes pasan a ser **un solo elemento** y el punto desaparece. Se queda el estilo del primero, y el relleno y el grupo de contorno siguen pasando por él. Si no están alineadas, si son de círculos distintos, o si algo más usa el punto, no lo hace y dice por qué. Las relaciones del punto y de la parte que se absorbe **se pierden** (salvo en arcos elípticos: lo que se decía del arco absorbido pasa al que queda, y solo se van las que unían los dos arcos entre sí, como una tangencia): si hay alguna, la app lo avisa y **pide confirmación** antes de proceder. Ambos se deshacen.
+**Qué punto queda.** Se queda el que más pesa (fijo, generado, con más relaciones, visible). Todo lo que usaba los otros puntos pasa a usarlo a él.
 
-**Separar punto** es lo contrario de Fusionar: un punto que usan varios elementos (dos splines unidas por su extremo, una línea y un arco…) se separa. Con el punto **y los elementos que se separan** seleccionados, esos elementos pasan a un punto **nuevo en el mismo lugar** y dejan de estar unidos al resto; con solo el punto, cada elemento menos el primero recibe el suyo. Las relaciones que tocaban el punto y solo a lo que se separa se van con el punto nuevo; las que unían las dos partes (una tangencia entre los dos, un punto medio…) **se pierden**, y entonces la app lo avisa y **pide confirmación**. Se niega si un solo elemento usa el punto, si algo lo genera un script o si lo usa un texto o un vector. Se deshace.
+**Para qué sirve.** Arregla dos puntos distintos que están en el mismo lugar y no deberían (los elementos no se encadenan).
+
+**Cuándo se niega.** Se niega si una línea, un arco o un spline usa los dos puntos.
+
+**Cuándo pide confirmación.** Si los puntos no están en el mismo lugar, o si se perderían relaciones entre ellos (una cota entre los dos, por ejemplo), la app avisa y **pide confirmación** antes de tocar nada.
+
+**Disolver punto** es lo contrario de Dividir. Funciona con 1 punto seleccionado que sea el extremo común de uno de estos pares:
+
+- **Dos líneas alineadas.**
+- **Dos arcos del mismo círculo** que se continúan.
+- **Dos arcos elípticos de la misma elipse.** Cada arco puede tener sus propios puntos de eje, como los que deja un script `earc` ejecutado a mano, con diferencias de ruido.
+
+Las dos partes pasan a ser **un solo elemento** y el punto desaparece.
+
+**Qué se conserva.** Se queda el estilo del primer elemento. El relleno y el grupo de contorno siguen pasando por él.
+
+**Cuándo no lo hace.** Si las partes no están alineadas, si son de círculos distintos o si algo más usa el punto, la app no lo hace y dice por qué.
+
+**Relaciones.** Las relaciones del punto y de la parte que se absorbe **se pierden**. Si hay alguna, la app lo avisa y **pide confirmación** antes de proceder. Los arcos elípticos son la excepción: lo que se decía del arco absorbido pasa al arco que queda. Solo se pierden las relaciones que unían los dos arcos entre sí, como una tangencia.
+
+Fusionar y disolver se pueden deshacer.
+
+**Separar punto** es lo contrario de Fusionar. Sirve para un punto que usan varios elementos (dos splines unidos por su extremo, una línea y un arco…).
+
+**Con el punto y los elementos que se separan seleccionados**, esos elementos pasan a un punto **nuevo en el mismo lugar** y dejan de estar unidos al resto.
+
+**Con solo el punto seleccionado**, cada elemento, menos el primero, recibe su propio punto.
+
+**Relaciones.** Las relaciones que tocaban el punto y solo lo que se separa se van con el punto nuevo. Las que unían las dos partes (una tangencia entre los dos, un punto medio…) **se pierden**. En ese caso, la app lo avisa y **pide confirmación**.
+
+**Cuándo se niega.** Se niega si un solo elemento usa el punto, si un script genera el punto, o si lo usa un texto o un vector. Separar punto se puede deshacer.
 
 ## Matriz lineal
 
 ![Matriz lineal](icons/array.svg) **Matriz lineal**: selecciona lo que quieres copiar.
 
-**Dirección 1.** Con una línea, va de su inicio a su fin; sin línea, es horizontal.
+**Dirección 1.** Si eliges una línea, la dirección va de su inicio a su fin. Sin línea, es horizontal.
 
-**Espaciado y número.** Define el espaciado y el *número total* (incluye el original; si solo das el espaciado, el total es 2).
+**Espaciado y número.** Define el espaciado y el *número total*. El número total incluye el original. Si solo das el espaciado, el total es 2.
 
-**Dirección 2.** Es opcional y llena una cuadrícula; sin línea es perpendicular a la 1.
+**Dirección 2.** Es opcional y llena una cuadrícula. Sin línea, es perpendicular a la dirección 1.
 
-**Resaltado.** Las direcciones elegidas se resaltan con una flecha en el lienzo.
+**Resaltado.** Una flecha en el lienzo resalta las direcciones elegidas.
 
 ## Matriz circular
 
-![Matriz circular](icons/array-circ.svg) **Matriz circular**: se define con estos datos:
+![Matriz circular](icons/array-circ.svg) **Matriz circular**: defínela con estos datos:
 
 - **Centro**: el origen o un punto que toques.
 - **Ángulo total**: 360° por defecto.
@@ -48,15 +78,15 @@ Sin puntos, lo divide en **n partes iguales**:
 
 ## Variables en Dividir y en las matrices
 
-Los campos de esas herramientas (número de partes, espaciado, número total, ángulos y omitir instancias) aceptan las cotas y las variables `x:valor` definidas en los textos, además de números y fórmulas.
+Los campos de esas herramientas (número de partes, espaciado, número total, ángulos y omitir instancias) aceptan números y fórmulas. También aceptan las cotas y las variables `x:valor` definidas en los textos.
 
 ### Campos de números enteros
 
-En los campos que piden un **entero** (número de partes, número total, instancias omitidas), una variable o fórmula se redondea al entero más cercano, como `round(variable;0)`; un número simple sí debe ser entero.
+Algunos campos piden un **entero** (número de partes, número total, instancias omitidas). En ellos, una variable o fórmula se redondea al entero más cercano, como `round(variable;0)`. Un número simple sí debe ser entero.
 
 ### Menú de variables
 
-Los diálogos tienen un **menú de variables** con un filtro (todas, dimensiones, ángulos, variables de texto): al elegir una se inserta su nombre en el campo donde estabas escribiendo, en la posición del cursor.
+Los diálogos tienen un **menú de variables** con un filtro (todas, dimensiones, ángulos, variables de texto). Al elegir una variable, su nombre se inserta en el campo donde escribías, en la posición del cursor.
 
 ## Copia espejo
 
@@ -66,7 +96,7 @@ Los puntos sobre el eje se comparten.
 
 ## Copias vinculadas
 
-**Copias vinculadas** (opción "Vincular las copias al original", activa por defecto): cada punto de la copia queda atado a su original con restricciones automáticas, así que la copia es una réplica rígida que **sigue al original** si lo mueves, lo giras o cambias su tamaño.
+**Copias vinculadas** (opción "Vincular las copias al original", activa por defecto): cada punto de la copia queda atado a su original con restricciones automáticas. Así la copia es una réplica rígida que **sigue al original** si lo mueves, lo giras o cambias su tamaño.
 
 ### Restricciones según la herramienta
 

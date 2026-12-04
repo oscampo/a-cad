@@ -1,4 +1,4 @@
-<!-- es: 2eebb92520 -->
+<!-- es: cd7857db7d -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -15,7 +15,7 @@ Tap the corner, tap the button again when it is already active, or press and hol
 
 Some items in a dropdown are not tools but **actions**: they run when you tap them and do not stay active (for example, Filter, Save or Close / open the spline).
 
-If you cannot find a button, tap its icon in the help: the help closes, the dropdown opens and the button is highlighted (see [Help and search](01-empezar.md#help-and-search)).
+If you cannot find a button, tap its icon in the help. The help closes, the dropdown opens and the button is highlighted (see [Help and search](01-empezar.md#help-and-search)).
 
 ## The groups at a glance
 
@@ -88,9 +88,9 @@ Both are explained in [Fillet (F) and Chamfer](03-seleccionar-y-editar.md#fillet
 
 - ![Copy](../icons/copy.svg) **Copy the selection (Ctrl+C)**. It is an action.
 - ![Paste](../icons/paste.svg) **Paste (Ctrl+V)**: tap the point where the center of what you copied goes.
-- ![Copy readable](../icons/copy-uni.svg) **Copy as readable text**: the selected texts, with their results, to the clipboard with common symbols (x⁵ − 10x³ + 15x, √2, ≤), to paste them into an email or a post. It is an action.
-- ![Copy LaTeX](../icons/copy-tex.svg) **Copy as LaTeX**: the same, in LaTeX ($x^{5} - 10x^{3} + 15x$), for Overleaf, GitHub or forums with formulas.
-- ![Copy A-CAD](../icons/copy-acad.svg) **Copy in A-CAD notation**: the same, as written in A-CAD (x^5-10*x^3+15*x), to paste it into another drawing.
+- ![Copy readable](../icons/copy-uni.svg) **Copy as readable text**: copies the selected texts, with their results, to the clipboard with common symbols (x⁵ − 10x³ + 15x, √2, ≤). It is useful for pasting them into an email or a post. It is an action.
+- ![Copy LaTeX](../icons/copy-tex.svg) **Copy as LaTeX**: copies the same, in LaTeX ($x^{5} - 10x^{3} + 15x$). It is useful for Overleaf, GitHub or forums with formulas.
+- ![Copy A-CAD](../icons/copy-acad.svg) **Copy in A-CAD notation**: copies the same, as written in A-CAD (x^5-10*x^3+15*x). It is useful for pasting it into another drawing.
 
 See [Copy / Paste](03-seleccionar-y-editar.md#copy--paste).
 
@@ -111,7 +111,7 @@ The dropdown is arranged in sections:
 - **GitHub**: ![Open from GitHub](../icons/gh-open.svg) **Open from GitHub…**, ![Save to GitHub](../icons/gh-save.svg) **Save to GitHub…** and ![Set up GitHub](../icons/props.svg) **Set up GitHub…**: see [GitHub](11-archivo-y-exportacion.md#github).
 - **Insert**: ![Insert image](../icons/image-plus.svg) **Insert image…** (see [Images](03-seleccionar-y-editar.md#images)) and ![Insert library](../icons/library.svg) **Insert library…** (see [Libraries](09-simulaciones-graficas.md#libraries)).
 - ![Data](../icons/database.svg) **Data…**: see [Device data](11-archivo-y-exportacion.md#device-data).
-- ![Export](../icons/export.svg) **Export…**: opens a box with the formats, ![PDF](../icons/pdf.svg) PDF, ![PNG](../icons/png.svg) PNG, ![SVG](../icons/svg.svg) SVG, ![SVG for laser cutting](../icons/laser.svg) SVG for laser cutting and ![DXF](../icons/dxf.svg) DXF; see [Export](11-archivo-y-exportacion.md#export).
+- ![Export](../icons/export.svg) **Export…**: opens a box with these formats: ![PDF](../icons/pdf.svg) PDF, ![PNG](../icons/png.svg) PNG, ![SVG](../icons/svg.svg) SVG, ![SVG for laser cutting](../icons/laser.svg) SVG for laser cutting and ![DXF](../icons/dxf.svg) DXF. See [Export](11-archivo-y-exportacion.md#export).
 
 ---
 

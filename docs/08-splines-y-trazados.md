@@ -15,24 +15,24 @@ Esos puntos se comportan como puntos libres hasta que los restrinjas.
 
 ## Es un elemento de primera clase
 
-Puede tener puntos sobre él, intersecciones y tangencias con líneas, círculos y arcos.
+Un spline puede tener puntos sobre él, intersecciones y tangencias con líneas, círculos y arcos.
 
-El solver las resuelve de forma exacta, no aproximada, junto con el resto del dibujo.
+El solver resuelve estas relaciones de forma exacta, no aproximada, junto con el resto del dibujo.
 
 ## Deformación
 
-Arrastrar un punto del spline, o un punto ligado a él, deforma la curva y el resto del dibujo sigue.
+Arrastra un punto del spline, o un punto ligado a él. La curva se deforma y el resto del dibujo sigue.
 
-**Seguidor.** Un seguidor (punto sobre el spline y sobre una recta, por ejemplo) recorre el perfil mientras mueves la recta.
+**Seguidor.** Un seguidor (por ejemplo, un punto sobre el spline y sobre una recta) recorre el perfil mientras mueves la recta.
 
-- Un punto ligado a un spline **abierto** no puede salirse de sus extremos: si lo intentas, la app avisa de un conflicto y deshace.
-- Al soltar un arrastre, un spline con relaciones recalcula sus parámetros internos para que no ondule si los puntos se movieron mucho; puede cambiar ligeramente de forma.
+- **Spline abierto:** un punto ligado a un spline abierto no puede salirse de sus extremos. Si lo intentas, la app avisa de un conflicto y deshace.
+- **Al soltar un arrastre:** un spline con relaciones recalcula sus parámetros internos, para que no ondule si los puntos se movieron mucho. Su forma puede cambiar ligeramente.
 
 ## Botón Spline
 
 ![Spline](icons/spline.svg) **Botón Spline** (barra): toca para dibujar un spline.
 
-**Desplegable.** Toca de nuevo o mantén presionado para abrir el [desplegable](desplegables.md#spline-y-trazados), que trae:
+**Desplegable.** Toca de nuevo o mantén presionado el botón para abrir el [desplegable](desplegables.md#spline-y-trazados), que trae:
 
 - Trazar punto
 - Borrar trayectoria
@@ -44,31 +44,31 @@ Arrastrar un punto del spline, o un punto ligado a él, deforma la curva y el re
 
 ## Trazar punto
 
-![Trazar punto](icons/trace.svg) **Trazar punto** hace que un punto dibuje su trayectoria al mover el mecanismo.
+![Trazar punto](icons/trace.svg) **Trazar punto** hace que un punto dibuje su trayectoria cuando mueves el mecanismo.
 
 **Trazado a spline.** ![Trazado a spline](icons/spline.svg) **Trazado a spline** convierte la trayectoria (la primera vuelta) en un spline editable.
 
 ## Equidistante
 
-![Equidistante](icons/spline.svg) **Equidistante** es una curva paralela a un spline a una distancia dada (por ejemplo el radio del rodillo de una leva).
+![Equidistante](icons/spline.svg) **Equidistante** es una curva paralela a un spline, a una distancia dada (por ejemplo, el radio del rodillo de una leva).
 
-Avisa si la distancia supera el radio de curvatura.
+La app avisa si la distancia supera el radio de curvatura.
 
 ## Cerrar / abrir
 
-![Cerrar o abrir el spline](icons/spline-closed.svg) **Cerrar / abrir** el spline seleccionado.
+![Cerrar o abrir el spline](icons/spline-closed.svg) **Cerrar / abrir** cierra o abre el spline seleccionado.
 
-En el SVG de corte y en el DXF salen como curvas exactas.
+En el SVG de corte y en el DXF, los splines salen como curvas exactas.
 
 ## Forma fija de un spline
 
-**Forma fija de un spline** (propiedades del spline) amarra sus puntos de control entre sí con distancias ocultas.
+**Forma fija de un spline** (en las propiedades del spline) amarra sus puntos de control entre sí con distancias ocultas.
 
-**Efecto.** La curva se mueve y gira como un cuerpo rígido y **no se deforma** cuando algo arrastra uno de sus puntos (por ejemplo, el perfil de un diente de engranaje que gira con su rueda).
+**Efecto.** La curva se mueve y gira como un cuerpo rígido. **No se deforma** cuando algo arrastra uno de sus puntos (por ejemplo, el perfil de un diente de engranaje que gira con su rueda).
 
-**Desmarcar.** Se desmarca para volver a editar la curva punto por punto.
+**Desmarcar.** Desmarca la opción para volver a editar la curva punto por punto.
 
-**Con matrices.** Úsala antes de copiar el spline en una matriz.
+**Con matrices.** Márcala antes de copiar el spline en una matriz.
 
 ---
 

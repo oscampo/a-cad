@@ -1,6 +1,6 @@
 # Conceptos básicos
 
-Las ideas que hay detrás de A-CAD. Si nunca has usado un CAD paramétrico, empieza aquí: con estas ideas claras, el resto del manual se entiende solo.
+Las ideas que hay detrás de A-CAD. Si nunca has usado un CAD paramétrico (un programa de diseño asistido por computadora cuyas medidas mandan sobre el dibujo), empieza aquí. Con estas ideas claras, el resto del manual se entiende solo.
 
 [Índice](README.md) · [1. Empezar →](01-empezar.md)
 
@@ -14,38 +14,38 @@ En un dibujo **paramétrico**, cada elemento guarda sus relaciones con los demá
 
 **Dibujo paramétrico.** Cada elemento guarda además sus **relaciones** con los demás: esta línea es horizontal, aquel círculo es tangente a ella, este punto está sobre ese arco, esta distancia mide 40.
 
-**Qué pasa al cambiar algo.** Cuando mueves algo o cambias una medida, el programa recoloca todo lo demás para que esas relaciones se sigan cumpliendo.
+**Qué pasa al cambiar algo.** Cuando mueves algo o cambias una medida, la app recoloca todo lo demás para que esas relaciones se sigan cumpliendo.
 
 ### Dos tiempos
 
-En A-CAD se trabaja en dos tiempos:
+En A-CAD trabajas en dos tiempos:
 
 1. **Dibujas la forma aproximada**, sin preocuparte por medidas exactas.
 2. **Le pones restricciones y cotas** hasta que la forma queda como la quieres. Las medidas exactas salen de las cotas, no de la mano.
 
-**La ventaja** aparece después: para cambiar el diseño basta con cambiar una cota, y todo lo que depende de ella se ajusta.
+**La ventaja** aparece después. Para cambiar el diseño basta con cambiar una cota, y todo lo que depende de ella se ajusta.
 
 ## Restricciones
 
 Una **restricción** es una relación geométrica que se mantiene siempre: horizontal, vertical, paralela, perpendicular, coincidente, punto medio, concéntrica, igual, tangente o fija.
 
-**Cómo se ponen.** Seleccionando los elementos y tocando el botón de la restricción (ver [Restricciones](05-restricciones.md)).
+**Cómo se ponen.** Selecciona los elementos y toca el botón de la restricción (ver [Restricciones](05-restricciones.md)).
 
-**Automáticas.** Muchas se crean solas al dibujar: si una línea queda horizontal o tangente porque aceptaste el bloqueo suave, la restricción queda puesta (ver [Dibujar](02-dibujar.md)).
+**Automáticas.** Muchas se crean solas al dibujar. Si una línea queda horizontal o tangente porque aceptaste el bloqueo suave, la restricción queda puesta (ver [Dibujar](02-dibujar.md)).
 
-**Numeración.** Cada restricción lleva un número por tipo (H1, ∥2, T1...), rotulado junto a sus elementos y con el que aparece en el [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos); solo los puntos que quedan sobre un elemento al dibujar (●) no se rotulan.
+**Numeración.** Cada restricción lleva un número por tipo (H1, ∥2, T1...). El número aparece rotulado junto a sus elementos y en el [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos). Solo los puntos que quedan sobre un elemento al dibujar (●) no se rotulan.
 
 ## Grados de libertad
 
 Los **grados de libertad** son las formas independientes en que un elemento se puede mover.
 
-- Un punto libre tiene dos (puede moverse en x y en y).
-- Una línea tiene los de sus dos extremos.
-- Cada restricción y cada cota quitan grados de libertad: una línea horizontal ya no puede inclinarse; si además fijas su longitud con una cota, solo puede trasladarse.
+- **Un punto libre** tiene dos (puede moverse en x y en y).
+- **Una línea** tiene los de sus dos extremos.
+- **Cada restricción y cada cota** quitan grados de libertad. Una línea horizontal ya no puede inclinarse. Si además fijas su longitud con una cota, solo puede trasladarse.
 
 ### Totalmente definido
 
-Un dibujo en el que nada puede moverse sin romper una relación está **totalmente definido**. No hace falta llegar ahí: en un mecanismo, justamente, se dejan libres los movimientos que interesan. Para ver qué queda libre, **arrastra**: lo que se mueve todavía tiene libertad.
+Un dibujo en el que nada puede moverse sin romper una relación está **totalmente definido**. No necesitas llegar ahí. En un mecanismo, justamente, dejas libres los movimientos que te interesan. Para ver qué queda libre, **arrastra**: lo que se mueve todavía tiene libertad.
 
 ### Errores típicos
 
@@ -62,7 +62,7 @@ El **solver** es el motor que, después de cada cambio, busca posiciones para to
 
 **Por qué importa la forma aproximada.** El solver parte de dónde están las cosas y busca la solución más cercana. Por eso **la forma aproximada importa**: si una tangencia puede ocurrir por dentro o por fuera, el solver elige la que está más cerca de lo que dibujaste.
 
-**Si no converge.** Si una restricción no converge, acerca un poco los elementos a la posición que quieres y vuelve a intentarlo.
+**Si no converge.** Si el solver no encuentra solución para una restricción (no converge), acerca un poco los elementos a la posición que quieres y vuelve a intentarlo.
 
 ## Cotas conductoras y de referencia
 
@@ -83,25 +83,25 @@ Las cotas tienen nombre: D1 para distancias, A1 para ángulos, R1 para radios, O
 
 Los textos del dibujo pueden calcular (ver [Texto y cálculo](07-texto-y-calculo.md)).
 
-**Variables y resultados.** `k:25` define una variable, `2*k=` muestra un resultado, y las fórmulas de las cotas pueden usar esas variables. También hay vectores, matrices y funciones propias.
+**Variables y resultados.** `k:25` define una variable y `2*k=` muestra un resultado. Las fórmulas de las cotas pueden usar esas variables. También hay vectores, matrices y funciones propias.
 
 ### Orden de lectura
 
-La página se lee como una hoja de cálculo matemática: **de arriba a abajo y, en una misma fila, de izquierda a derecha**. Una variable vale lo de su última definición antes del punto donde se usa, y se puede redefinir más abajo.
+La página se lee como una hoja de cálculo matemática: **de arriba a abajo y, en una misma fila, de izquierda a derecha**. Una variable vale lo de su última definición antes del punto donde se usa. Puedes redefinirla más abajo.
 
-**Uso antes de definir.** Si la usas antes de definirla, la app avisa que está definida más abajo.
+**Uso antes de definir.** Si usas una variable antes de definirla, la app avisa que está definida más abajo.
 
 ## Simulaciones gráficas
 
-Un mecanismo es un dibujo con grados de libertad a propósito: al arrastrar un eslabón, el solver recoloca los demás. Una **simulación** hace lo mismo pero en el tiempo (ver [Simulaciones gráficas](09-simulaciones-graficas.md)).
+Un mecanismo es un dibujo con grados de libertad a propósito: al arrastrar un eslabón, el solver recoloca los demás. Una **simulación** hace lo mismo a lo largo del tiempo (ver [Simulaciones gráficas](09-simulaciones-graficas.md)).
 
 ### Cómo funciona
 
-1. Un ![Actuador rotacional](icons/act-r.svg) ![Actuador lineal](icons/act-l.svg) **actuador** dice cómo se mueve una parte: un giro (rotacional) o un desplazamiento (lineal), con una expresión del tiempo `t` como `90*t`, o con una tabla.
+1. Un ![Actuador rotacional](icons/act-r.svg) ![Actuador lineal](icons/act-l.svg) **actuador** dice cómo se mueve una parte: un giro (rotacional) o un desplazamiento (lineal). Se define con una expresión del tiempo `t`, como `90*t`, o con una tabla.
 2. En cada instante, el solver resuelve el dibujo con el actuador en su posición.
-3. Las **gráficas** registran cualquier medida (una cota, la coordenada de un punto) contra el tiempo o contra otra medida, y los **trazados** dejan la trayectoria de un punto.
+3. Las **gráficas** registran cualquier medida (una cota, la coordenada de un punto) contra el tiempo o contra otra medida. Los **trazados** dejan la trayectoria de un punto.
 
-**Qué más se puede simular.** Los engranajes, la rueda y cremallera, y las relaciones que valen solo mientras dos elementos se tocan (topes, levas) amplían lo que se puede simular.
+**Qué más se puede simular.** También se pueden simular los engranajes, la rueda y cremallera, y las relaciones que valen solo mientras dos elementos se tocan (topes, levas).
 
 ## Glosario
 

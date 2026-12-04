@@ -1,7 +1,7 @@
-<!-- es: bd0f31fa66 -->
+<!-- es: 1af82d8b9a -->
 # 14. About
 
-The solver that solves the constraints, the libraries the app uses, and where the version history is.
+Which solver solves the constraints, which libraries the app uses, and where the version history is.
 
 [← 13. Known limits](13-limites-conocidos.md) · [Index](README.md)
 
@@ -9,9 +9,9 @@ The solver that solves the constraints, the libraries the app uses, and where th
 
 ## Solver and libraries
 
-**Solver.** The constraints are solved by **PlaneGCS**, the 2D geometric solver of the *Sketcher* module of **FreeCAD**, whose original code is by **Konstantinos Poulios** (© 2011, part of the FreeCAD project, LGPL license).
+**Solver.** **PlaneGCS** solves the constraints. It is the 2D geometric solver (the program that computes the constraints) of the *Sketcher* module of **FreeCAD**. Its original code is by **Konstantinos Poulios** (© 2011, part of the FreeCAD project, LGPL license).
 
-**Package.** The app uses it compiled to WebAssembly through the **@salusoft89/planegcs** package (v1.3.0), a wasm build and JavaScript wrapper by **Salusoft89**, licensed LGPL-2.0-or-later.
+**Package.** The app uses PlaneGCS compiled to WebAssembly through the **@salusoft89/planegcs** package (v1.3.0). It is a wasm build and a JavaScript wrapper by **Salusoft89**, licensed LGPL-2.0-or-later.
 
 **Links.**
 
@@ -22,15 +22,15 @@ The solver that solves the constraints, the libraries the app uses, and where th
 
 ## Splines in PlaneGCS
 
-Splines are **native cubic B-splines of PlaneGCS**: each spline point lies on its knot, the poles are auxiliary unknowns of the solver, and the drawn curve is the same one the solver solves.
+Splines are **native cubic B-splines of PlaneGCS**. Each spline point lies on its knot. The poles (the control points of the curve) are auxiliary unknowns of the solver. The drawn curve is the same one the solver solves.
 
-**Exact relationships.** The point on spline (`point_on_bspline`) and the tangencies with lines, circles and arcs (`angle_via_point_and_param`) are solved exactly.
+**Exact relationships.** The solver solves the point on spline (`point_on_bspline`) and the tangencies with lines, circles and arcs (`angle_via_point_and_param`) exactly.
 
-**Open splines.** In open ones, zero curvature at the ends is expressed with a midpoint constraint between poles.
+**Open splines.** In an open spline, a midpoint constraint between poles expresses zero curvature at the ends.
 
 ## Version history
 
-The detail of each version is in [CHANGELOG.md](https://github.com/oscampo/a-cad/blob/main/CHANGELOG.md), and the full manual in [docs/](https://github.com/oscampo/a-cad/tree/main/docs).
+The detail of each version is in [CHANGELOG.md, the change history](https://github.com/oscampo/a-cad/blob/main/CHANGELOG.md). The full manual is in [the docs/ folder of the repository](https://github.com/oscampo/a-cad/tree/main/docs).
 
 ---
 

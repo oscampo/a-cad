@@ -1,6 +1,6 @@
 # 11. Archivo y exportación
 
-Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG, PDF, SVG, DXF y SVG para corte láser.
+Aprende a guardar y abrir dibujos (también en un repositorio de GitHub) y a exportar a PNG, PDF, SVG, DXF y SVG para corte láser.
 
 [← 10. Estilo, capas y vista](10-estilo-capas-y-vista.md) · [Índice](README.md) · [12. Atajos de teclado →](12-atajos-de-teclado.md)
 
@@ -18,7 +18,7 @@ Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG,
 
 ## Exportar
 
-![Exportar](icons/export.svg) **Exportar…** abre un cuadro con todos los formatos, cada uno con una línea que dice para qué sirve:
+![Exportar](icons/export.svg) **Exportar…** abre un cuadro con todos los formatos. Cada formato lleva una línea que dice para qué sirve:
 
 - ![PDF](icons/pdf.svg) **PDF**: hojas vectoriales, para imprimir o compartir.
 - ![PNG](icons/png.svg) **PNG**: imagen del dibujo.
@@ -26,17 +26,17 @@ Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG,
 - ![SVG para corte láser](icons/laser.svg) **SVG para corte láser**: a escala real en mm, con corte y marcado (abre sus opciones).
 - ![DXF](icons/dxf.svg) **DXF**: para AutoCAD y otros programas CAD.
 
-El último formato que usaste queda resaltado; el orden no cambia.
+El último formato que usaste queda resaltado. El orden no cambia.
 
 ## GitHub
 
 ![Abrir de GitHub](icons/folder-open.svg) **GitHub** (Archivo → Guardar en GitHub / Abrir de GitHub / ![Configurar GitHub](icons/props.svg) Configurar GitHub) guarda y abre los .json en un **repositorio privado**.
 
-Sirve para seguir un dibujo en otro dispositivo y tener el historial de versiones (cada guardado es un commit).
+Te deja seguir un dibujo en otro dispositivo y tener el historial de versiones. Cada guardado es un commit (un registro de cambios en git).
 
 ### Configuración
 
-Se hace una vez por dispositivo. Se piden:
+Se hace una vez por dispositivo. La app te pide:
 
 - Repositorio (`usuario/repositorio`).
 - Rama.
@@ -45,15 +45,15 @@ Se hace una vez por dispositivo. Se piden:
 
 ### Seguridad del token
 
-El token queda solo en el almacenamiento de este navegador, no entra en los archivos ni en el .json.
+El token queda solo en el almacenamiento de este navegador. No entra en los archivos ni en el .json.
 
-Quien tenga acceso a tu navegador podría usarlo, por eso conviene el permiso mínimo y un repositorio solo para dibujos.
+Quien tenga acceso a tu navegador podría usarlo. Por eso conviene dar el permiso mínimo y usar un repositorio solo para dibujos.
 
 ### Conflictos y conexión
 
 Si el archivo cambió en GitHub desde la última vez que lo abriste o guardaste aquí (por ejemplo, lo editaste en otro dispositivo), la app pregunta antes de sobrescribir. No hay fusión automática: gana una versión.
 
-Sin conexión no funciona (el guardado local sigue disponible).
+Sin conexión, GitHub no funciona. El guardado local sigue disponible.
 
 ### Historial
 
@@ -61,13 +61,13 @@ El historial se ve en GitHub, en la pestaña del archivo → History.
 
 ## Administrar los archivos de GitHub
 
-**Administrar los archivos de GitHub** (Archivo → [Abrir de GitHub](#github)) es la lista de los dibujos del repositorio. Tocar un nombre lo abre.
+**Administrar los archivos de GitHub** (Archivo → [Abrir de GitHub](#github)) es la lista de los dibujos del repositorio. Toca un nombre para abrirlo.
 
 ### Seleccionar y actuar sobre varios
 
-Cada fila tiene una casilla para **seleccionar varios** («Todos» / «Ninguno»). Sobre la selección:
+Cada fila tiene una casilla para **seleccionar varios** («Todos» / «Ninguno»). Con la selección puedes:
 
-- **Papelera:** mueve a la subcarpeta `_papelera` del repositorio, no borra.
+- **Papelera:** mueve los archivos a la subcarpeta `_papelera` del repositorio. No los borra.
 - **Renombrar:** uno a la vez.
 - **Duplicar:** crea «nombre copia.json».
 - **Proteger** / «Quitar protección».
@@ -76,60 +76,62 @@ Cada fila tiene una casilla para **seleccionar varios** («Todos» / «Ninguno»
 
 La pestaña **Papelera** permite **Restaurar** o **Eliminar definitivamente**.
 
-Eliminar definitivamente sí es irreversible desde la app; el archivo sigue en el historial de git de GitHub.
+Eliminar definitivamente es irreversible desde la app. El archivo sigue en el historial de git de GitHub.
 
 ### Proteger
 
 Un archivo **protegido** (🔒) pide una segunda confirmación para ir a la papelera y otra para eliminarse del todo.
 
-La marca se guarda en el repositorio (`_ipad-cad.json`, dentro de la carpeta configurada), así vale en todos tus dispositivos, y viaja con el archivo al renombrarlo o moverlo.
+La marca se guarda en el repositorio (`_ipad-cad.json`, dentro de la carpeta configurada). Por eso vale en todos tus dispositivos y viaja con el archivo al renombrarlo o moverlo.
 
 ### Mover, renombrar y lotes
 
-Mover y renombrar crean el destino y luego borran el original: si algo falla a medias queda una copia de más, nunca se pierde el archivo.
+Mover y renombrar crean el destino y luego borran el original. Si algo falla a medias, queda una copia de más, pero nunca se pierde el archivo.
 
-Cada operación es un commit. En lotes grandes GitHub puede frenar las escrituras seguidas, y el aviso lista lo que no se pudo hacer.
+Cada operación es un commit. En lotes grandes, GitHub puede frenar las escrituras seguidas. El aviso lista lo que no se pudo hacer.
 
 ### Dibujo actual
 
-Arriba de la lista aparece **Dibujo actual**: el guardado automático de este dispositivo (la hora del último guardado y cuántos elementos tiene), con «Guardar en GitHub» y «Descartar y empezar nuevo».
+Arriba de la lista aparece **Dibujo actual**: el guardado automático de este dispositivo. Muestra la hora del último guardado y cuántos elementos tiene, con «Guardar en GitHub» y «Descartar y empezar nuevo».
 
 Solo existe en este dispositivo y se reabre solo al iniciar la app.
 
 ### Fecha, búsqueda y orden
 
-- **Fecha:** cada archivo muestra la **fecha de su último cambio** (se pide a GitHub en segundo plano, una por archivo; un archivo renombrado o restaurado cuenta desde ese movimiento).
+- **Fecha:** cada archivo muestra la **fecha de su último cambio**. La app la pide a GitHub en segundo plano, una por archivo. Un archivo renombrado o restaurado cuenta desde ese movimiento.
 - **Buscador:** filtra por nombre, sin distinguir mayúsculas ni acentos. Lo que el filtro oculta no se selecciona ni recibe acciones.
 - **Orden:** el botón alterna nombre / fecha (la más reciente primero).
 
 ## Guardar / Abrir
 
-El dibujo se guarda en un archivo .json (te pide el nombre).
+La app guarda el dibujo en un archivo .json y te pide el nombre.
 
-Además, la app recuerda el último dibujo **solo en este navegador**: guarda un .json para respaldar.
+Además, la app recuerda el último dibujo **solo en este navegador**. Guarda un .json para respaldarlo.
 
 ### Google Drive, iCloud y otras carpetas
 
-En el iPad, el iPhone y Android, **Guardar** (y también las exportaciones PNG, PDF, SVG y DXF) abre la hoja de **Compartir** del sistema: **Guardar en Archivos** deja elegir la carpeta, incluida **Google Drive** (con la app de Google Drive instalada), iCloud o el dispositivo. **Abrir** usa el selector de archivos del sistema, que también muestra Google Drive. En el PC, con Chrome o Edge se abre el diálogo **Guardar como** del sistema para elegir la carpeta: con **Google Drive para escritorio** instalado, la de Google Drive (la unidad G: en Windows); en otros navegadores, el archivo se descarga. Para abrir, el selector de archivos también llega a esa carpeta.
+**En iPad, iPhone y Android**, **Guardar** (y también las exportaciones PNG, PDF, SVG y DXF) abre la hoja de **Compartir** del sistema. **Guardar en Archivos** deja elegir la carpeta: Google Drive (con la app de Google Drive instalada), iCloud o el dispositivo. **Abrir** usa el selector de archivos del sistema, que también muestra Google Drive.
 
-Si el archivo tarda en generarse (un PDF grande), aparece «… está listo» con el botón **Guardar o compartir…** (en el PC, **Guardar…**): el sistema pide un toque o clic nuevo para abrir la hoja o el diálogo.
+**En el PC**, con Chrome o Edge se abre el diálogo **Guardar como** del sistema para elegir la carpeta. Con **Google Drive para escritorio** instalado, puedes elegir la carpeta de Google Drive (la unidad G: en Windows). En otros navegadores, el archivo se descarga. Para abrir, el selector de archivos también llega a esa carpeta.
+
+Si el archivo tarda en generarse (un PDF grande), aparece «… está listo» con el botón **Guardar o compartir…** (en el PC, **Guardar…**). El sistema pide un toque o clic nuevo para abrir la hoja o el diálogo.
 
 ## Datos del dispositivo
 
-![Datos](icons/folder-open.svg) **Archivo → Datos…** muestra la carpeta de datos de este dispositivo, común a todos los dibujos: los textos que guarda `wfile(valor, Nombre)` y lee `rfile(Nombre)` (ver [Datos entre dibujos](funciones.md#datos-entre-dibujos)), y los archivos de audio.
+![Datos](icons/folder-open.svg) **Archivo → Datos…** muestra la carpeta de datos de este dispositivo, común a todos los dibujos. Contiene los textos que guarda `wfile(valor, Nombre)` y lee `rfile(Nombre)` (ver [Datos entre dibujos](funciones.md#datos-entre-dibujos)), y los archivos de audio.
 
 ### Importar y administrar
 
-**Importar…** agrega un archivo. Un archivo de audio se pide con un nombre, se reduce a un canal, 16 kHz y 8 bits, unos 16 KB por segundo, y suena con `play("nombre")` (ver [Sonidos](funciones.md#sonidos)).
+**Importar…** agrega un archivo. Para un audio, la app te pide un nombre. Luego lo reduce a un canal, 16 kHz y 8 bits (unos 16 KB por segundo). El audio suena con `play("nombre")` (ver [Sonidos](funciones.md#sonidos)).
 
 Cada dato se puede **probar** (audio), **exportar** y **borrar**.
 
 ### Qué viaja con el dibujo
 
-- Un dibujo lleva consigo, al guardarlo, los audios que nombra entre comillas (también dentro de una biblioteca).
-- Al abrirse los restaura si faltan en el dispositivo, sin pisar uno que ya exista con ese nombre (si es distinto, avisa y usa el del dispositivo).
-- Un nombre armado con una variable, como `play(n)`, no se detecta y no viaja con el dibujo.
-- Los textos de `wfile` no viajan con el dibujo.
+- **Al guardar:** un dibujo lleva consigo los audios que nombra entre comillas (también dentro de una biblioteca).
+- **Al abrir:** la app restaura los audios si faltan en el dispositivo. No pisa uno que ya exista con ese nombre: si es distinto, avisa y usa el del dispositivo.
+- **Nombres con variable:** un nombre armado con una variable, como `play(n)`, no se detecta y no viaja con el dibujo.
+- **Textos de `wfile`:** no viajan con el dibujo.
 
 ## PNG
 
@@ -141,12 +143,12 @@ Cada dato se puede **probar** (audio), **exportar** y **borrar**.
 
 ![PDF](icons/pdf.svg) **PDF** genera un archivo PDF con una hoja por cada página del dibujo y lo guarda como cualquier otro archivo (en el iPad: Descargas, o Compartir → Guardar en Archivos).
 
-- Es **vectorial**: líneas, rellenos, gráficas y ecuaciones se ven nítidos con cualquier aumento, y el texto se puede seleccionar y buscar.
-- Cada hoja tiene el tamaño exacto de la página (carta o A4), sin márgenes ni encabezados agregados; lo que se sale de la hoja no aparece. Sin página, sale una sola hoja del tamaño de lo dibujado.
-- **Fuentes**: van incrustadas en el PDF: TeX Gyre Termes para Times (el mismo diseño y los mismos anchos; es la de las ecuaciones) y Liberation para Helvetica/Arial y Courier New (solo las letras que se usan), que miden igual que las de la pantalla; así el texto queda en el mismo lugar. Las demás fuentes (Palatino, Optima, las manuscritas…) salen en la Liberation más parecida, ajustada al mismo ancho. Una letra que ninguna tiene se reemplaza por la más parecida (por ejemplo `⋅` por `·`); si no hay reemplazo, el aviso final la nombra.
-- Grosores de línea y letras de cotas y gráficas salen como se ven en la pantalla a tamaño real.
-- Si una gráfica todavía se está calculando, espera a que termine.
-- La primera vez descarga las fuentes (entre 140 y 400 KB por estilo); después funciona sin conexión.
+- **Vectorial**: líneas, rellenos, gráficas y ecuaciones se ven nítidos con cualquier aumento. El texto se puede seleccionar y buscar.
+- **Tamaño de hoja**: cada hoja tiene el tamaño exacto de la página (carta o A4), sin márgenes ni encabezados agregados. Lo que se sale de la hoja no aparece. Sin página, sale una sola hoja del tamaño de lo dibujado.
+- **Fuentes**: van incrustadas en el PDF. TeX Gyre Termes reemplaza a Times (el mismo diseño y los mismos anchos; es la fuente de las ecuaciones). Liberation reemplaza a Helvetica/Arial y a Courier New (solo las letras que se usan). Ambas miden igual que las fuentes de la pantalla, así que el texto queda en el mismo lugar. Las demás fuentes (Palatino, Optima, las manuscritas…) salen en la Liberation más parecida, ajustada al mismo ancho. Una letra que ninguna tiene se reemplaza por la más parecida (por ejemplo `⋅` por `·`). Si no hay reemplazo, el aviso final la nombra.
+- **Grosores y letras**: los grosores de línea y las letras de cotas y gráficas salen como se ven en la pantalla a tamaño real.
+- **Gráficas en cálculo**: si una gráfica todavía se está calculando, el PDF espera a que termine.
+- **Primera vez**: la app descarga las fuentes (entre 140 y 400 KB por estilo). Después funciona sin conexión.
 
 ## SVG CUT
 
@@ -158,7 +160,7 @@ Cada *clase de línea* (tipo, color y grosor) se manda a:
 - **Marcado** (otro color, por ejemplo pliegues).
 - **Omitir.**
 
-Sale en dos grupos, "corte" y "marcado". No salen cotas, textos, puntos ni rellenos.
+El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, puntos ni rellenos.
 
 ---
 

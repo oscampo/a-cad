@@ -16,13 +16,13 @@ Selecciona los elementos y pulsa el botón. Cada botón indica qué selección n
 
 ![Distribuir ↔](icons/con-dsh.svg) ![Distribuir ↕](icons/con-dsv.svg) **Distribuir ↔ / Distribuir ↕** se aplican a 3 o más puntos o textos (un texto, por su punto de inserción).
 
-**Resultado.** Quedan **igualmente espaciados** en horizontal (x) o en vertical (y), entre los dos de los extremos (el de más a la izquierda y el de más a la derecha, o el de más abajo y el de más arriba), que no se mueven al aplicarla.
+**Resultado.** Los puntos quedan **igualmente espaciados** en horizontal (x) o en vertical (y). Los dos de los extremos (el de más a la izquierda y el de más a la derecha, o el de más abajo y el de más arriba) no se mueven al aplicarla.
 
 **La otra coordenada.** Queda libre: para alinearlos además, usa Horizontal o Vertical.
 
-**Comportamiento.** Es una restricción como las demás: la separación es una incógnita, así que si arrastras un extremo los de en medio se reparten de nuevo, y si arrastras uno de en medio se mueven todos.
+**Comportamiento.** Es una restricción como las demás: la separación es una incógnita. Si arrastras un extremo, los de en medio se reparten de nuevo. Si arrastras uno de en medio, se mueven todos.
 
-**Rótulo.** Se rotula ↔1, ↕1 junto a cada punto.
+**Rótulo.** Cada punto lleva el rótulo ↔1 o ↕1.
 
 ## Paralela / Perpendicular
 
@@ -48,13 +48,13 @@ Selecciona los elementos y pulsa el botón. Cada botón indica qué selección n
 
 **Cuál manda.** El centro del primero manda y los demás centros coinciden con él.
 
-**Si ya coinciden.** Si ya comparten el centro, avisa y no agrega nada.
+**Si ya coinciden.** Si ya comparten el centro, la app avisa y no agrega nada.
 
 ## Igual
 
 ![Igual](icons/equal.svg) **Igual** se aplica a 2 líneas (igual longitud) o a 2 círculos/arcos (igual radio).
 
-**Redondeo y chaflán.** Al redondear o achaflanar una esquina, la igualdad de longitudes de las líneas que se acortan pasa a ser una igualdad de distancias entre su otro extremo y el vértice virtual de la esquina (se ve como «=» junto a esos puntos).
+**Redondeo y chaflán.** Al redondear o achaflanar una esquina, las líneas se acortan. Entonces la igualdad de sus longitudes pasa a ser una igualdad de distancias, entre el otro extremo de cada línea y el vértice virtual de la esquina. Se ve como «=» junto a esos puntos.
 
 ## Tangente
 
@@ -76,19 +76,19 @@ Con elipses y splines aparece el punto de contacto.
 
 ## Marca de referencia
 
-**Marca de referencia** (propiedades de un punto, **Marca de referencia en** y la línea): una marca **no es un punto fijo**.
+**Marca de referencia** se pone en las propiedades de un punto, con **Marca de referencia en** y la línea. Una marca **no es un punto fijo**.
 
 ### Cómo funciona
 
-El solver no la mueve mientras resuelve, pero después de cada cambio se **proyecta sobre su línea**, que ya está en su nueva posición y orientación. Así se desliza sola a lo largo de la línea, arrastrada por ella, y **recuerda lo recorrido**: la distancia entre la marca y otro punto de la línea acumula el camino.
+El solver no la mueve mientras resuelve. Después de cada cambio, la marca se **proyecta sobre su línea**, que ya está en su nueva posición y orientación. Así se desliza sola a lo largo de la línea, arrastrada por ella, y **recuerda lo recorrido**: la distancia entre la marca y otro punto de la línea acumula el camino.
 
-**Frente a una cota de posición.** Una cota de posición no puede hacerlo, porque vuelve al mismo valor al cerrar un recorrido; la marca sí.
+**Frente a una cota de posición.** Una cota de posición no puede recordar lo recorrido, porque vuelve al mismo valor al cerrar un recorrido. La marca sí puede.
 
 **Aspecto.** Se dibuja como una **x**.
 
 ### Reiniciar marcas
 
-![Reiniciar marcas](icons/mark-reset.svg) **Reiniciar marcas** (botón del grupo Spline, o **Reiniciar** en las propiedades del punto) devuelve cada marca a su *referencia*: la distancia sobre la línea, desde su primer extremo, que tenía al asignarla.
+![Reiniciar marcas](icons/mark-reset.svg) **Reiniciar marcas** (botón del grupo Spline, o **Reiniciar** en las propiedades del punto) devuelve cada marca a su *referencia*. La referencia es la distancia sobre la línea, desde su primer extremo, que tenía la marca al asignarla.
 
 **Para qué sirve.** Sirve para colocar el mecanismo en otro lugar y empezar la lectura de nuevo desde cero.
 
@@ -96,9 +96,9 @@ El solver no la mueve mientras resuelve, pero después de cada cambio se **proye
 
 ### Usos
 
-Sirve para rieles, ruedas que ruedan sobre una línea que gira y planímetros.
+Úsala en rieles, en ruedas que ruedan sobre una línea que gira y en planímetros.
 
-**Ejemplo, el planímetro polar.** El polo y el brazo con el trazador P siguen el contorno de una figura; el riel (perpendicular al brazo) pasa por P y lleva una marca.
+**Ejemplo, el planímetro polar.** El polo y el brazo con el trazador P siguen el contorno de una figura. El riel (perpendicular al brazo) pasa por P y lleva una marca.
 
 - D = distancia de la marca a P (solo lectura).
 - El giro de la rueda es `(D-D0)/(O1/2)`.
@@ -106,30 +106,30 @@ Sirve para rieles, ruedas que ruedan sobre una línea que gira y planímetros.
 
 ### Reglas y límite
 
-- Una marca pertenece a una sola línea y no puede ser extremo de ella.
-- Si se borra la línea, deja de ser marca.
-- Las copias y matrices la reasignan a la copia de su línea.
+- **Una sola línea:** una marca pertenece a una sola línea y no puede ser extremo de ella.
+- **Borrar la línea:** si se borra la línea, la marca deja de serlo.
+- **Copias y matrices:** las copias y las matrices reasignan la marca a la copia de su línea.
 
-**Límite.** La marca avanza por pasos (cada resolución), así que el recorrido acumulado tiene un error que baja con arrastres más finos (en el planímetro, 2 a 4 % con arrastre normal).
+**Límite.** La marca avanza por pasos (cada resolución), así que el recorrido acumulado tiene un error. El error baja con arrastres más finos (en el planímetro, 2 a 4 % con arrastre normal).
 
 ## Indicadores
 
-Cada relación se rotula con su letra y número junto a los elementos que involucra (los mismos número y letra en todos).
+Cada relación se rotula con su letra y número junto a los elementos que involucra. Todos llevan la misma letra y el mismo número.
 
 - **Un punto con una línea, un círculo o un arco:** junto al punto y al elemento.
 - **Una horizontal o vertical entre 2 puntos:** junto a los dos.
-- **Engranaje:** se marcan con **G**.
-- ![Cremallera](icons/rack.svg) **[Cremallera](09-simulaciones-graficas.md#cremallera):** las de rueda y cremallera se marcan con **Cr**.
+- **Engranaje:** las relaciones de engranaje se marcan con **G**.
+- ![Cremallera](icons/rack.svg) **[Cremallera](09-simulaciones-graficas.md#cremallera):** las relaciones de rueda y cremallera se marcan con **Cr**.
 
 ## Restricciones redundantes
 
-![Redundantes](icons/redundant.svg) Una restricción redundante no agrega información (otras ya implican lo mismo) y hace más lento cada cálculo, porque el solver resuelve dos veces y las diagnostica.
+![Redundantes](icons/redundant.svg) Una restricción redundante no agrega información, porque otras ya implican lo mismo. Hace más lento cada cálculo, porque el solver resuelve dos veces y las diagnostica.
 
-**Quitarlas.** El botón **Redundantes** (grupo Restricciones) las lista y ofrece quitarlas; al abrir un archivo que las tenga aparece un aviso.
+**Quitarlas.** El botón **Redundantes** (grupo Restricciones) las lista y ofrece quitarlas. Al abrir un archivo que las tenga, aparece un aviso.
 
-**Cotas con nombre.** Las cotas con nombre no se quitan solas (pueden alimentar fórmulas).
+**Cotas con nombre.** Las cotas con nombre no se quitan solas, porque pueden alimentar fórmulas.
 
-**Si algo no se deja mover.** Si arrastras algo y no se mueve nada porque el solver no encuentra solución con las relaciones actuales, un aviso lo dice y nombra las relaciones cuya eliminación lo destraba (con quitar una basta). Un caso típico: una tangencia entre dos piezas de una misma elipse, que son casi la misma curva.
+**Si algo no se deja mover.** Si arrastras algo y no se mueve nada, porque el solver no encuentra solución con las relaciones actuales, un aviso lo dice. El aviso nombra las relaciones cuya eliminación lo destraba (con quitar una basta). Un caso típico: una tangencia entre dos piezas de una misma elipse, que son casi la misma curva.
 
 ## Numeración
 
@@ -139,7 +139,7 @@ Cada restricción lleva un número por tipo (H1, H2, ⟂1, ∥1, =1, ●1, T1...
 
 **Reutilización.** El número no se reutiliza si borras la restricción.
 
-**Árbol de elementos.** En el [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos) cada restricción aparece con su número: tócala para seleccionarla junto con sus elementos y llevar el lienzo hasta ahí.
+**Árbol de elementos.** En el [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos) cada restricción aparece con su número. Tócala para seleccionarla junto con sus elementos y llevar el lienzo hasta ahí.
 
 **Automáticas.** Las restricciones automáticas que ponen un punto sobre un elemento al dibujar (●) no se rotulan.
 
