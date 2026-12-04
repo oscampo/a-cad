@@ -137,6 +137,22 @@ t('«Mostrar solo el resultado» (valOnly): cada «expr=» se dibuja como su val
   assert.equal(s(h), '$$saludo="“Tu turno”"$$'); // sin la propiedad, con ellas
 });
 
+t('«Mostrar solo el resultado» (valOnly) también en «x:expr=»: solo el valor; «x:expr» sin «=» se dibuja igual', () => {
+  const d = newDoc(); d.decimal = '.';
+  const T = (q, y, o = {}) => Object.assign(d.texts[addText(d, addPoint(d, 0, y), q, {})], o);
+  const s = (x) => clean(shownText(d, x).text);
+  const a = T('$$k:3*2=$$', 100, { valOnly: true }), b = T('$$k:3*2=$$', 90), c = T('$$m:3*2$$', 80, { valOnly: true });
+  const e = T("$$F:2.5'kN=$$", 70, { valOnly: true }), f = T('$$v:[1, 2]=$$', 60, { valOnly: true }), g = T('$$u:"Tu turno"=$$', 50, { valOnly: true });
+  const h = T('$$p:2\nq:p*3=\nq*2=$$', 40, { valOnly: true });
+  assert.equal(s(a), '$$6$$');
+  assert.equal(s(b), '$$k:=3*2=6$$'); // sin la propiedad, como siempre
+  assert.equal(s(c), '$$m:=3*2$$'); // sin «=» no hay resultado que mostrar: igual
+  assert.equal(s(e), '$$2.5 " kN"$$'); // con su unidad
+  assert.match(s(f), /^\$\$.*1.*2.*\$\$$/); assert.ok(!/v:/.test(s(f)), s(f)); // un vector: su valor
+  assert.equal(s(g), '$$Tu turno$$'); // una cadena, sin comillas
+  assert.equal(s(h), '$$p:=2\n6\n12$$'); // mezclado con definiciones y salidas
+});
+
 t('una definición cuyo valor es el vector que devuelve una función se dibuja como su fórmula (con «=», también su valor)', () => {
   const d = newDoc(); d.decimal = '.';
   const T = (q, y) => d.texts[addText(d, addPoint(d, 0, y), q, {})];

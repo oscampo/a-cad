@@ -6374,7 +6374,7 @@ function openProps(h, extra) {
       const vo = document.createElement('input');
       vo.type = 'checkbox'; vo.checked = !!o.valOnly; vo.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
       vo.onchange = () => { pushUndo(); if (vo.checked) propObj().valOnly = true; else delete propObj().valOnly; afterChange(); };
-      body.appendChild(propRow('Mostrar solo el resultado (expr= se dibuja como su valor)', vo));
+      body.appendChild(propRow('Mostrar solo el resultado (expr= y x:expr= se dibujan como su valor)', vo));
     }
     const an = document.createElement('div');
     an.className = 'txa';

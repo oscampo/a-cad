@@ -1131,7 +1131,7 @@ They are used in any formula: Dimensions, texts (`p12.x=`), actuators and Graphs
 
 - ***Readable***: Rotates 180° a text that would end up upside down.
 
-- **Show only the result**: In a text that is only `expr=`, it draws the value without the formula: a number, a table or a message. It only works if the text has nothing else besides that output.
+- **Show only the result**: It draws each `expr=` output as its value only, without the formula: a number, a table or a message. It also works for `x:expr=`: the value is drawn, not the definition (`k:3*2=` looks like "6"). A definition without `=` is drawn as before.
 
   - **Strings.** If the result is a string or a vector of strings, it comes out as normal text, one line per string and with its spaces, in the text's font. It is useful for a console or a board.
   - **Code.** A vector of strings that starts and ends with `` "```" `` is drawn as a code block, in the chosen font or monospaced if none was chosen.

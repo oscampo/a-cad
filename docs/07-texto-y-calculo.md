@@ -1131,7 +1131,7 @@ Se usan en cualquier fórmula: cotas, textos (`p12.x=`), actuadores y gráficas.
 
 - ***Legible***: Gira 180° el texto que quedaría boca abajo.
 
-- **Mostrar solo el resultado**: En un texto que es solo `expr=`, dibuja el valor sin la fórmula: un número, una tabla o un mensaje. Solo vale si el texto no lleva nada más que esa salida.
+- **Mostrar solo el resultado**: Dibuja cada salida `expr=` solo como su valor, sin la fórmula: un número, una tabla o un mensaje. También vale para `x:expr=`: se dibuja el valor y no la definición (`k:3*2=` se ve «6»). Una definición sin `=` se dibuja igual.
 
   - **Cadenas.** Si el resultado es una cadena o un vector de cadenas, sale como texto normal, una línea por cadena y con sus espacios, en la fuente del texto. Sirve para una consola o un tablero.
   - **Código.** Un vector de cadenas que empieza y termina con `` "```" `` se dibuja como un bloque de código, en la fuente elegida o monoespaciada si no se eligió ninguna.

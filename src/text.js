@@ -352,6 +352,11 @@ function textValue1(doc, t) {
     if (!mx && bigC && /^\s*\[/.test(p.expr) && !p.unit) return p.pre + IT0 + shown + ':=' + IT1 + showStr(val, true) + p.post; // una matriz grande con texto escrita a mano (mas de 8 filas o columnas): su valor recortado, como una numerica (las primeras, «⋮» y las ultimas); doble toque la abre entera. Una pequena sigue como se escribio
     // «x:expr==»: «≡» y el resultado simbolico (lo calculo el orden de lectura); «…» mientras carga el motor
     const symShown = p.symq ? '-=' + symShow(st.symRes.get(dk)) : '';
+    // «Mostrar solo el resultado» con «x:expr=» (o «x:expr==»): solo el valor, sin «x:=expr»; una definicion sin «=» se dibuja igual
+    if (t.valOnly && (p.eq !== undefined || p.symq)) {
+      const v = p.symq ? symShow(st.symRes.get(dk)) : mx ? matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) : shownVal.replace(/^=/, '');
+      return p.pre + v.replace(/^("?)“([^”]*)”("?)$/, '$1$2$3').replace(typeof val?.str === 'string' ? /^"(.*)"$/s : /^$\b/, '$1') + p.post; // una cadena, sin sus comillas
+    }
     return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + (p.formula ? ':-=' : ':=') + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
   };
   const symShow = (res) => (res?.text !== undefined ? outStr(res.text, (q) => showU(wrapNames(q))) : res?.pending ? '…' : '⚠'); // una cadena del resultado («a*"1"») se dibuja como las de la entrada
