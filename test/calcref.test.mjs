@@ -41,7 +41,7 @@ t('la ayuda documenta «x:expr=»', () => {
 
 t('el HTML se arma: una tabla por grupo, sin «<» sin escapar dentro de un ejemplo', () => {
   const h = calcRefHtml();
-  assert.equal((h.match(/<table class="fref">/g) || []).length, CALC_GROUPS.length);
+  assert.equal((h.match(/<ul class="fref">/g) || []).length, CALC_GROUPS.length);
   assert.ok(!/<code>[^<]*<(?!\/code>)[^>]*>[^<]*<\/code>/.test(h.replace(/<br>/g, '')), 'un ejemplo con «<» sin escapar romperia la tabla');
   for (const g of CALC_GROUPS) for (const r of g.rows) assert.equal(r.length >= (g.head || [0, 0, 0, 0]).length, true, `${g.title}: fila con menos columnas que la cabecera`);
 });

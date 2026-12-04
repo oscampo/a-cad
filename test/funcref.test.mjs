@@ -41,7 +41,7 @@ t('la referencia nombra todas las funciones y constantes del evaluador', () => {
 
 t('el HTML de la referencia se arma y escapa los signos de comparacion', () => {
   const h = funcRefHtml();
-  assert.equal((h.match(/<table class="fref">/g) || []).length, FUNC_GROUPS.length);
+  assert.equal((h.match(/<ul class="fref">/g) || []).length, FUNC_GROUPS.length);
   assert.ok(h.includes('<code>0.1+0.2==0.3</code>'));
   assert.ok(!/<code>[^<]*<(?!\/code>)[^>]*>[^<]*<\/code>/.test(h.replace(/<br>/g, '')), 'un ejemplo con «<» sin escapar romperia la tabla');
 });
