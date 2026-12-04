@@ -446,7 +446,24 @@ export function evalRangeDef(rg, unit, vars) {
   if (!fit) throw new Error(`da ${unitMsg(r.dim)}, que no se puede expresar en ${unit} (${unitMsg(u.d)})`);
   return fit;
 }
-let memoKey = null, memoSt = null;
+// Resultados de leer los textos, por clave (ver textVarState). Varios, no uno: una simulacion o una grafica alternan lecturas con distintos puntos
+// de la pagina (las variables de todo el dibujo y las que ve una grafica) y con uno solo cada lectura borraba la anterior.
+// Cada dibujo (objeto) tiene los suyos: dos dibujos con los mismos textos pero otras opciones no se confunden.
+const memos = new WeakMap(), MEMO_MAX = 6;
+const memoOf = (doc) => memos.get(doc) || memos.set(doc, new Map()).get(doc);
+// Para reusar el resultado de leer los textos solo cuentan las cotas y medidas del dibujo que los textos nombran: una simulacion mueve el mecanismo
+// en cada paso (cambian p3.x, l2.len…) y, si ningun texto las lee, recalcular todo (un odesolve, por ejemplo) daria lo mismo. Si un texto puede leer
+// el dibujo sin nombrar la variable (un elemento por su nombre, eval, str2num, typeof, solve, o generar objetos), se usan todas, como antes.
+const DYN_READ = /\b[plcaestgk]\d+\b|\b(?:eval|str2num|typeof|isa|solve|point|line|circle|arc|ellipse|spline|text)\s*\(/;
+export function slimDims(events, dimVars) {
+  // el texto que se calcula (no los ids de los textos ni sus posiciones): una biblioteca insertada cuenta como lectura que no se ve
+  const src = events.map((e) => (e.lib ? 'eval(' : [e.expr, e.name, e.params && e.params.join(' '), e.fvars && JSON.stringify(e.fvars), e.bnames && JSON.stringify(e.bnames)].filter(Boolean).join(' '))).join(' ; ');
+  if (DYN_READ.test(src)) return dimVars;
+  const out = {};
+  // «ini.x» cuenta si el texto nombra «ini» (aunque sea solo, sin la propiedad: un elemento puede llegar por su nombre a una funcion propia)
+  for (const n in dimVars) if (src.includes(n.includes('.') ? n.slice(0, n.indexOf('.')) : n)) out[n] = dimVars[n];
+  return out;
+}
 // Unidades de usuario: una linea de un texto de calculo «1'vuelta:2π'rad», «1.70'm:1'persona» o «1'persona:'persona» (una unidad base
 // nueva). Es una igualdad entre dos cantidades con exactamente una unidad nueva, en cualquiera de los dos lados; valen en todo el
 // documento (no siguen el orden de lectura) y no aceptan prefijos. No puede redefinir una unidad que ya existe (con o sin prefijo: «mm»).
@@ -640,8 +657,11 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
   const blockErr = (tid, msg) => { if (!st.blockErrs.has(tid)) st.blockErrs.set(tid, msg); };
   const events = readingEvents(doc, probes);
   if (!events.some((e) => e.kind !== 'dim')) return st; // sin definiciones ni salidas: nada que leer
-  const key = JSON.stringify([events, dimVars, [...dimNames], listNames(), angleRad(), emptyIsStr(), unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
-  if (key === memoKey && !genActive()) return memoSt; // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
+  const evJson = JSON.stringify(events), memo = memoOf(doc);
+  // las opciones del dibujo que cambian como se calcula lo mismo (setAngleMode): indicador decimal, tolerancia de ≈, notacion cientifica, sistema de unidades, sintaxis
+  const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
+  const key = JSON.stringify([evJson, slimDims(events, dimVars), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
+  if (!genActive() && memo.has(key)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); return hit; } // (se vuelve a poner al final: el que menos se usa sale primero) // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
   const check = (d) => { // ¿vale la definicion? (motivo si no)
     if (d.err) return `script «${d.name || '…'}»: ${d.err}`; // un script con un error de sintaxis (con su linea)
@@ -845,6 +865,6 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     } else back(e.name); // una definicion que falla deja la variable sin definir (o vuelve a la cota del mismo nombre)
   }
   genAsg(null);
-  memoKey = key; memoSt = st;
+  memo.set(key, st); if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value);
   return st;
 }

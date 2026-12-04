@@ -72,7 +72,7 @@ t('se muestra con el indicador del dibujo', () => {
   assert.match(s, /\[0,333; 0,5 \| 3; 4\]/); // matriz: elementos con «;» y filas con «|»
   assert.match(s, /x:=2\/3=0,667/);
   assert.match(s, /M:=1\.5\*2=3/);
-  d.decimal = '.';
+  setDocDecimal(d, '.'); // como en la app: cambiar el indicador reescribe los textos («|» no existe con punto decimal) y se vuelve a leer
   assert.match(plainText(textValue(d, d.texts[tx])), /\[0\.333, 0\.5; 3, 4\]/);
   assert.match(plainText(textValue(d, d.texts[tx])), /x:=2\/3=0\.667/);
 });
