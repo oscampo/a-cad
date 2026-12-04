@@ -1,4 +1,4 @@
-<!-- es: 73c593cad9 -->
+<!-- es: 56fcbe7234 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -34,6 +34,8 @@ Each actuator is given a **displacement** or a **speed** with respect to time `t
 ### Edit and delete
 
 Tap their label, or their name in the [element tree](10-estilo-capas-y-vista.md#element-tree) (group "Actuators"), to edit or delete them. The [selection filter](03-seleccionar-y-editar.md#filter) can turn off "Actuators and graphs".
+
+An actuator can also be on a [layer](10-estilo-capas-y-vista.md#layers). When you create it, it takes the current layer, and you change it in its window (**Layer** field). With the layer hidden, it cannot be seen or touched, but it **keeps working**: it moves the drawing in the simulation and its values stay available to formulas and graphs.
 
 ### Simulation
 

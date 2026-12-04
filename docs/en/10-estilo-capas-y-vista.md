@@ -1,4 +1,4 @@
-<!-- es: 76465130da -->
+<!-- es: a0ee25f1be -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -95,6 +95,8 @@ Copy and paste, split and trim keep the layer of the original.
 **Dimensions** and **leaders** also have a layer. When you create them they get the current one, and you change it in their window, with a double tap.
 
 With the layer off they are not visible and are not exported. A dimension still measures or drives through its formula, for example one that moves a part from a calculation.
+
+**Actuators** also have a layer: you change it in their window (**Layer** field). With the layer off they are not visible, but they keep moving the drawing in the simulation.
 
 ## View
 

@@ -35,12 +35,13 @@ export function allLtypes(doc) {
 // ---- capas: doc.layers = { id: { name, on } }, doc.curLayer = capa actual (null = ninguna). Cada elemento lleva
 // layer (id) si pertenece a una capa; sin esa propiedad es de la capa "ninguna". Una capa apagada oculta sus elementos.
 const stamp = (doc) => (doc.curLayer && doc.layers?.[doc.curLayer] ? { layer: doc.curLayer } : {});
+export const layerStamp = stamp; // { layer } de la capa actual, o nada: para lo que se crea fuera de este modulo (los actuadores)
 export const isHidden = (doc, o) => !!(o && o.layer && doc.layers?.[o.layer] && !doc.layers[o.layer].on);
 // Una capa bloqueada se ve, pero lo suyo no se puede elegir (ni tocando ni con cuadro) ni editar a mano: sirve de fondo o de referencia.
 export const isLocked = (doc, o) => !!(o && o.layer && doc.layers?.[o.layer]?.locked);
 export const shownEntries = (doc, key) => Object.entries(doc[key] || {}).filter(([, o]) => !isHidden(doc, o));
 export const shownValues = (doc, key) => shownEntries(doc, key).map(([, o]) => o);
-const LAYERED = ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'splines', 'texts', 'hatches', 'images', 'cons']; // de las relaciones, solo las cotas y las lineas indicativas llevan capa
+const LAYERED = ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'splines', 'texts', 'hatches', 'images', 'cons', 'acts']; // de las relaciones, solo las cotas y las lineas indicativas llevan capa; los actuadores tambien (apagada la capa no se dibujan, pero siguen moviendo)
 export function addLayer(doc, name) {
   doc.layers ||= {};
   const id = nextId(doc, 'y');

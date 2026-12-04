@@ -262,8 +262,9 @@ export function buildTree(doc, { by = 'type' } = {}) {
   const byIdOf = (a) => new Map(a.map((n) => [n.sel.id, n]));
   const LAYERED = [['g:ln', 'Líneas', free(lines, 'ln'), 'lines'], ['g:ci', 'Círculos', free(circles, 'ci'), 'circles'], ['g:ar', 'Arcos', free(arcs, 'ar'), 'arcs'], ['g:el', 'Elipses', free(ellipses, 'el'), 'ellipses'],
     ['g:sp', 'Splines', free(splines, 'sp'), 'splines'], ['g:tx', 'Textos', free(texts, 'tx'), 'texts'], ['g:ha', 'Rellenos', free(hatches, 'ha'), 'hatches'], ['g:pt', 'Puntos sueltos', free(pts, 'pt'), 'pts']];
-  const layOf = (coll, n) => { const l = doc[coll]?.[n.sel.id]?.layer; return l && doc.layers?.[l] ? l : null; };
-  const typeGroups = (inLayer) => LAYERED.map(([key, label, items, coll]) => group(key, label, inLayer ? items.filter((n) => layOf(coll, n) === inLayer.id) : items));
+  const layOf = (coll, n) => { const l = doc[coll]?.[n.sel?.id ?? n.act]?.layer; return l && doc.layers?.[l] ? l : null; };
+  const typeGroups = (inLayer) => [...LAYERED.map(([key, label, items, coll]) => group(key, label, inLayer ? items.filter((n) => layOf(coll, n) === inLayer.id) : items)),
+    ...(inLayer ? [group('g:ac', 'Actuadores', acts.filter((n) => layOf('acts', n) === inLayer.id))] : [])]; // los actuadores, por capa solo en la vista por capa; si no, van en su grupo de siempre
 
   // relaciones por tipo; dentro de cada una, sus elementos como enlaces (sin repetir)
   const conNode = (cid, k) => ({
@@ -344,7 +345,8 @@ export function buildTree(doc, { by = 'type' } = {}) {
   }
   const gpRoots = Object.keys(doc.grps || {}).filter((g) => !doc.grps[g].grp || !doc.grps[doc.grps[g].grp]);
   const gpCat = group('g:gp', 'Grupos', gpRoots.map(gpNode));
-  const rest = [group('g:ct', 'Contornos', [...ctrNodes.filter((n) => !inG('ct', n.ctr)), ...ctNodes]), group('g:ac', 'Actuadores', acts), group('g:gr', 'Gráficas', graphs), { key: 'g:co', label: `Relaciones y cotas (${nCons})`, group: true, children: cons }, group('g:tr', 'Trazados', traces)];
+  const byLayer = by === 'layer' && Object.keys(doc.layers || {}).length > 0;
+  const rest = [group('g:ct', 'Contornos', [...ctrNodes.filter((n) => !inG('ct', n.ctr)), ...ctNodes]), ...(byLayer ? [] : [group('g:ac', 'Actuadores', acts)]), group('g:gr', 'Gráficas', graphs), { key: 'g:co', label: `Relaciones y cotas (${nCons})`, group: true, children: cons }, group('g:tr', 'Trazados', traces)];
   const nonEmpty = (a) => a.filter((g) => g.children.length);
   if (by !== 'layer' || !Object.keys(doc.layers || {}).length) return nonEmpty([gpCat, ...typeGroups(null), ...rest]);
   // por capa: todas las capas (tambien las vacias, para verlas y encenderlas) y «Sin capa» si tiene algo

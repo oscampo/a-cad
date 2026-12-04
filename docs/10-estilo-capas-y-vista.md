@@ -95,6 +95,8 @@ Las **cotas** y las **líneas indicativas** también tienen capa. Al crearlas ll
 
 Con la capa apagada no se ven ni se exportan. Una cota sigue midiendo o mandando con su fórmula, por ejemplo la que mueve una pieza desde un cálculo.
 
+Los **actuadores** también tienen capa: la cambias en su ventana (campo **Capa**). Con la capa apagada no se ven, pero siguen moviendo el dibujo en la simulación.
+
 ## Vista
 
 ![Vista](icons/eye.svg) **Vista** reúne estas opciones:

@@ -34,6 +34,8 @@ A cada actuador se le da un **desplazamiento** o una **velocidad** respecto al t
 
 Toca su etiqueta, o su nombre en el [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos) (grupo «Actuadores»), para editarlos o eliminarlos. El [filtro de selección](03-seleccionar-y-editar.md#filtrar) puede apagar «Actuadores y gráficas».
 
+Un actuador también puede estar en una [capa](10-estilo-capas-y-vista.md#capas). Al crearlo lleva la capa actual, y la cambias en su ventana (campo **Capa**). Con la capa apagada no se ve ni se puede tocar, pero **sigue funcionando**: mueve el dibujo en la simulación y sus valores siguen disponibles para las fórmulas y las gráficas.
+
 ### Simulación
 
 **Simulación** abre la barra de tiempo: reproduce y mueve el dibujo resolviendo las restricciones. La línea del MR no puede estar fijada en horizontal o vertical, ni su longitud cambiar en el ML.

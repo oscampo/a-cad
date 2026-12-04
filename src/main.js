@@ -4982,6 +4982,7 @@ const ACT_COLOR = TRACE_STYLE.color;
 function drawActs(c, o) {
   actHits = [];
   for (const [id, a] of Object.entries(doc.acts || {})) {
+    if (isHidden(doc, a)) continue; // en una capa apagada: no se dibuja ni se puede tocar, pero sigue moviendo en la simulacion
     const label = actName(a);
     c.save(); c.fillStyle = ACT_COLOR; c.strokeStyle = ACT_COLOR; c.setLineDash([]); c.lineCap = 'round'; c.lineJoin = 'round';
     c.font = 'bold ' + 13 * dpr + 'px -apple-system, system-ui, sans-serif'; c.textBaseline = 'middle';
@@ -5640,6 +5641,7 @@ function editAct(id, nuevo) {
   $('actTitle').textContent = 'Actuador ' + actName(a) + (a.kind === 'MR' ? ' (rotacional)' : ' (lineal)');
   $('actMode').value = a.mode; $('actSrc').value = a.src; $('actExpr').value = a.expr ?? ''; $('actTable').value = tableText(a.table);
   $('actCw').checked = !!a.cw; $('actCwRow').style.display = a.kind === 'MR' ? '' : 'none';
+  $('actLayRow').style.display = fillLayerSelect($('actLay'), a.layer) ? 'flex' : 'none';
   const sync = () => {
     const vel = $('actMode').value === 'vel', tab = $('actSrc').value === 'table';
     $('actExprRow').style.display = tab ? 'none' : ''; $('actTableRow').style.display = tab ? '' : 'none';
@@ -5657,6 +5659,7 @@ function editAct(id, nuevo) {
     if (err) { toast(err); return; }
     if (!nuevo) pushUndo();
     Object.assign(doc.acts[id], b);
+    if ($('actLay').value) doc.acts[id].layer = $('actLay').value; else delete doc.acts[id].layer;
     done = true; dlg.close(); afterChange();
   };
   $('actDel').onclick = (ev) => { ev.preventDefault(); if (!nuevo) pushUndo(); delete doc.acts[id]; done = true; dlg.close(); afterChange(); };

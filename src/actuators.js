@@ -7,7 +7,7 @@
 // Unidades: MR en grados (°, °/s); ML en unidades del dibujo (y por segundo). El desplazamiento se suma a la posicion inicial.
 // La simulacion no toca el dibujo: simBegin guarda una copia, anade restricciones conductoras ocultas (angulo de la linea / distancia
 // entre los dos puntos), simStep las mueve a su valor en el tiempo t y simEnd restaura el dibujo tal como estaba.
-import { addCon } from './model.js';
+import { addCon, layerStamp } from './model.js';
 import { evalExpr, exprRefs } from './expr.js';
 import { varsOf, settle, freezeDimOrder, thawDimOrder } from './params.js';
 
@@ -19,7 +19,7 @@ function addAct(doc, a) {
   doc.n += 1;
   const id = 'm' + doc.n;
   a.n = doc.cnAct[a.kind] = (doc.cnAct[a.kind] || 0) + 1;
-  doc.acts[id] = { mode: 'disp', src: 'expr', expr: '0', table: [], ...a };
+  doc.acts[id] = { mode: 'disp', src: 'expr', expr: '0', table: [], ...layerStamp(doc), ...a }; // en la capa actual, como cualquier elemento
   return id;
 }
 // MR: lid = linea, cid = su extremo que hace de centro.
