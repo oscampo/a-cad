@@ -49,6 +49,43 @@ El reproductor tiene:
 
 Al detener, el dibujo vuelve a como estaba.
 
+### Depurar un error
+
+Si la simulación se pausa con un aviso, o una gráfica dice «Se detuvo en t = X», el mecanismo no pudo resolver ese instante: lo que pide el actuador no cabe con las restricciones, las cotas y la geometría. El dibujo se queda en el último estado que se resolvió, y casi siempre la causa se ve mirándolo.
+
+**Acercarte al fallo con el reproductor**
+
+1. Anota el tiempo del aviso. En una gráfica, X es la primera muestra que falló: el límite real está entre la muestra anterior y X.
+2. Escribe ese tiempo en «hasta». El paso del reproductor es 1/100 del rango, así que avanzas hacia el fallo en pasos 100 veces más finos. Si aún es grueso, baja «hasta» otra vez.
+3. Avanza con el paso adelante hasta que se pause. Mira el último cuadro: qué elemento llegó a su límite.
+4. Para saber cuánto se movió el actuador, grafica `ML1.d vs t` (o `MR1 vs t`) y compáralo con el movimiento que pides.
+5. Al terminar, devuelve «hasta» a su valor. Es también el tiempo final de todas las gráficas y se conserva al detener: si lo dejas corto, las gráficas quedan cortas.
+
+**Causas frecuentes de una simulación que se detiene**
+
+| Qué ves | Causa probable | Cómo comprobarlo | Qué hacer |
+|---|---|---|---|
+| Se detiene a mitad del movimiento | Un elemento llegó a su extremo: un resorte o una barra totalmente estirada, una longitud que llega a cero, brazos alineados | El último cuadro: ¿hay algo recto, a tope o sin espacio? | Pedir menos movimiento (por ejemplo, un factor menor en la expresión del actuador), alargar el elemento o alejar el punto de anclaje |
+| Falla desde t = 0 o enseguida | Una restricción impide el movimiento: la línea del MR fijada en horizontal o vertical, o la longitud del ML fijada por otra relación | Quitar las restricciones de esa línea una por una, en una copia del dibujo | Quitar o cambiar esa restricción |
+| «Las cotas con fórmulas … no se estabilizan» | Dos cotas con fórmulas se leen una a la otra | Seguir las fórmulas que usan medidas de otras cotas | Romper el ciclo: una de las dos pasa a ser dato |
+| «El resultado no es un número» | La expresión del actuador falla en ese t (división entre cero, tabla fuera de rango) | Evaluar la expresión en ese t | Corregir la expresión o la tabla |
+
+Un aviso de restricción redundante justo al llegar al tope suele ser la misma causa: el elemento quedó recto o a tope y una relación ya no aporta nada.
+
+**Cuando el fallo es de las restricciones**
+
+- Al arrastrar un punto, «No se puede mover: el solver no converge» lista las relaciones que lo traban. Quitar cualquiera de ellas, o todas a la vez si el aviso lo dice, lo destraba.
+- «No se pudo: entra en conflicto con otras restricciones» significa que la relación nueva contradice las que ya existen: el dibujo se queda como estaba. Si solo quieres medir, usa una cota de solo lectura.
+- El botón **Redundantes** de Restricciones revisa las que no aportan nada y hacen más lento el solver.
+
+**Cuando el fallo es del cálculo de textos**
+
+- Las fórmulas leen en el [orden de lectura](07-texto-y-calculo.md#orden-de-lectura): una variable definida más abajo no existe todavía. El aviso lo dice: «se define después».
+- Los errores de cálculo (división entre cero, logaritmo de cero, raíz de un número negativo, una integral que no converge) nombran la operación. Prueba el texto aparte con ese valor de `t`.
+- Una gráfica que no calcula ningún punto lo dice con el nombre de la relación.
+
+**Un caso resuelto**: un resorte movido por un ML con `(y(t)-xo)*5` se detenía en t = 0.202. Al recorrer el movimiento hasta ese punto, el resorte llegaba a quedar recto: el factor 5 pedía más estiramiento del que el dibujo permitía. Se resuelve con un factor menor o un resorte más largo.
+
 ## Gráficas
 
 La herramienta **Gráficas** ![Gráfica](icons/graph.svg) (grupo de actuadores) dibuja relaciones entre variables. Toca donde va la esquina inferior izquierda y escribe las relaciones.

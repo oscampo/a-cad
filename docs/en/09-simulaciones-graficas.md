@@ -1,4 +1,4 @@
-<!-- es: face7a664e -->
+<!-- es: 3268616767 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -49,6 +49,43 @@ The player has:
 - Speed from 0.5x to 2.0x.
 
 When you stop, the drawing returns to how it was.
+
+### Debugging an error
+
+If the simulation pauses with a notice, or a graph says "Stopped at t = X", the mechanism could not solve that instant: what the actuator asks for does not fit with the constraints, the dimensions and the geometry. The drawing stays at the last state that was solved, and the cause can almost always be seen by looking at it.
+
+**Getting close to the failure with the player**
+
+1. Note the time in the notice. In a graph, X is the first sample that failed: the real limit lies between the previous sample and X.
+2. Type that time in "to". The player step is 1/100 of the range, so you approach the failure in steps 100 times finer. If it is still coarse, lower "to" again.
+3. Use step forward until it pauses. Look at the last frame: which element reached its limit.
+4. To know how far the actuator moved, graph `ML1.d vs t` (or `MR1 vs t`) and compare it with the movement you ask for.
+5. When you finish, put "to" back to its value. It is also the end time of all the graphs and it is kept when you stop: if you leave it short, the graphs stay short.
+
+**Frequent causes of a simulation that stops**
+
+| What you see | Probable cause | How to check | What to do |
+|---|---|---|---|
+| It stops halfway through the movement | An element reached its end: a spring or bar fully stretched, a length that reaches zero, arms lined up | The last frame: is anything straight, at its stop or with no room left? | Ask for less movement (for example, a smaller factor in the actuator expression), lengthen the element or move the anchor point away |
+| It fails from t = 0 or right away | A constraint prevents the movement: the MR line fixed horizontal or vertical, or the ML length fixed by another relation | Remove that line's constraints one by one, in a copy of the drawing | Remove or change that constraint |
+| "Dimensions with formulas … do not settle" | Two dimensions with formulas read each other | Follow the formulas that use measurements of other dimensions | Break the cycle: one of the two becomes data |
+| "The result is not a number" | The actuator expression fails at that t (division by zero, table out of range) | Evaluate the expression at that t | Fix the expression or the table |
+
+A redundant-constraint notice right when it reaches the stop is usually the same cause: the element ended up straight or at its stop and one relation no longer adds anything.
+
+**When the failure is in the constraints**
+
+- When dragging a point, "Can't move: the solver doesn't converge" lists the relations that block it. Removing any of them, or all together if the notice says so, unblocks it.
+- "Could not do it: it conflicts with other constraints" means the new relation contradicts the existing ones: the drawing stays as it was. If you only want to measure, use a read-only dimension.
+- The **Redundant** button in Constraints checks the ones that add nothing and slow the solver down.
+
+**When the failure is in the text calculation**
+
+- Formulas read in the [reading order](07-texto-y-calculo.md#reading-order): a variable defined further down does not exist yet. The notice says so: "is defined after".
+- Calculation errors (division by zero, logarithm of zero, root of a negative number, an integral that does not converge) name the operation. Try the text on its own with that value of `t`.
+- A graph that computes no point says so with the name of the relation.
+
+**A solved case**: a spring moved by an ML with `(y(t)-xo)*5` stopped at t = 0.202. Going through the movement up to that point, the spring ended up straight: the factor 5 asked for more stretch than the drawing allowed. It is solved with a smaller factor or a longer spring.
 
 ## Graphs
 
