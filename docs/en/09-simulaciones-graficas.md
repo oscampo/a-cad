@@ -1,4 +1,4 @@
-<!-- es: 3268616767 -->
+<!-- es: 795623bcb7 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -59,7 +59,7 @@ If the simulation pauses with a notice, or a graph says "Stopped at t = X", the 
 1. Note the time in the notice. In a graph, X is the first sample that failed: the real limit lies between the previous sample and X.
 2. Type that time in "to". The player step is 1/100 of the range, so you approach the failure in steps 100 times finer. If it is still coarse, lower "to" again.
 3. Use step forward until it pauses. Look at the last frame: which element reached its limit.
-4. To know how far the actuator moved, graph `ML1.d vs t` (or `MR1 vs t`) and compare it with the movement you ask for.
+4. The notice says how much the actuator asks for and how far it gets: "ML1 asks for -11.347 and gets as far as ≈ -11.272". That difference is the travel that is missing: either you ask for less, or the drawing must allow more.
 5. When you finish, put "to" back to its value. It is also the end time of all the graphs and it is kept when you stop: if you leave it short, the graphs stay short.
 
 **Frequent causes of a simulation that stops**

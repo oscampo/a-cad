@@ -156,7 +156,25 @@ export function simStep(doc, sim, t, solveFn) {
   for (let s = 1; s <= n; s++) {
     for (const [id, it] of Object.entries(sim.items)) doc.cons[it.cid].v = from[id] + ((goal[id] - from[id]) * s) / n;
     const r = settle(doc, solveFn, []);
-    if (!r.ok) return { ok: false, error: r.error || 'El mecanismo no se puede mover a ese tiempo: el actuador entra en conflicto con las restricciones (por ejemplo, una línea fijada en horizontal o vertical, o una longitud que no puede cambiar)' };
+    if (!r.ok) {
+      // el dibujo se queda en el ultimo subpaso resuelto: la cota conductora vuelve a ese valor (el siguiente intento parte de lo que se ve)
+      const at = (p) => { for (const [id, it] of Object.entries(sim.items)) doc.cons[it.cid].v = from[id] + ((goal[id] - from[id]) * p) / n; };
+      let lo = s - 1, hi = s;
+      if (!r.error) for (let k = 0; k < 8; k++) { // el limite real esta entre el ultimo subpaso resuelto y el que fallo: se acota (solo al fallar)
+        const mid = (lo + hi) / 2; at(mid);
+        if (settle(doc, solveFn, []).ok) lo = mid; else hi = mid;
+      }
+      const last = {}, short = [];
+      at(lo); // el dibujo queda en el ultimo estado resuelto
+      for (const [id, it] of Object.entries(sim.items)) {
+        last[id] = doc.cons[it.cid].v;
+        short.push({ id, miss: Math.abs(goal[id] - last[id]) });
+      }
+      if (r.error) return { ok: false, error: r.error };
+      const w = short.reduce((a, b) => (b.miss > a.miss ? b : a)), it = sim.items[w.id], a = doc.acts[w.id], u = a.kind === 'MR' ? '°' : '';
+      const num = (v) => String(Math.round(v * 1000) / 1000).replace(/^-0$/, '0') + u; // el desplazamiento tal como se escribe en la expresion del actuador
+      return { ok: false, error: `El mecanismo no llega a ese tiempo: ${actName(a)} pide ${num((goal[w.id] - it.base) / it.sign)} y llega hasta ≈ ${num((last[w.id] - it.base) / it.sign)}. Algo del dibujo llegó a su límite (un elemento estirado del todo o una longitud que llega a cero) o una restricción lo impide`, reach: { act: w.id, asked: (goal[w.id] - it.base) / it.sign, got: (last[w.id] - it.base) / it.sign } };
+    }
   }
   sim.t = t;
   return { ok: true };

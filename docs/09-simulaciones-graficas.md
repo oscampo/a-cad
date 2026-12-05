@@ -58,7 +58,7 @@ Si la simulación se pausa con un aviso, o una gráfica dice «Se detuvo en t = 
 1. Anota el tiempo del aviso. En una gráfica, X es la primera muestra que falló: el límite real está entre la muestra anterior y X.
 2. Escribe ese tiempo en «hasta». El paso del reproductor es 1/100 del rango, así que avanzas hacia el fallo en pasos 100 veces más finos. Si aún es grueso, baja «hasta» otra vez.
 3. Avanza con el paso adelante hasta que se pause. Mira el último cuadro: qué elemento llegó a su límite.
-4. Para saber cuánto se movió el actuador, grafica `ML1.d vs t` (o `MR1 vs t`) y compáralo con el movimiento que pides.
+4. El aviso dice cuánto pide el actuador y hasta dónde llega: «ML1 pide -11.347 y llega hasta ≈ -11.272». Esa diferencia es lo que falta de recorrido: o pides menos, o el dibujo debe permitir más.
 5. Al terminar, devuelve «hasta» a su valor. Es también el tiempo final de todas las gráficas y se conserva al detener: si lo dejas corto, las gráficas quedan cortas.
 
 **Causas frecuentes de una simulación que se detiene**

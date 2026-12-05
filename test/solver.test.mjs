@@ -3770,6 +3770,25 @@ t('rangos: $x:a..b;n$ y $x:a..paso..b$ son vectores columna', () => {
   assert.equal(textVarErrors(e).length, 4);
 });
 
+t('simulacion: al llegar al tope del mecanismo dice cuanto pidio el actuador y hasta donde llego', () => {
+  // p y r fijos; q gira alrededor de r (radio 8) y el ML manda la distancia p-q: va de 2 a 18, y arranca en ≈12.81
+  const d = newDoc(), p = addPoint(d, 0, 0), r = addPoint(d, 10, 0), q = addPoint(d, 10, 8);
+  d.pts[p].fixed = true; d.pts[r].fixed = true;
+  addCon(d, { t: 'DIST', refs: [r, q], v: 8 });
+  const ml = addLinear(d, p, q, { mode: 'disp', expr: '10*t' });
+  const sim = simBegin(d), base = sim.items[ml].base;
+  assert.ok(simStep(d, sim, 0.3, solve).ok, '3 unidades caben');
+  const bad = simStep(d, sim, 1, solve); // pide +10: 22.8 > 18
+  assert.equal(bad.ok, false);
+  assert.ok(bad.error.startsWith('El mecanismo no llega a ese tiempo: ML1 pide 10 y llega hasta ≈ '), bad.error);
+  const max = 18 - base; // lo que el mecanismo sí alcanza
+  assert.ok(bad.reach.got > max - 0.05 && bad.reach.got <= max + 1e-6, `llega hasta ${bad.reach.got} (maximo ${max})`);
+  assert.ok(Math.abs(Math.hypot(d.pts[q].x, d.pts[q].y) - (base + bad.reach.got)) < 1e-3, 'el dibujo queda en el ultimo subpaso resuelto');
+  assert.ok(Math.abs(d.cons[sim.items[ml].cid].v - (base + bad.reach.got)) < 1e-9, 'la cota conductora vuelve a ese valor');
+  assert.ok(simStep(d, sim, 0.3, solve).ok, 'y desde ahi se puede volver atras');
+  simEnd(d, sim);
+});
+
 t('actuadores: MR gira una linea, ML estira entre dos puntos, la simulacion no toca el dibujo', () => {
   const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), l = addLine(d, a, b);
   d.pts[a].fixed = true; addCon(d, { t: 'DIST', refs: [a, b], v: 10 });
