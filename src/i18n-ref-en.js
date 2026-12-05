@@ -9,7 +9,7 @@ export const REF_EN = {
   "1hbvhuu2y": "The full list of functions and operators, with examples, is in [Functions and operators](funciones.md).",
   "1i1ax2e3g": "[← 6. Dimensions](06-cotas.md) · [Index](README.md) · [8. Splines and paths (cams and trajectories) →](08-splines-y-trazados.md)",
   "53205kl": "Write a text (T)",
-  "yxgbpcv": "Tap where the insertion point goes and type right there, no dialog. What you type is an <b>equation</b>: it is saved as a <code>$$…$$</code> block, so you do not type the delimiters (you see them in the text properties, double tap). While you type, <b>the equation appears drawn above the entry</b> exactly as written, even if incomplete (<code>a/</code> shows as <i>a</i> over a bar, as on asciimath.org); a script has no preview.",
+  "1gb0hqzev": "Tap where the insertion point goes and type right there, no dialog. What you type is an <b>equation</b>: it is saved as a <code>$$…$$</code> block, so you do not type the delimiters (you see them in the text properties, double tap). While you type, <b>the equation appears drawn above the entry</b> exactly as written, even if incomplete (<code>a/</code> shows as <i>a</i> over a bar, as on asciimath.org); a script (<code>%</code>) shows open, with its lines as formulas, from its second line on.",
   "1u8x0j85": "Key",
   "pyrz7yc": "<b>Enter</b>",
   "15ays801f": "Draws what you typed and opens another entry right below.",

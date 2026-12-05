@@ -10,7 +10,7 @@ The full list of functions and operators, with examples, is in [Functions and op
 
 ## Write a text (T)
 
-Tap where the insertion point goes and type right there, no dialog. What you type is an **equation**: it is saved as a `$$…$$` block, so you do not type the delimiters (you see them in the text properties, double tap). While you type, **the equation appears drawn above the entry** exactly as written, even if incomplete (`a/` shows as *a* over a bar, as on asciimath.org); a script has no preview.
+Tap where the insertion point goes and type right there, no dialog. What you type is an **equation**: it is saved as a `$$…$$` block, so you do not type the delimiters (you see them in the text properties, double tap). While you type, **the equation appears drawn above the entry** exactly as written, even if incomplete (`a/` shows as *a* over a bar, as on asciimath.org); a script (`%`) shows open, with its lines as formulas, from its second line on.
 
 - **Enter**: Draws what you typed and opens another entry right below.
 

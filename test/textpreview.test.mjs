@@ -34,6 +34,15 @@ t('«A:[..]*[..]» guardado se dibuja como formula (no su resultado); «A:[..]»
   assert.ok(plain(saved('$$A:[1,2;3,4]*[1;2]=$$')).includes('5'), 'con = si trae el valor');
 });
 
+t('un script en vista previa sale abierto, con sus lineas como formula y sin errores', () => {
+  const s = '%f(x):\n  y: x^2 +\n  return y';
+  const o = plain(prev(s));
+  assert.ok(o.includes('▾'), 'abierto: ' + o);
+  assert.ok(o.includes('return'), o);
+  assert.ok(!o.includes('⚠'), 'sin errores mientras se teclea: ' + o);
+  assert.ok(!plain(textValue(doc, { text: s })).includes('▾'), 'guardado y cerrado no se abre solo');
+});
+
 t('una expresion incompleta se deja como esta escrita: «a/» y «sqrt(» no lanzan', () => {
   for (const s of ['$$a/$$', '$$sqrt($$', '$$(1+$$', '$a/']) assert.doesNotThrow(() => prev(s), s);
 });

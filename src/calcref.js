@@ -17,7 +17,7 @@ const c = (...xs) => xs.map((x) => `<code>${esc(x)}</code>`).join(', ');
 export const CALC_GROUPS = [
   {
     title: 'Escribir un texto (T)',
-    note: 'Toca donde va el punto de inserción y escribe ahí mismo, sin ventana. Lo que escribes es una <b>ecuación</b>: se guarda como bloque ' + c('$$…$$') + ', así que los delimitadores no se teclean (se ven en las propiedades del texto, doble toque). Mientras escribes, <b>encima de la entrada se ve la ecuación dibujada</b> tal como está escrita, aunque esté incompleta (' + c('a/') + ' se ve como <i>a</i> sobre una raya, como en asciimath.org); un script no la lleva.',
+    note: 'Toca donde va el punto de inserción y escribe ahí mismo, sin ventana. Lo que escribes es una <b>ecuación</b>: se guarda como bloque ' + c('$$…$$') + ', así que los delimitadores no se teclean (se ven en las propiedades del texto, doble toque). Mientras escribes, <b>encima de la entrada se ve la ecuación dibujada</b> tal como está escrita, aunque esté incompleta (' + c('a/') + ' se ve como <i>a</i> sobre una raya, como en asciimath.org); un script (' + c('%') + ') se ve abierto, con sus líneas como fórmula, desde su segunda línea.',
     head: ['Tecla', 'Qué hace'],
     rows: [
       ['<b>Enter</b>', 'Dibuja lo escrito y abre otra entrada justo debajo.'],

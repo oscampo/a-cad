@@ -3371,14 +3371,15 @@ const txIsScript = () => (txState?.edit ? txState.kind === 'script' : txLive.val
 function txLayout() { txLayoutBox(); txPreview(); }
 // Vista previa de lo que se teclea, encima de la entrada (debajo si arriba no cabe): la ecuacion (o las formulas «$...$» del texto) dibujada con el
 // motor de los textos, tal cual esta escrita y sin evaluar. Lo incompleto se ve como lo ve el analizador de AsciiMath, sin huecos inventados:
-// «a/» sale como «a» sobre una raya, igual que en asciimath.org. Un script no lleva vista previa (su codigo se ve tal cual en la entrada).
+// «a/» sale como «a» sobre una raya, igual que en asciimath.org. Un script (con al menos una linea de programa) se dibuja como abierto, sin errores.
 const txPrev = document.createElement('canvas');
 txPrev.id = 'txPrev'; txPrev.hidden = true; txPrev.setAttribute('aria-hidden', 'true');
 txLiveBox.prepend(txPrev);
 function txPreview() {
   const raw = txLive.value.replace(/\s+$/, '');
-  const src = !txState || !raw.trim() || txIsScript() ? '' : txIsText() ? (txState.edit ? raw : raw.slice(1)) : '$$' + raw.trim() + '$$';
-  if (!hasMath(src)) { txPrev.hidden = true; return; } // sin formulas no hay nada que mostrar: es lo que se ve en la entrada
+  const script = !!txState && txIsScript() && raw.includes('\n'); // un script: su programa tal como se dibuja abierto (con la firma sola no hay nada que mostrar)
+  const src = !txState || !raw.trim() ? '' : script ? raw : txIsScript() ? '' : txIsText() ? (txState.edit ? raw : raw.slice(1)) : '$$' + raw.trim() + '$$';
+  if (!script && !hasMath(src)) { txPrev.hidden = true; return; } // sin formulas no hay nada que mostrar: es lo que se ve en la entrada
   let cnv;
   try { // el mismo camino que al dibujar el texto guardado (notacion del calculo, «x:» como «x:=», matrices «[1,2;3,4]» en varias lineas), sin calcular valores
     cnv = textCanvas({ text: textValue(doc, { text: src, preview: true, h: 15, anchor: 'tl' }), h: Math.max(18, Math.min(34, parseFloat(txLive.style.fontSize) || 20)), anchor: 'tl' }, 6);

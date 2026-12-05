@@ -10,7 +10,7 @@ La lista completa de funciones y operadores, con ejemplos, está en [Funciones y
 
 ## Escribir un texto (T)
 
-Toca donde va el punto de inserción y escribe ahí mismo, sin ventana. Lo que escribes es una **ecuación**: se guarda como bloque `$$…$$`, así que los delimitadores no se teclean (se ven en las propiedades del texto, doble toque). Mientras escribes, **encima de la entrada se ve la ecuación dibujada** tal como está escrita, aunque esté incompleta (`a/` se ve como *a* sobre una raya, como en asciimath.org); un script no la lleva.
+Toca donde va el punto de inserción y escribe ahí mismo, sin ventana. Lo que escribes es una **ecuación**: se guarda como bloque `$$…$$`, así que los delimitadores no se teclean (se ven en las propiedades del texto, doble toque). Mientras escribes, **encima de la entrada se ve la ecuación dibujada** tal como está escrita, aunque esté incompleta (`a/` se ve como *a* sobre una raya, como en asciimath.org); un script (`%`) se ve abierto, con sus líneas como fórmula, desde su segunda línea.
 
 - **Enter**: Dibuja lo escrito y abre otra entrada justo debajo.
 

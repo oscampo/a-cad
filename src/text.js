@@ -216,8 +216,9 @@ export function textValue(doc, t) {
 // («▸ suma2(n)», con ⚠ si tiene un error); expandido (t.open), la firma y el programa tal como se escribio, y el error al final.
 function scriptShown(doc, t, s) {
   const p = scriptStmt(s);
-  let err = p.err || null;
-  if (!err && p.block) { const st = textVars(doc), tid = Object.keys(doc.texts || {}).find((x) => doc.texts[x] === t); err = st.blockErrs?.get(tid) || null; } // un bloque sin firma: solo el error de lo que se calculo en el (no el de otro bloque mas abajo que asigna la misma variable)
+  let err = t.preview ? null : p.err || null; // vista previa al teclear: abierto y sin errores (lo escrito a medias no es un fallo todavia)
+  if (t.preview) t = { ...t, open: true };
+  else if (!err && p.block) { const st = textVars(doc), tid = Object.keys(doc.texts || {}).find((x) => doc.texts[x] === t); err = st.blockErrs?.get(tid) || null; } // un bloque sin firma: solo el error de lo que se calculo en el (no el de otro bloque mas abajo que asigna la misma variable)
   else for (const n of p.defs ? p.defs.map((d) => d.name) : [p.name]) { if (err || !n) break; const e = textVars(doc).errs.get(n); if (e) err = e.replace(/^script «[^»]*»: /, ''); }
   const fence = (body) => '```\n' + body + '\n```';
   if (!t.open) return fence('▸ ' + p.sig + (err ? '  ⚠' : ''));
