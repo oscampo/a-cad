@@ -33,7 +33,7 @@ import { textValue, hasMath } from './text.js';
 import { migrateSubscripts } from './migrate.js'; // «nombre_(texto)» -> «nombre_{texto}» al abrir un dibujo anterior
 import { shownAs } from './copytext.js'; // Copiar los resultados de los textos (legible, LaTeX, A-CAD)
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
-import { attachAutoPair, alignMatrices } from './autopair.js';
+import { attachAutoPair } from './autopair.js';
 import { createMatrixEditor } from './matrixedit.js';
 import { matrixAtPos, matrixLiterals, isMatrixOnly } from './matrixgrid.js';
 import { attachGreek } from './greek.js';
@@ -3380,7 +3380,9 @@ function txPreview() {
   const src = !txState || !raw.trim() || txIsScript() ? '' : txIsText() ? (txState.edit ? raw : raw.slice(1)) : '$$' + raw.trim() + '$$';
   if (!hasMath(src)) { txPrev.hidden = true; return; } // sin formulas no hay nada que mostrar: es lo que se ve en la entrada
   let cnv;
-  try { cnv = textCanvas({ text: src, h: Math.max(18, Math.min(34, parseFloat(txLive.style.fontSize) || 20)), anchor: 'tl' }, 6); } catch { txPrev.hidden = true; return; }
+  try { // el mismo camino que al dibujar el texto guardado (notacion del calculo, «x:» como «x:=», matrices «[1,2;3,4]» en varias lineas), sin calcular valores
+    cnv = textCanvas({ text: textValue(doc, { text: src, preview: true, h: 15, anchor: 'tl' }), h: Math.max(18, Math.min(34, parseFloat(txLive.style.fontSize) || 20)), anchor: 'tl' }, 6);
+  } catch { txPrev.hidden = true; return; }
   const maxW = Math.max(60, cv.clientWidth - 40), w = Math.min(parseFloat(cnv.style.width), maxW), h = parseFloat(cnv.style.height) * (w / parseFloat(cnv.style.width));
   txPrev.width = cnv.width; txPrev.height = cnv.height; txPrev.style.width = w + 'px'; txPrev.style.height = h + 'px'; // mas ancha que el lienzo: se encoge
   txPrev.getContext('2d').drawImage(cnv, 0, 0);
@@ -3389,6 +3391,11 @@ function txPreview() {
   txPrevPlace();
 }
 let txPrevH = 0;
+// Una expresion mas ancha que la entrada se recorre con la barra de abajo: si hace falta, la entrada crece lo que mide la barra para no tapar el texto.
+function txFitScroll(hh) {
+  txLive.style.height = hh - 2 + 'px';
+  if (txLive.scrollWidth > txLive.clientWidth + 1) txLive.style.height = hh - 2 + 11 + 'px';
+}
 // Arriba de la entrada, y por encima de la ayuda de la funcion (ccParam) si esta visible; debajo si arriba no cabe.
 function txPrevPlace() {
   if (txPrev.hidden) return;
@@ -3407,7 +3414,7 @@ function txLayoutBox() {
   const lines = txLive.value.split('\n'), mx = Math.max(8, ...lines.map((l) => l.length));
   const W = Math.min(cv.clientWidth * 0.92, Math.max(170, mx * px * 0.62 + 26)), Hh = lines.length * px * 1.25 + 6;
   txLive.rows = lines.length; txLive.style.height = Hh - 2 + 'px';
-  txLiveBox.style.width = W + 'px';
+  txLiveBox.style.width = W + 'px'; txFitScroll(Hh);
   txLiveBox.dataset.tag = txIsScript() ? '{}' : txIsText() ? 'A' : 'α'; // insignia azul junto a la esquina: α ecuacion, A texto normal, {} script
   txLiveBox.title = txIsScript() ? 'Script · %nombre(x): y el programa con sangría · Enter otra línea (con sangría) · Tab sangra · Shift+Enter dibuja' : txIsText() ? 'Texto normal · Enter dibuja · Shift+Enter otra línea' : 'Ecuación · x:valor asigna · x:valor\'unidad · expr= calcula · " o espacio al empezar = texto';
   const an = cur.tx.anchor || 'bl', ax = { l: 0, c: 0.5, r: 1 }[an[1]], ay = txState.cursor ? 0 : { t: 0, m: 0.5, b: 1 }[an[0]]; // las entradas siguientes cuelgan de la linea anterior
@@ -3485,7 +3492,7 @@ function startTextEdit(id, p) {
   if (txState && txLive.value.trim() && !commitTextLive()) return;
   const t = doc.texts[id], ed = textEditSrc(t);
   txState = { edit: id, kind: ed.kind, orig: t.text, t0: performance.now(), tap: { x: p.x, y: p.y } };
-  txLive.value = ed.kind === 'eq' ? alignMatrices(ed.src, elemChar(), rowChar(), true) : ed.src; txState.loaded = txLive.value; txLiveBox.hidden = false; txLiveBox.classList.add('edit'); // las filas de una matriz se recolocan sin los «$$» de la primera linea
+  txLive.value = ed.src; txState.loaded = txLive.value; txLiveBox.hidden = false; txLiveBox.classList.add('edit');
   txLayout(); draw();
   const k = textTapCaret(t, ed, p);
   txLive.focus(); txLive.setSelectionRange(k, k); ccClose();
@@ -3500,7 +3507,7 @@ function txEditLayout() {
   const lines = txLive.value.split('\n'), mx = Math.max(4, ...lines.map((l) => l.length));
   const W = Math.min(cv.clientWidth * 0.92, Math.max(120, mx * px * (txIsText() ? 0.55 : 0.62) + 26)), Hh = lines.length * px * 1.25 + 6;
   txLive.rows = lines.length; txLive.style.height = Hh - 2 + 'px';
-  txLiveBox.style.width = W + 'px';
+  txLiveBox.style.width = W + 'px'; txFitScroll(Hh);
   txLiveBox.dataset.tag = txIsScript() ? '{}' : txIsText() ? 'A' : 'α';
   txLiveBox.title = txIsScript() ? 'Editando el script · Shift+Enter guarda · Esc lo deja como estaba' : 'Editando el texto · Enter guarda, Shift+Enter otra línea · Esc lo deja como estaba';
   txLiveBox.style.left = Math.max(26, Math.min(tl.x - 7, cv.clientWidth - W - 2)) + 'px';
@@ -3511,7 +3518,7 @@ function commitTextEdit(enter = false) {
   const id = txState.edit, t = doc.texts[id], kind = txState.kind;
   if (!t) { endTextLive(); return true; }
   const raw = txLive.value.replace(/\s+$/, '');
-  let text = kind === 'eq' ? alignMatrices('$$' + raw.trim() + '$$', elemChar(), rowChar(), false) : raw; // con los «$$» delante, las filas de una matriz se recolocan
+  let text = kind === 'eq' ? '$$' + raw.trim() + '$$' : raw;
   if (kind === 'eq' && raw === txState.loaded) text = t.text; // sin tocar lo escrito: el texto guardado queda como estaba
   // los nombres que define el texto: entered(nombre) vale 1 durante el paso que inicia esta confirmacion
   const enterNames = (src) => calcStmts(src).filter((q) => q.k === 'def').map((q) => normName(q.name));
@@ -3536,7 +3543,7 @@ function commitTextLive(enter = false) {
   if (txState.edit) return commitTextEdit(enter);
   const raw = txLive.value.replace(/\s+$/, ''), asText = TX_MARK.test(raw), body = asText ? raw.slice(1) : raw;
   if (!body.trim()) { endTextLive(); return true; }
-  const text = raw[0] === '%' ? raw : asText ? body : alignMatrices('$$' + body.trim() + '$$', elemChar(), rowChar(), false); // un script se guarda tal cual (colapsado al dibujarlo)
+  const text = raw[0] === '%' ? raw : asText ? body : '$$' + body.trim() + '$$'; // un script se guarda tal cual (colapsado al dibujarlo)
   pushUndo();
   const before = textVarErrors(doc), sUp = txState.sUp, reuse = sUp.type === 'pt';
   const pid = pointFrom(sUp); // el punto de insercion es un punto real: admite restricciones
@@ -3737,7 +3744,7 @@ document.addEventListener('pointerdown', (e) => { // un toque fuera de la lista 
 }, true);
 $('txCc').onpointerdown = (e) => e.preventDefault();
 $('txCc').onclick = () => { if (cc && !ccPop.hidden) { ccClose(); return; } cc = { forced: true, items: [] }; ccUpdate(); txLive.focus(); };
-attachAutoPair(txLive, () => !txIsText(), () => rowChar(), () => elemChar());
+attachAutoPair(txLive, () => !txIsText());
 // Con raton, el primer clic abre la edicion en el lugar y el segundo cae dentro del campo: un doble clic sobre una matriz abre sus propiedades con el editor de celdas.
 txLive.addEventListener('dblclick', () => {
   if (!txState?.edit || txIsScript()) return;
@@ -6289,7 +6296,7 @@ function openProps(h, extra) {
     taErr.style.cssText = 'flex:1 1 100%;color:var(--warn);font-size:14px;margin-top:4px';
     const taRows = () => { ta.rows = Math.max(3, Math.min(14, ta.value.split('\n').length + 1)); };
     taRows(); ta.addEventListener('input', taRows);
-    attachAutoPair(ta, () => false, () => rowChar(), () => elemChar()); // lo guardado: texto con Markdown y formulas entre $...$ (las matrices se alinean al teclear)
+    attachAutoPair(ta, () => false); // lo guardado: texto con Markdown y formulas entre $...$
     // un script se edita como codigo: monoespaciada, Enter con sangria, Tab; al salir del campo se colapsa (salvo «Mostrar el código»)
     const isSc = () => ta.value[0] === '%';
     // en un script: numeros de linea (el de la linea con un error de sintaxis, en rojo) y sin partir las lineas largas, para que cada
@@ -6327,7 +6334,7 @@ function openProps(h, extra) {
       const mx = mm && createMatrixEditor({
         get: () => { const e = textEditSrc(propObj()); return { src: e.src, whole: e.kind === 'eq' }; },
         set: (newSrc) => {
-          const t = propObj(), e = textEditSrc(t), text = e.kind === 'eq' ? alignMatrices('$$' + newSrc + '$$', elemChar(), rowChar(), false) : newSrc; // con los $$ las filas se recolocan
+          const t = propObj(), e = textEditSrc(t), text = e.kind === 'eq' ? '$$' + newSrc + '$$' : newSrc;
           if (text === t.text) return true;
           const before = textVarErrors(doc);
           pushUndo(); t.text = text;

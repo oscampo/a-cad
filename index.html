@@ -73,7 +73,11 @@ main { display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
 @media (max-width: 640px) { #ccDet { display: none; } }
 #ccParam { position: absolute; z-index: 30; font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px; box-shadow: 0 4px 14px rgba(0,0,0,.14); white-space: nowrap; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 #ccParam b { color: var(--accent); }
-#txLive { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 2px 6px; border: 0; outline: 0; background: transparent; color: var(--fg); resize: none; overflow: hidden; line-height: 1.25; min-height: 0; }
+#txLive { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 2px 6px; border: 0; outline: 0; background: transparent; color: var(--fg); resize: none; overflow-x: auto; overflow-y: hidden; white-space: pre; line-height: 1.25; min-height: 0; }
+/* Lo escrito no se parte en lineas: una expresion larga se recorre con una barra (visible tambien en iPad, donde las del sistema se esconden). */
+#txLive::-webkit-scrollbar { height: 9px; }
+#txLive::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 35%, transparent); border-radius: 5px; }
+#txLive::-webkit-scrollbar-track { background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: 5px; }
 #panel { overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 8px; -webkit-overflow-scrolling: touch; }
 #panel details { border-bottom: 1px solid var(--line); padding: 2px 0 8px; }
 #panel summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }

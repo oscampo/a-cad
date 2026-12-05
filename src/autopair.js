@@ -83,32 +83,6 @@ export function mathCtx(v, pos, wholeMath) {
   return { math: on !== null, q, top: top?.c, at: top?.at };
 }
 
-// Fila nueva en una matriz: teclear la marca de fila («;», o «|» con coma decimal) dentro de «[...]» de una formula pone un salto de linea y deja el cursor debajo del
-// primer elemento (en la primera fila) o con la misma sangria que la fila anterior. No actua dentro de una cadena ni de un parentesis de la matriz, ni al pegar.
-export function matrixRowInsert(v, s, e, ch, wholeMath = false, rowCh = ';') {
-  if (ch !== rowCh || s !== e) return null;
-  const cx = mathCtx(v, s, wholeMath);
-  if (!cx.math || cx.q || cx.top !== '[') return null;
-  const ls = v.lastIndexOf('\n', s - 1) + 1; // inicio de la linea del cursor
-  let indent;
-  if (cx.at >= ls) { // la «[» esta en esta linea: debajo del primer elemento
-    let k = cx.at + 1;
-    while (v[k] === ' ') k++;
-    indent = v[k] === undefined || v[k] === '\n' ? cx.at + 1 - ls : k - ls;
-  } else indent = /^[ ]*/.exec(v.slice(ls, s))[0].length; // una fila siguiente: la sangria de la fila
-  const ins = ch + '\n' + ' '.repeat(indent);
-  return { v: v.slice(0, s) + ins + v.slice(e), s: s + ins.length, e: s + ins.length };
-}
-// Retroceso justo despues de esa fila nueva (solo la sangria en la linea): quita el salto y la sangria y deja el cursor tras la marca de fila.
-export function matrixRowDelete(v, s, e, wholeMath = false, rowCh = ';') {
-  if (s !== e) return null;
-  const ls = v.lastIndexOf('\n', s - 1) + 1;
-  if (ls === 0 || !/^[ ]*$/.test(v.slice(ls, s)) || v[ls - 2] !== rowCh) return null;
-  const cx = mathCtx(v, s, wholeMath);
-  if (!cx.math || cx.q || cx.top !== '[') return null;
-  return { v: v.slice(0, ls - 1) + v.slice(s), s: ls - 1, e: ls - 1 };
-}
-
 // El cierre que corresponde a la «[» de open (o -1): cuenta («», «[», «{») y no mira dentro de cadenas.
 export function closeOf(v, open) {
   let d = 0, q = false;
@@ -133,7 +107,7 @@ export function splitTop(s0, sep) {
   out.push({ text: s0.slice(from), start: from });
   return out;
 }
-// Alinea a la derecha las columnas de la matriz «[...]» que contiene el cursor (las comas quedan en la misma columna), mientras se teclea. Solo si la matriz ya esta en varias
+// Alinea a la derecha las columnas de la matriz «[...]» que contiene pos (las comas quedan en la misma columna). Ya no se usa al teclear: la reescribe el editor de matrices (matrixgrid.js). Solo si la matriz ya esta en varias
 // lineas. El elemento donde esta el cursor no se rellena (no se mueve bajo el cursor), salvo con finish (al cerrar con «]» el ultimo elemento ya esta completo); el cursor queda en el mismo lugar del mismo elemento. { v, s, e } o null.
 export function matrixAlign(v, pos, wholeMath = false, elemCh = ',', rowCh = ';', finish = false) {
   const cx = mathCtx(v, pos, wholeMath);
@@ -165,42 +139,14 @@ export function matrixAlign(v, pos, wholeMath = false, elemCh = ',', rowCh = ';'
   return { v: v.slice(0, base) + out + v.slice(end), s: base + cur, e: base + cur };
 }
 
-// Teclear «]» al cerrar una matriz de varias lineas: se alinean las columnas con el ultimo elemento ya completo y el cursor pasa el cierre. null: lo normal.
-export function matrixClose(v, s, e, wholeMath = false, elemCh = ',', rowCh = ';') {
-  if (s !== e) return null;
-  const a = matrixAlign(v, s, wholeMath, elemCh, rowCh, true);
-  if (!a) return null;
-  return pairInsert(a.v, a.s, a.e, ']', wholeMath) || { v: a.v.slice(0, a.s) + ']' + a.v.slice(a.e), s: a.s + 1, e: a.s + 1 };
-}
-
-// Alinea todas las matrices de varias lineas de un texto (las de mas afuera de cada formula). whole: el texto es solo la formula, sin los «$$» (lo que se edita en el campo).
-// Con los «$$» delante, la primera linea empieza dos caracteres mas a la derecha y las filas siguientes se sangran en consecuencia: por eso se recoloca al guardar y al abrir.
-export function alignMatrices(v, elemCh = ',', rowCh = ';', whole = false) {
-  const opens = [];
-  for (let i = 0; i < v.length; i++) {
-    if (v[i] !== '[') continue;
-    const cx = mathCtx(v, i, whole);
-    if (cx.math && !cx.q && cx.top === undefined) opens.push(i);
-  }
-  for (let k = opens.length - 1; k >= 0; k--) { const r = matrixAlign(v, opens[k] + 1, whole, elemCh, rowCh, true); if (r) v = r.v; } // de atras hacia adelante: las posiciones de antes no cambian
-  return v;
-}
-
 // Conecta el cierre automatico a un <textarea>. isMath(): la entrada entera es una formula. Tras cambiar el texto se dispara «input»,
 // como al escribir, para quien escuche ese evento (la entrada del lienzo se redimensiona con el).
-export function attachAutoPair(ta, isMath = () => false, rowCh = () => ';', elemCh = () => ',') {
+export function attachAutoPair(ta, isMath = () => false) {
   ta.addEventListener('beforeinput', (ev) => {
     if (ev.isComposing || ev.defaultPrevented) return; // ya lo atendio otro (la letra griega de greek.js)
     let r = null;
-    if (ev.inputType === 'insertText' && ev.data && ev.data.length === 1) {
-      const ch = ev.data, math = isMath();
-      r = (ch === ']' && matrixClose(ta.value, ta.selectionStart, ta.selectionEnd, math, elemCh(), rowCh())) || matrixRowInsert(ta.value, ta.selectionStart, ta.selectionEnd, ch, math, rowCh()) || pairInsert(ta.value, ta.selectionStart, ta.selectionEnd, ch, math);
-      if (ch === elemCh() || ch === rowCh()) { // un elemento termino: las columnas de la matriz se alinean de nuevo (el cursor no se mueve de su sitio)
-        const base = r || { v: ta.value.slice(0, ta.selectionStart) + ch + ta.value.slice(ta.selectionEnd), s: ta.selectionStart + 1, e: ta.selectionStart + 1 };
-        r = matrixAlign(base.v, base.s, math, elemCh(), rowCh()) || r;
-      }
-    }
-    else if (ev.inputType === 'deleteContentBackward') r = matrixRowDelete(ta.value, ta.selectionStart, ta.selectionEnd, isMath(), rowCh()) || pairDelete(ta.value, ta.selectionStart, ta.selectionEnd);
+    if (ev.inputType === 'insertText' && ev.data && ev.data.length === 1) r = pairInsert(ta.value, ta.selectionStart, ta.selectionEnd, ev.data, isMath());
+    else if (ev.inputType === 'deleteContentBackward') r = pairDelete(ta.value, ta.selectionStart, ta.selectionEnd);
     if (!r) return;
     ev.preventDefault();
     ta.value = r.v;

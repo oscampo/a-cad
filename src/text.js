@@ -259,7 +259,10 @@ function textValue1(doc, t) {
   const hasDef = pieces.some((p) => p.k === 'def'), hasOut = pieces.some((p) => p.k === 'out');
   let vars = null, st = null, tid = null, idx = 0, oidx = 0;
   // Orden de lectura: cada salida y cada definicion ve las variables tal como estaban en ese punto de la pagina (ver textVarState)
-  if (hasDef || (hasOut && Object.values(doc.texts || {}).some((x) => !!x.lib || calcStmts(x.text).some((p) => p.k === 'def' || (p.k === 'out' && (!!clearCall(p.expr) || /(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(p.expr))))))) { tid = Object.keys(doc.texts || {}).find((k) => doc.texts[k] === t); st = textVars(doc); } // una biblioteca insertada tambien define
+  // t.preview (la vista previa de lo que se teclea, ver txPreview en main.js): lo mismo que se dibujara, pero sin calcular nada: ningun valor
+  // («x:expr=» y «expr=» quedan con su «=» vacio), con las definiciones y funciones del dibujo solo para leer los nombres como se leeran al guardar.
+  if (t.preview) st = { ...textVars(doc), bad: new Set(), defVal: new Map(), fnEnv: new Map(), symRes: new Map(), outEnv: new Map(), outRng: new Map(), rngOut: new Map(), solveRes: new Map(), clearRes: new Map(), outFailed: new Map() };
+  else if (hasDef || (hasOut && Object.values(doc.texts || {}).some((x) => !!x.lib || calcStmts(x.text).some((p) => p.k === 'def' || (p.k === 'out' && (!!clearCall(p.expr) || /(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(p.expr))))))) { tid = Object.keys(doc.texts || {}).find((k) => doc.texts[k] === t); st = textVars(doc); } // una biblioteca insertada tambien define
   // Nombres con subindice («var_(texto)») dentro de una formula: se marcan para dibujarlos como nombre con subindice de texto
   // (sin marcar, AsciiMath leeria «texto» como letras y simbolos sueltos: «to» seria una flecha).
   let subNames = null;
@@ -296,6 +299,7 @@ function textValue1(doc, t) {
   };
   // Valor de una salida: dentro de una formula un vector sale entre marcas VB0/VB1 y se dibuja como vector fila (sin comas); fuera, como texto «[1, 2, 3]».
   const outVal = (p, math) => {
+    if (t.preview) return '';
     if (clearCall(p.expr)) { // «clear(...)=»: lo resuelve el orden de lectura (textVarState): 1, 0 o ⚠
       if (!st) { st = textVars(doc); tid = Object.keys(doc.texts || {}).find((x) => doc.texts[x] === t); }
       const res = st.clearRes.get(tid + ':' + oidx++);
@@ -345,13 +349,13 @@ function textValue1(doc, t) {
     const mx = vm && (/^\s*\[/.test(p.expr) || parseRange(p.expr)) ? vm : null; // solo un literal [..] o un rango se dibuja como su valor; una formula (con o sin llamadas) se dibuja como formula
     const call = p.params !== undefined ? '(' + p.params.trim() + ')' : ''; // funcion: f(x; y):=...
     // «x:expr=»: ademas del valor asignado, «=valor» (un vector escrito a mano ya muestra su valor)
-    const shownVal = p.eq === undefined || mx ? '' : vm ? '=' + matQ(vm, val.d, { [name]: val }, name, null, true, val.mi) : val?.fn ? fnVal(name + call, p.params, st.fnEnv.get(dk)) : '=' + (val ? (val.str !== undefined || val.strs || val.cells ? showStr(val, true) : qty({ value: val.v, im: val.im, dim: val.d }, { [name]: val }, name, null, true)) : '⚠');
+    const shownVal = p.eq === undefined || mx || t.preview ? '' : vm ? '=' + matQ(vm, val.d, { [name]: val }, name, null, true, val.mi) : val?.fn ? fnVal(name + call, p.params, st.fnEnv.get(dk)) : '=' + (val ? (val.str !== undefined || val.strs || val.cells ? showStr(val, true) : qty({ value: val.v, im: val.im, dim: val.d }, { [name]: val }, name, null, true)) : '⚠');
     // «x:valor'unidad»: la unidad va detras del valor; con «=valor», el valor ya sale en esa unidad
     const un = p.unit && !(shownVal && !shownVal.endsWith('⚠')) ? unitMath(p.unit.replace(/^\((.*)\)$/, '$1')) : '';
     const bigC = val?.cells ? val.cells.length > 8 || val.cells[0].length > 8 : val?.strs ? val.strs.length > 8 : false;
     if (!mx && bigC && /^\s*\[/.test(p.expr) && !p.unit) return p.pre + IT0 + shown + ':=' + IT1 + showStr(val, true) + p.post; // una matriz grande con texto escrita a mano (mas de 8 filas o columnas): su valor recortado, como una numerica (las primeras, «⋮» y las ultimas); doble toque la abre entera. Una pequena sigue como se escribio
     // «x:expr==»: «≡» y el resultado simbolico (lo calculo el orden de lectura); «…» mientras carga el motor
-    const symShown = p.symq ? '-=' + symShow(st.symRes.get(dk)) : '';
+    const symShown = p.symq ? '-=' + (t.preview ? '' : symShow(st.symRes.get(dk))) : '';
     // «Mostrar solo el resultado» con «x:expr=» (o «x:expr==»): solo el valor, sin «x:=expr»; una definicion sin «=» se dibuja igual
     if (t.valOnly && (p.eq !== undefined || p.symq)) {
       const v = p.symq ? symShow(st.symRes.get(dk)) : mx ? matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) : shownVal.replace(/^=/, '');
@@ -362,6 +366,7 @@ function textValue1(doc, t) {
   const symShow = (res) => (res?.text !== undefined ? outStr(res.text, (q) => showU(wrapNames(q))) : res?.pending ? '…' : '⚠'); // una cadena del resultado («a*"1"») se dibuja como las de la entrada
   // «expr==»: el resultado simbolico con las variables y funciones de ese punto de la lectura (cuenta como una salida en el orden)
   function symVal(p) {
+    if (t.preview) return '';
     const k0 = tid + ':' + oidx++, env = st?.outEnv.get(k0) || (vars ||= varsOf(doc));
     const bad = st?.outFailed?.get(k0); // una variable cuya definicion fallo mas arriba no es una letra libre: «f==» da ⚠, no «f»
     if (bad && (String(p.expr).match(/[\p{L}_][\p{L}\p{N}_]*/gu) || []).some((w) => bad.has(w) || bad.has(w.split('_')[0]))) return '⚠';
