@@ -29,7 +29,7 @@ import { graphPool } from './graphpool.js';
 import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
-import { textValue } from './text.js';
+import { textValue, hasMath } from './text.js';
 import { migrateSubscripts } from './migrate.js'; // «nombre_(texto)» -> «nombre_{texto}» al abrir un dibujo anterior
 import { shownAs } from './copytext.js'; // Copiar los resultados de los textos (legible, LaTeX, A-CAD)
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
@@ -3368,7 +3368,35 @@ const txLiveBox = $('txLiveBox'), txLive = $('txLive');
 const TX_MARK = /^["“” ]/; // «'» queda para las unidades («x:valor'unidad»)
 const txIsText = () => (txState?.edit ? txState.kind === 'text' : TX_MARK.test(txLive.value));
 const txIsScript = () => (txState?.edit ? txState.kind === 'script' : txLive.value[0] === '%'); // «%f(x):» y el programa con sangria (ver script.js)
-function txLayout() {
+function txLayout() { txLayoutBox(); txPreview(); }
+// Vista previa de lo que se teclea, encima de la entrada (debajo si arriba no cabe): la ecuacion (o las formulas «$...$» del texto) dibujada con el
+// motor de los textos, tal cual esta escrita y sin evaluar. Lo incompleto se ve como lo ve el analizador de AsciiMath, sin huecos inventados:
+// «a/» sale como «a» sobre una raya, igual que en asciimath.org. Un script no lleva vista previa (su codigo se ve tal cual en la entrada).
+const txPrev = document.createElement('canvas');
+txPrev.id = 'txPrev'; txPrev.hidden = true; txPrev.setAttribute('aria-hidden', 'true');
+txLiveBox.prepend(txPrev);
+function txPreview() {
+  const raw = txLive.value.replace(/\s+$/, '');
+  const src = !txState || !raw.trim() || txIsScript() ? '' : txIsText() ? (txState.edit ? raw : raw.slice(1)) : '$$' + raw.trim() + '$$';
+  if (!hasMath(src)) { txPrev.hidden = true; return; } // sin formulas no hay nada que mostrar: es lo que se ve en la entrada
+  let cnv;
+  try { cnv = textCanvas({ text: src, h: Math.max(18, Math.min(34, parseFloat(txLive.style.fontSize) || 20)), anchor: 'tl' }, 6); } catch { txPrev.hidden = true; return; }
+  const maxW = Math.max(60, cv.clientWidth - 40), w = Math.min(parseFloat(cnv.style.width), maxW), h = parseFloat(cnv.style.height) * (w / parseFloat(cnv.style.width));
+  txPrev.width = cnv.width; txPrev.height = cnv.height; txPrev.style.width = w + 'px'; txPrev.style.height = h + 'px'; // mas ancha que el lienzo: se encoge
+  txPrev.getContext('2d').drawImage(cnv, 0, 0);
+  txPrev.hidden = false; txPrevH = h;
+  txPrev.style.left = Math.min(0, cv.clientWidth - 4 - txLiveBox.offsetLeft - w) + 'px'; // sin salirse por la derecha
+  txPrevPlace();
+}
+let txPrevH = 0;
+// Arriba de la entrada, y por encima de la ayuda de la funcion (ccParam) si esta visible; debajo si arriba no cabe.
+function txPrevPlace() {
+  if (txPrev.hidden) return;
+  const up = ccParam.hidden ? 0 : ccParam.offsetHeight + 6, below = txLiveBox.offsetTop - up - txPrevH - 10 < 0;
+  txPrev.style.bottom = below ? 'auto' : `calc(100% + ${6 + up}px)`;
+  txPrev.style.top = below ? 'calc(100% + 6px)' : 'auto';
+}
+function txLayoutBox() {
   if (!txState) return;
   if (txState.edit) { txEditLayout(); return; }
   const P = txState.sUp.type === 'pt' ? doc.pts[txState.sUp.id] : txState.sUp;
@@ -3631,10 +3659,14 @@ function ccFormula(src) {
   const [top, left] = ccWhere(), PID = '\u0000cc';
   const d2 = { ...doc, pts: { ...doc.pts, [PID]: { x: left, y: top } }, texts: { ...doc.texts, [PID]: { pt: PID, text: src, h: 15, anchor: 'tl' } } };
   let shown; try { shown = shownText(d2, d2.texts[PID]); } catch { shown = { text: src, h: 15, anchor: 'tl' }; }
-  const t = { ...shown, h: 15, anchor: 'tl' }, f = textFrame(t, measureRel, 'tl'), r = window.devicePixelRatio || 1;
-  const cnv = document.createElement('canvas'), w = Math.ceil(f.w + 4), h = Math.ceil(f.hh + 4);
+  return textCanvas({ ...shown, h: 15, anchor: 'tl' });
+}
+// Un texto (con su altura h en px) dibujado en un canvas propio, con un margen de pad px. Sin evaluar nada: solo la disposicion de lo que el texto dice.
+function textCanvas(t, pad = 2) {
+  const f = textFrame(t, measureRel, 'tl'), r = window.devicePixelRatio || 1;
+  const cnv = document.createElement('canvas'), w = Math.ceil(f.w + 2 * pad), h = Math.ceil(f.hh + 2 * pad);
   cnv.width = w * r; cnv.height = h * r; cnv.style.width = w + 'px'; cnv.style.height = h + 'px';
-  const c = cnv.getContext('2d'); c.scale(r, r); c.translate(2 - f.xmin, 2 + f.ymax);
+  const c = cnv.getContext('2d'); c.scale(r, r); c.translate(pad - f.xmin, pad + f.ymax);
   const sdpr = dpr; dpr = 1; try { paintFrame(c, f, t, getComputedStyle(document.body).color, 1); } finally { dpr = sdpr; }
   return cnv;
 }
@@ -3661,7 +3693,8 @@ function ccDetail(it) {
   add('src', base && it.kind === 'lib' ? `Biblioteca ${cc.ctx.base}` : CC_KIND[it.kind]);
 }
 // firma de la funcion en que esta el cursor, con el argumento actual resaltado
-function ccParamShow() {
+function ccParamShow() { ccParamShow0(); txPrevPlace(); } // la vista previa de la entrada se acomoda a la ayuda (o a su ausencia)
+function ccParamShow0() {
   const call = txState && !txIsText() ? openCall(txLive.value, txLive.selectionStart) : null;
   let ps = null;
   if (call) {
