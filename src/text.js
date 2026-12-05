@@ -180,6 +180,20 @@ function qty(r, env, src, want, math) {
   const u = pickUnit(r.dim, env, src, null, r.value);
   return fmtQ((r.value - off(r, u)) / u.f) + tailOf(u.name, math);
 }
+// ¿La expresion es solo un literal «[..]» (el corchete que abre cierra al final)? «[1,2;3,4]*[1;2]» o «[1,2]'» son formulas, no literales.
+function isMatLiteral(expr) {
+  const s = expr.trim();
+  if (s[0] !== '[') return false;
+  let d = 0, q = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '"' || c === '“' || c === '”') { q = !q; continue; }
+    if (q) continue;
+    if (c === '[') d++;
+    else if (c === ']' && --d === 0) return i === s.length - 1;
+  }
+  return false;
+}
 // Un vector o una matriz: dentro de una formula entre marcas VB0/VB1 (se dibuja como vector fila, sin comas). Con unidades, todos los
 // elementos en la misma unidad, elegida como en qty (el prefijo automatico, segun el elemento mas grande).
 function matQ(m, dim, env, src, want, math, mi = null) {
@@ -346,7 +360,7 @@ function textValue1(doc, t) {
     const val = !bad ? st.defVal.get(dk) : null, vm = val?.vec ? [val.vec] : val?.mat; // un vector o una matriz
     // escrito a mano («v:[1, 2, 3]») o un rango («a:1..5») se dibuja como vector; el resultado de una funcion («juego:mancala(…)»,
     // «v:linspace(…)»), su formula (como en SMath; con «v:expr=» tambien su valor)
-    const mx = vm && (/^\s*\[/.test(p.expr) || parseRange(p.expr)) ? vm : null; // solo un literal [..] o un rango se dibuja como su valor; una formula (con o sin llamadas) se dibuja como formula
+    const mx = vm && (isMatLiteral(p.expr) || parseRange(p.expr)) ? vm : null; // solo un literal [..] o un rango se dibuja como su valor; una formula (con o sin llamadas) se dibuja como formula
     const call = p.params !== undefined ? '(' + p.params.trim() + ')' : ''; // funcion: f(x; y):=...
     // «x:expr=»: ademas del valor asignado, «=valor» (un vector escrito a mano ya muestra su valor)
     const shownVal = p.eq === undefined || mx || t.preview ? '' : vm ? '=' + matQ(vm, val.d, { [name]: val }, name, null, true, val.mi) : val?.fn ? fnVal(name + call, p.params, st.fnEnv.get(dk)) : '=' + (val ? (val.str !== undefined || val.strs || val.cells ? showStr(val, true) : qty({ value: val.v, im: val.im, dim: val.d }, { [name]: val }, name, null, true)) : '⚠');

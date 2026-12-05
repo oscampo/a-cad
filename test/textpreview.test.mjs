@@ -26,6 +26,14 @@ t('una matriz en varias lineas se lee como matriz (igual que al guardar), no com
   assert.equal(plain(prev(src)), '$$A:=[1,2,3; 4,5,6]*[1; 2; 3]$$'); // una sola formula: «:=» y las filas unidas, sin saltos de linea
 });
 
+t('«A:[..]*[..]» guardado se dibuja como formula (no su resultado); «A:[..]» literal si muestra su valor', () => {
+  const f = plain(saved('$$A:[1,2,3; 4,5,6]*[1; 2; 3]$$'));
+  assert.ok(f.includes('*') || f.includes('·'), 'la formula se ve: ' + f);
+  assert.ok(!f.includes('14'), 'sin el resultado: ' + f);
+  assert.ok(plain(saved('$$A:[1,2,3; 4,5,6]$$')).includes('4'), 'el literal se dibuja');
+  assert.ok(plain(saved('$$A:[1,2;3,4]*[1;2]=$$')).includes('5'), 'con = si trae el valor');
+});
+
 t('una expresion incompleta se deja como esta escrita: «a/» y «sqrt(» no lanzan', () => {
   for (const s of ['$$a/$$', '$$sqrt($$', '$$(1+$$', '$a/']) assert.doesNotThrow(() => prev(s), s);
 });
