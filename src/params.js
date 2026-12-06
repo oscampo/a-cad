@@ -5,7 +5,7 @@
 // resolver y recalcular se repite hasta que ya nada cambia (settle). Si no se estabiliza se avisa y se deshace.
 import { isNamedDim, dimLetter, DIM_KIND } from './model.js';
 import { dimPos, dimValue, angTrue, initAngle, trackAngles, dimUnit, dimShown, isLenDim, dimUnreadable } from './dims.js';
-import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, renameVar, isReservedName, reservedWhy, NAME_RE, normName, evalExpr } from './expr.js';
+import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, renameVar, isReservedName, reservedWhy, NAME_RE, TEXT_NAME_RE, normName, evalExpr } from './expr.js';
 import { isScript, parseScript } from './script.js';
 import { convertCalcText, textVarState, clearCall, calcStmts, calcParse, calcSrc, evalDef, syncUserUnits, UDEF_ERR, GOAL_TOL } from './tvars.js';
 import { eqResiduals, lmRoots } from './nsolve.js';
@@ -281,8 +281,13 @@ export function renameTextVar(doc, old, raw) {
   if (tv.vals?.[old]?.fn) return { error: `«${old}» es una función: por ahora se renombran las variables` };
   if (!rawT) return { error: 'Escribe el nombre nuevo' };
   if (to === old) return { n: 0, scripts: 0, skipped: 0 };
-  const er = checkName(doc, rawT, null);
-  if (er) return { error: er };
+  // la forma de una variable de texto (con subindice opcional: L_{1}, L_(1), masa_{tot}), que admite mas que la de una cota (checkName)
+  if (!TEXT_NAME_RE.test(to)) return { error: 'El nombre usa letras, números y _, y empieza con una letra (con subíndice opcional: L_{1}, masa_(tot))' };
+  if (isReservedName(to)) return { error: reservedWhy(to) };
+  if (Object.values(doc.cons || {}).some((k) => k.name === to)) return { error: `Ya existe una cota llamada «${to}»` };
+  if (tv.names.has(to)) return { error: `Ya existe una variable o función de texto llamada «${to}»` };
+  const base = /^(.+?)_[A-Za-z0-9α-ωΑ-Ω]+$/.exec(to)?.[1]; // «L_1» se leeria como el elemento 1 del vector L
+  if (base && tv.names.has(base) && !tv.vals?.[base]?.fn) return { error: `«${base}» es una variable de texto: «${to}» se leería como su elemento` };
   if (ID_LIKE.test(to) && ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'splines', 'texts', 'cons', 'graphs'].some((c) => doc[c]?.[to])) return { error: `«${to}» es el id de un elemento del dibujo: elige otro nombre` };
   const isName = (v) => tv.names.has(v), rv = (s) => renameVar(s, old, to, isName);
   let n = 0, scripts = 0, skipped = 0;

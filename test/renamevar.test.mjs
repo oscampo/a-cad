@@ -38,6 +38,18 @@ t('errores sin tocar nada: nombre ya usado, reservado, mal formado, de un elemen
   assert.equal(JSON.stringify(d.texts), snap);
 });
 
+t('el nombre nuevo puede llevar subindice: L_{1}, L_{tot}, L_1', () => {
+  for (const to of ['L_{1}', 'L_{tot}', 'L_1', 'L_{1,2}']) {
+    const d = mk('$$L1:2$$', '$$y:L1*3=$$');
+    assert.equal(renameTextVar(d, 'L1', to).error, undefined, to);
+    eq(d, `$$${to}:2$$`, `$$y:${to}*3=$$`);
+    assert.deepEqual(textVarErrors(d), [], to);
+    assert.equal(textVars(d).vals.y.v, 6, to);
+  }
+  assert.match(renameTextVar(mk('$$L1:2$$'), 'L1', 'a b').error, /subíndice opcional/);
+  assert.match(renameTextVar(mk('$$L:[1,2,3]$$', '$$L1:2$$'), 'L1', 'L_1').error, /se leería como su elemento/); // L_1 seria el elemento 1 del vector L
+});
+
 t('el parametro de una funcion no es la variable: «g(l1):l1*2» queda igual', () => {
   const d = mk('$$l1:5$$', '$$g(l1):l1*2$$', '$$y:g(l1)=$$');
   assert.equal(renameTextVar(d, 'l1', 'L1').error, undefined);
