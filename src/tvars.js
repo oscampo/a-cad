@@ -60,7 +60,24 @@ const SYM_TAIL = /^([\s\S]*?\S)(\s*==)$/;
 const OUT_UNIT = /^(\s*)([\s\S]*?\S)(\s*)=(\s*'\s*([^'"`=\s](?:[^'"`=]*[^'"`=\s])?))(\s*)$/;
 const UNIT_TAIL = /^([\s\S]*?\S)(\s*'\s*([^'"`=\s](?:[^'"`=]*[^'"`=\s])?))$/;
 const unitOk = (u) => { try { parseUnit(u); return true; } catch (e) { return false; } }; // «(250'N)/m» no es «(250» en «N)/m»
+// «[a, b, c]:[1, 2, 3]»: asignacion multiple, cada nombre toma su valor en orden (el vector de la derecha, fila o columna, o cualquier expresion
+// que de un vector). Es una sola linea del texto (se dibuja y se reescribe tal cual) y, para el calculo, calcStmts la separa en una definicion por
+// nombre (pick: cual es y cuantas son; grp: el grupo, para calcular la expresion una sola vez, como en el intercambio «[a, b]:[b, a]»).
+const MULTI_LINE = new RegExp('^(\\s*)\\[(\\s*' + NAME_SRC + '(?:\\s*[,;]\\s*' + NAME_SRC + ')+\\s*)\\](\\s*:=?)([\\s\\S]*?)(\\s*)$');
+const NAME_ONLY = new RegExp('^' + NAME_SRC + '$');
+function multiOf(s) {
+  const m = MULTI_LINE.exec(s);
+  if (!m || !m[4].trim() || m[4].trim()[0] === ':') return null; // «[a, b]::…» no es una asignacion
+  const names = []; // separados por «,» o «;» fuera de parentesis (un nombre puede ser «T_(1,2)»)
+  { let dp = 0, cur = ''; for (const c of m[2]) { if (c === '(') dp++; else if (c === ')') dp--; if ((c === ',' || c === ';') && !dp) { names.push(cur.trim()); cur = ''; } else cur += c; } names.push(cur.trim()); }
+  if (!names.every((x) => NAME_ONLY.test(x))) return null;
+  const d = stmtOf('zzmulti' + m[3] + m[4] + m[5]); // la cola («=», «'unidad») se lee como la de cualquier definicion
+  if (d.k !== 'def' || d.params !== undefined || d.formula || d.symq) return null;
+  return { ...d, pre: m[1], name: '[' + m[2] + ']', multi: names };
+}
 function stmtOf(s) {
+  const mu = s.trimStart()[0] === '[' ? multiOf(s) : null;
+  if (mu) return mu;
   let m = DEF_LINE.exec(s);
   if (m && m[5].trim()) {
     const d = { k: 'def', pre: m[1], name: m[2], params: m[3], sep: m[4], expr: m[5], post: m[6] };
@@ -218,7 +235,9 @@ export function scriptStmt(s) {
   }
   return r;
 }
-export const calcStmts = (s) => (isScript(s) ? (scriptStmt(s).defs || [scriptStmt(s)]) : hasCalc(s) ? calcParse(s).flatMap((tk) => (tk.t === 'math' ? tk.lines.flat().filter((p) => p.k === 'def' || p.k === 'out') : [])) : []);
+// una asignacion multiple («[a, b]:[1, 2]») cuenta como una definicion por nombre (ver multiOf)
+const splitMulti = (p) => { if (!p.multi) return [p]; const grp = {}; return p.multi.map((n, i) => ({ ...p, name: n, multi: undefined, pick: { i, n: p.multi.length, grp } })); };
+export const calcStmts = (s) => (isScript(s) ? (scriptStmt(s).defs || [scriptStmt(s)]) : hasCalc(s) ? calcParse(s).flatMap((tk) => (tk.t === 'math' ? tk.lines.flat().filter((p) => p.k === 'def' || p.k === 'out').flatMap(splitMulti) : [])) : []);
 
 // ---- Cambio de indicador decimal (doc.decimal): reescribe las expresiones de un texto de calculo ----
 // Un rango «x:0.5..2,10» (punto) o «x:0,5..2;10» (coma) se convierte parte por parte, con el separador de «n» del indicador nuevo; los parametros de una funcion se separan con el separador nuevo.
@@ -383,7 +402,7 @@ function readingEvents(doc, probes = []) {
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {
-      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true, bnames: p.bnames } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.scope ? { scope: true } : {}), ...(p.fvars ? { fvars: p.fvars } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}) });
+      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true, bnames: p.bnames } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.scope ? { scope: true } : {}), ...(p.fvars ? { fvars: p.fvars } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}), ...(p.pick ? { pick: p.pick } : {}) });
       else out.push({ kind: 'out', tid: it.tid, idx: oi++, expr: p.expr, ...(p.sym ? { sym: true } : {}) });
     }
   }
@@ -409,6 +428,22 @@ export const textDefs = (doc) => readingEvents(doc).filter((e) => e.kind === 'de
 function valOf(r) {
   const u = { ...(r.dim ? { d: r.dim } : {}), ...(r.pu ? { pu: r.pu, pf: r.pf, ...(r.po ? { po: r.po } : {}) } : {}), ...(r.ab ? { ab: 1 } : {}), ...(r.dl ? { dl: 1 } : {}) };
   return r.str !== undefined ? { str: r.str, ...(r.gen ? { gen: r.gen } : {}) } : r.strs ? { strs: r.strs, ...(r.col ? { col: true } : {}) } : r.cells ? { cells: r.cells } : r.mi ? { mat: r.mat, mi: r.mi, r: false, ...u } : r.mat ? (r.mat.length === 1 ? { vec: r.mat[0], r: false, ...u } : { mat: r.mat, r: false, ...u }) : { v: r.value, r: r.rad, ...u, ...(r.im ? { im: r.im } : {}) }; // un complejo guarda su parte imaginaria (una matriz compleja, siempre como mat + mi) // un vector fila sigue siendo «vec»; el resto de matrices, «mat»
+}
+// «[a, b, c]:expr»: el elemento i (de n) del resultado, que debe ser un vector fila o columna de n valores (conserva unidad y complejos).
+function pickOf(r, { i, n }) {
+  if (r.cells) throw new Error('la asignación múltiple de una matriz con texto y números mezclados todavía no vale: usa un vector de números o de cadenas');
+  if (r.strs) {
+    const flat = Array.isArray(r.strs[0]) ? r.strs.flat() : r.strs;
+    if (flat.length !== n) throw new Error(`la expresión debe dar ${n} valores (uno por variable) y da ${flat.length}`);
+    const { strs, col, ...rest } = r;
+    return { ...rest, str: flat[i] };
+  }
+  if (!r.mat) throw new Error(`la expresión debe dar ${n} valores (uno por variable) y da un solo valor`);
+  const R = r.mat.length, C = r.mat[0].length;
+  if (R > 1 && C > 1) throw new Error(`la expresión da una matriz de ${R}×${C}: la asignación múltiple pide un vector fila o columna`);
+  if (R * C !== n) throw new Error(`la expresión debe dar ${n} valores (uno por variable) y da ${R * C}`);
+  const { mat, mi, value, im, ...rest } = r;
+  return { ...rest, value: mat.flat()[i], ...(mi ? { im: mi.flat()[i] } : {}) };
 }
 export function evalDef(expr, unit, vars) {
   const all = (s) => evalExpr(s, { vars, allowMat: true, allowCplx: true }); // los textos de calculo aceptan complejos
@@ -652,6 +687,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
   // los errores de un bloque sin firma, por bloque (tid): el bloque muestra solo lo que fallo en el, no el error de otro bloque mas abajo que
   // asigna la misma variable (st.errs va por nombre). El primero de cada bloque.
   st.blockErrs = new Map(); st.outFailed = new Map();
+  const multiMemo = new Map(); // «[a, b]:expr»: el resultado de la expresion (o su error), una vez por asignacion multiple
   const formulaStores = new Map(); // «T_(k)::expr»: los elementos (texto) de cada vector de formulas armado asi, para agregar el siguiente
   const failed = new Set(); // nombres cuya definicion mas reciente en el orden de lectura fallo (quedan sin definir)
   const blockErr = (tid, msg) => { if (!st.blockErrs.has(tid)) st.blockErrs.set(tid, msg); };
@@ -827,7 +863,14 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       try {
         const rg = e.script ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango
         genAsg(e.name); takeMembers(); // takeMembers: descarta los de una llamada anterior
-        const r = rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur); // las funciones locales de un script
+        const evalOne = () => (rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur)); // las funciones locales de un script
+        let r;
+        if (e.pick) { // «[a, b]:expr»: la expresion se calcula una sola vez, con lo que valian las variables ANTES de asignar (así «[a, b]:[b, a]» las intercambia); cada nombre toma su elemento
+          let c = multiMemo.get(e.pick.grp);
+          if (!c) { try { c = { r: evalOne() }; } catch (err) { c = { err }; } multiMemo.set(e.pick.grp, c); }
+          if (c.err) throw c.err;
+          r = pickOf(c.r, e.pick);
+        } else r = evalOne();
         val = valOf(r);
         if (!e.script && !rg) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
           const ixd = indexedDef(e.name, cur, dimVars, !e.lib && !e.params && !doc.lib?.on, !e.lib && !e.params && !doc.lib?.on);

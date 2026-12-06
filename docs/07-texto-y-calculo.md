@@ -72,6 +72,8 @@ Cada línea de una ecuación es un enunciado. El valor se actualiza solo cuando 
 
 - **`x:=valor`**: Lo mismo, tecleando `:=`. Ejemplo: `k:=4`. Se ve: `k:=4`.
 
+- **`[a, b, c]:[1, 2, 3]`**: **Asignación múltiple**: cada nombre toma, en orden, un elemento del vector de la derecha (fila o columna, o cualquier expresión que dé un vector). Se dibuja tal como se escribe. Las dos partes deben tener el mismo número de elementos. La expresión se calcula una vez, con lo que valían las variables antes: `[a, b]:[b, a]` las intercambia. Con `=` al final, muestra también el vector. Vale también dentro de un script (`%`). Ejemplo: `[a, b]:[1, 2]`. Se ve: `[a, b]:=[1, 2]`.
+
 - **`expr=`**: Un **=** al final de la línea muestra el valor, con hasta 3 decimales. Desde 1e6 el valor se muestra en notación científica (`2.569e6`, con 4 cifras significativas). El umbral se cambia en **Configuración → Notación científica desde**. Ejemplo: `2/3=`. Se ve: `2/3=0.667`.
 
 - **`x:expr=`**: Asigna y muestra el valor en la misma línea.

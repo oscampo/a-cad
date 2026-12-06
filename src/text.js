@@ -232,6 +232,7 @@ function scriptShown(doc, t, s) {
 const SNAME = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\((?:[^()]|\\([^()]*\\))*\\)|_\\{[^{}()\\n]+\\})?'; // el subindice puede llevar un parentesis dentro: steps_(1,cols(x)); o llaves: masa_{total}
 const S_FOR = new RegExp('^for\\s+(' + SNAME + ')\\s+in\\s+(.+?)\\s*:$'), S_COND = /^(while|if|elif)\s+(.+?)\s*:$/, S_RET = /^return\s+(.+)$/;
 const S_ASG = new RegExp('^(' + SNAME + '(?:\\([^()]*\\))?)\\s*:=?\\s*(.+)$');
+const S_MULTI = new RegExp('^(\\[\\s*' + SNAME + '(?:\\s*[,;]\\s*' + SNAME + ')+\\s*\\])\\s*:=?\\s*(.+)$');
 const mc = (e) => MC0 + calcNotation(e.trim()) + MC1;
 function scriptLineMath(line) {
   const ci = (() => { let q = null; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === q || (q === '“' && c === '”')) q = null; } else if (c === '"' || c === '“') q = c; else if (c === '#') return i; } return -1; })();
@@ -243,6 +244,7 @@ function scriptLineMath(line) {
   else if ((m = S_COND.exec(st))) out = m[1] + ' ' + mc(m[2]) + ':';
   else if (/^(else\s*:|break|continue)$/.test(st)) out = st;
   else if ((m = S_RET.exec(st))) out = 'return ' + mc(m[1]);
+  else if ((m = S_MULTI.exec(st)) && !/^[=:]/.test(m[2])) out = mc(m[1] + ':=' + m[2]); // «[a, b]:expr» se dibuja «[a, b] := expr»
   else if ((m = S_ASG.exec(st)) && !/^=/.test(m[2])) out = mc(m[1] + ':=' + m[2]);
   else if (/:\s*$/.test(st)) out = st; // «g(x):» con el cuerpo debajo
   else out = mc(st);
@@ -356,6 +358,18 @@ function textValue1(doc, t) {
     if (p.k === 'out' && p.sym) return p.pre + (t.valOnly ? '' : outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '-=') + symVal(p) + p.post; // expr== -> expr ≡ resultado
     if (p.k === 'out' && t.valOnly) return p.pre + outVal(p, true).replace(/^("?)“([^”]*)”("?)$/, '$1$2$3') + p.post; // «Mostrar solo el resultado»: expr= -> valor (un tablero, una tabla); una cadena, sin sus comillas
     if (p.k === 'out') return p.pre + outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '=' + outVal(p, true) + p.post; // expr= -> expr=valor
+    if (p.multi) { // «[a, b, c]:[1, 2, 3]»: se dibuja como se escribio, «[a, b, c]:=[1, 2, 3]»; con «=» al final, ademas el vector de lo que valio cada una
+      const base = idx, ks = p.multi.map((_, j) => tid + ':' + (base + j)); idx += ks.length; // una definicion por nombre (ver calcStmts)
+      const vals = ks.map((k) => (st.bad.has(k) ? null : st.defVal.get(k))), ok = !t.preview && vals.every(Boolean), n0 = normName(p.multi[0]);
+      const names = p.multi.map((x) => { const q = normName(x); return q.includes('_(') || q.includes('_{') ? NM0 + q + NM1 : q; }).join(', ');
+      const one = (v, q) => (v.fn ? '⚠' : v.str !== undefined || v.strs || v.cells ? showStr(v, true) : qty({ value: v.v, im: v.im, dim: v.d }, { [q]: v }, q, null, true));
+      const same = ok && vals.every((v) => v.v !== undefined && !v.im && v.str === undefined && JSON.stringify(v.d || null) === JSON.stringify(vals[0].d || null));
+      const vec = !ok ? '' : same ? matQ([vals.map((v) => v.v)], vals[0].d, { [n0]: vals[0] }, n0, null, true) : '[' + vals.map((v, j) => one(v, normName(p.multi[j]))).join(', ') + ']';
+      const lit = same && isMatLiteral(p.expr), un = p.unit && !(lit && vals[0].d) && !(p.eq !== undefined && same && vals[0].d) ? unitMath(p.unit.replace(/^\((.*)\)$/, '$1')) : '';
+      if (t.valOnly && p.eq !== undefined) return p.pre + (ok ? vec : '⚠') + p.post;
+      const rhs = lit ? vec : outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (!t.preview && !ok ? ' ⚠' : '');
+      return p.pre + IT0 + '[' + names + ']:=' + IT1 + rhs + un + (p.eq !== undefined && !t.preview && ok && !lit ? '=' + vec : '') + p.post; // un literal ya muestra su valor; si algo falla, el ⚠ ya va tras la formula
+    }
     const name = normName(p.name), shown = name.includes('_(') || name.includes('_{') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
     const dk = tid + ':' + idx++, bad = st.bad.has(dk);
     const val = !bad ? st.defVal.get(dk) : null, vm = val?.vec ? [val.vec] : val?.mat; // un vector o una matriz

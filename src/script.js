@@ -25,6 +25,8 @@ const IF_RE = /^if\s+(.+?)\s*:$/;
 const ELIF_RE = /^elif\s+(.+?)\s*:$/;
 const FN_RE = new RegExp('^(' + NAME + ')(?<!_)\\s*\\(([^()]*)\\)\\s*:=?\\s*(.*)$'); // «k_(x):…» es la variable k_(x), no la funcion k_
 const ASG_RE = new RegExp('^(' + NAME + ')\\s*:=?\\s*(.*)$');
+const NAME_RE = new RegExp('^' + NAME + '$');
+const MULTI_RE = new RegExp('^\\[\\s*((?:' + NAME + ')(?:\\s*[,;]\\s*(?:' + NAME + '))+)\\s*\\]\\s*:=?\\s*(.*)$'); // «[a, b, c]:expr»: asignacion multiple (ver translate)
 const S = '; '; // separador de los argumentos que arma la traduccion: «;» separa en cualquier indicador decimal
 
 // los parametros, separados por «,» o «;» fuera de parentesis; «G(s)» declara que G es una funcion (de s): el parametro es G
@@ -112,6 +114,12 @@ function translate(lines, out, min0) {
         if (ps.some((q) => !q || !TEXT_NAME_RE.test(q))) fail(ln, `los parámetros de «${gn}» son nombres separados por «,»`);
         const body = m[3].trim() ? m[3].trim() : sub(`«${gn}»`);
         out.lib[gn] = { fn: { params: ps, body } };
+      } else if ((m = MULTI_RE.exec(ln.s)) && !/^[=:]/.test(m[2]) && splitFields(m[1]).every((q) => NAME_RE.test(q))) { // «[a, b, c]:expr»: la expresion se calcula una vez (en zzm, antes de asignar: «[a, b]:[b, a]» intercambia) y cada nombre toma su elemento
+        const names = splitFields(m[1]).map(normName), n = names.length;
+        if (!m[2].trim()) fail(ln, `a «[${names.join(', ')}]» le falta el valor ([${names.join(', ')}]:valor)`);
+        const why = `[${names.join(', ')}]: la expresión debe dar ${n} valores (uno por variable)`;
+        stmts.push(`zzm:${m[2].trim()}`, 'if(numel(zzm) == ' + n + S + '0' + S + 'error("' + why + '"))');
+        names.forEach((nm, j) => { assigned.push(nm); stmts.push(`${nm}:zzm_(${j + 1})`); });
       } else if ((m = ASG_RE.exec(ln.s)) && !/^=/.test(m[2])) {
         if (!m[2].trim()) fail(ln, `a «${normName(m[1])}» le falta el valor (${normName(m[1])}:valor)`);
         assigned.push(normName(m[1]));

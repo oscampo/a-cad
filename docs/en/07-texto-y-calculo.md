@@ -72,6 +72,8 @@ Each line of an equation is a statement. The value updates by itself when the dr
 
 - **`x:=valor`**: The same, typing `:=`. Example: `k:=4`. What you see: `k:=4`.
 
+- **`[a, b, c]:[1, 2, 3]`**: **Multiple assignment**: each name takes, in order, one element of the vector on the right (a row or a column, or any expression that gives a vector). It is drawn as you write it. Both sides must have the same number of elements. The expression is calculated once, with what the variables were worth before: `[a, b]:[b, a]` swaps them. With `=` at the end, it also shows the vector. It also works inside a script (`%`). Example: `[a, b]:[1, 2]`. What you see: `[a, b]:=[1, 2]`.
+
 - **`expr=`**: A **=** at the end of the line shows the value, with up to 3 decimals. From 1e6 on, the value is shown in scientific notation (`2.569e6`, with 4 significant digits). The threshold is changed in **Settings → Scientific notation from**. Example: `2/3=`. What you see: `2/3=0.667`.
 
 - **`x:expr=`**: Assigns and shows the value on the same line.
