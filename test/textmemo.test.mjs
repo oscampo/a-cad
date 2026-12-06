@@ -19,6 +19,15 @@ await t('slimDims: solo cuentan las medidas que un texto nombra', () => {
   assert.deepEqual(Object.keys(slimDims(ev('x:5'), dv)), []);
 });
 
+await t('slimDims: «l1» y «l2» como variables del usuario no leen el dibujo, salvo que ese elemento exista', () => {
+  const dv = { 'p3.x': 1, D1: 4 }, none = () => false, has = (n) => n === 'l1';
+  assert.deepEqual(slimDims(ev("(m1+m2)*l1*a''(t) + l2*b(t)"), dv, none), {}); // un pendulo con l1 y l2: ningun elemento se llama asi
+  assert.deepEqual(slimDims(ev('l1*2'), dv, has), dv); // si existe la linea l1, puede leerla
+  assert.deepEqual(slimDims(ev('l2*2'), dv, has), {}); // l2 no existe
+  assert.deepEqual(slimDims(ev('l1*2'), dv), dv); // sin saber que existe, como antes (conservador)
+  assert.deepEqual(slimDims(ev('eval("D1")'), dv, none), dv); // lo demas no cambia
+});
+
 await t('slimDims: lo que puede leer el dibujo sin nombrar la variable usa todas', () => {
   const dv = { 'p3.x': 1, D1: 4 };
   for (const e of ['p3', 'l5', 'eval("D1")', 'str2num("D1")', 'typeof(a)', 'solve(a)', 'point(1; 2)']) assert.deepEqual(slimDims(ev(e), dv), dv, e);
@@ -51,6 +60,13 @@ await t('un texto que no lee el mecanismo da lo mismo en cada paso, y el actuado
   assert.equal(r.error, null);
   assert.deepEqual(r.series[0].pts.map((p) => p[1]), [21, 21, 21, 21, 21]);
   assert.deepEqual(r.series[1].pts.map(([x, y]) => [x, Math.round(y * 1000) / 1000]), [[0, 0], [1, 2], [2, 4], [3, 6], [4, 8]]);
+});
+
+await t('variables del usuario llamadas l1 y l2 (sin esos elementos): valen en cada paso de la simulación', () => {
+  const { d } = mk(['l1:3', 'l2:l1*7']);
+  const r = graph(d, ['l2 vs t']);
+  assert.equal(r.error, null);
+  assert.deepEqual(r.series[0].pts.map((p) => p[1]), [21, 21, 21, 21, 21]);
 });
 
 console.log(`\n${passed} pruebas pasaron`);
