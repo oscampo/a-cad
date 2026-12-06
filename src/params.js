@@ -5,7 +5,8 @@
 // resolver y recalcular se repite hasta que ya nada cambia (settle). Si no se estabiliza se avisa y se deshace.
 import { isNamedDim, dimLetter, DIM_KIND } from './model.js';
 import { dimPos, dimValue, angTrue, initAngle, trackAngles, dimUnit, dimShown, isLenDim, dimUnreadable } from './dims.js';
-import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, isReservedName, reservedWhy, NAME_RE, normName, evalExpr } from './expr.js';
+import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, renameVar, isReservedName, reservedWhy, NAME_RE, normName, evalExpr } from './expr.js';
+import { isScript, parseScript } from './script.js';
 import { convertCalcText, textVarState, clearCall, calcStmts, calcParse, calcSrc, evalDef, syncUserUnits, UDEF_ERR, GOAL_TOL } from './tvars.js';
 import { eqResiduals, lmRoots } from './nsolve.js';
 import { parseUnit, sameDim, autoUnit, mulDim, unitMsg, dimName } from './units.js';
@@ -267,6 +268,51 @@ export function checkName(doc, raw, exceptId) {
     for (const [id, env] of tv.dimEnv) { const o = doc.cons[id]; if (o && name in env && (uses(o.expr) || uses(o.scaleExpr))) return `La cota ${o.name || ''} lee «${old}» donde «${name}» todavía es la variable de texto (antes de clear(${name}))`; }
   }
   return null;
+}
+
+// Cambia el nombre de una VARIABLE DE TEXTO («l1:1») en todo el dibujo de una vez: sus definiciones y usos en los textos (ecuaciones y scripts), las formulas de
+// las cotas, los actuadores y las graficas. Es una sola operacion: no pasa por un estado a medias (donde un texto usa un nombre que ya no existe), que es lo que
+// impide cambiarlo a mano texto por texto. No toca lo local: el parametro de una funcion («g(l1):…») ni lo que un script crea dentro de su funcion; esos programas se
+// cuentan en `skipped`. Devuelve { error } sin tocar nada, o { n: textos y formulas cambiados, scripts: programas cambiados, skipped: programas con ese nombre local }.
+export function renameTextVar(doc, old, raw) {
+  const rawT = String(raw ?? '').trim(), to = normName(rawT);
+  const tv = hasDefs(doc) ? textVars(doc) : null;
+  if (!tv?.names.has(old)) return { error: `«${old}» no es una variable de texto` };
+  if (tv.vals?.[old]?.fn) return { error: `«${old}» es una función: por ahora se renombran las variables` };
+  if (!rawT) return { error: 'Escribe el nombre nuevo' };
+  if (to === old) return { n: 0, scripts: 0, skipped: 0 };
+  const er = checkName(doc, rawT, null);
+  if (er) return { error: er };
+  if (ID_LIKE.test(to) && ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'splines', 'texts', 'cons', 'graphs'].some((c) => doc[c]?.[to])) return { error: `«${to}» es el id de un elemento del dibujo: elige otro nombre` };
+  const isName = (v) => tv.names.has(v), rv = (s) => renameVar(s, old, to, isName);
+  let n = 0, scripts = 0, skipped = 0;
+  const set = (o, key) => { if (typeof o[key] !== 'string') return; const s = rv(o[key]); if (s !== o[key]) { o[key] = s; n++; } };
+  const ren = (p) => {
+    if (p.k === 'out') return { ...p, expr: rv(p.expr) };
+    if (p.k !== 'def') return p;
+    const shadow = p.params !== undefined && p.params.split(/[;,]/).some((q) => normName(q.trim()) === old); // «g(l1): …»: ahi l1 es el parametro
+    return { ...p, name: rv(p.name), ...(p.multi ? { multi: p.multi.map(rv) } : {}), expr: shadow ? p.expr : rv(p.expr) };
+  };
+  for (const t of Object.values(doc.texts || {})) {
+    if (typeof t.text !== 'string' || t.lib) continue;
+    if (isScript(t.text)) {
+      let q = null;
+      try { q = parseScript(t.text); } catch (e) { q = null; }
+      const local = q && !q.err ? [...(q.params || []), ...(q.block ? [] : q.assigned || []), ...(q.counters || []), ...Object.values(q.lib || {}).flatMap((f) => f.fn?.params || [])] : [];
+      const uses = renameWord(t.text, old, to) !== t.text;
+      if (!uses) continue;
+      if (local.includes(old)) { skipped++; continue; } // un nombre local del programa: no es la variable del dibujo
+      t.text = renameWord(t.text, old, to); scripts++; n++;
+      continue;
+    }
+    if (!calcStmts(t.text).length) continue;
+    const s = calcSrc(calcParse(t.text).map((tk) => (tk.t === 'math' ? { ...tk, lines: tk.lines.map((l) => l.map(ren)) } : tk)));
+    if (s !== t.text) { t.text = s; n++; }
+  }
+  for (const k of Object.values(doc.cons || {})) { set(k, 'expr'); set(k, 'scaleExpr'); }
+  for (const a of Object.values(doc.acts || {})) set(a, 'expr');
+  for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { if (typeof s !== 'string') return s; const r = renameWord(s, old, to); if (r !== s) n++; return r; });
+  return { n, scripts, skipped };
 }
 
 // Cambia el nombre de una cota y lo actualiza en las formulas de las demas.

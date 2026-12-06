@@ -1133,6 +1133,8 @@ Se usan en cualquier fórmula: cotas, textos (`p12.x=`), actuadores y gráficas.
 
 - ***Legible***: Gira 180° el texto que quedaría boca abajo.
 
+- **Renombrar variable**: En las **propiedades de un texto** que define variables, la fila **Renombrar variable** cambia el nombre de una de ellas **en todo el dibujo a la vez**: sus definiciones y usos en los textos y scripts, las fórmulas de las cotas, los actuadores y las gráficas. Hacerlo texto por texto no se puede, porque cada paso deja un texto con un nombre que ya no existe y se rechaza. Es una sola operación (deshacer la revierte entera). Entiende los índices (`v_(2)`, `T_(k)`) y las asignaciones múltiples; no cambia el parámetro de una función (`g(l1):…`) ni lo que un script crea dentro de su función, y avisa de esos programas. Por ahora solo variables, no funciones.
+
 - **Mostrar solo el resultado**: Dibuja cada salida `expr=` solo como su valor, sin la fórmula: un número, una tabla o un mensaje. También vale para `x:expr=`: se dibuja el valor y no la definición (`k:3*2=` se ve «6»). Una definición sin `=` se dibuja igual.
 
   - **Cadenas.** Si el resultado es una cadena o un vector de cadenas, sale como texto normal, una línea por cadena y con sus espacios, en la fuente del texto. Sirve para una consola o un tablero.

@@ -46,7 +46,7 @@ import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, d
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
-import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -6123,6 +6123,18 @@ function nameRow(id) {
   };
   return propRow('Nombre', nm);
 }
+// «Renombrar variable» de las propiedades de un texto: una sola operacion (undo la deshace entera); si deja un error que antes no habia, se deshace y se dice por que.
+function applyTextVarRename(old, raw) {
+  const before = textVarErrors(doc);
+  pushUndo();
+  const r = renameTextVar(doc, old, raw);
+  if (r.error) { rollback(); toast(r.error); return false; }
+  if (!r.n) { rollback(); return false; } // mismo nombre: nada cambio
+  if (!textEditOk(before)) return false;
+  afterChange();
+  toast(`«${old}» ahora es «${normName(String(raw).trim())}»: ${r.n} texto(s) o fórmula(s) actualizados` + (r.skipped ? `. Revisa ${r.skipped} programa(s) (%…) donde «${old}» es un nombre local: no se cambió` : ''));
+  return true;
+}
 // Pone (o quita) el nombre y actualiza las formulas que lo usaban con el nombre viejo.
 function applyRename(id, v) {
   pushUndo();
@@ -6378,6 +6390,18 @@ function openProps(h, extra) {
       }
     }
     if (o.lib) libPropRows(body, propT.id, o); else if (!matrixOnly) body.appendChild(propRow('Texto', taBox, taErr)); // una biblioteca no se edita como texto
+    const defNames = o.lib ? [] : [...new Set(calcStmts(o.text).filter((q) => q.k === 'def' && q.name && q.params === undefined && !q.block).map((q) => normName(q.name)))];
+    const blockNames = o.lib || !isScript(o.text) ? [] : calcStmts(o.text).filter((q) => q.k === 'def' && q.block && q.name).map((q) => normName(q.name));
+    const vNames = [...new Set([...defNames, ...blockNames])];
+    if (vNames.length) { // renombrar una variable en todo el dibujo de una vez (params.renameTextVar): a mano, texto por texto, cada paso dejaba un error y se rechazaba
+      const sel1 = document.createElement('select'), nv = document.createElement('input'), go = document.createElement('button');
+      for (const n of vNames) sel1.appendChild(new Option(n, n));
+      nv.type = 'text'; nv.placeholder = 'Nombre nuevo'; nv.maxLength = 40; nv.autocomplete = 'off'; nv.spellcheck = false; nv.autocapitalize = 'off';
+      go.type = 'button'; go.textContent = 'Renombrar'; go.title = 'Cambia el nombre de la variable en todos los textos, scripts, fórmulas de cotas, actuadores y gráficas, de una vez';
+      const run = () => { if (applyTextVarRename(sel1.value, nv.value)) openProps(h); };
+      go.onclick = run; nv.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); run(); } };
+      body.appendChild(propRow('Renombrar variable (en todo el dibujo)', sel1, nv, go));
+    }
     const shc = document.createElement('input');
     shc.type = 'checkbox'; shc.checked = !!o.open; shc.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
     shc.onchange = () => { pushUndo(); if (shc.checked) propObj().open = true; else delete propObj().open; afterChange(); };

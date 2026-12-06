@@ -400,6 +400,28 @@ export function renameInExpr(src, from, to) {
   return out + src.slice(last);
 }
 
+// Cambia una variable por otra dentro de una formula: la palabra entera, y tambien como base de un indice («v_(2)», «v_i») y dentro de un indice
+// («T_(k)», «v_i» con i la variable). isName(nombre): un nombre definido tal cual («masa_(total)») no es un indice y solo cambia si es la variable misma.
+export function renameVar(src, from, to, isName = () => false) {
+  const swap = (v) => {
+    if (v === from) return to;
+    if (isName(v)) return v;
+    const ip = indexParts(v);
+    if (!ip) return v;
+    const base = ip.base === from ? to : ip.base;
+    return v.endsWith(')') ? base + '_(' + renameVar(ip.src, from, to, isName) + ')' : base + '_' + (ip.src === from ? to : ip.src);
+  };
+  let out = '', last = 0;
+  try {
+    for (const k of tokenize(String(src ?? ''), null, true)) {
+      if (k.t !== 'var') continue;
+      const nv = swap(k.v);
+      if (nv !== k.v) { out += src.slice(last, k.i) + nv; last = k.j; }
+    }
+  } catch (e) { return src; }
+  return out + String(src ?? '').slice(last);
+}
+
 // Matrices: un valor puede ser una matriz { m: [[...], ...] } (un vector fila es de 1 x n; la transpuesta de un vector fila, de n x 1).
 const isM = (a) => !!a?.m;
 // Un 0 sin unidades vale con cualquier unidad (0 m = 0 kN = 0): se puede sumar, restar y comparar con una cantidad, y estar en una matriz
