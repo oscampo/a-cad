@@ -5,10 +5,10 @@
 // (p1.x), lo que ya va calificado ni el texto de una cadena. Sin DOM.
 import { normName } from './expr.js';
 
-const L0 = 'A-Za-zα-ωΑ-Ωϑϕϖɛ';
+const L0 = 'A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ';
 const NAME_AT = new RegExp(`^[${L0}_](?:[${L0}0-9]|_(?!\\())*(?:_\\([^()]*\\))?'*`); // un «_» seguido de «(» es del subindice: Neuber_(steels)
 const ASG = new RegExp(`(?<![${L0}0-9_'.])([${L0}_](?:[${L0}0-9]|_(?!\\())*(?:_\\([^()]*\\))?'*)\\s*:(?!=)`, 'g');
-const FORV = /(?:^|[^A-Za-z0-9_])for\s*\(\s*([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*'*)\s*[,;]/g; // la variable de un for
+const FORV = /(?:^|[^A-Za-z0-9_])for\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*'*)\s*[,;]/g; // la variable de un for
 
 // Nombres locales de un cuerpo: parametros, asignaciones de un programa («s:…»), variable de un for, funciones locales de un script
 export function localsOf(params, expr, lib) {
@@ -25,7 +25,7 @@ const indexBase = (raw) => {
   const k = raw.lastIndexOf('_(');
   if (k > 0 && raw.endsWith(')')) return raw.slice(0, k);
   const j = raw.lastIndexOf('_');
-  return j > 0 && /^[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]+$/.test(raw.slice(j + 1)) ? raw.slice(0, j) : null;
+  return j > 0 && /^[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]+$/.test(raw.slice(j + 1)) ? raw.slice(0, j) : null;
 };
 
 // Reescribe expr: cada nombre de names (que no sea local) pasa a alias.nombre; «b_k» con b de la biblioteca, a alias.b_k

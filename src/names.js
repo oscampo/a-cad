@@ -3,7 +3,7 @@
 // subindice («p_(ini)», «iso_1»); no puede parecer un id (p12) y debe ser unico entre los elementos y distinto de cualquier cota, variable de texto, funcion o palabra
 // reservada (lo comprueba params.checkElName). El mapa nombre normalizado -> id lo arma geo.geoVars cada vez que se arman las variables del dibujo.
 
-const L = 'A-Za-zα-ωΑ-Ωϑϕϖɛ';
+const L = 'A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ';
 export const ELEM_NAME_RE = new RegExp('^[' + L + '][' + L + '0-9]*(?:_(?:[' + L + '0-9]+|\\([^(){}\\n]+\\)))?$');
 export const ID_LIKE = /^(?:[A-Za-z]|im)\d+$/; // los ids: una letra y un numero (p12, l3, k7, g2), o im3 (una imagen)
 // ¿Se puede usar de nombre? (la forma; la unicidad la ve checkElName)

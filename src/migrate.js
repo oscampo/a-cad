@@ -6,23 +6,23 @@
 import { splitMath } from './mathlayout.js';
 
 export const SUBS_VERSION = 1;
-const W = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*';
+const W = '[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*';
 const RESERVED = new Set(['end', 'pi', 'π', 'e', 'j', 'i', 'T']); // «v_(end)» es la posicion del ultimo; «e», «j» e «i» son constantes
-const SUB_PAREN = new RegExp('(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.\'])(' + W + ")(\\s*'*)_\\(\\s*(" + W + '(?:\\s+' + W + ')*)\\s*\\)', 'g'); // solo palabras (y espacios) entre los parentesis
+const SUB_PAREN = new RegExp('(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_.\'])(' + W + ")(\\s*'*)_\\(\\s*(" + W + '(?:\\s+' + W + ')*)\\s*\\)', 'g'); // solo palabras (y espacios) entre los parentesis
 
 // Los nombres que el dibujo define: «x:», «x::», «f(a; b):» (la funcion y sus parametros), «for k in», y las cotas con nombre.
 function definedNames(doc) {
   const out = new Set(Object.values(doc.cons || {}).map((k) => k.name).filter(Boolean));
   const add = (n) => { if (n) out.add(n.replace(/\s+/g, ' ').trim()); };
-  const WL = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'; // perezoso: «masa_(total)» es la base «masa» con subindice, no un nombre «masa_» con parametros
-  const re = new RegExp('(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.\'])(' + WL + ")'*(?:_\\([^()\\n]*\\)|_\\{[^{}\\n]*\\})?\\s*(?:\\(([^()\\n]*)\\))?\\s*::?(?![:=]?=)", 'g');
+  const WL = '[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?'; // perezoso: «masa_(total)» es la base «masa» con subindice, no un nombre «masa_» con parametros
+  const re = new RegExp('(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_.\'])(' + WL + ")'*(?:_\\([^()\\n]*\\)|_\\{[^{}\\n]*\\})?\\s*(?:\\(([^()\\n]*)\\))?\\s*::?(?![:=]?=)", 'g');
   const forRe = new RegExp('\\bfor\\s+(' + W + ')\\s+in\\b', 'g');
   for (const t of Object.values(doc.texts || {})) {
     const s = String(t.text ?? '');
     for (const m of s.matchAll(re)) { add(m[1]); for (const q of String(m[2] || '').split(/[;,]/)) add(q.trim()); }
     for (const m of s.matchAll(forRe)) add(m[1]);
     for (const m of s.matchAll(new RegExp('\\bfor\\s+(' + W + ')\\s*[:=]', 'g'))) add(m[1]);
-    for (const m of s.matchAll(/\bfor\s*\(\s*([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\s*[,;]/g)) add(m[1]); // for(k; 1..n; …)
+    for (const m of s.matchAll(/\bfor\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*[,;]/g)) add(m[1]); // for(k; 1..n; …)
   }
   return out;
 }

@@ -17,7 +17,7 @@
 import { TEXT_NAME_RE, normName, isReservedName, reservedWhy } from './expr.js';
 
 export const isScript = (s) => typeof s === 'string' && s[0] === '%';
-const NAME = "[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\)|_\\{[^{}()\\n]+\\})?'*"; // con subindice de varias letras: «C_(surf)», o entre llaves (siempre parte del nombre): «foo_{SubName}»; o un indice con parentesis dentro (dos niveles): «b_(k + 7*(j - 1))»
+const NAME = "[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*(?:_\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\)|_\\{[^{}()\\n]+\\})?(?:\\^\\{[^{}()\\n]+\\})?'*"; // con superindice de texto «σ^{2}» (llaves = parte del nombre; el exponente es ^(2) o ^2); con subindice de varias letras: «C_(surf)», o entre llaves (siempre parte del nombre): «foo_{SubName}»; o un indice con parentesis dentro (dos niveles): «b_(k + 7*(j - 1))»
 const HEAD_RE = new RegExp('^%\\s*(' + NAME + ')(?<!_)\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?\\s*:=?\\s*(.*)$'); // un parametro puede ser una funcion con sus variables: «bode(G(s))»
 const FOR_RE = new RegExp('^for\\s+(' + NAME + ')\\s+in\\s+(.+?)\\s*:$');
 const WHILE_RE = /^while\s+(.+?)\s*:$/;

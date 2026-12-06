@@ -260,8 +260,9 @@ function parseS(p) {
     }
     case 'sym': return { t: 'sym', s: k.v };
     case 'name': { // «var_(texto)»: el nombre en cursiva y el subindice como texto
-      const m = /^(.*?)_\((.*)\)$/.exec(k.v) || /^(.*?)_\{(.*)\}$/.exec(k.v); // «masa_(total)» y «masa_{total}»
-      return m ? { t: 'ss', base: { t: 'v', s: m[1] }, sub: { t: 'txt', s: m[2] }, sup: null, nm: true } : { t: 'v', s: k.v, ...(k.call ? { call: true } : {}) };
+      const ms = /^(.*?)\^\{([^{}]*)\}$/.exec(k.v), rest = ms ? ms[1] : k.v; // «σ^{2}», «T_{a}^{max}»: el superindice entre llaves es texto, parte del nombre
+      const m = /^(.*?)_\((.*)\)$/.exec(rest) || /^(.*?)_\{(.*)\}$/.exec(rest); // «masa_(total)» y «masa_{total}»
+      return m || ms ? { t: 'ss', base: { t: 'v', s: m ? m[1] : rest }, sub: m ? { t: 'txt', s: m[2] } : null, sup: ms ? { t: 'txt', s: ms[2] } : null, nm: true } : { t: 'v', s: k.v, ...(k.call ? { call: true } : {}) };
     }
     case 'vec': { // «[1, 2, 3]», «[1; 2]», «[1, 2; 3, 4]» (viene de una salida x=): matriz sin comas
       const rows = splitOut(k.v.trim().replace(/^\[/, '').replace(/\]$/, ''), rowChar()).map((r) => splitOut(r, elemChar()).map((e) => parse(e.trim())).filter((c) => c.c.length)).filter((r) => r.length);

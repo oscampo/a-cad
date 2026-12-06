@@ -249,7 +249,7 @@ export function checkElName(doc, raw, exceptId) {
   if (Object.values(doc.cons).some((k) => k.name === name)) return `Ya existe una cota llamada «${name}»`;
   const tv = hasDefs(doc) ? textVars(doc) : null;
   if (tv?.names.has(name)) return `Ya existe una variable o función de texto llamada «${name}»`;
-  const base = /^(.+?)_[A-Za-z0-9α-ωΑ-Ω]+$/.exec(name)?.[1]; // «iso_1» podria ser el elemento 1 del vector «iso»
+  const base = /^(.+?)_[A-Za-z0-9α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ]+$/.exec(name)?.[1]; // «iso_1» podria ser el elemento 1 del vector «iso»
   if (base && tv?.names.has(base) && !tv.vals?.[base]?.fn) return `«${base}» es una variable de texto: «${name}» se leería como su elemento`; // (una funcion no se indexa: ort2iso_1 vale)
   return null;
 }
@@ -286,7 +286,7 @@ export function renameTextVar(doc, old, raw) {
   if (isReservedName(to)) return { error: reservedWhy(to) };
   if (Object.values(doc.cons || {}).some((k) => k.name === to)) return { error: `Ya existe una cota llamada «${to}»` };
   if (tv.names.has(to)) return { error: `Ya existe una variable o función de texto llamada «${to}»` };
-  const base = /^(.+?)_[A-Za-z0-9α-ωΑ-Ω]+$/.exec(to)?.[1]; // «L_1» se leeria como el elemento 1 del vector L
+  const base = /^(.+?)_[A-Za-z0-9α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ]+$/.exec(to)?.[1]; // «L_1» se leeria como el elemento 1 del vector L
   if (base && tv.names.has(base) && !tv.vals?.[base]?.fn) return { error: `«${base}» es una variable de texto: «${to}» se leería como su elemento` };
   if (ID_LIKE.test(to) && ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'splines', 'texts', 'cons', 'graphs'].some((c) => doc[c]?.[to])) return { error: `«${to}» es el id de un elemento del dibujo: elige otro nombre` };
   const isName = (v) => tv.names.has(v), rv = (s) => renameVar(s, old, to, isName);

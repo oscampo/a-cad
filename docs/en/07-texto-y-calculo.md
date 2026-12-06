@@ -816,6 +816,26 @@ They are written in brackets: the comma separates the elements of a row, the sem
   v=[1; 2; 3; 9]
   ```
 
+- **`σ^{2}`, `T_{a}^{max}`**: Name with a **superscript in braces**, with the same rule as the subscript: what is inside the braces is **text** and part of the name (the variable “sigma squared”), never a power. It is drawn with the superscript in upright type. It can stand alone (`σ^{2}`) or follow a subscript (`T_{a}^{max}`).
+
+  The **power** is the usual one, without braces: `x^(2)` and `x^2` are x raised to 2, and `x^{2}` is another variable, never confused with the power (if it is not defined, the error says how to write the power).
+
+  Example:
+
+  ```
+  sigma^{2}:4
+  x:3
+  sigma^{2}*x^(2)=
+  ```
+
+  What you see:
+
+  ```
+  σ^{2}:=4
+  x:=3
+  σ^{2}*x^(2)=36
+  ```
+
 - **`x_2`, `x_i`, `x_(i+1)`**: Element of a vector, counting from 1. When reading, `x_2` is element 2 of x if there is no variable called x_2, and `x_(2)` is the same: **x_(i) = x_i whenever i is a positive integer** (a number, or a variable that holds one).
 
   - **Symbolic.** With `==` they are the same symbol (`x_(1)-x_1==` gives 0). In a program, `x_(k)` and `x_k` with k a counter are `x_2`.

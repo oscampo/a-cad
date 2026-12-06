@@ -35,7 +35,7 @@ const showU = (seg) => (seg.includes("'") ? seg.replace(/'\s*(\([^()]*\)|[A-Za-z
   const v = u.replace(/^\(|\)$/g, '');
   // pegada a un nombre, la comilla es una prima si lo que sigue no es una unidad: «f'(3)», «σ'_(a)» (ver primesAt en expr.js)
   const keep = () => "'" + showU(m.slice(1)); // una prima: lo que sigue se sigue revisando («S_e'(500'MPa)»: la unidad de dentro si se dibuja)
-  if (/[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']/.test(seg[at - 1] || '')) { if (u[0] === '(' && !/[A-Za-zµμΩ°%]/.test(v)) return keep(); if (/^\(\s*[ts]\s*\)$/.test(u) && /[A-Za-zα-ωΑ-Ωϑϕϖɛ_']/.test(seg[at - 1])) return keep(); /* «v'(t)»: la derivada respecto del tiempo, no «v en toneladas» */ try { parseUnit(v); } catch (e) { return keep(); } }
+  if (/[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']/.test(seg[at - 1] || '')) { if (u[0] === '(' && !/[A-Za-zµμΩ°%]/.test(v)) return keep(); if (/^\(\s*[ts]\s*\)$/.test(u) && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']/.test(seg[at - 1])) return keep(); /* «v'(t)»: la derivada respecto del tiempo, no «v en toneladas» */ try { parseUnit(v); } catch (e) { return keep(); } }
   return unitMath(v);
 }) : seg);
 // Notacion del calculo al dibujar (lo escrito no cambia): deriv(E; x) -> d/dx E, deriv(E; x; 2) -> d²/dx² E, integral(E; x) -> ∫ E dx.
@@ -52,12 +52,12 @@ const argsAt = (s, open) => { // los argumentos de la llamada cuyo «(» esta en
   }
   return null;
 };
-const atomic = (e) => /^\s*(?:[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*(?:_\([^()]*\))?(?:\([^()]*\))?(?:_\([^()]*\)|_[A-Za-z0-9]+)?|\d+(?:[.,]\d+)?)\s*$/.test(e); // f(x)_(j), f(x)_j: una llamada con su posicion tambien va sin parentesis
+const atomic = (e) => /^\s*(?:[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']*(?:_\([^()]*\))?(?:\([^()]*\))?(?:_\([^()]*\)|_[A-Za-z0-9]+)?|\d+(?:[.,]\d+)?)\s*$/.test(e); // f(x)_(j), f(x)_j: una llamada con su posicion tambien va sin parentesis
 export function calcNotation(seg) {
   if (!/(?:deriv|integral|int)\s*[(_]/.test(seg)) return seg;
   // «int_0^1(x^2)dx» e «int(x^2)dx» escritos asi: AsciiMath dibuja «int» como palabra; con «\int», el signo ∫
-  seg = seg.replace(/(?<![A-Za-z0-9_\\α-ωΑ-Ω.])int(?=\s*[_(])/g, '\\int');
-  const re = /(?<![A-Za-z0-9_.α-ωΑ-Ω])(deriv|integral)\s*\(/g;
+  seg = seg.replace(/(?<![A-Za-z0-9_\\α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ.])int(?=\s*[_(])/g, '\\int');
+  const re = /(?<![A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ])(deriv|integral)\s*\(/g;
   let out = '', at = 0, m;
   while ((m = re.exec(seg))) {
     const open = m.index + m[0].length - 1, a = argsAt(seg, open);
@@ -65,17 +65,17 @@ export function calcNotation(seg) {
     const A = a.args.map((x) => x.trim());
     let rep = null;
     const body = (e) => { const s2 = calcNotation(e); return atomic(e) ? s2 : '(' + s2 + ')'; };
-    if (m[1] === 'deriv' && (A.length === 2 || A.length === 3) && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*(?:_\([^()]*\))?$/.test(A[1])) { // la variable puede ser un elemento: x_k, x_(k)
+    if (m[1] === 'deriv' && (A.length === 2 || A.length === 3) && /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']*(?:_\([^()]*\))?$/.test(A[1])) { // la variable puede ser un elemento: x_k, x_(k)
       const n = A.length === 3 ? A[2] : '';
       rep = (n ? `(d^${n})/(d${A[1]}^${n})` : `(d)/(d${A[1]})`) + '\\ ' + body(A[0]); // «\ »: un espacio fino entre la fraccion y lo que se deriva
-    } else if (m[1] === 'integral' && A.length === 2 && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*$/.test(A[1])) rep = `\\int ${body(A[0])}\\ d${A[1]}`;
+    } else if (m[1] === 'integral' && A.length === 2 && /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*$/.test(A[1])) rep = `\\int ${body(A[0])}\\ d${A[1]}`;
     if (rep === null) continue;
     out += seg.slice(at, m.index) + rep; at = a.end + 1; re.lastIndex = a.end + 1;
   }
   return out + seg.slice(at);
 }
 // Lo inverso de calcNotation: la notacion dibujada, (d)/(dx)\ E o \int E\ dx, otra vez como lo que se escribe, deriv(E; x). Para copiar en la escritura de A-CAD.
-const ATOM_HEAD = /^[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.]*/;
+const ATOM_HEAD = /^[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.]*/;
 const balanced = (s, open) => { let d = 0; for (let i = open; i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')' && --d === 0) return i; } return -1; };
 const bodyAt = (s, i) => { // el cuerpo que calcNotation dejo en i: un grupo entre parentesis (sin ellos) o un atomo (nombre, posiciones y llamada); { e, end } o null
   if (s[i] === '(') { const c = balanced(s, i); return c < 0 ? null : { e: s.slice(i + 1, c), end: c + 1 }; }
@@ -91,7 +91,7 @@ const bodyAt = (s, i) => { // el cuerpo que calcNotation dejo en i: un grupo ent
 };
 // Las llamadas deriv(…) e integral(…) de mas afuera tal como estan escritas en el texto (con el separador del usuario, «,» o «;»), en orden.
 export function sourceCalls(src) {
-  const out = [], re = /(?<![A-Za-z0-9_.α-ωΑ-Ωϑϕϖɛ])(?:deriv|integral)\s*\(/g;
+  const out = [], re = /(?<![A-Za-z0-9_.α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ])(?:deriv|integral)\s*\(/g;
   let m;
   while ((m = re.exec(src))) { const open = m.index + m[0].length - 1, c = balanced(src, open); if (c < 0) break; out.push(src.slice(m.index, c + 1)); re.lastIndex = c + 1; }
   return out;
@@ -102,13 +102,13 @@ const callKey = (s) => s.replace(/\s+/g, '').replace(/;/g, ',');
 export function undoCalcNotation(seg, calls = null, top = true) {
   if (!/\(d(?:\^|\))|\\int /.test(seg)) return seg;
   const lit = (rec) => { const i = top && calls ? calls.findIndex((c) => callKey(c) === callKey(rec)) : -1; return i < 0 ? rec : calls.splice(i, 1)[0]; };
-  const re = /\(d(?:\^([^)]+))?\)\/\(d([A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'()]*?)(?:\^([^)]+))?\)\\ |\\int /g;
+  const re = /\(d(?:\^([^)]+))?\)\/\(d([A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'()]*?)(?:\^([^)]+))?\)\\ |\\int /g;
   let out = '', at = 0, m;
   while ((m = re.exec(seg))) {
     const b = bodyAt(seg, m.index + m[0].length); if (!b) continue;
     const e = undoCalcNotation(b.e, null, false);
     if (m[0] === '\\int ') { // \int E\ dx
-      const t = /^\\ d([A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]+)/.exec(seg.slice(b.end)); if (!t) continue;
+      const t = /^\\ d([A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]+)/.exec(seg.slice(b.end)); if (!t) continue;
       out += seg.slice(at, m.index) + lit(`integral(${e}; ${t[1]})`); at = re.lastIndex = b.end + t[0].length;
     } else {
       out += seg.slice(at, m.index) + lit(`deriv(${e}; ${m[2]}${m[1] ? '; ' + m[1] : ''})`); at = re.lastIndex = b.end;
@@ -229,7 +229,7 @@ function scriptShown(doc, t, s) {
 // Una linea de un script abierto: la sangria, las palabras del programa (for, in, while, if, elif, else, return, break, continue) y los
 // comentarios quedan como codigo; las expresiones, entre MC0/MC1, se dibujan como formula (con la notacion del calculo: d²/dx², ∫…),
 // para leer y revisar el programa como se escribe en papel. «a:expr» se dibuja «a := expr».
-const SNAME = '[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?:_\\((?:[^()]|\\([^()]*\\))*\\)|_\\{[^{}()\\n]+\\})?'; // el subindice puede llevar un parentesis dentro: steps_(1,cols(x)); o llaves: masa_{total}
+const SNAME = '[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*(?:_\\((?:[^()]|\\([^()]*\\))*\\)|_\\{[^{}()\\n]+\\})?(?:\\^\\{[^{}()\\n]+\\})?'; // el superindice de texto «σ^{2}» (llaves = parte del nombre) tambien; el subindice puede llevar un parentesis dentro: steps_(1,cols(x)); o llaves: masa_{total}
 const S_FOR = new RegExp('^for\\s+(' + SNAME + ')\\s+in\\s+(.+?)\\s*:$'), S_COND = /^(while|if|elif)\s+(.+?)\s*:$/, S_RET = /^return\s+(.+)$/;
 const S_ASG = new RegExp('^(' + SNAME + '(?:\\([^()]*\\))?)\\s*:=?\\s*(.+)$');
 const S_MULTI = new RegExp('^(\\[\\s*' + SNAME + '(?:\\s*[,;]\\s*' + SNAME + ')+\\s*\\])\\s*:=?\\s*(.+)$');
@@ -268,7 +268,7 @@ function textValue1(doc, t) {
   const s = String(t.text ?? '');
   if (s[0] === '%') return scriptShown(doc, t, s);
   const hasSub = s.includes('$') && s.includes('_(');
-  const dn = s.includes('$') && /(?<![A-Za-z0-9_.α-ωΑ-Ω])(?:deriv|integral)\s*\(/.test(s); // una ecuacion con derivadas («deriv(y(t),t,2)+y(t)==sin(t)») se dibuja con su notacion (d²/dt²) aunque no calcule nada
+  const dn = s.includes('$') && /(?<![A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ])(?:deriv|integral)\s*\(/.test(s); // una ecuacion con derivadas («deriv(y(t),t,2)+y(t)==sin(t)») se dibuja con su notacion (d²/dt²) aunque no calcule nada
   if (!hasSub && !dn && !(s.includes('$') && /[:=`]/.test(s))) return showFlat(s);
   const toks = calcParse(s), pieces = toks.flatMap((tk) => (tk.t === 'math' ? tk.lines.flat() : []));
   const badU = (p) => p.k === 'code' && UDEF_ERR.has(String(p.s).trim()) && unitDefOf(p.s); // definicion de unidad que no vale: ⚠
@@ -287,14 +287,14 @@ function textValue1(doc, t) {
   let libRe;
   const libPre = (seg) => {
     if (!seg.includes('.')) return seg;
-    if (libRe === undefined) { const al = [...new Set(Object.values(doc.texts || {}).map((x) => x.lib?.alias).filter((a) => /^[A-Za-z][A-Za-z0-9]{0,11}$/.test(a || '')))]; libRe = al.length ? new RegExp(`(?<![A-Za-z0-9_.'])(${al.join('|')})\\.(?=[A-Za-zα-ωΑ-Ωϑϕϖɛ_])`, 'g') : null; }
+    if (libRe === undefined) { const al = [...new Set(Object.values(doc.texts || {}).map((x) => x.lib?.alias).filter((a) => /^[A-Za-z][A-Za-z0-9]{0,11}$/.test(a || '')))]; libRe = al.length ? new RegExp(`(?<![A-Za-z0-9_.'])(${al.join('|')})\\.(?=[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_])`, 'g') : null; }
     return libRe ? seg.replace(libRe, 'color(gray)($1.)') : seg;
   };
   // Un nombre de varias letras («ancho», «D1», «area») es una sola variable, no letras sueltas: dentro de una fraccion («ancho/2») es el
   // numerador entero. Se marca como los nombres con subindice (NM0/NM1). No se tocan: lo que va entre comillas, lo ya marcado, los
   // simbolos con «\», las unidades («'mm»), text(...) y color(...), las palabras de AsciiMath o del calculo (sin, pi, mean…), un nombre
   // pegado a un numero («2e5»), a un punto («p1.x»), seguido de «_» (subindice de AsciiMath) ni el texto de un subindice «_(texto)».
-  const PLAIN_ID = /("[^"]*")|(\uE004[^\uE005]*\uE005)|(\uE002[^\uE003]*\uE003)|((?:color|text)\([^()]*\))|(\\[A-Za-z]+)|('\s*[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*)|(?:_\([^(){}\n]*\))|(?:_\{[^{}()\n]*\})|((?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.\\])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_]))(?=(\()?)/g;
+  const PLAIN_ID = /("[^"]*")|(\uE004[^\uE005]*\uE005)|(\uE002[^\uE003]*\uE003)|((?:color|text)\([^()]*\))|(\\[A-Za-z]+)|('\s*[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*)|(?:_\([^(){}\n]*\))|(?:_\{[^{}()\n]*\})|(?:\^\{[^{}()\n]*\})|((?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_.\\])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_]|\^\{))(?=(\()?)/g;
   // Las funciones del documento («f(x):…», «area(r):…», las de una biblioteca): su nombre, seguido de «(», se marca como llamada (\uE006) para que
   // «1/f(x)» tome f(x) entero como denominador; un nombre que no es funcion seguido de «(» es un producto.
   let userFns = null;
@@ -307,12 +307,12 @@ function textValue1(doc, t) {
   });
   const wrapNames = (seg0) => {
     const seg = wrapPlain(calcNotation(seg0));
-    if (!seg.includes('_(') && !seg.includes('_{')) return seg;
+    if (!seg.includes('_(') && !seg.includes('_{') && !seg.includes('^{')) return seg;
     subNames ||= new Set([...(st ||= textVars(doc)).names, ...Object.values(doc.texts || {}).flatMap((x) => (x.lib?.defs || []).map((d) => d.name))].filter((n) => n.includes('_('))); // tambien los de las bibliotecas insertadas (UF.Neuber_(steels)_(1,1) como Neuber_(steels)_(1,1))
     // «masa_{total}»: el subindice entre llaves es siempre parte del nombre (no hace falta que se haya definido): nombre en cursiva y subindice recto
-    const braced = (s) => s.replace(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_])[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?_\{[^{}()\n]+\}/g, (m) => { const n = normName(m); return n.includes('_{') ? NM0 + n + NM1 : m; });
+    const braced = (s) => s.replace(/(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_])[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?(?:_\{[^{}()\n]+\}(?:\^\{[^{}()\n]+\})?|\^\{[^{}()\n]+\})/g, (m) => { const n = normName(m); return n.includes('_{') || n.includes('^{') ? NM0 + n + NM1 : m; });
     if (!subNames.size) return braced(seg);
-    return braced(seg.replace(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_])[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?_\([^(){}\n]+\)/g, (m) => (subNames.has(normName(m)) ? NM0 + normName(m) + NM1 : m)));
+    return braced(seg.replace(/(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_])[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?_\([^(){}\n]+\)/g, (m) => (subNames.has(normName(m)) ? NM0 + normName(m) + NM1 : m)));
   };
   // Valor de una salida: dentro de una formula un vector sale entre marcas VB0/VB1 y se dibuja como vector fila (sin comas); fuera, como texto «[1, 2, 3]».
   const outVal = (p, math) => {
@@ -361,7 +361,7 @@ function textValue1(doc, t) {
     if (p.multi) { // «[a, b, c]:[1, 2, 3]»: se dibuja como se escribio, «[a, b, c]:=[1, 2, 3]»; con «=» al final, ademas el vector de lo que valio cada una
       const base = idx, ks = p.multi.map((_, j) => tid + ':' + (base + j)); idx += ks.length; // una definicion por nombre (ver calcStmts)
       const vals = ks.map((k) => (st.bad.has(k) ? null : st.defVal.get(k))), ok = !t.preview && vals.every(Boolean), n0 = normName(p.multi[0]);
-      const names = p.multi.map((x) => { const q = normName(x); return q.includes('_(') || q.includes('_{') ? NM0 + q + NM1 : q; }).join(', ');
+      const names = p.multi.map((x) => { const q = normName(x); return q.includes('_(') || q.includes('_{') || q.includes('^{') ? NM0 + q + NM1 : q; }).join(', ');
       const one = (v, q) => (v.fn ? '⚠' : v.str !== undefined || v.strs || v.cells ? showStr(v, true) : qty({ value: v.v, im: v.im, dim: v.d }, { [q]: v }, q, null, true));
       const same = ok && vals.every((v) => v.v !== undefined && !v.im && v.str === undefined && JSON.stringify(v.d || null) === JSON.stringify(vals[0].d || null));
       const vec = !ok ? '' : same ? matQ([vals.map((v) => v.v)], vals[0].d, { [n0]: vals[0] }, n0, null, true) : '[' + vals.map((v, j) => one(v, normName(p.multi[j]))).join(', ') + ']';
@@ -370,7 +370,7 @@ function textValue1(doc, t) {
       const rhs = lit ? vec : outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (!t.preview && !ok ? ' ⚠' : '');
       return p.pre + IT0 + '[' + names + ']:=' + IT1 + rhs + un + (p.eq !== undefined && !t.preview && ok && !lit ? '=' + vec : '') + p.post; // un literal ya muestra su valor; si algo falla, el ⚠ ya va tras la formula
     }
-    const name = normName(p.name), shown = name.includes('_(') || name.includes('_{') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
+    const name = normName(p.name), shown = name.includes('_(') || name.includes('_{') || name.includes('^{') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
     const dk = tid + ':' + idx++, bad = st.bad.has(dk);
     const val = !bad ? st.defVal.get(dk) : null, vm = val?.vec ? [val.vec] : val?.mat; // un vector o una matriz
     // escrito a mano («v:[1, 2, 3]») o un rango («a:1..5») se dibuja como vector; el resultado de una funcion («juego:mancala(…)»,

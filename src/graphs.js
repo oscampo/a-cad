@@ -123,7 +123,7 @@ export function graphVarNames(doc) {
 }
 
 // Calcula los datos: { series: [{ label, pts: [[x, y]...], color, ax, ay, tx }], error, tEnd }. solveFn: el solver del dibujo.
-const bareRe = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][\wα-ωΑ-Ωϑϕϖɛ]*(\.[A-Za-zα-ωΑ-Ωϑϕϖɛ]\w*)?$/;
+const bareRe = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][\wα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]*(\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]\w*)?$/;
 function* graphGen(doc, g, solveFn) {
   setAngleMode(doc); // las variables de los textos se leen con la opcion del documento
   { let h = 7; for (const ch of JSON.stringify(g.series || [])) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; rngSet(rngMix(rngReset(), h)); } // rand en una relacion: la misma curva cada vez que se calcula

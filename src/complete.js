@@ -10,7 +10,7 @@ import { textDefs } from './tvars.js';
 import { scriptHelp } from './script.js';
 
 // Un nombre: letras, numeros, primas y un subindice «_(texto)» (abierto mientras se escribe: «C_(su»)
-const NAME = "[A-Za-zα-ωΑ-Ωϑϕϖɛ][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_']*?'*(?:_\\(?[A-Za-z0-9α-ωΑ-Ω]*\\)?)?";
+const NAME = "[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']*?'*(?:_\\(?[A-Za-z0-9α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ]*\\)?)?";
 const NAME_END = new RegExp(`(${NAME})$`);
 const MEMBER_END = new RegExp(`([A-Za-z][A-Za-z0-9]*)\\.(${NAME})?$`);
 

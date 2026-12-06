@@ -134,7 +134,7 @@ function loops(doc) {
 }
 
 // Una linea suelta que llama a una funcion propia («iso("T"; p17)» a secas) no se evalua: ni muestra, ni asigna, ni dibuja, y tampoco da error. Se avisa.
-const FN_DEF = /^\s*%([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\s*\(/;
+const FN_DEF = /^\s*%([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\(/;
 function bareCalls(doc) {
   const texts = Object.values(doc.texts || {}), fns = new Set(texts.map((t) => FN_DEF.exec(String(t.text ?? ''))?.[1]).filter(Boolean));
   if (!fns.size) return [];
@@ -143,7 +143,7 @@ function bareCalls(doc) {
     const src = String(t.text ?? '');
     if (!src.includes('$$')) continue;
     for (const tk of calcParse(src)) if (tk.t === 'math') for (const p of tk.lines.flat()) {
-      const m = p.k === 'code' && /^\s*([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\s*\(/.exec(p.s);
+      const m = p.k === 'code' && /^\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\(/.exec(p.s);
       if (m && fns.has(m[1])) out.push(`«${p.s.trim()}» es una llamada suelta y no se evalúa. Para usar «${m[1]}», asígnala (r:${p.s.trim()}) o muéstrala (${p.s.trim()}=)`);
     }
   }

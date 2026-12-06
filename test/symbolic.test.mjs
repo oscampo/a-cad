@@ -507,7 +507,10 @@ await t('HermitePolynomials: orden de deriv como variable, e^a·e^b, «T_(1)::ex
   assert.equal(sym('deriv(e^(-z^2/2); z; n)', V), '-z^5*e^(-1/2*z^2)+10*z^3*e^(-1/2*z^2)-15*z*e^(-1/2*z^2)'); // antes: «el orden es un entero de 1 a 9»
   assert.equal(sym('H(z,n)', V), '(-z^5+10*z^3-15*z)*(-1)^n'); // antes: los exponenciales sin juntar (y n como 4,15 en la comprobación)
   assert.equal(sym('e^(a)*e^(-a)*z'), 'z');
-  assert.throws(() => evalExpr('e^{2}'), /Carácter no válido «\{»/); // las llaves quedan reservadas
+  assert.throws(() => evalExpr('e^{2}'), /No reconozco «e\^\{2\}».*escribe e\^\(2\)/s); // «^{2}» es el superindice de texto de un nombre (ver supnames.test.mjs), no una potencia
+  assert.throws(() => evalExpr('3+{2}'), /Carácter no válido «\{»/); // las demas llaves quedan reservadas
+  assert.equal(sym('σ^{2}+σ^{2}'), '2*σ^{2}'); // el simbolo con superindice de texto es un solo simbolo, no una potencia
+  assert.equal(sym('x^(2)+x^2'), '2*x^2'); // y la potencia sigue siendo potencia
   // orden 0: la expresión misma. H(x,0) = 1 (antes: «el orden es un entero de 1 a 4»)
   assert.equal(evalExpr('H(0.7,0)', { vars: V }).value, 1); assert.equal(sym('H(z,0)', V), '1'); assert.equal(sym('deriv(sin(x); x; 0)'), 'sin(x)');
   assert.ok(Math.abs(evalExpr('H(0.7,2)', { vars: V }).value - (0.49 - 1)) < 1e-6); // x² − 1

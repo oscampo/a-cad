@@ -46,7 +46,7 @@ export function runsOf(line) {
 //  trozo de codigo entre literales es un enunciado aparte. Un acento grave sin cierre queda tal cual con ⚠.
 // El texto plano (lo que va fuera de $...$) se dibuja caracter por caracter: ahi nada se calcula.
 // Nombre: letras, numeros y _, con un subindice de texto opcional «var_(texto)».
-export const NAME_SRC = "[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'*(?:_\\([^(){}\\n]+\\)|_\\{[^{}()\\n]+\\})?"; // tambien con primas: «Se'»; el subindice entre llaves, «masa_{total}», es siempre parte del nombre
+export const NAME_SRC = "[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?'*(?:_\\([^(){}\\n]+\\)|_\\{[^{}()\\n]+\\})?(?:\\^\\{[^{}()\\n]+\\})?"; // tambien con primas: «Se'»; el subindice entre llaves, «masa_{total}», es siempre parte del nombre, y el superindice «σ^{2}» tambien (el exponente es ^(2) o ^2)
 const DEF_LINE = new RegExp('^(\\s*)(' + NAME_SRC + ')(?:\\(([^()\\n]*)\\))?(\\s*:=?)([\\s\\S]*?)(\\s*)$');
 const OUT_LINE = /^(\s*)([\s\S]*?\S)(\s*)=(\s*)$/;
 // Un trozo de codigo: { k:'def', pre, name, params, sep, expr, eq, post } | { k:'out', pre, expr, mid, post } | { k:'code', s }.
@@ -183,7 +183,7 @@ function joinOpen(src, ex) {
 function selfFormula(name, body, cur) {
   const prev = cur[name];
   if (!prev?.formula || !prev.fn) return body;
-  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp(`(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.])${esc}(?![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_(])`, 'g');
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp(`(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_.])${esc}(?![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_(])`, 'g');
   if (!re.test(body)) return body;
   let txt; try { txt = symEval(prev.fn.body, { vars: cur }).text; } catch (e) { return body; } // cargando el motor: se recalcula al llegar
   return body.replace(re, '(' + txt + ')');
@@ -558,7 +558,7 @@ onDocUnits(syncUserUnits);
 // «clear(all)=» o «clear(a; b)=» (con punto decimal tambien «clear(a, b)=»): borra variables desde ese punto del orden de lectura: las de
 // texto (numeros, vectores, matrices, funciones), y tambien una cota o una medida del dibujo («D1», «l3.len»), que deja de leerse mas abajo
 // (sigue gobernando el dibujo). «all» borra todo: variables de texto, cotas y medidas del dibujo.
-const GEO_NAME_RE = /^[A-Za-z]+\d+\.[A-Za-zα-ωΑ-Ωϑϕϖɛ]\w*$/;
+const GEO_NAME_RE = /^[A-Za-z]+\d+\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]\w*$/;
 // Devuelve null si la salida no es un clear, o { all } / { names } / { err }.
 export function clearCall(expr) {
   const m = /^\s*clear\s*\(([\s\S]*)\)\s*$/i.exec(String(expr ?? ''));

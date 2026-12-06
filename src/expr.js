@@ -77,19 +77,20 @@ export const LOGIC_WORDS = ['and', 'or', 'not', 'xor']; // operadores logicos: s
 const LOGIC_BS = { and: 'and', wedge: 'and', land: 'and', or: 'or', vee: 'or', lor: 'or', not: 'not', neg: 'not', lnot: 'not', xor: 'xor', oplus: 'xor' }; // con barra: «\and», «\wedge», «\lor»…
 export const isReservedName = (n) => { const l = String(n).toLowerCase(); return FUTURE_VARS.has(n) || LOGIC_WORDS.includes(n) || l in FUNCS || l in MULTI || l in CONSTS || LAZY.has(l) || MATFN.has(l) || l in NF || l in SFL || l === 'log10' || l === 'clear' || l === 'all' || l === 'solve'; };
 export const reservedWhy = (n) => (LOGIC_WORDS.includes(n) ? `«${n}» es un operador lógico (and, or, not, xor)` : n === TIME_VAR ? `«${n}» está reservada para el tiempo` : n === 'j' ? '«j» es la unidad imaginaria (3+4j)' : FUTURE_VARS.has(n) ? `«${n}» está reservada para uso futuro` : String(n).toLowerCase() === 'all' ? `«${n}» está reservada para clear(all)` : `«${n}» es una función o constante`);
-export const NAME_RE = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*$/;
-const ID_RE = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/;
+export const NAME_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*$/;
+const ID_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*/;
 // Variables de texto con subindice: «var_(texto-del-subindice)». El subindice es texto libre (sin parentesis ni llaves); espacios sobrantes no cuentan.
 // Nombre con subindice o indice entre parentesis: «C_(surf)», «b_(14 - i)», y con parentesis dentro: «b_(k + 7*(j - 1))» (se cuentan).
-const SUB_HEAD = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'*_\(/;
+const SUB_HEAD = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?'*_\(/;
 // Desde k (justo despues de un «(»): donde termina el parentesis que lo cierra (indice siguiente), o -1 (sin cerrar, salto de linea o llaves)
 function closeParen(s, k) { let d = 1; for (let q = k; q < s.length; q++) { const c = s[q]; if (c === '\n' || c === '{' || c === '}') return -1; if (c === '(') d++; else if (c === ')' && !--d) return q + 1; } return -1; }
 // Nombre con subindice entre llaves, «masa_{total}», «σ_{max}», «T_{a b}»: SIEMPRE parte del nombre (la variable «masa sub total»), nunca una
 // posicion. La posicion es «x_(2)» (con parentesis). Una letra o cifras solas («x_{2}», «σ_{y}») son lo mismo que «x_2», «σ_y» (normName).
-const BRACE_RE = { exec: (s) => { const m = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'*_\{[^{}()\n]+\}/.exec(s); return m ? [m[0]] : null; } };
+// Lo mismo con el superindice: «σ^{2}», «T_{a}^{max}», «x^{*}» (llaves = texto, parte del nombre). El exponente es «^(2)» o «^2»: «x^{1}» NO es x elevado a 1, es la variable «x con superindice 1».
+const BRACE_RE = { exec: (s) => { const m = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?'*(?:_\{[^{}()\n]+\}(?:\^\{[^{}()\n]+\})?|\^\{[^{}()\n]+\})/.exec(s); return m ? [m[0]] : null; } };
 const SUB_RE = { exec: (s) => { const h = SUB_HEAD.exec(s); if (!h) return null; const e = closeParen(s, h[0].length); return e > h[0].length + 1 ? [s.slice(0, e)] : null; } };
 // Un nombre puede terminar en primas: «Se'», «Se''», «σ'_(a)» (ver primesAt para distinguirlas de una unidad).
-export const TEXT_NAME_RE = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?'*(?:_\([^(){}\n]+\)|_\{[^{}()\n]+\})?$/;
+export const TEXT_NAME_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?'*(?:_\([^(){}\n]+\)|_\{[^{}()\n]+\})?(?:\^\{[^{}()\n]+\})?$/;
 // Indices de vectores y matrices con la notacion matematica: «v_2», «v_i» (un indice) y «A_(fila,columna)», «v_(i+1)» (entre parentesis, con formulas).
 // Un nombre que existe como variable (p. ej. «k_(total)» o «x_1») es esa variable: solo es un indice si el nombre entero no existe y su base si.
 export function indexParts(raw) {
@@ -99,7 +100,7 @@ export function indexParts(raw) {
     if (k > 1 && raw[k - 1] === '_') return { base: raw.slice(0, k - 1), src: raw.slice(k + 1, -1) };
   }
   const j = raw.lastIndexOf('_');
-  if (j > 0 && /^[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]+$/.test(raw.slice(j + 1))) return { base: raw.slice(0, j), src: raw.slice(j + 1) };
+  if (j > 0 && /^[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]+$/.test(raw.slice(j + 1))) return { base: raw.slice(0, j), src: raw.slice(j + 1) };
   return null;
 }
 function indexOfVar(raw, vars) {
@@ -130,8 +131,8 @@ const rangeSplit = (s) => {
 // «Δ_1»): se guarda y se busca con la letra, la misma que se dibuja (phi es ϕ y varphi es φ, como en asciimath.js). «pi» no cambia:
 // es la constante (π ya lo es).
 const GREEK_CHAR = { ...GREEK, ...GREEK_UP };
-export const greekName = (s) => String(s).replace(/^[A-Za-z]+(?=_|'|$)/, (w) => (w !== 'pi' && Object.prototype.hasOwnProperty.call(GREEK_CHAR, w) ? GREEK_CHAR[w] : w));
-export const normName = (s) => greekName(String(s).replace(/_\(\s*([^()]*?)\s*\)$/, '_($1)').replace(/_\{\s*([^{}]*?)\s*\}/g, '_{$1}')); // «x_{i}» es siempre un nombre propio: distinto de «x_i» y de «x_(i)», valga lo que valga i (solo se quitan los espacios de adentro)
+export const greekName = (s) => String(s).replace(/^[A-Za-z]+(?=_|'|\^|$)/, (w) => (w !== 'pi' && Object.prototype.hasOwnProperty.call(GREEK_CHAR, w) ? GREEK_CHAR[w] : w));
+export const normName = (s) => greekName(String(s).replace(/_\(\s*([^()]*?)\s*\)$/, '_($1)').replace(/_\{\s*([^{}]*?)\s*\}/g, '_{$1}').replace(/\^\{\s*([^{}]*?)\s*\}/g, '^{$1}')); // «x^{2}» es una variable con superindice de texto, nunca una potencia // «x_{i}» es siempre un nombre propio: distinto de «x_i» y de «x_(i)», valga lo que valga i (solo se quitan los espacios de adentro)
 
 // Numeros segun el indicador decimal del dibujo: «.» solo punto; «,» punto o coma (la coma decimal vale tambien dentro de corchetes);
 // sin indicador (dibujos anteriores) los dos, y dentro de corchetes solo el punto.
@@ -141,7 +142,7 @@ const numRe = (depth) => { const m = decimalMode(); return m === '.' ? RE_DOT : 
 // Primas al final de un nombre («Se'», «Se''»): la comilla que sigue a un nombre es una prima si lo que viene despues no puede empezar
 // una unidad («Se'=», «Se'*2», «Se':»); si puede, la ultima comilla es la de la unidad («Se'MPa» es Se en MPa, como siempre).
 // «f'(3)» es la funcion f' si ya existe; si no, «'(…)» sigue siendo una unidad entre parentesis. Devuelve cuantas primas son del nombre.
-const IDX_TAIL = { exec: (s) => { if (s.startsWith('_(')) { const e = closeParen(s, 2); return e > 3 ? [s.slice(0, e)] : null; } return /^_[A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]+/.exec(s); } }; // indice despues de un nombre con subindice: «_(1,2)», «_(i+(1))» o «_k»
+const IDX_TAIL = { exec: (s) => { if (s.startsWith('_(')) { const e = closeParen(s, 2); return e > 3 ? [s.slice(0, e)] : null; } return /^_[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]+/.exec(s); } }; // indice despues de un nombre con subindice: «_(1,2)», «_(i+(1))» o «_k»
 function primesAt(src, k, name, vars) {
   let q = 0;
   while (src[k + q] === "'") q++;
@@ -196,12 +197,12 @@ function tokenize(src, vars = null, loose = false) {
     let m = numRe(depth).exec(src.slice(i));
     if (m) {
       const L = m[0].length, sx = src[i + L];
-      if ((sx === 'i' || sx === 'j') && !/[A-Za-z0-9_α-ωΑ-Ωϑϕϖɛ']/.test(src[i + L + 1] || '')) { toks.push({ t: 'num', v: 0, im: Number(m[0].replace(',', '.')), i, j: i + L + 1 }); i += L + 1; continue; } // «3j», «2.5i»: un imaginario
+      if ((sx === 'i' || sx === 'j') && !/[A-Za-z0-9_α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ']/.test(src[i + L + 1] || '')) { toks.push({ t: 'num', v: 0, im: Number(m[0].replace(',', '.')), i, j: i + L + 1 }); i += L + 1; continue; } // «3j», «2.5i»: un imaginario
       toks.push({ t: 'num', v: Number(m[0].replace(',', '.')), i, j: i + L }); i += L; continue;
     }
     if (c === '√') { toks.push({ t: 'sqrt', i, j: i + 1 }); i++; continue; }
     if (c === 'π') { toks.push({ t: 'id', v: 'π', i, j: i + 1 }); i++; continue; }
-    if (/[A-Za-zα-ωΑ-Ω_]/.test(c) && fileNamePos(toks)) { // el nombre de archivo de rfile(…) o wfile(valor, …): se toma tal cual (como en SMath, no se evalua)
+    if (/[A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ_]/.test(c) && fileNamePos(toks)) { // el nombre de archivo de rfile(…) o wfile(valor, …): se toma tal cual (como en SMath, no se evalua)
       const fm = /^[^\s,;()"]+/.exec(src.slice(i)), after = /^\s*(.?)/.exec(src.slice(i + fm[0].length))[1];
       if (after === ')' || after === ',' || after === ';') { toks.push({ t: 'var', v: fm[0], file: true, i, j: i + fm[0].length }); i += fm[0].length; continue; }
     }
@@ -216,7 +217,7 @@ function tokenize(src, vars = null, loose = false) {
       // propiedad de un elemento: p12.x, l3.len (nombre + «.» + propiedad)
       // el nombre que el usuario le puso a un punto, grupo o contorno (names.js): vale lo mismo que su id (una cota o una variable con ese nombre gana)
       const eid = vars && Object.prototype.hasOwnProperty.call(vars, raw) ? undefined : nid(raw);
-      const propNext = /^\.([A-Za-zα-ωΑ-Ωϑϕϖɛ]\w*)/.exec(src.slice(i + L));
+      const propNext = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]\w*)/.exec(src.slice(i + L));
       let dm = (/^[A-Za-z]+\d+$/.test(raw) || eid) ? propNext : null; // solo nombres como p12, l3, c1 (o el nombre de un elemento)
       if (eid && dm && !loose) { raw = eid; name = raw.toLowerCase(); } // «ini.x» se lee como «p3.x»
       else if (eid && !dm && inGenArgs(toks)) { raw = eid; name = raw.toLowerCase(); } // «ini» como valor de una funcion o de typeof: el elemento
@@ -226,7 +227,7 @@ function tokenize(src, vars = null, loose = false) {
         if (!(vars && Object.prototype.hasOwnProperty.call(vars, raw))) throw new Error(`No reconozco «${full}» (propiedades: p1.x, p1.y, l1.len, l1.ang, c1.r, c1.d)`);
       }
       // nombre de una biblioteca insertada: «UF.C_(surf)», «UF.S_e'», «UF.b_k» (alias + «.» + nombre; ver qualify.js y tvars.js)
-      if (/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) && src[i + L] === '.' && /[A-Za-zα-ωΑ-Ωϑϕϖɛ_]/.test(src[i + L + 1] || '')) {
+      if (/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
         let m2 = SUB_RE.exec(src.slice(i + L + 1)) || ID_RE.exec(src.slice(i + L + 1));
         if (m2 && m2[0].endsWith(')')) { const ex = IDX_TAIL.exec(src.slice(i + L + 1 + m2[0].length)); if (ex) m2 = [m2[0] + ex[0]]; }
         if (m2 && !m2[0].endsWith(')')) { // primas: «UF.S_e'(…)» es la funcion S_e' de la biblioteca si existe
@@ -260,6 +261,7 @@ function tokenize(src, vars = null, loose = false) {
       else if (/^(nargin|varargin)(_|$)/.test(raw)) throw new Error(raw.startsWith('nargin') ? '«nargin» solo vale dentro de una función: es cuántos valores recibió' : '«varargin» solo vale dentro de una función que lo tenga como último parámetro: f(a, varargin):…');
       else if (/^(.+?)_[(A-Za-z0-9]/.test(raw) && vars?.[/^(.+?)_[(A-Za-z0-9]/.exec(raw)[1]]?.fn) { const b = /^(.+?)_[(A-Za-z0-9]/.exec(raw)[1]; throw new Error(`«${b}» es una función: «${raw}» no es una posición de un vector; para guardar valores en posiciones usa otro nombre (d_(i):…)`); } // f(x):sin(x) y luego f_(i):…
       else if (/^[^.]+?_\(.+\)_\(.+\)$/.test(raw) && vars?.[/^([^.]+?)_\(/.exec(raw)?.[1]]?.cells) throw new Error(`«${raw}»: para un elemento de lo que guarda una posición, encierra la posición entre paréntesis: (${/^(.+\))_\(/.exec(raw)?.[1] || raw})_(…)`); // D_(1,1)_(2,2) -> (D_(1,1))_(2,2)
+      else if (/\^\{[^{}]*\}$/.test(raw)) throw new Error(`No reconozco «${raw}»: con llaves es el nombre de una variable con superíndice de texto, y no está definida. Para elevar a una potencia escribe ${raw.replace(/\^\{([^{}]*)\}$/, '^($1)')}`);
       else throw new Error(`No reconozco «${raw}»` + (/\d/.test(raw) || raw.length === 1 ? ' (no hay una variable con ese nombre)' : ''));
       i += L; continue;
     }
@@ -1279,7 +1281,7 @@ function inGenArgs(toks) {
 }
 // «rect.pto2.x»: tras un nombre de un miembro (rect.pto2) puede venir «.propiedad»; se toma junto si esa variable existe (o, al leer sin valores, si es una de las conocidas).
 function memberProp(full, src, at, vars, loose) {
-  const pm = /^\.([A-Za-zα-ωΑ-Ωϑϕϖɛ]\w*)/.exec(src.slice(at));
+  const pm = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]\w*)/.exec(src.slice(at));
   if (pm && (loose ? /^(x|y|L|len|ang|r|d)$/.test(pm[1]) : vars && Object.prototype.hasOwnProperty.call(vars, full + '.' + pm[1]))) return { name: full + '.' + pm[1], ext: pm[0].length };
   return { name: full, ext: 0 };
 }
@@ -1449,7 +1451,7 @@ const ARITY_RE = /» recibe (?:un|de )?\d* ?valor|lleva \d+ valores/;
 // la expresion se calcula de nuevo. null si no hay ninguna que se pueda medir.
 function shapeOfCall(src, opts, e) {
   if (!SYM_CALL || typeof src !== 'string' || !/^No reconozco/.test(e?.message || '')) return null;
-  const re = /(?<![A-Za-z0-9_α-ωΑ-Ω.])(rows|cols|size|numel|len|length)\s*\(/g;
+  const re = /(?<![A-Za-z0-9_α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ.])(rows|cols|size|numel|len|length)\s*\(/g;
   let out = '', last = 0, any = false, m;
   while ((m = re.exec(src))) {
     const from = m.index + m[0].length;
@@ -1483,10 +1485,10 @@ function evalExpr0(src, opts) {
 // documento ni cambia el orden de lectura). withLocals copia las variables (para no tocar las de afuera) y da un lugar a cada nombre que se
 // asigna o que es la variable de un for, para poder leer la formula antes de que tenga valor.
 const PROG_RE = /(?:^|[^A-Za-z0-9_])(?:seq|for|while)\s*\(/i;
-const ASG_RE = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*'*)\s*:(?!=)/g;
-const ASG_IDX_RE = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]*)_\((?:[^()]|\([^()]*\))*\)\s*:(?![:=])/g;
-const ASG_BRACE_RE = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*?_\{[^{}()\n]+\})\s*:(?![:=])/g; // «masa_{tot}:5»: el subindice entre llaves es parte del nombre
-const FOR_RE = /(?:^|[^A-Za-z0-9_])for\s*\(\s*([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*'*)\s*[,;]/g;
+const ASG_RE = /(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*'*)\s*:(?!=)/g;
+const ASG_IDX_RE = /(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]*)_\((?:[^()]|\([^()]*\))*\)\s*:(?![:=])/g;
+const ASG_BRACE_RE = /(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?(?:_\{[^{}()\n]+\}(?:\^\{[^{}()\n]+\})?|\^\{[^{}()\n]+\}))\s*:(?![:=])/g; // «masa_{tot}:5»: el subindice entre llaves es parte del nombre
+const FOR_RE = /(?:^|[^A-Za-z0-9_])for\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*'*)\s*[,;]/g;
 function withLocals(s, vars) {
   if (!PROG_RE.test(s)) return vars;
   const out = { ...(vars || {}) }, names = new Set();
@@ -1495,12 +1497,12 @@ function withLocals(s, vars) {
   // «C_n:…» con n el contador de un for: tambien es una posicion de C (C_n sin parentesis lo es cuando n es un contador), asi que C es
   // local desde el comienzo; si no, C nacia dentro del cuerpo del for y se perdia al salir (un bloque que arma C_2, C_3… no la entregaba)
   const counters = new Set([...s.matchAll(FOR_RE)].map((m) => normName(m[1])));
-  if (counters.size) for (const m of s.matchAll(ASG_RE)) { const sb = /^(.+)_([A-Za-zα-ωΑ-Ωϑϕϖɛ][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ]*)$/.exec(normName(m[1])); if (sb && counters.has(sb[2]) && !Object.prototype.hasOwnProperty.call(out, sb[1])) names.add(sb[1]); }
+  if (counters.size) for (const m of s.matchAll(ASG_RE)) { const sb = /^(.+)_([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]*)$/.exec(normName(m[1])); if (sb && counters.has(sb[2]) && !Object.prototype.hasOwnProperty.call(out, sb[1])) names.add(sb[1]); }
   // «v_1:…» (cifras) es lo mismo que «v_(1):…»: el elemento 1 de v (v_(i) = v_i con i entero positivo); v es local desde el comienzo, y no se crea una variable «v_1»
   for (const m of s.matchAll(ASG_RE)) { const dg = /^([^.]+?)_([1-9]\d*)$/.exec(normName(m[1])); if (dg && !Object.prototype.hasOwnProperty.call(out, dg[1])) names.add(dg[1]); }
   const has = (n) => Object.prototype.hasOwnProperty.call(out, n) || names.has(n);
   const usedProps = new Set(); // los «nombre.prop» que el texto lee: una variable local asignada con un objeto dibujado los tendra
-  for (const m of s.matchAll(/(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_'.])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\.((?:a|b|c|p1|p2)\.(?:x|y)|x|y|L|len|ang|r|d|n|area|a|b|c|p1|p2)(?![A-Za-z0-9_])/g)) { usedProps.add(normName(m[1]) + '.' + m[2]); if (m[2].includes('.')) usedProps.add(normName(m[1]) + '.' + m[2].split('.')[0]); } // «o.a.x» pide tambien «o.a»
+  for (const m of s.matchAll(/(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\.((?:a|b|c|p1|p2)\.(?:x|y)|x|y|L|len|ang|r|d|n|area|a|b|c|p1|p2)(?![A-Za-z0-9_])/g)) { usedProps.add(normName(m[1]) + '.' + m[2]); if (m[2].includes('.')) usedProps.add(normName(m[1]) + '.' + m[2].split('.')[0]); } // «o.a.x» pide tambien «o.a»
   for (const n of names) {
     const ip = indexParts(n);
     if (ip && ip.base !== n && has(ip.base) && !Object.prototype.hasOwnProperty.call(out, n)) continue; // «v_1:…»: un elemento de v, no una variable nueva (stmt avisa)
@@ -1526,15 +1528,15 @@ function loopTick() {
 // sumatoria(k^2; k; 1; 8) y productoria(k; k; 1; n). El sumando va entre parentesis: sin ellos no se sabe donde termina.
 const matchClose = (s, open) => { let d = 0, q = false; for (let i = open; i < s.length; i++) { const c = s[i]; if (c === '"') q = !q; if (q) continue; if (c === '(') d++; else if (c === ')' && --d === 0) return i; } return -1; };
 function rewriteSums(S) {
-  const re = /(?<![A-Za-z0-9_α-ωΑ-Ω\\])\\?(sum|prod)\s*_\(/g; // también «\sum» y «\prod» (como en LaTeX)
+  const re = /(?<![A-Za-z0-9_α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ\\])\\?(sum|prod)\s*_\(/g; // también «\sum» y «\prod» (como en LaTeX)
   let m, out = S;
-  for (let guard = 0; guard < 40 && (re.lastIndex = 0, m = (() => { re.lastIndex = 0; let f; while ((f = re.exec(out))) { const o = f.index + f[0].length - 1, c = matchClose(out, o); if (c > 0 && /^\s*[A-Za-zα-ωΑ-Ω_][A-Za-zα-ωΑ-Ω_0-9]*\s*=/.test(out.slice(o + 1, c))) return { f, o, c }; } return null; })()); guard++) {
-    const { f, o, c } = m, hm = /^\s*([A-Za-zα-ωΑ-Ω_][A-Za-zα-ωΑ-Ω_0-9]*)\s*=\s*([\s\S]+)$/.exec(out.slice(o + 1, c)), name = f[1] === 'sum' ? 'sum' : 'prod';
+  for (let guard = 0; guard < 40 && (re.lastIndex = 0, m = (() => { re.lastIndex = 0; let f; while ((f = re.exec(out))) { const o = f.index + f[0].length - 1, c = matchClose(out, o); if (c > 0 && /^\s*[A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ_][A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ_0-9]*\s*=/.test(out.slice(o + 1, c))) return { f, o, c }; } return null; })()); guard++) {
+    const { f, o, c } = m, hm = /^\s*([A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ_][A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ_0-9]*)\s*=\s*([\s\S]+)$/.exec(out.slice(o + 1, c)), name = f[1] === 'sum' ? 'sum' : 'prod';
     let q = c + 1; while (out[q] === ' ') q++;
     if (out[q] !== '^') throw new Error('«sum_(k=…)» necesita el límite superior y el sumando entre paréntesis: sum_(k=1)^8(k)');
     q++; while (out[q] === ' ') q++;
     let hi, qe;
-    if (out[q] === '(') { qe = matchClose(out, q); if (qe < 0) throw new Error('Falta cerrar un paréntesis'); hi = out.slice(q + 1, qe); qe++; } else { const hm2 = /^[A-Za-z0-9_.α-ωΑ-Ω]+/.exec(out.slice(q)); if (!hm2) throw new Error('Falta el límite superior de la sumatoria: sum_(k=1)^8(k)'); hi = hm2[0]; qe = q + hi.length; }
+    if (out[q] === '(') { qe = matchClose(out, q); if (qe < 0) throw new Error('Falta cerrar un paréntesis'); hi = out.slice(q + 1, qe); qe++; } else { const hm2 = /^[A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ]+/.exec(out.slice(q)); if (!hm2) throw new Error('Falta el límite superior de la sumatoria: sum_(k=1)^8(k)'); hi = hm2[0]; qe = q + hi.length; }
     let r = qe; while (out[r] === ' ') r++;
     if (out[r] !== '(') throw new Error('El sumando va entre paréntesis: sum_(k=1)^8(k), no sum_(k=1)^8 k');
     const re2 = matchClose(out, r);
@@ -1546,10 +1548,10 @@ function rewriteSums(S) {
 // La notacion de una integral, «int_0^3(x^2)dx», «int_(a)^(b) f(x) dx» (en AsciiMath se dibuja ∫), se calcula como integral(x^2; x; 0; 3). El diferencial («dx», «dt»)
 // cierra el integrando y dice la variable; va separado de lo que lo precede (un espacio o «)»). Los limites: un numero, un nombre o algo entre parentesis.
 function rewriteIntegrals(S) {
-  const re = /(?<![A-Za-z0-9_α-ωΑ-Ω\\])\\?int\s*_/g, bound = (out, q) => {
+  const re = /(?<![A-Za-z0-9_α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ\\])\\?int\s*_/g, bound = (out, q) => {
     while (out[q] === ' ') q++;
     if (out[q] === '(') { const e = matchClose(out, q); return e < 0 ? null : { text: out.slice(q + 1, e), end: e + 1 }; }
-    const m = /^-?[A-Za-z0-9_.α-ωΑ-Ω]+/.exec(out.slice(q));
+    const m = /^-?[A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ]+/.exec(out.slice(q));
     return m ? { text: m[0], end: q + m[0].length } : null;
   };
   let out = S;
@@ -1570,8 +1572,8 @@ function rewriteIntegrals(S) {
       if (c === '"') quote = !quote;
       if (quote) continue;
       if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--;
-      else if (d === 0 && c === 'd' && !/[A-Za-z0-9_α-ωΑ-Ω.]/.test(out[i - 1] || ' ')) {
-        const m = /^d([A-Za-zα-ωΑ-Ω][A-Za-zα-ωΑ-Ω0-9_]*)(?![A-Za-zα-ωΑ-Ω0-9_(])/.exec(out.slice(i));
+      else if (d === 0 && c === 'd' && !/[A-Za-z0-9_α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ.]/.test(out[i - 1] || ' ')) {
+        const m = /^d([A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ][A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ0-9_]*)(?![A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ0-9_(])/.exec(out.slice(i));
         if (m && out.slice(hi.end, i).trim()) { end = i + m[0].length; v = m[1]; break; }
       }
     }
@@ -1583,14 +1585,14 @@ function rewriteIntegrals(S) {
 }
 // La integral indefinida, «int(x^2)dx» (se dibuja ∫ x² dx), es integral(x^2; x): una formula, que se calcula con «==» (ver symbolic.js).
 function rewriteIndef(S) {
-  const re = /(?<![A-Za-z0-9_α-ωΑ-Ω\\])\\?int\s*\(/g;
+  const re = /(?<![A-Za-z0-9_α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ\\])\\?int\s*\(/g;
   let out = S;
   for (let guard = 0; guard < 40; guard++) {
     let hit = null;
     for (const c of [...out.matchAll(re)].reverse()) {
       const o = c.index + c[0].length - 1, e = matchClose(out, o);
       if (e < 0) continue;
-      const m = /^\s*d([A-Za-zα-ωΑ-Ω][A-Za-zα-ωΑ-Ω0-9_]*)(?![A-Za-zα-ωΑ-Ω0-9_(])/.exec(out.slice(e + 1));
+      const m = /^\s*d([A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ][A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ0-9_]*)(?![A-Za-zα-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ0-9_(])/.exec(out.slice(e + 1));
       if (m) { hit = { c, o, e, m }; break; }
     }
     if (!hit) break;
@@ -1646,10 +1648,10 @@ function withUnknowns(s, vars) {
 }
 // f'(a), f''(a): la derivada de la funcion f (de un solo parametro) cuando f' no esta definida: deriv(f(x); x; n). Una f' definida (por el usuario) manda,
 // como hasta ahora: la prima sigue siendo parte del nombre (Se', σ'_(a), f'(x) como funcion propia).
-const PRIME_CALL = /(?<![A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_.'])([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)('+)\s*\(/g;
+const PRIME_CALL = /(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_.'])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)('+)\s*\(/g;
 // odesolve(ecuaciones; condiciones; [y(t); …]; a; b): las incognitas y su variable no existen fuera de la llamada: se les da un lugar (y también y', y'', …:
 // una prima, no una unidad, como en «v'(t)»). Lo que ya existe en el dibujo no se toca.
-const ODE_UNKNOWN = /([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\s*\(\s*([A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*)\s*\)/g; // «h(t)»
+const ODE_UNKNOWN = /([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\)/g; // «h(t)»
 function splitTop(str) { // los argumentos de una llamada (fuera de parentesis y corchetes), separados por «;» (o «,» si la coma no es decimal)
   const out = []; let d = 0, cur = '', q = false;
   for (const c of str) {
@@ -2558,7 +2560,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (depth >= 40) throw new Error(name === 'eval' ? 'eval se llama a sí misma demasiadas veces' : 'str2num se llama a sí misma demasiadas veces');
       if (!A[0].str.trim()) throw new Error(name === 'eval' ? 'eval: la cadena está vacía' : 'str2num: la cadena está vacía');
       // str2num es solo de expresiones: no ejecuta wfile ni play. eval si (es «ejecutar»). Se busca por texto (no con el analizador, que falla con lo que no entiende, como un «=» al final, y dejaria pasar el bloqueo).
-      if (name === 'str2num' && /(^|[^A-Za-z0-9_α-ωΑ-Ω.])(wfile|play)\s*\(/i.test(A[0].str)) throw new Error('str2num: wfile y play no se ejecutan desde una cadena (usa eval)');
+      if (name === 'str2num' && /(^|[^A-Za-z0-9_α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ.])(wfile|play)\s*\(/i.test(A[0].str)) throw new Error('str2num: wfile y play no se ejecutan desde una cadena (usa eval)');
       let r;
       const code = name === 'eval' ? A[0].str.replace(/(^|[^=<>!~])=\s*$/, '$1') : A[0].str; // en eval, un «=» al final es la marca de «dame el valor» de un texto: «q_(2,2)=» es q_(2,2) (no «==», «<=», «>=» ni «!=»)
       if (!code.trim()) throw new Error(name === 'eval' ? 'eval: la cadena está vacía' : 'str2num: la cadena está vacía');

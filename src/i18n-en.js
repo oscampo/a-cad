@@ -1554,6 +1554,7 @@ export const EN = {
   "«{0}» ya es el nombre del arco {1}": "«{0}» is already the name of arc {1}",
   "Nombre cambiado. Revisa {0} programa(s) (%…) que lo usaban: no se cambian solos": "Name changed. Check {0} program(s) (%…) that used it: they are not changed automatically",
   "Nombre cambiado: se actualizaron {0} fórmula(s)": "Name changed: {0} formula(s) updated",
+  "No reconozco «{0}»: con llaves es el nombre de una variable con superíndice de texto, y no está definida. Para elevar a una potencia escribe {1}": "I do not recognize «{0}»: with braces it is the name of a variable with a text superscript, and it is not defined. To raise to a power write {1}",
   "El nombre usa letras, números y _, y empieza con una letra (con subíndice opcional: L_{1}, masa_(tot))": "The name uses letters, numbers and _, and starts with a letter (with an optional subscript: L_{1}, masa_(tot))",
   "«{0}» ahora es «{1}»: {2} texto(s) o fórmula(s) actualizados": "«{0}» is now «{1}»: {2} text(s) or formula(s) updated",
   ". Revisa {0} programa(s) (%…) donde «{1}» es un nombre local: no se cambió": ". Check {0} program(s) (%…) where «{1}» is a local name: it was not changed",

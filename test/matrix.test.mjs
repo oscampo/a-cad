@@ -440,7 +440,8 @@ t('«var_{id}» es siempre un nombre propio, distinto de «var_id» y «var_(id)
   // con llaves nunca es una posición, aunque haya un vector con ese nombre y una variable llamada igual que el subíndice
   assert.match(page(['total:2', 'masa:[10;20;30]', 'masa_{total}:5', 'masa_{total}=', 'masa_(total)=']), /masa_\{total\}=5\nmasa_\(total\)=20/);
   assert.equal(evalExpr('masa_{total}+1', { vars: { 'masa_{total}': { v: 3, r: false } } }).value, 4);
-  assert.throws(() => evalExpr('e^{2}'), /Carácter no válido «\{»/); // las llaves fuera de «_» siguen reservadas
+  assert.throws(() => evalExpr('e^{2}'), /No reconozco «e\^\{2\}».*escribe e\^\(2\)/s); // «^{2}» es el superindice de texto de un nombre (como «_{2}»), no una potencia: ver supnames.test.mjs
+  assert.throws(() => evalExpr('3+{2}'), /Carácter no válido «\{»/); // las demas llaves siguen reservadas
   // el dibujo es el de siempre: nombre en cursiva y subíndice recto
   const measure = (s) => s.length * 0.5;
   const lay = (src) => { const d = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: { t: { pt: 'p', h: 1, font: '', text: src } }, decimal: '.' }; return layoutText(textValue(d, d.texts.t), measure, '').prims.filter((q) => q.k === 't').map((q) => q.s + '@' + q.sz).join(' '); };

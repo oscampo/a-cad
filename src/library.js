@@ -27,7 +27,7 @@ export function refsOf(d, known = new Map()) {
   const loc = localsOf(d.params, d.expr, d.lib), out = new Set();
   const add = (s) => {
     for (const r of exprRefs(String(s ?? ''))) {
-      if (!/^[A-Za-zα-ωΑ-Ωϑϕϖɛ]/.test(r)) continue; // restos que no son un nombre («_» de T_(st)_(1,2))
+      if (!/^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]/.test(r)) continue; // restos que no son un nombre («_» de T_(st)_(1,2))
       if (known.has(r)) { if (!loc.has(r)) out.add(r); continue; }
       const ip = indexParts(r), n = ip && !r.includes('.') ? ip.base : r;
       if (!loc.has(n) && !loc.has(r)) out.add(n);

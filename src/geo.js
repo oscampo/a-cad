@@ -12,7 +12,7 @@ import { elementValue } from './topo.js';
 import { ctrState } from './tree.js';
 import { normName } from './expr.js';
 import { isValidElName, setNames, nameToId, NAMED } from './names.js';
-const NAME = /^([A-Za-z]+\d+)\.([A-Za-zα-ωΑ-Ωϑϕϖɛ]\w*)$/;
+const NAME = /^([A-Za-z]+\d+)\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]\w*)$/;
 const num = (v) => ({ v, r: false });
 const ang = (v) => ({ v, r: true });
 
@@ -115,7 +115,7 @@ function splitGeo(name) {
   const i = s.lastIndexOf('.');
   if (i < 1) return null;
   const id = nameToId(normName(s.slice(0, i))), pr = s.slice(i + 1);
-  return id && /^[A-Za-zα-ωΑ-Ωϑϕϖɛ]\w*$/.test(pr) ? [id, pr] : null;
+  return id && /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]\w*$/.test(pr) ? [id, pr] : null;
 }
 // Todas las propiedades: { 'p12.x': { v, r }, ... }; con nombre de usuario tambien «ini.x» (lo mismo que p12.x)
 export function geoVars(doc) {

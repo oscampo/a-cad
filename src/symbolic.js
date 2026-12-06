@@ -58,7 +58,7 @@ function loadRules() {
 export async function symLoadAll() { await loadSym(); await loadRules(); }
 
 // ---- lectura del texto de A-CAD
-const NAME = /^[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/;
+const NAME = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*/;
 const LOGIC_W = new Set(['and', 'or', 'not', 'xor']);
 const err = (m) => new Error(m);
 // Una cadena («"1"», «"x"») es un simbolo opaco: no es el numero que parece (a*"1" no se simplifica a a). Dentro del calculo viaja como un
@@ -108,6 +108,10 @@ function lex(src) {
           const sub = s.slice(j, q + 1), num = /^_\(\s*([1-9]\d*)\s*\)$/.exec(sub);
           name += num ? '_' + num[1] : sub; j = q + 1; // «x_(1)» y «x_1» son lo mismo (el elemento 1 de x) cuando el indice es un entero positivo; «x_{1}» es otro nombre
         }
+      }
+      if (s[j] === '^' && s[j + 1] === '{') { // «σ^{2}»: el superindice entre llaves es texto, parte del nombre (el exponente es ^(2) o ^2)
+        const e = s.indexOf('}', j + 2);
+        if (e > 0 && !/[{()\n]/.test(s.slice(j + 2, e))) { name += s.slice(j, e + 1); j = e + 1; }
       }
       while (s[j] === "'" && !/[A-Za-zµμΩ°%]/.test(s[j + 1] || '')) { name += "'"; j++; } // primas: «x'», no la unidad de «x'kN»
       out.push({ t: 'name', v: normName(name) }); i = j; continue; // como el evaluador: «sigma» es σ
@@ -348,7 +352,7 @@ function progFn(name, vars, seen = new Set()) {
   seen.add(name);
   const body = String(fn.body);
   if (PROG_RE.test(body)) return true;
-  return (body.match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*(?=\s*\()/g) || []).some((m) => progFn(m, vars, seen));
+  return (body.match(/[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*(?=\s*\()/g) || []).some((m) => progFn(m, vars, seen));
 }
 // recorre una expresion y ejecuta los programas que haya (llamadas a seq/for/while/if o a funciones que son programas)
 function runProgs(n, vars, depth = 0) {
@@ -391,7 +395,7 @@ const NUM = (v) => (v < 0 ? { k: 'neg', a: { k: 'num', v: String(-v) } } : { k: 
 const ZERO = { k: 'num', v: '0' };
 // «x_k», «m_(j;k)»: la base y las posiciones (arboles); null si no es un nombre con subindice
 function splitSub(name) {
-  const m = /^(.+?)_(?:\((.+)\)|([A-Za-z0-9α-ωΑ-Ω]+))$/.exec(name);
+  const m = /^(.+?)_(?:\((.+)\)|([A-Za-z0-9α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ]+))$/.exec(name);
   if (!m) return null;
   try { return { base: m[1], at: m[2] !== undefined ? splitArgs(m[2]).map(toAst) : [toAst(m[3])], paren: m[2] !== undefined }; } catch (e) { return null; }
 }
@@ -849,7 +853,7 @@ function fromMj(ctx, j) {
       case 'Sqrt': return ['sqrt(' + go(a[0])[0] + ')', PREC.atom];
       case 'Root': return ['nthroot(' + go(a[0])[0] + argText() + ' ' + go(a[1])[0] + ')', PREC.atom];
       case 'Log': return a.length === 1 || a[1] === 10 ? ['log(' + go(a[0])[0] + ')', PREC.atom] : ['ln(' + go(a[0])[0] + ')/ln(' + go(a[1])[0] + ')', PREC.div];
-      case 'Factorial': { const q = go(a[0])[0]; return [(/^[A-Za-z0-9_α-ωΑ-Ω.]+$/.test(q) ? q : '(' + q + ')') + '!', PREC.atom]; } // n!, (n+1)!: como se escribe (y se dibuja), no factorial(n)
+      case 'Factorial': { const q = go(a[0])[0]; return [(/^[A-Za-z0-9_α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ.]+$/.test(q) ? q : '(' + q + ')') + '!', PREC.atom]; } // n!, (n+1)!: como se escribe (y se dibuja), no factorial(n)
       case 'Equal': return [go(a[0])[0] + '==' + go(a[1])[0], PREC.eq];
       case 'Sin': case 'Cos': case 'Tan': case 'Sec': case 'Csc': case 'Cot': {
         const fn = BACK[h];
@@ -965,13 +969,13 @@ setSymCall((src, vars) => { if (VERIFYING) throw err('no se calcula de forma sim
 // la cache depende de las funciones del documento que usa la expresion (su formula), no de los valores: los valores no cambian el resultado
 function varsKey(vars, src) {
   if (!vars) return '';
-  const used = new Set((String(src).match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/g) || []));
+  const used = new Set((String(src).match(/[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*/g) || []));
   let k = '';
   // «f_2» depende tambien de f (un elemento de una formula): se visitan las bases de un nombre con subindice
   const seen = new Set(), visit = (n) => {
     if (seen.has(n)) return; seen.add(n);
     for (let i = n.indexOf('_'); i > 0; i = n.indexOf('_', i + 1)) visit(n.slice(0, i));
-    const f = vars[n]?.fn; if (f) { k += n + '(' + f.params.join(';') + ')' + f.body + '|'; for (const m of String(f.body).match(/[A-Za-zα-ωΑ-Ωϑϕϖɛ_][A-Za-z0-9α-ωΑ-Ωϑϕϖɛ_]*/g) || []) visit(m); }
+    const f = vars[n]?.fn; if (f) { k += n + '(' + f.params.join(';') + ')' + f.body + '|'; for (const m of String(f.body).match(/[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*/g) || []) visit(m); }
   };
   for (const n of used) visit(n);
   // si es un numero o una funcion (o si tiene unidades) cambia el resultado, y tambien su valor: un programa lo usa en sus limites y

@@ -816,6 +816,26 @@ Se escriben entre corchetes: la coma separa los elementos de una fila, el punto 
   v=[1; 2; 3; 9]
   ```
 
+- **`σ^{2}`, `T_{a}^{max}`**: Nombre con **superíndice entre llaves**, con la misma regla que el subíndice: lo de las llaves es **texto** y es parte del nombre (la variable «sigma al cuadrado»), nunca una potencia. Se dibuja con el superíndice en letra recta. Puede ir solo (`σ^{2}`) o tras un subíndice (`T_{a}^{max}`).
+
+  La **potencia** es la de siempre, sin llaves: `x^(2)` y `x^2` son x elevado a 2, y `x^{2}` es otra variable, que nunca se confunde con la potencia (si no está definida, el error dice cómo escribir la potencia).
+
+  Ejemplo:
+
+  ```
+  sigma^{2}:4
+  x:3
+  sigma^{2}*x^(2)=
+  ```
+
+  Se ve:
+
+  ```
+  σ^{2}:=4
+  x:=3
+  σ^{2}*x^(2)=36
+  ```
+
 - **`x_2`, `x_i`, `x_(i+1)`**: Elemento de un vector, contando desde 1. Al leer, `x_2` es el elemento 2 de x si no hay una variable llamada x_2, y `x_(2)` es lo mismo: **x_(i) = x_i siempre que i sea un entero positivo** (un número, o una variable que vale uno).
 
   - **Simbólico.** Con `==` son el mismo símbolo (`x_(1)-x_1==` da 0). En un programa, `x_(k)` y `x_k` con k un contador son `x_2`.
