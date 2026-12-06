@@ -26,6 +26,7 @@ Sirven en cotas, textos (`x:…` y `expr=`), actuadores y gráficas.
 
 - **`a and b`, `a or b`, `not a`, `a xor b`**: Operadores lógicos. Un valor es verdadero si no es 0, y el resultado es 1 o 0.
 
+  - **Vectores y matrices.** Van elemento a elemento, con otro del mismo tamaño o con un número, y dan un vector o una matriz de 0 y 1: `[1,1,0,1] xor [1,0,1,0]` da `[0, 1, 1, 1]`, y `(v > 1) and (v < 5)` marca cuáles cumplen las dos. Con un vector no hay cálculo corto (se ven los dos lados).
   - **Dibujo.** Con barra se dibujan como símbolo y se calculan igual: `\and` ∧, `\or` ∨, `\not` ¬, `\xor` ⊕. También valen `\land \lor \lnot \wedge \vee \neg \oplus` y los caracteres `∧ ∨ ¬ ⊕`. Sin barra se dibujan como palabra.
   - **Orden.** Primero la comparación, luego `not`, `and` y al final `or` y `xor`.
   - **Cálculo corto.** `and` y `or` no calculan el segundo lado si el primero ya decide el resultado, como la rama que `if` no elige. Por eso `n > 0 and f(n-1) > 0` puede llamarse a sí misma.

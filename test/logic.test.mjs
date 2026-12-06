@@ -57,7 +57,7 @@ t('el cortocircuito sirve a una funcion que se llama a si misma', () => {
 
 t('un valor que no es un numero da un error claro', () => {
   err('"a" and 1', /cadenas/); err('0 or "a"', /cadenas/); err('not "a"', /cadenas/);
-  err('[1, 2] and 1', /vectores/); err('(1+2i) and 1', /complejos/);
+  err('(1+2i) and 1', /complejos/); err('[1, 2] and (1+2i)', /complejos/); // con un vector se calcula elemento a elemento (ver logic-vec.test.mjs)
 });
 
 t('no cambia lo que ya funcionaba: sin operadores todo vale igual (la comparacion devuelve 1 o 0, un numero queda como es)', () => {

@@ -1906,16 +1906,35 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       else if (t.t === 'op' && (t.v === ')' || t.v === ']')) { if (d === 0) return; d--; } else if (d === 0 && (t.t === 'sep' || (t.t === 'lg' && stops.includes(t.v)))) return;
     }
   }
+  // Un vector o una matriz (de 0 y 1, como el de «v > 100»): not, and, or y xor van elemento a elemento, con otro del mismo tamano o con un numero.
+  // Solo un numero suelto cortocircuita (con un vector hay que ver los dos lados).
+  const lgIn = (a, w) => (a?.cells ? needSimple(a, w) : a);
+  const lgChk = (x, w) => {
+    if (isC(x) || x.mi) throw new Error(`«${w}» no vale con números complejos: usa abs(…), real(…) o imag(…)`);
+    if (isS(x)) throw new Error(`«${w}» no vale con cadenas: compáralas, p. ej. s == "sí"`);
+  };
+  function lgEach(a, b, w) {
+    lgChk(a, w); lgChk(b, w);
+    const A = isM(a) ? a.m : null, B = isM(b) ? b.m : null, R = (A || B).length, C = (A || B)[0].length;
+    if (A && B && (A.length !== B.length || A[0].length !== B[0].length)) throw new Error(`«${w}» entre dos matrices pide el mismo tamaño (${A.length}×${A[0].length} y ${B.length}×${B[0].length})`);
+    const f = w === 'and' ? (x, y) => x && y : w === 'or' ? (x, y) => x || y : (x, y) => x !== y;
+    return { m: Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => (f(A ? A[i][j] !== 0 : a.v !== 0, B ? B[i][j] !== 0 : b.v !== 0) ? 1 : 0))) };
+  }
   function lnot() {
     if (!isLg('not')) return cmpOp();
     p++;
-    return bool(!truth(lnot(), 'not'));
+    const a = lgIn(lnot(), 'not');
+    if (isM(a)) { lgChk(a, 'not'); return { m: a.m.map((r) => r.map((x) => (x === 0 ? 1 : 0))) }; }
+    return bool(!truth(a, 'not'));
   }
   function land() {
     let a = lnot();
     while (isLg('and')) {
       p++;
-      if (truth(a, 'and')) a = bool(truth(lnot(), 'and')); else { skipOperand(LG_STOP.and); a = bool(false); }
+      a = lgIn(a, 'and');
+      if (!isM(a) && !truth(a, 'and')) { skipOperand(LG_STOP.and); a = bool(false); continue; }
+      const b = lgIn(lnot(), 'and');
+      a = isM(a) || isM(b) ? lgEach(a, b, 'and') : bool(truth(b, 'and'));
     }
     return a;
   }
@@ -1923,8 +1942,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     let a = land();
     while (isLg('or', 'xor')) {
       const w = peek().v; p++;
-      if (w === 'or') { if (truth(a, 'or')) { skipOperand(LG_STOP.or); a = bool(true); } else a = bool(truth(land(), 'or')); }
-      else a = bool(truth(a, 'xor') !== truth(land(), 'xor'));
+      a = lgIn(a, w);
+      if (w === 'or' && !isM(a) && truth(a, 'or')) { skipOperand(LG_STOP.or); a = bool(true); continue; }
+      const b = lgIn(land(), w);
+      a = isM(a) || isM(b) ? lgEach(a, b, w) : w === 'or' ? bool(truth(b, 'or')) : bool(truth(a, 'xor') !== truth(b, 'xor'));
     }
     return a;
   }

@@ -26,6 +26,8 @@ They work in Dimensions, Texts (`x:…` and `expr=`), actuators and Graphs.
 
 - **`a and b`, `a or b`, `not a`, `a xor b`**: Logical operators. A value is true if it is not 0, and the result is 1 or 0.
 
+  - **Vectors and matrices.** They work element by element, with another of the same size or with a number, and give a vector or matrix of 0s and 1s: `[1,1,0,1] xor [1,0,1,0]` gives `[0, 1, 1, 1]`, and `(v > 1) and (v < 5)` marks which ones meet both. With a vector there is no short-circuit (both sides are evaluated).
+
   - **Drawing.** With a backslash they are drawn as a symbol and calculated the same way: `\and` ∧, `\or` ∨, `\not` ¬, `\xor` ⊕. `\land \lor \lnot \wedge \vee \neg \oplus` and the characters `∧ ∨ ¬ ⊕` also work. Without a backslash they are drawn as a word.
   - **Order.** Comparison first, then `not`, `and`, and last `or` and `xor`.
   - **Short-circuit.** `and` and `or` do not calculate the second side if the first already decides the result, like the branch that `if` does not choose. That is why `n > 0 and f(n-1) > 0` can call itself.
