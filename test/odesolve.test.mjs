@@ -46,6 +46,31 @@ t("orden mayor: x''(t) == -x(t) pasa a primer orden; sin la lista da [t, x, x'],
   for (let i = 0; i <= 4; i++) { near(c[i][0], r[i][0], 1e-12); near(c[i][1], r[i][1], 1e-12); } // es la misma solucion, sin la columna de x'
 });
 
+t("la lista de incógnitas admite derivadas: [r(t); θ(t); r'(t); θ'(t)] da esas 5 columnas, en ese orden", () => {
+  const d = newDoc(); d.decimal = '.';
+  let y = 100; const T = (q) => addText(d, addPoint(d, 0, (y -= 10)), q, {});
+  T('$$L_0:1$$'); T('$$θ_0:150*π/180$$'); T('$$m:0.1$$'); T('$$k:20$$'); T('$$t_{end}:2$$'); T('$$g:9.81$$'); T('$$r_0:0.1$$');
+  T("$$ec1::r''(t)==r(t)*θ'(t)^2−(k/m)*(r(t) − L_0) − g*sin(θ(t))$$");
+  T("$$ec2::θ''(t)== −2*(r'(t))/(r(t))*θ'(t)-g/(r(t))*cos(θ(t))$$");
+  const IC = "[r(0)==r_0;r'(0)==0;θ(0)==θ_0;θ'(0)==0]";
+  T(`$$A:odesolve([ec1;ec2],${IC},0,t_{end},4)$$`);
+  T(`$$B:odesolve([ec1;ec2],${IC},[r(t);θ(t);r'(t);θ'(t)],0,t_{end},4)$$`);
+  T(`$$C:odesolve([ec1;ec2],${IC},[θ'(t);r(t)],0,t_{end},4)$$`);
+  assert.deepEqual(textVarErrors(d), []);
+  const v = textVars(d).vals;
+  assert.equal(v.B.mat[0].length, 5); assert.equal(v.C.mat[0].length, 3);
+  for (let i = 0; i < 5; i++) { // A = [t, r, r', θ, θ']; B = [t, r, θ, r', θ']; C = [t, θ', r]
+    near(v.B.mat[i][1], v.A.mat[i][1], 1e-12); near(v.B.mat[i][2], v.A.mat[i][3], 1e-12);
+    near(v.B.mat[i][3], v.A.mat[i][2], 1e-12); near(v.B.mat[i][4], v.A.mat[i][4], 1e-12);
+    near(v.C.mat[i][1], v.A.mat[i][4], 1e-12); near(v.C.mat[i][2], v.A.mat[i][1], 1e-12);
+  }
+});
+
+t("la lista de incógnitas: pedir una derivada que el sistema no lleva, o omitir una función, da un aviso que lo dice", () => {
+  assert.throws(() => rows("odesolve([x''(t) == -x(t)]; [x(0)==1; x'(0)==0]; [x''(t)]; 0; 1)"), /no se puede pedir/);
+  assert.throws(() => rows("odesolve([x'(t) == -x(t)]; [x(0)==1]; [x'(t)]; 0; 1)"), /no se puede pedir/);
+});
+
 t("las columnas de la salida: sin la lista, todos los estados en el orden en que aparecen [t, r, r', θ, θ']; con la lista, solo esas incógnitas y en el orden dado", () => {
   const d = newDoc(); d.decimal = '.';
   let y = 100; const T = (q) => addText(d, addPoint(d, 0, (y -= 10)), q, {});

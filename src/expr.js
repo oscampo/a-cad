@@ -1654,7 +1654,7 @@ function withUnknowns(s, vars) {
 const PRIME_CALL = /(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_.'])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)('+)\s*\(/g;
 // odesolve(ecuaciones; condiciones; [y(t); …]; a; b): las incognitas y su variable no existen fuera de la llamada: se les da un lugar (y también y', y'', …:
 // una prima, no una unidad, como en «v'(t)»). Lo que ya existe en el dibujo no se toca.
-const ODE_UNKNOWN = /([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\)/g; // «h(t)»
+const ODE_UNKNOWN = /([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)'*\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\)/g; // «h(t)», «v'(t)»
 function splitTop(str) { // los argumentos de una llamada (fuera de parentesis y corchetes), separados por «;» (o «,» si la coma no es decimal)
   const out = []; let d = 0, cur = '', q = false;
   for (const c of str) {
@@ -1667,7 +1667,7 @@ function splitTop(str) { // los argumentos de una llamada (fuera de parentesis y
 }
 const NM0 = '[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*';
 // ¿El argumento es la lista de funciones desconocidas «[h(t); v(t)]»? (si no, es el principio del intervalo: las incognitas se deducen de las ecuaciones)
-const ODE_LIST = new RegExp(`^\\s*\\[?\\s*${NM0}\\s*\\(\\s*${NM0}\\s*\\)(\\s*[;,]\\s*${NM0}\\s*\\(\\s*${NM0}\\s*\\)\\s*)*\\]?\\s*$`);
+const ODE_LIST = new RegExp(`^\\s*\\[?\\s*${NM0}'*\\s*\\(\\s*${NM0}\\s*\\)(\\s*[;,]\\s*${NM0}'*\\s*\\(\\s*${NM0}\\s*\\)\\s*)*\\]?\\s*$`);
 // Las incognitas de unas ecuaciones escritas como en el papel: los «nombre(variable)» (con o sin primas) cuyo nombre no existe en el dibujo ni es una funcion
 // de la app; la variable es lo que va dentro del parentesis (t). Devuelve { names, t }.
 function odeInfer(text, vars) {
@@ -1695,6 +1695,9 @@ function odesolveNames(s, vars) {
         for (let k = 0; k < 8; k++) add(m[1] + "'".repeat(k));
         add(m[2]);
       }
+      let text = args[0] || ''; // también las de las ecuaciones: si la lista omite una función, el aviso es «hay 1 función y 2 ecuaciones», no «no reconozco θ»
+      for (const m of ((args[0] || '') + ' ' + (args[1] || '')).matchAll(new RegExp(NM0, 'g'))) { const f = vars?.[m[0]]; if (f?.formula && typeof f.fn?.body === 'string') text += ' ' + f.fn.body; }
+      for (const nm of odeInfer(text, vars).names) for (let k = 0; k < 8; k++) add(nm + "'".repeat(k));
     } else { // sin la lista: se deducen de las ecuaciones (y de las formulas que se nombran en ellas: ec1::r(t)'' == …)
       let text = args[0] || '';
       for (const m of ((args[0] || '') + ' ' + (args[1] || '')).matchAll(new RegExp(NM0, 'g'))) { const f = vars?.[m[0]]; if (f?.formula && typeof f.fn?.body === 'string') text += ' ' + f.fn.body; }
@@ -2331,7 +2334,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       return { c: { T, X: f.fn.body }, a: 0, b: T.length - 1 };
     };
     // las funciones desconocidas, con su variable: [h(t); v(t)]
-    const names = []; let tname = null;
+    const names = [], wanted = []; let tname = null;
     if (unks === null) { // deducidas de las ecuaciones: los «nombre(variable)» cuyo nombre no existia (los marco el analisis previo como desconocidos)
       for (const it of eqs) {
         const { c, a, b } = itemOf(it);
@@ -2345,10 +2348,12 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         }
       }
       if (!names.length || tname === null) throw new Error(`odesolve: no encontré las funciones desconocidas en las ecuaciones: escríbelas con su variable (r(t)'' == …) o dalas como tercer argumento, p. ej. [r(t)${rowChar()} θ(t)]`);
-    } else for (const [a, b] of unks) {
+    } else for (const [a, b] of unks) { // h(t), o su derivada v'(t): lo que se pide de la salida, en ese orden
       if (b - a !== 3 || !isN(toks[a]) || !isO(toks[a + 1], '(') || !isN(toks[a + 2]) || !isO(toks[a + 3], ')')) throw new Error('odesolve: las funciones desconocidas se escriben con su variable, p. ej. [h(t); v(t)]');
       if (tname !== null && tname !== toks[a + 2].v) throw new Error('odesolve: todas las funciones desconocidas llevan la misma variable');
-      tname = toks[a + 2].v; names.push(toks[a].v);
+      const base = toks[a].v.replace(/'+$/, '');
+      tname = toks[a + 2].v; wanted.push({ base, o: toks[a].v.length - base.length, src: srcOf(MAIN, a, b) });
+      if (!names.includes(base)) names.push(base);
     }
     if (new Set([...names, tname]).size !== names.length + 1) throw new Error('odesolve: la variable y las funciones desconocidas deben tener nombres distintos');
     const idxOfName = new Map(names.map((nm, j) => [nm, j]));
@@ -2395,6 +2400,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const resid = eqAt.map(({ c, a, b, e }) => `(${norm(c, a, e - 1)}) - (${norm(c, e + 1, b)})`);
     const K = names.map(() => 0); // el orden mayor con que aparece cada funcion
     for (const r of resid) for (const m of r.matchAll(/zzD(\d+)Q(\d+)/g)) K[+m[2]] = Math.max(K[+m[2]], +m[1]);
+    for (const w of wanted) if (K[idxOfName.get(w.base)] >= 1 && w.o >= K[idxOfName.get(w.base)]) throw new Error(`odesolve: «${w.src}» no se puede pedir: el sistema solo lleva hasta la derivada de orden ${K[idxOfName.get(w.base)] - 1} de ${w.base}`);
     names.forEach((nm) => { if (K[idxOfName.get(nm)] < 1) throw new Error(`odesolve: «${nm}» no aparece derivada en ninguna ecuación`); });
     if (resid.length !== names.length) throw new Error(`odesolve: hay ${names.length} función(es) desconocida(s) y ${resid.length} ecuación(es): tiene que haber una ecuación por función`);
     const states = [], idxOf = new Map(); // los estados: y, y', …, hasta el orden anterior al mayor
@@ -2491,7 +2497,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const rows = odeSolve(F, y0, lo.v, hi.v, nn, stop, loopTick);
       if (unks === null) return { m: rows }; // sin la lista: todos los estados, en el orden en que aparecen: [t, r, r', θ, θ']
       // con la lista: solo esas incognitas y en el orden que se dio: [t, r, θ] (las derivadas que hicieron falta para resolver quedan dentro)
-      const cols = [0, ...names.map((nm) => 1 + idxOf.get('0:' + idxOfName.get(nm)))];
+      const cols = [0, ...wanted.map((w) => 1 + idxOf.get(w.o + ':' + idxOfName.get(w.base)))];
       return { m: rows.map((r) => cols.map((c) => r[c])) };
     } catch (e) { throw new Error(/^(odesolve|ode):/.test(e.message) || /^El ciclo/.test(e.message) ? e.message : `odesolve: ${e.message}`); }
   }
