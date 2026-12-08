@@ -2487,7 +2487,13 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     };
     const stopSrc = stopR ? norm(MAIN, stopR[0], stopR[1]) : null;
     const stop = stopSrc ? (t, y) => { setT(t, y); setD(new Array(n).fill(0)); const r = ev(stopSrc); if (r.mat || r.im || r.str !== undefined) throw new Error('la condición de parada da un número: una comparación como h(t)<=0'); return r.value !== 0 && !Number.isNaN(r.value); } : null;
-    try { return { m: odeSolve(F, y0, lo.v, hi.v, nn, stop, loopTick) }; } catch (e) { throw new Error(/^(odesolve|ode):/.test(e.message) || /^El ciclo/.test(e.message) ? e.message : `odesolve: ${e.message}`); }
+    try {
+      const rows = odeSolve(F, y0, lo.v, hi.v, nn, stop, loopTick);
+      if (unks === null) return { m: rows }; // sin la lista: todos los estados, en el orden en que aparecen: [t, r, r', θ, θ']
+      // con la lista: solo esas incognitas y en el orden que se dio: [t, r, θ] (las derivadas que hicieron falta para resolver quedan dentro)
+      const cols = [0, ...names.map((nm) => 1 + idxOf.get('0:' + idxOfName.get(nm)))];
+      return { m: rows.map((r) => cols.map((c) => r[c])) };
+    } catch (e) { throw new Error(/^(odesolve|ode):/.test(e.message) || /^El ciclo/.test(e.message) ? e.message : `odesolve: ${e.message}`); }
   }
   function lazyIntegral() { // ya se leyo «integral(»
     const a0 = p; skipArg(); const a1 = p;

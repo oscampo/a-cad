@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { evalExpr } from '../src/expr.js';
 import { newDoc, addPoint, addText } from '../src/model.js';
 import { shownText } from '../src/text.js';
-import { textVarErrors } from '../src/params.js';
+import { textVarErrors, textVars } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
 import { tokenize as amTokens } from '../src/asciimath.js';
 
@@ -37,10 +37,34 @@ t("deriv(v(t), t) vale como v'(t), y t puede aparecer suelta en las ecuaciones",
   near(b[4][1], -1, 1e-4); // y'' = -y: cos(pi) = -1
 });
 
-t("orden mayor: x''(t) == -x(t) pasa a primer orden y da las columnas [t, x, x']", () => {
-  const r = rows("odesolve([x''(t) == -x(t)]; [x(0)==1; x'(0)==0]; [x(t)]; 0; 2*pi; 4)");
+t("orden mayor: x''(t) == -x(t) pasa a primer orden; sin la lista da [t, x, x'], con la lista solo [t, x]", () => {
+  const r = rows("odesolve([x''(t) == -x(t)]; [x(0)==1; x'(0)==0]; 0; 2*pi; 4)"); // sin la lista: todos los estados, en el orden en que aparecen
   assert.equal(r[0].length, 3);
   near(r[4][1], 1, 1e-4); near(r[4][2], 0, 1e-4); near(r[2][1], -1, 1e-4);
+  const c = rows("odesolve([x''(t) == -x(t)]; [x(0)==1; x'(0)==0]; [x(t)]; 0; 2*pi; 4)"); // con la lista: solo lo que se pidio
+  assert.equal(c[0].length, 2);
+  for (let i = 0; i <= 4; i++) { near(c[i][0], r[i][0], 1e-12); near(c[i][1], r[i][1], 1e-12); } // es la misma solucion, sin la columna de x'
+});
+
+t("las columnas de la salida: sin la lista, todos los estados en el orden en que aparecen [t, r, r', θ, θ']; con la lista, solo esas incógnitas y en el orden dado", () => {
+  const d = newDoc(); d.decimal = '.';
+  let y = 100; const T = (q) => addText(d, addPoint(d, 0, (y -= 10)), q, {});
+  T('$$L_0:1$$'); T('$$θ_0:150*π/180$$'); T('$$m:0.1$$'); T('$$k:20$$'); T('$$t_{end}:2$$'); T('$$g:9.81$$'); T('$$r_0:0.1$$');
+  T("$$ec1::r''(t)==r(t)*θ'(t)^2−(k/m)*(r(t) − L_0) − g*sin(θ(t))$$");
+  T("$$ec2::θ''(t)== −2*(r'(t))/(r(t))*θ'(t)-g/(r(t))*cos(θ(t))$$");
+  const IC = "[r(0)==r_0;r'(0)==0;θ(0)==θ_0;θ'(0)==0]";
+  const a = T(`$$A:odesolve([ec1;ec2],${IC},0,t_{end})$$`), b = T(`$$B:odesolve([ec1;ec2],${IC},[r(t);θ(t)],0,t_{end})$$`), c = T(`$$C:odesolve([ec1;ec2],${IC},[θ(t);r(t)],0,t_{end})$$`);
+  const out = ['A', 'B', 'C'].map((n) => T(`$$${n}_(1,1)=$$`)), cols = ['A', 'B', 'C'].map((n) => d.texts[T(`$$numel(${n})/numel(${n}_1)=$$`)]);
+  assert.deepEqual(textVarErrors(d), []);
+  assert.ok(a && b && c && out && cols);
+  const v = textVars(d).vals;
+  assert.equal(v.A.mat[0].length, 5); assert.equal(v.B.mat[0].length, 3); assert.equal(v.C.mat[0].length, 3);
+  const n = v.A.mat.length;
+  assert.equal(v.B.mat.length, n); assert.equal(v.C.mat.length, n);
+  for (let i = 0; i < n; i += 25) { // la misma solucion: B = [t, r, θ] = columnas 0, 1 y 3 de A; C = [t, θ, r]
+    near(v.B.mat[i][1], v.A.mat[i][1], 1e-12); near(v.B.mat[i][2], v.A.mat[i][3], 1e-12);
+    near(v.C.mat[i][1], v.A.mat[i][3], 1e-12); near(v.C.mat[i][2], v.A.mat[i][1], 1e-12);
+  }
 });
 
 t("ecuaciones acopladas (con las derivadas mezcladas) se despejan solas", () => {

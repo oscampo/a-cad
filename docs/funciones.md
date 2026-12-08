@@ -622,12 +622,12 @@ Se resuelven numéricamente (Levenberg-Marquardt): desde un valor inicial se bus
 
   - **ecuaciones.** Un vector con una ecuación por función desconocida: `[x''(t) == -x(t)]`. Cada una lleva un solo `==`. La derivada lleva la prima **antes** del paréntesis: `v'(t)`, y `x''(t)` es la segunda derivada. Es lo mismo que `deriv(v(t), t)`, `deriv(x(t), t, 2)` y `deriv(deriv(x(t), t), t)`. La prima **después** del paréntesis es una unidad: `x(t)'m` es x(t) en metros. Una ecuación puede mezclar las derivadas de varias funciones: son lineales en ellas y se despejan numéricamente en cada paso, así que valen tus funciones y tablas.
   - **condiciones.** Un vector con las condiciones iniciales: `[x(0) == 1; x'(0) == 0]`. Cada una se escribe `y(a) == valor`, o `y'(a) == valor` para una derivada. Todas son en el instante donde empieza el intervalo (a). Hace falta una por cada estado: una ecuación de primer orden necesita el valor de la función, y una de segundo orden necesita también el de su derivada.
-  - **incógnitas** (opcional). Las funciones desconocidas, cada una con su variable: `[h(t); v(t)]`. Todas llevan la misma variable, con un nombre distinto del de las funciones. Su orden es el de las columnas de la salida: `[t, h, v]`. Si no la das, `odesolve(ecuaciones; condiciones; a; b)`, se deducen de las ecuaciones: son los `nombre(variable)` cuyo nombre no existe en el dibujo, en el orden en que aparecen.
+  - **incógnitas** (opcional). Las funciones desconocidas, cada una con su variable: `[h(t); v(t)]`. Todas llevan la misma variable, con un nombre distinto del de las funciones. La salida lleva **solo esas incógnitas y en el orden que das**: `[t, h, v]`. Si no la das, `odesolve(ecuaciones; condiciones; a; b)`, se deducen de las ecuaciones: son los `nombre(variable)` cuyo nombre no existe en el dibujo, en el orden en que aparecen.
   - **a y b.** Los extremos del intervalo, con a menor que b.
 
-  Después de b puedes dar, como en `ode`, el número de tramos n y una condición de parada con las incógnitas (`h(t)<=0`). La salida es la de `ode`: una matriz con una fila `[t, estados…]` por instante.
+  Después de b puedes dar, como en `ode`, el número de tramos n y una condición de parada con las incógnitas (`h(t)<=0`). La salida es una matriz con una fila por instante: `[t, incógnitas…]`. Con la lista de incógnitas, solo las que pediste, en tu orden: `[r(t); θ(t)]` da `[t, r, θ]`. Sin la lista, todos los estados, en el orden en que aparecen las funciones: `[t, r, r', θ, θ']`.
 
-  Una ecuación de orden mayor pasa sola a primer orden: `x''(t) == -x(t)` da las columnas `[t, x, x']`.
+  Una ecuación de orden mayor pasa sola a primer orden (con sus derivadas como estados): `x''(t) == -x(t)` da `[t, x, x']` sin la lista y `[t, x]` con `[x(t)]`.
 
   Una ecuación o una condición puede ser el **nombre de una fórmula** definida antes. Con `Ec1::m*v'(t) == …` y `C1::h(0) == h_{0}`, vale `odesolve([Ec1; Ec2]; [C1; C2]; …)`. Se pueden mezclar con las escritas ahí. Ejemplo: `odesolve([y'(t) == -y(t)]; [y(0)==1]; [y(t)]; 0; 1; 2)`. Da: `[0, 1; 0.5, 0.6065; 1, 0.3679]`.
 
