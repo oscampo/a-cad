@@ -91,6 +91,12 @@ t("al dibujar la formula, v'(t) es v con prima y (t), no v en toneladas; una uni
   assert.equal(am("h'(s)"), 'var:h sym:′ open:( var:s close:)');
   assert.equal(am("5'(t)"), 'num:5 str: t'); // despues de un numero: 5 toneladas
   assert.equal(am("L'(m)"), 'var:L str: m'); // otra unidad: L en metros
+  // una prima pegada a un nombre y seguida de «(…)» sin letras es una derivada: r'(0), x''(t), θ'(0.5); antes «r'(0)» se dibujaba «r 0» (el «(0)» se leia como una unidad)
+  assert.equal(am("r'(0)==0"), 'var:r sym:′ open:( num:0 close:) op:= num:0', 'r′(0) = 0');
+  assert.equal(am("x''(t)"), 'var:x sym:′ sym:′ open:( var:t close:)');
+  assert.equal(am("θ'(0.5)"), 'var:θ sym:′ open:( num:0.5 close:)');
+  assert.equal(am("3'(m/s)"), 'num:3 str: m/s'); // una unidad con letras sigue siendo unidad
+  assert.equal(am("x'm(t)"), 'var:x str: m open:( var:t close:)'); // x'm(t): x en metros por la variable t
 });
 
 t('ecuaciones y condiciones con nombre (Ec1::…): se usan como si estuvieran escritas en la llamada, y se pueden mezclar', () => {
