@@ -696,6 +696,18 @@ body.nopanel #panel { display: none; }
   <div style="display:flex;gap:6px;align-items:center"><input id="nameInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"><b id="nameExt" style="color:var(--muted)"></b></div>
   <div class="actions"><button type="button" id="nameCancel">Cancelar</button><button id="nameOk" class="on">Guardar</button></div>
 </form></dialog>
+<dialog id="dlgGhConf"><form method="dialog" style="width:min(460px,calc(100vw - 48px))">
+  <p style="margin:0 0 6px"><b>Conflicto con GitHub</b></p>
+  <p id="ghcMsg" style="margin:0 0 6px"></p>
+  <small id="ghcDetail" style="display:block;color:var(--muted);margin-bottom:8px"></small>
+  <small style="display:block;color:var(--muted);margin-bottom:8px">Tus cambios siguen aquí: ninguna de estas opciones los borra.</small>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <button type="button" id="ghcOver">Sobrescribir GitHub con esta versión</button>
+    <button type="button" id="ghcCopy">Guardar como copia nueva en GitHub</button>
+    <button type="button" id="ghcLocal">Descargar una copia local (sin tocar GitHub)</button>
+  </div>
+  <div class="actions"><button type="button" id="ghcCancel" class="on">Cancelar</button></div>
+</form></dialog>
 <dialog id="dlgShare"><form method="dialog">
   <p id="shareMsg" style="margin:0 0 8px"></p>
   <p class="hint" id="shareHint" style="margin:0 0 10px">En la hoja de Compartir, «Guardar en Archivos» deja elegir Google Drive, iCloud o el dispositivo.</p>

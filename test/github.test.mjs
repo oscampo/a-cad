@@ -131,4 +131,98 @@ await t('fecha del ultimo cambio: pide el ultimo commit del archivo y recuerda p
   assert.equal(await gh.fileDate(C, 'dibujos/b.json', 's9', vacio), null);
 });
 
+// ---- guardar: reintentos ante un conflicto y sobrescribir sin el sha del archivo
+// Un GitHub falso que envuelve al de arriba: failPut(n) hace que los n primeros PUT den 409 aunque el sha sea bueno (una rama que se mueve);
+// stale(path, sha) hace que el GET del sha devuelva uno viejo (una replica atrasada); y entiende la API de datos de git para forceWrite.
+function wrap(fake, { failPut = 0, stale = null } = {}) {
+  let fails = failPut, head = 1; const blobs = new Map(), commits = new Map(), trees = new Map(), calls = [];
+  const res = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
+  const f = async (url, o = {}) => {
+    const u = new URL(url), m = o.method || 'GET', g = /^\/repos\/[^/]+\/[^/]+\/git\/(.*)$/.exec(u.pathname);
+    calls.push(m + ' ' + (g ? 'git/' + g[1] : decodeURIComponent(u.pathname.split('/contents/')[1] || '')));
+    if (g) {
+      const r = g[1], b = o.body ? JSON.parse(o.body) : null;
+      if (m === 'GET' && r.startsWith('ref/heads/')) return res(200, { object: { sha: 'c' + head } });
+      if (m === 'GET' && r.startsWith('commits/')) return res(200, { tree: { sha: 't' + head } });
+      if (m === 'POST' && r === 'blobs') { const id = 'b' + blobs.size; blobs.set(id, Buffer.from(b.content, 'base64').toString('utf8')); return res(201, { sha: id }); }
+      if (m === 'POST' && r === 'trees') { const id = 'tt' + trees.size; trees.set(id, b.tree); return res(201, { sha: id }); }
+      if (m === 'POST' && r === 'commits') { const id = 'cc' + commits.size; commits.set(id, { tree: b.tree, parents: b.parents }); return res(201, { sha: id }); }
+      if (m === 'PATCH' && r.startsWith('refs/heads/')) {
+        const cm = commits.get(b.sha);
+        if (!cm.parents.includes('c' + head)) return res(422, { message: 'Update is not a fast forward' });
+        for (const e of trees.get(cm.tree)) fake.store.set(e.path, { text: blobs.get(e.sha), sha: 'g' + (++head) });
+        return res(200, {});
+      }
+    }
+    if (m === 'PUT' && fails > 0) { fails--; return res(409, { message: 'is at abc but expected def' }); }
+    const r = await fake.f(url, o);
+    if (stale && m === 'GET' && decodeURIComponent(u.pathname).endsWith('/contents/' + stale.path) && !/raw/.test(o.headers.Accept)) { const j = await r.json(); return res(200, { ...j, sha: stale.sha }); }
+    return r;
+  };
+  return { f, calls };
+}
+const noWait = async () => {};
+
+await t('guardar: sin conflicto escribe a la primera', async () => {
+  const fake = fakeGitHub({ 'dibujos/a.acad': 'viejo' }), w = wrap(fake);
+  const r = await gh.save(C, 'dibujos/a.acad', 'nuevo', 'm', { f: w.f, wait: noWait });
+  assert.equal(r.retries, 0); assert.equal(fake.store.get('dibujos/a.acad').text, 'nuevo');
+});
+
+await t('guardar: un conflicto pasajero (la rama se mueve) se reintenta solo y guarda', async () => {
+  const fake = fakeGitHub({ 'dibujos/a.acad': 'viejo' }), w = wrap(fake, { failPut: 2 }), pausas = [];
+  const r = await gh.save(C, 'dibujos/a.acad', 'nuevo', 'm', { f: w.f, wait: async (ms) => { pausas.push(ms); } });
+  assert.equal(r.retries, 2); assert.equal(fake.store.get('dibujos/a.acad').text, 'nuevo');
+  assert.deepEqual(pausas, [400, 800]); // pausa creciente
+});
+
+await t('guardar: si otro cambio el archivo en medio, no sobrescribe: avisa con el sha nuevo', async () => {
+  const fake = fakeGitHub({ 'dibujos/a.acad': 'viejo' });
+  let n = 0;
+  const w = wrap(fake);
+  const f = async (url, o = {}) => { // en el primer PUT, otro dispositivo ya cambio el archivo
+    if ((o.method || 'GET') === 'PUT' && n++ === 0) fake.store.set('dibujos/a.acad', { text: 'de otro', sha: 'otro' });
+    return w.f(url, o);
+  };
+  await assert.rejects(gh.save(C, 'dibujos/a.acad', 'mio', 'm', { f, wait: noWait }), (e) => e instanceof gh.GhConflict && e.remote === 'otro' && e.persistent === false);
+  assert.equal(fake.store.get('dibujos/a.acad').text, 'de otro'); // no se piso
+});
+
+await t('guardar: si GitHub sigue rechazando con el mismo sha (replica atrasada), avisa como persistente y no lo repite sin fin', async () => {
+  const fake = fakeGitHub({ 'dibujos/a.acad': 'viejo' }), w = wrap(fake, { stale: { path: 'dibujos/a.acad', sha: 'viejisimo' } });
+  await assert.rejects(gh.save(C, 'dibujos/a.acad', 'mio', 'm', { f: w.f, wait: noWait }), (e) => e instanceof gh.GhConflict && e.persistent === true && /sha does not match/.test(e.detail));
+  assert.equal(w.calls.filter((c) => c.startsWith('PUT')).length, 3); // 3 intentos, no mas
+});
+
+await t('guardar: un error que no es un conflicto (sin conexion, permisos) pasa tal cual', async () => {
+  const f = async () => { throw new Error('red'); };
+  await assert.rejects(gh.save(C, 'dibujos/a.acad', 'x', 'm', { f, wait: noWait }), (e) => e.status === 0 && !e.conflict);
+});
+
+await t('el conflicto trae lo que dijo GitHub (no solo «el archivo cambió»)', async () => {
+  const fake = fakeGitHub({ 'dibujos/a.acad': 'viejo' });
+  await assert.rejects(gh.write(C, 'dibujos/a.acad', 'x', 'm', 'sha-malo', fake.f), (e) => e.conflict && /sha does not match/.test(e.message) && e.detail === 'sha does not match');
+});
+
+await t('sobrescribir sin sha: reemplaza el contenido aunque el sha del archivo no sirva (antes: borrar y subir de nuevo)', async () => {
+  const fake = fakeGitHub({ 'dibujos/a.acad': 'viejo' }), w = wrap(fake, { stale: { path: 'dibujos/a.acad', sha: 'viejisimo' } });
+  const sha = await gh.forceWrite(C, 'dibujos/a.acad', 'mi version', 'm', { f: w.f, wait: noWait });
+  assert.equal(fake.store.get('dibujos/a.acad').text, 'mi version'); assert.ok(sha);
+  assert.ok(!w.calls.some((c) => c.startsWith('DELETE') || c.startsWith('PUT')), 'sin borrar ni usar el sha del archivo');
+});
+
+await t('sobrescribir sin sha: si la rama avanza mientras se arma el commit, rehace sobre la nueva', async () => {
+  const fake = fakeGitHub({ 'dibujos/a.acad': 'viejo' }), w = wrap(fake);
+  let patches = 0;
+  const f = async (url, o = {}) => { if ((o.method || 'GET') === 'PATCH' && patches++ === 0) return { ok: false, status: 422, json: async () => ({ message: 'Update is not a fast forward' }), text: async () => '' }; return w.f(url, o); };
+  await gh.forceWrite(C, 'dibujos/a.acad', 'mi version', 'm', { f, wait: noWait });
+  assert.equal(patches, 2); assert.equal(fake.store.get('dibujos/a.acad').text, 'mi version');
+});
+
+await t('sobrescribir sin sha: crea el archivo si no existia', async () => {
+  const fake = fakeGitHub({}), w = wrap(fake);
+  await gh.forceWrite(C, 'dibujos/nuevo.acad', 'hola', 'm', { f: w.f, wait: noWait });
+  assert.equal(fake.store.get('dibujos/nuevo.acad').text, 'hola');
+});
+
 console.log(`\n${passed} pruebas de GitHub pasaron`);

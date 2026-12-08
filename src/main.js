@@ -7178,24 +7178,71 @@ function openGhCfg() {
   $('ghCancel').onclick = () => dlg.close();
   dlg.showModal();
 }
+// Ventana del conflicto al guardar en GitHub. why: 'changed' (cambio desde la ultima vez que se abrio o guardo aqui), 'exists' (ya hay uno con ese
+// nombre que este dispositivo no abrio), 'race' (cambio mientras se guardaba) o 'stuck' (GitHub rechaza aunque no cambio). Devuelve
+// 'over' (sobrescribir), 'copy' (copia nueva), 'local' (descargar) o null (cancelar). Ninguna opcion borra lo que hay en la pantalla.
+function askGhConflict(name, why, detail = '', canCopy = true) {
+  return new Promise((resolve) => {
+    const dlg = $('dlgGhConf');
+    $('ghcMsg').textContent = {
+      changed: `«${name}» cambió en GitHub desde la última vez que lo abriste o guardaste en este dispositivo (quizá lo editaste en otro).`,
+      exists: `Ya existe «${name}» en GitHub y este dispositivo no lo abrió desde allí.`,
+      race: `«${name}» cambió en GitHub mientras se guardaba (otro dispositivo, u otra pestaña).`,
+      stuck: `GitHub rechazó guardar «${name}» varias veces aunque no cambió. Suele ser pasajero.`,
+    }[why] || `No se pudo guardar «${name}» sin pisar lo que hay en GitHub.`;
+    $('ghcDetail').textContent = detail ? `GitHub dice: ${detail}` : '';
+    $('ghcCopy').style.display = canCopy ? '' : 'none';
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; dlg.close(); resolve(v); };
+    $('ghcOver').onclick = () => finish('over'); $('ghcCopy').onclick = () => finish('copy'); $('ghcLocal').onclick = () => finish('local'); $('ghcCancel').onclick = () => finish(null);
+    dlg.oncancel = () => finish(null);
+    dlg.showModal();
+  });
+}
+const saveLocalCopy = (name, text) => { download(name, new Blob([text], { type: FILE_MIME })); toast(`Copia local: ${name}. En GitHub no se cambió nada.`); };
+// Escribe el dibujo en GitHub sin perderlo nunca: reintenta los conflictos pasajeros, y si hay uno de verdad deja elegir (sobrescribir, copia
+// nueva o copia local). Devuelve { path, name, sha } de donde quedo, o null si no se guardo en GitHub.
+async function ghCommit(c, path, name, text, msg, isLib) {
+  const cur = await gh.currentSha(c, path), known = gh.knownSha(c, path);
+  let act = cur && cur !== known ? await askGhConflict(name, known ? 'changed' : 'exists', '', !isLib) : 'save';
+  for (;;) {
+    if (!act) { toast('No se guardó'); return null; }
+    if (act === 'local') { saveLocalCopy(name, text); return null; }
+    if (act === 'copy') {
+      const taken = (await gh.list(c)).map((f) => f.name), cn = gh.uniqueName(name, taken, 'copia'), cp = gh.filePath(c, cn);
+      return { path: cp, name: cn, sha: await gh.write(c, cp, text, `A-CAD: ${cn}`, null) };
+    }
+    try {
+      const r = await gh.save(c, path, text, msg);
+      if (r.retries) toast(`Guardado en GitHub (a la ${r.retries + 1}ª; hubo un conflicto pasajero)`);
+      return { path, name, sha: r.sha };
+    } catch (e) {
+      if (!(e instanceof gh.GhConflict)) throw e;
+      if (act === 'over' && e.persistent) { toast('Sobrescribiendo sin usar el sha del archivo…'); return { path, name, sha: await gh.forceWrite(c, path, text, msg) }; } // el archivo no cambio pero su sha no sirve: se arma un commit nuevo
+      // (si OTRO lo cambio justo ahora, no es lo que el usuario acepto pisar: se vuelve a preguntar)
+      act = await askGhConflict(name, e.persistent ? 'stuck' : 'race', e.detail, !isLib);
+    }
+  }
+}
+let ghSaving = false; // un guardado a la vez: un segundo toque mientras el primero espera la red daba conflicto consigo mismo
 async function ghSaveCmd() {
+  if (ghSaving) { toast('Ya se está guardando en GitHub…'); return; }
   const c = gh.loadCfg();
   if (!gh.isReady(c)) { toast('Primero configura GitHub'); openGhCfg(); return; }
   const isLib = !!doc.lib?.on; // una biblioteca va a MyLibrary/ con el nombre de su ficha y su version sube sola
   if (isLib) { const pr = checkLibrary(doc); if (pr.length && !confirm(['La biblioteca tiene problemas:', ...pr.map((q) => '• ' + q), '', '¿Guardarla igual?'].join('\n'))) return; }
-  const name = isLib ? libFileName(doc.lib) : await askFileName(FILE_EXT);
+  let name = isLib ? libFileName(doc.lib) : await askFileName(FILE_EXT);
   if (!name) return;
-  const path = isLib ? LIB_DIR + '/' + name : gh.filePath(c, name);
+  let path = isLib ? LIB_DIR + '/' + name : gh.filePath(c, name);
   const libNext = isLib ? { ...doc.lib, version: (doc.lib.version || 0) + 1, decimal: doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : null, angles: doc.angles === 'rad' ? 'rad' : 'deg' } : null;
+  const text = JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(libNext ? { ...doc, lib: libNext } : doc) }, null, 1);
+  ghSaving = true;
   try {
     toast('Guardando en GitHub…');
-    const cur = await gh.currentSha(c, path), known = gh.knownSha(c, path);
-    if (cur && cur !== known && !confirm(known
-      ? `«${name}» cambió en GitHub desde la última vez que lo abriste o guardaste en este dispositivo (quizá lo editaste en otro). ¿Sobrescribirlo con este dibujo?`
-      : `Ya existe «${name}» en GitHub. ¿Sobrescribirlo con este dibujo?`)) { toast('No se guardó'); return; }
-    const text = JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(libNext ? { ...doc, lib: libNext } : doc) }, null, 1);
-    const sha = await gh.write(c, path, text, `A-CAD: ${name}` + (libNext ? ` (biblioteca v${libNext.version})` : ''), cur);
-    if (sha) gh.rememberSha(c, path, sha);
+    const done = await ghCommit(c, path, name, text, `A-CAD: ${name}` + (libNext ? ` (biblioteca v${libNext.version})` : ''), isLib);
+    if (!done) return;
+    if (done.path !== path) { path = done.path; name = done.name; opts.fileBase = cleanFileBase(name, FILE_EXT) || opts.fileBase; updateFileTag(); } // quedo como copia nueva: el dibujo sigue desde ella
+    if (done.sha) gh.rememberSha(c, path, done.sha);
     if (libNext) {
       doc.lib = libNext; afterChange();
       let moved = '';
@@ -7231,7 +7278,10 @@ async function ghSaveCmd() {
         } catch (e) { toast('No se pudo mover el .json anterior a la papelera: ' + e.message); }
       }
     }
-  } catch (e) { toast('No se pudo guardar en GitHub: ' + e.message + (e.status === 409 || e.status === 422 ? '. Ábrelo de nuevo y reintenta.' : '')); }
+  } catch (e) {
+    toast('No se pudo guardar en GitHub: ' + e.message);
+    if (confirm(['No se pudo guardar en GitHub.', '', e.message, '', '¿Descargar una copia local del dibujo para no perder los cambios?'].join('\n'))) saveLocalCopy(name, text);
+  } finally { ghSaving = false; }
 }
 // Gestor de archivos de GitHub: abrir, seleccion multiple, papelera (restaurar / eliminar definitivamente), renombrar, duplicar y proteger.
 // «Protegido» vive en el repositorio (carpeta/_ipad-cad.json), asi vale en todos los dispositivos; borrarlo pide una confirmacion extra.

@@ -51,7 +51,16 @@ Quien tenga acceso a tu navegador podría usarlo. Por eso conviene dar el permis
 
 ### Conflictos y conexión
 
-Si el archivo cambió en GitHub desde la última vez que lo abriste o guardaste aquí (por ejemplo, lo editaste en otro dispositivo), la app pregunta antes de sobrescribir. No hay fusión automática: gana una versión.
+Guardar en GitHub nunca borra lo que tienes en pantalla. Si GitHub rechaza la escritura por un conflicto, la app lo distingue:
+
+- **Conflicto pasajero** (la rama se movió mientras se escribía, o GitHub aún no ve el último cambio): la app reintenta sola, hasta tres veces y con pausa creciente. Si entra, solo avisa que hubo que reintentar.
+- **Otro cambió el archivo** (por ejemplo, lo editaste en otro dispositivo o en otra pestaña): la app no lo pisa. Abre la ventana **Conflicto con GitHub**, que dice qué pasó y lo que respondió GitHub, con tres salidas:
+  - **Sobrescribir GitHub con esta versión.** Si GitHub rechaza el sha del archivo aunque no cambió, la app arma un commit nuevo sin usar ese sha. Lo anterior sigue en el historial de git.
+  - **Guardar como copia nueva en GitHub.** Crea «nombre copia.acad» y el dibujo sigue desde esa copia. El original no se toca.
+  - **Descargar una copia local.** Entrega el archivo por la hoja de compartir (o «Guardar como») y no toca GitHub.
+- **Otro error** (sin conexión, permisos, límite de uso): el aviso dice la causa y ofrece descargar una copia local.
+
+Un segundo toque en «Guardar en GitHub» mientras el primero espera la red no hace nada. No hay fusión automática: gana una versión.
 
 Sin conexión, GitHub no funciona. El guardado local sigue disponible.
 

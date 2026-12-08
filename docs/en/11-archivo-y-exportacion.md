@@ -1,4 +1,4 @@
-<!-- es: 6f2fd976d5 -->
+<!-- es: 69eb178384 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -52,7 +52,16 @@ Anyone with access to your browser could use it. That is why you should give the
 
 ### Conflicts and connection
 
-If the file changed on GitHub since the last time you opened or saved it here (for example, you edited it on another device), the app asks before overwriting. There is no automatic merge: one version wins.
+Saving to GitHub never deletes what is on your screen. If GitHub rejects the write because of a conflict, the app tells the cases apart:
+
+- **Temporary conflict** (the branch moved while writing, or GitHub does not see the latest change yet): the app retries by itself, up to three times with a growing pause. If it goes through, it only says it had to retry.
+- **Someone else changed the file** (for example, you edited it on another device or tab): the app does not overwrite it. It opens the **GitHub conflict** window, which says what happened and what GitHub answered, with three ways out:
+  - **Overwrite GitHub with this version.** If GitHub rejects the file's sha even though it did not change, the app builds a new commit without using that sha. The previous version stays in git history.
+  - **Save as a new copy on GitHub.** It creates "name copy.acad" and the drawing continues from that copy. The original is not touched.
+  - **Download a local copy.** It delivers the file through the share sheet (or "Save as") and does not touch GitHub.
+- **Any other error** (no connection, permissions, rate limit): the message gives the cause and offers to download a local copy.
+
+A second tap on "Save to GitHub" while the first one waits for the network does nothing. There is no automatic merge: one version wins.
 
 Without a connection, GitHub does not work. Local saving is still available.
 

@@ -9,7 +9,12 @@ const API = 'https://api.github.com';
 const CFG_KEY = 'ipad-cad-gh', SHA_KEY = 'ipad-cad-gh-sha';
 
 export class GhError extends Error {
-  constructor(msg, status) { super(msg); this.status = status; }
+  constructor(msg, status, detail = '') { super(msg); this.status = status; this.detail = detail; this.conflict = status === 409 || status === 422; }
+}
+// Un conflicto que no se resolvio solo: remote es el sha que hay ahora en GitHub (null: el archivo no existe) y persistent dice si
+// GitHub sigue rechazando la escritura aunque el archivo no cambio (una replica atrasada, una rama que se mueve).
+export class GhConflict extends GhError {
+  constructor(remote, persistent, detail) { super(persistent ? 'GitHub rechaza la escritura aunque el archivo no cambió' : 'El archivo cambió en GitHub mientras se guardaba', 409, detail); this.remote = remote; this.persistent = persistent; }
 }
 
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -51,7 +56,7 @@ async function call(c, method, url, body, accept = 'application/vnd.github+json'
   if (r.status === 401) throw new GhError('El token no es válido o venció', 401);
   if (r.status === 403) throw new GhError('GitHub rechazó la operación (permisos del token o límite de uso)' + (msg ? ': ' + msg : ''), 403);
   if (r.status === 404) throw new GhError('No se encontró (revisa repositorio, rama y que el token tenga acceso)', 404);
-  if (r.status === 409 || r.status === 422) throw new GhError('Conflicto: el archivo cambió en GitHub', r.status);
+  if (r.status === 409 || r.status === 422) throw new GhError('Conflicto: el archivo cambió en GitHub' + (msg ? ' (' + msg + ')' : ''), r.status, msg);
   throw new GhError(`GitHub respondió ${r.status}` + (msg ? ': ' + msg : ''), r.status);
 }
 
@@ -91,6 +96,43 @@ export async function write(c, path, text, message, sha, f = fetch) {
   const r = await call(c, 'PUT', `${API}/repos/${c.repo}/contents/${enc(path)}`, { message, content: toBase64(text), branch: c.branch, ...(sha ? { sha } : {}) }, undefined, f);
   const j = await r.json();
   return j.content?.sha || null;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Guarda un archivo con el sha que tiene ahora en GitHub. Un 409/422 no siempre es que otro lo cambio: tambien lo da una rama que se mueve
+// mientras se escribe, o un sha leido de una replica atrasada. Por eso, ante un conflicto se vuelve a leer el sha: si es el mismo, se
+// reintenta (con pausa creciente); si es otro, alguien cambio el archivo y se avisa (GhConflict con el sha nuevo). Devuelve { sha, retries }.
+export async function save(c, path, text, message, { f = fetch, tries = 3, wait = sleep } = {}) {
+  const cur = await currentSha(c, path, f);
+  let last = '';
+  for (let i = 0; ; i++) {
+    try { return { sha: await write(c, path, text, message, cur, f), retries: i }; }
+    catch (e) {
+      if (!e.conflict) throw e;
+      last = e.detail || last;
+      const now = await currentSha(c, path, f);
+      if (now !== cur) throw new GhConflict(now, false, last);
+      if (i >= tries - 1) throw new GhConflict(now, true, last);
+      await wait(400 * 2 ** i);
+    }
+  }
+}
+
+// Escribe un archivo SIN usar su sha: arma un commit nuevo con la API de datos de git (blob, arbol, commit y mover la rama). Reemplaza el
+// contenido que haya, tenga el sha que tenga, y deja el historial (lo anterior se recupera de git). Sirve para «sobrescribir con mi version»
+// cuando el sha del archivo no se deja usar: antes habia que borrar el archivo en GitHub y subirlo de nuevo.
+export async function forceWrite(c, path, text, message, { f = fetch, tries = 3, wait = sleep } = {}) {
+  const base = `${API}/repos/${c.repo}/git`, js = async (r) => r.json();
+  for (let i = 0; ; i++) {
+    const head = (await js(await call(c, 'GET', `${base}/ref/heads/${enc(c.branch)}`, null, undefined, f))).object.sha;
+    const tree = (await js(await call(c, 'GET', `${base}/commits/${head}`, null, undefined, f))).tree.sha;
+    const blob = (await js(await call(c, 'POST', `${base}/blobs`, { content: toBase64(text), encoding: 'base64' }, undefined, f))).sha;
+    const nt = (await js(await call(c, 'POST', `${base}/trees`, { base_tree: tree, tree: [{ path, mode: '100644', type: 'blob', sha: blob }] }, undefined, f))).sha;
+    const cm = (await js(await call(c, 'POST', `${base}/commits`, { message, tree: nt, parents: [head] }, undefined, f))).sha;
+    try { await call(c, 'PATCH', `${base}/refs/heads/${enc(c.branch)}`, { sha: cm }, undefined, f); return await currentSha(c, path, f); }
+    catch (e) { if (!e.conflict || i >= tries - 1) throw e; await wait(400 * 2 ** i); } // la rama avanzo mientras tanto: se rehace sobre la nueva
+  }
 }
 
 // Borra un archivo (queda en el historial de git, pero no se puede recuperar desde la app).
