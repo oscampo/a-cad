@@ -1027,3 +1027,4 @@ Sobrescribiendo sin usar el sha del archivo…	Overwriting without using the fil
 Ya se está guardando en GitHub…	Already saving to GitHub…
 No se pudo guardar en GitHub.	Could not save to GitHub.
 ¿Descargar una copia local del dibujo para no perder los cambios?	Download a local copy of the drawing so the changes are not lost?
+odesolve: no encontré las funciones desconocidas en las ecuaciones: escríbelas con su variable (r(t)'' == …) o dalas como tercer argumento, p. ej. [r(t){0} θ(t)]	odesolve: I could not find the unknown functions in the equations: write them with their variable (r(t)'' == …) or give them as the third argument, e.g. [r(t){0} θ(t)]

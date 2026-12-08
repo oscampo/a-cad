@@ -620,9 +620,9 @@ Se resuelven numéricamente (Levenberg-Marquardt): desde un valor inicial se bus
 
   Argumentos, en este orden:
 
-  - **ecuaciones.** Un vector con una ecuación por función desconocida: `[x''(t) == -x(t)]`. Cada una lleva un solo `==`. En lugar de `v'(t)` también vale `deriv(v(t), t)`. Una ecuación puede mezclar las derivadas de varias funciones: son lineales en ellas y se despejan numéricamente en cada paso, así que valen tus funciones y tablas.
+  - **ecuaciones.** Un vector con una ecuación por función desconocida: `[x''(t) == -x(t)]`. Cada una lleva un solo `==`. En lugar de `v'(t)` también vale `deriv(v(t), t)` o, como en el papel, la prima después del paréntesis: `v(t)'`, `x(t)''` (esto último solo dentro de `odesolve`: `f(x)'N` sigue siendo f(x) en newtons). Una ecuación puede mezclar las derivadas de varias funciones: son lineales en ellas y se despejan numéricamente en cada paso, así que valen tus funciones y tablas.
   - **condiciones.** Un vector con las condiciones iniciales: `[x(0) == 1; x'(0) == 0]`. Cada una se escribe `y(a) == valor`, o `y'(a) == valor` para una derivada. Todas son en el instante donde empieza el intervalo (a). Hace falta una por cada estado: una ecuación de primer orden necesita el valor de la función, y una de segundo orden necesita también el de su derivada.
-  - **incógnitas.** Las funciones desconocidas, cada una con su variable: `[h(t); v(t)]`. Todas llevan la misma variable, con un nombre distinto del de las funciones. Su orden es el de las columnas de la salida: `[t, h, v]`.
+  - **incógnitas** (opcional). Las funciones desconocidas, cada una con su variable: `[h(t); v(t)]`. Todas llevan la misma variable, con un nombre distinto del de las funciones. Su orden es el de las columnas de la salida: `[t, h, v]`. Si no la das, `odesolve(ecuaciones; condiciones; a; b)`, se deducen de las ecuaciones: son los `nombre(variable)` cuyo nombre no existe en el dibujo, en el orden en que aparecen.
   - **a y b.** Los extremos del intervalo, con a menor que b.
 
   Después de b puedes dar, como en `ode`, el número de tramos n y una condición de parada con las incógnitas (`h(t)<=0`). La salida es la de `ode`: una matriz con una fila `[t, estados…]` por instante.

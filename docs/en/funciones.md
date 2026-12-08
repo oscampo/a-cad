@@ -621,9 +621,9 @@ They are solved numerically (Levenberg-Marquardt): from an initial value it look
 
   Arguments, in this order:
 
-  - **ecuaciones** (equations). A vector with one equation per unknown function: `[x''(t) == -x(t)]`. Each one has a single `==`. Instead of `v'(t)`, `deriv(v(t), t)` also works. An equation can mix the derivatives of several functions: they are linear in them and are solved numerically at each step, so your functions and tables work.
+  - **ecuaciones** (equations). A vector with one equation per unknown function: `[x''(t) == -x(t)]`. Each one has a single `==`. Instead of `v'(t)`, `deriv(v(t), t)` also works, and so does the prime after the parenthesis, as on paper: `v(t)'`, `x(t)''` (only inside `odesolve`: `f(x)'N` is still f(x) in newtons). An equation can mix the derivatives of several functions: they are linear in them and are solved numerically at each step, so your functions and tables work.
   - **condiciones** (conditions). A vector with the initial conditions: `[x(0) == 1; x'(0) == 0]`. Each one is written `y(a) == valor`, or `y'(a) == valor` for a derivative. All of them are at the instant where the interval starts (a). One is needed for each state: a first-order equation needs the value of the function, and a second-order one also needs that of its derivative.
-  - **incógnitas** (unknowns). The unknown functions, each with its variable: `[h(t); v(t)]`. All of them use the same variable, with a name different from the functions'. Their order is that of the output columns: `[t, h, v]`.
+  - **incógnitas** (unknowns; optional). The unknown functions, each with its variable: `[h(t); v(t)]`. All of them use the same variable, with a name different from the functions'. Their order is that of the output columns: `[t, h, v]`. If you leave it out, `odesolve(ecuaciones; condiciones; a; b)`, they are deduced from the equations: they are the `nombre(variable)` whose name does not exist in the drawing, in the order they appear.
   - **a and b.** The ends of the interval, with a less than b.
 
   After b you can give, as in `ode`, the number of segments n and a stop condition with the unknowns (`h(t)<=0`). The output is that of `ode`: a matrix with one row `[t, estados…]` per instant.

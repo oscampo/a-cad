@@ -1662,6 +1662,36 @@ function splitTop(str) { // los argumentos de una llamada (fuera de parentesis y
   out.push(cur);
   return out;
 }
+// En el papel, la derivada se escribe despues del parentesis: r(t)'', θ(t)'. Dentro de odesolve (y de las formulas que usa) eso es lo mismo que r''(t) y θ'(t),
+// que es lo que entiende el resto: «nombre(variable)» seguido de primas que NO empiezan una unidad (r(t)'N sigue siendo r(t) en newtons) ni un parentesis.
+const NM0 = '[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*';
+const ODE_POSTFIX = new RegExp(`(${NM0})\\(\\s*(${NM0})\\s*\\)('+)(?![A-Za-zα-ωΑ-ΩµμΩ°%_áéíóúüñÁÉÍÓÚÜÑ(])`, 'g');
+const odePostfix = (str) => String(str).replace(ODE_POSTFIX, (_, f, x, pr) => `${f}${pr}(${x})`);
+function odePostfixCalls(s) { // solo lo que esta dentro de «odesolve( … )»: lo de afuera no se toca
+  let out = '', from = 0, o;
+  while ((o = s.indexOf('odesolve', from)) >= 0) {
+    const open = /^\s*\(/.exec(s.slice(o + 8));
+    if (!open) { out += s.slice(from, o + 8); from = o + 8; continue; }
+    const op = o + 8 + open[0].length - 1, cl = matchClose(s, op);
+    if (cl < 0) break;
+    out += s.slice(from, op + 1) + odePostfix(s.slice(op + 1, cl)); from = cl;
+  }
+  return out + s.slice(from);
+}
+// ¿El argumento es la lista de funciones desconocidas «[h(t); v(t)]»? (si no, es el principio del intervalo: las incognitas se deducen de las ecuaciones)
+const ODE_LIST = new RegExp(`^\\s*\\[?\\s*${NM0}\\s*\\(\\s*${NM0}\\s*\\)(\\s*[;,]\\s*${NM0}\\s*\\(\\s*${NM0}\\s*\\)\\s*)*\\]?\\s*$`);
+// Las incognitas de unas ecuaciones escritas como en el papel: los «nombre(variable)» (con o sin primas) cuyo nombre no existe en el dibujo ni es una funcion
+// de la app; la variable es lo que va dentro del parentesis (t). Devuelve { names, t }.
+function odeInfer(text, vars) {
+  const names = [], ts = new Set(), re = new RegExp(`(${NM0})('*)\\s*\\(\\s*(${NM0})\\s*\\)`, 'g');
+  const free = (n) => !(vars && Object.prototype.hasOwnProperty.call(vars, n) && !vars[n]?.unk) && !isReservedName(n);
+  for (const m of text.matchAll(re)) {
+    if (!free(m[1])) continue;
+    if (!names.includes(m[1])) names.push(m[1]);
+    if (!(vars && Object.prototype.hasOwnProperty.call(vars, m[3]) && !vars[m[3]]?.unk)) ts.add(m[3]);
+  }
+  return { names, t: ts.size === 1 ? [...ts][0] : null };
+}
 function odesolveNames(s, vars) {
   let out = vars, from = 0, o;
   const add = (nm) => { if (!Object.prototype.hasOwnProperty.call(out, nm)) { if (out === vars) out = { ...vars }; out[nm] = { v: NaN, r: false, unk: true }; } };
@@ -1671,10 +1701,18 @@ function odesolveNames(s, vars) {
     if (!open) continue;
     const op = from + open[0].length - 1, cl = matchClose(s, op);
     if (cl < 0) continue;
-    const third = splitTop(s.slice(op + 1, cl))[2] || '';
-    for (const m of third.matchAll(ODE_UNKNOWN)) {
-      for (let k = 0; k < 8; k++) add(m[1] + "'".repeat(k));
-      add(m[2]);
+    const args = splitTop(s.slice(op + 1, cl)), third = args[2] || '';
+    if (ODE_LIST.test(third) || /^\s*\[/.test(third)) { // la lista (o algo entre corchetes: intento de lista, lazyOdesolve avisa que falta la variable)
+      for (const m of third.matchAll(ODE_UNKNOWN)) {
+        for (let k = 0; k < 8; k++) add(m[1] + "'".repeat(k));
+        add(m[2]);
+      }
+    } else { // sin la lista: se deducen de las ecuaciones (y de las formulas que se nombran en ellas: ec1::r(t)'' == …)
+      let text = args[0] || '';
+      for (const m of ((args[0] || '') + ' ' + (args[1] || '')).matchAll(new RegExp(NM0, 'g'))) { const f = vars?.[m[0]]; if (f?.formula && typeof f.fn?.body === 'string') text += ' ' + odePostfix(f.fn.body); }
+      const inf = odeInfer(text, vars);
+      for (const nm of inf.names) for (let k = 0; k < 8; k++) add(nm + "'".repeat(k));
+      if (inf.names.length && inf.t) add(inf.t);
     }
   }
   return out;
@@ -1696,7 +1734,7 @@ function withPrimes(s, vars) {
   return out;
 }
 function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null, scope = null } = {}) {
-  const S = rewriteSeries(String(src ?? ''));
+  const S0 = rewriteSeries(String(src ?? '')), S = S0.includes('odesolve') ? odePostfixCalls(S0) : S0;
   vars = withLocals(S, withUnknowns(S, withPrimes(S, vars)));
   if (scope) scope.v = vars; // el alcance de un script: las variables con que se calcula su programa (ver callUser)
   const toks = tokenizeC(S, vars);
@@ -2278,7 +2316,9 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     };
     const eqs = listArg(); sepNext();
     const ics = listArg(); sepNext();
-    const unks = listArg(); sepNext();
+    // la lista de funciones desconocidas «[h(t); v(t)]» es opcional: sin ella (odesolve(ecuaciones; condiciones; a; b)) se deducen de las ecuaciones
+    const hasList = isO(toks[p], '[') || (() => { let q = p; const sepOrEnd = toks[q + 4]; return isN(toks[q]) && isO(toks[q + 1], '(') && isN(toks[q + 2]) && isO(toks[q + 3], ')') && vars?.[toks[q].v]?.unk && (sepOrEnd?.t === 'sep' || isO(sepOrEnd, ']')); })();
+    const unks = hasList ? listArg() : null; if (hasList) sepNext();
     const lo = cmp(); sepNext();
     const hi = cmp();
     let nn = 200, stopR = null;
@@ -2293,9 +2333,31 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if ([lo, hi].some((x) => isC(x) || isS(x) || x.cells || isM(x))) throw new Error('ode: los límites del intervalo son números');
     if (lo.d || hi.d) throw new Error('ode: por ahora no admite magnitudes con unidades: escribe los valores sin unidades');
     if (!(hi.v > lo.v)) throw new Error('ode: el intervalo va de a hasta b, con a menor que b');
+    // un elemento que es solo el nombre de una formula (Ec1::m*v'(t) == …, C1::h(0) == h_{0}) vale lo que ella dice, como si estuviera escrita ahi
+    const MAIN = { T: toks, X: S };
+    const itemOf = ([a, b]) => {
+      const t = toks[a], f = a === b && isN(t) ? vars?.[t.v] : null;
+      if (!f?.formula || typeof f.fn?.body !== 'string') return { c: MAIN, a, b };
+      const body = odePostfix(f.fn.body), T = tokenizeC(body, vars); // con las primas despues del parentesis ya movidas: r(t)'' -> r''(t)
+      if (!T.length) throw new Error(`odesolve: «${t.v}» está vacía`);
+      return { c: { T, X: body }, a: 0, b: T.length - 1 };
+    };
     // las funciones desconocidas, con su variable: [h(t); v(t)]
     const names = []; let tname = null;
-    for (const [a, b] of unks) {
+    if (unks === null) { // deducidas de las ecuaciones: los «nombre(variable)» cuyo nombre no existia (los marco el analisis previo como desconocidos)
+      for (const it of eqs) {
+        const { c, a, b } = itemOf(it);
+        for (let q = a; q <= b; q++) {
+          const t = c.T[q];
+          if (!(isN(t) && isO(c.T[q + 1], '(') && isN(c.T[q + 2]) && isO(c.T[q + 3], ')'))) continue;
+          const base = t.v.replace(/'+$/, ''), v = c.T[q + 2].v;
+          if (!vars?.[base]?.unk || !vars?.[v]?.unk) continue;
+          if (tname !== null && tname !== v) throw new Error('odesolve: todas las funciones desconocidas llevan la misma variable');
+          tname = v; if (!names.includes(base)) names.push(base);
+        }
+      }
+      if (!names.length || tname === null) throw new Error(`odesolve: no encontré las funciones desconocidas en las ecuaciones: escríbelas con su variable (r(t)'' == …) o dalas como tercer argumento, p. ej. [r(t)${rowChar()} θ(t)]`);
+    } else for (const [a, b] of unks) {
       if (b - a !== 3 || !isN(toks[a]) || !isO(toks[a + 1], '(') || !isN(toks[a + 2]) || !isO(toks[a + 3], ')')) throw new Error('odesolve: las funciones desconocidas se escriben con su variable, p. ej. [h(t); v(t)]');
       if (tname !== null && tname !== toks[a + 2].v) throw new Error('odesolve: todas las funciones desconocidas llevan la misma variable');
       tname = toks[a + 2].v; names.push(toks[a].v);
@@ -2329,15 +2391,6 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       }
       if (e <= a || e >= b) throw new Error(ic ? `odesolve: cada condición inicial se escribe lado == lado: ${srcOf(c, a, b)}` : `odesolve: cada ecuación se escribe lado == lado: ${srcOf(c, a, b)}`);
       return e;
-    };
-    // un elemento que es solo el nombre de una formula (Ec1::m*v'(t) == …, C1::h(0) == h_{0}) vale lo que ella dice, como si estuviera escrita ahi
-    const MAIN = { T: toks, X: S };
-    const itemOf = ([a, b]) => {
-      const t = toks[a], f = a === b && isN(t) ? vars?.[t.v] : null;
-      if (!f?.formula || typeof f.fn?.body !== 'string') return { c: MAIN, a, b };
-      const T = tokenizeC(f.fn.body, vars);
-      if (!T.length) throw new Error(`odesolve: «${t.v}» está vacía`);
-      return { c: { T, X: f.fn.body }, a: 0, b: T.length - 1 };
     };
     const eqAt = eqs.map((it) => { const { c, a, b } = itemOf(it); return { c, a, b, e: eqSplit(c, a, b, false) }; });
     const resid = eqAt.map(({ c, a, b, e }) => `(${norm(c, a, e - 1)}) - (${norm(c, e + 1, b)})`);

@@ -110,4 +110,33 @@ t('ecuaciones y condiciones con nombre (Ec1::…): se usan como si estuvieran es
   assert.ok(textVarErrors(d).some((x) => /cada ecuación se escribe lado == lado: v\(t\)\+1/.test(x.msg)));
 });
 
+t("las incógnitas son opcionales: se deducen de las ecuaciones (y de las fórmulas que se nombran), igual que con la lista", () => {
+  const con = rows("odesolve([v'(t) == -g; h'(t) == v(t)]; [h(0)==10; v(0)==0]; [h(t); v(t)]; 0; 1; 10)", V);
+  const sin = rows("odesolve([v'(t) == -g; h'(t) == v(t)]; [h(0)==10; v(0)==0]; 0; 1; 10)", V); // el orden de las columnas: el de aparicion (v, h)
+  near(sin[10][1], con[10][2], 1e-9); near(sin[10][2], con[10][1], 1e-9);
+  const un = rows("odesolve(y'(t) == -k*y(t); y(0)==1; 0; 1; 10)", V); // una sola, sin corchetes y con n tramos
+  near(un[10][1], Math.exp(-2), 1e-5);
+  assert.throws(() => rows("odesolve([a == 1]; [b(0) == 1]; 0; 1)", V), /no encontré las funciones desconocidas|No reconozco/);
+});
+
+t("la derivada con la prima despues del parentesis, como en el papel: x(t)'' == -x(t), θ(t)'", () => {
+  const r = rows("odesolve([x(t)'' == -x(t)]; [x(0)==1; x'(0)==0]; 0; 3.14159265; 100)");
+  near(r[100][1], -1, 1e-4, 'x(π) = cos π'); near(r[50][1], Math.cos(r[50][0]), 1e-4, 'x(t) = cos t');
+  const e = rows("odesolve([x(t)' == -k*x(t)]; [x(0)==1]; 0; 1; 10)", V);
+  near(e[10][1], Math.exp(-2), 1e-5);
+  // una unidad despues del parentesis sigue siendo una unidad
+  near(evalExpr("f(2)'m", { vars: { f: { fn: { params: ['x'], body: 'x*3' } } } }).value, 6, 1e-12);
+});
+
+t("un péndulo con resorte escrito como en el papel (formulas ec1::, ec2:: con las primas despues del parentesis), sin la lista de incógnitas", () => {
+  const d = newDoc(); d.decimal = '.';
+  let y = 100; const T = (q) => addText(d, addPoint(d, 0, (y -= 10)), q, {});
+  T('$$L_0:1$$'); T('$$θ_0:150*π/180$$'); T('$$m:0.1$$'); T('$$k:20$$'); T('$$t_{end}:5$$'); T('$$g:9.81$$'); T('$$r_0:0.1$$');
+  T("$$ec1::r(t)''==r(t)*θ(t)'^2−(k/m)*(r(t) − L_0) − g*sin(θ(t))$$");
+  T("$$ec2::θ(t)''== −2*(r(t)')/(r(t))*θ(t)'-g/(r(t))*cos(θ(t))$$");
+  const R = T("$$R:odesolve([ec1;ec2],[r(0)==r_0;r'(0)==0;θ(0)==θ_0;θ'(0)==0],0,t_{end})$$"), S = T("$$S:odesolve([ec1;ec2],[r(0)==r_0;r'(0)==0;θ(0)==θ_0;θ'(0)==0],[r(t);θ(t)],0,t_{end})$$");
+  assert.deepEqual(textVarErrors(d), []);
+  assert.ok(R && S);
+});
+
 console.log(`\n${passed} pruebas de odesolve pasaron`);
