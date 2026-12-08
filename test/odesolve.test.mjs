@@ -119,21 +119,40 @@ t("las incógnitas son opcionales: se deducen de las ecuaciones (y de las fórmu
   assert.throws(() => rows("odesolve([a == 1]; [b(0) == 1]; 0; 1)", V), /no encontré las funciones desconocidas|No reconozco/);
 });
 
-t("la derivada con la prima despues del parentesis, como en el papel: x(t)'' == -x(t), θ(t)'", () => {
-  const r = rows("odesolve([x(t)'' == -x(t)]; [x(0)==1; x'(0)==0]; 0; 3.14159265; 100)");
-  near(r[100][1], -1, 1e-4, 'x(π) = cos π'); near(r[50][1], Math.cos(r[50][0]), 1e-4, 'x(t) = cos t');
-  const e = rows("odesolve([x(t)' == -k*x(t)]; [x(0)==1]; 0; 1; 10)", V);
-  near(e[10][1], Math.exp(-2), 1e-5);
-  // una unidad despues del parentesis sigue siendo una unidad
-  near(evalExpr("f(2)'m", { vars: { f: { fn: { params: ['x'], body: 'x*3' } } } }).value, 6, 1e-12);
+t("una sola notación: x''(t), deriv(x(t), t, 2) y deriv(deriv(x(t), t), t) son la misma segunda derivada", () => {
+  const forma = (eq) => rows(`odesolve([${eq}]; [x(0)==1; x'(0)==0]; 0; 3.14159265; 100)`);
+  const a = forma("x''(t) == -x(t)"), b = forma('deriv(x(t), t, 2) == -x(t)'), c = forma('deriv(deriv(x(t), t), t) == -x(t)'), d = forma("deriv(x'(t), t) == -x(t)");
+  near(a[100][1], -1, 1e-4, "x''(π) = cos π");
+  for (const r of [b, c, d]) { near(r[100][1], a[100][1], 1e-9); near(r[50][2], a[50][2], 1e-9); } // misma solucion, columna por columna
+  const t3 = rows("odesolve([x'''(t) == -x(t)]; [x(0)==1; x'(0)==0; x''(0)==0]; 0; 1; 20)"), t3b = rows("odesolve([deriv(deriv(deriv(x(t), t), t), t) == -x(t)]; [x(0)==1; x'(0)==0; x''(0)==0]; 0; 1; 20)");
+  near(t3b[20][1], t3[20][1], 1e-9); // tres niveles
+  // fuera de odesolve, para una funcion definida: f''(2) y deriv(deriv(f(x); x); x) en x = 2
+  const F = { f: { fn: { params: ['x'], body: 'x^3' } }, x: { v: 2, r: false } };
+  near(evalExpr("f''(2)", { vars: F }).value, 12, 1e-3); near(evalExpr('deriv(f(x); x; 2)', { vars: F }).value, 12, 1e-3);
 });
 
-t("un péndulo con resorte escrito como en el papel (formulas ec1::, ec2:: con las primas despues del parentesis), sin la lista de incógnitas", () => {
+t("la prima despues del parentesis es una unidad: x(t)'m es x(t) en metros; no es una derivada, y el aviso dice como se escribe", () => {
+  const F = { x: { fn: { params: ['t'], body: 't*3' } }, t: { v: 2, r: false } };
+  near(evalExpr("x(t)'m", { vars: F }).value, 6, 1e-12); // x(2) = 6 m
+  assert.equal(evalExpr("x(t)'m", { vars: F }).dim?.[0], 1); // con su dimension: longitud
+  assert.throws(() => rows("odesolve([x(t)'' == -x(t)]; [x(0)==1; x'(0)==0]; 0; 1)"), /La derivada se escribe con la prima antes del paréntesis: x''\(t\)/);
+  assert.throws(() => evalExpr("x(t)'^2", { vars: F }), /La derivada se escribe con la prima antes del paréntesis: x'\(t\)/);
+  assert.throws(() => evalExpr('3\'', {}), (e) => /va una unidad/.test(e.message) && !/derivada/.test(e.message)); // sin una llamada antes, el aviso de siempre
+  // las tres lecturas de la prima: antes del parentesis, la derivada; seguida de una letra, una unidad; despues del parentesis, una unidad
+  const X = { x: { fn: { params: ['t'], body: 't^2' } }, t: { v: 3, r: false } };
+  near(evalExpr("x'(t)", { vars: X }).value, 6, 1e-9); // x'(t): la primera derivada de x respecto de t (x = t², en t = 3)
+  const m = evalExpr("x'm(t)", { vars: { x: { v: 2, r: false }, t: { v: 3, r: false } } }); // x'm(t): x en metros, multiplicado por la variable t
+  near(m.value, 6, 1e-12); assert.equal(m.dim[0], 1);
+  const v = evalExpr("x'(t)'m/'s", { vars: X }); // x'(t)'m/'s: la derivada, en m/s
+  near(v.value, 6, 1e-9); assert.deepEqual(v.dim.slice(0, 3), [1, 0, -1]);
+});
+
+t("un péndulo con resorte escrito con la prima antes del paréntesis (fórmulas ec1::, ec2::), con y sin la lista de incógnitas", () => {
   const d = newDoc(); d.decimal = '.';
   let y = 100; const T = (q) => addText(d, addPoint(d, 0, (y -= 10)), q, {});
   T('$$L_0:1$$'); T('$$θ_0:150*π/180$$'); T('$$m:0.1$$'); T('$$k:20$$'); T('$$t_{end}:5$$'); T('$$g:9.81$$'); T('$$r_0:0.1$$');
-  T("$$ec1::r(t)''==r(t)*θ(t)'^2−(k/m)*(r(t) − L_0) − g*sin(θ(t))$$");
-  T("$$ec2::θ(t)''== −2*(r(t)')/(r(t))*θ(t)'-g/(r(t))*cos(θ(t))$$");
+  T("$$ec1::r''(t)==r(t)*θ'(t)^2−(k/m)*(r(t) − L_0) − g*sin(θ(t))$$");
+  T("$$ec2::θ''(t)== −2*(r'(t))/(r(t))*θ'(t)-g/(r(t))*cos(θ(t))$$");
   const R = T("$$R:odesolve([ec1;ec2],[r(0)==r_0;r'(0)==0;θ(0)==θ_0;θ'(0)==0],0,t_{end})$$"), S = T("$$S:odesolve([ec1;ec2],[r(0)==r_0;r'(0)==0;θ(0)==θ_0;θ'(0)==0],[r(t);θ(t)],0,t_{end})$$");
   assert.deepEqual(textVarErrors(d), []);
   assert.ok(R && S);

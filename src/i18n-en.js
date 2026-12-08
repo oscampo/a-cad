@@ -1971,6 +1971,7 @@ export const EN = {
   "No se pudo guardar en GitHub.": "Could not save to GitHub.",
   "¿Descargar una copia local del dibujo para no perder los cambios?": "Download a local copy of the drawing so the changes are not lost?",
   "odesolve: no encontré las funciones desconocidas en las ecuaciones: escríbelas con su variable (r(t)'' == …) o dalas como tercer argumento, p. ej. [r(t){0} θ(t)]": "odesolve: I could not find the unknown functions in the equations: write them with their variable (r(t)'' == …) or give them as the third argument, e.g. [r(t){0} θ(t)]",
+  ". La derivada se escribe con la prima antes del paréntesis: {0}{1}({2})": ". The derivative is written with the prime before the parenthesis: {0}{1}({2})",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

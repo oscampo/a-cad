@@ -184,7 +184,10 @@ function tokenize(src, vars = null, loose = false) {
     if (c === '|' && depth > 0 && decimalMode() === ',') { toks.push({ t: 'sep', c, d: depth, i, j: i + 1 }); i++; continue; } // con coma decimal, «|» separa las filas de una matriz
     if (c === "'") { // unidad: «250'N», «3'(m/s)», «20'°»
       const um = /^'\s*(\([^()]*\)|[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*[²³]?)/.exec(src.slice(i));
-      if (!um) throw new Error("Después de «'» va una unidad, p. ej. 250'N o 3'(m/s)");
+      if (!um) { // «x(t)''»: la prima despues del parentesis es una unidad (x(t)'m es x(t) en metros); la derivada lleva la prima antes: x''(t)
+        const call = /([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\)\s*$/.exec(src.slice(0, i)), pr = /^'+/.exec(src.slice(i))[0];
+        throw new Error("Después de «'» va una unidad, p. ej. 250'N o 3'(m/s)" + (call ? `. La derivada se escribe con la prima antes del paréntesis: ${call[1]}${pr}(${call[2]})` : ''));
+      }
       let u;
       try { u = parseUnit(um[1].replace(/^\((.*)\)$/, '$1')); } catch (e) { if (!loose) throw e; u = { f: 1 }; }
       toks.push({ t: 'unit', u, i, j: i + um[0].length }); i += um[0].length; continue;
@@ -1662,22 +1665,7 @@ function splitTop(str) { // los argumentos de una llamada (fuera de parentesis y
   out.push(cur);
   return out;
 }
-// En el papel, la derivada se escribe despues del parentesis: r(t)'', θ(t)'. Dentro de odesolve (y de las formulas que usa) eso es lo mismo que r''(t) y θ'(t),
-// que es lo que entiende el resto: «nombre(variable)» seguido de primas que NO empiezan una unidad (r(t)'N sigue siendo r(t) en newtons) ni un parentesis.
 const NM0 = '[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*';
-const ODE_POSTFIX = new RegExp(`(${NM0})\\(\\s*(${NM0})\\s*\\)('+)(?![A-Za-zα-ωΑ-ΩµμΩ°%_áéíóúüñÁÉÍÓÚÜÑ(])`, 'g');
-const odePostfix = (str) => String(str).replace(ODE_POSTFIX, (_, f, x, pr) => `${f}${pr}(${x})`);
-function odePostfixCalls(s) { // solo lo que esta dentro de «odesolve( … )»: lo de afuera no se toca
-  let out = '', from = 0, o;
-  while ((o = s.indexOf('odesolve', from)) >= 0) {
-    const open = /^\s*\(/.exec(s.slice(o + 8));
-    if (!open) { out += s.slice(from, o + 8); from = o + 8; continue; }
-    const op = o + 8 + open[0].length - 1, cl = matchClose(s, op);
-    if (cl < 0) break;
-    out += s.slice(from, op + 1) + odePostfix(s.slice(op + 1, cl)); from = cl;
-  }
-  return out + s.slice(from);
-}
 // ¿El argumento es la lista de funciones desconocidas «[h(t); v(t)]»? (si no, es el principio del intervalo: las incognitas se deducen de las ecuaciones)
 const ODE_LIST = new RegExp(`^\\s*\\[?\\s*${NM0}\\s*\\(\\s*${NM0}\\s*\\)(\\s*[;,]\\s*${NM0}\\s*\\(\\s*${NM0}\\s*\\)\\s*)*\\]?\\s*$`);
 // Las incognitas de unas ecuaciones escritas como en el papel: los «nombre(variable)» (con o sin primas) cuyo nombre no existe en el dibujo ni es una funcion
@@ -1709,7 +1697,7 @@ function odesolveNames(s, vars) {
       }
     } else { // sin la lista: se deducen de las ecuaciones (y de las formulas que se nombran en ellas: ec1::r(t)'' == …)
       let text = args[0] || '';
-      for (const m of ((args[0] || '') + ' ' + (args[1] || '')).matchAll(new RegExp(NM0, 'g'))) { const f = vars?.[m[0]]; if (f?.formula && typeof f.fn?.body === 'string') text += ' ' + odePostfix(f.fn.body); }
+      for (const m of ((args[0] || '') + ' ' + (args[1] || '')).matchAll(new RegExp(NM0, 'g'))) { const f = vars?.[m[0]]; if (f?.formula && typeof f.fn?.body === 'string') text += ' ' + f.fn.body; }
       const inf = odeInfer(text, vars);
       for (const nm of inf.names) for (let k = 0; k < 8; k++) add(nm + "'".repeat(k));
       if (inf.names.length && inf.t) add(inf.t);
@@ -1734,7 +1722,7 @@ function withPrimes(s, vars) {
   return out;
 }
 function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null, scope = null } = {}) {
-  const S0 = rewriteSeries(String(src ?? '')), S = S0.includes('odesolve') ? odePostfixCalls(S0) : S0;
+  const S = rewriteSeries(String(src ?? ''));
   vars = withLocals(S, withUnknowns(S, withPrimes(S, vars)));
   if (scope) scope.v = vars; // el alcance de un script: las variables con que se calcula su programa (ver callUser)
   const toks = tokenizeC(S, vars);
@@ -2338,9 +2326,9 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const itemOf = ([a, b]) => {
       const t = toks[a], f = a === b && isN(t) ? vars?.[t.v] : null;
       if (!f?.formula || typeof f.fn?.body !== 'string') return { c: MAIN, a, b };
-      const body = odePostfix(f.fn.body), T = tokenizeC(body, vars); // con las primas despues del parentesis ya movidas: r(t)'' -> r''(t)
+      const T = tokenizeC(f.fn.body, vars);
       if (!T.length) throw new Error(`odesolve: «${t.v}» está vacía`);
-      return { c: { T, X: body }, a: 0, b: T.length - 1 };
+      return { c: { T, X: f.fn.body }, a: 0, b: T.length - 1 };
     };
     // las funciones desconocidas, con su variable: [h(t); v(t)]
     const names = []; let tname = null;
@@ -2366,15 +2354,26 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     const idxOfName = new Map(names.map((nm, j) => [nm, j]));
     // la fuente de una ecuacion con nombres internos: h(t) y v'(t) o deriv(v(t), t) son simbolos (orden o, funcion j) y t es zzT
     const symOf = (o, j) => `zzD${o}Q${j}`;
+    // deriv(y(t), t), deriv(y(t), t, n), y''(t) y deriv(deriv(y(t), t), t) son la misma derivada: de y, de orden 1, n y 2. T[q] es el «deriv».
+    const parseDeriv = (T, q) => {
+      if (!isO(T[q + 1], '(')) return null;
+      let order, j, pos;
+      if (T[q + 2]?.v === 'deriv') { const r = parseDeriv(T, q + 2); if (!r) return null; order = r.order; j = r.j; pos = r.end + 1; }
+      else if (isN(T[q + 2]) && idxOfName.has(T[q + 2].v.replace(/'+$/, '')) && isO(T[q + 3], '(') && T[q + 4]?.v === tname && isO(T[q + 5], ')')) { const base = T[q + 2].v.replace(/'+$/, ''); order = T[q + 2].v.length - base.length; j = idxOfName.get(base); pos = q + 6; }
+      else return null;
+      if (T[pos]?.t !== 'sep' || T[pos + 1]?.v !== tname) return null;
+      pos += 2; let n = 1;
+      if (T[pos]?.t === 'sep' && T[pos + 1]?.t === 'num' && Number.isInteger(T[pos + 1].v) && T[pos + 1].v >= 1) { n = T[pos + 1].v; pos += 2; }
+      return isO(T[pos], ')') ? { order: order + n, j, end: pos } : null;
+    };
     const norm = (c, a, b) => {
       const T = c.T;
       let out = '', last = T[a].i;
       for (let q = a; q <= b; q++) {
         const t = T[q];
         let rep = null, end = q;
-        if (t.v === 'deriv' && isO(T[q + 1], '(') && isN(T[q + 2]) && idxOfName.has(T[q + 2].v) && isO(T[q + 3], '(') && T[q + 4]?.v === tname && isO(T[q + 5], ')') && T[q + 6]?.t === 'sep' && T[q + 7]?.v === tname) {
-          if (isO(T[q + 8], ')')) { rep = symOf(1, idxOfName.get(T[q + 2].v)); end = q + 8; }
-          else if (T[q + 8]?.t === 'sep' && T[q + 9]?.t === 'num' && Number.isInteger(T[q + 9].v) && isO(T[q + 10], ')')) { rep = symOf(T[q + 9].v, idxOfName.get(T[q + 2].v)); end = q + 10; }
+        const dv = t.v === 'deriv' ? parseDeriv(T, q) : null;
+        if (dv) { rep = symOf(dv.order, dv.j); end = dv.end;
         } else if (isN(t) && isO(T[q + 1], '(') && T[q + 2]?.v === tname && isO(T[q + 3], ')') && idxOfName.has(t.v.replace(/'+$/, ''))) {
           const base = t.v.replace(/'+$/, '');
           rep = symOf(t.v.length - base.length, idxOfName.get(base)); end = q + 3;
