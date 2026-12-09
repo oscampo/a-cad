@@ -395,10 +395,16 @@ function readingItems(doc, probes = []) {
 export const textOrder = (doc) => readingItems(doc).map((it) => [it.tid, it.t]);
 
 // Definiciones, salidas y cotas de toda la pagina, en orden de lectura: [{ kind: 'def'|'out'|'dim', tid, idx, ... }]. idx: lugar de esa clase dentro de su texto.
+// «Ejecución manual» (t.manual): el texto no se ejecuta solo, sea lo que sea (un cálculo, una definición, una ecuación con nombre, un script o
+// algo que dibuja): no define ni calcula nada y no tiene eventos. Funciona como un interruptor para tener varias versiones de lo mismo (dos
+// «ec1::…») y dejar activa la que se quiere. Solo se ejecuta si se pide (▶ en gen.js: withManualRun).
+let manualRun = null;
+export function withManualRun(tid, fn) { const prev = manualRun; manualRun = tid; try { return fn(); } finally { manualRun = prev; } }
 function readingEvents(doc, probes = []) {
   const out = [];
   for (const it of readingItems(doc, probes)) {
     if (it.probe !== undefined) { out.push({ kind: 'dim', id: it.probe, name: it.pname }); continue; }
+    if (it.t.manual && !it.t.lib && it.tid !== manualRun) continue; // apagado: ver arriba
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {

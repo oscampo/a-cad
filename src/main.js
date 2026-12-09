@@ -6407,17 +6407,17 @@ function openProps(h, extra) {
     const shc = document.createElement('input');
     shc.type = 'checkbox'; shc.checked = !!o.open; shc.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
     shc.onchange = () => { pushUndo(); if (shc.checked) propObj().open = true; else delete propObj().open; afterChange(); };
-    if (!isScript(o.text) && !o.lib) { // ejecucion manual: ver gen.js (runGen / adoptGen)
+    if (!o.lib) { // ejecucion manual: apaga la ejecucion automatica de cualquier texto (tvars.js) y, si dibuja, solo lo hace al pulsar ▶ (gen.js: runGen / adoptGen)
       const mn = document.createElement('input');
       mn.type = 'checkbox'; mn.checked = !!o.manual; mn.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
       mn.onchange = () => {
         pushUndo();
         const t = propObj();
-        if (mn.checked) { const n = adoptGen(doc, propT.id, runLabel(t.text)); t.manual = true; toast(n ? `Ejecución manual: lo que dibujaba en vivo (${n}) pasó a ser libre; el texto ya solo dibuja al pulsar ▶` : 'Ejecución manual: el texto dibuja solo al pulsar ▶, y lo dibujado queda libre'); }
-        else { delete t.manual; toast('Ejecución en vivo: el texto vuelve a dibujar y a gobernar lo suyo; lo que ejecutaste antes queda como objetos normales'); }
+        if (mn.checked) { const n = adoptGen(doc, propT.id, runLabel(t.text)); t.manual = true; toast(n ? `Ejecución manual: lo que dibujaba en vivo (${n}) pasó a ser libre; el texto ya solo dibuja al pulsar ▶` : 'Ejecución manual: el texto ya no se ejecuta solo; si dibuja, lo hace al pulsar ▶ y lo dibujado queda libre'); }
+        else { delete t.manual; toast('Ejecución automática: el texto vuelve a ejecutarse solo (y a dibujar y gobernar lo suyo, si dibuja); lo que ejecutaste antes queda como objetos normales'); }
         afterChange(); draw();
       };
-      body.appendChild(propRow('Ejecución manual (▶ ejecuta el texto una vez y lo dibujado queda libre; si no, dibuja en vivo y no se puede soltar)', mn));
+      body.appendChild(propRow('Ejecución manual (el texto no se ejecuta solo: no calcula ni define nada, y si dibuja, solo al pulsar ▶; desmárcala para que se ejecute automáticamente)', mn));
     }
     if (isScript(o.text)) body.appendChild(propRow('Mostrar el código en el dibujo (si no, solo su nombre)', shc));
     else if (o.lib) body.appendChild(propRow('Mostrar sus nombres públicos en el dibujo (si no, solo su nombre)', shc));

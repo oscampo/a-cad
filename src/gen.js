@@ -6,7 +6,7 @@
 // copia tiene un id nuevo y por eso ya no lo es).
 import { setGenSink, GEN_RE, GEN_FUNCS } from './expr.js';
 import { textVars, checkElName } from './params.js';
-import { calcStmts, calcParse } from './tvars.js';
+import { calcStmts, calcParse, withManualRun } from './tvars.js';
 import { addPoint, addLine, addCircle, addArc, addEllipse, addSpline, allLtypes, deleteItems, nextId, dissolveCtr, addGrp } from './model.js';
 
 const EPS = 1e-9;
@@ -390,13 +390,13 @@ export function runGen(doc, ns) {
   const { req, sink } = collector((k) => k !== ns);
   let st = null;
   setGenSink(sink);
-  try { st = textVars(doc); } catch (e) { out.errs.push(`ejecutar: ${e.message}`); return out; } finally { setGenSink(null); }
+  try { st = withManualRun(ns, () => textVars(doc)); } catch (e) { out.errs.push(`ejecutar: ${e.message}`); return out; } finally { setGenSink(null); } // el texto se ejecuta aunque este en manual: es lo que se pide
   const bad = new Set([...(st.genBad || []), ...[...(st.bad || [])].map((k) => String(k).split(':')[0])]);
   for (const e of req.errs) if (e.ns === ns) out.errs.push(e.msg);
   if (bad.has(ns) && !out.errs.length) out.errs.push('el texto tiene un error: corrígelo antes de ejecutarlo');
   if (out.errs.length) return out;
   const total = req.pts.size + req.lines.size + req.circles.size + req.arcs.size + req.splines.size + req.ellipses.size;
-  if (!total) { out.notes.push('el texto no dibuja nada (point, line, circle, arc, ellipse, spline)'); return out; }
+  if (!total) { out.notes.push('el texto no dibuja nada (point, line, circle, arc, ellipse, spline). Con «Ejecución manual» no se ejecuta solo: desmárcala para que calcule y defina'); return out; }
   const made = new Map(), ids = [], note = (m) => out.notes.push(m); // made: llave de la peticion -> id nuevo
   const STYLE = (s) => ({ color: 'auto', ltype: s || 'continua', w: 2, ls: 1 });
   const ltOk = (s) => s === undefined || s in allLtypes(doc);

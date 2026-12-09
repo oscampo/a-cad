@@ -267,6 +267,7 @@ function textValue1(doc, t) {
   if (t.lib) return libShown(doc, t);
   const s = String(t.text ?? '');
   if (s[0] === '%') return scriptShown(doc, t, s);
+  if (t.manual && !t.preview) t = { ...t, preview: true }; // «Ejecución manual»: apagado no calcula nada (tvars.js), asi que se dibuja sin valores, como la vista previa
   const hasSub = s.includes('$') && s.includes('_(');
   const dn = s.includes('$') && /(?<![A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ])(?:deriv|integral)\s*\(/.test(s); // una ecuacion con derivadas («deriv(y(t),t,2)+y(t)==sin(t)») se dibuja con su notacion (d²/dt²) aunque no calcule nada
   if (!hasSub && !dn && !(s.includes('$') && /[:=`]/.test(s))) return showFlat(s);
