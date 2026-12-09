@@ -2024,6 +2024,29 @@ function drawPreview(c) {
     c.beginPath(); drag.trail.forEach((q, i) => (i ? c.lineTo(q.x * dpr, q.y * dpr) : c.moveTo(q.x * dpr, q.y * dpr))); c.stroke();
     c.strokeStyle = theme.accent; c.lineWidth = 1.5 * dpr; c.setLineDash([6 * dpr, 4 * dpr]);
   }
+  // La spline en curso: la curva por los puntos ya fijados y, si hay puntero, el tramo hasta el cursor. Sin puntero (el dedo ya se levanto) se dibuja igual:
+  // lo ya puesto no depende de donde este el cursor. Marca el ultimo punto (tocarlo termina) y, con 3 o mas, el primero (tocarlo cierra la curva).
+  const splinePreview = (s) => {
+    const ids = pending.ids.filter((id) => doc.pts[id]);
+    if (!ids.length) return;
+    const Pm = ids.map((id) => doc.pts[id]);
+    if (s && !(s.type === 'pt' && s.id === ids[ids.length - 1])) Pm.push({ x: s.x, y: s.y });
+    c.save(); c.strokeStyle = theme.accent; c.lineWidth = 1.5 * dpr;
+    if (Pm.length >= 2) {
+      const Sm = splineSamples(Pm, false, 12).map(toScreen);
+      c.setLineDash([6 * dpr, 4 * dpr]); c.beginPath();
+      Sm.forEach((q, i) => (i ? c.lineTo(q.x * dpr, q.y * dpr) : c.moveTo(q.x * dpr, q.y * dpr)));
+      c.stroke();
+    }
+    if (ids.length >= 2) {
+      c.setLineDash([]);
+      for (const id of ids.length >= 3 ? [ids[0], ids[ids.length - 1]] : [ids[ids.length - 1]]) {
+        const q = toScreen(doc.pts[id]);
+        c.beginPath(); c.arc(q.x * dpr, q.y * dpr, 9 * dpr, 0, 7); c.stroke();
+      }
+    }
+    c.restore();
+  };
   if (hover) {
     let s = snapAt(hover.x, hover.y);
     // bloqueo suave de la linea que se esta dibujando (pendiente o arrastrando)
@@ -2157,21 +2180,14 @@ function drawPreview(c) {
         c.setLineDash([]); c.beginPath(); c.arc(m.x * dpr, m.y * dpr, 4 * dpr, 0, 7); c.stroke();
       }
     }
-    if (tool === 'spline' && pending?.ids) {
-      const Pm = pending.ids.map((id) => doc.pts[id]);
-      if (!(s.type === 'pt' && s.id === pending.ids[pending.ids.length - 1])) Pm.push({ x: s.x, y: s.y });
-      const Sm = splineSamples(Pm, false, 12).map(toScreen);
-      c.setLineDash([6 * dpr, 4 * dpr]); c.beginPath();
-      Sm.forEach((q, i) => (i ? c.lineTo(q.x * dpr, q.y * dpr) : c.moveTo(q.x * dpr, q.y * dpr)));
-      c.stroke();
-    }
+    if (tool === 'spline' && pending?.ids) splinePreview(s);
     if (tool === 'circle' && pending?.center) {
       const cc = toScreen(doc.pts[pending.center]);
       const r = dist(cc, sp);
       c.setLineDash([6 * dpr, 4 * dpr]); c.beginPath(); c.arc(cc.x * dpr, cc.y * dpr, r * dpr, 0, 7); c.stroke();
       label(c, 'R' + fmt(r / view.s), cc.x, cc.y - r - 14, null, theme.accent);
     }
-  }
+  } else if (tool === 'spline' && pending?.ids) splinePreview(null); // con el dedo no hay cursor entre toque y toque
   c.restore();
 }
 
