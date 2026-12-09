@@ -48,7 +48,7 @@ Esc o [Seleccionar](03-seleccionar-y-editar.md#seleccionar-v) termina.
 
 ### Convertir entre línea y vector
 
-**Línea a vector.** Con una línea seleccionada, y uno de sus extremos (será la **cabeza**; si no eliges ninguno, la cabeza es el final), elige Vector en el desplegable y la línea pasa a ser vector. Es el mismo gesto de la [línea indicativa y el actuador lineal](#cabeza-y-cola-un-solo-gesto).
+**Línea a vector.** Con una línea seleccionada, y uno de sus extremos (será la **cabeza**; si no eliges ninguno, la cabeza es el final), elige Vector en el desplegable y la línea pasa a ser vector. Es el mismo gesto de la [línea indicativa y el actuador lineal](#cabeza-y-cola).
 
 **Vector a línea.** Con un vector seleccionado, elige Línea y deja de serlo (se quitan la flecha, el texto y la cota).
 

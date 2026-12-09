@@ -1,7 +1,7 @@
-<!-- es: bde400819a -->
+<!-- es: d35840eb50 -->
 # 2. Drawing
 
-The tools that create geometry (points, lines, circles, arcs, ellipses, splines, rectangles and polygons) and the drawing aids: the soft lock and the intersection magnet.
+Basic tools that create geometry (points, lines, circles, arcs, ellipses, splines, rectangles and polygons) and the drawing aids: the soft lock and the intersection magnet.
 
 [← 1. Getting started](01-empezar.md) · [Index](README.md) · [3. Selecting and editing →](03-seleccionar-y-editar.md)
 
@@ -9,15 +9,15 @@ The tools that create geometry (points, lines, circles, arcs, ellipses, splines,
 
 ## Dropdown buttons
 
-Buttons with a marked corner are **dropdowns**: they show the last tool used from the group. All the groups, with what each one contains, are gathered in [Dropdown buttons](desplegables.md).
+Buttons with a marked corner at the bottom right are **dropdowns**: they show the last tool used from the group. All the groups, with what each one contains, are gathered in [Dropdown buttons](desplegables.md).
 
 ## Point (P)
 
-![Point](../icons/point.svg) **Point (P)**: on a line or circle, it is constrained to it.
+![Point](../icons/point.svg) **Point (P)**: lets you create a point in the drawing space; if you place it on a line, an arc or a circle, it is constrained to it.
 
 ## Line (L)
 
-![Line](../icons/line.svg) **Line (L)**: tap the start and the end (it chains) or drag a segment.
+![Line](../icons/line.svg) **Line (L)**: to create it, tap the start and the end (in a chain) or drag a segment.
 
 Esc or [Select](03-seleccionar-y-editar.md#select-v) ends it.
 
@@ -27,7 +27,7 @@ Esc or [Select](03-seleccionar-y-editar.md#select-v) ends it.
 
 ### Magnitude text
 
-**Position.** The insertion point is the middle of the top side of the box, so it stays centered, and by default it is **aligned with the line** of the vector: it turns with it and reads from left to right.
+**Position.** The default insertion point is the middle of the top side of the box, so it stays centered, and by default it is **aligned with the line** of the vector: it turns with it and reads from left to right.
 
 **Normal text.** The magnitude text is a normal text: it can be moved, resized or given another font, or you can release the alignment (Text → Release).
 
@@ -49,7 +49,7 @@ Esc or [Select](03-seleccionar-y-editar.md#select-v) ends it.
 
 ### Converting between line and vector
 
-**Line to vector.** With a line selected, and one of its ends (it will be the **head**; if you choose none, the head is the end), choose Vector in the dropdown and the line becomes a vector. It is the same gesture as for the [leader and the linear actuator](#head-and-tail-one-gesture).
+**Line to vector.** With a line selected, and one of its ends (it will be the **head**; if you choose none, the head is the end), choose Vector in the dropdown and the line becomes a vector. It is the same gesture as for the [leader and the linear actuator](#head-and-tail).
 
 **Vector to line.** With a vector selected, choose Line and it stops being one (the arrow, the text and the dimension are removed).
 
@@ -59,7 +59,7 @@ Esc or [Select](03-seleccionar-y-editar.md#select-v) ends it.
 
 **Exporting.** The arrow appears in the SVG and the DXF (not in the laser-cut SVG, which treats it as a line).
 
-## Head and tail: one gesture
+## Head and tail
 
 The **vector**, the **leader** and the **linear actuator** are defined the same way: you choose **a line and one of its ends**, and that end is the **head** (where the arrow tip goes); the other end is the tail.
 
@@ -99,15 +99,7 @@ It does not appear in the laser-cut SVG unless you change its class to Cut or Ma
 
 You can also drag from the center to the end of the first axis.
 
-### What you can do with it
-
-It is an element of its own:
-
-- It can be selected, copied and exported.
-- It appears in the [element tree](10-estilo-capas-y-vista.md#element-tree).
-- Its three points (center, axis 1 and axis 2) can be dimensioned and constrained.
-- It can be [trimmed](03-seleccionar-y-editar.md#trim-x), you can [extend](03-seleccionar-y-editar.md#extend-e) up to it, and it supports coincident and tangent.
-- It does not support intersections.
+- An ellipse does not support intersections.
 
 ## Partial ellipse
 

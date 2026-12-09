@@ -89,7 +89,7 @@ Tres fuerzas puestas punta con cola y su resultante: al mover un punto, las magn
 ### Pasos
 
 1. Dibuja con ![Línea](icons/line.svg) Línea (L) tres líneas encadenadas (el final de una es el inicio de la siguiente) y una cuarta del primer punto al último.
-2. Convierte cada línea en vector: selecciona la línea y **uno de sus extremos**, que será la **cabeza** (el extremo hacia donde apunta la fuerza), y elige ![Vector](icons/vector.svg) [Vector (W)](02-dibujar.md#vector-w) en el desplegable de Línea. Es el mismo gesto de la [línea indicativa y el actuador lineal](02-dibujar.md#cabeza-y-cola-un-solo-gesto).
+2. Convierte cada línea en vector: selecciona la línea y **uno de sus extremos**, que será la **cabeza** (el extremo hacia donde apunta la fuerza), y elige ![Vector](icons/vector.svg) [Vector (W)](02-dibujar.md#vector-w) en el desplegable de Línea. Es el mismo gesto de la [línea indicativa y el actuador lineal](02-dibujar.md#cabeza-y-cola).
 3. Cada vector muestra su magnitud como texto en el punto medio. El cuarto, de la cola del primero a la cabeza del último, es la resultante.
 4. Arrastra un punto: las magnitudes se actualizan solas.
 

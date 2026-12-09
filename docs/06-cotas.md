@@ -280,7 +280,7 @@ Las flechas y las separaciones crecen con la letra. Las cabezas de flecha siguen
 
 ## Líneas indicativas
 
-**Líneas indicativas** (anotaciones): con la herramienta de cota (o el botón ![Distancia](icons/dim-dist.svg) Distancia), elige **un punto y el elemento al que pertenece**; se abre su ventana. Con una línea, es el mismo gesto del vector y del actuador lineal: el extremo elegido es la **cabeza** (ver [Cabeza y cola](02-dibujar.md#cabeza-y-cola-un-solo-gesto)).
+**Líneas indicativas** (anotaciones): con la herramienta de cota (o el botón ![Distancia](icons/dim-dist.svg) Distancia), elige **un punto y el elemento al que pertenece**; se abre su ventana. Con una línea, es el mismo gesto del vector y del actuador lineal: el extremo elegido es la **cabeza** (ver [Cabeza y cola](02-dibujar.md#cabeza-y-cola)).
 
 ### Según el punto elegido
 

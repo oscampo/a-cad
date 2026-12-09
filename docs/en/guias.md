@@ -1,4 +1,4 @@
-<!-- es: b00bce83a3 -->
+<!-- es: 5851b1aa0a -->
 # Task guides
 
 Each guide solves a concrete task, step by step, with an example drawing that opens in the app. For the detail of each tool, follow the links to the chapter that explains it.
@@ -90,7 +90,7 @@ Three forces placed head to tail and their resultant: when you move a point, the
 ### Steps
 
 1. With ![Line](../icons/line.svg) Line (L), draw three chained lines (the end of one is the start of the next) and a fourth from the first point to the last.
-2. Convert each line into a vector: select the line and **one of its ends**, which will be the **head** (the end the force points to), and choose ![Vector](../icons/vector.svg) [Vector (W)](02-dibujar.md#vector-w) in the Line dropdown. It is the same gesture as for the [leader and the linear actuator](02-dibujar.md#head-and-tail-one-gesture).
+2. Convert each line into a vector: select the line and **one of its ends**, which will be the **head** (the end the force points to), and choose ![Vector](../icons/vector.svg) [Vector (W)](02-dibujar.md#vector-w) in the Line dropdown. It is the same gesture as for the [leader and the linear actuator](02-dibujar.md#head-and-tail).
 3. Each vector shows its magnitude as text at the midpoint. The fourth, from the tail of the first to the head of the last, is the resultant.
 4. Drag a point: the magnitudes update by themselves.
 

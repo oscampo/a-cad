@@ -1,4 +1,4 @@
-<!-- es: 249c4d0f1b -->
+<!-- es: b7f8569610 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -281,7 +281,7 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 
 ## Leaders
 
-**Leaders** (annotations): with the dimension tool (or the ![Distance](../icons/dim-dist.svg) Distance button), choose **a point and the element it belongs to**; its window opens. With a line, it is the same gesture as for the vector and the linear actuator: the chosen end is the **head** (see [Head and tail](02-dibujar.md#head-and-tail-one-gesture)).
+**Leaders** (annotations): with the dimension tool (or the ![Distance](../icons/dim-dist.svg) Distance button), choose **a point and the element it belongs to**; its window opens. With a line, it is the same gesture as for the vector and the linear actuator: the chosen end is the **head** (see [Head and tail](02-dibujar.md#head-and-tail)).
 
 ### Depending on the chosen point
 
