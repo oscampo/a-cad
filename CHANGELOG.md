@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Corregido
+- Spline: **la vista previa de la curva desaparecía al dibujar con el dedo** (modo «dedo dibuja»). Al levantar el dedo no queda cursor, y la curva por los puntos ya fijados se dibujaba solo con cursor, así que entre toque y toque no se veía nada. Ahora se dibuja siempre (con ratón sigue llegando hasta el cursor) y se marcan con un aro el último punto (tocarlo termina) y, con tres o más puntos, el primero (tocarlo cierra la curva). El trazo pasa de gris a azul, como el de las demás herramientas.
 - Scripts: **el aviso de «llamada suelta» no salía si el encabezado llevaba un espacio tras el `%`** (`% pendspring(pto):`). Una llamada sin `r:` ni `=` (`pendspring(p100)`) no se evalúa, pero no decía nada y parecía que el script no dibujaba. Ahora avisa, y ▶ en un texto manual así dice lo mismo en vez de «no calcula ni dibuja nada». El aviso también deja claro que solo asignarla (`r:pendspring(p100)`) la ejecuta y dibuja; con `=` solo muestra su valor.
 
 ## v3.1.0 (2026-12-09)
