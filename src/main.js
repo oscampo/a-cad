@@ -2188,6 +2188,10 @@ function drawPreview(c) {
       label(c, 'R' + fmt(r / view.s), cc.x, cc.y - r - 14, null, theme.accent);
     }
   } else if (tool === 'spline' && pending?.ids) splinePreview(null); // con el dedo no hay cursor entre toque y toque
+  else if (tool === 'arc3' && pending?.m) { // el 2.o punto del arco no es un punto del dibujo: sin cursor solo queda su aro
+    const m = toScreen(pending.m);
+    c.save(); c.strokeStyle = theme.accent; c.lineWidth = 1.5 * dpr; c.setLineDash([]); c.beginPath(); c.arc(m.x * dpr, m.y * dpr, 4 * dpr, 0, 7); c.stroke(); c.restore();
+  }
   c.restore();
 }
 
