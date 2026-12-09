@@ -1,6 +1,6 @@
 {
   "name": "a-cad",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "description": "CAD 2D paramétrico para iOS/Android y navegador: restricciones, cotas con fórmulas, cálculo en el dibujo y simulaciones gráficas de mecanismos.",
   "license": "MIT",
   "private": true,
