@@ -134,17 +134,17 @@ function loops(doc) {
 }
 
 // Una linea suelta que llama a una funcion propia («iso("T"; p17)» a secas) no se evalua: ni muestra, ni asigna, ni dibuja, y tampoco da error. Se avisa.
-const FN_DEF = /^\s*%([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\(/;
-function bareCalls(doc) {
-  const texts = Object.values(doc.texts || {}), fns = new Set(texts.map((t) => FN_DEF.exec(String(t.text ?? ''))?.[1]).filter(Boolean));
+const FN_DEF = /^\s*%\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\(/;
+export function bareCalls(doc, only = null) { // only: el id de un solo texto (▶ dice por qué un texto de solo una llamada suelta no hace nada)
+  const all = Object.values(doc.texts || {}), fns = new Set(all.map((t) => FN_DEF.exec(String(t.text ?? ''))?.[1]).filter(Boolean));
   if (!fns.size) return [];
   const out = [];
-  for (const t of texts) {
+  for (const t of only ? [doc.texts?.[only]].filter(Boolean) : all) {
     const src = String(t.text ?? '');
     if (!src.includes('$$')) continue;
     for (const tk of calcParse(src)) if (tk.t === 'math') for (const p of tk.lines.flat()) {
       const m = p.k === 'code' && /^\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\s*\(/.exec(p.s);
-      if (m && fns.has(m[1])) out.push(`«${p.s.trim()}» es una llamada suelta y no se evalúa. Para usar «${m[1]}», asígnala (r:${p.s.trim()}) o muéstrala (${p.s.trim()}=)`);
+      if (m && fns.has(m[1])) out.push(`«${p.s.trim()}» es una llamada suelta y no se evalúa. Para usar «${m[1]}», asígnala (r:${p.s.trim()}): así se ejecuta y, si dibuja, dibuja. Con «${p.s.trim()}=» solo se muestra su valor`);
     }
   }
   return out;
@@ -399,7 +399,7 @@ export function runGen(doc, ns) {
   if (!total) { // un texto de solo cálculo: ▶ lo deja ejecutado (t.ran), así lo que define y calcula vale en todo el archivo; otro texto manual que define los mismos nombres deja de valer
     const names = (x) => new Set(calcStmts(x.text).filter((q) => q.k === 'def').map((q) => normName(q.name)));
     const mine = names(t);
-    if (!mine.size && !calcStmts(t.text).length) { out.notes.push('el texto no calcula ni dibuja nada'); return out; }
+    if (!mine.size && !calcStmts(t.text).length) { out.notes.push(bareCalls(doc, ns)[0] || 'el texto no calcula ni dibuja nada'); return out; }
     for (const [id, o] of Object.entries(doc.texts || {})) if (id !== ns && o.manual && o.ran && typeof o.text === 'string' && [...names(o)].some((n) => mine.has(n))) delete o.ran;
     t.ran = true; out.ok = true; out.ran = true; out.notes.push('el texto quedó ejecutado: lo que define y calcula vale en el archivo (el interruptor «Ejecución manual» lo sigue apagando)');
     return out;
