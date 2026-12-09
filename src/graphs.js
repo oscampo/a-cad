@@ -15,6 +15,7 @@ import { parseRange, rangeValues } from './tvars.js';
 import { autoUnit, sameDim } from './units.js';
 
 export const GRAPH_COLORS = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2'];
+export const GRAPH_COLORS_BP = ['#9fe0ff', '#ff9a8a', '#a7f3a0', '#e0b3ff', '#ffd166', '#7ee8e8']; // sobre el papel azul del modo Plano: las del mismo orden, claras (solo para las series sin color propio)
 const DEG = 180 / Math.PI;
 // Los valores de una variable vector, fila o columna (los rangos son columnas); null si no es un vector.
 const flatVec = (x) => (x?.vec ? x.vec : x?.mat && x.mat.length > 1 && x.mat.every((r) => r.length === 1) ? x.mat.map((r) => r[0]) : null);
@@ -350,7 +351,7 @@ function* graphGen(doc, g, solveFn) {
     const un = (s) => (units.get(s) ? s + ' (' + units.get(s).name + ')' : s), label = un(sp.y) + ' vs ' + un(sp.x);
     if (!pts.length && errs[i] && !out.error) out.error = '«' + label + '»: ' + errs[i];
     const st = sp.style, col = st?.color ? (LINE_COLORS[st.color] || st.color) : GRAPH_COLORS[i % GRAPH_COLORS.length];
-    out.series.push({ label, pts, color: col, line: st ? st.line : '-', marker: st ? st.marker : '', ax: sp.ax, ay: sp.ay, tx: sp.x === 't', sx: sp.x, sy: sp.y });
+    out.series.push({ label, pts, color: col, ...(st?.color ? {} : { ci: i % GRAPH_COLORS.length }), line: st ? st.line : '-', marker: st ? st.marker : '', ax: sp.ax, ay: sp.ay, tx: sp.x === 't', sx: sp.x, sy: sp.y });
   });
   // Funciones de x e y («phi(x,y)», «phi(x,y)=-2»): curvas de nivel sobre una rejilla de la ventana de los ejes x e y (como la x generica: sin definir ni x ni y).
   // Cada nivel es una serie oculta de la leyenda con sus polilineas separadas por un punto vacio; una serie de cabecera dibuja el marco del dominio y da el nombre.

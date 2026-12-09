@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="A-CAD">
 <meta name="description" content="CAD 2D paramétrico para iOS/Android y navegador: restricciones, cotas con fórmulas, cálculo en el dibujo y simulaciones gráficas de mecanismos.">
 <meta name="theme-color" content="#1f2937">
+<script>try { var m = localStorage.getItem("a-cad-theme"); if (m === "light" || m === "dark" || m === "blueprint") document.documentElement.setAttribute("data-theme", m); } catch (e) {}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
@@ -20,7 +21,7 @@
   --btn: #ffffff; --sel: #f59e0b;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     --bg: #111827; --fg: #f3f4f6; --muted: #9ca3af; --grid: #1f2937; --grid2: #374151;
     --panel: #1f2937; --line: #374151; --accent: #3b82f6; --btn: #111827; --sel: #fbbf24;
   }
@@ -28,6 +29,15 @@
 :root[data-theme="dark"] {
   --bg: #111827; --fg: #f3f4f6; --muted: #9ca3af; --grid: #1f2937; --grid2: #374151;
   --panel: #1f2937; --line: #374151; --accent: #3b82f6; --btn: #111827; --sel: #fbbf24;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+/* Plano (blueprint): papel cianotipo, trazo blanco azulado y rejilla de líneas más claras, como los planos técnicos antiguos */
+:root[data-theme="blueprint"] {
+  --bg: #0f3d7a; --fg: #eaf3ff; --muted: #a3bfe6; --grid: #1a4f94; --grid2: #2a68b0;
+  --panel: #0b3066; --line: #2f66ab; --accent: #8fd3ff; --accent-fg: #06264d; --warn: #ff9a8a;
+  --btn: #0f3d7a; --sel: #ffd166;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } /* sin zoom por doble toque en ninguna zona (el lienzo lo reduce a none) */
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.3 -apple-system, system-ui, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none; }
@@ -628,6 +638,7 @@ body.nopanel #panel { display: none; }
 <dialog id="dlgCfg"><form method="dialog">
   <p style="margin:0 0 6px"><b>Configuración</b></p>
   <p style="margin:8px 0 2px;font-size:13px"><b>General</b></p>
+  <div class="row"><label for="cfgTheme">Apariencia</label><select id="cfgTheme" title="Claro, oscuro o plano (azul de cianotipo, como los planos técnicos antiguos). «Sistema» sigue al dispositivo. Se guarda en este dispositivo y no cambia lo que se exporta."><option value="">Sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option><option value="blueprint">Plano (blueprint)</option></select></div>
   <div class="row"><label for="cfgLang">Idioma</label><select id="cfgLang" title="Idioma de la interfaz (se guarda en este dispositivo). La ayuda y el manual siguen en español."><option value="es">Español</option><option value="en">English</option></select></div>
   <div class="row"><label for="cfgCc">Sugerencias al escribir</label><select id="cfgCc" title="En el cuadro de ecuación del dibujo: la lista de variables, funciones y bibliotecas que existen en ese lugar de la página. Automáticas aparecen con 2 letras; a pedido, con el botón ƒx junto al cuadro o Ctrl+Espacio (se guarda en este dispositivo)."><option value="auto">Automáticas</option><option value="demand">A pedido</option></select></div>
   <div class="row"><label for="cfgDec">Indicador decimal</label><select id="cfgDec" title="Cómo se escriben los decimales en este dibujo. Con punto los argumentos se separan con «,» (max(2.5, 3)); con coma, con «;» (max(2,5; 3)) y las matrices llevan «;» entre elementos y «|» entre filas ([1; 2 | 3; 4]). Al cambiarlo se reescriben las fórmulas que ya tiene el dibujo."><option value="">Sin elegir (acepta las dos formas)</option><option value=".">Punto (1.5)</option><option value=",">Coma (1,5)</option></select></div>

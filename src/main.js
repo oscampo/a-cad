@@ -26,7 +26,7 @@ import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './v
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
 import { graphPool } from './graphpool.js';
-import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES } from './graphs.js';
+import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
 import { textValue, hasMath } from './text.js';
@@ -129,6 +129,7 @@ let actHits = [], sim = null, simT = 0, graphStale = false, simRaf = 0, simPlayF
 const pointers = new Map();
 let gesture = null;
 let spaceDown = false, shiftDown = false;
+let themeName = ''; // 'light' | 'dark' | 'blueprint' | '' (sigue al sistema)
 let theme = { fg: '#111', bg: '#fff', muted: '#888', grid: '#eee', grid2: '#ddd', accent: '#2563eb', sel: '#f59e0b', warn: '#dc2626' };
 
 // ---------------------------------------------------------------- utilidades
@@ -145,7 +146,10 @@ function toast(msg, ms = 2600) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
+// color de una serie de gráfica: «fg» es el del papel; en el modo Plano las series sin color propio usan la paleta clara (solo en pantalla: una exportación usa su propio fondo)
+const serCol = (s, o) => (s.color === 'fg' ? o.fg : themeName === 'blueprint' && s.ci !== undefined && o.bg === theme.bg ? GRAPH_COLORS_BP[s.ci] : s.color);
 function readTheme() {
+  themeName = document.documentElement.getAttribute('data-theme') || '';
   const cs = getComputedStyle(document.documentElement);
   const g = (n, d) => cs.getPropertyValue(n).trim() || d;
   theme = { fg: g('--fg', '#111'), bg: g('--bg', '#fff'), muted: g('--muted', '#888'), grid: g('--grid', '#eee'), grid2: g('--grid2', '#ddd'), accent: g('--accent', '#2563eb'), sel: g('--sel', '#f59e0b'), warn: g('--warn', '#dc2626') };
@@ -4514,7 +4518,7 @@ function drawSample(canvas, pattern, color) {
 
 function syncPanel() {
   $('cfgCc').value = ccMode();
-  $('cfgLang').value = getLang(); $('cfgDec').value = doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : ''; // sin elegir: dibujos anteriores
+  $('cfgTheme').value = getThemeMode(); $('cfgLang').value = getLang(); $('cfgDec').value = doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : ''; // sin elegir: dibujos anteriores
   $('docAngles').value = doc.angles === 'rad' ? 'rad' : 'deg';
   $('docUnits').value = doc.units === 'US' ? 'US' : 'SI';
   $('docSci').value = String(doc.sciAt ?? SCI_DEFAULT);
@@ -5421,7 +5425,7 @@ function drawGraphs(c, o) {
       c.font = F(fs);
       c.save(); c.beginPath(); c.rect(px, py, pw, ph); c.clip();
       D.series.forEach((s) => {
-        const X = posX(s.ax), Y = posY(s.ay), col = s.color === 'fg' ? o.fg : s.color;
+        const X = posX(s.ax), Y = posY(s.ay), col = serCol(s, o);
         c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.8 * dpr;
         if (s.line) {
           c.setLineDash(seriesDash(s.line)); c.beginPath();
@@ -5457,7 +5461,7 @@ function drawGraphs(c, o) {
       c.restore();
       if (D.error) { c.textAlign = 'right'; c.fillStyle = '#dc2626'; c.fillText('⚠ ' + D.error.slice(0, 70), x0 + W - 6 * dpr, y0 + H - 7 * dpr); }
     }
-    if (D) { c.textAlign = 'left'; D.series.filter((s) => !s.hide).forEach((s, i) => { const ly = y0 + (g.title ? 24 : 10) * dpr + i * 13 * dpr, col = s.color === 'fg' ? o.fg : s.color; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.8 * dpr; if (s.line) { c.setLineDash(seriesDash(s.line)); c.beginPath(); c.moveTo(x0 + 6 * dpr, ly); c.lineTo(x0 + 24 * dpr, ly); c.stroke(); c.setLineDash([]); } if (s.marker || !s.line) drawMarker(c, s.marker || 'o', x0 + 15 * dpr, ly, 3.5 * dpr); c.fillStyle = o.fg; c.fillText(s.label + (s.ax === 'x2' || s.ay === 'y2' ? ' (' + (s.ax === 'x2' ? 'x2' : '') + (s.ax === 'x2' && s.ay === 'y2' ? ', ' : '') + (s.ay === 'y2' ? 'y2' : '') + ')' : ''), x0 + 28 * dpr, ly); }); }
+    if (D) { c.textAlign = 'left'; D.series.filter((s) => !s.hide).forEach((s, i) => { const ly = y0 + (g.title ? 24 : 10) * dpr + i * 13 * dpr, col = serCol(s, o); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.8 * dpr; if (s.line) { c.setLineDash(seriesDash(s.line)); c.beginPath(); c.moveTo(x0 + 6 * dpr, ly); c.lineTo(x0 + 24 * dpr, ly); c.stroke(); c.setLineDash([]); } if (s.marker || !s.line) drawMarker(c, s.marker || 'o', x0 + 15 * dpr, ly, 3.5 * dpr); c.fillStyle = o.fg; c.fillText(s.label + (s.ax === 'x2' || s.ay === 'y2' ? ' (' + (s.ax === 'x2' ? 'x2' : '') + (s.ax === 'x2' && s.ay === 'y2' ? ', ' : '') + (s.ay === 'y2' ? 'y2' : '') + ')' : ''), x0 + 28 * dpr, ly); }); }
     if (o.ui && gsel.has(id) && tool === 'select') { // resaltada: borde grueso y, la de un toque, manijas en esquinas y centros de lados
       c.strokeStyle = theme.sel; c.lineWidth = 2.5 * dpr; c.strokeRect(x0, y0, W, H);
       c.fillStyle = o.bg; c.lineWidth = 1.5 * dpr;
@@ -7023,6 +7027,16 @@ $('docMargin').onchange = pageNum('m', 0);
 $('tCfg').onclick = () => { syncPanel(); $('dlgCfg').showModal(); };
 $('cfgOk').onclick = () => $('dlgCfg').close();
 $('cfgLang').onchange = (e) => { setLang(e.target.value); syncPanel(); };
+// Apariencia (por dispositivo, como el idioma): '' sigue al sistema; el atributo data-theme lo leen las variables CSS (index.html) y readTheme() para el lienzo
+const THEME_META = { light: '#f3f4f6', dark: '#1f2937', blueprint: '#0b3066' };
+const getThemeMode = () => { try { const m = localStorage.getItem('a-cad-theme'); return m in THEME_META ? m : ''; } catch (e) { return ''; } };
+function applyThemeMode(m) {
+  const r = document.documentElement;
+  if (m) r.setAttribute('data-theme', m); else r.removeAttribute('data-theme');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_META[m] || (matchMedia('(prefers-color-scheme: dark)').matches ? THEME_META.dark : THEME_META.light));
+  readTheme(); buildSwatches(); draw();
+}
+$('cfgTheme').onchange = (e) => { const m = e.target.value; try { if (m) localStorage.setItem('a-cad-theme', m); else localStorage.removeItem('a-cad-theme'); } catch (err) { /* sin almacenamiento: vale esta sesión */ } applyThemeMode(m); };
 $('cfgCc').onchange = (e) => { try { localStorage.setItem(CC_KEY, e.target.value); } catch { /* sin almacenamiento */ } ccClose(); };
 $('cfgDec').onchange = (e) => {
   const to = e.target.value || null;
@@ -7685,8 +7699,7 @@ async function boot() {
   $('ver').textContent = VERSION;
   $('relTag').textContent = `v${VERSION} ${BUILD}`;
   updateFileTag();
-  readTheme();
-  buildSwatches();
+  applyThemeMode(getThemeMode()); // el atributo ya lo puso el script de index.html; aquí el meta y los colores del lienzo
   for (const [k, n] of FONTS) { const o = document.createElement('option'); o.value = k; o.textContent = n; o.style.fontFamily = fontCss(k); $('dlgTFont').appendChild(o); }
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || 'null');
