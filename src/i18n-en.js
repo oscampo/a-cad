@@ -1986,6 +1986,7 @@ export const EN = {
   "el texto no calcula ni dibuja nada": "the text neither calculates nor draws anything",
   "el texto quedó ejecutado: lo que define y calcula vale en el archivo (el interruptor «Ejecución manual» lo sigue apagando)": "the text was executed: what it defines and calculates now applies in the file (the «Manual execution» switch still turns it off)",
   "Ejecutado: lo que define y calcula vale ahora en el archivo": "Executed: what it defines and calculates now applies in the file",
+  "Fuente de la cota": "Dimension font",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

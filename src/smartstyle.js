@@ -12,7 +12,7 @@ export const STYLE_PROPS = {
   ltype: GRAPHIC, // el texto no tiene tipo de linea
   w: GRAPHIC,
   ls: GRAPHIC, // escala del patron
-  font: ['tx'],
+  font: ['tx', 'lead', 'dim'], // la de una cota o línea indicativa es de la relación misma (con.font), no la de su cuerpo
   h: ['tx'], // altura de la letra
   anchor: ['tx'], // punto de insercion (el punto queda; el texto se acomoda a su alrededor, como en la ventana de propiedades)
 };
@@ -24,17 +24,17 @@ const SHAPES = ['ln', 'ci', 'ar', 'el', 'sp']; // los que se vuelven «construct
 export function styleObjects(doc, sel) {
   const out = [];
   for (const s of sel || []) {
-    let kind = null, obj = null;
+    let kind = null, obj = null, con = null;
     if (COLL[s.k]) { kind = s.k; obj = doc[COLL[s.k]]?.[s.id]; }
-    else if (s.k === 'co') { const c = doc.cons?.[s.id]; if (c?.t === 'LEAD') { kind = 'lead'; obj = leadBody(doc, c) || c; } }
+    else if (s.k === 'co') { const c = doc.cons?.[s.id]; if (c?.t === 'LEAD') { kind = 'lead'; obj = leadBody(doc, c) || c; con = c; } else if (c && c.v !== undefined) { kind = 'dim'; obj = c; con = c; } } // una cota de medida: solo la fuente aplica
     else if (s.k === 'pt' && doc.traces?.[s.id]) { kind = 'trace'; obj = doc.traces[s.id]; }
-    if (obj) out.push({ kind, id: s.id, obj });
+    if (obj) out.push({ kind, id: s.id, obj, ...(con ? { con } : {}) });
   }
   return out;
 }
 
 // Los elementos de la seleccion a los que aplica una propiedad.
-export const targetsOf = (doc, sel, prop) => styleObjects(doc, sel).filter((t) => STYLE_PROPS[prop]?.includes(t.kind));
+export const targetsOf = (doc, sel, prop) => styleObjects(doc, sel).filter((t) => STYLE_PROPS[prop]?.includes(t.kind)).map((t) => (prop === 'font' && t.con ? { ...t, obj: t.con } : t));
 
 // Como esta una propiedad en la seleccion: { n: a cuantos aplica, mixed: no todos la tienen igual, value: la del primero (undefined si n = 0) }.
 export function styleState(doc, sel, prop) {
@@ -47,7 +47,7 @@ export function styleState(doc, sel, prop) {
 export function applyStyleProp(doc, sel, prop, value) {
   const ts = targetsOf(doc, sel, prop);
   for (const t of ts) {
-    t.obj[prop] = value;
+    if (prop === 'font' && t.con && !value) delete t.obj.font; else t.obj[prop] = value; // la fuente de una cota vacía es la de la interfaz: no se guarda
     if (prop === 'ltype' && value === 'constructiva' && SHAPES.includes(t.kind)) { t.obj.color = CLINE_STYLE.color; t.obj.w = CLINE_STYLE.w; } // convertir a constructiva toma su color y grosor
   }
   return ts.length;

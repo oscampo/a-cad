@@ -151,4 +151,18 @@ t('punto de insercion: solo a los textos, varios a la vez; el estado dice si son
   assert.deepEqual(styleState(d, all, 'anchor'), { n: 2, mixed: false, value: 'mc' });
 });
 
+t('la fuente llega a textos, cotas de medida y líneas indicativas (en la relación misma); el color no llega a la cota', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), tip = addPoint(d, 5, 5);
+  const body = addLine(d, a, b, { color: 'auto', ltype: 'continua', w: 2, ls: 1 });
+  const lead = addCon(d, { t: 'LEAD', refs: [tip, body], on: true }), dim = addCon(d, { t: 'DIST', refs: [a, b], v: 10 }), rel = addCon(d, { t: 'HORIZ', refs: [a, b] });
+  const sel = [{ k: 'co', id: lead }, { k: 'co', id: dim }, { k: 'co', id: rel }];
+  assert.equal(applyStyleProp(d, sel, 'font', 'serif'), 2, 'la restricción sin valor no cuenta');
+  assert.equal(d.cons[dim].font, 'serif'); assert.equal(d.cons[lead].font, 'serif'); assert.equal(d.lines[body].font, undefined);
+  assert.equal(d.cons[rel].font, undefined);
+  assert.deepEqual(styleState(d, sel, 'font'), { n: 2, mixed: false, value: 'serif' });
+  assert.equal(applyStyleProp(d, sel, 'color', '#fff'), 1, 'el color solo llega al cuerpo de la línea indicativa');
+  applyStyleProp(d, sel, 'font', ''); assert.ok(!('font' in d.cons[dim]) && !('font' in d.cons[lead]), 'vacía: no se guarda');
+});
+
 console.log(`${passed} pruebas de SmartStyle`);

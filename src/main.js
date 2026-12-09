@@ -1781,8 +1781,8 @@ function drawHatch(c, id, h, o) {
 
 let labelBg = '#fff';
 // Etiqueta de cota con formula («$D/2$», ver splitLabel): se dibuja con el motor de los textos, centrada en (x, y), de px de alto
-function mathLabel(c, src, x, y, id, color, px = 12, edge = null) {
-  const t = { text: src, h: px / view.s, anchor: 'mc' }, f = textFrame(t, measureRel, 'mc'), sc = view.s;
+function mathLabel(c, src, x, y, id, color, px = 12, edge = null, font = '') {
+  const t = { text: src, h: px / view.s, anchor: 'mc', ...(font ? { font } : {}) }, f = textFrame(t, measureRel, 'mc'), sc = view.s;
   const w = f.w * sc + 8 * px / 12, h = Math.max(f.hh * sc + 4, 18 * px / 12);
   if (edge) x += edge === 'l' ? w / 2 : -w / 2; // x es el borde de la caja (el lado de la llamada), no su centro
   const bx = x - w / 2, by = y - h / 2;
@@ -1797,10 +1797,10 @@ function mathLabel(c, src, x, y, id, color, px = 12, edge = null) {
   c.restore();
   if (id) labelHits.push({ x: bx, y: by, w, h, id });
 }
-function label(c, text, x, y, id, color, italic = false, underline = false, px = 12, edge = null) {
-  if (lblIsMath(text)) { mathLabel(c, text, x, y, id, color, px, edge); return; }
+function label(c, text, x, y, id, color, italic = false, underline = false, px = 12, edge = null, font = '') {
+  if (lblIsMath(text)) { mathLabel(c, text, x, y, id, color, px, edge, font); return; }
   c.save();
-  c.font = `${italic ? 'italic ' : ''}${px * dpr}px -apple-system, system-ui, sans-serif`;
+  c.font = `${italic ? 'italic ' : ''}${px * dpr}px ${font ? fontCss(font) : '-apple-system, system-ui, sans-serif'}`;
   c.textBaseline = 'middle'; c.textAlign = 'center';
   // «⌀» al principio (cota de diametro): el simbolo se dibuja como vector, con la altura de las cifras de ESTA fuente (se mide el «0»), no con el glifo
   const dia = text.startsWith(DIAM), rest = dia ? text.slice(DIAM.length) : text;
@@ -1946,7 +1946,7 @@ function drawDim(c, id, k, col, o = null) {
   for (const ar of L.arrows) arrowHead(c, ar, ar.g || L.size);
   c.restore();
   if (L.label?.model) drawLeadLabel(c, L.label, id, col); // linea indicativa: un texto en unidades del dibujo
-  else if (L.label) label(c, L.label.text, L.label.x, L.label.y, id, col, L.label.italic, L.label.underline, L.label.px, L.label.edge);
+  else if (L.label) label(c, L.label.text, L.label.x, L.label.y, id, col, L.label.italic, L.label.underline, L.label.px, L.label.edge, L.label.font);
 }
 
 // Etiqueta de una linea indicativa: un texto con altura en unidades del dibujo y su anclaje en (x, y) de pantalla
@@ -3864,6 +3864,7 @@ let dlgExpr = null; // formula tecleada en la ultima cota (null si fue un numero
 let dlgScale = null; // escala de «valor[*k]» en la ultima cota (null si no la llevaba)
 let dlgScaleExpr = null; // la escala como formula («k», «2*D1»), null si era un numero
 let dlgSrep = false; // la escala de la ultima cota es de representacion (con unidades): no se subraya
+let dlgFont, dlgFontAsk = ''; // fuente de la cota: dlgFontAsk (la actual, '' = la de la interfaz) se muestra con el tamaño; dlgFont, la elegida
 let dlgFs = null, dlgFsAsk = null; // tamaño de letra de la cota: dlgFsAsk (lo fija quien llama) muestra el campo; dlgFs, el elegido
 let dlgLabel = null; // etiqueta libre de la ultima cota («"D"», «$D/2$»), null si no lleva
 let dlgDU = null; // unidad de la etiqueta de la ultima cota de distancia, radio o diametro («in»), null si no lleva
@@ -3873,7 +3874,7 @@ const KEYS = [['π', 'π'], ['√', '√('], ['sin', 'sin('], ['cos', 'cos('], [
 // sopt: false (sin escala) o { scale0: escala actual como texto, measured: medida del dibujo } (cotas de distancia, radio y diametro).
 function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = 'deg', sopt = false) {
   dlgScale = null; dlgScaleExpr = null; dlgDU = null; dlgSrep = false; dlgLabel = null; dlgFs = null;
-  const fsAsk = dlgFsAsk; dlgFsAsk = null;
+  const fsAsk = dlgFsAsk; dlgFsAsk = null; const fontAsk = dlgFontAsk; dlgFontAsk = ''; dlgFont = undefined;
   const layAsk = dlgLayAsk; dlgLayAsk = undefined; dlgLay = undefined;
   const scaleOk = !!sopt;
   const raw = () => splitLabel($('dlgInput').value).body, lblTail = () => { const l = splitLabel($('dlgInput').value).lbl; return l ? `[${l}]` : ''; }; // la etiqueta libre va aparte de la escala y del valor
@@ -3886,7 +3887,7 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
     nameRow.style.display = ctx && ctx.name !== undefined ? 'flex' : 'none';
     if (ctx && ctx.name !== undefined) nameInp.value = ctx.name;
     $('dlgLabel').textContent = labelText;
-    $('dlgFsRow').style.display = fsAsk ? 'flex' : 'none'; if (fsAsk) { $('dlgFs').value = String(fsAsk); $('dlgFsLabel').textContent = dimFsLabel('Letra de la cota'); }
+    $('dlgFsRow').style.display = fsAsk ? 'flex' : 'none'; if (fsAsk) { $('dlgFs').value = String(fsAsk); $('dlgFsLabel').textContent = dimFsLabel('Letra de la cota'); const fo = $('dlgFont'); if (!fo.options.length) for (const [fk, fn] of FONTS) { const op = document.createElement('option'); op.value = fk; op.textContent = fn; op.style.fontFamily = fontCss(fk); fo.appendChild(op); } fo.value = fontAsk; }
     inp.value = String(initial);
     chk.checked = refState; inp.disabled = refState;
     const unitSel = $('dlgUnit');
@@ -3989,7 +3990,7 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
     };
     inp.oninput = showPrev; scInp.oninput = showPrev; sync();
     let done = false;
-    const finish = (v) => { if (done) return; done = true; if (fsAsk && v !== null) { const f = Number(String($('dlgFs').value).replace(',', '.')); dlgFs = doc.dimText ? (f > 0 ? f : null) : f >= 6 && f <= 48 ? f : null; } dlgRef = chk.checked; if (layAsk !== undefined) dlgLay = $('dlgLay').value; dlgUnit = kind === 'angle' ? unitSel.value : null; dlg.close(); resolve(v); };
+    const finish = (v) => { if (done) return; done = true; if (fsAsk && v !== null) { dlgFont = $('dlgFont').value; const f = Number(String($('dlgFs').value).replace(',', '.')); dlgFs = doc.dimText ? (f > 0 ? f : null) : f >= 6 && f <= 48 ? f : null; } dlgRef = chk.checked; if (layAsk !== undefined) dlgLay = $('dlgLay').value; dlgUnit = kind === 'angle' ? unitSel.value : null; dlg.close(); resolve(v); };
     $('dlgOk').onclick = (ev) => {
       ev.preventDefault();
       if (ctx && ctx.name !== undefined) {
@@ -4418,7 +4419,7 @@ async function editDimension(id) {
   if (k.expr && !k.ref) { try { const ev = k.t === 'ANG' ? parseValue(k.expr, { angle: true, radians: u0 === 'rad', vars: varsOf(doc, id) }) : dimEval(k.expr, varsOf(doc, id)).v; if (Math.abs(ev * sc0 - shown) <= 1e-6 * Math.max(1, Math.abs(shown))) initial = k.expr; } catch { /* formula invalida: valor */ } }
   if (sc0 !== 1 && !k.ref) initial = `${initial}[*${k.scaleExpr ?? sc0}]`;
   if (k.lbl) initial = `${initial}[${k.lbl}]`; // su etiqueta libre, al final
-  dlgFsAsk = dimFsShow(k); dlgLayAsk = k.layer || '';
+  dlgFsAsk = dimFsShow(k); dlgLayAsk = k.layer || ''; dlgFontAsk = k.font || '';
   dlgCtx = { vars: varsOf(doc, id), list: varsList(doc, id), except: id, ...(k.name ? { name: k.name, check: (n) => checkName(doc, n, id) } : {}) };
   const val0 = await askNumber((k.name ? k.name + ' · ' : '') + (k.t === 'ANG' ? 'Ángulo (°)' : k.t === 'RAD' ? (isC ? `Diámetro (${DIAM})` : 'Radio (R)') : 'Distancia'), initial, !!k.ref, k.t === 'ANG' ? 'angle' : 'len', u0, k.t !== 'ANG' ? { scale0: k.scale > 0 && k.scale !== 1 ? (k.scaleExpr ?? String(k.scale)) : '', measured: shown, du0: lu ? k.du : '' } : false);
   if (val0 === null || (!dlgRef && k.t !== 'ANG' && val0 <= 0)) return;
@@ -4426,6 +4427,7 @@ async function editDimension(id) {
   if (dlgLay !== undefined) { if (dlgLay) k.layer = dlgLay; else delete k.layer; if (isHidden(doc, k)) toast('La cota quedó en una capa apagada: no se ve, pero sigue midiendo o mandando'); }
   if (dlgName && dlgName !== k.name) renameDim(doc, id, dlgName);
   if (dlgLabel) k.lbl = dlgLabel; else delete k.lbl;
+  if (dlgFont !== undefined) { if (dlgFont) k.font = dlgFont; else delete k.font; }
   if (dlgFs && doc.dimText) { const th = dimFsRead(dlgFs); if (Math.abs(th - dimH(doc, {})) > 1e-9) k.th = th; else delete k.th; } // igual a la del documento: la sigue
   else if (dlgFs && dlgFs !== DIM_FS) k.fs = dlgFs; else if (dlgFs) delete k.fs;
   if (k.t === 'ANG') { if (dlgUnit === 'rad') k.unit = 'rad'; else delete k.unit; opts.angUnit = dlgUnit; persist(); }

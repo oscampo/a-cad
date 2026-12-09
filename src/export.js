@@ -87,13 +87,13 @@ function dimSvg(L, color, leadAttrs = null) {
   if (L.label && !L.label.model) { // la de una linea indicativa sale con los textos
     const b = labelBox(L.label);
     out.push(`<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="3" fill="#fff" fill-opacity="0.85"/>`);
-    const lt = lblTxt(L.label.text), px = L.label.px || 12;
+    const lt = lblTxt(L.label.text), px = L.label.px || 12, ff = L.label.font ? fontCss(L.label.font).replace(/"/g, "'") : 'sans-serif';
     if (lt.startsWith(DIAM)) { // cota de diametro: el simbolo va como vector, de la altura de las cifras (no el glifo de la fuente, que cambia de una a otra)
       const G = diamGeom(0.72 * px), rest = lt.slice(DIAM.length), total = G.w + G.gap + approx(rest) * px, x0 = L.label.edge === 'l' ? L.label.x + 4 * px / 12 : L.label.edge === 'r' ? L.label.x - 4 * px / 12 - total : L.label.x - total / 2, cx = x0 + G.w / 2, cy = L.label.y;
       out.push(`<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(G.r)}" fill="none" stroke="${color}" stroke-width="${n(G.lw)}"/>`);
       out.push(`<line x1="${n(cx - G.dx)}" y1="${n(cy + G.H / 2)}" x2="${n(cx + G.dx)}" y2="${n(cy - G.H / 2)}" stroke="${color}" stroke-width="${n(G.lw)}"/>`);
-      out.push(`<text x="${n(x0 + G.w + G.gap)}" y="${n(L.label.y)}" font-family="sans-serif" font-size="${n(px)}" text-anchor="start" dominant-baseline="central"${L.label.italic ? ' font-style="italic"' : ''}${L.label.underline ? ' text-decoration="underline"' : ''} fill="${color}">${esc(rest)}</text>`);
-    } else out.push(`<text x="${n(L.label.edge === 'l' ? L.label.x + 4 * px / 12 : L.label.edge === 'r' ? L.label.x - 4 * px / 12 : L.label.x)}" y="${n(L.label.y)}" font-family="sans-serif" font-size="${n(px)}" text-anchor="${L.label.edge === 'l' ? 'start' : L.label.edge === 'r' ? 'end' : 'middle'}" dominant-baseline="central"${L.label.italic ? ' font-style="italic"' : ''}${L.label.underline ? ' text-decoration="underline"' : ''} fill="${color}">${esc(lt)}</text>`);
+      out.push(`<text x="${n(x0 + G.w + G.gap)}" y="${n(L.label.y)}" font-family="${ff}" font-size="${n(px)}" text-anchor="start" dominant-baseline="central"${L.label.italic ? ' font-style="italic"' : ''}${L.label.underline ? ' text-decoration="underline"' : ''} fill="${color}">${esc(rest)}</text>`);
+    } else out.push(`<text x="${n(L.label.edge === 'l' ? L.label.x + 4 * px / 12 : L.label.edge === 'r' ? L.label.x - 4 * px / 12 : L.label.x)}" y="${n(L.label.y)}" font-family="${ff}" font-size="${n(px)}" text-anchor="${L.label.edge === 'l' ? 'start' : L.label.edge === 'r' ? 'end' : 'middle'}" dominant-baseline="central"${L.label.italic ? ' font-style="italic"' : ''}${L.label.underline ? ' text-decoration="underline"' : ''} fill="${color}">${esc(lt)}</text>`);
   }
   return out;
 }

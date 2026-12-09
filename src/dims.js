@@ -468,6 +468,7 @@ export function layoutDim(doc, k, view) {
   const L = layoutDimBase(doc, k, view);
   L.size = dimGainV(doc, k, view); // flechas y letra con el tamaño de la cota
   if (L.label) L.label.px = DIM_FS * L.size;
+  if (L.label && k.font && !L.label.font) L.label.font = k.font; // la fuente propia de la cota (la línea indicativa ya la lleva)
   if (L.label) { L.label.italic = !!k.ref; L.label.underline = isScaledDim(k); } // a escala: subrayada
   return L;
 }
