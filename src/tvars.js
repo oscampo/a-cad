@@ -404,7 +404,7 @@ function readingEvents(doc, probes = []) {
   const out = [];
   for (const it of readingItems(doc, probes)) {
     if (it.probe !== undefined) { out.push({ kind: 'dim', id: it.probe, name: it.pname }); continue; }
-    if (it.t.manual && !it.t.lib && it.tid !== manualRun) continue; // apagado: ver arriba
+    if (it.t.manual && !it.t.ran && !it.t.lib && it.tid !== manualRun) continue; // apagado: ver arriba
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {

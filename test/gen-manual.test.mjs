@@ -95,10 +95,11 @@ t('un texto con error no crea nada al ejecutar', () => {
   assert.equal(r.ok, false);
 });
 
-t('un texto que no dibuja avisa', () => {
+t('un texto que solo calcula: ▶ lo deja ejecutado', () => {
   const { d, tid } = mk('$$x:3$$', true);
   const r = runGen(d, tid);
-  assert.equal(r.ok, false); assert.ok(r.notes[0].includes('no dibuja nada'));
+  assert.equal(r.ok, true); assert.equal(d.texts[tid].ran, true);
+  const e = mk('$$x:3$$', true); e.d.texts[e.tid].text = 'hola'; assert.equal(runGen(e.d, e.tid).ok, false); // sin cálculo ni dibujo: avisa
 });
 
 console.log(`${passed} pruebas de ejecucion manual`);

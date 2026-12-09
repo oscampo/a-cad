@@ -63,11 +63,11 @@ t('▶ (runGen) ejecuta el texto aunque esté en manual, y el resto sigue como e
   assert.equal(val(d, 'p'), undefined); // fuera de la ejecucion manual, el texto sigue apagado
 });
 
-t('▶ sobre un texto de solo cálculo dice por qué no hace nada', () => {
+t('▶ sobre un texto de solo cálculo lo ejecuta (queda t.ran) y avisa que quedó ejecutado', () => {
   const { d, T } = mk();
   const id = T('$$x:5$$', { manual: true });
   const r = runGen(d, id);
-  assert.equal(r.ok, false); assert.match(r.notes.join(' '), /Ejecución manual/);
+  assert.equal(r.ok, true); assert.match(r.notes.join(' '), /ejecutado/); assert.equal(d.texts[id].ran, true);
 });
 
 t('una gráfica que depende de una variable que falló nombra la causa, no un «No reconozco»', () => {
@@ -79,6 +79,19 @@ t('una gráfica que depende de una variable que falló nombra la causa, no un «
   assert.ok(why, 'R debe fallar o el caso no prueba nada');
   assert.doesNotMatch(r.error || '', /No reconozco/);
   assert.match(r.error || '', /«R» no se pudo calcular/);
+});
+
+t('▶ sobre un texto manual de solo cálculo lo deja ejecutado: sus resultados valen en el archivo y el otro con el mismo nombre deja de valer', () => {
+  const { d, T } = mk();
+  const a = T('$$x:5$$', { manual: true }), b = T('$$x:7$$', { manual: true }); T('$$y:x*2$$');
+  assert.equal(val(d, 'x'), undefined);
+  let r = runGen(d, a);
+  assert.ok(r.ok && r.ran); assert.equal(val(d, 'x'), 5); assert.equal(val(d, 'y'), 10);
+  assert.match(shown(d, a), /5/);
+  r = runGen(d, b); assert.ok(r.ok);
+  assert.equal(val(d, 'x'), 7); assert.equal(val(d, 'y'), 14); assert.ok(!d.texts[a].ran);
+  delete d.texts[b].manual; delete d.texts[b].ran; d.texts[a].manual = true; // el interruptor manda sobre lo ejecutado
+  assert.equal(val(d, 'x'), 7);
 });
 
 console.log(passed + ' pruebas de ejecución manual pasaron');

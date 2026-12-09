@@ -2428,6 +2428,7 @@ function playText(id) {
   const r = runGen(doc, id);
   if (!r.ok) { rollback(); toast(r.errs[0] || r.notes[0] || 'No se pudo ejecutar'); draw(); return; }
   if (r.group) sel = grpLeaves(doc, r.group).filter((s) => s.k !== 'pt');
+  if (r.ran) { toast('Ejecutado: lo que define y calcula vale ahora en el archivo'); afterChange(); draw(); return; }
   toast(r.n === 1 ? 'Ejecutado: 1 elemento' : r.group ? `Ejecutado: ${r.n} elementos, en un grupo` : `Ejecutado: ${r.n} elementos`);
   if (r.notes[0]) setTimeout(() => toast(r.notes[0]), 1800);
   afterChange(); draw();
@@ -6414,8 +6415,8 @@ function openProps(h, extra) {
         const before = textVarErrors(doc); // el cambio es legitimo (no se deshace), pero si destapa un error que antes no se veia, se dice cual
         pushUndo();
         const t = propObj();
-        if (mn.checked) { const n = adoptGen(doc, propT.id, runLabel(t.text)); t.manual = true; toast(n ? `Ejecución manual: lo que dibujaba en vivo (${n}) pasó a ser libre; el texto ya solo dibuja al pulsar ▶` : 'Ejecución manual: el texto ya no se ejecuta solo; si dibuja, lo hace al pulsar ▶ y lo dibujado queda libre'); }
-        else { delete t.manual; toast('Ejecución automática: el texto vuelve a ejecutarse solo (y a dibujar y gobernar lo suyo, si dibuja); lo que ejecutaste antes queda como objetos normales'); }
+        if (mn.checked) { const n = adoptGen(doc, propT.id, runLabel(t.text)); t.manual = true; delete t.ran; toast(n ? `Ejecución manual: lo que dibujaba en vivo (${n}) pasó a ser libre; el texto ya solo dibuja al pulsar ▶` : 'Ejecución manual: el texto ya no se ejecuta solo; si dibuja, lo hace al pulsar ▶ y lo dibujado queda libre'); }
+        else { delete t.manual; delete t.ran; toast('Ejecución automática: el texto vuelve a ejecutarse solo (y a dibujar y gobernar lo suyo, si dibuja); lo que ejecutaste antes queda como objetos normales'); }
         afterChange(); draw();
         const bad = textVarErrors(doc).find((e) => !before.some((b) => b.key === e.key));
         if (bad) toast('⚠ ' + bad.msg, 8000);

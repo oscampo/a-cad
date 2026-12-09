@@ -4,7 +4,7 @@
 // texto que lo genera) y se reemplaza al regenerar, de modo que las cotas y restricciones que el usuario le puso siguen ahi. Sin DOM: lo prueba
 // test/gen.test.mjs. doc.gen = { map: { 'texto/nombre': id } } es la fuente de verdad de que es generado (no una marca en cada elemento: una
 // copia tiene un id nuevo y por eso ya no lo es).
-import { setGenSink, GEN_RE, GEN_FUNCS } from './expr.js';
+import { setGenSink, GEN_RE, GEN_FUNCS, normName } from './expr.js';
 import { textVars, checkElName } from './params.js';
 import { calcStmts, calcParse, withManualRun } from './tvars.js';
 import { addPoint, addLine, addCircle, addArc, addEllipse, addSpline, allLtypes, deleteItems, nextId, dissolveCtr, addGrp } from './model.js';
@@ -396,7 +396,14 @@ export function runGen(doc, ns) {
   if (bad.has(ns) && !out.errs.length) out.errs.push('el texto tiene un error: corrígelo antes de ejecutarlo');
   if (out.errs.length) return out;
   const total = req.pts.size + req.lines.size + req.circles.size + req.arcs.size + req.splines.size + req.ellipses.size;
-  if (!total) { out.notes.push('el texto no dibuja nada (point, line, circle, arc, ellipse, spline). Con «Ejecución manual» no se ejecuta solo: desmárcala para que calcule y defina'); return out; }
+  if (!total) { // un texto de solo cálculo: ▶ lo deja ejecutado (t.ran), así lo que define y calcula vale en todo el archivo; otro texto manual que define los mismos nombres deja de valer
+    const names = (x) => new Set(calcStmts(x.text).filter((q) => q.k === 'def').map((q) => normName(q.name)));
+    const mine = names(t);
+    if (!mine.size && !calcStmts(t.text).length) { out.notes.push('el texto no calcula ni dibuja nada'); return out; }
+    for (const [id, o] of Object.entries(doc.texts || {})) if (id !== ns && o.manual && o.ran && typeof o.text === 'string' && [...names(o)].some((n) => mine.has(n))) delete o.ran;
+    t.ran = true; out.ok = true; out.ran = true; out.notes.push('el texto quedó ejecutado: lo que define y calcula vale en el archivo (el interruptor «Ejecución manual» lo sigue apagando)');
+    return out;
+  }
   const made = new Map(), ids = [], note = (m) => out.notes.push(m); // made: llave de la peticion -> id nuevo
   const STYLE = (s) => ({ color: 'auto', ltype: s || 'continua', w: 2, ls: 1 });
   const ltOk = (s) => s === undefined || s in allLtypes(doc);
