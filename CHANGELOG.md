@@ -2,6 +2,11 @@
 
 Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo que puede hacer que un dibujo anterior se vea o calcule distinto) y **Corregido**. Cada punto empieza por el área (Textos, Cotas, Árbol de elementos…) y una frase con lo esencial; el resto es el detalle. Las versiones anteriores a la v1.9.0 están en un solo bloque. Los cambios que todavía no tienen versión van en «Sin publicar».
 
+## Sin publicar
+
+### Corregido
+- Scripts: **el aviso de «llamada suelta» no salía si el encabezado llevaba un espacio tras el `%`** (`% pendspring(pto):`). Una llamada sin `r:` ni `=` (`pendspring(p100)`) no se evalúa, pero no decía nada y parecía que el script no dibujaba. Ahora avisa, y ▶ en un texto manual así dice lo mismo en vez de «no calcula ni dibuja nada». El aviso también deja claro que solo asignarla (`r:pendspring(p100)`) la ejecuta y dibuja; con `=` solo muestra su valor.
+
 ## v3.1.0 (2026-12-09)
 
 ### Nuevo

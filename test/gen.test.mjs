@@ -1,7 +1,7 @@
 // Dibujo generado por scripts: point/line/circle en los textos, reconciliados con el dibujo (gen.js).
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addText, addCon, deleteItems } from '../src/model.js';
-import { regenerate, isGen, genSet, genOwners, releaseGen } from '../src/gen.js';
+import { regenerate, runGen, isGen, genSet, genOwners, releaseGen } from '../src/gen.js';
 import { evalExpr } from '../src/expr.js';
 import { textVars } from '../src/params.js';
 
@@ -632,6 +632,15 @@ t('error("mensaje") detiene la funcion con ese mensaje; el mensaje debe ser una 
   const e = newDoc();
   addText(e, addPoint(e, 0, 100), '%g(v):\n  error(3)', {}); addText(e, addPoint(e, 0, 50), '$$r:g(1)$$', {});
   assert.ok([...textVars(e).errs.values()].some((m) => /el mensaje debe ser una cadena/.test(m)));
+});
+
+t('el aviso de llamada suelta también sirve con un espacio tras el «%» del encabezado, y ▶ en un texto manual así dice por qué no dibuja', () => {
+  const d = newDoc(), P = addPoint(d, 3, 4);
+  addText(d, addPoint(d, 0, 0), '% pend(pto):\n  a:point(pto.x; pto.y)\n  b:circle(a; 1)\n  b', {});
+  const call = addText(d, addPoint(d, 0, -10), '$$pend(' + P + ')$$', { manual: true });
+  assert.ok(regenerate(d).notes.some((m) => /llamada suelta/.test(m) && /r:pend/.test(m)));
+  const r = runGen(d, call);
+  assert.equal(r.ok, false); assert.match(r.notes.join(' '), /llamada suelta/);
 });
 
 t('una llamada suelta a una funcion propia (sin «=» ni asignacion) avisa; asignada o con «=» no', () => {
