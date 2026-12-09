@@ -1,6 +1,6 @@
 # 2. Dibujar
 
-Las herramientas que crean geometría (puntos, líneas, círculos, arcos, elipses, splines, rectángulos y polígonos) y las ayudas al dibujar: el bloqueo suave y el imán a intersecciones.
+Herramientas básicas que crean geometría (puntos, líneas, círculos, arcos, elipses, splines, rectángulos y polígonos) y las ayudas al dibujar: el bloqueo suave y el imán a intersecciones.
 
 [← 1. Empezar](01-empezar.md) · [Índice](README.md) · [3. Seleccionar y editar →](03-seleccionar-y-editar.md)
 
@@ -8,15 +8,15 @@ Las herramientas que crean geometría (puntos, líneas, círculos, arcos, elipse
 
 ## Botones desplegables
 
-Los botones con una esquina marcada son **desplegables**: muestran la última herramienta usada del grupo. Todos los grupos, con lo que trae cada uno, están reunidos en [Botones desplegables](desplegables.md).
+Los botones con una esquina marcada en la parte inferior derecha son **desplegables**: muestran la última herramienta usada del grupo. Todos los grupos, con lo que trae cada uno, están reunidos en [Botones desplegables](desplegables.md).
 
 ## Punto (P)
 
-![Punto](icons/point.svg) **Punto (P)**: sobre una línea o círculo queda restringido a él.
+![Punto](icons/point.svg) **Punto (P)**: permite crear un punto en el espacio gráfico, si se coloca sobre una línea, un arco o un círculo queda restringido a él.
 
 ## Línea (L)
 
-![Línea](icons/line.svg) **Línea (L)**: toca inicio y fin (encadena) o arrastra un segmento.
+![Línea](icons/line.svg) **Línea (L)**: para crearla, toca inicio y fin (en cadena) o arrastra un segmento.
 
 Esc o [Seleccionar](03-seleccionar-y-editar.md#seleccionar-v) termina.
 
@@ -26,7 +26,7 @@ Esc o [Seleccionar](03-seleccionar-y-editar.md#seleccionar-v) termina.
 
 ### Texto de la magnitud
 
-**Posición.** El punto de inserción es el medio del lado superior de la caja, así queda centrada, y por defecto está **alineado con la línea** del vector: gira con ella y se lee de izquierda a derecha.
+**Posición.** El punto de inserción por defecto es la mitad del lado superior de la caja, así queda centrada, y por defecto está **alineado con la línea** del vector: gira con ella y se lee de izquierda a derecha.
 
 **Texto normal.** El texto de la magnitud es un texto normal: se puede mover, cambiar de tamaño o de fuente, o soltar la alineación (Texto → Soltar).
 
@@ -58,7 +58,7 @@ Esc o [Seleccionar](03-seleccionar-y-editar.md#seleccionar-v) termina.
 
 **Exportar.** La flecha sale en el SVG y el DXF (no en el SVG de corte láser, que lo trata como una línea).
 
-## Cabeza y cola: un solo gesto
+## Cabeza y cola
 
 El **vector**, la **línea indicativa** y el **actuador lineal** se definen igual: eliges **una línea y uno de sus extremos**, y ese extremo es la **cabeza** (donde va la punta de la flecha); el otro extremo es la cola.
 
@@ -98,15 +98,7 @@ No sale en el SVG de corte láser salvo que cambies su clase a Corte o Marcado.
 
 También puedes arrastrar desde el centro hasta el extremo del primer eje.
 
-### Qué se puede hacer con ella
-
-Es un elemento propio:
-
-- Se selecciona, se copia y se exporta.
-- Aparece en el [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos).
-- Sus tres puntos (centro, eje 1 y eje 2) se pueden acotar y restringir.
-- Se [recorta](03-seleccionar-y-editar.md#recortar-x), se [extiende](03-seleccionar-y-editar.md#extender-e) hasta ella y admite coincidente y tangente.
-- No admite intersecciones.
+- Una elipse no admite intersecciones.
 
 ## Elipse parcial
 
