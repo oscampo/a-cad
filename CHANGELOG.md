@@ -2,7 +2,7 @@
 
 Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo que puede hacer que un dibujo anterior se vea o calcule distinto) y **Corregido**. Cada punto empieza por el área (Textos, Cotas, Árbol de elementos…) y una frase con lo esencial; el resto es el detalle. Las versiones anteriores a la v1.9.0 están en un solo bloque. Los cambios que todavía no tienen versión van en «Sin publicar».
 
-## Sin publicar
+## v3.0.1 (2026-12-09)
 
 ### Nuevo
 - Configuración: **Apariencia**. Nueva opción en General con **Sistema** (como hasta ahora: sigue al dispositivo), **Claro**, **Oscuro** y **Plano (blueprint)**: papel azul de cianotipo con trazo blanco azulado y rejilla de líneas más claras, como los planos técnicos antiguos. Se guarda en este dispositivo (como el idioma), no en el archivo, y no cambia lo que se exporta. En el modo Plano, las curvas de las gráficas sin color propio usan una paleta clara para verse sobre el azul.
