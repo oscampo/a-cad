@@ -68,6 +68,8 @@ npm test         # pruebas: solver, matemática, matrices, orden de lectura, ár
 npm run build    # compilación en dist/
 ```
 
+**Editar el manual (`docs/`).** La ayuda de la app se genera desde `docs/` y la versión en inglés (`docs/en/`) debe seguir al español. Para no romper el despliegue, `npm install` activa un hook de git (`.githooks/pre-commit`) que, al confirmar un cambio en la documentación, regenera la ayuda, la agrega al commit y corre las pruebas de la documentación. Si algo falla, cancela el commit y dice qué hacer (un título renombrado con enlaces que apuntaban a él, una traducción sin seguir, etc.). Lo mismo se puede correr a mano con `node tools/docs-guard.mjs --explain`. Si el hook no está activo: `git config core.hooksPath .githooks`.
+
 La carpeta `src/` contiene la app, sin framework:
 
 - `main.js`: interfaz y herramientas.

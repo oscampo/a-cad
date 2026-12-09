@@ -20,6 +20,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Documentación y traducciones (con explicación de cómo arreglarla)
+        run: node tools/docs-guard.mjs --explain
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
