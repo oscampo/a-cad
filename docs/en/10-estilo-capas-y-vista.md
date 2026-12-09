@@ -1,4 +1,4 @@
-<!-- es: a0ee25f1be -->
+<!-- es: bf0c58df1e -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -97,6 +97,18 @@ Copy and paste, split and trim keep the layer of the original.
 With the layer off they are not visible and are not exported. A dimension still measures or drives through its formula, for example one that moves a part from a calculation.
 
 **Actuators** also have a layer: you change it in their window (**Layer** field). With the layer off they are not visible, but they keep moving the drawing in the simulation.
+
+## Appearance
+
+**Settings → Appearance** changes the colors of the whole app and the canvas:
+
+- **System** (default): follows the device, light or dark.
+- **Light** and **Dark**: you set them, whatever the device uses.
+- **Blueprint:** cyanotype-blue paper, bluish-white strokes and a grid of lighter lines, like old technical drawings. The curves of graphs that have no color of their own use a light palette so they stand out on the blue.
+
+It is saved **on this device**, like the language, and not in the file. Two people can see the same drawing with different appearances. It does not change what you export either: SVG, PDF and images use their own background.
+
+A color you picked by hand for an element does not change with the appearance. A fixed black stroke will get lost on the dark or blue background; with the **automatic** color the stroke always contrasts.
 
 ## View
 

@@ -271,7 +271,8 @@ El color solo se ve en pantalla: los puntos no salen en las exportaciones.
 ### Dónde se elige
 
 - En el panel [Estilo](10-estilo-capas-y-vista.md#estilo), en **Letra de cotas**: sin cotas seleccionadas cambia la del documento, que siguen todas las que no tienen una propia; con cotas seleccionadas, la suya.
-- En la ventana de cada cota (doble toque), en **Letra de la cota**.
+- En la ventana de cada cota (doble toque), en **Letra de la cota**, junto al tamaño: la **fuente** de esa cota (la de la interfaz si no eliges ninguna). Vale con la opción de la letra de los textos activada o desmarcada, y sale también en el SVG.
+- Varias a la vez: en el panel [Estilo](10-estilo-capas-y-vista.md#estilo), la fila **Fuente** también cambia la de las cotas de medida y las líneas indicativas seleccionadas. Para tomarlas con un cuadro de selección, el filtro de selección debe dejar elegir **cotas y restricciones**; sin ese filtro, el cuadro solo toma elementos.
 
 ### Flechas
 

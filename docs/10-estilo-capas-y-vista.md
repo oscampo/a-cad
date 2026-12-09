@@ -97,6 +97,18 @@ Con la capa apagada no se ven ni se exportan. Una cota sigue midiendo o mandando
 
 Los **actuadores** también tienen capa: la cambias en su ventana (campo **Capa**). Con la capa apagada no se ven, pero siguen moviendo el dibujo en la simulación.
 
+## Apariencia
+
+**Configuración → Apariencia** cambia los colores de toda la app y del lienzo:
+
+- **Sistema** (por defecto): sigue al dispositivo, claro u oscuro.
+- **Claro** y **Oscuro**: los fijas tú, sin importar el dispositivo.
+- **Plano (blueprint):** papel azul de cianotipo, trazo blanco azulado y una rejilla de líneas más claras, como los planos técnicos antiguos. Las curvas de las gráficas que no tienen un color propio usan una paleta clara para verse sobre el azul.
+
+Se guarda **en este dispositivo**, como el idioma, y no en el archivo. Dos personas pueden ver el mismo dibujo con apariencias distintas. Tampoco cambia lo que exportas: el SVG, el PDF y las imágenes usan su propio fondo.
+
+Un color que elegiste a mano para un elemento no cambia con la apariencia. Un trazo negro fijo se perderá sobre el fondo oscuro o azul; con el color **automático** el trazo siempre contrasta.
+
 ## Vista
 
 ![Vista](icons/eye.svg) **Vista** reúne estas opciones:

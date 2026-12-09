@@ -1,4 +1,4 @@
-<!-- es: 1b188a0cd5 -->
+<!-- es: 249c4d0f1b -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -272,7 +272,8 @@ The color is only visible on screen: points do not appear in exports.
 ### Where to choose it
 
 - In the [Style](10-estilo-capas-y-vista.md#style) panel, under **Dimension text**: with no dimensions selected it changes the document's, which all dimensions without their own follow; with dimensions selected, theirs.
-- In each dimension's window (double tap), under **Dimension text**.
+- In each dimension's window (double tap), under **Dimension text**, next to the size: the **font** of that dimension (the interface font if you choose none). It works with the text-font option on or off, and it also comes out in the SVG.
+- Several at once: in the [Style](10-estilo-capas-y-vista.md#style) panel, the **Font** row also changes the font of the selected measurement dimensions and leader lines. To pick them with a selection box, the selection filter must allow **dimensions and constraints**; without that filter, the box only takes elements.
 
 ### Arrows
 
