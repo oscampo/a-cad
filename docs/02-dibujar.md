@@ -58,7 +58,7 @@ Esc o [Seleccionar](03-seleccionar-y-editar.md#seleccionar-v) termina.
 
 **Exportar.** La flecha sale en el SVG y el DXF (no en el SVG de corte láser, que lo trata como una línea).
 
-## Cabeza y cola
+## Cabeza y cola: prueba
 
 El **vector**, la **línea indicativa** y el **actuador lineal** se definen igual: eliges **una línea y uno de sus extremos**, y ese extremo es la **cabeza** (donde va la punta de la flecha); el otro extremo es la cola.
 
