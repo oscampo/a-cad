@@ -5,6 +5,7 @@ import { newDoc, addPoint, addText } from '../src/model.js';
 import { textVarErrors, textVars } from '../src/params.js';
 import { shownText } from '../src/text.js';
 import { runGen } from '../src/gen.js';
+import { computeGraph } from '../src/graphs.js';
 import { setDecimal } from '../src/locale.js';
 
 setDecimal('.');
@@ -67,6 +68,17 @@ t('▶ sobre un texto de solo cálculo dice por qué no hace nada', () => {
   const id = T('$$x:5$$', { manual: true });
   const r = runGen(d, id);
   assert.equal(r.ok, false); assert.match(r.notes.join(' '), /Ejecución manual/);
+});
+
+t('una gráfica que depende de una variable que falló nombra la causa, no un «No reconozco»', () => {
+  const { d, T } = mk();
+  T('$$R:ln(0-1)+sqrt(0-1)*0+(1/0)$$'); T('$$f(t):R_(:,1)+t$$');
+  d.graphs = { g1: { id: 'g1', series: ['f(x) vs x'], x: 0, y: 0, w: 100, h: 60 } };
+  const why = textVarErrors(d).map((e) => e.msg).join('|');
+  const r = computeGraph(d, d.graphs.g1, null);
+  assert.ok(why, 'R debe fallar o el caso no prueba nada');
+  assert.doesNotMatch(r.error || '', /No reconozco/);
+  assert.match(r.error || '', /«R» no se pudo calcular/);
 });
 
 console.log(passed + ' pruebas de ejecución manual pasaron');

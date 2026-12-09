@@ -1982,6 +1982,7 @@ export const EN = {
   "Actualizar": "Update",
   "Ahora no": "Not now",
   "Actualizado de GitHub: {0}": "Updated from GitHub: {0}",
+  "«{0}» no se pudo calcular ({1})": "«{0}» could not be calculated ({1})",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

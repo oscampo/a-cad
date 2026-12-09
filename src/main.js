@@ -6411,11 +6411,14 @@ function openProps(h, extra) {
       const mn = document.createElement('input');
       mn.type = 'checkbox'; mn.checked = !!o.manual; mn.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
       mn.onchange = () => {
+        const before = textVarErrors(doc); // el cambio es legitimo (no se deshace), pero si destapa un error que antes no se veia, se dice cual
         pushUndo();
         const t = propObj();
         if (mn.checked) { const n = adoptGen(doc, propT.id, runLabel(t.text)); t.manual = true; toast(n ? `Ejecución manual: lo que dibujaba en vivo (${n}) pasó a ser libre; el texto ya solo dibuja al pulsar ▶` : 'Ejecución manual: el texto ya no se ejecuta solo; si dibuja, lo hace al pulsar ▶ y lo dibujado queda libre'); }
         else { delete t.manual; toast('Ejecución automática: el texto vuelve a ejecutarse solo (y a dibujar y gobernar lo suyo, si dibuja); lo que ejecutaste antes queda como objetos normales'); }
         afterChange(); draw();
+        const bad = textVarErrors(doc).find((e) => !before.some((b) => b.key === e.key));
+        if (bad) toast('⚠ ' + bad.msg, 8000);
       };
       body.appendChild(propRow('Ejecución manual (el texto no se ejecuta solo: no calcula ni define nada, y si dibuja, solo al pulsar ▶; desmárcala para que se ejecute automáticamente)', mn));
     }

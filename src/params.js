@@ -201,6 +201,20 @@ export function usesTextVars(doc) {
   return drivers(doc).some(([, k]) => k.expr && exprRefs(srcOf(k), (q) => st.names.has(q)).some((n) => st.names.has(n)));
 }
 // Problemas de las definiciones de los textos: [{ key, msg }] (repetidas, que chocan con una cota, que fallan o se piden en circulo).
+// Un error en cascada («No reconozco «R_(:,1)»», porque la variable de texto «R» falló al calcularse) dice la causa de verdad: el
+// motivo por el que «R» falló. Sin esto, una gráfica o una salida que depende de ella acusa a un nombre que sí está definido.
+const ROOT_NAME = /^[A-Za-zα-ωΑ-ΩϑϕϖɛÀ-ÿ_][\wα-ωΑ-ΩϑϕϖɛÀ-ÿ]*(?:\.[A-Za-zα-ωΑ-ΩϑϕϖɛÀ-ÿ_]\w*)?/;
+export function rootCause(doc, msg) {
+  if (typeof msg !== 'string' || !msg.includes('No reconozco')) return msg;
+  let errs;
+  try { errs = textVars(doc).errs; } catch (e) { return msg; }
+  if (!errs?.size) return msg;
+  return msg.replace(/No reconozco «(.+?)»(?: \(no hay una variable con ese nombre\))?/, (all, raw) => {
+    const w = ROOT_NAME.exec(raw)?.[0], base = w && [w, w.replace(/_+$/, '')].find((n) => errs.has(n)), why = base && errs.get(base); // «R_(:,1)»: la variable es «R»
+    return why ? `«${base}» no se pudo calcular (${why.replace(new RegExp('^«' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '»: '), '')})` : all;
+  });
+}
+
 export function textVarErrors(doc) {
   syncUserUnits(doc);
   const ue = [...UDEF_ERR].map(([s, msg]) => ({ key: 'u|' + s + '|' + msg, msg: `${s}: ${msg}` })); // definiciones de unidad que no valen

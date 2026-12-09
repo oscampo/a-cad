@@ -7,7 +7,7 @@
 // se simula el dibujo (en una copia) de t = 0 a doc.tEnd; si solo usa vectores, se grafican tal cual.
 // La variable independiente «x»: si el dibujo ya define x (un rango o un vector) se grafican esos valores, uno por uno; si no, cada grafica
 // usa su propio vector generico de n valores entre los limites de su eje x1 (por defecto GEN_X), asi acercar o mover la ventana la vuelve a muestrear.
-import { varsOf, varsAt } from './params.js';
+import { varsOf, varsAt, rootCause } from './params.js';
 import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } from './expr.js';
 import { actDisp, simBegin, simStep } from './actuators.js';
 import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
@@ -479,13 +479,14 @@ function* graphGen(doc, g, solveFn) {
   return out;
 }
 
+const withCause = (doc, r) => { if (r?.error) r.error = rootCause(doc, r.error); return r; }; // el error de una gráfica que depende de una variable que falló nombra esa variable y su motivo
 export function computeGraph(doc, g, solveFn) {
   const it = graphGen(doc, g, solveFn);
   let arg;
   for (;;) {
     const s = it.next(arg);
     arg = undefined;
-    if (s.done) return s.value;
+    if (s.done) return withCause(doc, s.value);
     if (s.value?.batch) { const t0 = performance.now(), vals = s.value.local(s.value.batch); arg = { vals, ms: performance.now() - t0 }; } // un lote de puntos de un campo: aqui mismo
   }
 }
@@ -530,7 +531,7 @@ export function computeGraphAsync(doc, g, solveFn, { stale = () => false, busy =
           if (busy()) return void setTimeout(run, 100);
           const s = it.next(arg);
           arg = undefined;
-          if (s.done) return resolve(s.value);
+          if (s.done) return resolve(withCause(doc, s.value));
           if (s.value?.batch) return void batch(s.value).then((r) => { if (!r) return resolve(null); arg = r; run(); }, (e) => resolve({ series: [], error: e.message }));
           onStep(s.value);
           if (performance.now() - t0 > 25) return void setTimeout(run, 0);
