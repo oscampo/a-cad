@@ -6,6 +6,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "vite --host",
     "build": "vite build",
     "docs": "node scripts/funcref-docs.mjs",

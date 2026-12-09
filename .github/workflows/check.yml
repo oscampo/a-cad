@@ -1,0 +1,29 @@
+name: Check
+
+# Corre las pruebas en cada rama (menos main, cuyo despliegue ya las corre) y en cada pull request, para saber si algo se
+# rompió ANTES de pasar a main. Si falla la documentación, explica qué hacer (tools/docs-guard.mjs --explain).
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Documentación y traducciones (con explicación de cómo arreglarla)
+        run: node tools/docs-guard.mjs --explain
+      - run: npm test

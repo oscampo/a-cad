@@ -1,0 +1,5 @@
+#!/bin/sh
+# Antes de cada commit: si toca la documentación, regenera la ayuda y corre sus pruebas (tools/docs-guard.mjs).
+# Se activa solo con «npm install» (script «prepare»), o a mano: git config core.hooksPath .githooks
+command -v node >/dev/null 2>&1 || { echo "docs-guard: node no está en el PATH; no se comprobó la documentación."; exit 0; }
+exec node tools/docs-guard.mjs --staged

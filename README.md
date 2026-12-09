@@ -68,6 +68,10 @@ npm test         # pruebas: solver, matemática, matrices, orden de lectura, ár
 npm run build    # compilación en dist/
 ```
 
+**Editar el manual (`docs/`).** La ayuda de la app se genera desde `docs/` y la versión en inglés (`docs/en/`) debe seguir al español. Para no romper el despliegue, `npm install` activa un hook de git (`.githooks/pre-commit`) que, al confirmar un cambio en la documentación, regenera la ayuda, la agrega al commit y corre las pruebas de la documentación. Si algo falla, cancela el commit y dice qué hacer (un título renombrado con enlaces que apuntaban a él, una traducción sin seguir, etc.). Lo mismo se puede correr a mano con `node tools/docs-guard.mjs --explain`. Si el hook no está activo: `git config core.hooksPath .githooks`.
+
+**Cómo se llega a `main`.** `main` está protegido (`.github/rulesets/proteger-main.json`): no se empuja directo. Se abre una rama, se edita, se hace commit, se abre un PR y, cuando el chequeo `Check` (job `test`) pasa en verde, se fusiona (con auto-merge, solo). Esto vale para todos, administradores incluidos. Para activar o restaurar la regla: Settings → Rules → Rulesets → New ruleset → Import a ruleset, y elegir ese archivo. En Settings → General → Pull Requests conviene marcar «Allow auto-merge» y «Automatically delete head branches».
+
 La carpeta `src/` contiene la app, sin framework:
 
 - `main.js`: interfaz y herramientas.
