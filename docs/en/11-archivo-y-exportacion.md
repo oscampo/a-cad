@@ -1,4 +1,4 @@
-<!-- es: 69eb178384 -->
+<!-- es: e109f82ebe -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -62,6 +62,16 @@ Saving to GitHub never deletes what is on your screen. If GitHub rejects the wri
 - **Any other error** (no connection, permissions, rate limit): the message gives the cause and offers to download a local copy.
 
 A second tap on "Save to GitHub" while the first one waits for the network does nothing. There is no automatic merge: one version wins.
+
+### New-version notice
+
+If you open the same drawing on several devices, the one in this browser can go stale: the app reopens it from the autosave without looking at GitHub. So, on startup and when you come back to the app, it compares the version this browser knows with the current one on GitHub (at most once a minute, and never with a window open or while you are typing a text). It only does this for a drawing you opened from GitHub or saved there.
+
+- **Only GitHub changed:** a notice appears with that version's date and two buttons, **Update** and **Not now**. Update opens the GitHub one; Not now closes it and does not warn about that same version again while the app stays open.
+- **Both sides changed** (GitHub, and unsaved changes here): the notice says so and offers **Open the GitHub one and download mine** or **Keep mine**. The first one downloads your version first as "name (this device).acad". Nothing is overwritten. If you keep yours, the conflict window acts when you save.
+- With no network, no permission or a reached usage limit, it says nothing.
+- If a browser never opened or saved that file, it has nothing to compare with and does not warn either.
+- It only sees what reached GitHub: what stayed unsaved on the other device cannot be detected from here.
 
 Without a connection, GitHub does not work. Local saving is still available.
 

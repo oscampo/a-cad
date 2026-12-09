@@ -42,6 +42,7 @@ import { codeKeyEvent } from './codeedit.js';
 import { isScript, parseScript } from './script.js';
 import { suggest, openCall, defSource, builtinInfo } from './complete.js';
 import * as gh from './github.js';
+import { sigOf, classify, checkDue, whenText } from './ghsync.js';
 import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, dataChanged, setEntered, setSoundsActive, setSoundCatalog, takeSounds } from './datastore.js';
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
@@ -2624,7 +2625,7 @@ async function openRepoLink(L) {
     // el nombre para «Guardar en GitHub» solo si esta en la carpeta configurada (guardar siempre escribe alli)
     const name = path.split('/').pop(), inDir = path === gh.filePath(c, name);
     opts.fileBase = inDir ? cleanFileBase(name, FILE_EXT) || '' : '';
-    fitView(); afterChange();
+    fitView(); afterChange(); opts.ghSig = docSig(); persist();
     toast('Abierto de GitHub: ' + path);
     if (L.anchor) goAnchor(L.anchor); // si no existe ese lugar, lo dice (y el dibujo queda abierto)
     setTimeout(warnRedundant, 2800);
@@ -4809,6 +4810,7 @@ function fitView() {
 }
 function loadDoc(d) {
   if (!d || typeof d !== 'object' || !d.pts || !d.lines || !d.circles) throw new Error('Archivo no válido');
+  hideGhNew();
   if (txState) endTextLive(); // una edicion abierta no pasa al dibujo nuevo
   doc = { n: 0, cons: {}, hatches: {}, ltypes: {}, arcs: {}, ellipses: {}, texts: {}, splines: {}, traces: {}, cn: {}, layers: {}, curLayer: null, ...d };
   ensureNumbers(doc); ensureMarkRefs(doc);
@@ -7236,6 +7238,7 @@ async function ghSaveCmd() {
   let path = isLib ? LIB_DIR + '/' + name : gh.filePath(c, name);
   const libNext = isLib ? { ...doc.lib, version: (doc.lib.version || 0) + 1, decimal: doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : null, angles: doc.angles === 'rad' ? 'rad' : 'deg' } : null;
   const text = JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(libNext ? { ...doc, lib: libNext } : doc) }, null, 1);
+  const sigSave = docSig(); // el dibujo que se guarda: con ella se sabe luego si hay cambios sin guardar
   ghSaving = true;
   try {
     toast('Guardando en GitHub…');
@@ -7264,10 +7267,10 @@ async function ghSaveCmd() {
           }
         } catch (e) { toast('No se pudo mover el original a la papelera: ' + e.message); }
       }
-      opts.ghPath = path; persist();
+      opts.ghPath = path; opts.ghSig = docSig(); persist();
     } else {
       const old = opts.ghPath; // el .json de antes con el mismo nombre: queda solo el .acad
-      opts.ghPath = path; persist(); toast(`Guardado en GitHub: ${path}`);
+      opts.ghPath = path; opts.ghSig = sigSave; persist(); toast(`Guardado en GitHub: ${path}`);
       if (old && old !== path && /\.json$/i.test(old) && old.replace(/\.json$/i, '') === path.replace(/\.acad$/i, '')) {
         try {
           if ((await gh.currentSha(c, old)) && confirm(`Este dibujo se abrió como «${old}» y ahora queda en «${path}». ¿Mandar el .json anterior a la papelera de GitHub? Desde la papelera se puede restaurar.`)) {
@@ -7339,7 +7342,7 @@ async function ghOpenCmd() {
       loadDoc(j.doc || j);
       gh.rememberSha(c, p, f.sha); opts.ghPath = p; // de donde vino (al guardarlo como biblioteca, el original puede ir a la papelera)
       const base = cleanFileBase(f.name, FILE_EXT); if (base) opts.fileBase = base;
-      fitView(); afterChange(); toast('Abierto de GitHub: ' + f.name); setTimeout(warnRedundant, 2800);
+      fitView(); afterChange(); opts.ghSig = docSig(); persist(); toast('Abierto de GitHub: ' + f.name); setTimeout(warnRedundant, 2800);
     } catch (e) { toast('No se pudo abrir: ' + e.message); }
   }
   // Ejecuta op(nombre) sobre cada seleccionado, uno tras otro (GitHub limita las escrituras seguidas); junta los errores y recarga al final.
@@ -7603,6 +7606,56 @@ new ResizeObserver(resize).observe(cv);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readTheme(); syncPanel(); draw(); });
 
 // ---------------------------------------------------------------- arranque
+// ---- «hay una versión nueva en GitHub» (ver ghsync.js)
+// Se mira al arrancar y al volver a la app, como mucho una vez por minuto, y nunca con una ventana abierta, una entrada de texto o una simulación.
+// Solo para un dibujo que vino de GitHub o se guardó allí (opts.ghPath) y de cuyo sha hay referencia. Sin red o sin permisos no se dice nada.
+const docSig = () => sigOf(JSON.stringify(docOut(doc)));
+let ghNewLast = 0, ghNewBusy = false;
+const ghNewSkip = new Map(); // ruta -> sha que se dejó pasar con «Ahora no» / «Seguir con la mía»: no se vuelve a avisar de esa misma versión
+function hideGhNew() { const b = $('ghNew'); if (b) b.hidden = true; }
+async function checkGhNew(force) {
+  if (ghNewBusy || document.hidden || sim || txState || document.querySelector('dialog[open]')) return;
+  const c = gh.loadCfg(), path = opts.ghPath;
+  if (!gh.isReady(c) || !path || !gh.knownSha(c, path)) return;
+  if (!force && !checkDue(ghNewLast, Date.now())) return;
+  ghNewBusy = true; ghNewLast = Date.now();
+  try {
+    const cur = await gh.currentSha(c, path), known = gh.knownSha(c, path);
+    if (opts.ghPath !== path) return; // mientras tanto se abrió otro dibujo
+    if (!cur || cur === known || ghNewSkip.get(path) === cur) { if (!cur || cur === known) hideGhNew(); return; }
+    const kind = classify({ known, cur, sigNow: docSig(), sigSynced: opts.ghSig });
+    if (kind === 'none') return;
+    let when = ''; try { when = whenText(await gh.fileDate(c, path, cur), getLang()); } catch { /* sin fecha: el aviso sale igual */ }
+    if (opts.ghPath !== path) return;
+    const name = path.split('/').pop();
+    let msg = kind === 'remote' ? `Hay una versión nueva de «${name}» en GitHub` : `«${name}» cambió en GitHub y este dispositivo también tiene cambios sin guardar`;
+    if (when) msg += ` (${when})`;
+    $('ghNewMsg').textContent = msg + '.';
+    $('ghNewGo').textContent = kind === 'remote' ? 'Actualizar' : 'Abrir la de GitHub y descargar la mía';
+    $('ghNewNo').textContent = kind === 'remote' ? 'Ahora no' : 'Seguir con la mía';
+    $('ghNewGo').onclick = () => ghNewUpdate(c, path);
+    $('ghNewNo').onclick = () => { ghNewSkip.set(path, cur); hideGhNew(); };
+    $('ghNew').hidden = false;
+  } catch { /* sin red, sin permisos o límite de uso: no se avisa */ } finally { ghNewBusy = false; }
+}
+// Trae la versión de GitHub. Si aquí hay cambios sin guardar (se mira ahora, no cuando salió el aviso) se descargan antes como copia: nunca se pisan.
+async function ghNewUpdate(c, path) {
+  hideGhNew();
+  try {
+    toast('Abriendo de GitHub…');
+    const [text, sha] = await Promise.all([gh.read(c, path), gh.currentSha(c, path)]);
+    const j = JSON.parse(text);
+    if (!(opts.ghSig && docSig() === opts.ghSig)) {
+      const base = opts.fileBase || 'dibujo';
+      saveLocalCopy(`${base} (este dispositivo).${FILE_EXT}`, JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1));
+    }
+    loadDoc(j.doc || j);
+    if (sha) gh.rememberSha(c, path, sha);
+    opts.ghPath = path; afterChange(); opts.ghSig = docSig(); persist();
+    toast('Actualizado de GitHub: ' + path);
+  } catch (e) { toast('No se pudo actualizar: ' + e.message); }
+}
+
 // Actualizacion automatica: al volver a la app (la web app de pantalla de inicio del iPad puede llevar dias suspendida) se mira si hay una
 // compilacion nueva publicada y, si la hay, se recarga: el dibujo se restaura del autoguardado. Como mucho una vez cada 5 minutos, y nunca
 // con una ventana abierta, una entrada de texto o una simulacion en marcha.
@@ -7647,6 +7700,8 @@ async function boot() {
     navigator.serviceWorker.register('sw.js').then((reg) => reg.update()).catch(() => {}); // reg.update(): mira si hay un service worker nuevo en cada arranque
     document.addEventListener('visibilitychange', checkNewBuild);
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkGhNew(); });
+  setTimeout(() => checkGhNew(true), 2000); // al arrancar, con el dibujo ya restaurado del autoguardado
   window.__cad = { snd: { importFile: importSoundFile, play: playSounds }, blobs: { get: blobGet, has: blobHas, entries: blobEntries, ready: () => blobsReady }, load: (d) => { loadDoc(d); fitView(); afterChange(); draw(); }, hitTest, get doc() { return doc; }, select: (s) => { sel = s; afterChange(); }, box: (x0, y0, x1, y1) => { finishBox({ p0: { x: x0, y: y0 } }, { x: x1, y: y1 }); return sel.map((s) => s.k + ':' + s.id); }, get view() { return view; }, solve, setTool, toScreen, toModel, applyCon, get sel() { return sel; }, set sel(v) { sel = v; afterChange(); }, pdfSheets, makePdf };
 }
 boot();

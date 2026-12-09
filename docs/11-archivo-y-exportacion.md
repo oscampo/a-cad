@@ -62,6 +62,16 @@ Guardar en GitHub nunca borra lo que tienes en pantalla. Si GitHub rechaza la es
 
 Un segundo toque en «Guardar en GitHub» mientras el primero espera la red no hace nada. No hay fusión automática: gana una versión.
 
+### Aviso de versión nueva
+
+Si abres el mismo dibujo en varios dispositivos, el de este navegador puede quedar viejo: la app lo reabre del autoguardado sin mirar GitHub. Por eso, al arrancar y al volver a la app, compara la versión que este navegador conoce con la actual de GitHub (como mucho una vez por minuto, y nunca con una ventana abierta o escribiendo un texto). Solo lo hace con un dibujo que abriste desde GitHub o guardaste allí.
+
+- **Solo cambió GitHub:** sale un aviso con la fecha de esa versión y dos botones, **Actualizar** y **Ahora no**. Actualizar abre la de GitHub; Ahora no lo cierra y no vuelve a avisar de esa misma versión mientras la app siga abierta.
+- **Cambiaron los dos lados** (GitHub y cambios sin guardar aquí): el aviso lo dice y ofrece **Abrir la de GitHub y descargar la mía** o **Seguir con la mía**. La primera descarga antes tu versión como «nombre (este dispositivo).acad». Nada se pisa. Si sigues con la tuya, al guardar actúa la ventana de conflicto.
+- Si no hay red, falta el permiso o se llegó al límite de uso, no avisa nada.
+- Si un navegador nunca abrió ni guardó ese archivo, no tiene con qué comparar y tampoco avisa.
+- Solo ve lo que llegó a GitHub: lo que quedó sin guardar en el otro dispositivo no se puede detectar desde aquí.
+
 Sin conexión, GitHub no funciona. El guardado local sigue disponible.
 
 ### Historial
