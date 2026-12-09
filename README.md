@@ -1,6 +1,6 @@
 # A-CAD
 
-A-CAD es un editor de dibujo 2D **paramétrico** para iOS, Android y el navegador. Sirve para croquis, geometría descriptiva, estática gráfica, mecanismos y piezas para corte láser.
+A-CAD es un editor de dibujo 2D **paramétrico** para iOS, Android y el navegador. Sirve para croquis, geometría descriptiva, estática gráfica, mecanismos, piezas para corte láser, cálculos y simulaciones matemáticas.
 
 [Abrir A-CAD en el navegador](https://oscampo.github.io/a-cad/)
 
