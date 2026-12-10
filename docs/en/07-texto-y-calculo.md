@@ -644,7 +644,7 @@ The page is read **from top to bottom** and, within the same row, **from left to
 
   The answer is a column vector `[x=…; y=…; z=…]`. With a decimal comma, the rows are separated with `|` and the two vectors with `;`: `solve([ec1 | ec2]; [x | y])=`. The same rules as in "Solve" apply (initial value, units, goals on the drawing).
 
-  The symbolic solve accepts the same form: `solve([ec1; ec2; ec3], [x; y; z])==` gives `x==…; y==…; z==…`.
+  The symbolic solve accepts the same form: `solve([ec1; ec2; ec3], [x; y; z])==` gives `[x==…; y==…; z==…]`: the answer has the same format as the unknowns.
 
   Example:
 

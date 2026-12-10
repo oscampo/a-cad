@@ -791,7 +791,7 @@ Una línea que termina en `==` se calcula de forma **simbólica** y se dibuja co
 
   Da: `[2*x_1*x_2; x_1^2]`.
 
-- **`solve(ec; x)==`**: Despeje simbólico: da las soluciones como fórmulas, sin asignar nada. Con `=`, `solve` es el numérico. También resuelve sistemas: `solve(ec1; ec2; x; y)==`, o con dos vectores: `solve([ec1; ec2], [x; y])==`. Ejemplo: `solve(sigma==M*c/I; I)==`. Da: `M*c/σ`.
+- **`solve(ec; x)==`**: Despeje simbólico: da las soluciones como fórmulas, sin asignar nada. Con `=`, `solve` es el numérico. También resuelve sistemas: `solve(ec1; ec2; x; y)==`, o con dos vectores: `solve([ec1; ec2], [x; y])==`, que responde con un vector `[x==…; y==…]`. Ejemplo: `solve(sigma==M*c/I; I)==`. Da: `M*c/σ`.
 
 ## Datos entre dibujos
 

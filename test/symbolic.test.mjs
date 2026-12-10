@@ -558,15 +558,19 @@ await t('una cadena es un símbolo opaco en «==»: «[a,"2";3,4]*["1";b]» da [
   setDecimal(null);
 });
 
-await t('solve(…)== con dos vectores, igual que el numerico: [ecuaciones], [incognitas] da lo mismo que la forma suelta', () => {
-  const plano = sym('solve(2*x+y-z==1; x-y+3*z==2; 3*x+2*y+z==7; x; y; z)');
-  assert.equal(plano, 'x==-1/11; y==31/11; z==18/11');
-  assert.equal(sym('solve([2*x+y-z==1; x-y+3*z==2; 3*x+2*y+z==7], [x; y; z])'), plano); // dos columnas
-  assert.equal(sym('solve([2*x+y−z==1; x−y+3*z==2; 3*x+2*y+z==7], [x; y; z])'), plano); // con el signo menos tipografico (−)
-  assert.equal(sym('solve([x+y==10, x-y==2], [x, y])'), 'x==6; y==4'); // dos filas
-  assert.equal(sym('solve([x+y==10], x-y==2, [x; y])'), 'x==6; y==4'); // mezcla: vector, ecuacion suelta, vector
-  assert.equal(sym('solve(x+y==10; x-y==2; [x; y])'), 'x==6; y==4'); // ecuaciones sueltas e incognitas en vector
-  assert.equal(sym('solve([x^2-5*x+6==0], [x])'), 'x==3; x==2'); // una sola ecuacion
+await t('solve(…)== con dos vectores: acepta la misma forma que el numerico y responde en el formato de las incognitas', () => {
+  setDecimal('.');
+  try {
+    const suelto = sym('solve(2*x+y-z==1; x-y+3*z==2; 3*x+2*y+z==7; x; y; z)');
+    assert.equal(suelto, 'x==-1/11, y==31/11, z==18/11'); // incognitas sueltas: respuesta suelta, como siempre
+    assert.equal(sym('solve([2*x+y-z==1; x-y+3*z==2; 3*x+2*y+z==7], [x; y; z])'), '[x==-1/11; y==31/11; z==18/11]'); // columna: respuesta en columna
+    assert.equal(sym('solve([2*x+y−z==1; x−y+3*z==2; 3*x+2*y+z==7], [x; y; z])'), '[x==-1/11; y==31/11; z==18/11]'); // con el signo menos tipografico (−)
+    assert.equal(sym('solve([x+y==10, x-y==2], [x, y])'), '[x==6, y==4]'); // fila: respuesta en fila
+    assert.equal(sym('solve([x+y==10], x-y==2, [x; y])'), '[x==6; y==4]'); // mezcla: vector, ecuacion suelta, vector
+    assert.equal(sym('solve(x+y==10; x-y==2; [x; y])'), '[x==6; y==4]'); // ecuaciones sueltas e incognitas en vector
+    assert.equal(sym('solve([x^2-5*x+6==0], [x])'), '[x==3], [x==2]'); // una sola ecuacion: una solucion por vector
+    assert.equal(sym('solve([x^2+y^2==25; y==x+1], [x; y])'), '[x==3; y==4], [x==-4; y==-3]'); // varias soluciones: un vector cada una
+  } finally { setDecimal(null); }
 });
 
 await t('solve(…)== con vectores: el orden y el tipo de lo que hay en cada uno se siguen exigiendo', () => {
@@ -576,7 +580,11 @@ await t('solve(…)== con vectores: el orden y el tipo de lo que hay en cada uno
 
 await t('solve(…)== con vectores y coma decimal: elementos con «|» y los dos vectores con «;»', () => {
   setDecimal(',');
-  try { assert.equal(sym('solve([x+y==10 | x-y==2]; [x | y])'), 'x==6; y==4'); } finally { setDecimal(null); }
+  try {
+    assert.equal(sym('solve([x+y==10 | x-y==2]; [x | y])'), '[x==6 | y==4]');
+    assert.equal(sym('solve([x^2+y^2==25 | y==x+1]; [x | y])'), '[x==3 | y==4]; [x==-4 | y==-3]');
+    assert.equal(sym('solve(x+y==10; x-y==2; x; y)'), 'x==6; y==4'); // sueltas: igual que antes
+  } finally { setDecimal(null); }
 });
 
 console.log(`\n${passed} pruebas de cálculo simbólico`);
