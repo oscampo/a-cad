@@ -1217,7 +1217,15 @@ function solveSym(ctx, ast, vars) {
     const diff = '(' + srcOf(substAst(inline(e.a, vars), sub)) + ')-(' + srcOf(substAst(inline(e.b, vars), sub)) + ')';
     if (!verifyZero(diff, free, vars)) throw err('Una solución no cumple la ecuación al comprobarla con números: no la muestro');
   }
-  const text = rows.map((r) => Object.entries(r).map(([n, t]) => n + '==' + t).join(argText() + ' ')).join(argText() + ' ');
+  // La respuesta lleva el mismo formato que las incognitas: si se dieron en un vector, cada solucion sale como un vector de la misma orientacion
+  // ([x==1; y==2] para una columna, [x==1, y==2] para una fila); si se dieron sueltas, como siempre (x==1, y==2).
+  const unkVec = ast.args.find((a) => a.k === 'mat' && a.rows.flat().every((x) => x.k === 'name'));
+  const colVec = unkVec && !(unkVec.rows.length === 1 && unkVec.rows[0].length > 1);
+  const one = (r) => {
+    const parts = Object.entries(r).map(([n, t]) => n + '==' + t);
+    return unkVec ? '[' + parts.join(colVec ? (rowChar() === '|' ? ' | ' : rowChar() + ' ') : argText() + ' ') + ']' : parts.join(argText() + ' ');
+  };
+  const text = rows.map(one).join(argText() + ' ');
   return { text, solve: rows };
 }
 function verifyZero(diff, free, vars) { return checking(() => verifyZero1(diff, free, vars)); }
