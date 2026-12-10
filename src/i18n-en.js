@@ -1777,7 +1777,7 @@ export const EN = {
   "No tiene forma simbólica (o no la encuentro): usa integral(…) con límites, que es numérica": "It has no symbolic form (or I cannot find it): use integral(…) with limits, which is numeric",
   "No sé derivar alguna de las funciones de la expresión": "I cannot differentiate one of the functions in the expression",
   "El resultado no coincide con la expresión al comprobarlo con números: no lo muestro": "The result does not match the expression when checked with numbers: I do not show it",
-  "solve(ecuación{0} x)==: primero las ecuaciones (con ==), después las incógnitas": "solve(equation{0} x)==: first the equations (with ==), then the unknowns",
+  "solve(ecuación{0} x)==: primero las ecuaciones (con ==), después las incógnitas; también como dos vectores: solve([ec1{1} ec2]{2} [x{3} y])==": "solve(equation{0} x)==: first the equations (with ==), then the unknowns; also as two vectors: solve([eq1{1} eq2]{2} [x{3} y])==",
   "No encuentro una solución simbólica: prueba solve(…)= numérico, con valores iniciales": "I cannot find a symbolic solution: try numeric solve(…)=, with initial values",
   "solución incompleta": "incomplete solution",
   "Una solución no cumple la ecuación al comprobarla con números: no la muestro": "A solution does not satisfy the equation when checked with numbers: I do not show it",

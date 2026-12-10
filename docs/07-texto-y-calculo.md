@@ -644,6 +644,8 @@ La página se lee **de arriba a abajo** y, en una misma fila, **de izquierda a d
 
   La respuesta es un vector columna `[x=…; y=…; z=…]`. Con coma decimal, las filas se separan con `|` y los dos vectores con `;`: `solve([ec1 | ec2]; [x | y])=`. Valen las mismas reglas que en «Resolver» (valor inicial, unidades, metas sobre el dibujo).
 
+  El despeje simbólico acepta la misma forma: `solve([ec1; ec2; ec3], [x; y; z])==` da `x==…; y==…; z==…`.
+
   Ejemplo:
 
   ```

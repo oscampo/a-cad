@@ -792,7 +792,7 @@ A line that ends in `==` is calculated **symbolically** and drawn with **≡**: 
 
   Gives: `[2*x_1*x_2; x_1^2]`.
 
-- **`solve(ec; x)==`**: Symbolic solving: it gives the solutions as formulas, without assigning anything. With `=`, `solve` is the numerical one. It also solves systems: `solve(ec1; ec2; x; y)==`. Example: `solve(sigma==M*c/I; I)==`. Gives: `M*c/σ`.
+- **`solve(ec; x)==`**: Symbolic solving: it gives the solutions as formulas, without assigning anything. With `=`, `solve` is the numerical one. It also solves systems: `solve(ec1; ec2; x; y)==`, or with two vectors: `solve([ec1; ec2], [x; y])==`. Example: `solve(sigma==M*c/I; I)==`. Gives: `M*c/σ`.
 
 ## Data between drawings
 
