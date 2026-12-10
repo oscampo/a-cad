@@ -1188,8 +1188,11 @@ function srcOf(n) {
   return '';
 }
 function solveSym(ctx, ast, vars) {
-  const eqs = ast.args.filter((x) => x.k === 'eq'), xs = ast.args.filter((x) => x.k !== 'eq');
-  if (!eqs.length || !xs.length || xs.some((x) => x.k !== 'name') || ast.args.some((x, i) => x.k === 'eq' && i >= eqs.length)) throw err(`solve(ecuación${argText()} x)==: primero las ecuaciones (con ==), después las incógnitas`);
+  // Las ecuaciones y las incognitas pueden venir sueltas (solve(ec1; ec2; x; y)==) o en dos vectores (solve([ec1; ec2], [x; y])==, igual que en el numerico):
+  // un vector se abre en sus elementos, de modo que las dos formas (y su mezcla) valen lo mismo.
+  const args = ast.args.flatMap((a) => (a.k === 'mat' ? a.rows.flat() : [a]));
+  const eqs = args.filter((x) => x.k === 'eq'), xs = args.filter((x) => x.k !== 'eq');
+  if (!eqs.length || !xs.length || xs.some((x) => x.k !== 'name') || args.some((x, i) => x.k === 'eq' && i >= eqs.length)) throw err(`solve(ecuación${argText()} x)==: primero las ecuaciones (con ==), después las incógnitas; también como dos vectores: solve([ec1${rowChar()} ec2]${argText()} [x${rowChar()} y])==`);
   const J = eqs.map((e) => toMj(ctx, e)), X = xs.map((x) => sym(ctx, x.v));
   declare(ctx);
   const box = ce.box(J.length === 1 ? J[0] : ['And', ...J]);
