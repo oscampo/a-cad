@@ -53,8 +53,8 @@ t('matrices, índices y rangos', () => {
 t('nombres: unidad imaginaria, puntos, # y reservados', () => {
   assert.equal(one('z 1 i +/2 :/2'), '$$z:1 + j$$'); // i sin definir = unidad imaginaria de SMath
   const r = texts(sm(math('t.ini 0 :/2'), math('p# 1 :/2'), math('j 2 :/2'), math('k i j +/2 :/2')));
-  assert.deepEqual(r.tx, ['$$tini:0$$', '$$pN:1$$', '$$jj:2$$', '$$k:j + jj$$']); // j es la unidad en A-CAD: la variable pasa a jj
-  assert.equal(r.report.renames['t.ini'], 'tini');
+  assert.deepEqual(r.tx, ['$$t_{ini}:0$$', '$$pN:1$$', '$$jj:2$$', '$$k:j + jj$$']); // j es la unidad en A-CAD: la variable pasa a jj
+  assert.equal(r.report.renames['t.ini'], 't_{ini}');
 });
 
 t('funciones: horzcat, vertcat, strcat y lo que falta se informa', () => {

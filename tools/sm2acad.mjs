@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newDoc, addPoint, addText } from '../src/model.js';
-import { isReservedName, NAME_RE } from '../src/expr.js';
+import { isReservedName, NAME_RE, TEXT_NAME_RE } from '../src/expr.js';
 
 const PX_MM = 25.4 / 96; // SMath trabaja a 96 ppi
 
@@ -177,12 +177,15 @@ export function convertSm(xml, opts = {}) {
     else if (nm === 'j' && jBound) out = 'jj';
     else if (nm === 'j') out = 'j';
     else {
-      out = nm.replace(/#/g, 'N').replace(/\./g, '').replace(/[^A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]/g, '');
+      const clean = (x) => x.replace(/#/g, 'N').replace(/[^A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]/g, '');
+      const dot = nm.indexOf('.'); // «var.sub» de SMath es «var_{sub}» en A-CAD
+      const base = clean(dot > 0 ? nm.slice(0, dot) : nm), sub = dot > 0 ? clean(nm.slice(dot + 1)) : '';
+      out = sub && base ? `${base}_{${sub}}` : base + sub;
       if (!out || /^\d/.test(out)) out = 'v' + out;
       if (bound.has(nm) || userFns.has(nm)) { if (isReservedName(out)) out += '1'; }
     }
     while (used.has(out + '\0' + nm) === false && [...ren.entries()].some(([k, v]) => v === out && k !== nm)) out += '1';
-    if (!NAME_RE.test(out)) out = 'v' + out.replace(/[^A-Za-z0-9]/g, '');
+    if (!NAME_RE.test(out) && !TEXT_NAME_RE.test(out)) out = 'v' + out.replace(/[^A-Za-z0-9]/g, '');
     ren.set(nm, out);
     if (out !== nm) report.renames[nm] = out;
     return out;
