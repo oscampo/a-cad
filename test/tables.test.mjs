@@ -143,4 +143,18 @@ t('las coordenadas de las reglas (i, j, m, n…) no pisan las variables del dibu
   assert.equal(T.T.rows[0].cells[0].sub.rows[1].cells[0].bg, '#ff0000'); assert.ok(!T.T.rows[0].cells[0].sub.rows[0].cells[0].bg);
 });
 
+t('un indice escrito con numeros fija la celda de la regla: (v_(2,2))_(m,n) solo pinta dentro de la sub-tabla (2,2)', () => {
+  const nested = () => ({ cells: [[{ obj: { m: [[1, 2], [3, 4]] } }, { obj: { m: [[1, 2], [3, 4]] } }], [{ v: 7, r: false }, { v: 9, r: false }]] });
+  const run = (when) => {
+    const T = buildTable({ src: 'zz', rules: [{ when, bg: '#ff0000' }] }, (src, extra) => (src === 'zz' ? nested() : ev(src, extra))).T, hit = [];
+    T.rows.forEach((row, i) => row.cells.forEach((c, k) => { if (c.sub) c.sub.rows.forEach((r2, a) => r2.cells.forEach((c2, b) => { if (c2.bg) hit.push(`${i + 1}${k + 1}:${a + 1}${b + 1}`); })); else if (c.bg) hit.push(`${i + 1}${k + 1}`); }));
+    return hit;
+  };
+  assert.deepEqual(run('(v_(1,2))_(m,n)==3'), ['12:21']); // solo la sub-tabla (1,2), no tambien la (1,1)
+  assert.deepEqual(run('(v_(1,2))_(2,1)==3'), ['12:21']); // todo con numeros: esa celda
+  assert.deepEqual(run('(v_(m,n))_(m,n)==3'.replace('(v_(m,n))', '(v_(i,j))')), ['11:21', '12:21']); // con i y j libres: en todas
+  assert.deepEqual(run('v_(2,1)==7'), ['21']); // un valor suelto: solo esa celda, no toda la tabla
+  assert.deepEqual(run('i==1 and j==1 and (v_(i,j))_(m,n)==3'), ['11:21']);
+});
+
 console.log(`\n${passed} pruebas de tablas del dibujo pasaron`);
