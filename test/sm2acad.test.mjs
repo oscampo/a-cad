@@ -34,6 +34,10 @@ t('findrows(M; f; c): las filas de M con f en la columna c (0 si no hay); compar
   assert.equal(e, 'if(sum(strcmp(M_(:,1); "IPE 100")) == 0; 0; M_(find(strcmp(M_(:,1); "IPE 100")),:))');
 });
 
+t('cadenas: los escapes \\0020\\ y \\002E\\ de SMath son un espacio y un punto', () => {
+  assert.equal(convertExpr('x:"IPE\\0020\\100\\002E\\5"').text, 'x:"IPE 100.5"');
+});
+
 t('una expresión suelta de SMath (modo línea de comandos)', () => {
   assert.equal(convertExpr('el(M,i,j)').text, 'M_(i,j)');
   assert.equal(convertExpr('x:=submatrix(M,2,3,1,4)').text, 'x:M_(2..3,1..4)');

@@ -197,7 +197,7 @@ export function convertSm(xml, opts = {}) {
 
   // 5) emisión de expresiones
   const SELF = {}; // contador de uso de funciones desconocidas
-  const strLit = (v) => '"' + v.replace(/"/g, "'") + '"';
+  const strLit = (v) => '"' + v.replace(/\\([0-9A-Fa-f]{4})\\/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/"/g, "'") + '"'; // SMath escribe un caracter como \0020\ (espacio), \002E\ (punto)…
   const atomic = (n) => n.k === 'num' || n.k === 'name' || n.k === 'str' || (n.k === 'call' && !['range', 'for', 'while', 'if', 'line'].includes(n.f)) || n.k === 'par';
   const prec = (n) => {
     if (n.k === 'op') return n.op === ':' || n.op === '≡' ? 0 : n.op === '&' ? PR.and : n.op === '|' ? PR.or : n.op in CMP ? PR['=='] : PR[n.op] ?? 5;
