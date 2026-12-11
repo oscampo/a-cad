@@ -327,7 +327,7 @@ const CACHE = new WeakMap();
 export function layoutText(text, measure, font, opt = {}) {
   let m = CACHE.get(measure);
   if (!m) { m = new Map(); CACHE.set(measure, m); }
-  const key = (font || '') + '\u0001' + (opt.reflow ? 'r' : '') + (opt.maxW > 0 ? Math.round(opt.maxW * 100) : '') + '\u0001' + text;
+  const key = (font || '') + '\u0001' + (opt.reflow ? 'r' : '') + (opt.maxW > 0 ? Math.round(opt.maxW * 100) : '') + '\u0001' + (opt.grid ? JSON.stringify(opt.grid) : text);
   let r = m.get(key);
   if (!r) { if (m.size > 300) m.clear(); r = compute(text, measure, font, opt); m.set(key, r); }
   return r;
@@ -379,6 +379,11 @@ function blocks(text) {
       for (; j < lines.length; j++) { const e = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(lines[j]); if (e && e[1][0] === m[1][0] && e[1].length >= m[1].length) break; body.push(lines[j]); }
       flush(); chunks.push({ t: 'code', lines: body }); i = j; lastNB = ''; continue;
     }
+    if (/^[ \t]*<table[\s>]/i.test(ln)) { // una tabla HTML: hasta la linea que contiene </table>
+      let j = i;
+      while (j < lines.length && !/<\/table\s*>/i.test(lines[j])) j++;
+      flush(); chunks.push({ t: 'html', src: lines.slice(i, j + 1).join('\n') }); i = j; lastNB = ''; continue;
+    }
     if (ln.includes('|') && lines[i + 1]?.includes('|') && DELIM.test(lines[i + 1])) {
       const head = tableCells(ln), al = tableCells(lines[i + 1]).map((c) => (/^:-+:$/.test(c) ? 'c' : /-:$/.test(c) ? 'r' : 'l'));
       if (head.length === al.length) {
@@ -417,6 +422,70 @@ function blocks(text) {
 const joinLines = (lines) => lines.map((ln) => (hardEnd(ln) ? ln.slice(0, -1) : ln));
 
 const PADC = 0.4; // margen de una celda de tabla y de un bloque de codigo
+
+// ---- tablas HTML (un subconjunto): <table>, <thead>/<tbody>, <tr>, <th>, <td> con colspan, rowspan, align, bgcolor y style (background,
+// color, text-align, font-weight, vertical-align), y <br> dentro de una celda. Se lee a mano (nunca innerHTML). Lo demas se ignora.
+const HCOLORS = { white: '#ffffff', black: '#000000', red: '#dc2626', green: '#16a34a', blue: '#2563eb', yellow: '#facc15', orange: '#ea580c', gray: '#9ca3af', grey: '#9ca3af', lightgray: '#e5e7eb', lightgrey: '#e5e7eb' };
+const hcolor = (v) => { v = String(v || '').trim().toLowerCase(); return /^#[0-9a-f]{3}$|^#[0-9a-f]{6}$/.test(v) ? v : HCOLORS[v] || null; };
+const hattrs = (s) => { const o = {}; for (const m of s.matchAll(/([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) o[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4]; return o; };
+const hdec = (s) => s.replace(/&nbsp;/g, '\u00a0').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+export function parseHtmlTable(src) {
+  const T = { border: 1, rows: [] };
+  const tg = /<(\/?)(table|thead|tbody|tfoot|tr|th|td)\b([^>]*)>/gi;
+  let row = null, cell = null, last = 0, m;
+  const text = (to) => { if (cell) cell.text += src.slice(last, to); };
+  while ((m = tg.exec(src))) {
+    text(m.index); last = tg.lastIndex;
+    const close = !!m[1], name = m[2].toLowerCase(), at = hattrs(m[3]);
+    if (name === 'table' && !close) { if (at.border != null) T.border = Math.max(0, Number(at.border) || 0); }
+    else if (name === 'tr') { cell = null; if (!close) { row = { cells: [] }; T.rows.push(row); } else row = null; }
+    else if (name === 'th' || name === 'td') {
+      cell = null;
+      if (close) continue;
+      if (!row) { row = { cells: [] }; T.rows.push(row); }
+      const st = {}; for (const kv of String(at.style || '').split(';')) { const i = kv.indexOf(':'); if (i > 0) st[kv.slice(0, i).trim().toLowerCase()] = kv.slice(i + 1).trim(); }
+      const th = name === 'th', al = String(st['text-align'] || at.align || (th ? 'center' : 'left')).toLowerCase();
+      cell = { text: '', th, cs: Math.min(Math.max(parseInt(at.colspan) || 1, 1), 60), rs: Math.min(Math.max(parseInt(at.rowspan) || 1, 1), 60), al: al[0] === 'c' ? 'c' : al[0] === 'r' ? 'r' : 'l', va: /top/i.test(st['vertical-align'] || at.valign || '') ? 't' : /bottom/i.test(st['vertical-align'] || at.valign || '') ? 'b' : 'm', bg: hcolor(st.background || st['background-color'] || at.bgcolor), col: hcolor(st.color), b: th || /bold|[6-9]00/.test(st['font-weight'] || '') };
+      row.cells.push(cell);
+    }
+  }
+  return T;
+}
+// Coloca las celdas en una cuadricula (con colspan y rowspan) y calcula sus lineas; itemsOf(texto) da los tramos de una linea.
+function gridOf(T, itemsOf, itemsW, vert) {
+  const occ = [], cells = [];
+  T.rows.forEach((row, ri) => {
+    let c = 0;
+    for (const cell of row.cells) {
+      occ[ri] ||= []; while (occ[ri][c]) c++;
+      cell.r = ri; cell.c = c; cell.rs = Math.min(cell.rs, T.rows.length - ri);
+      for (let dr = 0; dr < cell.rs; dr++) for (let dc = 0; dc < cell.cs; dc++) (occ[ri + dr] ||= [])[c + dc] = true;
+      c += cell.cs; cells.push(cell);
+    }
+  });
+  const nR = T.rows.length, nC = Math.max(0, ...cells.map((c) => c.c + c.cs)), px = T.padx ?? PADC, py = T.pady ?? 0.15;
+  for (const cell of cells) {
+    if (cell.sub) { // una sub-tabla (matriz anidada): su propia cuadricula, dentro de la celda
+      cell.g = gridOf(cell.sub, itemsOf, itemsW, vert); cell.ln = [];
+      cell.w = cell.g.W + px; cell.h = cell.g.H + 2 * py;
+      continue;
+    }
+    cell.lines = (cell.raw ? [String(cell.text ?? '')] : hdec(cell.text).trim().split(/<br\s*\/?>/i)).map((l) => itemsOf(cell.raw ? l : l.trim()));
+    if (cell.b) for (const items of cell.lines) for (const it of items) it.runs?.forEach((u) => { u.b = true; });
+    cell.ln = cell.lines.map((items) => { const [a, d] = vert(items, 0.98, 0.22); return { items, a, d, w: itemsW(items, 1) }; });
+    cell.w = Math.max(0, ...cell.ln.map((l) => l.w)) + 2 * px;
+    cell.h = cell.ln.reduce((s, l) => s + l.a + l.d, 0) + 2 * py;
+  }
+  const colW = Array(nC).fill(0), rowH = Array(nR).fill(0);
+  for (const c of cells) { if (c.cs === 1) colW[c.c] = Math.max(colW[c.c], c.w); if (c.rs === 1) rowH[c.r] = Math.max(rowH[c.r], c.h); }
+  for (const c of cells) { // una celda combinada reparte lo que le falta entre las columnas (o filas) que cubre
+    if (c.cs > 1) { const have = colW.slice(c.c, c.c + c.cs).reduce((s, w) => s + w, 0); if (c.w > have) for (let k = c.c; k < c.c + c.cs; k++) colW[k] += (c.w - have) / c.cs; }
+    if (c.rs > 1) { const have = rowH.slice(c.r, c.r + c.rs).reduce((s, w) => s + w, 0); if (c.h > have) for (let k = c.r; k < c.r + c.rs; k++) rowH[k] += (c.h - have) / c.rs; }
+  }
+  const xs = [0], ys = [0];
+  colW.forEach((w, k) => xs.push(xs[k] + w)); rowH.forEach((h, k) => ys.push(ys[k] + h));
+  return { cells, xs, ys, W: xs[nC] || 0, H: ys[nR] || 0, border: T.border, padx: px, nR, nC, inner: T.inner ?? 'hv', inb: T.inb ?? T.border, ...(T.bcol ? { bcol: T.bcol } : {}) };
+}
 function compute(text, measure, font, opt = {}) {
   const md = hasMd(text) || !!opt.reflow; // con la pagina, un texto sin marcas tambien pasa por aqui (para ajustarse al margen)
   const rows = [];
@@ -460,7 +529,8 @@ function compute(text, measure, font, opt = {}) {
     if (!(skipNL && !cur.length)) endRow();
   };
 
-  if (!md) mdRows(text);
+  if (opt.grid) rows.push({ html: opt.grid, items: [] }); // una tabla del dibujo (ver tables.js): ya viene estructurada
+  else if (!md) mdRows(text);
   else {
     const B = blocks(text);
     ictx.refs = B.refs;
@@ -471,6 +541,7 @@ function compute(text, measure, font, opt = {}) {
         // un script abierto (scriptShown en text.js) marca sus expresiones entre MC0 y MC1: se dibujan como formula dentro del cuadro de codigo
         const codeItems = (ln) => ln.split(MC_RE).map((p, k) => (k % 2 ? { k: 'm', box: layoutMath(noIT(p), false, measure) } : p ? { k: 't', runs: [{ s: noIT(p).replace(/\t/g, '    '), code: true, blk: true }] } : null)).filter(Boolean);
         ls.forEach((ln, i) => rows.push({ items: ln ? codeItems(ln) : [], code: { first: i === 0, last: i === ls.length - 1 } }));
+      } else if (c.t === 'html') { rows.push({ html: parseHtmlTable(c.src), items: [] });
       } else {
         const T = { al: c.al, n: c.head.length, colW: [] };
         [c.head, ...c.body].forEach((cs, ri) => rows.push({ tbl: T, hdr: ri === 0, cells: Array.from({ length: T.n }, (_, k) => itemsOf(cs[k] ?? '')), items: [] }));
@@ -496,7 +567,7 @@ function compute(text, measure, font, opt = {}) {
   // siguiente), ni una palabra mas ancha que la linea, ni las tablas, el codigo y las formulas en bloque.
   const wrapRow = (r, maxW) => {
     const b = r.blk || { kind: 'p' };
-    if (r.tbl || r.code || r.center || b.kind === 'hr' || !(r.w > maxW)) return [r];
+    if (r.tbl || r.html || r.code || r.center || b.kind === 'hr' || !(r.w > maxW)) return [r];
     const words = [];
     let cur = [], gap = null;
     const push = () => { if (cur.length) words.push({ gap, parts: cur }); cur = []; gap = null; };
@@ -537,6 +608,7 @@ function compute(text, measure, font, opt = {}) {
     r.x0 = b.kind === 'ul' || b.kind === 'ol' ? b.level * 1.4 : b.kind === 'quote' ? b.level * 0.8 + (r.co ? 0.2 : 0) : r.code ? PADC : 0;
     let a = 0.98 * r.sz, d = 0.22 * r.sz;
     if (b.kind === 'hr') { a = 0.6; d = 0.6; }
+    if (r.html) { r.g = gridOf(r.html, itemsOf, itemsW, vert); r.a = r.g.H; r.d = 0; r.w = r.g.W; continue; }
     if (r.tbl) {
       if (r.hdr) r.cells.forEach((items) => items.forEach((it) => it.runs?.forEach((u) => { u.b = true; })));
       r.cells.forEach((items, k) => { r.tbl.colW[k] = Math.max(r.tbl.colW[k] || 0, itemsW(items, 1)); [a, d] = vert(items, a, d); });
@@ -577,9 +649,46 @@ function compute(text, measure, font, opt = {}) {
       x += it.w;
     }
   };
+  // una cuadricula (tabla HTML o tabla del dibujo) en (left, top); una celda con sub-tabla la dibuja dentro, de forma recursiva
+  const emitGrid = (G, left, top) => {
+    const rect = (x0, y0, x1, y1) => [[left + x0, top + y0], [left + x1, top + y0], [left + x1, top + y1], [left + x0, top + y1], [left + x0, top + y0]];
+    for (const c of G.cells) if (c.bg) prims.push({ k: 'p', pts: rect(G.xs[c.c], G.ys[c.r], G.xs[c.c + c.cs], G.ys[c.r + c.rs]), lw: 0.01, fill: true, col: c.bg });
+    for (const c of G.cells) {
+      const x0 = G.xs[c.c], x1 = G.xs[c.c + c.cs], y0 = G.ys[c.r], y1c = G.ys[c.r + c.rs];
+      if (c.g) {
+        const gx = c.al === 'l' ? x0 + G.padx / 2 : c.al === 'r' ? x1 - G.padx / 2 - c.g.W : x0 + (x1 - x0 - c.g.W) / 2;
+        emitGrid(c.g, left + gx, top + y0 + (y1c - y0 - c.g.H) / 2);
+        continue;
+      }
+      const tot = c.ln.reduce((s2, l) => s2 + l.a + l.d, 0);
+      let yy = c.va === 't' ? y0 + 0.15 : c.va === 'b' ? y1c - tot - 0.15 : y0 + (y1c - y0 - tot) / 2;
+      for (const l of c.ln) {
+        const xx = c.al === 'c' ? x0 + (x1 - x0 - l.w) / 2 : c.al === 'r' ? x1 - G.padx - l.w : x0 + G.padx;
+        if (c.col) l.items.forEach((it) => it.runs?.forEach((u) => { u.col ||= c.col; }));
+        emit(l.items, left + xx, top + yy + l.a, 1);
+        yy += l.a + l.d;
+      }
+    }
+    const col = G.bcol ? { col: G.bcol } : {};
+    if (G.inb > 0 && G.inner) { // separadores de adentro: de filas (h), de columnas (v) o ambos
+      const lw = 0.04 * Math.min(G.inb, 3), hh = G.inner.includes('h'), vv = G.inner.includes('v');
+      for (const c of G.cells) {
+        if (c.nob) continue;
+        const x0 = G.xs[c.c], x1 = G.xs[c.c + c.cs], y0 = G.ys[c.r], y1c = G.ys[c.r + c.rs];
+        if (hh && c.r + c.rs < G.nR) prims.push({ k: 'p', pts: [[left + x0, top + y1c], [left + x1, top + y1c]], lw, ...col });
+        if (vv && c.c + c.cs < G.nC) prims.push({ k: 'p', pts: [[left + x1, top + y0], [left + x1, top + y1c]], lw, ...col });
+      }
+    }
+    if (G.border > 0) prims.push({ k: 'p', pts: rect(0, 0, G.W, G.H), lw: 0.04 * Math.min(G.border, 3) * 1.6, ...col });
+  };
   let y = 0, codeTop = 0, tblTop = 0;
   rows.forEach((r, ri) => {
     const base = y + r.a, b = r.blk || { kind: 'p' }, y1 = y + r.a + r.d;
+    if (r.g) {
+      emitGrid(r.g, 0, y);
+      y += r.a + r.d;
+      return;
+    }
     if (r.tbl) {
       const T = r.tbl, first = rows[ri - 1]?.tbl !== T, last = rows[ri + 1]?.tbl !== T;
       if (first) tblTop = y;

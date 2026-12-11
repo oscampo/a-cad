@@ -57,7 +57,7 @@ export function boxSelect(doc, rect, { cross = false, shown = null, textBox = nu
     if (covers || polyIn([...C, C[0]], r, cross)) out.push({ k: 'tx', id });
   }
   // graficas: un rectangulo (x, y, w, h en el modelo); ventana = entera dentro, cruce = dentro o tocando
-  for (const [id, g] of [...Object.entries(doc.graphs || {}), ...Object.entries(doc.images || {}).filter(([, im]) => !im.locked && ok(im))]) { // y las imagenes (no las de una capa apagada), que se manejan como ellas
+  for (const [id, g] of [...Object.entries(doc.graphs || {}), ...Object.entries(doc.tables || {}), ...Object.entries(doc.images || {}).filter(([, im]) => !im.locked && ok(im))]) { // y las imagenes (no las de una capa apagada), que se manejan como ellas
     const x1 = g.x + g.w, y1 = g.y + g.h;
     if (cross ? g.x <= r.x1 && x1 >= r.x0 && g.y <= r.y1 && y1 >= r.y0 : g.x >= r.x0 && x1 <= r.x1 && g.y >= r.y0 && y1 <= r.y1) out.push({ k: 'gr', id });
   }

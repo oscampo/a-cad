@@ -26,6 +26,7 @@ import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './v
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
 import { graphPool } from './graphpool.js';
+import { layoutTable, evalAt, ZONES, zoneStyle, frameStyle } from './tables.js';
 import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
@@ -362,7 +363,7 @@ function regenGen() {
 // Al terminar de cargar el motor de calculo simbolico (se descarga la primera vez que un texto usa «expr==»): las salidas que mostraban
 // «…» y las funciones definidas con «==» se recalculan. Como afterChange, pero sin tocar lo aleatorio ni guardar (el dibujo no cambio).
 onSymReady(() => { scheduleGraphs(); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } draw(); renderTree(); });
-function afterChange() { regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
+function afterChange() { scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
 
 // Un boton de restriccion solo se activa si la seleccion actual le sirve (mismas reglas que applyCon).
 function updateEnabled() {
@@ -1638,6 +1639,7 @@ export function render(c, W, H, v, o) {
   }
   drawActs(c, o);
   drawGraphs(c, o);
+  drawTables(c, o);
   for (const [id, sp] of shownEntries(doc, 'splines')) {
     const P = splinePolyline(doc, sp, 16).map((q) => { const s = toScreen(q); return { x: s.x * dpr, y: s.y * dpr }; });
     if (o.ui && isSel('sp', id)) {
@@ -2479,7 +2481,7 @@ let selGraph = null; // grafica seleccionada (resaltada; se mueve y se redimensi
 // Graficas elegidas con un cuadro de seleccion junto con otros elementos (o varias): valen mientras sel sea el mismo arreglo (owner); cualquier
 // seleccion nueva (sel = [...]) las suelta sola. selGraph, la de un toque, tambien cuenta.
 let selMulti = null;
-const boxOf = (id) => doc.graphs?.[id] || doc.images?.[id]; // una grafica o una imagen: un rectangulo que se mueve y se redimensiona
+const boxOf = (id) => doc.graphs?.[id] || doc.images?.[id] || doc.tables?.[id]; // una grafica o una imagen: un rectangulo que se mueve y se redimensiona
 const multiGraphs = () => {
   const s = new Set(selMulti && selMulti.owner === sel ? selMulti.ids : []);
   if (selGraph) s.add(selGraph);
@@ -2925,6 +2927,7 @@ function toolUp(p, q) {
   if (sim) { if (tool === 'select' && !d?.started) selectAt(p); else if (tool !== 'select') toast('Detén la simulación para dibujar o editar'); return; }
   if (tool === 'mr' || tool === 'ml') { actTool(p); return; }
   if (tool === 'graph') { graphTool(p); return; }
+  if (tool === 'table') { tableTool(p); return; }
   if (tool === 'select') {
     if (d?.play) { if (dist(p, d.p0) < 10) playText(d.play); return; }
     if (d?.ctl) { ctlUp(d); return; }
@@ -2934,6 +2937,7 @@ function toolUp(p, q) {
       lastGraphTap = dbl ? null : { id, t: now, x: p.x, y: p.y };
       selGraph = id; selMulti = null; sel = []; // un toque sobre una grafica de la seleccion (o una imagen, que se mueve por su punto): queda ella sola
       if (dbl && doc.images?.[id]) { afterChange(); editImage(id); return; }
+      if (dbl && doc.tables?.[id]) { afterChange(); editTable(id, false); return; }
       afterChange(); return;
     }
     if (d?.graph) {
@@ -2943,6 +2947,7 @@ function toolUp(p, q) {
       selGraph = id; sel = [];
       if (dbl && doc.graphs?.[id]) { afterChange(); editGraph(id, false); return; }
       if (dbl && doc.images?.[id]) { afterChange(); editImage(id); return; }
+      if (dbl && doc.tables?.[id]) { afterChange(); editTable(id, false); return; }
       afterChange(); return;
     }
     if (d?.box && d.boxOn) { finishBox(d, p); return; }
@@ -4621,6 +4626,7 @@ const HINTS = {
   line: 'Toca inicio y fin (encadena); o arrastra un segmento. Esc/Seleccionar termina.',
   circle: 'Toca el centro y luego un punto del borde.',
   mline: 'Línea de punto medio: toca el punto medio y luego un extremo (o arrastra); la línea crece igual hacia el otro lado. Hay bloqueo suave.',
+  table: 'Tabla: toca donde va su esquina superior izquierda y escribe la expresión de los datos (p. ej. calendar(2026)); la cabecera y las columnas de etiquetas son opcionales.',
   graph: 'Gráfica: toca donde va su esquina inferior izquierda. Escribe las relaciones como «variable1 vs variable2» (una por línea): t, actuadores (MR1, MR1.v), cotas, variables y vectores de rangos.',
   mr: 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes); define su desplazamiento o velocidad angular respecto al tiempo (t).',
   ml: 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes); define su desplazamiento o velocidad respecto al tiempo (t).',
@@ -5020,7 +5026,7 @@ const GROUPS = {
   arc: [['arcc', 'arc-c', 'Arco por centro y extremos (R)'], ['arc3', 'arc-3', 'Arco por 3 puntos (A)'], ['carcc', 'carcc', 'Arco constructivo por centro y extremos'], ['carc3', 'carc3', 'Arco constructivo por 3 puntos']],
   ellipse: [['ellipse', 'ellipse', 'Elipse: centro y dos ejes (O)'], ['earc', 'earc', 'Elipse parcial (arco elíptico)']],
   rect: [['rect', 'rect', 'Rectángulo por diagonal (B)'], ['rectc', 'rect-c', 'Rectángulo de centro']],
-  act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
+  act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['table', 'table', 'Tabla: toca donde va su esquina superior izquierda; muestra el resultado de una expresión (una matriz, con otras matrices en sus celdas)', 'Tabla'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
   corner: [['fillet', 'fillet', 'Redondeo (F): toca una esquina, o dos elementos, y teclea el radio'], ['chamfer', 'chamfer', 'Chaflán: toca una esquina y teclea la distancia']],
   clip: [['copy', 'copy', 'Copiar la selección (Ctrl+C)'], ['paste', 'paste', 'Pegar: toca el punto donde va el centro de lo copiado (Ctrl+V)'], ['copyUni', 'copy-uni', 'Copiar los textos seleccionados, con sus resultados, como texto legible (x⁵ − 10x³ + 15x) para un correo o un post', 'Copiar legible'], ['copyTex', 'copy-tex', 'Copiar los textos seleccionados, con sus resultados, en LaTeX (Overleaf, GitHub, foros con fórmulas)', 'Copiar LaTeX'], ['copyAcad', 'copy-acad', 'Copiar los textos seleccionados, con sus resultados, en la escritura de A-CAD (para pegarlos en otro dibujo)', 'Copiar A-CAD']],
 };
@@ -5109,6 +5115,10 @@ function graphAt(sx, sy) {
       if (l || r || t || b) return { id: h.id, mode: { l, r, t, b } };
     }
     return { id: h.id, mode: { move: true } };
+  }
+  for (let i = tblHits.length - 1; i >= 0; i--) { // las tablas: de tamaño automatico, solo se mueven
+    const h = tblHits[i];
+    if (sx >= h.x && sx <= h.x + h.w && sy >= h.y && sy <= h.y + h.h) return { id: h.id, mode: { move: true } };
   }
   for (let i = imgHits.length - 1; i >= 0; i--) { // las imagenes, debajo de las graficas
     const h = imgHits[i], m = selGraph === h.id ? 12 : 0;
@@ -5540,6 +5550,165 @@ async function runGraphs(run, todo, ns, key) {
     if (graphKey === key) graphKey = '';
     if (run === graphRun) gcalcMark(null); // terminada o cancelada sin relevo: ya no hay un calculo en vuelo
   }
+}
+
+// ---- tablas (doc.tables, ver tables.js): el tamaño sale del contenido; la esquina superior izquierda queda fija
+const tableData = {}; // id -> { sig, r: { w, hh, prims } | { err } }
+let tblHits = [], tableTimer = null;
+function scheduleTables() {
+  if (!Object.keys(doc.tables || {}).length && !Object.keys(tableData).length) return;
+  clearTimeout(tableTimer);
+  tableTimer = setTimeout(() => { if (!sim) refreshTables(); }, 120);
+}
+function refreshTables() {
+  for (const id of Object.keys(tableData)) if (!doc.tables?.[id]) delete tableData[id];
+  const ids = Object.keys(doc.tables || {});
+  if (!ids.length) return;
+  const base = JSON.stringify({ ...doc, tables: undefined, graphs: undefined, traces: undefined, layers: undefined });
+  let changed = false;
+  for (const id of ids) {
+    const t = doc.tables[id], sig = base + '|' + JSON.stringify({ ...t, x: 0, y: 0, w: 0, h: 0 }) + (t.y + t.h < 0 ? 'n' : 'p');
+    if (tableData[id]?.sig === sig) continue;
+    let r;
+    try { r = layoutTable(t, evalAt(doc, t.y + t.h, t.x), measureRel); } catch (e) { r = { err: e.message }; }
+    tableData[id] = { sig, r };
+    const sz = t.sz || 0.5, top = t.y + t.h;
+    if (!r.err) { t.w = r.w * sz; t.h = r.hh * sz; t.y = top - t.h; }
+    else { t.w = Math.max(t.w || 0, 160 / view.s); t.h = 30 / view.s; t.y = top - t.h; }
+    changed = true;
+  }
+  if (changed) draw();
+}
+function drawTables(c, o) {
+  tblHits = [];
+  const gsel = multiGraphs(), need = [];
+  for (const [id, t] of Object.entries(doc.tables || {})) {
+    if (isHidden(doc, t)) continue;
+    const D = tableData[id];
+    if (!D) { need.push(id); continue; }
+    const sz = t.sz || 0.5, A = toScreen({ x: t.x, y: t.y + t.h }), B = toScreen({ x: t.x + t.w, y: t.y });
+    const x0 = A.x * dpr, y0 = A.y * dpr, W = (B.x - A.x) * dpr, H = (B.y - A.y) * dpr, k = view.s * sz * dpr;
+    c.save(); c.setLineDash([]); c.lineJoin = 'round'; c.lineCap = 'round'; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    if (D.r.err) {
+      c.strokeStyle = '#dc2626'; c.lineWidth = dpr; c.strokeRect(x0, y0, W, H);
+      c.fillStyle = '#dc2626'; c.font = 12 * dpr + 'px system-ui, sans-serif'; c.fillText('⚠ ' + tr(D.r.err).slice(0, 90), x0 + 6 * dpr, y0 + H / 2 + 4 * dpr, Math.max(20, W - 12 * dpr));
+    } else {
+      for (const p of D.r.prims) {
+        const col = p.col || o.fg;
+        if (p.k === 't') { c.fillStyle = col; c.font = `${p.it ? 'italic ' : ''}${p.bold ? 'bold ' : ''}${p.sz * k}px ${fontCss(p.font)}`; c.fillText(p.s, x0 + p.x * k, y0 + p.y * k); }
+        else {
+          c.strokeStyle = col; c.fillStyle = col; c.lineWidth = Math.max(p.lw * k, dpr * 0.8);
+          c.beginPath(); p.pts.forEach(([px2, py2], i) => (i ? c.lineTo(x0 + px2 * k, y0 + py2 * k) : c.moveTo(x0 + px2 * k, y0 + py2 * k)));
+          if (p.fill) c.fill(); else c.stroke();
+        }
+      }
+    }
+    if (o.ui && gsel.has(id) && tool === 'select') { c.strokeStyle = theme.sel; c.lineWidth = 2.5 * dpr; c.strokeRect(x0, y0, W, H); }
+    c.restore();
+    tblHits.push({ id, x: A.x, y: A.y, w: B.x - A.x, h: B.y - A.y });
+  }
+  if (need.length) scheduleTables();
+}
+function tableTool(p) {
+  const q = toModel(p.x, p.y);
+  pushUndo();
+  doc.tables ||= {}; doc.n += 1;
+  const id = 'tb' + doc.n;
+  doc.tables[id] = { x: q.x, y: q.y - 30 / view.s, w: 160 / view.s, h: 30 / view.s, sz: 12 / view.s, src: '', ...(tblDefStyle() || {}), ...(doc.curLayer && doc.layers?.[doc.curLayer] ? { layer: doc.curLayer } : {}) };
+  afterChange(); editTable(id, true);
+}
+const TBL_FIELDS = ['src', 'header', 'stubL', 'stubR', 'footer', 'caption', 'note'];
+const TBL_COLOR_DEF = { fg: '#000000', bg: '#96bab5', bg2: '#eeeeee' };
+// El estilo guardado como el de las tablas nuevas ("Estilo por defecto"): se guarda en el navegador, no en el dibujo
+const tblDefStyle = () => { try { return JSON.parse(localStorage.getItem('acad.tableStyle') || 'null'); } catch { return null; } };
+function editTable(id, nuevo) {
+  const t = doc.tables?.[id];
+  if (!t) return;
+  const dlg = $('dlgTable');
+  for (const f of TBL_FIELDS) $('tb_' + f).value = t[f] || '';
+  $('tb_maxR').value = t.maxR || ''; $('tb_maxC').value = t.maxC || '';
+  const zs = Object.fromEntries(ZONES.map((z) => [z, { ...zoneStyle(t, z) }])); // copia de trabajo de cada zona
+  const fr = { ...frameStyle(t) };
+  let zone = 'body';
+  const colorRow = (k, on, inp, def) => { $(on).checked = !!zs[zone][k]; $(inp).value = zs[zone][k] || def; };
+  const loadZone = () => {
+    const z = zs[zone];
+    $('tb_al').value = z.al || 'c'; $('tb_b').checked = !!z.b; $('tb_dec').value = z.dec ?? '';
+    colorRow('fg', 'tb_fgOn', 'tb_fg', TBL_COLOR_DEF.fg); colorRow('bg', 'tb_bgOn', 'tb_bg', TBL_COLOR_DEF.bg); colorRow('bg2', 'tb_bg2On', 'tb_bg2', TBL_COLOR_DEF.bg2);
+    $('tb_bg2On').disabled = $('tb_bg2').disabled = zone !== 'body'; // las filas alternas solo en los datos
+  };
+  const saveZone = () => {
+    const z = zs[zone];
+    z.al = $('tb_al').value; z.b = $('tb_b').checked;
+    if ($('tb_dec').value === '') delete z.dec; else z.dec = Math.max(0, Math.min(15, Math.round(Number($('tb_dec').value) || 0)));
+    for (const [k, on, inp] of [['fg', 'tb_fgOn', 'tb_fg'], ['bg', 'tb_bgOn', 'tb_bg'], ['bg2', 'tb_bg2On', 'tb_bg2']]) { if ($(on).checked) z[k] = $(inp).value; else z[k] = ''; }
+  };
+  // reglas y celdas con estilo propio: una fila de campos cada una
+  const rules = (t.rules || []).map((x) => ({ ...x })), cellsX = (t.cells || []).map((x) => ({ ...x }));
+  const styleFields = (row, o) => {
+    for (const [k, lab] of [['bg', 'Fondo'], ['fg', 'Texto']]) {
+      const on = document.createElement('input'), col = document.createElement('input');
+      on.type = 'checkbox'; on.checked = !!o[k]; on.title = lab; col.type = 'color'; col.value = o[k] || (k === 'bg' ? '#ffff00' : '#000000'); col.title = lab;
+      on.onchange = () => { if (on.checked) o[k] = col.value; else delete o[k]; };
+      col.oninput = () => { on.checked = true; o[k] = col.value; };
+      row.append(on, col);
+    }
+    const b = document.createElement('input'); b.type = 'checkbox'; b.checked = !!o.b; b.title = 'Negrita'; b.onchange = () => { if (b.checked) o.b = true; else delete o.b; };
+    const lb = document.createElement('small'); lb.textContent = 'Negrita'; row.append(b, lb);
+  };
+  const listUI = (box, arr, mk) => {
+    box.textContent = '';
+    arr.forEach((o, n) => {
+      const row = document.createElement('div'); row.className = 'row';
+      mk(row, o);
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.title = 'Quitar'; del.onclick = () => { arr.splice(n, 1); listUI(box, arr, mk); };
+      row.append(del); box.append(row);
+    });
+  };
+  const mkRule = (row, o) => {
+    const i = document.createElement('input'); i.type = 'text'; i.placeholder = 'v>100'; i.value = o.when || ''; i.style.flex = '1'; i.spellcheck = false; i.oninput = () => { o.when = i.value; };
+    row.append(i); styleFields(row, o);
+  };
+  const mkCell = (row, o) => {
+    for (const [k, ph] of [['r', 'fila'], ['c', 'col.']]) { const i = document.createElement('input'); i.type = 'number'; i.min = 1; i.step = 1; i.placeholder = ph; i.value = o[k] || ''; i.style.width = '60px'; i.oninput = () => { o[k] = Math.floor(Number(i.value)) || 0; }; row.append(i); }
+    styleFields(row, o);
+  };
+  listUI($('tb_rules'), rules, mkRule); listUI($('tb_cells'), cellsX, mkCell);
+  $('tb_ruleAdd').onclick = () => { rules.push({ when: '', bg: '#ffff00' }); listUI($('tb_rules'), rules, mkRule); };
+  $('tb_cellAdd').onclick = () => { cellsX.push({ r: 1, c: 1, bg: '#ffff00' }); listUI($('tb_cells'), cellsX, mkCell); };
+  $('tb_zone').value = zone; loadZone();
+  $('tb_zone').onchange = () => { saveZone(); zone = $('tb_zone').value; loadZone(); };
+  $('tb_border').value = String(fr.border); $('tb_inb').value = String(fr.inb ?? fr.border); $('tb_inner').value = fr.inner || 'hv';
+  $('tb_bcolOn').checked = !!fr.bcol; $('tb_bcol').value = fr.bcol || '#000000';
+  $('tb_padx').value = fr.padx; $('tb_pady').value = fr.pady;
+  $('tb_sz').value = fmtG((t.sz || 0.5) * view.s);
+  $('tb_vars').textContent = 'Variables: ' + graphVarNames(doc).join(', ');
+  const readFrame = () => ({ border: Number($('tb_border').value), inb: Number($('tb_inb').value), inner: $('tb_inner').value, padx: Math.max(0, Number($('tb_padx').value) || 0), pady: Math.max(0, Number($('tb_pady').value) || 0), ...($('tb_bcolOn').checked ? { bcol: $('tb_bcol').value } : {}) });
+  let done = false;
+  $('tb_def').onclick = (ev) => {
+    ev.preventDefault(); saveZone();
+    try { localStorage.setItem('acad.tableStyle', JSON.stringify({ zones: zs, frame: readFrame() })); toast('Estilo guardado como el de las tablas nuevas'); } catch { toast('No se pudo guardar el estilo en este navegador'); }
+  };
+  $('tb_ok').onclick = (ev) => {
+    ev.preventDefault(); saveZone();
+    const nv = { zones: zs, frame: readFrame(), rules: rules.filter((x) => String(x.when || '').trim()), cells: cellsX.filter((x) => x.r > 0 && x.c > 0) };
+    for (const f of TBL_FIELDS) nv[f] = $('tb_' + f).value.trim();
+    const mr = Math.floor(Number($('tb_maxR').value)), mc = Math.floor(Number($('tb_maxC').value));
+    nv.maxR = mr > 0 ? mr : 0; nv.maxC = mc > 0 ? mc : 0;
+    const px = Number($('tb_sz').value);
+    if (!nv.src) { toast('Escribe la expresión de los datos, por ejemplo calendar(2026)'); return; }
+    if (!(px > 2)) { toast('El tamaño de letra debe ser mayor que 2 px'); return; }
+    if (!nuevo) pushUndo();
+    const T = doc.tables[id];
+    for (const k of ['align', 'border', 'hdrBg', 'bandBg']) delete T[k]; // los de la fase 0 ya van dentro de zones y frame
+    Object.assign(T, nv, { sz: px / view.s });
+    delete tableData[id];
+    done = true; dlg.close(); afterChange(); refreshTables();
+  };
+  $('tb_del').onclick = (ev) => { ev.preventDefault(); if (!nuevo) pushUndo(); delete doc.tables[id]; delete tableData[id]; done = true; dlg.close(); afterChange(); };
+  const cancel = (ev) => { ev?.preventDefault?.(); if (done) return; done = true; dlg.close(); if (nuevo) { rollback(); afterChange(); } };
+  $('tb_cancel').onclick = cancel; dlg.oncancel = cancel;
+  dlg.showModal();
 }
 function graphTool(p) {
   const ah = actAt(p.x, p.y);
@@ -6758,7 +6927,7 @@ $('del').onclick = () => {
   if (sel.some((s) => isGen(doc, s.id))) { sel = sel.filter((s) => !isGen(doc, s.id)); toast(GEN_MSG); afterChange(); } // lo generado no se borra a mano
   if (!sel.length && !gs.length) return;
   pushUndo();
-  for (const id of gs) { if (doc.graphs?.[id]) { delete doc.graphs[id]; delete graphData[id]; } else dropImage(id); }
+  for (const id of gs) { if (doc.graphs?.[id]) { delete doc.graphs[id]; delete graphData[id]; } else if (doc.tables?.[id]) { delete doc.tables[id]; delete tableData[id]; } else dropImage(id); }
   selGraph = null; selMulti = null;
   if (sel.length) {
     deleteItems(doc, sel, { orphans: true }); sel = [];
