@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- Textos: **tablas HTML** (prueba de concepto). Un texto con `<table>…</table>` dibuja una tabla con cabecera de varias filas, celdas combinadas (`colspan`, `rowspan`), varias líneas por celda (`<br>`), fondo y color por celda (`bgcolor` o `style="background:#96bab5;color:#fff"`), alineación y `border`. Es un subconjunto leído a mano (`table`, `tr`, `th`, `td`): no hay otras etiquetas ni estilos.
 - Cálculo: **`time(x)`**, el reloj: los segundos (con unidad de tiempo) desde el 1 de enero de 1601 UTC, como `time()` de SMath (el valor `x` no influye). `time(0)/'day - 109205` es la fecha serial de Excel. No es un nombre reservado: una variable propia llamada `time` gana, así que los dibujos que ya la usan siguen igual.
 - Herramientas: el conversor `sm2acad` pasa los operandos de SMath marcados como unidad (`day`) a la sintaxis de unidades de A-CAD (`'day`); si el documento los asigna (`NOW`, `UTC`) quedan como variables.
 - Cálculo: **`gamma(x)`**, la función Gamma de Euler Γ(x), el factorial para números reales: `gamma(5)` da 24, `gamma(1/2)^2` da π. Exacta en los enteros (hasta 171), con reflexión para los negativos no enteros, y con error en 0 y en los enteros negativos. Con un vector o una matriz va elemento a elemento. Se dibuja como función (rectas), no como la letra γ.
