@@ -308,6 +308,7 @@ export const REF_EN = {
   "gltbsi2m": "Remainder of dividing a by b. The result has the sign of a (<code>mod</code> has that of b).",
   "167das81o": "Greatest common divisor and least common multiple of two whole numbers.",
   "jsrxse1g": "The factorial n! = 1·2·…·n, for a whole number n from 0 to 170.",
+  "20rgp4c1": "Euler's Gamma function, Γ(x): the factorial for real numbers. On integers it equals (x−1)!, and <code>gamma(1/2)</code> is √π. It works for real x, also negative non-integers; it does not exist at 0 or at negative integers, and gives an error beyond 171. With a vector or a matrix, element by element. <code>gamma(…)</code> with parentheses is always the function; the letter γ alone (<code>gamma</code>, <code>γ</code>) is still a variable.",
   "t7okyd5k": "The factorial with its usual notation: <code>5!</code>, <code>(n+1)!</code>, <code>x^n/n!</code>. It is applied before the power (<code>3!^2</code> is 36). <code>!=</code> is still \"not equal to\".",
   "65f7191b": "Combinations of n elements taken k at a time.",
   "1c8ir0pa2": "Uniform random numbers in [0, 1).\n\n- <code>rand()</code> gives one number.\n- <code>rand(n)</code> gives an n×n matrix.\n- <code>rand(n; m)</code> gives an n×m matrix (<code>rand(1; 200)</code> is a row).\n\nThe sequence is <b>reproducible</b>: each calculation of the drawing starts from the same seed, so an output and its graph show the same values.",

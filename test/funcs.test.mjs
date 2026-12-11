@@ -5,6 +5,7 @@ import { textValue, plainText } from '../src/text.js';
 import { newDoc, addPoint, addLine, addCon } from '../src/model.js';
 import { recompute, varsInfo, renameDim, pruneFormulas } from '../src/params.js';
 import { layoutMath } from '../src/mathlayout.js';
+import { parse } from '../src/asciimath.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -209,6 +210,30 @@ t('dibujo: A_(i,:) y A_(:,j) llevan los dos puntos; (: x :) sigue siendo un angu
   assert.ok(syms('A_(:,2)').includes(':') && !syms('A_(:,2)').includes('⟨'));
   assert.deepEqual(syms('(: x :)'), ['⟨', 'x', '⟩']);
   assert.ok(syms('x_(i,:) + y_(:,j)').filter((q) => q === ':').length === 2);
+});
+
+t('gamma(x): la función Gamma (factorial para reales), con la letra γ aparte', () => {
+  assert.equal(num('gamma(1)'), 1);
+  assert.equal(num('gamma(5)'), 24);
+  assert.equal(num('gamma(171)'), 7.257415615307994e306); // exacta en los enteros
+  near(num('gamma(0.5)^2'), Math.PI, 1e-12);
+  near(num('gamma(2.5)'), 1.329340388179137, 1e-12);
+  near(num('gamma(-0.5)'), -2 * Math.sqrt(Math.PI), 1e-12); // reflexión para x < 0.5
+  near(num('gamma(-1.5)'), (4 / 3) * Math.sqrt(Math.PI), 1e-12);
+  near(num('gamma(10.3)') / 716430.6890623772, 1, 1e-12);
+  assert.deepEqual(mat('gamma([1,2,3,4])'), [[1, 1, 2, 6]]); // elemento a elemento
+  near(num('gamma(7)/(gamma(3)*gamma(5))'), 720 / (2 * 24), 1e-12);
+  fails('gamma(0)', /0 ni en los enteros negativos/);
+  fails('gamma(-3)', /0 ni en los enteros negativos/);
+  fails('gamma(172)', /demasiado grande/);
+  // «gamma» sola sigue siendo la letra γ; con paréntesis es la función aunque haya una variable γ
+  assert.equal(num('gamma*2', { γ: { v: 3, r: false } }), 6);
+  assert.equal(num('gamma(5)', { γ: { v: 3, r: false } }), 24);
+});
+
+t('gamma(x) se dibuja como función, no como la letra γ', () => {
+  assert.equal(parse('gamma(5)').c[0].t, 'fn');
+  assert.equal(parse('gamma*2').c[0].s, 'γ');
 });
 
 console.log(`\n${passed} pruebas de funciones pasaron`);
