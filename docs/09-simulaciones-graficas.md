@@ -205,6 +205,45 @@ Un doble toque abre sus [propiedades](03-seleccionar-y-editar.md#propiedades):
 
 Los puntos con [«Trazar punto»](08-splines-y-trazados.md#trazar-punto) dibujan su trayectoria al correr la simulación y la conservan al detenerla.
 
+## Tablas
+
+La herramienta **Tabla** ![Tabla](icons/table.svg) (grupo de actuadores, junto a la gráfica) dibuja el resultado de una expresión como una tabla. Toca donde va su **esquina superior izquierda**; se abre el cuadro de propiedades. Doble toque para editarla después; se mueve arrastrándola y se borra con la papelera. El tamaño sale del contenido.
+
+### Datos
+
+Cada entrada es una **expresión que se calcula en el lugar de la tabla**, como una cota con fórmula: ve las variables definidas antes en el [orden de lectura](07-texto-y-calculo.md). Si la tabla queda más arriba que la definición que usa, avisa «No reconozco…».
+
+- **Datos** (obligatorio): una matriz, por ejemplo `calendar(2026)`. Una celda que guarda otra matriz se dibuja como **sub-tabla**, con el estilo de su celda.
+- **Cabecera**, **Col. izquierda**, **Col. derecha** y **Pie** (opcionales y separadas: una tabla no siempre las lleva). Una cabecera o un pie con más columnas que los datos, o una columna con más filas, da error.
+- **Título** y **Nota**: texto libre con las claves `%T` (la expresión de los datos), `%S` (tamaño, `3×4`), `%R` (filas) y `%C` (columnas).
+- **Máx. filas** y **Máx. columnas**: cortan una matriz grande; una fila «… R×C» lo indica.
+- La lista **Variables** inserta el nombre de una variable o función en la entrada donde estabas escribiendo.
+
+### Estilo por zona
+
+Elige la zona (datos, cabecera, columna izquierda, columna derecha, pie) y fija su **fuente** (vacía: la de la tabla), alineación, negrita, **decimales**, color de texto y fondo. En los datos, **Fondo 2** pinta las filas alternas. Un fondo sin color de texto propio usa negro o blanco, el que se lea mejor.
+
+### Marco y márgenes
+
+- **Borde exterior** y **separadores** (de filas, de columnas o ambos) con su grosor, y el color de las líneas.
+- **Margen horizontal** y **vertical** de las celdas, la **fuente de la tabla** y el tamaño de letra en px.
+- **Estilo por defecto** guarda el estilo de esta tabla para las nuevas (se guarda en el navegador, no en el dibujo).
+
+### Resaltado
+
+Una **regla** pinta las celdas de datos donde su condición se cumple. En la condición:
+
+- `v` es el valor de la celda, `i` su fila y `j` su columna (desde 1), y `d` el nivel de sub-tabla (0 es la tabla).
+- Ejemplos: `v>100`, `i==3`, `j==2`, `d==1 and v==15`, `strcmp(v; "ok")`.
+- Si varias reglas se cumplen, manda la última. Una condición numérica no aplica a las celdas de texto.
+- Las reglas llegan también a las celdas de las sub-tablas.
+
+Una **celda con estilo propio** (fila y columna de los datos) manda sobre las reglas.
+
+### Qué falta
+
+La tabla no se exporta a SVG ni PDF (sale en PNG), y no hay edición de una celda suelta: todo sale de las expresiones.
+
 ## Engranaje
 
 **Engranaje** (grupo Restricciones) liga el giro de dos engranajes con una razón de giro.
