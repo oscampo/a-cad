@@ -43,22 +43,22 @@ const plainNum = (c) => c.str === undefined && c.obj === undefined && !c.im && !
 const cellStr = (c, z) => (z.dec != null && z.dec !== '' && plainNum(c) ? localNum(c.v.toFixed(Math.max(0, Math.min(15, Number(z.dec))))) : tableCellText(c));
 
 // Valor del evaluador -> filas de celdas { text, raw } o { sub: T } (un vector es una fila). z: estilo de la zona; fr: el marco (la sub-tabla lo hereda)
-function toCells(v, z, fr, depth = 0, sty = null) {
+function toCells(v, z, fr, depth = 0, sty = null, path = []) {
   const grid = valueGrid(v.obj !== undefined || v.m || v.cells || v.strs || v.str !== undefined ? v : norm(v));
-  return grid.slice(0, MAXC).map((row) => row.slice(0, MAXC).map((c) => {
-    if (c.obj !== undefined && depth < 6) return { sub: subTable(c.obj, z, fr, depth + 1, sty), al: z.al };
+  return grid.slice(0, MAXC).map((row, r) => row.slice(0, MAXC).map((c, q) => {
+    if (c.obj !== undefined && depth < 6) return { sub: subTable(c.obj, z, fr, depth + 1, sty, [...path, [r + 1, q + 1]]), al: z.al };
     return { text: cellStr(c, z), raw: true, al: z.al, _c: c };
   }));
 }
 // una sub-tabla hereda el estilo de su celda: mismo marco, separadores, color de texto, negrita y alineacion; sin fondo propio (se ve el de la celda)
-function subTable(v, z, fr, depth, sty) {
-  const rows = toCells(v, z, fr, depth, sty).map((cells, i) => ({ cells: cells.map((c, j) => { const x = { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(z.fg ? { col: z.fg } : {}), ...(z.b ? { b: true } : {}), ...(z.font ? { font: z.font } : {}) }; return sty && !x.sub ? sty(x, i + 1, j + 1, depth) : (delete x._c, x); }) }));
+function subTable(v, z, fr, depth, sty, path) {
+  const rows = toCells(v, z, fr, depth, sty, path).map((cells, i) => ({ cells: cells.map((c, j) => { const x = { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(z.fg ? { col: z.fg } : {}), ...(z.b ? { b: true } : {}), ...(z.font ? { font: z.font } : {}), ...(z.k > 0 && z.k !== 1 ? { k: z.k } : {}) }; return sty && !x.sub ? sty(x, [...path, [i + 1, j + 1]]) : (delete x._c, x); }) }));
   return { border: fr.border, inb: fr.inb ?? fr.border, inner: fr.inner, padx: fr.padx, pady: fr.pady, ...(fr.bcol ? { bcol: fr.bcol } : {}), rows };
 }
 // celdas de una zona ya con su fondo (el texto sin color propio toma uno legible sobre el fondo)
 const wrap = (cells, z, bg) => cells.map((c) => {
   const col = z.fg || (bg ? contrastOn(bg) : null);
-  return { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(bg ? { bg } : {}), ...(col ? { col } : {}), ...(z.b ? { b: true } : {}), ...(z.font ? { font: z.font } : {}) };
+  return { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(bg ? { bg } : {}), ...(col ? { col } : {}), ...(z.b ? { b: true } : {}), ...(z.font ? { font: z.font } : {}), ...(z.k > 0 && z.k !== 1 ? { k: z.k } : {}) };
 });
 const keys = (s, r) => String(s).replace(/%([TSRC])/g, (_, k) => ({ T: r.src, S: `${r.R}×${r.C}`, R: r.R, C: r.C }[k]));
 
@@ -69,31 +69,38 @@ export function buildTable(t, ev) {
   const MAXRULE = 4000; // celdas que se prueban contra las reglas como maximo
   let ruleErr = null, tested = 0;
   const rules = (Array.isArray(t.rules) ? t.rules : []).filter((r) => String(r?.when ?? '').trim());
-  const cellVar = (c) => (c.str !== undefined ? { str: c.str } : c.obj !== undefined ? null : { v: c.v, r: !!c.r, ...(c.im ? { im: c.im } : {}), ...(c.d ? { d: c.d } : {}) });
-  const styled = (cell, i, j, depth = 0) => { // reglas y excepciones de una celda de datos (i, j desde 1)
-    const c = cell._c; delete cell._c;
+  // Coordenadas que ven las reglas, con la sintaxis de la app: (i,j) en la tabla, (m,n) dentro de la sub-tabla de esa celda, (p,q) un nivel mas
+  const COORD = [['i', 'j'], ['m', 'n'], ['p', 'q']];
+  let V = null; // el valor completo de los datos: en una regla, v_(i,j) es la celda de la posicion actual y (v_(i,j))_(m,n) la de su sub-tabla
+  // una regla que no se puede calcular en esta celda (texto con numero, indice fuera de la matriz, coordenada de un nivel que no existe) no aplica
+  const skip = (e) => /cadena|texto|matriz|índice|fuera|dimensi|escalar|No reconozco «[ijmnpq]»|Se esperaba/i.test(e.message);
+  const styled = (cell, path) => { // reglas y excepciones de una celda de datos; path = [[i,j], [m,n], ...] desde 1
+    delete cell._c;
+    const depth = path.length - 1;
     let st = null;
-    const merge = (o) => { st = { ...(st || {}), ...Object.fromEntries(['bg', 'fg', 'b', 'al'].filter((k) => o[k] !== undefined && o[k] !== '').map((k) => [k, o[k]])) }; };
-    const v = c && cellVar(c);
-    if (v && rules.length && tested < MAXRULE) {
+    const merge = (o) => { st = { ...(st || {}), ...Object.fromEntries(['bg', 'fg', 'b', 'al', 'k'].filter((k) => o[k] !== undefined && o[k] !== '').map((k) => [k, o[k]])) }; };
+    if (rules.length && tested < MAXRULE) {
       tested++;
+      const extra = { v: V };
+      path.forEach(([a, b], l) => { if (COORD[l]) { extra[COORD[l][0]] = { v: a, r: false }; extra[COORD[l][1]] = { v: b, r: false }; } });
       for (const [n, r] of rules.entries()) {
         try {
-          const res = ev(r.when, { i: { v: i, r: false }, j: { v: j, r: false }, d: { v: depth, r: false }, ...(v ? { v } : {}) });
+          const res = ev(r.when, extra);
           if (Number.isFinite(res.value) && res.value !== 0) merge(r);
-        } catch (e) { if (!/cadena|texto/i.test(e.message)) ruleErr ||= `Regla ${n + 1}: ${e.message}`; } // comparar un texto con un numero: la regla no aplica a esa celda
+        } catch (e) { if (!skip(e)) ruleErr ||= `Regla ${n + 1}: ${e.message}`; }
       }
     }
+    const [i, j] = path[0];
     if (depth === 0) for (const x of Array.isArray(t.cells) ? t.cells : []) if (Number(x.r) === i && Number(x.c) === j) merge(x);
     if (!st) return cell;
     const col = st.fg || (st.bg ? contrastOn(st.bg) : null) || cell.col;
-    return { ...cell, ...(st.bg ? { bg: st.bg } : {}), ...(col ? { col } : {}), ...(st.b !== undefined ? { b: !!st.b } : {}), ...(st.al ? { al: st.al } : {}) };
+    return { ...cell, ...(st.bg ? { bg: st.bg } : {}), ...(col ? { col } : {}), ...(st.b !== undefined ? { b: !!st.b } : {}), ...(st.al ? { al: st.al } : {}), ...(st.k > 0 ? { k: Number(st.k) } : {}) };
   };
   const part = (src, z) => (String(src ?? '').trim() ? toCells(ev(src), Z[z], fr) : null);
   let body, head, footer, stubL, stubR;
   try {
     if (!String(t.src ?? '').trim()) return { err: 'Escribe la expresión de los datos, por ejemplo calendar(2026)' };
-    body = toCells(ev(t.src), Z.body, fr, 0, styled); head = part(t.header, 'header'); footer = part(t.footer, 'footer'); stubL = part(t.stubL, 'stubL'); stubR = part(t.stubR, 'stubR');
+    V = ev(t.src); body = toCells(V, Z.body, fr, 0, styled); head = part(t.header, 'header'); footer = part(t.footer, 'footer'); stubL = part(t.stubL, 'stubL'); stubR = part(t.stubR, 'stubR');
   } catch (e) { return { err: e.message }; }
   const maxR = Number(t.maxR) > 0 ? Math.floor(Number(t.maxR)) : 0, maxC = Number(t.maxC) > 0 ? Math.floor(Number(t.maxC)) : 0;
   const R0 = body.length, C0 = Math.max(0, ...body.map((r) => r.length));
@@ -112,7 +119,7 @@ export function buildTable(t, ev) {
     const bgm = body_ ? ((i % 2 === 1 && zm.bg2) || zm.bg) : zm.bg;
     const L = body_ && stubL ? fill(stubL[i] || [], nL) : pad(stubL ? nL : 0), R = body_ && stubR ? fill(stubR[i] || [], nRr) : pad(stubR ? nRr : 0);
     const cornerL = body_ ? Z.stubL : zm, cornerR = body_ ? Z.stubR : zm;
-    const D = wrap(fill(mid, nC), zm, bgm).map((cell, j) => (body_ ? styled(cell, i + 1, j + 1) : (delete cell._c, cell)));
+    const D = wrap(fill(mid, nC), zm, bgm).map((cell, j) => (body_ ? styled(cell, [[i + 1, j + 1]]) : (delete cell._c, cell)));
     return [...wrap(L, cornerL, cornerL.bg).map((c) => (delete c._c, c)), ...D, ...wrap(R, cornerR, cornerR.bg).map((c) => (delete c._c, c))];
   };
   for (const r of head || []) rows.push({ cells: full(r, 0, 'head') });

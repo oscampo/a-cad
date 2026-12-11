@@ -879,7 +879,7 @@ Se escriben entre corchetes: la coma separa los elementos de una fila, el punto 
   size(B)=[2, 1]
   ```
 
-- **`A_(i,j)`**: Elemento de una matriz (fila, columna).
+- **`A_(i,j)`**: Elemento de una matriz (fila, columna). Con **un solo índice** en una matriz cuenta por columnas, como `find`: `A_(3)` es el tercer elemento bajando la primera columna y luego la segunda, y `A_(find(A > 3))` da esos valores (en una fila). Así `M_(find(M == "[Vie]"))` devuelve el elemento que `find` encontró.
 
   Ejemplo:
 

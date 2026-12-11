@@ -302,7 +302,9 @@ The functions that reorder keep the units and the complex numbers.
 
 - **`find(v)`**: The positions (from 1; in a matrix, by columns) of the elements that are not 0. If there are none, it gives 0.
 
-  With a comparison, it gives which elements satisfy it: `find(v > 100)` gives the positions and `v_(find(v > 100))` the values. Example: `find([4,120,7,300] > 100)`. Gives: `[2, 4]`.
+  With a comparison, it gives which elements satisfy it: `find(v > 100)` gives the positions and `v_(find(v > 100))` the values.
+
+  Also with text: `==` and `!=` compare a text matrix, or one of text and numbers, element by element, and a text is never equal to a number. `find(M == "[Vie]")` tells where `[Vie]` is. Example: `find([4,120,7,300] > 100)`. Gives: `[2, 4]`.
 
 ## Linear algebra
 

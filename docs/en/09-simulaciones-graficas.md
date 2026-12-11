@@ -1,4 +1,4 @@
-<!-- es: 28c7941c28 -->
+<!-- es: 376befbd4f -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -205,6 +205,46 @@ A double tap opens its [properties](03-seleccionar-y-editar.md#properties):
 ### Points with a trajectory
 
 Points with ["Trace point"](08-splines-y-trazados.md#trace-point) draw their trajectory when the simulation runs and keep it when you stop it.
+
+## Tables
+
+The **Table** tool ![Table](../icons/table.svg) (actuators group, next to the graph) draws the result of an expression as a table. Tap where its **top-left corner** goes; the properties box opens. Double tap to edit it later; drag to move it and use the trash to delete it. Its size comes from the content.
+
+### Data
+
+Each entry is an **expression evaluated where the table sits**, like a dimension with a formula: it sees the variables defined before it in the [reading order](07-texto-y-calculo.md). If the table is above the definition it uses, it warns "I don't recognize…".
+
+- **Data** (required): a matrix, for example `calendar(2026)`. A cell that holds another matrix is drawn as a **sub-table**, with its cell's style.
+- **Header**, **Left column**, **Right column** and **Footer** (optional and separate: a table does not always have them). A header or footer with more columns than the data, or a column with more rows, is an error.
+- **Title** and **Note**: free text with the keys `%T` (the data expression), `%S` (size, `3×4`), `%R` (rows) and `%C` (columns).
+- **Max. rows** and **Max. columns**: cut a large matrix; a "… R×C" row says so.
+- The **Variables** list inserts the name of a variable or function into the field you were typing in.
+
+### Style by zone
+
+Pick the zone (data, header, left column, right column, footer) and set its **font** (empty: the table's), alignment, bold, **decimals**, font **size** (a multiple of the table's: 2 doubles it), text color and background. In the data, **Background 2** paints alternate rows. A background without its own text color uses black or white, whichever reads better.
+
+### Frame and margins
+
+- **Outer border** and **separators** (of rows, of columns or both) with their weight, and the line color.
+- Horizontal and vertical **margin** of the cells, the **table font** and the font size in px.
+- **Default style** saves this table's style for new ones (saved in the browser, not in the drawing).
+
+### Highlighting
+
+A **rule** paints the data cells where its condition holds. It is written with the calculation texts' syntax:
+
+- `v` is **the whole table** (the data value), so `v_(i,j)` is the cell at position `(i,j)`. In a rule, `i` and `j` are the row and column (from 1) of the cell being tested: `v_(i,j)>100` paints the cells whose content exceeds 100.
+- A cell holding a sub-table is reached as usual: `(v_(i,j))_(m,n)`. Here `(m,n)` is the position inside that sub-table (and `(p,q)` one level deeper). For example, `strcmp((v_(i,j))_(m,n); "[Vie]")==1` paints the «[Vie]» cells of every sub-table; with `i==2 and j==2 and …` only those of the sub-table at position (2,2).
+- Function arguments are separated by `;`, as everywhere in the app.
+- If several rules apply, the last one wins. A rule that cannot be computed in a cell (a text against a number, `m` and `n` in a cell without a sub-table) does not apply to that cell; a badly written rule is reported as the table's error.
+- Each rule can also set the font **size**, as a multiple of the zone's.
+
+A **cell with its own style** (row and column of the data) wins over the rules.
+
+### What is missing
+
+The table is not exported to SVG or PDF (it comes out in PNG), and a single cell cannot be edited: everything comes from the expressions.
 
 ## Gear
 

@@ -2024,6 +2024,21 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     return a;
   }
+  // == y != con una matriz de celdas (texto y numeros mezclados) o un vector de cadenas: elemento a elemento. Un texto y un numero nunca son iguales.
+  function eqCells(a, b, want) {
+    const A = gridOf(a), B = gridOf(b), one = (G) => G.length === 1 && G[0].length === 1;
+    if (!one(A) && !one(B) && (A.length !== B.length || A[0].length !== B[0].length)) throw new Error(`Para comparar dos matrices deben tener el mismo tamaño (${A.length}×${A[0].length} y ${B.length}×${B[0].length})`);
+    const R = one(A) ? B.length : A.length, C = one(A) ? B[0].length : A[0].length;
+    const same = (x, y) => {
+      if (x.obj !== undefined || y.obj !== undefined) throw new Error('No se compara una celda que guarda una matriz: elige su contenido, p. ej. M_(2,1)_(3,4)');
+      if ((x.str !== undefined) !== (y.str !== undefined)) return false;
+      if (x.str !== undefined) return x.str === y.str;
+      if (!sameDim(x.d, y.d) && !zero0(x) && !zero0(y)) return false;
+      return Math.abs(x.v - y.v) <= 1e-9 * Math.max(x.d || y.d ? 0 : 1, Math.abs(x.v), Math.abs(y.v)) && Math.abs((x.im || 0) - (y.im || 0)) <= 1e-9 * Math.max(1, Math.abs(x.im || 0), Math.abs(y.im || 0));
+    };
+    const m = Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => (same(one(A) ? A[0][0] : A[i][j], one(B) ? B[0][0] : B[i][j]) === want ? 1 : 0)));
+    return R === 1 && C === 1 ? { v: m[0][0], r: false } : { m };
+  }
   function cmpOp() {
     let a = expr();
     const k = peek();
@@ -2031,6 +2046,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (!k || k.t !== 'cmp') return a;
     p++;
     let b = expr();
+    if ((a.cells || b.cells || a.strs || b.strs) && (k.v === '==' || k.v === '!=')) return eqCells(a, b, k.v === '=='); // matrices con texto: elemento a elemento, 0 o 1 (para find(M == "[Vie]"))
     if (a.cells || b.cells) { a = nc(a, k.v); b = nc(b, k.v); }
     if (isS(a) || isS(b)) { // cadenas: solo == y != entre dos cadenas
       if (!isS(a) || !isS(b)) throw new Error('Una cadena solo se compara con otra cadena (para un número, num2str(…))');
@@ -2821,7 +2837,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       const ix = splitIdx(src).map((s, pos, all) => {
         if (!s) throw new Error(`Falta un índice en «${name}»`);
         if (s === ':') return ':';
-        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R; // «end»: el ultimo de esa direccion
+        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : C === 1 ? R : R * C; // «end»: el ultimo de esa direccion (con un solo indice en una matriz, el ultimo por columnas)
         const one = (e) => {
           const ev = evalExpr(e, { vars: endEnv(e, n), depth: depth + 1, globals, allowMat: true });
           if (ev.mat) return idxList(ev.mat, e, base); // un vector de indices: A_i con i:[2,5,7]
@@ -2833,7 +2849,13 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         return rg ? { a: one(rg[0]), b: one(rg[1]) } : one(s); // un rango «2..4» es { a, b }
       });
       if (ix.length > 2) throw new Error('Un elemento lleva un índice (vector) o dos (matriz): A_(fila,columna)');
-      if (ix.length === 1 && (ix[0] === ':' || (R > 1 && C > 1))) throw new Error(ix[0] === ':' ? 'Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)' : `«${base}» es una matriz de ${R}×${C}: lleva dos índices, ${base}_(fila,columna)`);
+      if (ix.length === 1 && ix[0] === ':') throw new Error('Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)');
+      if (ix.length === 1 && R > 1 && C > 1) { // un solo indice en una matriz: la posicion por columnas (la que da find), A_(18) o A_(find(A > 3))
+        const L = linPick(ix[0], R, C, base);
+        const vals = L.map(([r, c]) => (x.mi && x.mi[r][c] ? [m[r][c], x.mi[r][c]] : [m[r][c], 0]));
+        if (vals.length === 1) return wd(vals[0][1] ? { v: vals[0][0], im: vals[0][1], r: false } : { v: vals[0][0], r: false }, xd);
+        return wd(x.mi ? fromCm([vals]) : { m: [vals.map((q) => q[0])] }, xd);
+      }
       if (ix.some((q) => q !== ':' && typeof q === 'object')) { // un rango: una parte de la matriz (A_(2..4,1), A_(:,1..2), A_(1..2,2..3)); de menor a mayor
         const pick = (q, n, nombre) => {
           if (q === ':') return Array.from({ length: n }, (_, t) => t + 1);
@@ -2856,19 +2878,28 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if (j === ':') return wd(mi ? fromCm([m[i - 1].map((v, q) => [v, mi[i - 1][q]])]) : { m: [m[i - 1]] }, xd); // la fila i
       return wd(mi && mi[i - 1][j - 1] ? { v: m[i - 1][j - 1], im: mi[i - 1][j - 1], r: false } : { v: m[i - 1][j - 1], r: false }, xd);
   }
+  // Un solo indice en una matriz de R×C: la posicion por columnas (1 es arriba a la izquierda, R es abajo en la primera columna), como en MATLAB y como la da find.
+  // q es un entero, una lista de enteros o un rango { a, b }; devuelve las parejas [fila, columna] desde 0.
+  function linPick(q, R, C, base) {
+    const N = R * C, L = typeof q === 'number' ? [q] : q.list ? q.list : Array.from({ length: Math.max(0, q.b - q.a + 1) }, (_, t) => q.a + t);
+    if (typeof q === 'object' && !q.list && q.a > q.b) throw new Error(`El rango «${q.a}..${q.b}» de «${base}» va de menor a mayor`);
+    for (const t of L) if (t < 1 || t > N) throw new Error(`Índice fuera de rango: «${base}» es una matriz de ${R}×${C} (${N} elementos) y pides el elemento ${t}`);
+    return L.map((t) => [(t - 1) % R, Math.floor((t - 1) / R)]);
+  }
   // Una parte de una cuadricula de celdas (un almacen, un vector de cadenas, una matriz con texto): C_(i,j), C_(i,:), C_(2..4,1). Devuelve la sub-cuadricula.
   function cellsPick(grid, src, base) {
       const R = grid.length, C = grid[0].length, name = `${base}_(${src})`;
       const ix = splitIdx(src).map((s2, pos, all) => {
         if (!s2) throw new Error(`Falta un índice en «${name}»`);
         if (s2 === ':') return ':';
-        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : R;
+        const n = all.length === 2 ? (pos === 0 ? R : C) : R === 1 ? C : C === 1 ? R : R * C;
         const one = (e) => { const ev = evalExpr(e, { vars: endEnv(e, n), depth: depth + 1, globals, allowMat: true }); if (ev.mat) return idxList(ev.mat, e, base); const v = ev.value; if (!Number.isInteger(Math.round(v * 1e9) / 1e9)) throw new Error(`El índice «${e}» de «${base}» debe ser un entero (vale ${Math.round(v * 1e6) / 1e6})`); return Math.round(v); };
         const rg = rangeSplit(s2);
         return rg ? { a: one(rg[0]), b: one(rg[1]) } : one(s2);
       });
       if (ix.length > 2) throw new Error('Un elemento lleva un índice (vector) o dos (matriz): A_(fila,columna)');
-      if (ix.length === 1 && (ix[0] === ':' || (R > 1 && C > 1))) throw new Error(ix[0] === ':' ? 'Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)' : `«${base}» es una matriz de ${R}×${C}: lleva dos índices, ${base}_(fila,columna)`);
+      if (ix.length === 1 && ix[0] === ':') throw new Error('Un «:» solo no vale: usa A_(fila,:) o A_(:,columna)');
+      if (ix.length === 1 && R > 1 && C > 1) return [linPick(ix[0], R, C, base).map(([r, c]) => grid[r][c])]; // la posicion por columnas, en una fila
       const pick = (q, n, nom) => {
         if (q === ':') return Array.from({ length: n }, (_, t) => t + 1);
         if (q.list) { const bad = q.list.find((t) => t < 1 || t > n); if (bad !== undefined) throw new Error(nom === 'f' ? `Índice fuera de rango: «${base}» tiene ${n} filas y pides el ${bad}` : nom === 'c' ? `Índice fuera de rango: «${base}» tiene ${n} columnas y pides el ${bad}` : `Índice fuera de rango: «${base}» tiene ${n} elementos y pides el ${bad}`); return q.list; } const lo = typeof q === 'object' ? q.a : q, hi = typeof q === 'object' ? q.b : q;

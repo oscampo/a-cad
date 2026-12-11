@@ -80,8 +80,8 @@ t('marco: separadores, margenes y sin borde', () => {
   assert.equal(lines(m({ inner: '', border: 0 })), 0);
   assert.ok(m({ padx: 1 }).w > m({ padx: 0.2 }).w && m({ pady: 0.5 }).hh > m({ pady: 0.05 }).hh);
 });
-t('reglas de resaltado por valor, fila y columna', () => {
-  const T = buildTable({ src: '[1,20;30,4]', rules: [{ when: 'v>10', bg: '#ff0000' }, { when: 'i==2 and j==2', b: true, fg: '#00ff00' }] }, ev).T;
+t('reglas con la sintaxis de la app: v_(i,j) es la celda actual, i y j su posicion', () => {
+  const T = buildTable({ src: '[1,20;30,4]', rules: [{ when: 'v_(i,j)>10', bg: '#ff0000' }, { when: 'i==2 and j==2', b: true, fg: '#00ff00' }] }, ev).T;
   const c = (r, k) => T.rows[r].cells[k];
   assert.equal(c(0, 1).bg, '#ff0000'); assert.equal(c(1, 0).bg, '#ff0000'); assert.ok(!c(0, 0).bg);
   assert.equal(c(1, 1).b, true); assert.equal(c(1, 1).col, '#00ff00');
@@ -89,23 +89,36 @@ t('reglas de resaltado por valor, fila y columna', () => {
   assert.ok(T.rows.every((r) => r.cells.every((x) => x._c === undefined)));
 });
 t('excepciones por celda mandan sobre las reglas; una regla con error avisa', () => {
-  const T = buildTable({ src: '[1,2]', rules: [{ when: 'v>0', bg: '#111111' }], cells: [{ r: 1, c: 2, bg: '#ffff00', al: 'r' }] }, ev).T;
+  const T = buildTable({ src: '[1,2]', rules: [{ when: 'v_(i,j)>0', bg: '#111111' }], cells: [{ r: 1, c: 2, bg: '#ffff00', al: 'r' }] }, ev).T;
   assert.equal(T.rows[0].cells[0].bg, '#111111'); assert.equal(T.rows[0].cells[1].bg, '#ffff00'); assert.equal(T.rows[0].cells[1].al, 'r');
-  assert.match(buildTable({ src: '[1,2]', rules: [{ when: 'nada(v)', bg: '#111111' }] }, ev).err, /Regla 1/);
-  const S = buildTable({ src: '["a","bb"]', rules: [{ when: 'strcmp(v; "bb")', b: true }] }, ev).T;
+  assert.match(buildTable({ src: '[1,2]', rules: [{ when: 'nada(v_(i,j))', bg: '#111111' }] }, ev).err, /Regla 1/);
+  assert.match(buildTable({ src: '[1,2]', rules: [{ when: 'v_(i,j)>val', bg: '#111111' }] }, ev).err, /Regla 1.*val/);
+  const S = buildTable({ src: '["a","bb"]', rules: [{ when: 'strcmp(v_(i,j); "bb")', b: true }] }, ev).T;
   assert.ok(!S.rows[0].cells[0].b && S.rows[0].cells[1].b);
 });
-t('las reglas llegan a las celdas de las sub-tablas (d es el nivel, i y j van dentro de la sub-tabla)', () => {
+t('sub-tablas: (v_(i,j))_(m,n) con (i,j) la celda de la tabla y (m,n) la de su sub-tabla', () => {
   const nested = () => ({ cells: [[{ obj: { m: [[1, 2], [3, 4]] } }, { v: 9, r: false }]] });
-  const T = buildTable({ src: 'zz', rules: [{ when: 'd==1 and v==3', bg: '#ff0000' }, { when: 'd==0 and v==9', bg: '#00ff00' }] }, (src, extra) => (src === 'zz' ? nested() : ev(src, extra))).T;
+  const e = (src, extra) => (src === 'zz' ? nested() : ev(src, extra));
+  const T = buildTable({ src: 'zz', rules: [{ when: '(v_(i,j))_(m,n)==3', bg: '#ff0000' }, { when: 'v_(i,j)==9', bg: '#00ff00' }] }, e).T;
   const sub = T.rows[0].cells[0].sub;
   assert.equal(sub.rows[1].cells[0].bg, '#ff0000'); assert.ok(!sub.rows[0].cells[0].bg);
-  assert.equal(T.rows[0].cells[1].bg, '#00ff00');
+  assert.equal(T.rows[0].cells[1].bg, '#00ff00'); // en una celda sin sub-tabla, m y n no existen: la regla no aplica y no es un error
   assert.ok(!JSON.stringify(T).includes('_c'));
+  const U = buildTable({ src: 'zz', rules: [{ when: 'j==1 and m==2 and n==1', bg: '#0000ff' }] }, e).T;
+  assert.equal(U.rows[0].cells[0].sub.rows[1].cells[0].bg, '#0000ff'); assert.ok(!U.rows[0].cells[0].sub.rows[0].cells[0].bg);
 });
 t('una regla numerica no falla con celdas de texto: simplemente no aplica', () => {
-  const T = buildTable({ src: '["a",15]', rules: [{ when: 'v==15', bg: '#ff0000' }] }, ev).T;
+  const T = buildTable({ src: '["a",15]', rules: [{ when: 'v_(i,j)==15', bg: '#ff0000' }] }, ev).T;
   assert.ok(!T.rows[0].cells[0].bg && T.rows[0].cells[1].bg === '#ff0000');
+});
+t('tamaño de letra: por zona, por regla y por celda (multiplo del de la tabla)', () => {
+  const base = layoutTable({ src: '[1,2]' }, ev, meas), big = layoutTable({ src: '[1,2]', zones: { body: { k: 2 } } }, ev, meas);
+  assert.ok(big.w > base.w * 1.3 && big.hh > base.hh * 1.3); // el margen no crece con la letra
+  assert.deepEqual(big.prims.filter((p) => p.k === 't').map((p) => p.sz), [2, 2]);
+  const H = layoutTable({ src: '[1,2]', header: '[3,4]', zones: { header: { k: 1.5 } } }, ev, meas);
+  assert.deepEqual(H.prims.filter((p) => p.k === 't').map((p) => p.sz), [1.5, 1.5, 1, 1]);
+  const R = layoutTable({ src: '[1,20]', rules: [{ when: 'v_(i,j)>10', k: 3 }], cells: [{ r: 1, c: 1, k: 0.5 }] }, ev, meas);
+  assert.deepEqual(R.prims.filter((p) => p.k === 't').map((p) => p.sz), [0.5, 3]);
 });
 t('fuente por zona: la celda y la sub-tabla la llevan, y cambia el ancho', () => {
   const T = buildTable({ src: '[1,2]', header: '[3,4]', zones: { body: { font: 'mono' } } }, ev).T;

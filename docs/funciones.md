@@ -301,7 +301,9 @@ Las funciones que reordenan conservan las unidades y los complejos.
 
 - **`find(v)`**: Las posiciones (desde 1; en una matriz, por columnas) de los elementos que no son 0. Si no hay ninguno, da 0.
 
-  Con una comparación, da qué elementos cumplen: `find(v > 100)` da las posiciones y `v_(find(v > 100))` los valores. Ejemplo: `find([4,120,7,300] > 100)`. Da: `[2, 4]`.
+  Con una comparación, da qué elementos cumplen: `find(v > 100)` da las posiciones y `v_(find(v > 100))` los valores.
+
+  También con texto: `==` y `!=` comparan elemento a elemento una matriz de texto, o de texto y números, y un texto nunca es igual a un número. `find(M == "[Vie]")` da dónde está `[Vie]`. Ejemplo: `find([4,120,7,300] > 100)`. Da: `[2, 4]`.
 
 ## Álgebra lineal
 
