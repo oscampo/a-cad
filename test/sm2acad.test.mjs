@@ -99,6 +99,21 @@ t('asignar a un elemento o un for suelto en la raíz es un bloque %', () => {
   assert.deepEqual(one('i 1 3 range:2 s s i +/2 :/2 for:3').split('\n'), ['%', '  for i in 1..3:', '    s:s + i']);
 });
 
+t('sys: como sentencia cada elemento es una línea del bloque; como valor se informa; solo para una gráfica se omite', () => {
+  // sys(a:1; b:a*2; 2; 1) en la raíz -> bloque %
+  const blk = one('a 1 :/2 b a 2 */2 :/2 2 1 sys:4');
+  assert.deepEqual(blk.split('\n'), ['%', '  a:1', '  b:a*2']);
+  // como valor: no hay lista heterogénea en A-CAD; se informa y se quita la cola «N; 1»
+  const v = texts(sm(math('x a b 2 1 sys:4 :/2'), math('y x 1 el:2 :/2')));
+  assert.equal(v.tx[0], '$$x:sys(a; b)$$');
+  assert.ok('sys' in v.report.unknown);
+  // una lista que solo alimenta una gráfica se omite
+  const plot = '<region left="0" top="90"><plot><input><e type="operand">x</e></input></plot></region>';
+  const g = texts(sm(math('x M 2 1 sys:3 :/2'), plot));
+  assert.deepEqual(g.tx, []);
+  assert.ok(g.report.skipped.some((q) => q.includes('lista sys «x» omitida')));
+});
+
 t('textos, secciones y controles', () => {
   const xml = sm(
     '<region top="0"><area collapsed="true"><title lang="eng"><p>Datos</p></title></area>' + math('a 1 :/2', 20) + '<region top="60"><area terminator="true" /></region></region>',

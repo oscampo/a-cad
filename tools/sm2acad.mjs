@@ -263,6 +263,10 @@ export function convertSm(xml, opts = {}) {
         return go(0);
       }
       case 'eval': if (A.length === 1) { warn('eval(x): se dejó solo x (A-CAD no tiene eval)'); return ex(A[0], ctx); } break;
+      case 'sys': { // como valor no tiene equivalente (A-CAD no tiene listas heterogeneas): se informa y se deja sin la cola «N; 1»
+        report.unknown.sys = (report.unknown.sys || 0) + 1;
+        return 'sys(' + sysItems(n).map((x) => ex(x, ctx)).join('; ') + ')';
+      }
       case 'break': case 'continue': return f + '()';
       case 'row': case 'col': if (A.length === 2 && !userFns.has(f)) { const b = A[0].k === 'name' ? ex(A[0], ctx) : '(' + ex(A[0], ctx) + ')'; report.mapped[f] = (report.mapped[f] || 0) + 1; return f === 'row' ? `${b}_(${ex(A[1], ctx)},:)` : `${b}_(:,${ex(A[1], ctx)})`; } break;
       case 'frac': if (A.length === 1 && !userFns.has(f)) { report.mapped.frac = (report.mapped.frac || 0) + 1; return `(${ex(A[0], ctx)}-trunc(${ex(A[0], ctx)}))`; } break;
@@ -315,6 +319,11 @@ export function convertSm(xml, opts = {}) {
     return { pairs, other: A.length % 2 ? A[A.length - 1] : null };
   };
   const SP = '  ';
+  const sysItems = (n) => { // sys(a; b; …; N; 1): la cola es el numero de elementos y un 1
+    const A = n.args;
+    if (A.length >= 3 && A[A.length - 1].k === 'num' && A[A.length - 1].v === '1' && A[A.length - 2].k === 'num' && Number(A[A.length - 2].v) === A.length - 2) return A.slice(0, -2);
+    warn('sys con cola inesperada (no es «N; 1»)'); return A;
+  };
   const isBlock = (n) => n.k === 'call' && n.f === 'line';
   const bodyStmts = (n) => (isBlock(n) ? n.args.slice(0, -2) : [n]);
   const pure = (n) => n.k === 'num' || n.k === 'name' || n.k === 'str';
@@ -363,6 +372,11 @@ export function convertSm(xml, opts = {}) {
       return out;
     }
     if (n.k === 'call' && (n.f === 'break' || n.f === 'continue') && n.args.length === 0) return [pad + n.f];
+    if (n.k === 'call' && n.f === 'sys' && !ret) { // sys como sentencia: cada elemento es una sentencia del bloque
+      report.mapped['sys→bloque'] = (report.mapped['sys→bloque'] || 0) + 1;
+      sysItems(n).forEach((x) => out.push(...stmt(x, ind, null)));
+      return out;
+    }
     if (isBlock(n)) return block(n, ind, ret);
     if (ret) return [pad + (ret === 'return' ? 'return ' : '') + ex(n)];
     return pure(n) ? [] : [pad + ex(n)];
@@ -375,6 +389,7 @@ export function convertSm(xml, opts = {}) {
 
   // sentencias de nivel superior (for/while/if con asignaciones): en A-CAD son un bloque «%», no una fórmula con «=»
   const hasEffect = (t) => {
+    if (t.k === 'call' && t.f === 'sys') return true;
     if (!(t.k === 'call' && ['for', 'while', 'if', 'cases'].includes(t.f))) return false;
     if (t.f === 'for' || t.f === 'while') return true;
     let e = false; walk(t, (q) => { if (q.k === 'op' && q.op === ':') e = true; }); return e;
@@ -383,6 +398,14 @@ export function convertSm(xml, opts = {}) {
     const cnt = {};
     for (const it of items) if (it.tree && it.tree.k === 'op' && it.tree.op === ':' && it.tree.a.k === 'name') cnt[it.tree.a.v] = (cnt[it.tree.a.v] || 0) + 1;
     for (const [k, v] of Object.entries(cnt)) if (v > 1) warn(`«${k}» se asigna en ${v} regiones: A-CAD admite una sola definición por variable (el programa original la va cambiando en el orden de lectura)`);
+  }
+  // «nombre: sys(...)» que solo se usa en gráficas: en A-CAD las gráficas definen sus propios ejes (por ejemplo logarítmicos), así que se omite
+  const plotNames = new Set();
+  for (const it of items) if (it.kind === 'plot' && it.tree) walk(it.tree, (q) => { if (q.k === 'name') plotNames.add(q.v); });
+  const usedBy = (name, self) => items.some((o) => o !== self && o.kind === 'math' && o.tree && (() => { let u = false; walk(o.tree, (q) => { if (q.k === 'name' && q.v === name) u = true; }); return u; })());
+  for (const it of items) {
+    const t = it.tree;
+    if (it.kind === 'math' && t && t.k === 'op' && t.op === ':' && t.a.k === 'name' && t.b.k === 'call' && t.b.f === 'sys' && plotNames.has(t.a.v) && !usedBy(t.a.v, it)) it.plotOnly = true;
   }
   // 7) textos de salida
   const out = [];
@@ -404,6 +427,7 @@ export function convertSm(xml, opts = {}) {
     else if (it.kind === 'skip') warnRegion(it, it.what + ' omitido');
     else if (it.kind === 'math') {
       if (!it.tree) { warnRegion(it, 'fórmula no convertida: ' + (it.err || 'vacía')); continue; }
+      if (it.plotOnly) { warnRegion(it, `lista sys «${it.tree.a.v}» omitida: solo alimenta una gráfica (las gráficas de A-CAD definen sus propios ejes, p. ej. logarítmicos)`); continue; }
       const t = it.tree;
       if (t.k === 'name' && userFns.has(t.v)) { warnRegion(it, `región suelta «${t.v}» (nombre de función sin argumentos)`); continue; }
       try {
