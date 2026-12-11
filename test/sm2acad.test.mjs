@@ -1,6 +1,6 @@
 // Conversor SMath -> A-CAD (tools/sm2acad.mjs): fórmulas en RPN, programas, nombres, textos y el informe de lo que no traduce.
 import assert from 'node:assert/strict';
-import { convertSm } from '../tools/sm2acad.mjs';
+import { convertSm, convertExpr } from '../tools/sm2acad.mjs';
 import { textVars } from '../src/params.js';
 
 let passed = 0;
@@ -26,6 +26,28 @@ const texts = (xml, o) => { const { file, report } = convertSm(xml, o); return {
 const one = (src) => texts(sm(math(src))).tx[0];
 
 const fdef = (body) => `x f:1 ${body} :/2`; // f(x): cuerpo
+
+t('findrows(M; f; c): las filas de M con f en la columna c (0 si no hay); comparado con 0 es «¿hay alguna?»', () => {
+  assert.equal(one('M 4 2 findrows:3'), '$$if(sum(M_(:,2) == 4) == 0; 0; M_(find(M_(:,2) == 4),:))=$$');
+  assert.equal(one('x 1 3 5 3 1 mat:5 i 1 findrows:3 0 !=/2 :/2'), '$$x:sum(([1; 3; 5])_(:,1) == j) != 0$$');
+  const e = convertExpr('findrows(M,"IPE 100",1)').text;
+  assert.equal(e, 'if(sum(strcmp(M_(:,1); "IPE 100")) == 0; 0; M_(find(strcmp(M_(:,1); "IPE 100")),:))');
+});
+
+t('cadenas: los escapes \\0020\\ y \\002E\\ de SMath son un espacio y un punto', () => {
+  assert.equal(convertExpr('x:"IPE\\0020\\100\\002E\\5"').text, 'x:"IPE 100.5"');
+});
+
+t('una expresión suelta de SMath (modo línea de comandos)', () => {
+  assert.equal(convertExpr('el(M,i,j)').text, 'M_(i,j)');
+  assert.equal(convertExpr('x:=submatrix(M,2,3,1,4)').text, 'x:M_(2..3,1..4)');
+  assert.equal(convertExpr("'NOW:line(JC.D(JC.DN(1601,1,1)+time(0)/'day+'UTC/24),1,1)").text, "NOW:seq(JC_{D}(JC_{DN}(1601; 1; 1) + time(0)/'day + 'UTC/24))");
+  assert.equal(convertExpr('a.b.c+2^3^2*-x').text, 'a_{b.c} + 2^3^2*(-x)');
+  assert.equal(convertExpr('3+2*i').text, '3 + 2*i');
+  assert.equal(convertExpr('3+2*i', { imag: true }).text, '3 + 2*j');
+  assert.equal(convertExpr('for(k,range(1,3),line(s:s+k,1,1))').text, '%\n  for k in 1..3:\n    s:s + k');
+  assert.throws(() => convertExpr('a+('), /incompleta/);
+});
 
 t('unidades: un operando de estilo unit es una unidad (en A-CAD con apóstrofo); si el documento lo asigna es una variable', () => {
   assert.equal(one('x 0 time:1 @day / :/2'.replace('/ ', '//2 ')), "$$x:time(0)/'day$$");
