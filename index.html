@@ -620,6 +620,22 @@ body.nopanel #panel { display: none; }
   <div class="row"><input type="text" id="lyName" placeholder="Nombre de la nueva capa" autocomplete="off" style="flex:1 1 140px"><button type="button" id="lyAdd" class="on">Crear capa</button></div>
   <div class="actions"><button id="lyOk" class="on">Cerrar</button></div>
 </form></dialog>
+<dialog id="dlgTable"><form method="dialog">
+  <p style="margin:0 0 6px"><b>Tabla</b></p>
+  <small>Cada entrada es una expresión que se calcula en el lugar de la tabla (ve las variables definidas antes). Solo los datos son obligatorios: la cabecera, las columnas de etiquetas y el pie son opcionales. Una celda que guarda una matriz se dibuja como sub-tabla con el estilo de su celda.</small>
+  <div class="row"><label for="tb_src">Datos</label><input type="text" id="tb_src" autocomplete="off" spellcheck="false" placeholder="calendar(2026)" style="flex:1"></div>
+  <div class="row"><label for="tb_header">Cabecera</label><input type="text" id="tb_header" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional) filas de arriba"></div>
+  <div class="row"><label for="tb_stubL">Col. izquierda</label><input type="text" id="tb_stubL" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional) etiquetas de las filas"></div>
+  <div class="row"><label for="tb_stubR">Col. derecha</label><input type="text" id="tb_stubR" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional)"></div>
+  <div class="row"><label for="tb_footer">Pie</label><input type="text" id="tb_footer" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional) filas de abajo"></div>
+  <div class="row"><label for="tb_align">Alineación</label><select id="tb_align"><option value="l">Izquierda</option><option value="c">Centro</option><option value="r">Derecha</option></select>
+    <label for="tb_border">Borde</label><select id="tb_border"><option value="0">Sin borde</option><option value="1">Fino</option><option value="2">Medio</option><option value="3">Grueso</option></select>
+    <label for="tb_sz">Letra (px)</label><input type="number" id="tb_sz" min="3" step="1" style="width:70px"></div>
+  <div class="row"><label for="tb_hdrOn">Fondo de cabecera y etiquetas</label><input type="checkbox" id="tb_hdrOn"><input type="color" id="tb_hdrBg">
+    <label for="tb_bandOn">Filas alternas</label><input type="checkbox" id="tb_bandOn"><input type="color" id="tb_bandBg"></div>
+  <small id="tb_vars" style="color:var(--muted)"></small>
+  <div class="actions"><button id="tb_del" type="button">Eliminar</button><button id="tb_cancel" type="button">Cancelar</button><button id="tb_ok" class="on">Aceptar</button></div>
+</form></dialog>
 <dialog id="dlgImg"><form method="dialog">
   <p style="margin:0 0 6px"><b>Imagen</b> <span id="imgInfo" style="color:var(--muted);font-size:13px"></span></p>
   <div class="row"><label for="imgLayer">Capa</label><select id="imgLayer" style="flex:1"></select></div>

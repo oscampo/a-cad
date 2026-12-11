@@ -98,6 +98,7 @@ Ver [Copiar / Pegar](03-seleccionar-y-editar.md#copiar--pegar).
 - ![Actuador rotacional](icons/act-r.svg) **Actuador MR**: ver [MR (rotacional)](09-simulaciones-graficas.md#mr-rotacional).
 - ![Actuador lineal](icons/act-l.svg) **Actuador ML**: ver [ML (lineal)](09-simulaciones-graficas.md#ml-lineal).
 - ![Gráfica](icons/graph.svg) **Gráfica**: ver [Gráficas](09-simulaciones-graficas.md#gráficas).
+- ![Tabla](icons/table.svg) **Tabla**: toca donde va su esquina superior izquierda y escribe la expresión de los datos (por ejemplo `calendar(2026)`); la cabecera, las columnas de etiquetas y el pie son entradas aparte y opcionales. Una celda que guarda una matriz se dibuja como sub-tabla con el estilo de su celda.
 - ![Simulación](icons/play.svg) **Simulación**: ver [Simulación](09-simulaciones-graficas.md#simulación).
 
 ## Archivo

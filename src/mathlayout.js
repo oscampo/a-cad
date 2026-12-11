@@ -327,7 +327,7 @@ const CACHE = new WeakMap();
 export function layoutText(text, measure, font, opt = {}) {
   let m = CACHE.get(measure);
   if (!m) { m = new Map(); CACHE.set(measure, m); }
-  const key = (font || '') + '\u0001' + (opt.reflow ? 'r' : '') + (opt.maxW > 0 ? Math.round(opt.maxW * 100) : '') + '\u0001' + text;
+  const key = (font || '') + '\u0001' + (opt.reflow ? 'r' : '') + (opt.maxW > 0 ? Math.round(opt.maxW * 100) : '') + '\u0001' + (opt.grid ? JSON.stringify(opt.grid) : text);
   let r = m.get(key);
   if (!r) { if (m.size > 300) m.clear(); r = compute(text, measure, font, opt); m.set(key, r); }
   return r;
@@ -465,7 +465,12 @@ function gridOf(T, itemsOf, itemsW, vert) {
   });
   const nR = T.rows.length, nC = Math.max(0, ...cells.map((c) => c.c + c.cs));
   for (const cell of cells) {
-    cell.lines = hdec(cell.text).trim().split(/<br\s*\/?>/i).map((l) => itemsOf(l.trim()));
+    if (cell.sub) { // una sub-tabla (matriz anidada): su propia cuadricula, dentro de la celda
+      cell.g = gridOf(cell.sub, itemsOf, itemsW, vert); cell.ln = [];
+      cell.w = cell.g.W + PADC; cell.h = cell.g.H + 0.3;
+      continue;
+    }
+    cell.lines = (cell.raw ? [String(cell.text ?? '')] : hdec(cell.text).trim().split(/<br\s*\/?>/i)).map((l) => itemsOf(cell.raw ? l : l.trim()));
     if (cell.b) for (const items of cell.lines) for (const it of items) it.runs?.forEach((u) => { u.b = true; });
     cell.ln = cell.lines.map((items) => { const [a, d] = vert(items, 0.98, 0.22); return { items, a, d, w: itemsW(items, 1) }; });
     cell.w = Math.max(0, ...cell.ln.map((l) => l.w)) + 2 * PADC;
@@ -479,7 +484,7 @@ function gridOf(T, itemsOf, itemsW, vert) {
   }
   const xs = [0], ys = [0];
   colW.forEach((w, k) => xs.push(xs[k] + w)); rowH.forEach((h, k) => ys.push(ys[k] + h));
-  return { cells, xs, ys, W: xs[nC] || 0, H: ys[nR] || 0, border: T.border };
+  return { cells, xs, ys, W: xs[nC] || 0, H: ys[nR] || 0, border: T.border, ...(T.bcol ? { bcol: T.bcol } : {}) };
 }
 function compute(text, measure, font, opt = {}) {
   const md = hasMd(text) || !!opt.reflow; // con la pagina, un texto sin marcas tambien pasa por aqui (para ajustarse al margen)
@@ -524,7 +529,8 @@ function compute(text, measure, font, opt = {}) {
     if (!(skipNL && !cur.length)) endRow();
   };
 
-  if (!md) mdRows(text);
+  if (opt.grid) rows.push({ html: opt.grid, items: [] }); // una tabla del dibujo (ver tables.js): ya viene estructurada
+  else if (!md) mdRows(text);
   else {
     const B = blocks(text);
     ictx.refs = B.refs;
@@ -643,26 +649,36 @@ function compute(text, measure, font, opt = {}) {
       x += it.w;
     }
   };
+  // una cuadricula (tabla HTML o tabla del dibujo) en (left, top); una celda con sub-tabla la dibuja dentro, de forma recursiva
+  const emitGrid = (G, left, top) => {
+    const rect = (x0, y0, x1, y1) => [[left + x0, top + y0], [left + x1, top + y0], [left + x1, top + y1], [left + x0, top + y1], [left + x0, top + y0]];
+    for (const c of G.cells) if (c.bg) prims.push({ k: 'p', pts: rect(G.xs[c.c], G.ys[c.r], G.xs[c.c + c.cs], G.ys[c.r + c.rs]), lw: 0.01, fill: true, col: c.bg });
+    for (const c of G.cells) {
+      const x0 = G.xs[c.c], x1 = G.xs[c.c + c.cs], y0 = G.ys[c.r], y1c = G.ys[c.r + c.rs];
+      if (c.g) {
+        const gx = c.al === 'l' ? x0 + PADC / 2 : c.al === 'r' ? x1 - PADC / 2 - c.g.W : x0 + (x1 - x0 - c.g.W) / 2;
+        emitGrid(c.g, left + gx, top + y0 + (y1c - y0 - c.g.H) / 2);
+        continue;
+      }
+      const tot = c.ln.reduce((s2, l) => s2 + l.a + l.d, 0);
+      let yy = c.va === 't' ? y0 + 0.15 : c.va === 'b' ? y1c - tot - 0.15 : y0 + (y1c - y0 - tot) / 2;
+      for (const l of c.ln) {
+        const xx = c.al === 'c' ? x0 + (x1 - x0 - l.w) / 2 : c.al === 'r' ? x1 - PADC - l.w : x0 + PADC;
+        if (c.col) l.items.forEach((it) => it.runs?.forEach((u) => { u.col ||= c.col; }));
+        emit(l.items, left + xx, top + yy + l.a, 1);
+        yy += l.a + l.d;
+      }
+    }
+    if (G.border) {
+      for (const c of G.cells) prims.push({ k: 'p', pts: rect(G.xs[c.c], G.ys[c.r], G.xs[c.c + c.cs], G.ys[c.r + c.rs]), lw: 0.04 * Math.min(G.border, 3), ...(G.bcol ? { col: G.bcol } : {}) });
+      prims.push({ k: 'p', pts: rect(0, 0, G.W, G.H), lw: 0.08, ...(G.bcol ? { col: G.bcol } : {}) });
+    }
+  };
   let y = 0, codeTop = 0, tblTop = 0;
   rows.forEach((r, ri) => {
     const base = y + r.a, b = r.blk || { kind: 'p' }, y1 = y + r.a + r.d;
     if (r.g) {
-      const G = r.g, top = y, rect = (x0, y0, x1, y1) => [[x0, top + y0], [x1, top + y0], [x1, top + y1], [x0, top + y1], [x0, top + y0]];
-      for (const c of G.cells) if (c.bg) prims.push({ k: 'p', pts: rect(G.xs[c.c], G.ys[c.r], G.xs[c.c + c.cs], G.ys[c.r + c.rs]), lw: 0.01, fill: true, col: c.bg });
-      for (const c of G.cells) {
-        const x0 = G.xs[c.c], x1 = G.xs[c.c + c.cs], y0 = G.ys[c.r], y1c = G.ys[c.r + c.rs], tot = c.ln.reduce((s, l) => s + l.a + l.d, 0);
-        let yy = c.va === 't' ? y0 + 0.15 : c.va === 'b' ? y1c - tot - 0.15 : y0 + (y1c - y0 - tot) / 2;
-        for (const l of c.ln) {
-          const xx = c.al === 'c' ? x0 + (x1 - x0 - l.w) / 2 : c.al === 'r' ? x1 - PADC - l.w : x0 + PADC;
-          if (c.col) l.items.forEach((it) => it.runs?.forEach((u) => { u.col ||= c.col; }));
-          emit(l.items, xx, top + yy + l.a, 1);
-          yy += l.a + l.d;
-        }
-      }
-      if (G.border) {
-        for (const c of G.cells) prims.push({ k: 'p', pts: rect(G.xs[c.c], G.ys[c.r], G.xs[c.c + c.cs], G.ys[c.r + c.rs]), lw: 0.04 * Math.min(G.border, 3) });
-        prims.push({ k: 'p', pts: rect(0, 0, G.W, G.H), lw: 0.08 });
-      }
+      emitGrid(r.g, 0, y);
       y += r.a + r.d;
       return;
     }

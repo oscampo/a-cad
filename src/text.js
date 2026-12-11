@@ -162,6 +162,15 @@ const cellText = (c) => {
   const u = c.pu ? { name: c.pu, f: c.pf, o: c.po || 0 } : autoUnit(c.v, c.d);
   return u ? fmtQ((c.v - (u.o || 0)) / u.f) + tailOf(u.name, true) : '⚠';
 };
+// Una celda de una tabla del dibujo (tables.js) como texto plano: la cadena tal cual, el numero con su unidad.
+export const tableCellText = (c) => {
+  if (c.str !== undefined) return c.str;
+  if (c.obj !== undefined) return cellText(c).replace(/[“”]/g, '"');
+  if (c.im) return cfmt(c.v, c.im, numFmt);
+  if (!c.d) return fmtPlain(c.v);
+  const u = c.pu ? { name: c.pu, f: c.pf, o: c.po || 0 } : autoUnit(c.v, c.d);
+  return u ? fmtQ((c.v - (u.o || 0)) / u.f) + ' ' + u.name : '⚠';
+};
 const showStr = (r, math) => { if (r.cells && math) return VB0 + matText(r.cells, cellText) + VB1; const q = (x) => '“' + x + '”', t = r.cells ? cellsPlain(r.cells) : r.strs ? (r.col ? cellsPlain(gridOf(r)) : '[' + r.strs.map(q).join(elemChar() + ' ') + ']') : q(r.str); return math ? asText(t) : t; };
 // Una formula con cadenas literales: lo de afuera pasa por f (unidades, subindices); cada cadena se dibuja como texto, sin tocar su interior («"it's"» no tiene segundos)
 const outStr = (seg, f) => { let out = '', at = 0; for (const m of seg.matchAll(STR_RE)) { out += f(seg.slice(at, m.index)) + asText('“' + m[0].slice(1, -1).replace(/""/g, '"') + '”'); at = m.index + m[0].length; } return out + f(seg.slice(at)); };

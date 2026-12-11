@@ -1,4 +1,4 @@
-<!-- es: b3bddb8830 -->
+<!-- es: eca2ea80af -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -99,6 +99,7 @@ See [Copy / Paste](03-seleccionar-y-editar.md#copy--paste).
 - ![Rotary actuator](../icons/act-r.svg) **MR actuator**: see [MR (rotary)](09-simulaciones-graficas.md#mr-rotary).
 - ![Linear actuator](../icons/act-l.svg) **ML actuator**: see [ML (linear)](09-simulaciones-graficas.md#ml-linear).
 - ![Graph](../icons/graph.svg) **Graph**: see [Graphs](09-simulaciones-graficas.md#graphs).
+- ![Table](../icons/table.svg) **Table**: tap where its top-left corner goes and type the data expression (for example `calendar(2026)`); the header, the label columns and the footer are separate, optional entries. A cell that holds a matrix is drawn as a sub-table with its cell's style.
 - ![Simulation](../icons/play.svg) **Simulation**: see [Simulation](09-simulaciones-graficas.md#simulation).
 
 ## File
