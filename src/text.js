@@ -3,7 +3,7 @@
 // de measureText; en las pruebas puede ser una aproximacion).
 import { evalExpr, setAngleMode, rngSet, rngMix, rngReset, approxTol, cellsPlain } from './expr.js';
 import { varsOf, textVars } from './params.js';
-import { IT0, IT1, VB0, VB1, NM0, NM1, parseRange, runsOf, calcParse, calcStmts, contBack, showFlat, scriptStmt, clearCall, solveCall, unitDefOf, UDEF_ERR } from './tvars.js';
+import { IT0, IT1, VB0, VB1, NM0, NM1, parseRange, runsOf, calcParse, calcStmts, contBack, showFlat, scriptStmt, shownSig, clearCall, solveCall, unitDefOf, UDEF_ERR } from './tvars.js';
 import { normName, exprRefs } from './expr.js';
 import { parseUnit, sameDim, autoUnit } from './units.js';
 import { prefUnit, gridOf } from './cells.js';
@@ -230,7 +230,7 @@ function scriptShown(doc, t, s) {
   else if (!err && p.block) { const st = textVars(doc), tid = Object.keys(doc.texts || {}).find((x) => doc.texts[x] === t); err = st.blockErrs?.get(tid) || null; } // un bloque sin firma: solo el error de lo que se calculo en el (no el de otro bloque mas abajo que asigna la misma variable)
   else for (const n of p.defs ? p.defs.map((d) => d.name) : [p.name]) { if (err || !n) break; const e = textVars(doc).errs.get(n); if (e) err = e.replace(/^script «[^»]*»: /, ''); }
   const fence = (body) => '```\n' + body + '\n```';
-  if (!t.open) return fence('▸ ' + p.sig + (err ? '  ⚠' : ''));
+  if (!t.open) return fence('▸ ' + shownSig(p) + (err ? '  ⚠' : ''));
   const lines = s.split('\n'), head = lines[0].replace(/^%\s*/, '');
   const title = p.block ? '% ' + (head.replace(/^#\s*/, '') || p.sig) : head; // un bloque sin firma: «▾ % m» (sus variables) o su comentario
   return fence(['▾ ' + title, ...lines.slice(1).map(scriptLineMath), ...(err ? ['⚠ ' + err] : [])].join('\n'));

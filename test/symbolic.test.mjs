@@ -327,7 +327,7 @@ await t('bloque sin firma («%» solo): se ejecuta en su lugar y lo que asigna e
   assert.match(s, /m_\(1;2\)-=6\*x_1\*x_2\^2/);
   assert.match(s, /\nm=\[2, 12; 12, 24\]/);
   // numerico: variables, un vector por indices y una funcion; el contador no sale
-  const s2 = shown(mk('% # sumas\ns:0\nfor i in 1..4:\n  v_i:i^2\n  s:s+i\ng(x): x+s', '$$s=\nv=\ng(1)=\ni=$$'));
+  const s2 = shown(mk('%\n# sumas\ns:0\nfor i in 1..4:\n  v_i:i^2\n  s:s+i\ng(x): x+s', '$$s=\nv=\ng(1)=\ni=$$'));
   assert.match(s2, /▸ s, v, g/);
   assert.match(s2, /s=10\nv=\[1; 4; 9; 16\]\ng\(1\)=11\ni=⚠/);
   // errores: sin asignar nada, o un error de verdad (que tampoco se puede de forma simbolica)

@@ -214,6 +214,8 @@ export function showFlat(s) {
 // Enunciados (asignaciones y salidas) de un texto, en orden.
 // Un script («%f(x):» y el programa con sangria, ver script.js) es una sola definicion: la funcion (o la variable) que nombra su firma.
 const SCRIPTS = new Map();
+// Lo que muestra un script colapsado: su firma, o (un bloque «% # Descripcion») la descripcion en vez de la lista de sus variables y funciones
+export const shownSig = (p) => (p.block && p.desc) || p.sig;
 export function scriptStmt(s) {
   let r = SCRIPTS.get(s);
   if (!r) {
@@ -223,7 +225,7 @@ export function scriptStmt(s) {
       const defs = q.err ? [{ k: 'def', script: true, block: true, name: '', expr: '0', err: q.err }] : q.names.map((n) => q.lib[n]
         ? { k: 'def', script: true, name: n, params: q.lib[n].fn.params.join(';'), expr: q.lib[n].fn.body, ...lib } // una funcion local del bloque: del dibujo
         : { k: 'def', script: true, block: true, name: n, expr: `seq(${q.body}${S}${n})`, bnames: q.names.filter((x) => !q.lib[x]), ...lib });
-      r = { k: 'def', script: true, block: true, name: '', sig: q.sig, expr: '0', defs, ...(q.err ? { err: q.err } : {}) };
+      r = { k: 'def', script: true, block: true, name: '', sig: q.sig, expr: '0', defs, ...(q.desc ? { desc: q.desc } : {}), ...(q.err ? { err: q.err } : {}) };
       if (SCRIPTS.size > 500) SCRIPTS.clear();
       SCRIPTS.set(s, r);
       return r;
@@ -374,7 +376,7 @@ function readingItems(doc, probes = []) {
   for (const [tid, t] of Object.entries(doc.texts || {})) {
     const s = String(t.text ?? '');
     if (!calcStmts(s).length && !t.lib) continue; // t.lib: una biblioteca insertada (un bloque que da sus definiciones como alias.nombre)
-    const P = doc.pts?.[t.pt] || { x: 0, y: 0 }, h = t.h > 0 ? t.h : 1, lines = t.lib ? ['▸ ' + (t.lib.name || '') + ' (' + (t.lib.alias || '') + ')'] : isScript(s) ? (t.open ? s.split('\n') : ['  ' + scriptStmt(s).sig + '  ']) : showFlat(s).split('\n'); // como se dibuja (una formula partida entre parentesis es una linea; un script colapsado, su firma)
+    const P = doc.pts?.[t.pt] || { x: 0, y: 0 }, h = t.h > 0 ? t.h : 1, lines = t.lib ? ['▸ ' + (t.lib.name || '') + ' (' + (t.lib.alias || '') + ')'] : isScript(s) ? (t.open ? s.split('\n') : ['  ' + shownSig(scriptStmt(s)) + '  ']) : showFlat(s).split('\n'); // como se dibuja (una formula partida entre parentesis es una linea; un script colapsado, su firma)
     const hh = lines.length * 1.2 * h, w = Math.max(1, ...lines.map((l) => l.length)) * 0.55 * h, an = t.anchor || 'bl';
     items.push({ tid, t, h, n: n++, top: P.y + { t: 0, m: hh / 2, b: hh }[an[0]], left: P.x - { l: 0, c: w / 2, r: w }[an[1]] });
   }

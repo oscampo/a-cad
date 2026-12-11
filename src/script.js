@@ -62,6 +62,8 @@ function parseBlock(raw) {
   const lines = [];
   raw.slice(1).forEach((l, k) => { const s = noCom(l); if (s.trim()) lines.push({ n: k + 2, ind: /^ */.exec(s)[0].length, s: s.trim() }); });
   const out = { name: '', params: null, block: true, lib: {}, sig: 'bloque' };
+  const dm = /^%\s*#\s*(\S.*?)\s*$/.exec(raw[0] || ''); // «% # Descripcion»: el comentario de la primera linea es lo que muestra el bloque colapsado (en vez de sus nombres)
+  if (dm) out.desc = dm[1];
   if (!lines.length) return { ...out, err: 'línea 2: falta el programa (debajo de «%»)' };
   const r = translate(lines, out, -1);
   if (r.err) return r;
