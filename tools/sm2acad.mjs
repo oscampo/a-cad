@@ -2,6 +2,7 @@
 // Conversor SMath (.sm) -> A-CAD (.acad). Aproximado: traduce fórmulas, programas, textos y secciones;
 // lo que no tiene equivalente (tablas, imágenes, funciones inexistentes) queda en el informe.
 // Uso: node tools/sm2acad.mjs entrada.sm [salida.acad] [--flow] [--json]
+//      node tools/sm2acad.mjs "el(M,i,j)" [--imag]   (una expresión suelta de SMath; escribe la de A-CAD)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +47,8 @@ export function rpnToTree(es) {
   const pop = () => { if (!s.length) throw new Error('fórmula incompleta (faltan operandos)'); return s.pop(); };
   for (const e of es) {
     const t = e.attrs.type, a = Number(e.attrs.args || 0), v = e.text;
-    if (t === 'operand') s.push(e.attrs.style === 'string' ? { k: 'str', v } : NUM.test(v) ? { k: 'num', v } : { k: 'name', v, ...(e.attrs.style === 'unit' ? { unit: true } : {}) });
+    if (t === 'operand' && (v === 'break' || v === 'continue') && !e.attrs.style) s.push({ k: 'call', f: v, args: [] }); // break y continue de SMath son operandos sueltos
+    else if (t === 'operand') s.push(e.attrs.style === 'string' ? { k: 'str', v } : NUM.test(v) ? { k: 'num', v } : { k: 'name', v, ...(e.attrs.style === 'unit' ? { unit: true } : {}) });
     else if (t === 'function') { const args = []; for (let i = 0; i < a; i++) args.unshift(pop()); s.push({ k: 'call', f: v, args }); }
     else if (t === 'operator') { if (a === 1) s.push({ k: 'un', op: v, a: pop() }); else { const b = pop(), c = pop(); s.push({ k: 'op', op: v, a: c, b }); } }
     else if (t === 'bracket') { const x = pop(); s.push({ k: 'par', e: x }); }
@@ -174,7 +176,8 @@ export function convertSm(xml, opts = {}) {
   const mapName = (nm) => {
     if (ren.has(nm)) return ren.get(nm);
     let out = nm;
-    if (nm === 'i' && !iBound) out = 'j'; // SMath: i es la unidad imaginaria; en A-CAD es j
+    if (opts.plainIJ && (nm === 'i' || nm === 'j') && !bound.has(nm)) { out = nm; if (nm === 'j') warn('«j» libre se dejó como está: en A-CAD «j» es la unidad imaginaria (no se puede usar como variable); usa otro nombre para un índice'); } // modo expresión: i y j sueltos son índices, no la unidad imaginaria
+    else if (nm === 'i' && !iBound) out = 'j'; // SMath: i es la unidad imaginaria; en A-CAD es j
     else if (nm === 'j' && jBound) out = 'jj';
     else if (nm === 'j') out = 'j';
     else {
@@ -194,7 +197,7 @@ export function convertSm(xml, opts = {}) {
 
   // 5) emisión de expresiones
   const SELF = {}; // contador de uso de funciones desconocidas
-  const strLit = (v) => '"' + v.replace(/"/g, "'") + '"';
+  const strLit = (v) => '"' + v.replace(/\\([0-9A-Fa-f]{4})\\/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/"/g, "'") + '"'; // SMath escribe un caracter como \0020\ (espacio), \002E\ (punto)…
   const atomic = (n) => n.k === 'num' || n.k === 'name' || n.k === 'str' || (n.k === 'call' && !['range', 'for', 'while', 'if', 'line'].includes(n.f)) || n.k === 'par';
   const prec = (n) => {
     if (n.k === 'op') return n.op === ':' || n.op === '≡' ? 0 : n.op === '&' ? PR.and : n.op === '|' ? PR.or : n.op in CMP ? PR['=='] : PR[n.op] ?? 5;
@@ -270,6 +273,11 @@ export function convertSm(xml, opts = {}) {
         return '[' + sysItems(n).map((x) => ex(x, ctx)).join('; ') + ']';
       }
       case 'break': case 'continue': return f + '()';
+      case 'findrows': if (A.length === 3 && !userFns.has(f)) { // findrows(M; f; c): las filas de M cuya columna c vale f (0 si no hay)
+        const { M, cmp } = frParts(A, ctx); report.mapped.findrows = (report.mapped.findrows || 0) + 1;
+        if (A[1].k !== 'str' && A[1].k !== 'num') warn('findrows(…; f; …): si f es un texto, A-CAD compara con strcmp(M_(:,c); f) y no con ==');
+        return `if(sum(${cmp}) == 0; 0; ${M}_(find(${cmp}),:))`;
+      } break;
       case 'row': case 'col': if (A.length === 2 && !userFns.has(f)) { const b = A[0].k === 'name' ? ex(A[0], ctx) : '(' + ex(A[0], ctx) + ')'; report.mapped[f] = (report.mapped[f] || 0) + 1; return f === 'row' ? `${b}_(${ex(A[1], ctx)},:)` : `${b}_(:,${ex(A[1], ctx)})`; } break;
       case 'frac': if (A.length === 1 && !userFns.has(f)) { report.mapped.frac = (report.mapped.frac || 0) + 1; return `(${ex(A[0], ctx)}-trunc(${ex(A[0], ctx)}))`; } break;
       case 'sum': if (A.length > 1) warn('sum con índice: revísala a mano (A-CAD usa sum_(k=1)^n(…))'); break;
@@ -277,7 +285,7 @@ export function convertSm(xml, opts = {}) {
     }
     // funciones del usuario y de A-CAD
     let name = f;
-    if (SIMPLE[f] && !userFns.has(f)) { name = SIMPLE[f]; report.mapped[f] = (report.mapped[f] || 0) + 1; if (f === 'Zeros' && A.length === 1) return `zeros(${ex(A[0], ctx)}; 1)`; if (f === 'var2str') name = 'num2str'; } else if (userFns.has(f)) name = mapName(f);
+    if (SIMPLE[f] && !userFns.has(f)) { name = SIMPLE[f]; report.mapped[f] = (report.mapped[f] || 0) + 1; if (f === 'Zeros' && A.length === 1) return `zeros(${ex(A[0], ctx)}; 1)`; if (f === 'var2str') name = 'num2str'; } else if (userFns.has(f) || /^[^.]+\.[^.]/.test(f)) name = mapName(f); // una función con punto (JC.D) se renombra aunque no esté definida aquí
     else if (!isReservedName(f) && f !== 'time' && !['if', 'while', 'for', 'seq', 'solve'].includes(f)) { SELF[f] = (SELF[f] || 0) + 1; report.unknown[f] = SELF[f]; }
     if (SIMPLE[f] && !userFns.has(f) && !isReservedName(name)) report.unknown[name + ' (de ' + f + ')'] = (report.unknown[name + ' (de ' + f + ')'] || 0) + 1;
     return name + '(' + list(A) + ')';
@@ -298,6 +306,10 @@ export function convertSm(xml, opts = {}) {
         const o = n.op;
         if (o === ':') {
           return ex(n.a, ctx) + ':' + (n.b.k === 'call' && n.b.f === 'range' ? rangeStr(n.b, ctx) : ex(n.b, ctx));
+        }
+        if (['≠', '!=', '=', '≡'].includes(o) && n.b.k === 'num' && n.b.v === '0' && n.a.k === 'call' && n.a.f === 'findrows' && n.a.args.length === 3 && !userFns.has('findrows')) { // «findrows(…) ≠ 0»: ¿hay alguna fila?
+          report.mapped.findrows = (report.mapped.findrows || 0) + 1;
+          return `sum(${frParts(n.a.args, ctx).cmp}) ${o === '≠' || o === '!=' ? '!=' : '=='} 0`;
         }
         const m = o === '&' ? 'and' : o === '|' ? 'or' : CMP[o] || o;
         if (!(m in PR)) warn('operador desconocido: ' + o);
@@ -321,6 +333,10 @@ export function convertSm(xml, opts = {}) {
     return { pairs, other: A.length % 2 ? A[A.length - 1] : null };
   };
   const SP = '  ';
+  const frParts = (A, ctx) => { // partes de findrows(M; f; c): la matriz, y la comparacion de la columna c con f
+    const M = A[0].k === 'name' ? ex(A[0], ctx) : '(' + ex(A[0], ctx) + ')', col = `${M}_(:,${ex(A[2], ctx)})`;
+    return { M, cmp: A[1].k === 'str' ? `strcmp(${col}; ${ex(A[1], ctx)})` : `${col} == ${W(A[1], PR['=='] + 1, ctx)}` };
+  };
   const sysItems = (n) => { // sys(a; b; …; N; 1): la cola es el numero de elementos y un 1
     const A = n.args;
     if (A.length >= 3 && A[A.length - 1].k === 'num' && A[A.length - 1].v === '1' && A[A.length - 2].k === 'num' && Number(A[A.length - 2].v) === A.length - 2) return A.slice(0, -2);
@@ -499,11 +515,99 @@ export function formatReport(r, name = '') {
   return L.join('\n');
 }
 
+// ---------- una expresión suelta: «sm2acad.mjs "el(M,i,j)"» ----------
+// Lee la forma escrita de SMath (funciones con comas, ':' para asignar, 'unidad con apóstrofo, "cadenas", nombres con puntos) y la pasa por
+// el mismo conversor: se arma la fórmula en postfija como en un .sm y se convierte como una región suelta.
+function parseSmExpr(src) {
+  const T = [];
+  const re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|("(?:[^"]*)")|('?)([A-Za-zα-ωΑ-Ω_~][\w.#~α-ωΑ-Ω]*)|(:=|==|!=|<=|>=|≠|≤|≥|≡|[-+*\/^:<>=&|¬(),]))/gy;
+  let m, pos = 0;
+  while (pos < src.length && (re.lastIndex = pos, m = re.exec(src))) {
+    pos = re.lastIndex;
+    if (m[1] != null) T.push({ t: 'num', v: m[1] });
+    else if (m[2] != null) T.push({ t: 'str', v: m[2].slice(1, -1) });
+    else if (m[4] != null) T.push({ t: 'name', v: m[4].replace(/\.+$/, ''), unit: !!m[3] });
+    else T.push({ t: 'op', v: m[5] });
+  }
+  if (src.slice(pos).trim()) throw new Error('no entiendo «' + src.slice(pos).trim().slice(0, 20) + '»');
+  let p = 0;
+  const peek = () => T[p], isOp = (v) => T[p] && T[p].t === 'op' && T[p].v === v;
+  const LV = [[':', ':=', '≡'], ['|'], ['&'], ['==', '!=', '<=', '>=', '<', '>', '=', '≠', '≤', '≥'], ['+', '-'], ['*', '/']];
+  function bin(l) {
+    if (l === LV.length) return unary();
+    let a = bin(l + 1);
+    while (T[p] && T[p].t === 'op' && LV[l].includes(T[p].v)) {
+      const o = T[p++].v;
+      const b = l === 0 ? bin(0) : bin(l + 1); // la asignación asocia a la derecha
+      a = { k: 'op', op: o === ':=' ? ':' : o === '==' ? '=' : o, a, b };
+    }
+    return a;
+  }
+  function unary() {
+    if (isOp('-')) { p++; return { k: 'un', op: '-', a: unary() }; }
+    if (isOp('¬')) { p++; return { k: 'un', op: '¬', a: unary() }; }
+    if (T[p] && T[p].t === 'name' && T[p].v === 'not') { p++; return { k: 'un', op: '¬', a: unary() }; }
+    return pow();
+  }
+  function pow() { const a = atom(); if (isOp('^')) { p++; return { k: 'op', op: '^', a, b: unary() }; } return a; }
+  function atom() {
+    const t = T[p++];
+    if (!t) throw new Error('la expresión está incompleta');
+    if (t.t === 'num') return { k: 'num', v: t.v };
+    if (t.t === 'str') return { k: 'str', v: t.v };
+    if (t.t === 'name') {
+      if (isOp('(') && !t.unit) {
+        p++; const args = [];
+        if (!isOp(')')) { for (;;) { args.push(bin(0)); if (isOp(',')) { p++; continue; } break; } }
+        if (!isOp(')')) throw new Error('falta «)»');
+        p++; return { k: 'call', f: t.v, args };
+      }
+      return { k: 'name', v: t.v, ...(t.unit ? { unit: true } : {}) };
+    }
+    if (t.t === 'op' && t.v === '(') { const e = bin(0); if (!isOp(')')) throw new Error('falta «)»'); p++; return { k: 'par', e }; }
+    throw new Error('no esperaba «' + t.v + '»');
+  }
+  const tree = bin(0);
+  if (p < T.length) throw new Error('sobra «' + T[p].v + '»');
+  return tree;
+}
+const treeToXml = (n) => {
+  const E = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  switch (n.k) {
+    case 'num': return '<e type="operand">' + n.v + '</e>';
+    case 'str': return n.v ? '<e type="operand" style="string">' + E(n.v) + '</e>' : '<e type="operand" style="string" />';
+    case 'name': return '<e type="operand"' + (n.unit ? ' style="unit"' : '') + '>' + E(n.v) + '</e>';
+    case 'call': return n.args.map(treeToXml).join('') + '<e type="function" args="' + n.args.length + '">' + E(n.f) + '</e>';
+    case 'op': return treeToXml(n.a) + treeToXml(n.b) + '<e type="operator" args="2">' + E(n.op) + '</e>';
+    case 'un': return treeToXml(n.a) + '<e type="operator" args="1">' + E(n.op) + '</e>';
+    case 'par': return treeToXml(n.e) + '<e type="bracket">(</e>';
+    default: throw new Error('nodo desconocido');
+  }
+};
+// «smath» (texto de una expresión de SMath) -> { text: expresión de A-CAD, report }. Las asignaciones y los programas salen como sentencias de A-CAD.
+export function convertExpr(smath, { imag = false } = {}) { // imag: «i» suelta es la unidad imaginaria (pasa a «j»); por defecto es un índice
+  const xml = '<?xml version="1.0"?><worksheet><regions type="content"><region left="0" top="0" width="10" height="10"><math><input>' + treeToXml(parseSmExpr(smath)) + '</input></math></region></regions></worksheet>';
+  const { file, report } = convertSm(xml, { plainIJ: !imag });
+  const t = Object.values(file.doc.texts)[0]?.text;
+  if (t == null) throw new Error(report.skipped[0] || 'no se pudo convertir');
+  const m = /^\$\$([\s\S]*?)\$\$/.exec(t);
+  return { text: m ? m[1].replace(/=$/, '').replace(/^(.*[^=!<>])=$/, '$1') : t, report };
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const flags = new Set(process.argv.slice(2).filter((a) => a.startsWith('--')));
   if (!args.length) { console.error('Uso: node tools/sm2acad.mjs entrada.sm [salida.acad] [--flow] [--json]'); process.exit(2); }
   const inp = args[0];
+  if (!/\.sm$/i.test(inp) && !fs.existsSync(inp)) { // no es un archivo: es una expresión de SMath
+    try {
+      const { text, report } = convertExpr(inp === '-' ? fs.readFileSync(0, 'utf8').trim() : inp, { imag: flags.has('--imag') });
+      console.log(text);
+      const info = formatReport(report).split('\n').slice(1).join('\n'); // sin el encabezado de archivo
+      if (info.trim()) console.error(info);
+    } catch (e) { console.error('Error: ' + e.message); process.exit(1); }
+    process.exit(0);
+  }
   const outp = args[1] || inp.replace(/\.sm$/i, '') + '.acad';
   const { file, report } = convertSm(fs.readFileSync(inp, 'utf8'), { flow: flags.has('--flow') });
   fs.writeFileSync(outp, JSON.stringify(file));
