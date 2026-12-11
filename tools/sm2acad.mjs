@@ -273,9 +273,10 @@ export function convertSm(xml, opts = {}) {
         return '[' + sysItems(n).map((x) => ex(x, ctx)).join('; ') + ']';
       }
       case 'break': case 'continue': return f + '()';
-      case 'findrows': if (A.length === 3 && !userFns.has(f)) { // findrows(M; f; c): las filas de M cuya columna c vale f; 0 si no hay = find(M_(:,c) == f)
-        const b = A[0].k === 'name' ? ex(A[0], ctx) : '(' + ex(A[0], ctx) + ')'; report.mapped.findrows = (report.mapped.findrows || 0) + 1;
-        return `find(${b}_(:,${ex(A[2], ctx)}) == ${W(A[1], PR['=='] + 1, ctx)})`;
+      case 'findrows': if (A.length === 3 && !userFns.has(f)) { // findrows(M; f; c): las filas de M cuya columna c vale f (0 si no hay)
+        const { M, cmp } = frParts(A, ctx); report.mapped.findrows = (report.mapped.findrows || 0) + 1;
+        if (A[1].k !== 'str' && A[1].k !== 'num') warn('findrows(…; f; …): si f es un texto, A-CAD compara con strcmp(M_(:,c); f) y no con ==');
+        return `if(sum(${cmp}) == 0; 0; ${M}_(find(${cmp}),:))`;
       } break;
       case 'row': case 'col': if (A.length === 2 && !userFns.has(f)) { const b = A[0].k === 'name' ? ex(A[0], ctx) : '(' + ex(A[0], ctx) + ')'; report.mapped[f] = (report.mapped[f] || 0) + 1; return f === 'row' ? `${b}_(${ex(A[1], ctx)},:)` : `${b}_(:,${ex(A[1], ctx)})`; } break;
       case 'frac': if (A.length === 1 && !userFns.has(f)) { report.mapped.frac = (report.mapped.frac || 0) + 1; return `(${ex(A[0], ctx)}-trunc(${ex(A[0], ctx)}))`; } break;
@@ -306,6 +307,10 @@ export function convertSm(xml, opts = {}) {
         if (o === ':') {
           return ex(n.a, ctx) + ':' + (n.b.k === 'call' && n.b.f === 'range' ? rangeStr(n.b, ctx) : ex(n.b, ctx));
         }
+        if (['≠', '!=', '=', '≡'].includes(o) && n.b.k === 'num' && n.b.v === '0' && n.a.k === 'call' && n.a.f === 'findrows' && n.a.args.length === 3 && !userFns.has('findrows')) { // «findrows(…) ≠ 0»: ¿hay alguna fila?
+          report.mapped.findrows = (report.mapped.findrows || 0) + 1;
+          return `sum(${frParts(n.a.args, ctx).cmp}) ${o === '≠' || o === '!=' ? '!=' : '=='} 0`;
+        }
         const m = o === '&' ? 'and' : o === '|' ? 'or' : CMP[o] || o;
         if (!(m in PR)) warn('operador desconocido: ' + o);
         const p = PR[m] ?? 5;
@@ -328,6 +333,10 @@ export function convertSm(xml, opts = {}) {
     return { pairs, other: A.length % 2 ? A[A.length - 1] : null };
   };
   const SP = '  ';
+  const frParts = (A, ctx) => { // partes de findrows(M; f; c): la matriz, y la comparacion de la columna c con f
+    const M = A[0].k === 'name' ? ex(A[0], ctx) : '(' + ex(A[0], ctx) + ')', col = `${M}_(:,${ex(A[2], ctx)})`;
+    return { M, cmp: A[1].k === 'str' ? `strcmp(${col}; ${ex(A[1], ctx)})` : `${col} == ${W(A[1], PR['=='] + 1, ctx)}` };
+  };
   const sysItems = (n) => { // sys(a; b; …; N; 1): la cola es el numero de elementos y un 1
     const A = n.args;
     if (A.length >= 3 && A[A.length - 1].k === 'num' && A[A.length - 1].v === '1' && A[A.length - 2].k === 'num' && Number(A[A.length - 2].v) === A.length - 2) return A.slice(0, -2);

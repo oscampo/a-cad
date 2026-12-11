@@ -27,9 +27,11 @@ const one = (src) => texts(sm(math(src))).tx[0];
 
 const fdef = (body) => `x f:1 ${body} :/2`; // f(x): cuerpo
 
-t('findrows(M; f; c) es find(M_(:,c) == f)', () => {
-  assert.equal(one('M f c findrows:3'), '$$find(M_(:,c) == f)=$$');
-  assert.equal(one('x 1 3 5 3 1 mat:5 i 1 findrows:3 0 !=/2 :/2').replace('i', 'i'), '$$x:find(([1; 3; 5])_(:,1) == j) != 0$$');
+t('findrows(M; f; c): las filas de M con f en la columna c (0 si no hay); comparado con 0 es «¿hay alguna?»', () => {
+  assert.equal(one('M 4 2 findrows:3'), '$$if(sum(M_(:,2) == 4) == 0; 0; M_(find(M_(:,2) == 4),:))=$$');
+  assert.equal(one('x 1 3 5 3 1 mat:5 i 1 findrows:3 0 !=/2 :/2'), '$$x:sum(([1; 3; 5])_(:,1) == j) != 0$$');
+  const e = convertExpr('findrows(M,"IPE 100",1)').text;
+  assert.equal(e, 'if(sum(strcmp(M_(:,1); "IPE 100")) == 0; 0; M_(find(strcmp(M_(:,1); "IPE 100")),:))');
 });
 
 t('una expresión suelta de SMath (modo línea de comandos)', () => {
