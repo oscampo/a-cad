@@ -5682,7 +5682,21 @@ function editTable(id, nuevo) {
   $('tb_bcolOn').checked = !!fr.bcol; $('tb_bcol').value = fr.bcol || '#000000';
   $('tb_padx').value = fr.padx; $('tb_pady').value = fr.pady;
   $('tb_sz').value = fmtG((t.sz || 0.5) * view.s);
-  $('tb_vars').textContent = 'Variables: ' + graphVarNames(doc).join(', ');
+  // lista de variables y funciones: inserta el nombre en la entrada donde se estaba escribiendo (por defecto, los datos)
+  let lastIn = $('tb_src');
+  for (const f of TBL_FIELDS) $('tb_' + f).onfocus = (ev) => { lastIn = ev.target; };
+  const vs = $('tb_varsel'); vs.textContent = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Insertar variable…'; vs.append(o0);
+  for (const [n, x] of Object.entries(varsOf(doc))) {
+    if (n.includes('.')) continue;
+    const o = document.createElement('option'); o.value = n + (x.fn ? '(' : ''); o.textContent = x.fn ? n + '(…)' : x.vec || x.mat ? n + ' (matriz)' : n; vs.append(o);
+  }
+  vs.onchange = () => {
+    if (!vs.value) return;
+    const el = lastIn, a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a;
+    el.value = el.value.slice(0, a) + vs.value + el.value.slice(b);
+    const q = a + vs.value.length; el.focus(); el.setSelectionRange(q, q); vs.value = '';
+  };
   const readFrame = () => ({ border: Number($('tb_border').value), inb: Number($('tb_inb').value), inner: $('tb_inner').value, padx: Math.max(0, Number($('tb_padx').value) || 0), pady: Math.max(0, Number($('tb_pady').value) || 0), ...($('tb_bcolOn').checked ? { bcol: $('tb_bcol').value } : {}) });
   let done = false;
   $('tb_def').onclick = (ev) => {

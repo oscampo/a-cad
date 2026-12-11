@@ -307,3 +307,6 @@ Añadir celda con estilo propio	Add a cell with its own style
 Una regla pinta las celdas de datos donde su condición se cumple. En la condición, «v» es el valor de la celda, «i» su fila y «j» su columna (desde 1): v>	A rule paints the data cells where its condition holds. In the condition, “v” is the cell's value, “i” its row and “j” its column (from 1): v>
 100, i==3, j==2, d==1 y v==15 o strcmp(v; "ok"). Si varias se cumplen, manda la última. Las celdas con estilo propio mandan sobre las reglas.	100, i==3, j==2, d==1 and v==15 or strcmp(v; "ok"). If several apply, the last one wins. Cells with their own style win over the rules.
 «i» su fila y «j» su columna (desde 1) y «d» el nivel de sub-tabla (0 es la tabla): v>	“i” its row, “j” its column (from 1) and “d” the sub-table level (0 is the table): v>
+Insertar variable…	Insert variable…
+Inserta la variable o función en la entrada donde estabas escribiendo	Inserts the variable or function into the field you were typing in
+(matriz)	(matrix)

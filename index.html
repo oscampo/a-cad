@@ -623,7 +623,7 @@ body.nopanel #panel { display: none; }
 <dialog id="dlgTable"><form method="dialog">
   <p style="margin:0 0 6px"><b>Tabla</b></p>
   <details open><summary>Datos</summary>
-  <small>Cada entrada es una expresión que se calcula en el lugar de la tabla (ve las variables definidas antes). Solo los datos son obligatorios: la cabecera, las columnas de etiquetas y el pie son opcionales. Una celda que guarda una matriz se dibuja como sub-tabla con el estilo de su celda.</small>
+  <div class="row"><label for="tb_varsel">Variables</label><select id="tb_varsel" style="flex:1" title="Inserta la variable o función en la entrada donde estabas escribiendo"></select></div>
   <div class="row"><label for="tb_src">Datos</label><input type="text" id="tb_src" autocomplete="off" spellcheck="false" placeholder="calendar(2026)" style="flex:1"></div>
   <div class="row"><label for="tb_header">Cabecera</label><input type="text" id="tb_header" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional) filas de arriba"></div>
   <div class="row"><label for="tb_stubL">Col. izquierda</label><input type="text" id="tb_stubL" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional) etiquetas de las filas"></div>
@@ -654,7 +654,6 @@ body.nopanel #panel { display: none; }
   <div id="tb_rules"></div><div class="row"><button type="button" id="tb_ruleAdd">Añadir regla</button></div>
   <div id="tb_cells"></div><div class="row"><button type="button" id="tb_cellAdd">Añadir celda con estilo propio</button></div>
   </details>
-  <small id="tb_vars" style="color:var(--muted)"></small>
   <div class="actions"><button id="tb_def" type="button" title="Guarda el estilo de esta tabla como el de las tablas nuevas">Estilo por defecto</button><button id="tb_del" type="button">Eliminar</button><button id="tb_cancel" type="button">Cancelar</button><button id="tb_ok" class="on">Aceptar</button></div>
 </form></dialog>
 <dialog id="dlgImg"><form method="dialog">
