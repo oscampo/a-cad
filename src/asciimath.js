@@ -159,6 +159,7 @@ export function tokenize(s) {
       const run = s.slice(i, j);
       const ad = /^[A-Za-z][A-Za-z0-9]*/.exec(s.slice(i))?.[0] || ''; // letras y digitos: «interp1», «num2str», «str2double»
       if (ad.length > run.length && !PLAIN.has(run) && CALC_FN.has(ad) && word(plainTok(ad), i + ad.length)) continue;
+      if (run === 'gamma' && s[j] === '(' && word({ t: 'fn', v: 'gamma' }, j)) continue; // «gamma(x)» es la funcion Gamma: se dibuja como funcion, no como la letra γ
       if (PLAIN.has(run) && word(plainTok(run), j)) continue;
       for (const c2 of run) out.push({ t: 'var', v: c2 });
       i = j;

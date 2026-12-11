@@ -124,6 +124,8 @@ The angles in **calculation texts and Graphs** depend on **Settings → Angles i
 
 - **`factorial(n)`**: The factorial n! = 1·2·…·n, for a whole number n from 0 to 170. Example: `factorial(5)`. Gives: `120`.
 
+- **`gamma(x)`**: Euler's Gamma function, Γ(x): the factorial for real numbers. On integers it equals (x−1)!, and `gamma(1/2)` is √π. It works for real x, also negative non-integers; it does not exist at 0 or at negative integers, and gives an error beyond 171. With a vector or a matrix, element by element. `gamma(…)` with parentheses is always the function; the letter γ alone (`gamma`, `γ`) is still a variable. Example: `gamma(5)`. Gives: `24`.
+
 - **`n!`**: The factorial with its usual notation: `5!`, `(n+1)!`, `x^n/n!`. It is applied before the power (`3!^2` is 36). `!=` is still "not equal to". Example: `4!`. Gives: `24`.
 
 - **`nchoosek(n; k)`**: Combinations of n elements taken k at a time. Example: `nchoosek(5; 2)`. Gives: `10`.

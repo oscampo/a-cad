@@ -13,6 +13,25 @@ import { gridOf, cellsToValue, needSimple, stackGrids, transposeGrid, sizeOfGrid
 import { setDecimal, decimalMode, elemChar, rowChar, argChar, argText, localNum, setSci } from './locale.js';
 
 const TAU_DEG = 180 / Math.PI;
+// Funcion Gamma de Euler para reales: exacta (producto) en los enteros 1..171, Lanczos (g=7, 9 terminos) en el resto y reflexion para x<0.5.
+const LANCZOS = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+function gammaFn(x) {
+  if (!Number.isFinite(x)) throw new Error('gamma(x): x debe ser un número finito');
+  if (Number.isInteger(x)) {
+    if (x <= 0) throw new Error('gamma(x): no está definida en 0 ni en los enteros negativos');
+    if (x > 171) throw new Error('gamma(x): el resultado es demasiado grande (x hasta 171)');
+    let f = 1; for (let k = 2; k < x; k++) f *= k;
+    return f;
+  }
+  if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gammaFn(1 - x));
+  if (x > 171.7) throw new Error('gamma(x): el resultado es demasiado grande (x hasta 171.6)');
+  const y = x - 1, t = y + 7.5;
+  let a = LANCZOS[0];
+  for (let i = 1; i < 9; i++) a += LANCZOS[i] / (y + i);
+  const r = Math.sqrt(2 * Math.PI) * Math.pow(t, y + 0.5) * Math.exp(-t) * a;
+  if (!Number.isFinite(r)) throw new Error('gamma(x): el resultado es demasiado grande (x hasta 171.6)');
+  return r;
+}
 const FUNCS = {
   sin: (x, r) => Math.sin(r ? x : x / TAU_DEG), sen: (x, r) => Math.sin(r ? x : x / TAU_DEG),
   cos: (x, r) => Math.cos(r ? x : x / TAU_DEG), tan: (x, r) => Math.tan(r ? x : x / TAU_DEG),
@@ -28,6 +47,7 @@ const FUNCS = {
   real: (x) => x, imag: () => 0, conj: (x) => x, angle: (x, r, rm) => (x < 0 ? (rm ? Math.PI : 180) : 0),
   // como en MATLAB: fix (hacia el cero), log2, factorial; las trigonometricas en grados valen igual en cualquier modo de angulos
   fix: Math.trunc, log2: Math.log2,
+  gamma: (x) => gammaFn(x),
   factorial: (x) => { if (!Number.isInteger(x) || x < 0 || x > 170) throw new Error('factorial(n): n debe ser un entero de 0 a 170'); let f = 1; for (let k = 2; k <= x; k++) f *= k; return f; },
   sind: (x) => Math.sin(x / TAU_DEG), cosd: (x) => Math.cos(x / TAU_DEG), tand: (x) => Math.tan(x / TAU_DEG),
   asind: (x) => Math.asin(x) * TAU_DEG, acosd: (x) => Math.acos(x) * TAU_DEG, atand: (x) => Math.atan(x) * TAU_DEG,
@@ -216,6 +236,7 @@ function tokenize(src, vars = null, loose = false) {
       let ix = null;
       const L = m[0].length; // largo escrito (el nombre se normaliza: «a_( b )» es «a_(b)»)
       let raw = normName(m[0]), name = raw.toLowerCase();
+      if (m[0] === 'gamma' && src[i + L] === '(' && !vars?.[raw]?.fn) { raw = 'gamma'; name = 'gamma'; } // «gamma(x)» es la funcion Gamma (no la letra γ, que sigue siendo «gamma» solo)
       if (LOGIC_WORDS.includes(raw)) { toks.push({ t: 'lg', v: raw, i, j: i + L }); i += L; continue; } // and, or, not, xor
       // propiedad de un elemento: p12.x, l3.len (nombre + «.» + propiedad)
       // el nombre que el usuario le puso a un punto, grupo o contorno (names.js): vale lo mismo que su id (una cota o una variable con ese nombre gana)

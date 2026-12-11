@@ -55,6 +55,7 @@ t('nombres: unidad imaginaria, puntos, # y reservados', () => {
   const r = texts(sm(math('t.ini 0 :/2'), math('p# 1 :/2'), math('j 2 :/2'), math('k i j +/2 :/2')));
   assert.deepEqual(r.tx, ['$$t_{ini}:0$$', '$$pN:1$$', '$$jj:2$$', '$$k:j + jj$$']); // j es la unidad en A-CAD: la variable pasa a jj
   assert.equal(r.report.renames['t.ini'], 't_{ini}');
+  assert.equal(texts(sm(math('a.b.c 1 :/2'))).tx[0], '$$a_{b.c}:1$$'); // sin llaves anidadas
 });
 
 t('funciones: horzcat, vertcat, strcat y lo que falta se informa', () => {
@@ -62,7 +63,9 @@ t('funciones: horzcat, vertcat, strcat y lo que falta se informa', () => {
   assert.equal(one('x a b stack:2 :/2'), '$$x:vertcat(a; b)$$');
   assert.equal(one("x 'a 'b concat:2 :/2"), '$$x:strcat("a"; "b")$$');
   assert.ok('numden' in texts(sm(math('q x numden:1 :/2'))).report.unknown, 'numden no existe en A-CAD y se informa');
-  assert.ok(Object.keys(texts(sm(math('x 3 Gamma:1 :/2'))).report.unknown).some((k) => k.startsWith('gamma')), 'gamma no existe en A-CAD y se informa');
+  const g = texts(sm(math('x 3 Gamma:1 :/2')));
+  assert.equal(g.tx[0], '$$x:gamma(3)$$');
+  assert.deepEqual(g.report.unknown, {}, 'gamma ya existe en A-CAD');
   assert.equal(one('x v length:1 :/2'), '$$x:numel(v)$$');
 });
 

@@ -179,7 +179,7 @@ export function convertSm(xml, opts = {}) {
     else {
       const clean = (x) => x.replace(/#/g, 'N').replace(/[^A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]/g, '');
       const dot = nm.indexOf('.'); // «var.sub» de SMath es «var_{sub}» en A-CAD
-      const base = clean(dot > 0 ? nm.slice(0, dot) : nm), sub = dot > 0 ? clean(nm.slice(dot + 1)) : '';
+      const base = clean(dot > 0 ? nm.slice(0, dot) : nm), sub = dot > 0 ? nm.slice(dot + 1).split('.').map(clean).filter(Boolean).join('.') : ''; // «a.b.c» -> «a_{b.c}» (A-CAD no admite llaves anidadas)
       out = sub && base ? `${base}_{${sub}}` : base + sub;
       if (!out || /^\d/.test(out)) out = 'v' + out;
       if (bound.has(nm) || userFns.has(nm)) { if (isReservedName(out)) out += '1'; }

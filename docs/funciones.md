@@ -123,6 +123,8 @@ Las **cotas** y los actuadores siempre van en grados. En una cota angular en rad
 
 - **`factorial(n)`**: El factorial n! = 1·2·…·n, para n entero de 0 a 170. Ejemplo: `factorial(5)`. Da: `120`.
 
+- **`gamma(x)`**: La función Gamma de Euler, Γ(x): el factorial para números reales. En los enteros vale (x−1)!, y `gamma(1/2)` es √π. Sirve para x real, también negativo no entero; no existe en 0 ni en los enteros negativos y da error pasando de 171. Con un vector o una matriz, elemento a elemento. `gamma(…)` con paréntesis es siempre la función; la letra γ sola (`gamma`, `γ`) sigue siendo una variable. Ejemplo: `gamma(5)`. Da: `24`.
+
 - **`n!`**: El factorial con su notación habitual: `5!`, `(n+1)!`, `x^n/n!`. Se aplica antes que la potencia (`3!^2` es 36). `!=` sigue siendo «distinto de». Ejemplo: `4!`. Da: `24`.
 
 - **`nchoosek(n; k)`**: Combinaciones de n elementos tomados de k en k. Ejemplo: `nchoosek(5; 2)`. Da: `10`.
