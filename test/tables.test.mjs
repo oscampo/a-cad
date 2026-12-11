@@ -107,4 +107,15 @@ t('una regla numerica no falla con celdas de texto: simplemente no aplica', () =
   const T = buildTable({ src: '["a",15]', rules: [{ when: 'v==15', bg: '#ff0000' }] }, ev).T;
   assert.ok(!T.rows[0].cells[0].bg && T.rows[0].cells[1].bg === '#ff0000');
 });
+t('fuente por zona: la celda y la sub-tabla la llevan, y cambia el ancho', () => {
+  const T = buildTable({ src: '[1,2]', header: '[3,4]', zones: { body: { font: 'mono' } } }, ev).T;
+  assert.equal(T.rows[1].cells[0].font, 'mono'); assert.ok(!T.rows[0].cells[0].font);
+  const S = buildTable({ src: 'zz', zones: { body: { font: 'serif' } } }, () => ({ cells: [[{ obj: { m: [[1, 2]] } }]] })).T;
+  assert.equal(S.rows[0].cells[0].sub.rows[0].cells[0].font, 'serif');
+  const m = (f) => layoutTable({ src: '["abc"]', font: f }, ev, (s, font) => s.length * (font === 'mono' ? 1 : 0.5));
+  assert.ok(m('mono').w > m('').w);
+  assert.ok(m('').prims.every((p) => p.k !== 't' || p.font === ''));
+  const Z = layoutTable({ src: '["abc"]', zones: { body: { font: 'mono' } } }, ev, meas);
+  assert.ok(Z.prims.some((p) => p.k === 't' && p.font === 'mono'));
+});
 console.log(`\n${passed} pruebas de tablas del dibujo pasaron`);

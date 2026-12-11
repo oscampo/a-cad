@@ -52,13 +52,13 @@ function toCells(v, z, fr, depth = 0, sty = null) {
 }
 // una sub-tabla hereda el estilo de su celda: mismo marco, separadores, color de texto, negrita y alineacion; sin fondo propio (se ve el de la celda)
 function subTable(v, z, fr, depth, sty) {
-  const rows = toCells(v, z, fr, depth, sty).map((cells, i) => ({ cells: cells.map((c, j) => { const x = { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(z.fg ? { col: z.fg } : {}), ...(z.b ? { b: true } : {}) }; return sty && !x.sub ? sty(x, i + 1, j + 1, depth) : (delete x._c, x); }) }));
+  const rows = toCells(v, z, fr, depth, sty).map((cells, i) => ({ cells: cells.map((c, j) => { const x = { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(z.fg ? { col: z.fg } : {}), ...(z.b ? { b: true } : {}), ...(z.font ? { font: z.font } : {}) }; return sty && !x.sub ? sty(x, i + 1, j + 1, depth) : (delete x._c, x); }) }));
   return { border: fr.border, inb: fr.inb ?? fr.border, inner: fr.inner, padx: fr.padx, pady: fr.pady, ...(fr.bcol ? { bcol: fr.bcol } : {}), rows };
 }
 // celdas de una zona ya con su fondo (el texto sin color propio toma uno legible sobre el fondo)
 const wrap = (cells, z, bg) => cells.map((c) => {
   const col = z.fg || (bg ? contrastOn(bg) : null);
-  return { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(bg ? { bg } : {}), ...(col ? { col } : {}), ...(z.b ? { b: true } : {}) };
+  return { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(bg ? { bg } : {}), ...(col ? { col } : {}), ...(z.b ? { b: true } : {}), ...(z.font ? { font: z.font } : {}) };
 });
 const keys = (s, r) => String(s).replace(/%([TSRC])/g, (_, k) => ({ T: r.src, S: `${r.R}×${r.C}`, R: r.R, C: r.C }[k]));
 

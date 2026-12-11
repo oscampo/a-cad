@@ -472,6 +472,7 @@ function gridOf(T, itemsOf, itemsW, vert) {
     }
     cell.lines = (cell.raw ? [String(cell.text ?? '')] : hdec(cell.text).trim().split(/<br\s*\/?>/i)).map((l) => itemsOf(cell.raw ? l : l.trim()));
     if (cell.b) for (const items of cell.lines) for (const it of items) it.runs?.forEach((u) => { u.b = true; });
+    if (cell.font) for (const items of cell.lines) for (const it of items) it.runs?.forEach((u) => { u.font = cell.font; });
     cell.ln = cell.lines.map((items) => { const [a, d] = vert(items, 0.98, 0.22); return { items, a, d, w: itemsW(items, 1) }; });
     cell.w = Math.max(0, ...cell.ln.map((l) => l.w)) + 2 * px;
     cell.h = cell.ln.reduce((s, l) => s + l.a + l.d, 0) + 2 * py;
@@ -558,7 +559,7 @@ function compute(text, measure, font, opt = {}) {
 
   const runSz = (u, sz) => sz * (u.sup ? 0.62 : 1);
   // el codigo va en monoespaciada; un bloque de codigo (cercado con ```), en la fuente del texto si se eligio una (la consola de un juego, por ejemplo)
-  const runFont = (u) => (u.code ? (u.blk && font ? font : 'mono') : font);
+  const runFont = (u) => u.font || (u.code ? (u.blk && font ? font : 'mono') : font);
   const runW = (r, sz) => (r.icon ? ICON_W * runSz(r, sz) : measure(r.s, runFont(r), r.it) * runSz(r, sz) * (r.b ? 1.06 : 1));
   const itemsW = (items, sz) => items.reduce((w, it) => w + (it.k === 't' ? (it.w = it.runs.reduce((s, u) => s + runW(u, sz), 0)) : (it.w = it.box.w)), 0);
   const vert = (items, a, d) => { for (const it of items) if (it.k === 'm') { a = Math.max(a, it.box.a + 0.04); d = Math.max(d, it.box.d + 0.04); } return [a, d]; };
