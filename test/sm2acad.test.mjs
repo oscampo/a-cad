@@ -36,6 +36,14 @@ t('findrows(M; f; c): las filas de M con f en la columna c (0 si no hay); compar
   assert.equal(e, 'if(sum(strcmp(M_(:,1); "IPE 100")) == 0; 0; M_(find(strcmp(M_(:,1); "IPE 100")),:))');
 });
 
+t('sum(expr; k; desde; hasta) es la sumatoria de A-CAD; con Clear(k) de inicio se toma 1 y se avisa', () => {
+  assert.equal(one('m 1 k el:3 k 1 M 1 -/2 sum:4'), '$$sumatoria(m_(1,k); k; 1; M - 1)=$$');
+  assert.equal(one('m 1 k el:3 k k Clear:1 M 1 -/2 sum:4'), '$$sumatoria(m_(1,k); k; 1; M - 1)=$$');
+  const w = convertExpr('sum(m_(1,k), k, Clear(k), M - 1)');
+  assert.ok(!w.text || /sumatoria\(/.test(w.text));
+  assert.equal(convertExpr('sum(v)').text, 'sum(v)'); // sin indice no cambia
+});
+
 t('cadenas: los escapes \\0020\\ y \\002E\\ de SMath son un espacio y un punto', () => {
   assert.equal(convertExpr('x:"IPE\\0020\\100\\002E\\5"').text, 'x:"IPE 100.5"');
 });

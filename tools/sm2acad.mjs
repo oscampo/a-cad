@@ -280,7 +280,17 @@ export function convertSm(xml, opts = {}) {
       } break;
       case 'row': case 'col': if (A.length === 2 && !userFns.has(f)) { const b = A[0].k === 'name' ? ex(A[0], ctx) : '(' + ex(A[0], ctx) + ')'; report.mapped[f] = (report.mapped[f] || 0) + 1; return f === 'row' ? `${b}_(${ex(A[1], ctx)},:)` : `${b}_(:,${ex(A[1], ctx)})`; } break;
       case 'frac': if (A.length === 1 && !userFns.has(f)) { report.mapped.frac = (report.mapped.frac || 0) + 1; return `(${ex(A[0], ctx)}-trunc(${ex(A[0], ctx)}))`; } break;
-      case 'sum': if (A.length > 1) warn('sum con índice: revísala a mano (A-CAD usa sum_(k=1)^n(…))'); break;
+      case 'sum': // sum(expr; k; desde; hasta) de SMath es la sumatoria: en A-CAD, sumatoria(expr; k; desde; hasta) (sum(v) suma los elementos de un vector y no lleva indice)
+        if (A.length === 4 && A[1].k === 'name' && !userFns.has(f)) {
+          report.mapped['sum→sumatoria'] = (report.mapped['sum→sumatoria'] || 0) + 1;
+          let from = ex(A[2], ctx);
+          if (A[2].k === 'call' && A[2].f === 'Clear' && A[2].args.length === 1 && A[2].args[0].k === 'name' && A[2].args[0].v === A[1].v) { // «Clear(k)» como inicio: se usa para que k este libre, y SMath lo evalua a un numero
+            from = '1'; warn(`sum(…; ${mapName(A[1].v)}; Clear(${mapName(A[1].v)}); …): el inicio «Clear(${mapName(A[1].v)})» se tomó como 1 (supuesto: en SMath da 1); revisa que la suma empiece donde debe`);
+          }
+          return `sumatoria(${ex(A[0], ctx)}; ${ex(A[1], ctx)}; ${from}; ${ex(A[3], ctx)})`;
+        }
+        if (A.length > 1) warn('sum con índice: revísala a mano (A-CAD usa sumatoria(expr; k; desde; hasta))');
+        break;
       default: break;
     }
     // funciones del usuario y de A-CAD
