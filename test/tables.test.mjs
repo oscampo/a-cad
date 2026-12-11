@@ -1,6 +1,6 @@
 // Tablas del dibujo (doc.tables, src/tables.js): datos, cabecera, columnas y pie opcionales, sub-tablas y errores.
 import assert from 'node:assert/strict';
-import { evalAt, buildTable, layoutTable, contrastOn } from '../src/tables.js';
+import { evalAt, buildTable, layoutTable, contrastOn, zoneStyle, frameStyle } from '../src/tables.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -55,5 +55,29 @@ t('colores de fondo con texto legible', () => {
 t('filas alternas', () => {
   const r = layoutTable({ src: '[1;2;3]', bandBg: '#eeeeee' }, ev, meas);
   assert.equal(r.prims.filter((p) => p.k === 'p' && p.fill && p.col === '#eeeeee').length, 1);
+});
+t('estilo por zona: alineacion, negrita, color, decimales y segundo fondo', () => {
+  const T = buildTable({ src: '[1.23456,2]', header: '[3,4]', zones: { body: { dec: 2, al: 'r', fg: '#ff0000', bg: '#eeeeee' }, header: { bg: '#003366', b: false } } }, ev).T;
+  const [h, b] = T.rows;
+  assert.equal(h.cells[0].bg, '#003366'); assert.ok(!h.cells[0].b);
+  assert.equal(b.cells[0].text, '1.23'); assert.equal(b.cells[0].al, 'r'); assert.equal(b.cells[0].col, '#ff0000'); assert.equal(b.cells[0].bg, '#eeeeee');
+  assert.equal(zoneStyle({ align: 'l', hdrBg: '' }, 'header').bg, undefined); // dibujos de la fase 0
+  assert.equal(zoneStyle({ bandBg: '#ddd' }, 'body').bg2, '#ddd');
+  assert.equal(frameStyle({ border: 2 }).border, 2);
+});
+t('titulo y nota con %T %S %R %C, y limite de filas y columnas', () => {
+  const T = buildTable({ src: '[1,2,3;4,5,6;7,8,9]', caption: 'Datos %T (%S)', note: '%R filas, %C columnas', maxR: 2, maxC: 2 }, ev).T;
+  const txt = T.rows.map((r) => r.cells.map((c) => c.text).join('|'));
+  assert.equal(txt[0], 'Datos [1,2,3;4,5,6;7,8,9] (3×3)');
+  assert.ok(txt.some((x) => x.startsWith('… 3×3')));
+  assert.equal(txt.at(-1), '3 filas, 3 columnas');
+  assert.equal(T.rows.length, 1 + 2 + 1 + 1);
+});
+t('marco: separadores, margenes y sin borde', () => {
+  const m = (frame) => layoutTable({ src: '[1,2;3,4]', frame }, ev, meas);
+  const lines = (r) => r.prims.filter((p) => p.k === 'p' && !p.fill).length;
+  assert.ok(lines(m({ inner: 'hv' })) > lines(m({ inner: 'h' })) && lines(m({ inner: 'h' })) > lines(m({ inner: '' })));
+  assert.equal(lines(m({ inner: '', border: 0 })), 0);
+  assert.ok(m({ padx: 1 }).w > m({ padx: 0.2 }).w && m({ pady: 0.5 }).hh > m({ pady: 0.05 }).hh);
 });
 console.log(`\n${passed} pruebas de tablas del dibujo pasaron`);

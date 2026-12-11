@@ -26,7 +26,7 @@ import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './v
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
 import { graphPool } from './graphpool.js';
-import { layoutTable, evalAt, TABLE_DEFAULTS } from './tables.js';
+import { layoutTable, evalAt, ZONES, zoneStyle, frameStyle } from './tables.js';
 import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
@@ -5614,31 +5614,61 @@ function tableTool(p) {
   pushUndo();
   doc.tables ||= {}; doc.n += 1;
   const id = 'tb' + doc.n;
-  doc.tables[id] = { x: q.x, y: q.y - 30 / view.s, w: 160 / view.s, h: 30 / view.s, sz: 12 / view.s, src: '', ...(doc.curLayer && doc.layers?.[doc.curLayer] ? { layer: doc.curLayer } : {}) };
+  doc.tables[id] = { x: q.x, y: q.y - 30 / view.s, w: 160 / view.s, h: 30 / view.s, sz: 12 / view.s, src: '', ...(tblDefStyle() || {}), ...(doc.curLayer && doc.layers?.[doc.curLayer] ? { layer: doc.curLayer } : {}) };
   afterChange(); editTable(id, true);
 }
-const TBL_FIELDS = ['src', 'header', 'stubL', 'stubR', 'footer'];
+const TBL_FIELDS = ['src', 'header', 'stubL', 'stubR', 'footer', 'caption', 'note'];
+const TBL_COLOR_DEF = { fg: '#000000', bg: '#96bab5', bg2: '#eeeeee' };
+// El estilo guardado como el de las tablas nuevas ("Estilo por defecto"): se guarda en el navegador, no en el dibujo
+const tblDefStyle = () => { try { return JSON.parse(localStorage.getItem('acad.tableStyle') || 'null'); } catch { return null; } };
 function editTable(id, nuevo) {
   const t = doc.tables?.[id];
   if (!t) return;
   const dlg = $('dlgTable');
   for (const f of TBL_FIELDS) $('tb_' + f).value = t[f] || '';
-  const st = { ...TABLE_DEFAULTS, ...t };
-  $('tb_align').value = st.align; $('tb_border').value = String(st.border);
-  $('tb_hdrBg').value = st.hdrBg || '#96bab5'; $('tb_hdrOn').checked = !!st.hdrBg;
-  $('tb_bandBg').value = st.bandBg || '#eeeeee'; $('tb_bandOn').checked = !!st.bandBg;
+  $('tb_maxR').value = t.maxR || ''; $('tb_maxC').value = t.maxC || '';
+  const zs = Object.fromEntries(ZONES.map((z) => [z, { ...zoneStyle(t, z) }])); // copia de trabajo de cada zona
+  const fr = { ...frameStyle(t) };
+  let zone = 'body';
+  const colorRow = (k, on, inp, def) => { $(on).checked = !!zs[zone][k]; $(inp).value = zs[zone][k] || def; };
+  const loadZone = () => {
+    const z = zs[zone];
+    $('tb_al').value = z.al || 'c'; $('tb_b').checked = !!z.b; $('tb_dec').value = z.dec ?? '';
+    colorRow('fg', 'tb_fgOn', 'tb_fg', TBL_COLOR_DEF.fg); colorRow('bg', 'tb_bgOn', 'tb_bg', TBL_COLOR_DEF.bg); colorRow('bg2', 'tb_bg2On', 'tb_bg2', TBL_COLOR_DEF.bg2);
+    $('tb_bg2On').disabled = $('tb_bg2').disabled = zone !== 'body'; // las filas alternas solo en los datos
+  };
+  const saveZone = () => {
+    const z = zs[zone];
+    z.al = $('tb_al').value; z.b = $('tb_b').checked;
+    if ($('tb_dec').value === '') delete z.dec; else z.dec = Math.max(0, Math.min(15, Math.round(Number($('tb_dec').value) || 0)));
+    for (const [k, on, inp] of [['fg', 'tb_fgOn', 'tb_fg'], ['bg', 'tb_bgOn', 'tb_bg'], ['bg2', 'tb_bg2On', 'tb_bg2']]) { if ($(on).checked) z[k] = $(inp).value; else z[k] = ''; }
+  };
+  $('tb_zone').value = zone; loadZone();
+  $('tb_zone').onchange = () => { saveZone(); zone = $('tb_zone').value; loadZone(); };
+  $('tb_border').value = String(fr.border); $('tb_inb').value = String(fr.inb ?? fr.border); $('tb_inner').value = fr.inner || 'hv';
+  $('tb_bcolOn').checked = !!fr.bcol; $('tb_bcol').value = fr.bcol || '#000000';
+  $('tb_padx').value = fr.padx; $('tb_pady').value = fr.pady;
   $('tb_sz').value = fmtG((t.sz || 0.5) * view.s);
   $('tb_vars').textContent = 'Variables: ' + graphVarNames(doc).join(', ');
+  const readFrame = () => ({ border: Number($('tb_border').value), inb: Number($('tb_inb').value), inner: $('tb_inner').value, padx: Math.max(0, Number($('tb_padx').value) || 0), pady: Math.max(0, Number($('tb_pady').value) || 0), ...($('tb_bcolOn').checked ? { bcol: $('tb_bcol').value } : {}) });
   let done = false;
+  $('tb_def').onclick = (ev) => {
+    ev.preventDefault(); saveZone();
+    try { localStorage.setItem('acad.tableStyle', JSON.stringify({ zones: zs, frame: readFrame() })); toast('Estilo guardado como el de las tablas nuevas'); } catch { toast('No se pudo guardar el estilo en este navegador'); }
+  };
   $('tb_ok').onclick = (ev) => {
-    ev.preventDefault();
-    const nv = { align: $('tb_align').value, border: Number($('tb_border').value) || 0, hdrBg: $('tb_hdrOn').checked ? $('tb_hdrBg').value : '', bandBg: $('tb_bandOn').checked ? $('tb_bandBg').value : '' };
+    ev.preventDefault(); saveZone();
+    const nv = { zones: zs, frame: readFrame() };
     for (const f of TBL_FIELDS) nv[f] = $('tb_' + f).value.trim();
+    const mr = Math.floor(Number($('tb_maxR').value)), mc = Math.floor(Number($('tb_maxC').value));
+    nv.maxR = mr > 0 ? mr : 0; nv.maxC = mc > 0 ? mc : 0;
     const px = Number($('tb_sz').value);
     if (!nv.src) { toast('Escribe la expresión de los datos, por ejemplo calendar(2026)'); return; }
     if (!(px > 2)) { toast('El tamaño de letra debe ser mayor que 2 px'); return; }
     if (!nuevo) pushUndo();
-    Object.assign(doc.tables[id], nv, { sz: px / view.s });
+    const T = doc.tables[id];
+    for (const k of ['align', 'border', 'hdrBg', 'bandBg']) delete T[k]; // los de la fase 0 ya van dentro de zones y frame
+    Object.assign(T, nv, { sz: px / view.s });
     delete tableData[id];
     done = true; dlg.close(); afterChange(); refreshTables();
   };

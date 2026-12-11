@@ -5,13 +5,30 @@
 // Modulo puro: sin DOM. El dibujo lo hace main.js con las primitivas de layoutText (opt.grid, ver mathlayout.js).
 import { gridOf as valueGrid } from './cells.js';
 import { tableCellText } from './text.js';
+import { localNum } from './locale.js';
 import { layoutText } from './mathlayout.js';
 import { varsAt } from './params.js';
 import { evalExpr, setAngleMode } from './expr.js';
 
-export const TABLE_DEFAULTS = { align: 'c', border: 1, hdrBg: '#96bab5', bandBg: '', bg: '' };
+export const ZONES = ['body', 'header', 'stubL', 'stubR', 'footer'];
+const HDR = '#96bab5';
+// Estilo por zona. Un dibujo de la fase 0 guardaba align, hdrBg y bandBg sueltos: siguen valiendo como valores de partida.
+export const ZONE_DEFAULTS = { body: { al: 'c' }, header: { al: 'c', b: true, bg: HDR }, stubL: { al: 'c', b: true, bg: HDR }, stubR: { al: 'c', b: true, bg: HDR }, footer: { al: 'c', b: true, bg: HDR } };
+export const FRAME_DEFAULTS = { border: 1, inner: 'hv', padx: 0.4, pady: 0.15 };
+const hasOwn = (o, k) => o && o[k] !== undefined && o[k] !== '';
+export function zoneStyle(t, z) {
+  const d = { ...ZONE_DEFAULTS[z] };
+  if (hasOwn(t, 'align')) d.al = t.align;
+  if (z !== 'body' && t.hdrBg !== undefined) d.bg = t.hdrBg || undefined;
+  if (z === 'body' && hasOwn(t, 'bandBg')) d.bg2 = t.bandBg;
+  return { ...d, ...(t.zones?.[z] || {}) };
+}
+export function frameStyle(t) {
+  const f = { ...FRAME_DEFAULTS, ...(t.frame || {}) };
+  if (hasOwn(t, 'border') && !t.frame?.border && t.frame?.border !== 0) f.border = Number(t.border);
+  return f;
+}
 const MAXC = 200; // filas y columnas que se dibujan como maximo (una matriz enorme no cuelga el dibujo)
-
 // Color de texto legible sobre un fondo hexadecimal (negro o blanco segun su luminosidad); null si no es un hex.
 export function contrastOn(bg) {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(bg || ''));
@@ -20,51 +37,71 @@ export function contrastOn(bg) {
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#000000' : '#ffffff';
 }
-
 // El resultado de evalExpr en la forma de cells.js ({ m, mi, d } y { v, im, d })
 const norm = (v) => (v.cells || v.strs || v.str !== undefined || v.m ? v : v.mat ? { m: v.mat, ...(v.mi ? { mi: v.mi } : {}), ...(v.dim && v.dim.some((e) => e) ? { d: v.dim } : {}) } : { v: v.value, ...(v.im ? { im: v.im } : {}), ...(v.dim && v.dim.some((e) => e) ? { d: v.dim } : {}), r: !!v.rad });
-// Valor del evaluador -> filas de celdas { text, raw } o { sub: T }; un vector es una fila (como en SMath) salvo col=true
-function toCells(v, st, depth = 0) {
+const plainNum = (c) => c.str === undefined && c.obj === undefined && !c.im && !c.d && Number.isFinite(c.v);
+const cellStr = (c, z) => (z.dec != null && z.dec !== '' && plainNum(c) ? localNum(c.v.toFixed(Math.max(0, Math.min(15, Number(z.dec))))) : tableCellText(c));
+
+// Valor del evaluador -> filas de celdas { text, raw } o { sub: T } (un vector es una fila). z: estilo de la zona; fr: el marco (la sub-tabla lo hereda)
+function toCells(v, z, fr, depth = 0) {
   const grid = valueGrid(v.obj !== undefined || v.m || v.cells || v.strs || v.str !== undefined ? v : norm(v));
   return grid.slice(0, MAXC).map((row) => row.slice(0, MAXC).map((c) => {
-    if (c.obj !== undefined && depth < 6) return { sub: subTable(c.obj, st, depth + 1), al: st.align };
-    return { text: tableCellText(c), raw: true, al: typeof c.v === 'number' || c.obj !== undefined ? (st.alignNum || st.align) : st.align };
+    if (c.obj !== undefined && depth < 6) return { sub: subTable(c.obj, z, fr, depth + 1), al: z.al };
+    return { text: cellStr(c, z), raw: true, al: z.al };
   }));
 }
-// una sub-tabla hereda el estilo de su celda: mismo borde, color de texto y alineacion; sin fondo propio (se ve el de la celda)
-function subTable(v, st, depth) {
-  const rows = toCells(v, st, depth).map((cells) => ({ cells: cells.map((c) => ({ rs: 1, cs: 1, th: false, va: 'm', ...c, ...(st.col ? { col: st.col } : {}) })) }));
-  return { border: st.border, ...(st.bcol ? { bcol: st.bcol } : {}), rows };
+// una sub-tabla hereda el estilo de su celda: mismo marco, separadores, color de texto, negrita y alineacion; sin fondo propio (se ve el de la celda)
+function subTable(v, z, fr, depth) {
+  const rows = toCells(v, z, fr, depth).map((cells) => ({ cells: cells.map((c) => ({ rs: 1, cs: 1, th: false, va: 'm', ...c, ...(z.fg ? { col: z.fg } : {}), ...(z.b ? { b: true } : {}) })) }));
+  return { border: fr.border, inb: fr.inb ?? fr.border, inner: fr.inner, padx: fr.padx, pady: fr.pady, ...(fr.bcol ? { bcol: fr.bcol } : {}), rows };
 }
-const wrap = (cells, o) => cells.map((c) => ({ rs: 1, cs: 1, th: false, va: 'm', ...c, ...o }));
+// celdas de una zona ya con su fondo (el texto sin color propio toma uno legible sobre el fondo)
+const wrap = (cells, z, bg) => cells.map((c) => {
+  const col = z.fg || (bg ? contrastOn(bg) : null);
+  return { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(bg ? { bg } : {}), ...(col ? { col } : {}), ...(z.b ? { b: true } : {}) };
+});
+const keys = (s, r) => String(s).replace(/%([TSRC])/g, (_, k) => ({ T: r.src, S: `${r.R}×${r.C}`, R: r.R, C: r.C }[k]));
 
 // Arma el modelo de cuadricula de la tabla t. ev(expresion) -> valor. Devuelve { T } o { err }.
 export function buildTable(t, ev) {
-  const st = { ...TABLE_DEFAULTS, ...Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined && v !== '')) };
-  const part = (src) => { if (!String(src ?? '').trim()) return null; try { return toCells(ev(src), st); } catch (e) { throw new Error(e.message); } };
+  const fr = frameStyle(t), Z = Object.fromEntries(ZONES.map((z) => [z, zoneStyle(t, z)]));
+  fr.inb = fr.inb ?? fr.border;
+  const part = (src, z) => (String(src ?? '').trim() ? toCells(ev(src), Z[z], fr) : null);
   let body, head, footer, stubL, stubR;
   try {
     if (!String(t.src ?? '').trim()) return { err: 'Escribe la expresión de los datos, por ejemplo calendar(2026)' };
-    body = part(t.src); head = part(t.header); footer = part(t.footer); stubL = part(t.stubL); stubR = part(t.stubR);
+    body = part(t.src, 'body'); head = part(t.header, 'header'); footer = part(t.footer, 'footer'); stubL = part(t.stubL, 'stubL'); stubR = part(t.stubR, 'stubR');
   } catch (e) { return { err: e.message }; }
+  const maxR = Number(t.maxR) > 0 ? Math.floor(Number(t.maxR)) : 0, maxC = Number(t.maxC) > 0 ? Math.floor(Number(t.maxC)) : 0;
+  const R0 = body.length, C0 = Math.max(0, ...body.map((r) => r.length));
+  const cut = !!((maxR && R0 > maxR) || (maxC && C0 > maxC));
+  if (maxR && R0 > maxR) body = body.slice(0, maxR);
+  if (maxC) body = body.map((r) => r.slice(0, maxC));
   const nC = Math.max(0, ...body.map((r) => r.length)), nR = body.length;
   if ([head, footer].some((a) => a && a.some((r) => r.length > nC))) return { err: 'La cabecera o el pie tienen más columnas que los datos' };
   if ([stubL, stubR].some((a) => a && a.length > nR)) return { err: 'La columna izquierda o la derecha tienen más filas que los datos' };
   const nL = stubL ? Math.max(...stubL.map((r) => r.length)) : 0, nRr = stubR ? Math.max(...stubR.map((r) => r.length)) : 0;
   const pad = (n) => Array.from({ length: n }, () => ({ text: '', raw: true }));
-  const rows = [], zone = (cells, bg, bold) => wrap(cells, { ...(bg ? { bg, col: contrastOn(bg) || undefined } : {}), b: !!bold });
-  const full = (mid, rowIdx, kind) => { // una fila completa: columna izquierda + datos + columna derecha
-    const bandBg = kind === 'body' && st.bandBg && rowIdx % 2 === 1 ? st.bandBg : st.bg;
-    const L = kind === 'body' && stubL ? [...(stubL[rowIdx] || []), ...pad(nL - (stubL[rowIdx] || []).length)] : pad(stubL ? nL : 0);
-    const R = kind === 'body' && stubR ? [...(stubR[rowIdx] || []), ...pad(nRr - (stubR[rowIdx] || []).length)] : pad(stubR ? nRr : 0);
-    const D = [...mid, ...pad(nC - mid.length)];
-    const hb = kind === 'body' ? bandBg : st.hdrBg;
-    return [...zone(L, kind === 'body' ? st.hdrBg : hb, true), ...zone(D, kind === 'body' ? bandBg : st.hdrBg, kind !== 'body'), ...zone(R, kind === 'body' ? st.hdrBg : hb, true)];
+  const fill = (a, n) => [...a, ...pad(n - a.length)];
+  const rows = [];
+  const full = (mid, i, kind) => {
+    const body_ = kind === 'body', zm = Z[kind === 'head' ? 'header' : kind === 'foot' ? 'footer' : 'body'];
+    const bgm = body_ ? ((i % 2 === 1 && zm.bg2) || zm.bg) : zm.bg;
+    const L = body_ && stubL ? fill(stubL[i] || [], nL) : pad(stubL ? nL : 0), R = body_ && stubR ? fill(stubR[i] || [], nRr) : pad(stubR ? nRr : 0);
+    const cornerL = body_ ? Z.stubL : zm, cornerR = body_ ? Z.stubR : zm;
+    return [...wrap(L, cornerL, cornerL.bg), ...wrap(fill(mid, nC), zm, bgm), ...wrap(R, cornerR, cornerR.bg)];
   };
   for (const r of head || []) rows.push({ cells: full(r, 0, 'head') });
   body.forEach((r, i) => rows.push({ cells: full(r, i, 'body') }));
+  if (cut) { // se cortaron filas o columnas: una fila de puntos suspensivos lo avisa
+    rows.push({ cells: wrap([{ text: `… ${R0}×${C0}`, raw: true }], Z.body, null).map((c) => ({ ...c, cs: nL + nC + nRr, al: 'c', nob: false })) });
+  }
   for (const r of footer || []) rows.push({ cells: full(r, 0, 'foot') });
-  return { T: { border: st.border, ...(st.bcol ? { bcol: st.bcol } : {}), rows } };
+  const total = nL + nC + nRr, info = { src: String(t.src).trim(), R: R0, C: C0 };
+  const textRow = (s, b) => ({ cells: [{ rs: 1, cs: Math.max(1, total), th: false, va: 'm', text: keys(s, info), raw: true, al: 'c', nob: true, b }] });
+  if (String(t.caption ?? '').trim()) rows.unshift(textRow(t.caption, true));
+  if (String(t.note ?? '').trim()) rows.push(textRow(t.note, false));
+  return { T: { border: fr.border, inb: fr.inb, inner: fr.inner, padx: fr.padx, pady: fr.pady, ...(fr.bcol ? { bcol: fr.bcol } : {}), rows } };
 }
 
 // Evalua una expresion en el lugar de la tabla en la pagina (esquina superior izquierda), como una grafica o una cota con formula.

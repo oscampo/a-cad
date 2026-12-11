@@ -622,19 +622,35 @@ body.nopanel #panel { display: none; }
 </form></dialog>
 <dialog id="dlgTable"><form method="dialog">
   <p style="margin:0 0 6px"><b>Tabla</b></p>
+  <details open><summary>Datos</summary>
   <small>Cada entrada es una expresión que se calcula en el lugar de la tabla (ve las variables definidas antes). Solo los datos son obligatorios: la cabecera, las columnas de etiquetas y el pie son opcionales. Una celda que guarda una matriz se dibuja como sub-tabla con el estilo de su celda.</small>
   <div class="row"><label for="tb_src">Datos</label><input type="text" id="tb_src" autocomplete="off" spellcheck="false" placeholder="calendar(2026)" style="flex:1"></div>
   <div class="row"><label for="tb_header">Cabecera</label><input type="text" id="tb_header" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional) filas de arriba"></div>
   <div class="row"><label for="tb_stubL">Col. izquierda</label><input type="text" id="tb_stubL" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional) etiquetas de las filas"></div>
   <div class="row"><label for="tb_stubR">Col. derecha</label><input type="text" id="tb_stubR" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional)"></div>
   <div class="row"><label for="tb_footer">Pie</label><input type="text" id="tb_footer" autocomplete="off" spellcheck="false" style="flex:1" placeholder="(opcional) filas de abajo"></div>
-  <div class="row"><label for="tb_align">Alineación</label><select id="tb_align"><option value="l">Izquierda</option><option value="c">Centro</option><option value="r">Derecha</option></select>
-    <label for="tb_border">Borde</label><select id="tb_border"><option value="0">Sin borde</option><option value="1">Fino</option><option value="2">Medio</option><option value="3">Grueso</option></select>
-    <label for="tb_sz">Letra (px)</label><input type="number" id="tb_sz" min="3" step="1" style="width:70px"></div>
-  <div class="row"><label for="tb_hdrOn">Fondo de cabecera y etiquetas</label><input type="checkbox" id="tb_hdrOn"><input type="color" id="tb_hdrBg">
-    <label for="tb_bandOn">Filas alternas</label><input type="checkbox" id="tb_bandOn"><input type="color" id="tb_bandBg"></div>
+  <div class="row"><label for="tb_caption">Título</label><input type="text" id="tb_caption" autocomplete="off" style="flex:1" placeholder="(opcional) admite %T %S %R %C"></div>
+  <div class="row"><label for="tb_note">Nota</label><input type="text" id="tb_note" autocomplete="off" style="flex:1" placeholder="(opcional) admite %T %S %R %C"></div>
+  <div class="row"><label for="tb_maxR">Máx. filas</label><input type="number" id="tb_maxR" min="0" step="1" style="width:70px" placeholder="todas"><label for="tb_maxC">Máx. columnas</label><input type="number" id="tb_maxC" min="0" step="1" style="width:70px" placeholder="todas"></div>
+  </details>
+  <details open><summary>Estilo por zona</summary>
+  <div class="row"><label for="tb_zone">Zona</label><select id="tb_zone"><option value="body">Datos</option><option value="header">Cabecera</option><option value="stubL">Col. izquierda</option><option value="stubR">Col. derecha</option><option value="footer">Pie</option></select></div>
+  <div class="row"><label for="tb_al">Alineación</label><select id="tb_al"><option value="l">Izquierda</option><option value="c">Centro</option><option value="r">Derecha</option></select>
+    <label for="tb_b">Negrita</label><input type="checkbox" id="tb_b"><label for="tb_dec">Decimales</label><input type="number" id="tb_dec" min="0" max="15" step="1" style="width:60px" placeholder="auto"></div>
+  <div class="row"><label for="tb_fgOn">Color de texto</label><input type="checkbox" id="tb_fgOn"><input type="color" id="tb_fg">
+    <label for="tb_bgOn">Fondo</label><input type="checkbox" id="tb_bgOn"><input type="color" id="tb_bg">
+    <label for="tb_bg2On">Fondo 2 (filas alternas)</label><input type="checkbox" id="tb_bg2On"><input type="color" id="tb_bg2"></div>
+  </details>
+  <details><summary>Marco y márgenes</summary>
+  <div class="row"><label for="tb_border">Borde exterior</label><select id="tb_border"><option value="0">Sin borde</option><option value="1">Fino</option><option value="2">Medio</option><option value="3">Grueso</option></select>
+    <label for="tb_inb">Separadores</label><select id="tb_inb"><option value="0">Sin separadores</option><option value="1">Finos</option><option value="2">Medios</option><option value="3">Gruesos</option></select>
+    <label for="tb_inner">Dirección</label><select id="tb_inner"><option value="hv">Filas y columnas</option><option value="h">Solo de filas</option><option value="v">Solo de columnas</option></select></div>
+  <div class="row"><label for="tb_bcolOn">Color de las líneas</label><input type="checkbox" id="tb_bcolOn"><input type="color" id="tb_bcol">
+    <label for="tb_padx">Margen horizontal</label><input type="number" id="tb_padx" min="0" max="3" step="0.05" style="width:70px"><label for="tb_pady">Margen vertical</label><input type="number" id="tb_pady" min="0" max="3" step="0.05" style="width:70px"></div>
+  <div class="row"><label for="tb_sz">Letra (px)</label><input type="number" id="tb_sz" min="3" step="1" style="width:70px"></div>
+  </details>
   <small id="tb_vars" style="color:var(--muted)"></small>
-  <div class="actions"><button id="tb_del" type="button">Eliminar</button><button id="tb_cancel" type="button">Cancelar</button><button id="tb_ok" class="on">Aceptar</button></div>
+  <div class="actions"><button id="tb_def" type="button" title="Guarda el estilo de esta tabla como el de las tablas nuevas">Estilo por defecto</button><button id="tb_del" type="button">Eliminar</button><button id="tb_cancel" type="button">Cancelar</button><button id="tb_ok" class="on">Aceptar</button></div>
 </form></dialog>
 <dialog id="dlgImg"><form method="dialog">
   <p style="margin:0 0 6px"><b>Imagen</b> <span id="imgInfo" style="color:var(--muted);font-size:13px"></span></p>

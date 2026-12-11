@@ -287,3 +287,17 @@ Tabla: toca donde va su esquina superior izquierda y escribe la expresión de lo
 Tabla: toca donde va su esquina superior izquierda; muestra el resultado de una expresión (una matriz, con otras matrices en sus celdas)	Table: tap where its top-left corner goes; it shows the result of an expression (a matrix, possibly with other matrices in its cells)
 La cabecera o el pie tienen más columnas que los datos	The header or the footer have more columns than the data
 La columna izquierda o la derecha tienen más filas que los datos	The left or the right column have more rows than the data
+Máx. filas	Max. rows
+Máx. columnas	Max. columns
+Estilo por zona	Style by zone
+Fondo 2 (filas alternas)	Background 2 (alternate rows)
+Marco y márgenes	Frame and margins
+Borde exterior	Outer border
+Sin separadores	No separators
+Color de las líneas	Line color
+Margen horizontal	Horizontal margin
+Margen vertical	Vertical margin
+Estilo por defecto	Default style
+Guarda el estilo de esta tabla como el de las tablas nuevas	Saves this table's style as the one for new tables
+Estilo guardado como el de las tablas nuevas	Style saved as the one for new tables
+No se pudo guardar el estilo en este navegador	The style could not be saved in this browser

@@ -463,18 +463,18 @@ function gridOf(T, itemsOf, itemsW, vert) {
       c += cell.cs; cells.push(cell);
     }
   });
-  const nR = T.rows.length, nC = Math.max(0, ...cells.map((c) => c.c + c.cs));
+  const nR = T.rows.length, nC = Math.max(0, ...cells.map((c) => c.c + c.cs)), px = T.padx ?? PADC, py = T.pady ?? 0.15;
   for (const cell of cells) {
     if (cell.sub) { // una sub-tabla (matriz anidada): su propia cuadricula, dentro de la celda
       cell.g = gridOf(cell.sub, itemsOf, itemsW, vert); cell.ln = [];
-      cell.w = cell.g.W + PADC; cell.h = cell.g.H + 0.3;
+      cell.w = cell.g.W + px; cell.h = cell.g.H + 2 * py;
       continue;
     }
     cell.lines = (cell.raw ? [String(cell.text ?? '')] : hdec(cell.text).trim().split(/<br\s*\/?>/i)).map((l) => itemsOf(cell.raw ? l : l.trim()));
     if (cell.b) for (const items of cell.lines) for (const it of items) it.runs?.forEach((u) => { u.b = true; });
     cell.ln = cell.lines.map((items) => { const [a, d] = vert(items, 0.98, 0.22); return { items, a, d, w: itemsW(items, 1) }; });
-    cell.w = Math.max(0, ...cell.ln.map((l) => l.w)) + 2 * PADC;
-    cell.h = cell.ln.reduce((s, l) => s + l.a + l.d, 0) + 0.3;
+    cell.w = Math.max(0, ...cell.ln.map((l) => l.w)) + 2 * px;
+    cell.h = cell.ln.reduce((s, l) => s + l.a + l.d, 0) + 2 * py;
   }
   const colW = Array(nC).fill(0), rowH = Array(nR).fill(0);
   for (const c of cells) { if (c.cs === 1) colW[c.c] = Math.max(colW[c.c], c.w); if (c.rs === 1) rowH[c.r] = Math.max(rowH[c.r], c.h); }
@@ -484,7 +484,7 @@ function gridOf(T, itemsOf, itemsW, vert) {
   }
   const xs = [0], ys = [0];
   colW.forEach((w, k) => xs.push(xs[k] + w)); rowH.forEach((h, k) => ys.push(ys[k] + h));
-  return { cells, xs, ys, W: xs[nC] || 0, H: ys[nR] || 0, border: T.border, ...(T.bcol ? { bcol: T.bcol } : {}) };
+  return { cells, xs, ys, W: xs[nC] || 0, H: ys[nR] || 0, border: T.border, padx: px, nR, nC, inner: T.inner ?? 'hv', inb: T.inb ?? T.border, ...(T.bcol ? { bcol: T.bcol } : {}) };
 }
 function compute(text, measure, font, opt = {}) {
   const md = hasMd(text) || !!opt.reflow; // con la pagina, un texto sin marcas tambien pasa por aqui (para ajustarse al margen)
@@ -656,23 +656,30 @@ function compute(text, measure, font, opt = {}) {
     for (const c of G.cells) {
       const x0 = G.xs[c.c], x1 = G.xs[c.c + c.cs], y0 = G.ys[c.r], y1c = G.ys[c.r + c.rs];
       if (c.g) {
-        const gx = c.al === 'l' ? x0 + PADC / 2 : c.al === 'r' ? x1 - PADC / 2 - c.g.W : x0 + (x1 - x0 - c.g.W) / 2;
+        const gx = c.al === 'l' ? x0 + G.padx / 2 : c.al === 'r' ? x1 - G.padx / 2 - c.g.W : x0 + (x1 - x0 - c.g.W) / 2;
         emitGrid(c.g, left + gx, top + y0 + (y1c - y0 - c.g.H) / 2);
         continue;
       }
       const tot = c.ln.reduce((s2, l) => s2 + l.a + l.d, 0);
       let yy = c.va === 't' ? y0 + 0.15 : c.va === 'b' ? y1c - tot - 0.15 : y0 + (y1c - y0 - tot) / 2;
       for (const l of c.ln) {
-        const xx = c.al === 'c' ? x0 + (x1 - x0 - l.w) / 2 : c.al === 'r' ? x1 - PADC - l.w : x0 + PADC;
+        const xx = c.al === 'c' ? x0 + (x1 - x0 - l.w) / 2 : c.al === 'r' ? x1 - G.padx - l.w : x0 + G.padx;
         if (c.col) l.items.forEach((it) => it.runs?.forEach((u) => { u.col ||= c.col; }));
         emit(l.items, left + xx, top + yy + l.a, 1);
         yy += l.a + l.d;
       }
     }
-    if (G.border) {
-      for (const c of G.cells) prims.push({ k: 'p', pts: rect(G.xs[c.c], G.ys[c.r], G.xs[c.c + c.cs], G.ys[c.r + c.rs]), lw: 0.04 * Math.min(G.border, 3), ...(G.bcol ? { col: G.bcol } : {}) });
-      prims.push({ k: 'p', pts: rect(0, 0, G.W, G.H), lw: 0.08, ...(G.bcol ? { col: G.bcol } : {}) });
+    const col = G.bcol ? { col: G.bcol } : {};
+    if (G.inb > 0 && G.inner) { // separadores de adentro: de filas (h), de columnas (v) o ambos
+      const lw = 0.04 * Math.min(G.inb, 3), hh = G.inner.includes('h'), vv = G.inner.includes('v');
+      for (const c of G.cells) {
+        if (c.nob) continue;
+        const x0 = G.xs[c.c], x1 = G.xs[c.c + c.cs], y0 = G.ys[c.r], y1c = G.ys[c.r + c.rs];
+        if (hh && c.r + c.rs < G.nR) prims.push({ k: 'p', pts: [[left + x0, top + y1c], [left + x1, top + y1c]], lw, ...col });
+        if (vv && c.c + c.cs < G.nC) prims.push({ k: 'p', pts: [[left + x1, top + y0], [left + x1, top + y1c]], lw, ...col });
+      }
     }
+    if (G.border > 0) prims.push({ k: 'p', pts: rect(0, 0, G.W, G.H), lw: 0.04 * Math.min(G.border, 3) * 1.6, ...col });
   };
   let y = 0, codeTop = 0, tblTop = 0;
   rows.forEach((r, ri) => {
