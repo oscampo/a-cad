@@ -141,7 +141,8 @@ export function evalAt(doc, top, left) {
   const clone = { ...doc, tables: undefined };
   setAngleMode(clone);
   const { vars } = varsAt(clone, top, left);
-  return (src, extra) => evalExpr(src, { vars: extra ? { ...vars, ...extra } : vars, allowMat: true, allowCplx: true });
+  // extra (v, i, j, m, n…) solo lo ve la expresion: las funciones del dibujo que se llaman desde ella leen las variables del dibujo (una «m» o una «i» suyas no se pisan)
+  return (src, extra) => evalExpr(src, { vars: extra ? { ...vars, ...extra } : vars, ...(extra ? { globals: vars } : {}), allowMat: true, allowCplx: true });
 }
 
 // Tabla -> { w, hh, prims } en alturas de letra, o { err }.

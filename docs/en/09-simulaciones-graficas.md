@@ -1,4 +1,4 @@
-<!-- es: 376befbd4f -->
+<!-- es: edbb81542f -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -237,6 +237,8 @@ A **rule** paints the data cells where its condition holds. It is written with t
 - `v` is **the whole table** (the data value), so `v_(i,j)` is the cell at position `(i,j)`. In a rule, `i` and `j` are the row and column (from 1) of the cell being tested: `v_(i,j)>100` paints the cells whose content exceeds 100.
 - A cell holding a sub-table is reached as usual: `(v_(i,j))_(m,n)`. Here `(m,n)` is the position inside that sub-table (and `(p,q)` one level deeper). For example, `strcmp((v_(i,j))_(m,n); "[Vie]")==1` paints the «[Vie]» cells of every sub-table; with `i==2 and j==2 and …` only those of the sub-table at position (2,2).
 - Function arguments are separated by `;`, as everywhere in the app.
+- The rule is computed **cell by cell**, so it must depend on the position. A condition that gives a whole matrix, like `calendar(2026)_(2,2)=="[Vie]"` (a matrix of 0 and 1), paints nothing: write `i==2 and j==2 and (v_(i,j))_(m,n)=="[Vie]"`, or without `i==2 and j==2` for every sub-table.
+- `i`, `j`, `m`, `n`, `p` and `q` only hold inside the rule; the drawing's functions you call from it still see their own variables.
 - If several rules apply, the last one wins. A rule that cannot be computed in a cell (a text against a number, `m` and `n` in a cell without a sub-table) does not apply to that cell; a badly written rule is reported as the table's error.
 - Each rule can also set the font **size**, as a multiple of the zone's.
 

@@ -131,4 +131,16 @@ t('fuente por zona: la celda y la sub-tabla la llevan, y cambia el ancho', () =>
   const Z = layoutTable({ src: '["abc"]', zones: { body: { font: 'mono' } } }, ev, meas);
   assert.ok(Z.prims.some((p) => p.k === 't' && p.font === 'mono'));
 });
+t('las coordenadas de las reglas (i, j, m, n…) no pisan las variables del dibujo que usan sus funciones', () => {
+  const d = { n: 1, pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: { t1: { pt: 'p', h: 1, font: '', text: '$$m:["a","b","c"]\nnom(k):m_k$$' } } };
+  const e2 = evalAt(d, -100, 100);
+  assert.equal(e2('nom(2)').str, 'b');
+  const nested = () => ({ cells: [[{ obj: { m: [[1, 2], [3, 4]] } }]] });
+  const e = (src, extra) => (src === 'zz' ? nested() : e2(src, extra));
+  // dentro de una sub-tabla la coordenada «m» existe; la funcion nom() lee el vector del dibujo «m»: con la coordenada pisandolo daria «No reconozco m_k»
+  const T = buildTable({ src: 'zz', rules: [{ when: 'strcmp(nom(2); "b") and (v_(i,j))_(m,n)==3', bg: '#ff0000' }] }, e);
+  assert.ok(!T.err, T.err);
+  assert.equal(T.T.rows[0].cells[0].sub.rows[1].cells[0].bg, '#ff0000'); assert.ok(!T.T.rows[0].cells[0].sub.rows[0].cells[0].bg);
+});
+
 console.log(`\n${passed} pruebas de tablas del dibujo pasaron`);
