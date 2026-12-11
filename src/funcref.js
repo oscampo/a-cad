@@ -134,7 +134,7 @@ export const FUNC_GROUPS = [
       ['<code>horzcat(A; B; …)</code>, <code>vertcat(A; B; …)</code>', 'Unen lado a lado (<code>horzcat</code>) y uno debajo del otro (<code>vertcat</code>), como <code>[A, B]</code> y <code>[A; B]</code>.\n\nCon cadenas y vectores de cadenas los unen en un solo vector de cadenas: <code>nm:horzcat(nm; "x")</code> lo agranda.', 'vertcat([1,2]; [3,4])', '[1, 2; 3, 4]', 'm'],
       ['<code>kron(A; B)</code>', 'Producto de Kronecker.', 'kron([1,2]; [1;1])', '[1, 2; 1, 2]', 'm'],
       ['<code>any(v)</code>', 'Da 1 si algún elemento no es 0, y 0 si todos son 0.', 'any([0,0,3])', '1', 'n'],
-      ['<code>find(v)</code>', 'Las posiciones (desde 1; en una matriz, por columnas) de los elementos que no son 0. Si no hay ninguno, da 0.\n\nCon una comparación, da qué elementos cumplen: <code>find(v &gt; 100)</code> da las posiciones y <code>v_(find(v &gt; 100))</code> los valores.', 'find([4,120,7,300] > 100)', '[2, 4]', 'm'],
+      ['<code>find(v)</code>', 'Las posiciones (desde 1; en una matriz, por columnas) de los elementos que no son 0. Si no hay ninguno, da 0.\n\nCon una comparación, da qué elementos cumplen: <code>find(v &gt; 100)</code> da las posiciones y <code>v_(find(v &gt; 100))</code> los valores.\n\nTambién con texto: <code>==</code> y <code>!=</code> comparan elemento a elemento una matriz de texto, o de texto y números, y un texto nunca es igual a un número. <code>find(M == "[Vie]")</code> da dónde está <code>[Vie]</code>.', 'find([4,120,7,300] > 100)', '[2, 4]', 'm'],
     ],
   },
   {

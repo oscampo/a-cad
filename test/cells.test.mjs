@@ -42,8 +42,20 @@ t('medidas y forma: size, rows, cols, numel, typeof, transpuesta, horzcat y vert
 t('las partes numericas se operan; las mezcladas dicen cual celda estorba', () => {
   assert.deepEqual(ev('C_(2..4,2)+C_(2..4,2)').mat, [[2], [8], [14]]); assert.equal(ev('sum(C_(2..4,2))').value, 12);
   assert.deepEqual(ev('strcmp(C_(:,1); "fil2")').mat, [[0, 0, 1, 0]]); assert.equal(ev('find(strcmp(C_(:,1); "fil2"))').value, 3);
-  err('C+1', /fila 1, columna 1 es texto/); err('sum(C)', /«sum» no recibe una matriz con texto y números mezclados/); err('-C', /mezclados/); err('C==1', /mezclados/);
+  err('C+1', /fila 1, columna 1 es texto/); err('sum(C)', /«sum» no recibe una matriz con texto y números mezclados/); err('-C', /mezclados/); assert.ok(ev('C==1').mat); // == y != comparan elemento a elemento, un texto nunca es igual a un numero
+ 
   err('C_(2..4,3)+1', /fila 2, columna 1 es texto/);
+});
+
+t('== y != con matrices de texto y numeros: elemento a elemento, para find', () => {
+  assert.deepEqual(ev('[1,"a";4,"b"]==4').mat, [[0, 0], [1, 0]]);
+  assert.deepEqual(ev('[1,"a";4,"b"]!=4').mat, [[1, 1], [0, 1]]);
+  assert.deepEqual(ev('[1,"a";4,"b"]=="b"').mat, [[0, 0], [0, 1]]);
+  assert.equal(ev('find([1,"a";4,"b"]==4)').value, 2); assert.equal(ev('find([1,"a";4,"b"]=="b")').value, 4);
+  assert.deepEqual(ev('["a","b","a"]=="a"').mat, [[1, 0, 1]]); assert.equal(ev('find(["a","b"]=="b")').value, 2);
+  assert.deepEqual(ev('["a","b"]==["a","c"]').mat, [[1, 0]]);
+  assert.equal(ev('"a"=="a"').value, 1); assert.equal(ev('[1,"a"]==[1,"a"]').mat.flat().every((x) => x === 1), true);
+  err('[1,"a"]==[1,"a",2]', /mismo tamaño/); err('[1,"a"]<2', /mezclados|texto/);
 });
 
 t('errores de indice claros', () => {

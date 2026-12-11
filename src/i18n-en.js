@@ -313,6 +313,7 @@ export const EN = {
   "Fuente de la tabla": "Table font",
   "Tamaño (×)": "Size (×)",
   "Tamaño de la letra, como múltiplo del de la zona": "Font size, as a multiple of the zone's",
+  "No se compara una celda que guarda una matriz: elige su contenido, p. ej. M_(2,1)_(3,4)": "A cell that holds a matrix is not compared: pick its content, e.g. M_(2,1)_(3,4)",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",

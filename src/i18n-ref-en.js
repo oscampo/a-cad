@@ -360,7 +360,7 @@ export const REF_EN = {
   "kif8zp70": "They join side by side (<code>horzcat</code>) and one below the other (<code>vertcat</code>), like <code>[A, B]</code> and <code>[A; B]</code>.\n\nWith strings and vectors of strings they join them into a single vector of strings: <code>nm:horzcat(nm; \"x\")</code> makes it bigger.",
   "a1brh0m": "Kronecker product.",
   "2namwb1f": "It gives 1 if some element is not 0, and 0 if all are 0.",
-  "9vh4b772": "The positions (from 1; in a matrix, by columns) of the elements that are not 0. If there are none, it gives 0.\n\nWith a comparison, it gives which elements satisfy it: <code>find(v &gt; 100)</code> gives the positions and <code>v_(find(v &gt; 100))</code> the values.",
+  "1ef2kbsdh": "The positions (from 1; in a matrix, by columns) of the elements that are not 0. If there are none, it gives 0.\n\nWith a comparison, it gives which elements satisfy it: <code>find(v &gt; 100)</code> gives the positions and <code>v_(find(v &gt; 100))</code> the values.\n\nAlso with text: <code>==</code> and <code>!=</code> compare a text matrix, or one of text and numbers, element by element, and a text is never equal to a number. <code>find(M == \"[Vie]\")</code> tells where <code>[Vie]</code> is.",
   "frmrsqe": "Linear algebra",
   "1n58ms72k": "With real numbers (inv, det, linsolve and eig also with complex numbers). eig supports up to 12×12.",
   "10fgws2j": "Solves the system A·x = b and gives x. If A is not square, it solves it by least squares.",

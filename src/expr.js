@@ -2024,6 +2024,21 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     return a;
   }
+  // == y != con una matriz de celdas (texto y numeros mezclados) o un vector de cadenas: elemento a elemento. Un texto y un numero nunca son iguales.
+  function eqCells(a, b, want) {
+    const A = gridOf(a), B = gridOf(b), one = (G) => G.length === 1 && G[0].length === 1;
+    if (!one(A) && !one(B) && (A.length !== B.length || A[0].length !== B[0].length)) throw new Error(`Para comparar dos matrices deben tener el mismo tamaño (${A.length}×${A[0].length} y ${B.length}×${B[0].length})`);
+    const R = one(A) ? B.length : A.length, C = one(A) ? B[0].length : A[0].length;
+    const same = (x, y) => {
+      if (x.obj !== undefined || y.obj !== undefined) throw new Error('No se compara una celda que guarda una matriz: elige su contenido, p. ej. M_(2,1)_(3,4)');
+      if ((x.str !== undefined) !== (y.str !== undefined)) return false;
+      if (x.str !== undefined) return x.str === y.str;
+      if (!sameDim(x.d, y.d) && !zero0(x) && !zero0(y)) return false;
+      return Math.abs(x.v - y.v) <= 1e-9 * Math.max(x.d || y.d ? 0 : 1, Math.abs(x.v), Math.abs(y.v)) && Math.abs((x.im || 0) - (y.im || 0)) <= 1e-9 * Math.max(1, Math.abs(x.im || 0), Math.abs(y.im || 0));
+    };
+    const m = Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => (same(one(A) ? A[0][0] : A[i][j], one(B) ? B[0][0] : B[i][j]) === want ? 1 : 0)));
+    return R === 1 && C === 1 ? { v: m[0][0], r: false } : { m };
+  }
   function cmpOp() {
     let a = expr();
     const k = peek();
@@ -2031,6 +2046,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (!k || k.t !== 'cmp') return a;
     p++;
     let b = expr();
+    if ((a.cells || b.cells || a.strs || b.strs) && (k.v === '==' || k.v === '!=')) return eqCells(a, b, k.v === '=='); // matrices con texto: elemento a elemento, 0 o 1 (para find(M == "[Vie]"))
     if (a.cells || b.cells) { a = nc(a, k.v); b = nc(b, k.v); }
     if (isS(a) || isS(b)) { // cadenas: solo == y != entre dos cadenas
       if (!isS(a) || !isS(b)) throw new Error('Una cadena solo se compara con otra cadena (para un número, num2str(…))');
