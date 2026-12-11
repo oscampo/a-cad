@@ -115,13 +115,13 @@ export function convertSm(xml, opts = {}) {
 
   // 2) árbol de cada región matemática
   for (const it of items) {
-    if (it.kind !== 'math' && it.kind !== 'plot') continue;
+    if (it.kind !== 'math' && it.kind !== 'plot' && it.kind !== 'table') continue;
     const inp = kid(it.node, 'input');
     try {
       const st = rpnToTree(inp ? kids(inp, 'e') : []);
       it.tree = st.length === 1 ? st[0] : null;
       if (st.length > 1) { it.err = `${st.length} expresiones sueltas en una región`; it.trees = st; }
-      if (!st.length) it.err = 'región vacía';
+      if (!st.length) it.err = it.kind === 'table' ? '' : 'región vacía';
     } catch (e) { it.err = e.message; }
   }
 
@@ -426,7 +426,65 @@ export function convertSm(xml, opts = {}) {
     if (it.kind === 'math' && t && t.k === 'op' && t.op === ':' && t.a.k === 'name' && t.b.k === 'call' && t.b.f === 'sys' && plotNames.has(t.a.v) && !usedBy(t.a.v, it)) it.plotOnly = true;
   }
   // 7) textos de salida
-  const out = [], graphsOut = [];
+  const out = [], graphsOut = [], tablesOut = [];
+  // Región «table» de SMath -> objeto tabla de A-CAD (src/tables.js): datos, zonas opcionales, estilo y titulo/nota
+  const HEX = { black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', yellow: '#ffff00', orange: '#ffa500', gray: '#808080', grey: '#808080', lightgray: '#d3d3d3', silver: '#c0c0c0', purple: '#800080', pink: '#ffc0cb', brown: '#a52a2a', cyan: '#00ffff', magenta: '#ff00ff', lightblue: '#add8e6', lightgreen: '#90ee90', lightyellow: '#ffffe0' };
+  const hex = (c) => { c = String(c ?? '').trim(); const m = /^#([0-9a-f]{6})$/i.exec(c); return m ? '#' + m[1].toLowerCase() : HEX[c.toLowerCase()] || null; };
+  const pair = (v) => String(v ?? '').split(',').map((x) => x.trim());
+  const tableSpec = (it, nth) => {
+    const nd = it.node, rg = kid(nd, 'regions');
+    if (!rg) throw new Error('sin <regions>');
+    const flag = (z) => (rg.attrs[z] || '').split(',')[0].trim() === 'True';
+    const zone = (z) => kid(rg, z);
+    const tds = (z) => (zone(z) ? kids(zone(z), 'tr').map((tr) => kids(tr, 'td').map((td) => rawText(td))) : []);
+    const lit = (rows, what) => { // celdas fijas: solo escalares y cadenas; una matriz dentro de una celda no se puede escribir como literal
+      const cv = rows.map((r) => r.map((x) => { if (/^mat\(/.test(x)) { if (rows.length === 1 && r.length === 1) return null; throw new Error(`${what}: una celda guarda una matriz fija; en A-CAD debe salir de una expresión`); } try { return convertExpr(x).text; } catch { return '"' + x.replace(/"/g, '""') + '"'; } }));
+      if (cv.length === 1 && cv[0].length === 1 && cv[0][0] === null) return convertExpr(rows[0][0]).text;
+      return '[' + cv.map((r) => r.join(', ')).join('; ') + ']';
+    };
+    const sp = { table: {} };
+    if (it.tree) sp.src = ex(it.tree);
+    else sp.src = lit(tds('body'), 'datos');
+    for (const [z, key] of [['header', 'header'], ['footer', 'footer'], ['lstub', 'stubL'], ['rstub', 'stubR']]) {
+      if (!flag(z)) continue;
+      const inp = (zone(z)?.attrs.input || '').trim();
+      try { sp[key] = inp ? convertExpr(inp).text : lit(tds(z), z); } catch (e) { warn(`tabla (${it.left},${it.top}): la zona «${z}» no se convirtió (${e.message})`); }
+    }
+    const t = {};
+    const b = zone('body')?.attrs || {};
+    const fg = hex(pair(b.color)[0]), bgs = pair(b.bgColor).map(hex), rows = b.style === 'Rows';
+    const bz = { al: { Left: 'l', Center: 'c', Right: 'r' }[b.align] || 'c' };
+    if (fg && fg !== '#000000') bz.fg = fg;
+    if (bgs[0] && bgs[0] !== '#ffffff') { bz.bg = bgs[0]; if (rows && bgs[1]) bz.bg2 = bgs[1]; }
+    else if (rows && bgs[1] && bgs[1] !== '#ffffff') bz.bg2 = bgs[1];
+    const zones = { body: bz };
+    for (const [z, key] of [['header', 'header'], ['footer', 'footer'], ['lstub', 'stubL'], ['rstub', 'stubR']]) {
+      const a = zone(z)?.attrs; if (!a || !flag(z)) continue;
+      const c = hex(pair(a.bgColor)[0]), f = hex(pair(a.color)[0]);
+      zones[key] = { al: { Left: 'l', Center: 'c', Right: 'r' }[a.align] || 'c', b: true, bg: c && c !== '#ffffff' ? c : '', ...(f && f !== '#000000' ? { fg: f } : {}) };
+    }
+    const bsz = pair(b.borderSize).map(Number), fsz = pair(nd.attrs.frameBorderSize).map(Number);
+    const hv = (bsz[0] > 0 ? 'h' : '') + (bsz[1] > 0 ? 'v' : '');
+    const fcol = hex(pair(nd.attrs.frameBorderColor)[0]), icol = hex(pair(b.borderColor)[0]);
+    const frame = { border: Math.min(3, Math.max(0, ...fsz.filter(Number.isFinite))), inb: Math.min(3, Math.max(0, ...bsz.filter(Number.isFinite))), inner: hv || 'hv' };
+    if (!hv) frame.inb = 0;
+    const lc = (fcol && fcol !== '#000000' ? fcol : icol && icol !== '#000000' ? icol : null); if (lc) frame.bcol = lc;
+    // texto: titulo (arriba o abajo), nota al pie y descripcion; «%T» es el numero de la tabla en SMath
+    const cap = kid(rg, 'caption'), fn = kid(rg, 'footnote'), desc = kid(nd, 'description');
+    const capOn = (rg.attrs.caption || '').split(',')[0].trim() === 'True', capPos = (rg.attrs.caption || '').split(',')[1]?.trim();
+    const tops = [], bots = [];
+    if (capOn && cap?.attrs.text) (capPos === 'Top' ? tops : bots).push(cap.attrs.text.replace(/%T/g, String(nth)));
+    if (flag('footnote') && fn?.attrs.text) bots.push(fn.attrs.text);
+    if (desc && desc.attrs.active !== 'false') { const dt = rawText(kid(desc, 'content') || desc).replace(/\s+/g, ' ').trim(); if (dt) (desc.attrs.position === 'Bottom' ? bots : tops).push(dt); }
+    if (tops.length) t.caption = tops.join(' · ');
+    if (bots.length) t.note = bots.join(' · ');
+    const fm = /(\d+(?:\.\d+)?)\s*(pt|px)/.exec(b.font || '');
+    const pt = fm ? Number(fm[1]) * (fm[2] === 'px' ? 0.75 : 1) : 12;
+    Object.assign(t, { src: sp.src, zones, frame, sz: pt * 25.4 / 72 });
+    for (const k of ['header', 'footer', 'stubL', 'stubR']) if (sp[k]) t[k] = sp[k];
+    warn(`tabla de (${it.left},${it.top}): estilo convertido de forma aproximada (separadores: se supone que el primer valor de borderSize es el de filas; márgenes y formato numérico quedan por defecto)`);
+    return t;
+  };
   const sysDefs = {};
   for (const it of items) { const t = it.tree; if (it.kind === 'math' && t && t.k === 'op' && t.op === ':' && t.a.k === 'name' && t.b.k === 'call' && t.b.f === 'sys') sysDefs[t.a.v] = t.b; }
   const warnRegion = (it, msg) => report.skipped.push(`(${it.left},${it.top}) ${msg}`);
@@ -456,7 +514,9 @@ export function convertSm(xml, opts = {}) {
       graphsOut.push({ ...it, series });
       warn(`gráfica de (${it.left},${it.top}) con ${series.length} serie(s): se supone que cada elemento es una matriz de dos columnas (x, y); los ejes quedan automáticos (ajusta la escala log a mano)`);
     }
-    else if (it.kind === 'table') warnRegion(it, 'tabla omitida');
+    else if (it.kind === 'table') {
+      try { const spec = tableSpec(it, tablesOut.length + 1); if (spec) { tablesOut.push({ ...it, spec }); report.mapped['tabla'] = (report.mapped['tabla'] || 0) + 1; } } catch (e) { warnRegion(it, 'tabla omitida: ' + e.message); }
+    }
     else if (it.kind === 'skip') warnRegion(it, it.what + ' omitido');
     else if (it.kind === 'math') {
       if (!it.tree) { warnRegion(it, 'fórmula no convertida: ' + (it.err || 'vacía')); continue; }
@@ -494,6 +554,11 @@ export function convertSm(xml, opts = {}) {
     const w = (g.w || 449) * PX_MM, h = (g.h || 233) * PX_MM;
     addGraph(d, flow ? 25 : g.left * PX_MM + 20, flow ? -20 - y - h : -(g.top + (g.h || 233)) * PX_MM - 20, w, h, g.series);
     if (flow) y += h + 4;
+  }
+  for (const g of tablesOut) {
+    const t = g.spec, ytop = flow ? -20 - y : -g.top * PX_MM - 20;
+    (d.tables ||= {})['tb' + (++d.n)] = { x: flow ? 25 : g.left * PX_MM + 20, y: ytop - 10, w: 40, h: 10, ...t };
+    if (flow) y += 60;
   }
   const dup = Object.entries(report.renames).filter(([, v]) => Object.values(report.renames).filter((x) => x === v).length > 1);
   if (dup.length) warn('nombres distintos que terminan iguales: ' + dup.map(([k, v]) => `${k}→${v}`).join(', '));

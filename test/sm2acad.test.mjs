@@ -22,6 +22,8 @@ function rpn(src) {
 }
 const math = (src, top = 0, left = 0) => `<region left="${left}" top="${top}" width="10" height="10"><math><input>${rpn(src)}</input></math></region>`;
 const sm = (...regions) => `<?xml version="1.0"?><worksheet xmlns="http://smath.info/schemas/worksheet/1.0"><regions type="content">${regions.join('')}</regions></worksheet>`;
+// Región table de SMath: body = zonas internas (body, header…), regs = hermanos de <regions> (description), inp = RPN de los datos
+const tb = (body, regs = '', inp = '<e type="operand">2024</e><e type="function" args="1">calendar</e>', attrs = '') => `<region left="100" top="200" width="10" height="10"><table id="1" frameBorderSize="2,2,2,2" frameBorderColor="Black,Black,Black,Black"${attrs}><regions header="False" lstub="False" units="False,Top" rstub="False" footer="False" footnote="False" caption="False,Bottom">${body}</regions>${regs}${inp ? `<input>${inp}</input>` : ''}</table></region>`;
 const texts = (xml, o) => { const { file, report } = convertSm(xml, o); return { tx: Object.values(file.doc.texts).map((x) => x.text), file, report }; };
 const one = (src) => texts(sm(math(src))).tx[0];
 
@@ -168,4 +170,28 @@ t('el archivo resultante es un dibujo de A-CAD válido y sin errores para fórmu
   assert.equal(st.vals.b.v, 6);
 });
 
+t('la región table pasa a una tabla del dibujo: datos, estilo, título', () => {
+  const body = '<body rows="1" cols="1" align="Left" borderSize="0,0" borderColor="Black,Black" bgColor="#96BAB5,White" color="Black,Black" style="Rows" font="Fira Code, 12pt"><tr><td>x</td></tr></body>';
+  const desc = '<description active="true" position="Top"><content><p>nota (*)</p></content></description>';
+  const { file, report } = convertSm(sm(tb(body, desc)));
+  const T = Object.values(file.doc.tables)[0];
+  assert.equal(T.src, 'calendar(2024)');
+  assert.equal(T.zones.body.al, 'l'); assert.equal(T.zones.body.bg, '#96bab5'); assert.equal(T.zones.body.bg2, '#ffffff');
+  assert.equal(T.frame.border, 2); assert.equal(T.frame.inb, 0);
+  assert.equal(T.caption, 'nota (*)');
+  assert.ok(Math.abs(T.sz - 12 * 25.4 / 72) < 1e-9);
+  assert.equal(T.x, 100 * 25.4 / 96 + 20);
+  assert.equal(report.mapped['tabla'], 1);
+  assert.ok(!report.skipped.some((q) => /tabla/.test(q)));
+});
+t('zonas activadas con expresion, caption abajo y tabla fija de escalares', () => {
+  const body = '<body rows="1" cols="2" align="Center" borderSize="1,1" borderColor="Black,Black" bgColor="White,White" color="Black,Black" style="Uniform" font="Arial, 10pt"><tr><td>1</td><td>"a"</td></tr></body><header input="mat(1,2,1,2)" align="Center" bgColor="#00FF00,White" color="Black,Black" />';
+  const regs = '';
+  const xml = sm(tb(body, regs, '', '').replace('header="False"', 'header="True"').replace('caption="False,Bottom"', 'caption="True,Bottom"').replace('</regions>', '<caption text="Tabla %T" /></regions>'));
+  const T = Object.values(convertSm(xml).file.doc.tables)[0];
+  assert.equal(T.src, '[1, "a"]');
+  assert.equal(T.header, '[1, 2]'); assert.equal(T.zones.header.bg, '#00ff00');
+  assert.equal(T.note, 'Tabla 1'); assert.ok(!T.caption);
+  assert.equal(T.frame.inner, 'hv');
+});
 console.log(`\n${passed} pruebas de sm2acad`);
