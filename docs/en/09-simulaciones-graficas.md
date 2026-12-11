@@ -1,4 +1,4 @@
-<!-- es: 98f5844d66 -->
+<!-- es: 376befbd4f -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -222,7 +222,7 @@ Each entry is an **expression evaluated where the table sits**, like a dimension
 
 ### Style by zone
 
-Pick the zone (data, header, left column, right column, footer) and set its **font** (empty: the table's), alignment, bold, **decimals**, text color and background. In the data, **Background 2** paints alternate rows. A background without its own text color uses black or white, whichever reads better.
+Pick the zone (data, header, left column, right column, footer) and set its **font** (empty: the table's), alignment, bold, **decimals**, font **size** (a multiple of the table's: 2 doubles it), text color and background. In the data, **Background 2** paints alternate rows. A background without its own text color uses black or white, whichever reads better.
 
 ### Frame and margins
 
@@ -232,12 +232,13 @@ Pick the zone (data, header, left column, right column, footer) and set its **fo
 
 ### Highlighting
 
-A **rule** paints the data cells where its condition holds. In the condition:
+A **rule** paints the data cells where its condition holds. It is written with the calculation texts' syntax:
 
-- `v` is the cell's value, `i` its row and `j` its column (from 1), and `d` the sub-table level (0 is the table).
-- Examples: `v>100`, `i==3`, `j==2`, `d==1 and v==15`, `strcmp(v; "ok")`.
-- If several rules apply, the last one wins. A numeric condition does not apply to text cells.
-- Rules also reach the cells of sub-tables.
+- `v` is **the whole table** (the data value), so `v_(i,j)` is the cell at position `(i,j)`. In a rule, `i` and `j` are the row and column (from 1) of the cell being tested: `v_(i,j)>100` paints the cells whose content exceeds 100.
+- A cell holding a sub-table is reached as usual: `(v_(i,j))_(m,n)`. Here `(m,n)` is the position inside that sub-table (and `(p,q)` one level deeper). For example, `strcmp((v_(i,j))_(m,n); "[Vie]")==1` paints the «[Vie]» cells of every sub-table; with `i==2 and j==2 and …` only those of the sub-table at position (2,2).
+- Function arguments are separated by `;`, as everywhere in the app.
+- If several rules apply, the last one wins. A rule that cannot be computed in a cell (a text against a number, `m` and `n` in a cell without a sub-table) does not apply to that cell; a badly written rule is reported as the table's error.
+- Each rule can also set the font **size**, as a multiple of the zone's.
 
 A **cell with its own style** (row and column of the data) wins over the rules.
 

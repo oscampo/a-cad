@@ -221,7 +221,7 @@ Cada entrada es una **expresión que se calcula en el lugar de la tabla**, como 
 
 ### Estilo por zona
 
-Elige la zona (datos, cabecera, columna izquierda, columna derecha, pie) y fija su **fuente** (vacía: la de la tabla), alineación, negrita, **decimales**, color de texto y fondo. En los datos, **Fondo 2** pinta las filas alternas. Un fondo sin color de texto propio usa negro o blanco, el que se lea mejor.
+Elige la zona (datos, cabecera, columna izquierda, columna derecha, pie) y fija su **fuente** (vacía: la de la tabla), alineación, negrita, **decimales**, **tamaño** de letra (múltiplo del de la tabla: 2 la duplica), color de texto y fondo. En los datos, **Fondo 2** pinta las filas alternas. Un fondo sin color de texto propio usa negro o blanco, el que se lea mejor.
 
 ### Marco y márgenes
 
@@ -231,12 +231,13 @@ Elige la zona (datos, cabecera, columna izquierda, columna derecha, pie) y fija 
 
 ### Resaltado
 
-Una **regla** pinta las celdas de datos donde su condición se cumple. En la condición:
+Una **regla** pinta las celdas de datos donde su condición se cumple. Se escribe con la sintaxis de los textos de cálculo:
 
-- `v` es el valor de la celda, `i` su fila y `j` su columna (desde 1), y `d` el nivel de sub-tabla (0 es la tabla).
-- Ejemplos: `v>100`, `i==3`, `j==2`, `d==1 and v==15`, `strcmp(v; "ok")`.
-- Si varias reglas se cumplen, manda la última. Una condición numérica no aplica a las celdas de texto.
-- Las reglas llegan también a las celdas de las sub-tablas.
+- `v` es **toda la tabla** (el valor de los datos), así que `v_(i,j)` es la celda en la posición `(i,j)`. En la regla, `i` y `j` son la fila y la columna (desde 1) de la celda que se está probando: `v_(i,j)>100` pinta las celdas cuyo contenido supera 100.
+- Una celda que guarda una sub-tabla se alcanza como siempre: `(v_(i,j))_(m,n)`. Aquí `(m,n)` es la posición dentro de esa sub-tabla (y `(p,q)` una más adentro). Por ejemplo, `strcmp((v_(i,j))_(m,n); "[Vie]")==1` pinta las celdas «[Vie]» de todas las sub-tablas; con `i==2 and j==2 and …` solo las de la sub-tabla de la posición (2,2).
+- Los argumentos de las funciones van separados por `;`, como en el resto de la app.
+- Si varias reglas se cumplen, manda la última. Una regla que no se puede calcular en una celda (un texto contra un número, `m` y `n` en una celda sin sub-tabla) no aplica a esa celda; una regla mal escrita avisa como error de la tabla.
+- Cada regla puede fijar también el **tamaño** de la letra, como múltiplo del de la zona.
 
 Una **celda con estilo propio** (fila y columna de los datos) manda sobre las reglas.
 

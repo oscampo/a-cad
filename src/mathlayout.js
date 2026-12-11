@@ -473,7 +473,8 @@ function gridOf(T, itemsOf, itemsW, vert) {
     cell.lines = (cell.raw ? [String(cell.text ?? '')] : hdec(cell.text).trim().split(/<br\s*\/?>/i)).map((l) => itemsOf(cell.raw ? l : l.trim()));
     if (cell.b) for (const items of cell.lines) for (const it of items) it.runs?.forEach((u) => { u.b = true; });
     if (cell.font) for (const items of cell.lines) for (const it of items) it.runs?.forEach((u) => { u.font = cell.font; });
-    cell.ln = cell.lines.map((items) => { const [a, d] = vert(items, 0.98, 0.22); return { items, a, d, w: itemsW(items, 1) }; });
+    const k = cell.k > 0 ? cell.k : 1; // tamaño de la letra de la celda, como multiplo del de la tabla
+    cell.ln = cell.lines.map((items) => { const [a, d] = vert(items, 0.98 * k, 0.22 * k); return { items, a, d, w: itemsW(items, k) }; });
     cell.w = Math.max(0, ...cell.ln.map((l) => l.w)) + 2 * px;
     cell.h = cell.ln.reduce((s, l) => s + l.a + l.d, 0) + 2 * py;
   }
@@ -666,7 +667,7 @@ function compute(text, measure, font, opt = {}) {
       for (const l of c.ln) {
         const xx = c.al === 'c' ? x0 + (x1 - x0 - l.w) / 2 : c.al === 'r' ? x1 - G.padx - l.w : x0 + G.padx;
         if (c.col) l.items.forEach((it) => it.runs?.forEach((u) => { u.col ||= c.col; }));
-        emit(l.items, left + xx, top + yy + l.a, 1);
+        emit(l.items, left + xx, top + yy + l.a, c.k > 0 ? c.k : 1);
         yy += l.a + l.d;
       }
     }

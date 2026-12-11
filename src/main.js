@@ -5638,13 +5638,14 @@ function editTable(id, nuevo) {
   const colorRow = (k, on, inp, def) => { $(on).checked = !!zs[zone][k]; $(inp).value = zs[zone][k] || def; };
   const loadZone = () => {
     const z = zs[zone];
-    $('tb_al').value = z.al || 'c'; $('tb_b').checked = !!z.b; $('tb_zfont').value = z.font || ''; $('tb_dec').value = z.dec ?? '';
+    $('tb_al').value = z.al || 'c'; $('tb_b').checked = !!z.b; $('tb_zfont').value = z.font || ''; $('tb_dec').value = z.dec ?? ''; $('tb_zk').value = z.k && z.k !== 1 ? z.k : '';
     colorRow('fg', 'tb_fgOn', 'tb_fg', TBL_COLOR_DEF.fg); colorRow('bg', 'tb_bgOn', 'tb_bg', TBL_COLOR_DEF.bg); colorRow('bg2', 'tb_bg2On', 'tb_bg2', TBL_COLOR_DEF.bg2);
     $('tb_bg2On').disabled = $('tb_bg2').disabled = zone !== 'body'; // las filas alternas solo en los datos
   };
   const saveZone = () => {
     const z = zs[zone];
     z.al = $('tb_al').value; z.b = $('tb_b').checked; z.font = $('tb_zfont').value;
+    const zk = Number($('tb_zk').value); if (zk > 0 && zk !== 1) z.k = Math.max(0.2, Math.min(10, zk)); else delete z.k;
     if ($('tb_dec').value === '') delete z.dec; else z.dec = Math.max(0, Math.min(15, Math.round(Number($('tb_dec').value) || 0)));
     for (const [k, on, inp] of [['fg', 'tb_fgOn', 'tb_fg'], ['bg', 'tb_bgOn', 'tb_bg'], ['bg2', 'tb_bg2On', 'tb_bg2']]) { if ($(on).checked) z[k] = $(inp).value; else z[k] = ''; }
   };
@@ -5658,6 +5659,8 @@ function editTable(id, nuevo) {
       col.oninput = () => { on.checked = true; o[k] = col.value; };
       row.append(on, col);
     }
+    const kk = document.createElement('input'); kk.type = 'number'; kk.min = 0.2; kk.max = 10; kk.step = 0.1; kk.placeholder = '×1'; kk.title = 'Tamaño de la letra, como múltiplo del de la zona'; kk.value = o.k || ''; kk.style.width = '60px'; kk.oninput = () => { const x = Number(kk.value); if (x > 0) o.k = Math.max(0.2, Math.min(10, x)); else delete o.k; };
+    row.append(kk);
     const b = document.createElement('input'); b.type = 'checkbox'; b.checked = !!o.b; b.title = 'Negrita'; b.onchange = () => { if (b.checked) o.b = true; else delete o.b; };
     const lb = document.createElement('small'); lb.textContent = 'Negrita'; row.append(b, lb);
   };
@@ -5671,7 +5674,7 @@ function editTable(id, nuevo) {
     });
   };
   const mkRule = (row, o) => {
-    const i = document.createElement('input'); i.type = 'text'; i.placeholder = 'v>100'; i.value = o.when || ''; i.style.flex = '1'; i.spellcheck = false; i.oninput = () => { o.when = i.value; };
+    const i = document.createElement('input'); i.type = 'text'; i.placeholder = 'v_(i,j)>100'; i.value = o.when || ''; i.style.flex = '1'; i.spellcheck = false; i.oninput = () => { o.when = i.value; };
     row.append(i); styleFields(row, o);
   };
   const mkCell = (row, o) => {
