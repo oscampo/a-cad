@@ -36,6 +36,7 @@ Toca donde va el punto de inserción y escribe ahí mismo, sin ventana. Lo que e
 - **`%` solo**: **Bloque**: un script sin firma. La primera línea es solo `%`, o `% # …` con un comentario. Se ejecuta en su lugar del orden de lectura, como un script de Python.
 
   - **Variables.** Lo que asigna pasa a ser variable del dibujo: `m_(j,k):…` crea la variable `m`, y una `g(x): …` es una función del dibujo. Una variable que ya tenía valor sigue con él: un segundo bloque con `B_(n+1):…` agrega a la `B` del primero.
+  - **Funciones.** Un bloque puede ser solo un conjunto de funciones, cada una con su cuerpo debajo (con sangría), que se ven entre ellas: `f(x):` y debajo `y:x+1` y `y*2`. Lo que asigna el cuerpo de una función es local de ella: no pasa a ser variable del dibujo.
   - **Subíndices.** El subíndice entre paréntesis es una posición (también con variables del dibujo: `f_(n)`). Sin paréntesis, `f_n` es otra variable, salvo que `n` sea un contador de `for`. Los contadores de `for` quedan dentro.
   - **Fórmulas.** Si con números no se puede (deriva una fórmula `f::…` o usa `x_k` como símbolo), cada variable queda como fórmula: `m==` la da exacta y `m=` la calcula con los valores de ese punto.
   - **Cómo se ve.** Se dibuja colapsado con los nombres que crea (`▸ m`).

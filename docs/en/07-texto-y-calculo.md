@@ -36,6 +36,7 @@ Tap where the insertion point goes and type right there, no dialog. What you typ
 - **`%` alone**: **Block**: a script without a signature. The first line is just `%`, or `% # …` with a comment. It runs at its place in the reading order, like a Python script.
 
   - **Variables.** What it assigns becomes a drawing variable: `m_(j,k):…` creates the variable `m`, and a `g(x): …` is a drawing function. A variable that already had a value keeps it: a second block with `B_(n+1):…` adds to the `B` of the first one.
+  - **Functions.** A block can be just a set of functions, each with its body below (indented), which see each other: `f(x):` and below `y:x+1` and `y*2`. What a function's body assigns is local to it: it does not become a drawing variable.
   - **Subscripts.** The subscript in parentheses is a position (also with drawing variables: `f_(n)`). Without parentheses, `f_n` is another variable, unless `n` is a `for` counter. The `for` counters stay inside.
   - **Formulas.** If it cannot be done with numbers (it differentiates a formula `f::…` or uses `x_k` as a symbol), each variable stays as a formula: `m==` gives it exact and `m=` calculates it with the values at that point.
   - **How it looks.** It is drawn collapsed with the names it creates (`▸ m`).

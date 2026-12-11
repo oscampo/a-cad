@@ -126,4 +126,14 @@ t('edicion como codigo: Enter conserva la sangria (y suma tras «:»), Tab sangr
   assert.equal(codeKey('a', false, 'x', 1, 1), null);
 });
 
+t('un bloque «%» que solo define funciones (con el cuerpo debajo): las funciones son lo que crea, y sus variables locales no pasan al dibujo', () => {
+  const r = parseScript('%\nf(x):\n  y:x+1\n  y*2\ng(x):f(x)+1\nh(n):\n  for k in 1..n:\n    y:k\n  y');
+  assert.equal(r.err, undefined, r.err);
+  assert.deepEqual(r.names, ['f', 'g', 'h']); // ni y ni k: son locales de f y h
+  const d = newDoc(); addText(d, addPoint(d, 0, 0), '%\nf(x):\n  y:x+1\n  y*2\ng(x):f(x)+1', { h: 5 });
+  const E = (x) => evalExpr(x, { vars: { f: { fn: parseScript('%\nf(x):\n  y:x+1\n  y*2\ng(x):f(x)+1').lib.f.fn }, g: { fn: parseScript('%\nf(x):\n  y:x+1\n  y*2\ng(x):f(x)+1').lib.g.fn } } }).value;
+  assert.equal(E('f(3)'), 8); assert.equal(E('g(3)'), 9);
+  assert.match(parseScript('%\n  # nada').err, /falta el programa/);
+});
+
 console.log(`\n${passed} pruebas de scripts pasaron`);
