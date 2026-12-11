@@ -95,7 +95,7 @@ export const TIME_VAR = 't';
 export const FUTURE_VARS = new Set(['j']);
 export const LOGIC_WORDS = ['and', 'or', 'not', 'xor']; // operadores logicos: solo en esa minuscula exacta
 const LOGIC_BS = { and: 'and', wedge: 'and', land: 'and', or: 'or', vee: 'or', lor: 'or', not: 'not', neg: 'not', lnot: 'not', xor: 'xor', oplus: 'xor' }; // con barra: «\and», «\wedge», «\lor»…
-export const isReservedName = (n) => { const l = String(n).toLowerCase(); return FUTURE_VARS.has(n) || LOGIC_WORDS.includes(n) || l in FUNCS || l in MULTI || l in CONSTS || LAZY.has(l) || MATFN.has(l) || l in NF || l in SFL || l === 'log10' || l === 'clear' || l === 'all' || l === 'solve'; };
+export const isReservedName = (n) => { const l = String(n).toLowerCase(); if (l === 'time') return false; /* time() es blanda: una variable «time» gana */ return FUTURE_VARS.has(n) || LOGIC_WORDS.includes(n) || l in FUNCS || l in MULTI || l in CONSTS || LAZY.has(l) || MATFN.has(l) || l in NF || l in SFL || l === 'log10' || l === 'clear' || l === 'all' || l === 'solve'; };
 export const reservedWhy = (n) => (LOGIC_WORDS.includes(n) ? `«${n}» es un operador lógico (and, or, not, xor)` : n === TIME_VAR ? `«${n}» está reservada para el tiempo` : n === 'j' ? '«j» es la unidad imaginaria (3+4j)' : FUTURE_VARS.has(n) ? `«${n}» está reservada para uso futuro` : String(n).toLowerCase() === 'all' ? `«${n}» está reservada para clear(all)` : `«${n}» es una función o constante`);
 export const NAME_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*$/;
 const ID_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*/;
@@ -1010,6 +1010,7 @@ function splineSlopes(X, Y) {
 const randOut = ([n, m], f) => (n === 1 && m === 1 ? { v: f(), r: false } : { m: Array.from({ length: n }, () => Array.from({ length: m }, f)) });
 const NF = {
   rand: { n: [0, 2], f: (A) => randOut(randDims(A, 'rand'), rnd01) }, // uniforme en [0, 1): rand(), rand(n) (n×n), rand(1, n) (una fila)
+  time: { n: [0, 1], f: () => ({ v: Date.now() / 1000 + 11644473600, r: false, d: [0, 0, 1, 0, 0, 0, 0] }) }, // time(0): el reloj, en segundos (con unidad de tiempo) desde el 1 de enero de 1601 UTC, como time() de SMath; el argumento no influye. Una variable «time» propia gana (no es un nombre reservado)
   randn: { n: [0, 2], f: (A) => randOut(randDims(A, 'randn'), gauss) }, // normal estandar (media 0, desviacion 1)
   randi: { n: [1, 3], f: (A) => { // enteros: randi(imax, …) de 1 a imax, randi([a, b], …) de a a b
     const lim = isM(A[0]) ? A[0].m.flat() : [1, A[0].v];

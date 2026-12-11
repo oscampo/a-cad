@@ -130,6 +130,8 @@ The angles in **calculation texts and Graphs** depend on **Settings → Angles i
 
 - **`nchoosek(n; k)`**: Combinations of n elements taken k at a time. Example: `nchoosek(5; 2)`. Gives: `10`.
 
+- **`time(x)`**: The clock: the seconds (with a unit of time) since 1 January 1601 at 0:00 UTC, like SMath's `time()`. The value `x` has no effect (`time(0)`). `time(0)/'day` is the days since that date; subtracting `109205` gives the Excel serial date. It changes on every calculation. It is not a reserved name: a variable of your own called `time` wins. Example: `time(0) > 0`. Gives: `1`.
+
 - **`rand()`, `rand(n)`, `rand(n; m)`**: Uniform random numbers in [0, 1).
 
   - `rand()` gives one number.
