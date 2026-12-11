@@ -69,6 +69,15 @@ export function buildTable(t, ev) {
   const MAXRULE = 4000; // celdas que se prueban contra las reglas como maximo
   let ruleErr = null, tested = 0;
   const rules = (Array.isArray(t.rules) ? t.rules : []).filter((r) => String(r?.when ?? '').trim());
+  // Un indice escrito con numeros fija la celda de la regla: «v_(2,2)» (sin i ni j en la regla) la limita a la sub-tabla de la posicion (2,2), y
+  // «(v_(2,2))_(4,3)» (sin m ni n) a esa celda de adentro. Sin esto, «(v_(2,2))_(m,n)==…» pintaria la posicion (m,n) en todas las sub-tablas.
+  const pinOf = (w) => {
+    const num = '(\\d+)\\s*,\\s*(\\d+)', l0 = [...w.matchAll(new RegExp(`\\bv_\\(\\s*${num}\\s*\\)`, 'g'))].map((x) => [+x[1], +x[2]]);
+    const l1 = [...w.matchAll(new RegExp(`\\(\\s*v_\\(\\s*${num}\\s*\\)\\s*\\)_\\(\\s*${num}\\s*\\)`, 'g'))].map((x) => [+x[3], +x[4]]);
+    const one = (L) => (L.length && L.every((q) => q[0] === L[0][0] && q[1] === L[0][1]) ? L[0] : null); // varias posiciones distintas: se comparan celdas, no se fija ninguna
+    return { p0: !/\b[ij]\b/.test(w) ? one(l0) : null, p1: !/\b[mn]\b/.test(w) ? one(l1) : null };
+  };
+  const pins = rules.map((r) => pinOf(String(r.when)));
   // Coordenadas que ven las reglas, con la sintaxis de la app: (i,j) en la tabla, (m,n) dentro de la sub-tabla de esa celda, (p,q) un nivel mas
   const COORD = [['i', 'j'], ['m', 'n'], ['p', 'q']];
   let V = null; // el valor completo de los datos: en una regla, v_(i,j) es la celda de la posicion actual y (v_(i,j))_(m,n) la de su sub-tabla
@@ -85,6 +94,8 @@ export function buildTable(t, ev) {
       path.forEach(([a, b], l) => { if (COORD[l]) { extra[COORD[l][0]] = { v: a, r: false }; extra[COORD[l][1]] = { v: b, r: false }; } });
       for (const [n, r] of rules.entries()) {
         try {
+          const pn = pins[n];
+          if ((pn.p0 && (path[0][0] !== pn.p0[0] || path[0][1] !== pn.p0[1])) || (pn.p1 && (!path[1] || path[1][0] !== pn.p1[0] || path[1][1] !== pn.p1[1]))) continue; // la regla apunta a otra celda
           const res = ev(r.when, extra);
           if (Number.isFinite(res.value) && res.value !== 0) merge(r);
         } catch (e) { if (!skip(e)) ruleErr ||= `Regla ${n + 1}: ${e.message}`; }
@@ -141,7 +152,8 @@ export function evalAt(doc, top, left) {
   const clone = { ...doc, tables: undefined };
   setAngleMode(clone);
   const { vars } = varsAt(clone, top, left);
-  return (src, extra) => evalExpr(src, { vars: extra ? { ...vars, ...extra } : vars, allowMat: true, allowCplx: true });
+  // extra (v, i, j, m, n…) solo lo ve la expresion: las funciones del dibujo que se llaman desde ella leen las variables del dibujo (una «m» o una «i» suyas no se pisan)
+  return (src, extra) => evalExpr(src, { vars: extra ? { ...vars, ...extra } : vars, ...(extra ? { globals: vars } : {}), allowMat: true, allowCplx: true });
 }
 
 // Tabla -> { w, hh, prims } en alturas de letra, o { err }.
