@@ -46,7 +46,7 @@ export function rpnToTree(es) {
   const pop = () => { if (!s.length) throw new Error('fórmula incompleta (faltan operandos)'); return s.pop(); };
   for (const e of es) {
     const t = e.attrs.type, a = Number(e.attrs.args || 0), v = e.text;
-    if (t === 'operand') s.push(e.attrs.style === 'string' ? { k: 'str', v } : NUM.test(v) ? { k: 'num', v } : { k: 'name', v });
+    if (t === 'operand') s.push(e.attrs.style === 'string' ? { k: 'str', v } : NUM.test(v) ? { k: 'num', v } : { k: 'name', v, ...(e.attrs.style === 'unit' ? { unit: true } : {}) });
     else if (t === 'function') { const args = []; for (let i = 0; i < a; i++) args.unshift(pop()); s.push({ k: 'call', f: v, args }); }
     else if (t === 'operator') { if (a === 1) s.push({ k: 'un', op: v, a: pop() }); else { const b = pop(), c = pop(); s.push({ k: 'op', op: v, a: c, b }); } }
     else if (t === 'bracket') { const x = pop(); s.push({ k: 'par', e: x }); }
@@ -278,7 +278,7 @@ export function convertSm(xml, opts = {}) {
     // funciones del usuario y de A-CAD
     let name = f;
     if (SIMPLE[f] && !userFns.has(f)) { name = SIMPLE[f]; report.mapped[f] = (report.mapped[f] || 0) + 1; if (f === 'Zeros' && A.length === 1) return `zeros(${ex(A[0], ctx)}; 1)`; if (f === 'var2str') name = 'num2str'; } else if (userFns.has(f)) name = mapName(f);
-    else if (!isReservedName(f) && !['if', 'while', 'for', 'seq', 'solve'].includes(f)) { SELF[f] = (SELF[f] || 0) + 1; report.unknown[f] = SELF[f]; }
+    else if (!isReservedName(f) && f !== 'time' && !['if', 'while', 'for', 'seq', 'solve'].includes(f)) { SELF[f] = (SELF[f] || 0) + 1; report.unknown[f] = SELF[f]; }
     if (SIMPLE[f] && !userFns.has(f) && !isReservedName(name)) report.unknown[name + ' (de ' + f + ')'] = (report.unknown[name + ' (de ' + f + ')'] || 0) + 1;
     return name + '(' + list(A) + ')';
   };
@@ -286,7 +286,7 @@ export function convertSm(xml, opts = {}) {
     switch (n.k) {
       case 'num': return n.v;
       case 'str': return strLit(n.v);
-      case 'name': return mapName(n.v);
+      case 'name': if (n.unit && !assigned.has(n.v)) { report.mapped['unidad'] = (report.mapped['unidad'] || 0) + 1; return "'" + n.v; } return mapName(n.v); // «day» de SMath es una unidad: en A-CAD "'day" (si el documento la asigna, es una variable con nombre de unidad, como NOW)
       case 'par': return atomic(n.e) && n.e.k !== 'par' ? ex(n.e, ctx) : '(' + ex(n.e, ctx) + ')';
       case 'call': return callStr(n, ctx);
       case 'un': {

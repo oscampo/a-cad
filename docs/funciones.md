@@ -129,6 +129,8 @@ Las **cotas** y los actuadores siempre van en grados. En una cota angular en rad
 
 - **`nchoosek(n; k)`**: Combinaciones de n elementos tomados de k en k. Ejemplo: `nchoosek(5; 2)`. Da: `10`.
 
+- **`time(x)`**: El reloj: los segundos (con unidad de tiempo) desde el 1 de enero de 1601 a las 0:00 UTC, como `time()` de SMath. El valor `x` no influye (`time(0)`). Con `time(0)/'day` son los días desde esa fecha; restando `109205` es la fecha serial de Excel. Cambia en cada cálculo. No es un nombre reservado: una variable propia llamada `time` gana. Ejemplo: `time(0) > 0`. Da: `1`.
+
 - **`rand()`, `rand(n)`, `rand(n; m)`**: Números aleatorios uniformes en [0, 1).
 
   - `rand()` da un número.

@@ -12,6 +12,7 @@ function rpn(src) {
   return src.trim().split(/\s+/).map((k) => {
     if (k === '(') return '<e type="bracket">(</e>';
     if (k.startsWith("'")) return k.length === 1 ? '<e type="operand" style="string" />' : `<e type="operand" style="string">${esc(k.slice(1))}</e>`;
+    if (k[0] === '@') return `<e type="operand" style="unit">${esc(k.slice(1))}</e>`; // «@day»: operando de estilo unit
     let m = k.match(/^(.+)\/([12])$/);
     if (m && /^[^A-Za-z0-9α-ω]+$/.test(m[1])) return `<e type="operator" args="${m[2]}">${esc(m[1])}</e>`;
     m = k.match(/^(.+):(\d+)$/);
@@ -25,6 +26,12 @@ const texts = (xml, o) => { const { file, report } = convertSm(xml, o); return {
 const one = (src) => texts(sm(math(src))).tx[0];
 
 const fdef = (body) => `x f:1 ${body} :/2`; // f(x): cuerpo
+
+t('unidades: un operando de estilo unit es una unidad (en A-CAD con apóstrofo); si el documento lo asigna es una variable', () => {
+  assert.equal(one('x 0 time:1 @day / :/2'.replace('/ ', '//2 ')), "$$x:time(0)/'day$$");
+  const r = texts(sm(math('@NOW 5 :/2'), math('y @NOW 1 el:2 :/2', 40)));
+  assert.deepEqual(r.tx, ['$$NOW:5$$', '$$y:NOW_(1)$$']);
+});
 
 t('precedencia y paréntesis: se añaden solo donde hacen falta', () => {
   assert.equal(one('x a b +/2 c */2 :/2'), '$$x:(a + b)*c$$');

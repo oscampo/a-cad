@@ -1,6 +1,6 @@
 // Mas funciones de vectores y matrices (prod, mean, cumsum, dot, cross...), filas y columnas A_(i,:) y funciones definidas en los textos: foo(x; y):....
 import assert from 'node:assert/strict';
-import { evalExpr } from '../src/expr.js';
+import { evalExpr, isReservedName } from '../src/expr.js';
 import { textValue, plainText } from '../src/text.js';
 import { newDoc, addPoint, addLine, addCon } from '../src/model.js';
 import { recompute, varsInfo, renameDim, pruneFormulas } from '../src/params.js';
@@ -234,6 +234,15 @@ t('gamma(x): la función Gamma (factorial para reales), con la letra γ aparte',
 t('gamma(x) se dibuja como función, no como la letra γ', () => {
   assert.equal(parse('gamma(5)').c[0].t, 'fn');
   assert.equal(parse('gamma*2').c[0].s, 'γ');
+});
+
+t('time(x): el reloj en segundos desde 1601 (como SMath); una variable propia «time» gana', () => {
+  const r = evalExpr('time(0)', { vars: {} });
+  assert.deepEqual(r.dim, [0, 0, 1, 0, 0, 0, 0]);
+  const serial = evalExpr("time(0)/'day - 109205", { vars: {} }).value; // fecha serial de Excel: hoy esta entre 2020 y 2100
+  assert.ok(serial > 43831 && serial < 73051, String(serial));
+  assert.equal(evalExpr('time+1', { vars: { time: { v: 5, r: false } } }).value, 6);
+  assert.equal(isReservedName('time'), false);
 });
 
 console.log(`\n${passed} pruebas de funciones pasaron`);
