@@ -112,7 +112,9 @@ function translate(lines, out, min0) {
         const gn = normName(m[1]), ps = splitParams(m[2]);
         if (isReservedName(gn)) fail(ln, reservedWhy(gn)); // una funcion local tampoco puede llamarse como una funcion de la app
         if (ps.some((q) => !q || !TEXT_NAME_RE.test(q))) fail(ln, `los parámetros de «${gn}» son nombres separados por «,»`);
+        const na = assigned.length, nc = counters.length; // lo que asigna el cuerpo de la funcion es local de ella: no son variables del bloque
         const body = m[3].trim() ? m[3].trim() : sub(`«${gn}»`);
+        assigned.length = na; counters.length = nc;
         out.lib[gn] = { fn: { params: ps, body } };
       } else if ((m = MULTI_RE.exec(ln.s)) && !/^[=:]/.test(m[2]) && splitFields(m[1]).every((q) => NAME_RE.test(q))) { // «[a, b, c]:expr»: la expresion se calcula una vez (en zzm, antes de asignar: «[a, b]:[b, a]» intercambia) y cada nombre toma su elemento
         const names = splitFields(m[1]).map(normName), n = names.length;
@@ -127,6 +129,7 @@ function translate(lines, out, min0) {
       } else if (/:\s*$/.test(ln.s)) fail(ln, 'una línea que termina en «:» abre un bloque: for i in …:, while …:, if …: o una función g(x):');
       else stmts.push(ln.s);
     }
+    if (!stmts.length && top && out.block && Object.keys(out.lib).length) return '0'; // un bloque que solo define funciones: no hay pasos que ejecutar, las funciones son lo que crea
     if (!stmts.length) return top ? fail(lines[i - 1] || first, out.block ? 'el bloque no tiene ningún paso' : 'el script no tiene ningún paso que dé un valor (la última línea es el valor)') : null;
     return stmts.length === 1 ? stmts[0] : `seq(${stmts.join(S)})`;
   }
