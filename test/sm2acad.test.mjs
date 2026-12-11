@@ -103,10 +103,10 @@ t('sys: como sentencia cada elemento es una línea del bloque; como valor se inf
   // sys(a:1; b:a*2; 2; 1) en la raíz -> bloque %
   const blk = one('a 1 :/2 b a 2 */2 :/2 2 1 sys:4');
   assert.deepEqual(blk.split('\n'), ['%', '  a:1', '  b:a*2']);
-  // como valor: no hay lista heterogénea en A-CAD; se informa y se quita la cola «N; 1»
+  // como valor: matriz heterogénea en columna (sin la cola «N; 1») y aviso
   const v = texts(sm(math('x a b 2 1 sys:4 :/2'), math('y x 1 el:2 :/2')));
-  assert.equal(v.tx[0], '$$x:sys(a; b)$$');
-  assert.ok('sys' in v.report.unknown);
+  assert.equal(v.tx[0], '$$x:[a; b]$$');
+  assert.ok('sys→matriz heterogénea' in v.report.mapped);
   // una lista que solo alimenta una gráfica se omite
   const plot = '<region left="0" top="90"><plot><input><e type="operand">x</e></input></plot></region>';
   const g = texts(sm(math('x M 2 1 sys:3 :/2'), plot));

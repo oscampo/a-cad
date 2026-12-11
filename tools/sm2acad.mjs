@@ -263,9 +263,10 @@ export function convertSm(xml, opts = {}) {
         return go(0);
       }
       case 'eval': if (A.length === 1) { warn('eval(x): se dejó solo x (A-CAD no tiene eval)'); return ex(A[0], ctx); } break;
-      case 'sys': { // como valor no tiene equivalente (A-CAD no tiene listas heterogeneas): se informa y se deja sin la cola «N; 1»
-        report.unknown.sys = (report.unknown.sys || 0) + 1;
-        return 'sys(' + sysItems(n).map((x) => ex(x, ctx)).join('; ') + ')';
+      case 'sys': { // como valor: matriz heterogenea en columna (el «almacen» de A-CAD); solo guarda numeros y textos
+        report.mapped['sys→matriz heterogénea'] = (report.mapped['sys→matriz heterogénea'] || 0) + 1;
+        warn('sys(…) como valor pasó a una matriz heterogénea [a; b; …]: vale si los elementos son números o textos; si alguno es una matriz, A-CAD la une como bloque o da error');
+        return '[' + sysItems(n).map((x) => ex(x, ctx)).join('; ') + ']';
       }
       case 'break': case 'continue': return f + '()';
       case 'row': case 'col': if (A.length === 2 && !userFns.has(f)) { const b = A[0].k === 'name' ? ex(A[0], ctx) : '(' + ex(A[0], ctx) + ')'; report.mapped[f] = (report.mapped[f] || 0) + 1; return f === 'row' ? `${b}_(${ex(A[1], ctx)},:)` : `${b}_(:,${ex(A[1], ctx)})`; } break;
