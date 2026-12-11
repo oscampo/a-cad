@@ -109,9 +109,11 @@ t('sys: como sentencia cada elemento es una línea del bloque; como valor se inf
   assert.ok('sys→matriz heterogénea' in v.report.mapped);
   // una lista que solo alimenta una gráfica se omite
   const plot = '<region left="0" top="90"><plot><input><e type="operand">x</e></input></plot></region>';
-  const g = texts(sm(math('x M 2 1 sys:3 :/2'), plot));
+  const g = texts(sm(math('x M 1 1 sys:3 :/2'), plot));
   assert.deepEqual(g.tx, []);
   assert.ok(g.report.skipped.some((q) => q.includes('lista sys «x» omitida')));
+  // y sus elementos pasan a series de la gráfica (y vs x: columna 2 contra columna 1)
+  assert.deepEqual(Object.values(g.file.doc.graphs)[0].series, ['M_(:,2) vs M_(:,1)']);
 });
 
 t('textos, secciones y controles', () => {
@@ -123,7 +125,7 @@ t('textos, secciones y controles', () => {
   );
   const r = texts(xml);
   assert.deepEqual(r.tx, ['## Datos', '$$a:1$$', 'línea 1\nlínea 2', '$$Idioma:2$$']);
-  assert.ok(r.report.skipped.some((x) => x.includes('gráfica omitida')), 'las gráficas se informan');
+  assert.deepEqual(Object.values(r.file.doc.graphs).map((g) => g.series), [['a_(:,2) vs a_(:,1)']], 'la gráfica pasa a A-CAD');
 });
 
 t('el archivo resultante es un dibujo de A-CAD válido y sin errores para fórmulas sencillas', () => {

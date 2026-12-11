@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Conversor SMath (.sm) -> A-CAD (.acad). Aproximado: traduce fórmulas, programas, textos y secciones;
-// lo que no tiene equivalente (gráficas, tablas, imágenes, funciones inexistentes) queda en el informe.
+// lo que no tiene equivalente (tablas, imágenes, funciones inexistentes) queda en el informe.
 // Uso: node tools/sm2acad.mjs entrada.sm [salida.acad] [--flow] [--json]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newDoc, addPoint, addText } from '../src/model.js';
+import { addGraph } from '../src/graphs.js';
 import { isReservedName, NAME_RE, TEXT_NAME_RE } from '../src/expr.js';
 
 const PX_MM = 25.4 / 96; // SMath trabaja a 96 ppi
@@ -98,7 +99,7 @@ export function convertSm(xml, opts = {}) {
       const m = kid(c, 'math'), tx = kid(c, 'text');
       if (m) items.push({ kind: 'math', node: m, left, top: topv });
       else if (tx) items.push({ kind: 'text', text: textOf(tx), left, top: topv });
-      else if (kid(c, 'plot')) items.push({ kind: 'plot', node: kid(c, 'plot'), left, top: topv });
+      else if (kid(c, 'plot')) items.push({ kind: 'plot', node: kid(c, 'plot'), left, top: topv, w: num(c, 'width'), h: num(c, 'height') });
       else if (kid(c, 'table')) items.push({ kind: 'table', node: kid(c, 'table'), left, top: topv });
       else if (kid(c, 'hyperlink')) items.push({ kind: 'link', node: kid(c, 'hyperlink'), left, top: topv });
       else if (kid(c, 'radiobuttonlist') || kid(c, 'comboboxlist')) items.push({ kind: 'ctl', node: kid(c, 'radiobuttonlist') || kid(c, 'comboboxlist'), radio: !!kid(c, 'radiobuttonlist'), left, top: topv });
@@ -409,7 +410,9 @@ export function convertSm(xml, opts = {}) {
     if (it.kind === 'math' && t && t.k === 'op' && t.op === ':' && t.a.k === 'name' && t.b.k === 'call' && t.b.f === 'sys' && plotNames.has(t.a.v) && !usedBy(t.a.v, it)) it.plotOnly = true;
   }
   // 7) textos de salida
-  const out = [];
+  const out = [], graphsOut = [];
+  const sysDefs = {};
+  for (const it of items) { const t = it.tree; if (it.kind === 'math' && t && t.k === 'op' && t.op === ':' && t.a.k === 'name' && t.b.k === 'call' && t.b.f === 'sys') sysDefs[t.a.v] = t.b; }
   const warnRegion = (it, msg) => report.skipped.push(`(${it.left},${it.top}) ${msg}`);
   for (const it of items) {
     if (it.kind === 'title') out.push({ ...it, text: '## ' + it.text });
@@ -423,12 +426,25 @@ export function convertSm(xml, opts = {}) {
       warn(`control de SMath «${v}» (${it.radio ? 'opciones' : 'lista'}): quedó como valor fijo ${it.radio ? sel : 'de la fila ' + sel}; en A-CAD se cambia a mano`);
     }
     else if (it.kind === 'link') { const u = plain(kid(it.node, 'input') || it.node.kids[0] || it.node); out.push({ ...it, text: u }); }
-    else if (it.kind === 'plot') warnRegion(it, 'gráfica omitida' + (it.tree ? ': ' + safe(() => ex(it.tree)) : ''));
+    else if (it.kind === 'plot') {
+      if (!it.tree) { warnRegion(it, 'gráfica omitida: ' + (it.err || 'vacía')); continue; }
+      // sys(f1; f2; …) (o un nombre definido como tal) = varias series; cada una es una matriz de columnas x, y
+      let t = it.tree;
+      if (t.k === 'name' && sysDefs[t.v]) t = sysDefs[t.v];
+      const els = t.k === 'call' && t.f === 'sys' ? sysItems(t) : [t];
+      const series = [];
+      try {
+        for (const e of els) { const s = ex(e); const q = e.k === 'name' ? s : '(' + s + ')'; series.push(`${q}_(:,2) vs ${q}_(:,1)`); }
+      } catch (e) { warnRegion(it, 'gráfica omitida: ' + e.message); continue; }
+      report.mapped['gráfica'] = (report.mapped['gráfica'] || 0) + 1;
+      graphsOut.push({ ...it, series });
+      warn(`gráfica de (${it.left},${it.top}) con ${series.length} serie(s): se supone que cada elemento es una matriz de dos columnas (x, y); los ejes quedan automáticos (ajusta la escala log a mano)`);
+    }
     else if (it.kind === 'table') warnRegion(it, 'tabla omitida');
     else if (it.kind === 'skip') warnRegion(it, it.what + ' omitido');
     else if (it.kind === 'math') {
       if (!it.tree) { warnRegion(it, 'fórmula no convertida: ' + (it.err || 'vacía')); continue; }
-      if (it.plotOnly) { warnRegion(it, `lista sys «${it.tree.a.v}» omitida: solo alimenta una gráfica (las gráficas de A-CAD definen sus propios ejes, p. ej. logarítmicos)`); continue; }
+      if (it.plotOnly) { warnRegion(it, `lista sys «${it.tree.a.v}» omitida: solo alimenta una gráfica (sus elementos pasaron a series de la gráfica)`); continue; }
       const t = it.tree;
       if (t.k === 'name' && userFns.has(t.v)) { warnRegion(it, `región suelta «${t.v}» (nombre de función sin argumentos)`); continue; }
       try {
@@ -457,6 +473,11 @@ export function convertSm(xml, opts = {}) {
     const p = addPoint(d, x, yy, true); d.pts[p].txOnly = true;
     addText(d, p, it.text, { h: H, anchor: 'tl', readable: false });
     report.texts++;
+  }
+  for (const g of graphsOut) {
+    const w = (g.w || 449) * PX_MM, h = (g.h || 233) * PX_MM;
+    addGraph(d, flow ? 25 : g.left * PX_MM + 20, flow ? -20 - y - h : -(g.top + (g.h || 233)) * PX_MM - 20, w, h, g.series);
+    if (flow) y += h + 4;
   }
   const dup = Object.entries(report.renames).filter(([, v]) => Object.values(report.renames).filter((x) => x === v).length > 1);
   if (dup.length) warn('nombres distintos que terminan iguales: ' + dup.map(([k, v]) => `${k}→${v}`).join(', '));
