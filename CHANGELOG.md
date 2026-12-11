@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+
 - Herramientas: **`sm2acad` traduce la sumatoria de SMath**: `sum(expr; k; desde; hasta)` pasa a `sumatoria(expr; k; desde; hasta)` (antes quedaba igual y A-CAD daba «No reconozco «k»»). Si el inicio es `Clear(k)` (lo que usa el calendario para dejar `k` libre) se toma como 1 y el conversor lo avisa, porque es un supuesto sobre SMath. `sum(v)` sin índice no cambia.
 - Scripts: **un bloque `%` puede definir solo funciones** (cada una con su cuerpo debajo, con sangría), sin «el bloque no tiene ningún paso»; y **las variables que asigna el cuerpo de una función ya no pasan a ser variables del dibujo** (un bloque con `JC_{DOY}(Y; M; D):` y su `m:[31, 28, …]` local creaba una `m` global que pisaba la del dibujo). Un bloque crea solo sus propias variables y sus funciones.
 - Tabla: **un índice escrito con números fija la celda de la regla**: `(v_(2,2))_(m,n)=="[Vie]"` pinta solo dentro de la sub-tabla (2,2) (antes pintaba la posición (m,n) en todas las sub-tablas), `(v_(2,2))_(4,3)==…` solo esa celda y `v_(2,1)>3` solo la celda (2,1) en vez de toda la tabla. Con `i`, `j` (o `m`, `n`) en la regla, el índice sigue libre.

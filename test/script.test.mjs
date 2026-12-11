@@ -4,7 +4,7 @@ import { parseScript } from '../src/script.js';
 import { codeKey } from '../src/codeedit.js';
 import { evalExpr } from '../src/expr.js';
 import { newDoc, addPoint, addText } from '../src/model.js';
-import { shownText } from '../src/text.js';
+import { shownText, textValue } from '../src/text.js';
 import { plainText } from '../src/tvars.js';
 import { textVarErrors } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
@@ -134,6 +134,17 @@ t('un bloque «%» que solo define funciones (con el cuerpo debajo): las funcion
   const E = (x) => evalExpr(x, { vars: { f: { fn: parseScript('%\nf(x):\n  y:x+1\n  y*2\ng(x):f(x)+1').lib.f.fn }, g: { fn: parseScript('%\nf(x):\n  y:x+1\n  y*2\ng(x):f(x)+1').lib.g.fn } } }).value;
   assert.equal(E('f(3)'), 8); assert.equal(E('g(3)'), 9);
   assert.match(parseScript('%\n  # nada').err, /falta el programa/);
+});
+
+t('bloque colapsado: «% # Descripcion» muestra la descripcion; «%» solo (con # debajo) lista sus nombres; la firma queda como estaba', () => {
+  const show = (txt, open) => { const d = newDoc(); const id = addText(d, addPoint(d, 0, 0), txt, { h: 5 }); if (open) d.texts[id].open = true; return clean(textValue(d, d.texts[id])); };
+  assert.equal(parseScript('% # Calendario juliano\nf(x):\n  x+1').desc, 'Calendario juliano');
+  assert.equal(parseScript('%\n# Nota\nf(x):\n  x+1').desc, undefined);
+  assert.equal(parseScript('%  #  \nf(x):\n  x+1').desc, undefined); // sin texto: no es una descripcion
+  assert.equal(show('% # Calendario juliano\nf(x):\n  x+1\ng:2'), '```\n▸ Calendario juliano\n```');
+  assert.equal(show('%\n# Nota\nf(x):\n  x+1\ng:2'), '```\n▸ g, f\n```');
+  assert.equal(show('%suma(n):\n  n+1'), '```\n▸ suma(n)\n```');
+  assert.match(show('% # Calendario juliano\nf(x):\n  x+1', true), /^```\n▾ % Calendario juliano\nf\(x\):/); // abierto: el codigo entero
 });
 
 console.log(`\n${passed} pruebas de scripts pasaron`);
