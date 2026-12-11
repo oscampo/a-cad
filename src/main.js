@@ -5627,19 +5627,24 @@ function editTable(id, nuevo) {
   const dlg = $('dlgTable');
   for (const f of TBL_FIELDS) $('tb_' + f).value = t[f] || '';
   $('tb_maxR').value = t.maxR || ''; $('tb_maxC').value = t.maxC || '';
+  for (const sel of [$('tb_font'), $('tb_zfont')]) { // fuentes: la de la tabla y, por zona, otra (vacia = la de la tabla)
+    sel.textContent = '';
+    for (const [k, nm] of FONTS) { const o = document.createElement('option'); o.value = k; o.textContent = sel === $('tb_zfont') && !k ? 'La de la tabla' : nm; sel.append(o); }
+  }
+  $('tb_font').value = t.font || '';
   const zs = Object.fromEntries(ZONES.map((z) => [z, { ...zoneStyle(t, z) }])); // copia de trabajo de cada zona
   const fr = { ...frameStyle(t) };
   let zone = 'body';
   const colorRow = (k, on, inp, def) => { $(on).checked = !!zs[zone][k]; $(inp).value = zs[zone][k] || def; };
   const loadZone = () => {
     const z = zs[zone];
-    $('tb_al').value = z.al || 'c'; $('tb_b').checked = !!z.b; $('tb_dec').value = z.dec ?? '';
+    $('tb_al').value = z.al || 'c'; $('tb_b').checked = !!z.b; $('tb_zfont').value = z.font || ''; $('tb_dec').value = z.dec ?? '';
     colorRow('fg', 'tb_fgOn', 'tb_fg', TBL_COLOR_DEF.fg); colorRow('bg', 'tb_bgOn', 'tb_bg', TBL_COLOR_DEF.bg); colorRow('bg2', 'tb_bg2On', 'tb_bg2', TBL_COLOR_DEF.bg2);
     $('tb_bg2On').disabled = $('tb_bg2').disabled = zone !== 'body'; // las filas alternas solo en los datos
   };
   const saveZone = () => {
     const z = zs[zone];
-    z.al = $('tb_al').value; z.b = $('tb_b').checked;
+    z.al = $('tb_al').value; z.b = $('tb_b').checked; z.font = $('tb_zfont').value;
     if ($('tb_dec').value === '') delete z.dec; else z.dec = Math.max(0, Math.min(15, Math.round(Number($('tb_dec').value) || 0)));
     for (const [k, on, inp] of [['fg', 'tb_fgOn', 'tb_fg'], ['bg', 'tb_bgOn', 'tb_bg'], ['bg2', 'tb_bg2On', 'tb_bg2']]) { if ($(on).checked) z[k] = $(inp).value; else z[k] = ''; }
   };
@@ -5682,7 +5687,21 @@ function editTable(id, nuevo) {
   $('tb_bcolOn').checked = !!fr.bcol; $('tb_bcol').value = fr.bcol || '#000000';
   $('tb_padx').value = fr.padx; $('tb_pady').value = fr.pady;
   $('tb_sz').value = fmtG((t.sz || 0.5) * view.s);
-  $('tb_vars').textContent = 'Variables: ' + graphVarNames(doc).join(', ');
+  // lista de variables y funciones: inserta el nombre en la entrada donde se estaba escribiendo (por defecto, los datos)
+  let lastIn = $('tb_src');
+  for (const f of TBL_FIELDS) $('tb_' + f).onfocus = (ev) => { lastIn = ev.target; };
+  const vs = $('tb_varsel'); vs.textContent = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Insertar variable…'; vs.append(o0);
+  for (const [n, x] of Object.entries(varsOf(doc))) {
+    if (n.includes('.')) continue;
+    const o = document.createElement('option'); o.value = n + (x.fn ? '(' : ''); o.textContent = x.fn ? n + '(…)' : x.vec || x.mat ? n + ' (matriz)' : n; vs.append(o);
+  }
+  vs.onchange = () => {
+    if (!vs.value) return;
+    const el = lastIn, a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a;
+    el.value = el.value.slice(0, a) + vs.value + el.value.slice(b);
+    const q = a + vs.value.length; el.focus(); el.setSelectionRange(q, q); vs.value = '';
+  };
   const readFrame = () => ({ border: Number($('tb_border').value), inb: Number($('tb_inb').value), inner: $('tb_inner').value, padx: Math.max(0, Number($('tb_padx').value) || 0), pady: Math.max(0, Number($('tb_pady').value) || 0), ...($('tb_bcolOn').checked ? { bcol: $('tb_bcol').value } : {}) });
   let done = false;
   $('tb_def').onclick = (ev) => {
@@ -5694,7 +5713,7 @@ function editTable(id, nuevo) {
     const nv = { zones: zs, frame: readFrame(), rules: rules.filter((x) => String(x.when || '').trim()), cells: cellsX.filter((x) => x.r > 0 && x.c > 0) };
     for (const f of TBL_FIELDS) nv[f] = $('tb_' + f).value.trim();
     const mr = Math.floor(Number($('tb_maxR').value)), mc = Math.floor(Number($('tb_maxC').value));
-    nv.maxR = mr > 0 ? mr : 0; nv.maxC = mc > 0 ? mc : 0;
+    nv.maxR = mr > 0 ? mr : 0; nv.maxC = mc > 0 ? mc : 0; nv.font = $('tb_font').value;
     const px = Number($('tb_sz').value);
     if (!nv.src) { toast('Escribe la expresión de los datos, por ejemplo calendar(2026)'); return; }
     if (!(px > 2)) { toast('El tamaño de letra debe ser mayor que 2 px'); return; }
