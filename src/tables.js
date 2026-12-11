@@ -43,16 +43,16 @@ const plainNum = (c) => c.str === undefined && c.obj === undefined && !c.im && !
 const cellStr = (c, z) => (z.dec != null && z.dec !== '' && plainNum(c) ? localNum(c.v.toFixed(Math.max(0, Math.min(15, Number(z.dec))))) : tableCellText(c));
 
 // Valor del evaluador -> filas de celdas { text, raw } o { sub: T } (un vector es una fila). z: estilo de la zona; fr: el marco (la sub-tabla lo hereda)
-function toCells(v, z, fr, depth = 0) {
+function toCells(v, z, fr, depth = 0, sty = null) {
   const grid = valueGrid(v.obj !== undefined || v.m || v.cells || v.strs || v.str !== undefined ? v : norm(v));
   return grid.slice(0, MAXC).map((row) => row.slice(0, MAXC).map((c) => {
-    if (c.obj !== undefined && depth < 6) return { sub: subTable(c.obj, z, fr, depth + 1), al: z.al };
-    return { text: cellStr(c, z), raw: true, al: z.al };
+    if (c.obj !== undefined && depth < 6) return { sub: subTable(c.obj, z, fr, depth + 1, sty), al: z.al };
+    return { text: cellStr(c, z), raw: true, al: z.al, _c: c };
   }));
 }
 // una sub-tabla hereda el estilo de su celda: mismo marco, separadores, color de texto, negrita y alineacion; sin fondo propio (se ve el de la celda)
-function subTable(v, z, fr, depth) {
-  const rows = toCells(v, z, fr, depth).map((cells) => ({ cells: cells.map((c) => ({ rs: 1, cs: 1, th: false, va: 'm', ...c, ...(z.fg ? { col: z.fg } : {}), ...(z.b ? { b: true } : {}) })) }));
+function subTable(v, z, fr, depth, sty) {
+  const rows = toCells(v, z, fr, depth, sty).map((cells, i) => ({ cells: cells.map((c, j) => { const x = { rs: 1, cs: 1, th: false, va: 'm', ...c, ...(z.fg ? { col: z.fg } : {}), ...(z.b ? { b: true } : {}) }; return sty && !x.sub ? sty(x, i + 1, j + 1, depth) : (delete x._c, x); }) }));
   return { border: fr.border, inb: fr.inb ?? fr.border, inner: fr.inner, padx: fr.padx, pady: fr.pady, ...(fr.bcol ? { bcol: fr.bcol } : {}), rows };
 }
 // celdas de una zona ya con su fondo (el texto sin color propio toma uno legible sobre el fondo)
@@ -66,11 +66,34 @@ const keys = (s, r) => String(s).replace(/%([TSRC])/g, (_, k) => ({ T: r.src, S:
 export function buildTable(t, ev) {
   const fr = frameStyle(t), Z = Object.fromEntries(ZONES.map((z) => [z, zoneStyle(t, z)]));
   fr.inb = fr.inb ?? fr.border;
+  const MAXRULE = 4000; // celdas que se prueban contra las reglas como maximo
+  let ruleErr = null, tested = 0;
+  const rules = (Array.isArray(t.rules) ? t.rules : []).filter((r) => String(r?.when ?? '').trim());
+  const cellVar = (c) => (c.str !== undefined ? { str: c.str } : c.obj !== undefined ? null : { v: c.v, r: !!c.r, ...(c.im ? { im: c.im } : {}), ...(c.d ? { d: c.d } : {}) });
+  const styled = (cell, i, j, depth = 0) => { // reglas y excepciones de una celda de datos (i, j desde 1)
+    const c = cell._c; delete cell._c;
+    let st = null;
+    const merge = (o) => { st = { ...(st || {}), ...Object.fromEntries(['bg', 'fg', 'b', 'al'].filter((k) => o[k] !== undefined && o[k] !== '').map((k) => [k, o[k]])) }; };
+    const v = c && cellVar(c);
+    if (v && rules.length && tested < MAXRULE) {
+      tested++;
+      for (const [n, r] of rules.entries()) {
+        try {
+          const res = ev(r.when, { i: { v: i, r: false }, j: { v: j, r: false }, d: { v: depth, r: false }, ...(v ? { v } : {}) });
+          if (Number.isFinite(res.value) && res.value !== 0) merge(r);
+        } catch (e) { if (!/cadena|texto/i.test(e.message)) ruleErr ||= `Regla ${n + 1}: ${e.message}`; } // comparar un texto con un numero: la regla no aplica a esa celda
+      }
+    }
+    if (depth === 0) for (const x of Array.isArray(t.cells) ? t.cells : []) if (Number(x.r) === i && Number(x.c) === j) merge(x);
+    if (!st) return cell;
+    const col = st.fg || (st.bg ? contrastOn(st.bg) : null) || cell.col;
+    return { ...cell, ...(st.bg ? { bg: st.bg } : {}), ...(col ? { col } : {}), ...(st.b !== undefined ? { b: !!st.b } : {}), ...(st.al ? { al: st.al } : {}) };
+  };
   const part = (src, z) => (String(src ?? '').trim() ? toCells(ev(src), Z[z], fr) : null);
   let body, head, footer, stubL, stubR;
   try {
     if (!String(t.src ?? '').trim()) return { err: 'Escribe la expresión de los datos, por ejemplo calendar(2026)' };
-    body = part(t.src, 'body'); head = part(t.header, 'header'); footer = part(t.footer, 'footer'); stubL = part(t.stubL, 'stubL'); stubR = part(t.stubR, 'stubR');
+    body = toCells(ev(t.src), Z.body, fr, 0, styled); head = part(t.header, 'header'); footer = part(t.footer, 'footer'); stubL = part(t.stubL, 'stubL'); stubR = part(t.stubR, 'stubR');
   } catch (e) { return { err: e.message }; }
   const maxR = Number(t.maxR) > 0 ? Math.floor(Number(t.maxR)) : 0, maxC = Number(t.maxC) > 0 ? Math.floor(Number(t.maxC)) : 0;
   const R0 = body.length, C0 = Math.max(0, ...body.map((r) => r.length));
@@ -89,7 +112,8 @@ export function buildTable(t, ev) {
     const bgm = body_ ? ((i % 2 === 1 && zm.bg2) || zm.bg) : zm.bg;
     const L = body_ && stubL ? fill(stubL[i] || [], nL) : pad(stubL ? nL : 0), R = body_ && stubR ? fill(stubR[i] || [], nRr) : pad(stubR ? nRr : 0);
     const cornerL = body_ ? Z.stubL : zm, cornerR = body_ ? Z.stubR : zm;
-    return [...wrap(L, cornerL, cornerL.bg), ...wrap(fill(mid, nC), zm, bgm), ...wrap(R, cornerR, cornerR.bg)];
+    const D = wrap(fill(mid, nC), zm, bgm).map((cell, j) => (body_ ? styled(cell, i + 1, j + 1) : (delete cell._c, cell)));
+    return [...wrap(L, cornerL, cornerL.bg).map((c) => (delete c._c, c)), ...D, ...wrap(R, cornerR, cornerR.bg).map((c) => (delete c._c, c))];
   };
   for (const r of head || []) rows.push({ cells: full(r, 0, 'head') });
   body.forEach((r, i) => rows.push({ cells: full(r, i, 'body') }));
@@ -97,6 +121,7 @@ export function buildTable(t, ev) {
     rows.push({ cells: wrap([{ text: `… ${R0}×${C0}`, raw: true }], Z.body, null).map((c) => ({ ...c, cs: nL + nC + nRr, al: 'c', nob: false })) });
   }
   for (const r of footer || []) rows.push({ cells: full(r, 0, 'foot') });
+  if (ruleErr) return { err: ruleErr };
   const total = nL + nC + nRr, info = { src: String(t.src).trim(), R: R0, C: C0 };
   const textRow = (s, b) => ({ cells: [{ rs: 1, cs: Math.max(1, total), th: false, va: 'm', text: keys(s, info), raw: true, al: 'c', nob: true, b }] });
   if (String(t.caption ?? '').trim()) rows.unshift(textRow(t.caption, true));
@@ -109,7 +134,7 @@ export function evalAt(doc, top, left) {
   const clone = { ...doc, tables: undefined };
   setAngleMode(clone);
   const { vars } = varsAt(clone, top, left);
-  return (src) => evalExpr(src, { vars, allowMat: true, allowCplx: true });
+  return (src, extra) => evalExpr(src, { vars: extra ? { ...vars, ...extra } : vars, allowMat: true, allowCplx: true });
 }
 
 // Tabla -> { w, hh, prims } en alturas de letra, o { err }.

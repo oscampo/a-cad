@@ -649,6 +649,11 @@ body.nopanel #panel { display: none; }
     <label for="tb_padx">Margen horizontal</label><input type="number" id="tb_padx" min="0" max="3" step="0.05" style="width:70px"><label for="tb_pady">Margen vertical</label><input type="number" id="tb_pady" min="0" max="3" step="0.05" style="width:70px"></div>
   <div class="row"><label for="tb_sz">Letra (px)</label><input type="number" id="tb_sz" min="3" step="1" style="width:70px"></div>
   </details>
+  <details><summary>Resaltado</summary>
+  <small>Una regla pinta las celdas de datos donde su condición se cumple. En la condición, «v» es el valor de la celda, «i» su fila y «j» su columna (desde 1) y «d» el nivel de sub-tabla (0 es la tabla): v>100, i==3, j==2, d==1 y v==15 o strcmp(v; "ok"). Si varias se cumplen, manda la última. Las celdas con estilo propio mandan sobre las reglas.</small>
+  <div id="tb_rules"></div><div class="row"><button type="button" id="tb_ruleAdd">Añadir regla</button></div>
+  <div id="tb_cells"></div><div class="row"><button type="button" id="tb_cellAdd">Añadir celda con estilo propio</button></div>
+  </details>
   <small id="tb_vars" style="color:var(--muted)"></small>
   <div class="actions"><button id="tb_def" type="button" title="Guarda el estilo de esta tabla como el de las tablas nuevas">Estilo por defecto</button><button id="tb_del" type="button">Eliminar</button><button id="tb_cancel" type="button">Cancelar</button><button id="tb_ok" class="on">Aceptar</button></div>
 </form></dialog>

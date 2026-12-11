@@ -5643,6 +5643,39 @@ function editTable(id, nuevo) {
     if ($('tb_dec').value === '') delete z.dec; else z.dec = Math.max(0, Math.min(15, Math.round(Number($('tb_dec').value) || 0)));
     for (const [k, on, inp] of [['fg', 'tb_fgOn', 'tb_fg'], ['bg', 'tb_bgOn', 'tb_bg'], ['bg2', 'tb_bg2On', 'tb_bg2']]) { if ($(on).checked) z[k] = $(inp).value; else z[k] = ''; }
   };
+  // reglas y celdas con estilo propio: una fila de campos cada una
+  const rules = (t.rules || []).map((x) => ({ ...x })), cellsX = (t.cells || []).map((x) => ({ ...x }));
+  const styleFields = (row, o) => {
+    for (const [k, lab] of [['bg', 'Fondo'], ['fg', 'Texto']]) {
+      const on = document.createElement('input'), col = document.createElement('input');
+      on.type = 'checkbox'; on.checked = !!o[k]; on.title = lab; col.type = 'color'; col.value = o[k] || (k === 'bg' ? '#ffff00' : '#000000'); col.title = lab;
+      on.onchange = () => { if (on.checked) o[k] = col.value; else delete o[k]; };
+      col.oninput = () => { on.checked = true; o[k] = col.value; };
+      row.append(on, col);
+    }
+    const b = document.createElement('input'); b.type = 'checkbox'; b.checked = !!o.b; b.title = 'Negrita'; b.onchange = () => { if (b.checked) o.b = true; else delete o.b; };
+    const lb = document.createElement('small'); lb.textContent = 'Negrita'; row.append(b, lb);
+  };
+  const listUI = (box, arr, mk) => {
+    box.textContent = '';
+    arr.forEach((o, n) => {
+      const row = document.createElement('div'); row.className = 'row';
+      mk(row, o);
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.title = 'Quitar'; del.onclick = () => { arr.splice(n, 1); listUI(box, arr, mk); };
+      row.append(del); box.append(row);
+    });
+  };
+  const mkRule = (row, o) => {
+    const i = document.createElement('input'); i.type = 'text'; i.placeholder = 'v>100'; i.value = o.when || ''; i.style.flex = '1'; i.spellcheck = false; i.oninput = () => { o.when = i.value; };
+    row.append(i); styleFields(row, o);
+  };
+  const mkCell = (row, o) => {
+    for (const [k, ph] of [['r', 'fila'], ['c', 'col.']]) { const i = document.createElement('input'); i.type = 'number'; i.min = 1; i.step = 1; i.placeholder = ph; i.value = o[k] || ''; i.style.width = '60px'; i.oninput = () => { o[k] = Math.floor(Number(i.value)) || 0; }; row.append(i); }
+    styleFields(row, o);
+  };
+  listUI($('tb_rules'), rules, mkRule); listUI($('tb_cells'), cellsX, mkCell);
+  $('tb_ruleAdd').onclick = () => { rules.push({ when: '', bg: '#ffff00' }); listUI($('tb_rules'), rules, mkRule); };
+  $('tb_cellAdd').onclick = () => { cellsX.push({ r: 1, c: 1, bg: '#ffff00' }); listUI($('tb_cells'), cellsX, mkCell); };
   $('tb_zone').value = zone; loadZone();
   $('tb_zone').onchange = () => { saveZone(); zone = $('tb_zone').value; loadZone(); };
   $('tb_border').value = String(fr.border); $('tb_inb').value = String(fr.inb ?? fr.border); $('tb_inner').value = fr.inner || 'hv';
@@ -5658,7 +5691,7 @@ function editTable(id, nuevo) {
   };
   $('tb_ok').onclick = (ev) => {
     ev.preventDefault(); saveZone();
-    const nv = { zones: zs, frame: readFrame() };
+    const nv = { zones: zs, frame: readFrame(), rules: rules.filter((x) => String(x.when || '').trim()), cells: cellsX.filter((x) => x.r > 0 && x.c > 0) };
     for (const f of TBL_FIELDS) nv[f] = $('tb_' + f).value.trim();
     const mr = Math.floor(Number($('tb_maxR').value)), mc = Math.floor(Number($('tb_maxC').value));
     nv.maxR = mr > 0 ? mr : 0; nv.maxC = mc > 0 ? mc : 0;

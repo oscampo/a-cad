@@ -80,4 +80,31 @@ t('marco: separadores, margenes y sin borde', () => {
   assert.equal(lines(m({ inner: '', border: 0 })), 0);
   assert.ok(m({ padx: 1 }).w > m({ padx: 0.2 }).w && m({ pady: 0.5 }).hh > m({ pady: 0.05 }).hh);
 });
+t('reglas de resaltado por valor, fila y columna', () => {
+  const T = buildTable({ src: '[1,20;30,4]', rules: [{ when: 'v>10', bg: '#ff0000' }, { when: 'i==2 and j==2', b: true, fg: '#00ff00' }] }, ev).T;
+  const c = (r, k) => T.rows[r].cells[k];
+  assert.equal(c(0, 1).bg, '#ff0000'); assert.equal(c(1, 0).bg, '#ff0000'); assert.ok(!c(0, 0).bg);
+  assert.equal(c(1, 1).b, true); assert.equal(c(1, 1).col, '#00ff00');
+  assert.equal(c(0, 1).col, '#ffffff'); // texto legible sobre el rojo
+  assert.ok(T.rows.every((r) => r.cells.every((x) => x._c === undefined)));
+});
+t('excepciones por celda mandan sobre las reglas; una regla con error avisa', () => {
+  const T = buildTable({ src: '[1,2]', rules: [{ when: 'v>0', bg: '#111111' }], cells: [{ r: 1, c: 2, bg: '#ffff00', al: 'r' }] }, ev).T;
+  assert.equal(T.rows[0].cells[0].bg, '#111111'); assert.equal(T.rows[0].cells[1].bg, '#ffff00'); assert.equal(T.rows[0].cells[1].al, 'r');
+  assert.match(buildTable({ src: '[1,2]', rules: [{ when: 'nada(v)', bg: '#111111' }] }, ev).err, /Regla 1/);
+  const S = buildTable({ src: '["a","bb"]', rules: [{ when: 'strcmp(v; "bb")', b: true }] }, ev).T;
+  assert.ok(!S.rows[0].cells[0].b && S.rows[0].cells[1].b);
+});
+t('las reglas llegan a las celdas de las sub-tablas (d es el nivel, i y j van dentro de la sub-tabla)', () => {
+  const nested = () => ({ cells: [[{ obj: { m: [[1, 2], [3, 4]] } }, { v: 9, r: false }]] });
+  const T = buildTable({ src: 'zz', rules: [{ when: 'd==1 and v==3', bg: '#ff0000' }, { when: 'd==0 and v==9', bg: '#00ff00' }] }, (src, extra) => (src === 'zz' ? nested() : ev(src, extra))).T;
+  const sub = T.rows[0].cells[0].sub;
+  assert.equal(sub.rows[1].cells[0].bg, '#ff0000'); assert.ok(!sub.rows[0].cells[0].bg);
+  assert.equal(T.rows[0].cells[1].bg, '#00ff00');
+  assert.ok(!JSON.stringify(T).includes('_c'));
+});
+t('una regla numerica no falla con celdas de texto: simplemente no aplica', () => {
+  const T = buildTable({ src: '["a",15]', rules: [{ when: 'v==15', bg: '#ff0000' }] }, ev).T;
+  assert.ok(!T.rows[0].cells[0].bg && T.rows[0].cells[1].bg === '#ff0000');
+});
 console.log(`\n${passed} pruebas de tablas del dibujo pasaron`);
