@@ -879,7 +879,7 @@ They are written in brackets: the comma separates the elements of a row, the sem
   size(B)=[2, 1]
   ```
 
-- **`A_(i,j)`**: Element of a matrix (row, column).
+- **`A_(i,j)`**: Element of a matrix (row, column). With **a single index** in a matrix it counts by columns, like `find`: `A_(3)` is the third element going down the first column and then the second, and `A_(find(A > 3))` gives those values (in a row). So `M_(find(M == "[Vie]"))` returns the element that `find` found.
 
   Example:
 

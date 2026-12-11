@@ -52,7 +52,7 @@ t('un vector de cadenas: s_(2..3) es un vector de cadenas, de una sola es una ca
 
 t('errores claros: al reves, fuera de rango, dos indices a una matriz', () => {
   err('A_(3..2,1)', /pides las filas 3\.\.2 y hay 3 \(de menor a mayor/); err('A_(1..4,1)', /1\.\.4 y hay 3/); err('A_(1,2..9)', /las columnas 2\.\.9 y hay 3/);
-  err('N_(3..9)', /pides 3\.\.9 y tiene 4 cadenas/); err('A_(1..2)', /lleva dos índices/); err('A_(0..1,1)', /pides las filas 0\.\.1/);
+  err('N_(3..9)', /pides 3\.\.9 y tiene 4 cadenas/); err('A_(1..10)', /fuera de rango.*3×3.*elemento 10/); err('A_(3..2)', /va de menor a mayor/); err('A_(0..1,1)', /pides las filas 0\.\.1/);
 });
 
 t('en un texto del dibujo: definir una matriz y operar sus partes', () => {

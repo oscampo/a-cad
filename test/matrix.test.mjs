@@ -269,7 +269,7 @@ t('indices: un nombre que existe es esa variable; errores claros', () => {
   assert.equal(num('k_(total)', { k: { vec: [1, 2, 3] }, 'k_(total)': { v: 7, r: false } }), 7); // variable con subindice de texto
   fails('v_4', /fuera de rango.*vector de 3.*elemento 4/, IV);
   fails('v_0', /fuera de rango/, IV);
-  fails('A_3', /matriz de 2×2: lleva dos índices/, IV);
+  fails('A_5', /fuera de rango.*matriz de 2×2 \(4 elementos\).*elemento 5/, IV); // un solo indice en una matriz: por columnas (A_3 es A_(1,2))
   fails('A_(3,1)', /fuera de rango.*fila 3, columna 1/, IV);
   fails('A_(1,2,3)', /dos/, IV);
   fails('v_(1.5)', /entero/, IV);
@@ -478,6 +478,20 @@ t('if() con una condicion vector o matriz: elemento a elemento; cada rama es un 
   const doc = { pts: { p: { x: 0, y: 0 } }, lines: {}, circles: {}, arcs: {}, cons: {}, ellipses: {}, splines: {}, hatches: {}, traces: {}, texts: {} };
   doc.texts.t1 = { pt: 'p', h: 1, font: '', text: '$h_{1}:3000$\n$s(h):if(h>h_{1}; 0.3; 20)$\n$s([5000; 1000; 3000])=$ | $s(4000)=$' }; // una funcion propia con if recibe una columna
   assert.equal(plainText(textValue(doc, doc.texts.t1)).split('\n').pop(), '$s([5000; 1000; 3000])=[0.3; 20; 20]$ | $s(4000)=0.3$');
+});
+
+t('un solo indice en una matriz cuenta por columnas, como find: A_(18), A_(find(A > 3)), end', () => {
+  const A = { mat: [[1, 2, 3], [4, 5, 6]] };
+  const e = (x) => evalExpr(x, { vars: { A, B: { mat: [[1, 2], [3, 4]], mi: [[0, 0], [5, 0]] } }, allowMat: true, allowCplx: true });
+  assert.equal(e('A_(3)').value, 2); assert.equal(e('A_(2)').value, 4); assert.equal(e('A_(end)').value, 6); assert.equal(e('A_(end-1)').value, 3);
+  assert.deepEqual(e('A_(2..4)').mat, [[4, 2, 5]]); assert.deepEqual(e('A_(find(A > 2))').mat, [[4, 5, 3, 6]]);
+  assert.equal(e('A_(find(A == 5))').value, 5); assert.equal(e('sum(A_(find(A > 2)))').value, 18);
+  assert.equal(e('A_(2)').value, e('A_(2,1)').value); // el mismo elemento
+  assert.equal(e('B_(2)').im, 5);
+  assert.throws(() => e('A_(7)'), /fuera de rango.*2×3.*elemento 7/); assert.throws(() => e('A_(0)'), /fuera de rango/); assert.throws(() => e('A_(:)'), /«:» solo/);
+  assert.equal(e('[1,2;3,4]_(3)').value, 2); // tambien sobre un valor calculado
+  const C = evalExpr('([1,"a";3,"b"])_(find([1,"a";3,"b"]=="b"))', { vars: {}, allowMat: true, allowCplx: true });
+  assert.equal(C.str, 'b'); // y sobre una matriz con texto: M_(find(M == "[Vie]")) devuelve ese mismo texto
 });
 
 console.log(`\n${passed} pruebas de vectores y matrices pasaron`);

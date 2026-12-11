@@ -314,6 +314,8 @@ export const EN = {
   "Tamaño (×)": "Size (×)",
   "Tamaño de la letra, como múltiplo del de la zona": "Font size, as a multiple of the zone's",
   "No se compara una celda que guarda una matriz: elige su contenido, p. ej. M_(2,1)_(3,4)": "A cell that holds a matrix is not compared: pick its content, e.g. M_(2,1)_(3,4)",
+  "El rango «{0}..{1}» de «{2}» va de menor a mayor": "The range «{0}..{1}» of «{2}» must go from lower to higher",
+  "Índice fuera de rango: «{0}» es una matriz de {1}×{2} ({3} elementos) y pides el elemento {4}": "Index out of range: «{0}» is a {1}×{2} matrix ({3} elements) and you ask for element {4}",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",
