@@ -393,6 +393,12 @@ function readingItems(doc, probes = []) {
   }
   return rows.flatMap((r) => r.sort((a, b) => a.left - b.left || a.n - b.n));
 }
+// El lugar de un texto en el orden de lectura: { top, left }. Para pedir «lo que existe aqui» (varsAt) desde su propio campo de edicion;
+// top va un pelo por encima para que el texto no se vea a si mismo (lo que define el mismo texto no existe todavia al escribirlo).
+export function textReadPos(doc, tid) {
+  const it = readingItems(doc).find((i) => i.tid === tid);
+  return it ? { top: it.top + 1e-6, left: it.left } : null;
+}
 // Los textos (con definiciones o salidas) en orden de lectura: [[id, texto]].
 export const textOrder = (doc) => readingItems(doc).map((it) => [it.tid, it.t]);
 

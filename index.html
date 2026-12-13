@@ -83,6 +83,17 @@ main { display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
 @media (max-width: 640px) { #ccDet { display: none; } }
 #ccParam { position: absolute; z-index: 30; font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px; box-shadow: 0 4px 14px rgba(0,0,0,.14); white-space: nowrap; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 #ccParam b { color: var(--accent); }
+.spPop { position: fixed; z-index: 1000; background: var(--bg); color: var(--fg, inherit); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 22px rgba(0,0,0,.22); overflow: hidden; width: 280px; max-width: calc(100vw - 8px); }
+.spPop[hidden] { display: none; }
+.spList { list-style: none; margin: 0; padding: 3px; max-height: 240px; overflow: auto; }
+.spList li { display: flex; gap: 8px; align-items: center; padding: 3px 8px; border-radius: 5px; cursor: pointer; font: 14px ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; min-height: 30px; }
+@media (pointer: coarse) { .spList li { min-height: 40px; } }
+.spList li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.spList .k { width: 20px; height: 20px; border-radius: 5px; flex: none; display: grid; place-items: center; font: 700 10px system-ui, sans-serif; color: #fff; }
+.spList .k-local { background: #0369a1; } .spList .k-kw { background: #be123c; } .spList .k-var { background: #0f766e; } .spList .k-fn { background: #7c3aed; } .spList .k-lib { background: #c2410c; } .spList .k-dim { background: var(--accent); } .spList .k-el { background: #6b7280; } .spList .k-builtin { background: #9333ea; }
+.spDet { padding: 5px 10px; border-top: 1px solid var(--line); font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); min-height: 1.4em; overflow-wrap: anywhere; }
+.spBtn { position: absolute; top: 3px; right: 6px; min-height: 0; padding: 0 6px; font: 600 12px system-ui, sans-serif; border-radius: 5px; opacity: .75; z-index: 2; }
+.spBtn[hidden] { display: none; }
 #txLive { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 2px 6px; border: 0; outline: 0; background: transparent; color: var(--fg); resize: none; overflow-x: auto; overflow-y: hidden; white-space: pre; line-height: 1.25; min-height: 0; }
 /* Lo escrito no se parte en lineas: una expresion larga se recorre con una barra (visible tambien en iPad, donde las del sistema se esconden). */
 #txLive::-webkit-scrollbar { height: 9px; }

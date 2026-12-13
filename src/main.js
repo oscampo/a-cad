@@ -38,8 +38,9 @@ import { attachAutoPair } from './autopair.js';
 import { createMatrixEditor } from './matrixedit.js';
 import { matrixAtPos, matrixLiterals, isMatrixOnly } from './matrixgrid.js';
 import { attachGreek } from './greek.js';
-import { migrateCalcDoc, calcStmts } from './tvars.js';
+import { migrateCalcDoc, calcStmts, textReadPos } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
+import { attachScriptComplete } from './scriptpad.js';
 import { isScript, parseScript } from './script.js';
 import { suggest, openCall, defSource, builtinInfo } from './complete.js';
 import * as gh from './github.js';
@@ -6551,6 +6552,16 @@ function openProps(h, extra) {
     };
     taFont(); ta.addEventListener('input', taFont);
     ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
+    // sugerencias en el script (lo del documento en ese lugar de la pagina, los nombres del propio script y las palabras for, if, return…): antes que la sangria, para que Enter y Tab acepten
+    const spc = attachScriptComplete(ta, {
+      doc: () => doc, host: $('dlgR'), mode: ccMode, active: isSc,
+      where: () => { const o2 = propObj(), at = o2 && textReadPos(doc, propT.id), P = o2 && doc.pts[o2.pt]; return at || { top: P?.y ?? 0, left: P?.x ?? 0 }; },
+    });
+    const spBtn = document.createElement('button');
+    spBtn.type = 'button'; spBtn.textContent = 'ƒx'; spBtn.title = tr('Sugerencias: nombres del script, variables, funciones y palabras (Ctrl+Espacio)'); spBtn.setAttribute('aria-label', tr('Sugerencias'));
+    spBtn.className = 'spBtn'; spBtn.onpointerdown = (e) => e.preventDefault(); spBtn.onclick = () => { ta.focus(); spc.show(); };
+    taBox.style.position = 'relative'; taBox.appendChild(spBtn);
+    const spBtnShow = () => { spBtn.hidden = !isSc(); }; spBtnShow(); ta.addEventListener('input', spBtnShow);
     ta.addEventListener('keydown', (e) => { if (isSc()) codeKeyEvent(e, ta); });
     ta.onchange = () => {
       if (!ta.value.trim()) { ta.value = propObj().text; return; }
@@ -7935,6 +7946,6 @@ async function boot() {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkGhNew(); });
   setTimeout(() => checkGhNew(true), 2000); // al arrancar, con el dibujo ya restaurado del autoguardado
-  window.__cad = { snd: { importFile: importSoundFile, play: playSounds }, blobs: { get: blobGet, has: blobHas, entries: blobEntries, ready: () => blobsReady }, load: (d) => { loadDoc(d); fitView(); afterChange(); draw(); }, hitTest, get doc() { return doc; }, select: (s) => { sel = s; afterChange(); }, box: (x0, y0, x1, y1) => { finishBox({ p0: { x: x0, y: y0 } }, { x: x1, y: y1 }); return sel.map((s) => s.k + ':' + s.id); }, get view() { return view; }, solve, setTool, toScreen, toModel, applyCon, get sel() { return sel; }, set sel(v) { sel = v; afterChange(); }, pdfSheets, makePdf };
+  window.__cad = { openProps: (h, x) => openProps(h, x), snd: { importFile: importSoundFile, play: playSounds }, blobs: { get: blobGet, has: blobHas, entries: blobEntries, ready: () => blobsReady }, load: (d) => { loadDoc(d); fitView(); afterChange(); draw(); }, hitTest, get doc() { return doc; }, select: (s) => { sel = s; afterChange(); }, box: (x0, y0, x1, y1) => { finishBox({ p0: { x: x0, y: y0 } }, { x: x1, y: y1 }); return sel.map((s) => s.k + ':' + s.id); }, get view() { return view; }, solve, setTool, toScreen, toModel, applyCon, get sel() { return sel; }, set sel(v) { sel = v; afterChange(); }, pdfSheets, makePdf };
 }
 boot();

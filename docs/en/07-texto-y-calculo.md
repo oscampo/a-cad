@@ -49,6 +49,7 @@ Tap where the insertion point goes and type right there, no dialog. What you typ
   - **Detail.** Next to it you see the detail: the drawn definition, the value at that place, or the help and an example. The help of a script is the `#` lines that follow its signature.
   - **Keys.** With the list open, Enter or Tab accept, the arrows choose and Esc closes it without deleting what you typed.
   - **Signature.** While you type the values of a function, a pill above the entry shows its signature with the current argument highlighted.
+  - **In scripts.** In the **Text** field of a script's properties, the list adds the script's own names (parameters, variables, `for` counters and local functions) and the words `for`, `while`, `if`, `elif`, `else`, `return`, `break` and `continue`. Enter or Tab accepts (it does not indent); Esc closes it without closing the window; the field's `ƒx` button opens it on demand. It does not suggest in the signature, in comments or in strings.
   - **Mode.** In **Settings → Suggestions while typing** you choose: automatic (they appear after 2 letters; the default on the PC and the iPad) or on request (the default on the phone).
 
 - **Blue badge**: Next to the corner of the entry: `α` is an equation, `A` is plain text and `{}` a script.

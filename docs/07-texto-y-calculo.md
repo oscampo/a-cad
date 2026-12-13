@@ -49,6 +49,7 @@ Toca donde va el punto de inserción y escribe ahí mismo, sin ventana. Lo que e
   - **Detalle.** Al lado se ve el detalle: la definición dibujada, el valor en ese lugar, o la ayuda y un ejemplo. La ayuda de un script son las líneas `#` que siguen a su firma.
   - **Teclas.** Con la lista abierta, Enter o Tab aceptan, las flechas eligen y Esc la cierra sin borrar lo escrito.
   - **Firma.** Mientras escribes los valores de una función, una pastilla sobre la entrada muestra su firma con el argumento actual resaltado.
+  - **En scripts.** En el campo **Texto** de las propiedades de un script, la lista suma los nombres propios del script (parámetros, variables, contadores de `for` y funciones locales) y las palabras `for`, `while`, `if`, `elif`, `else`, `return`, `break` y `continue`. Con Enter o Tab acepta (no sangra); Esc la cierra sin cerrar la ventana; el botón `ƒx` del campo la abre a pedido. No sugiere en la firma, en comentarios ni en cadenas.
   - **Modo.** En **Configuración → Sugerencias al escribir** se elige: automáticas (aparecen con 2 letras; por defecto en el PC y el iPad) o a pedido (por defecto en el celular).
 
 - **Insignia azul**: Junto a la esquina de la entrada: `α` es una ecuación, `A` es texto normal y `{}` un script.

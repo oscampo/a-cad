@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- Scripts: **sugerencias al escribir en el campo Texto de las propiedades de un script**: nombres propios del script (parámetros, variables, contadores de `for`, funciones locales), las palabras `for`, `while`, `if`, `elif`, `else`, `return`, `break`, `continue` y lo que existe en ese lugar de la página. Enter o Tab aceptan, Esc cierra la lista sin cerrar la ventana, Ctrl+Espacio o el botón `ƒx` la abren a pedido.
 
 - Herramientas: **`sm2acad` traduce la sumatoria de SMath**: `sum(expr; k; desde; hasta)` pasa a `sumatoria(expr; k; desde; hasta)` (antes quedaba igual y A-CAD daba «No reconozco «k»»). Si el inicio es `Clear(k)` (lo que usa el calendario para dejar `k` libre) se toma como 1 y el conversor lo avisa, porque es un supuesto sobre SMath. `sum(v)` sin índice no cambia.
 - Scripts: **un bloque `%` puede definir solo funciones** (cada una con su cuerpo debajo, con sangría), sin «el bloque no tiene ningún paso»; y **las variables que asigna el cuerpo de una función ya no pasan a ser variables del dibujo** (un bloque con `JC_{DOY}(Y; M; D):` y su `m:[31, 28, …]` local creaba una `m` global que pisaba la del dibujo). Un bloque crea solo sus propias variables y sus funciones.

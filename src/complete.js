@@ -85,7 +85,7 @@ export function memberNames(vars, base) {
 // Orden: primero lo que empieza igual (sin distinguir mayusculas, como SMath), luego lo que empieza igual sin «_()'», luego lo que lo contiene y, desde
 // 2 letras, lo que tiene esas letras en orden («csu» -> «C_(surf)»). A igual coincidencia: lo del documento, las cotas, las bibliotecas,
 // las funciones de A-CAD y los elementos; y el nombre mas corto.
-const RANK = { var: 0, fn: 0, dim: 1, lib: 2, builtin: 3, el: 4 };
+const RANK = { local: -1, var: 0, fn: 0, dim: 1, lib: 2, kw: 2.5, builtin: 3, el: 4 };
 export function rankNames(list, q, max = 50) {
   const nq = normKey(q), out = [];
   for (const it of list) {
