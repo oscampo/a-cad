@@ -1,3 +1,4 @@
+import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats } from './solver.js';
 import {
@@ -7947,7 +7948,7 @@ async function boot() {
   syncPanel(); updateButtons(); resize();
   if (graphHold) toast(`La página se cerró al calcular una gráfica (avance ${Math.round((graphHold.p || 0) * 100)} %, ${Math.round((graphHold.ms || 0) / 100) / 10} s). Las gráficas quedan en pausa: toca una para calcularla.`);
   if (!Object.keys(doc.pts).length) fitView();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !PREVIEW) { // una vista previa no registra el suyo: comparte el cache con el de la version real
     navigator.serviceWorker.register('sw.js').then((reg) => reg.update()).catch(() => {}); // reg.update(): mira si hay un service worker nuevo en cada arranque
     document.addEventListener('visibilitychange', checkNewBuild);
   }

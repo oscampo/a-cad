@@ -1,0 +1,98 @@
+name: Preview
+
+# Publica una rama en https://<usuario>.github.io/<repo>/preview/<rama>/ para probarla (por ejemplo en el iPad) ANTES de fusionarla a main.
+# Se lanza a mano: Actions > Preview > Run workflow, con el nombre de la rama (y «remove» para quitar una vista previa).
+#
+# Como funciona: compila la rama con PREVIEW_NAME (ver vite.config.js y src/scope-boot.js: la vista previa aisla su almacenamiento, no registra el
+# service worker y muestra una franja «PREVIEW»), la guarda en la rama «previews» (carpeta <rama>/) y lanza pages.yml, que publica main
+# MAS lo que haya en «previews». Se conservan las 5 vistas previas mas recientes.
+#
+# No ejecuta las pruebas: check.yml ya las corre en cada push de la rama.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Rama a publicar (ej. claude/editor-script-1797170897)'
+        required: true
+        type: string
+      remove:
+        description: 'Quitar esta vista previa en lugar de publicarla'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+# Una a la vez: dos ejecuciones empujando a «previews» se pisarian
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ inputs.branch }}
+      REMOVE: ${{ inputs.remove }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Nombre de la vista previa
+        run: |
+          # la rama llega por el entorno (no se pega en el script): solo caracteres de nombre de rama, y «/» pasa a «-»
+          if ! printf '%s' "$BRANCH" | grep -Eq '^[A-Za-z0-9._/-]{1,100}$'; then echo "Nombre de rama no valido" >&2; exit 1; fi
+          if [ "$BRANCH" = "main" ]; then echo "main no es una vista previa" >&2; exit 1; fi
+          echo "NAME=$(printf '%s' "$BRANCH" | tr '/' '-')" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        if: env.REMOVE != 'true'
+        with:
+          ref: ${{ inputs.branch }}
+          path: src
+
+      - uses: actions/setup-node@v4
+        if: env.REMOVE != 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+
+      - name: Compilar la rama
+        if: env.REMOVE != 'true'
+        working-directory: src
+        run: |
+          npm ci
+          PREVIEW_NAME="$NAME" npm run build
+
+      - name: Guardar en la rama previews
+        run: |
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$URL" previews >/dev/null 2>&1; then
+            git clone --depth 1 --branch previews "$URL" pv
+          else
+            git init -q pv && git -C pv checkout -q --orphan previews && git -C pv remote add origin "$URL"
+          fi
+          cd pv
+          rm -rf "./$NAME"
+          if [ "$REMOVE" != "true" ]; then
+            mkdir -p "$NAME" && cp -r ../src/dist/. "$NAME"/
+            date +%s > "$NAME/.stamp"
+          fi
+          # se conservan las 5 mas recientes
+          for d in */; do d="${d%/}"; [ -f "$d/.stamp" ] && echo "$(cat "$d/.stamp") $d"; done | sort -rn | tail -n +6 | cut -d' ' -f2- | while read -r old; do rm -rf "./$old"; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "preview: $NAME ($([ "$REMOVE" = "true" ] && echo quitada || echo publicada))" || { echo "Sin cambios"; exit 0; }
+          git push origin HEAD:previews
+
+      - name: Publicar el sitio (main + vistas previas)
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: Resumen
+        run: |
+          OWNER="${GITHUB_REPOSITORY%%/*}"; REPO="${GITHUB_REPOSITORY#*/}"
+          if [ "$REMOVE" = "true" ]; then echo "Vista previa $NAME quitada (el sitio se vuelve a publicar en unos minutos)." >> "$GITHUB_STEP_SUMMARY"
+          else echo "Vista previa: https://${OWNER}.github.io/${REPO}/preview/${NAME}/ (disponible cuando termine el despliegue de Pages, unos minutos)" >> "$GITHUB_STEP_SUMMARY"; fi

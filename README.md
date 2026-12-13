@@ -86,6 +86,7 @@ Otras carpetas y publicación:
 
 - `test/`: pruebas en Node. Ejecuta una con `node test/<archivo>.test.mjs`.
 - **Publicación de la app:** cada push a `main` se publica en GitHub Pages (`.github/workflows/pages.yml`).
+- **Vista previa de una rama** (para probarla, por ejemplo en el iPad, antes de fusionar): Actions → *Preview* → *Run workflow* con el nombre de la rama (`remove` la quita). La publica en `https://<usuario>.github.io/<repo>/preview/<rama>/` unos minutos después (`.github/workflows/preview.yml` guarda la compilación en la rama `previews` y `pages.yml` la publica junto a `main`; se conservan las 5 más recientes). La vista previa tiene un almacenamiento propio (el autoguardado, los ajustes y la sesión de GitHub de la versión de uso no se ven ni se tocan: hay que abrir los dibujos desde archivo), no registra el service worker y muestra «PREVIEW <rama>» en el título y en una franja roja.
 - **Publicación de un Release:** una etiqueta `vX.Y.Z` crea el Release con las notas de su sección en `CHANGELOG.md` (`.github/workflows/release.yml`).
 
 ## Créditos
