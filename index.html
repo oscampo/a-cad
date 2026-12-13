@@ -94,6 +94,16 @@ main { display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
 .spDet { padding: 5px 10px; border-top: 1px solid var(--line); font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); min-height: 1.4em; overflow-wrap: anywhere; }
 .spBtn { position: absolute; top: 3px; right: 6px; min-height: 0; padding: 0 6px; font: 600 12px system-ui, sans-serif; border-radius: 5px; opacity: .75; z-index: 2; }
 .spBtn[hidden] { display: none; }
+.spFindBtn { right: 46px; font-size: 15px; }
+.spFind { flex: 1 1 100%; width: 100%; box-sizing: border-box; margin-top: 6px; display: grid; gap: 6px; }
+.spFind[hidden] { display: none; }
+.spFind .spRow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.spFind input { flex: 1 1 140px; min-width: 0; min-height: 34px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--btn); color: inherit; font: 14px ui-monospace, Menlo, Consolas, monospace; }
+.spFind button { min-height: 34px; min-width: 34px; padding: 0 8px; border-radius: 7px; font: 14px system-ui, sans-serif; }
+.spFind button:disabled { opacity: .4; }
+.spFind .spTog[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, var(--btn)); color: var(--fg, #111); outline: 1px solid var(--accent); }
+.spFind .spCount { font-size: 13px; color: var(--muted); min-width: 4.5em; text-align: right; }
+.spFind .spCount.none { color: var(--warn); }
 #txLive { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 2px 6px; border: 0; outline: 0; background: transparent; color: var(--fg); resize: none; overflow-x: auto; overflow-y: hidden; white-space: pre; line-height: 1.25; min-height: 0; }
 /* Lo escrito no se parte en lineas: una expresion larga se recorre con una barra (visible tambien en iPad, donde las del sistema se esconden). */
 #txLive::-webkit-scrollbar { height: 9px; }

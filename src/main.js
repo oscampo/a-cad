@@ -40,7 +40,7 @@ import { matrixAtPos, matrixLiterals, isMatrixOnly } from './matrixgrid.js';
 import { attachGreek } from './greek.js';
 import { migrateCalcDoc, calcStmts, textReadPos } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
-import { attachScriptComplete, attachIndentGuides } from './scriptpad.js';
+import { attachScriptComplete, attachIndentGuides, attachScriptFind } from './scriptpad.js';
 import { isScript, parseScript } from './script.js';
 import { suggest, openCall, defSource, builtinInfo } from './complete.js';
 import * as gh from './github.js';
@@ -6563,6 +6563,12 @@ function openProps(h, extra) {
     taBox.style.position = 'relative'; taBox.appendChild(spBtn);
     const spBtnShow = () => { spBtn.hidden = !isSc(); }; spBtnShow(); ta.addEventListener('input', spBtnShow);
     const guides = attachIndentGuides(ta, taBox, { active: isSc }); // lineas verticales por nivel de sangria, detras del texto
+    const finder = attachScriptFind(ta, taBox, { active: isSc, guides }); // Ctrl+F o la lupa: buscar y reemplazar en este texto
+    const fBtn = document.createElement('button');
+    fBtn.type = 'button'; fBtn.textContent = '⌕'; fBtn.title = tr('Buscar y reemplazar en el script (Ctrl+F)'); fBtn.setAttribute('aria-label', tr('Buscar en el script'));
+    fBtn.className = 'spBtn spFindBtn'; fBtn.onpointerdown = (e) => e.preventDefault(); fBtn.onclick = () => finder.toggle();
+    taBox.appendChild(fBtn);
+    const fBtnShow = () => { fBtn.hidden = !isSc(); }; fBtnShow(); ta.addEventListener('input', fBtnShow);
     ta.addEventListener('keydown', (e) => { if (isSc()) codeKeyEvent(e, ta); });
     ta.onchange = () => {
       if (!ta.value.trim()) { ta.value = propObj().text; return; }

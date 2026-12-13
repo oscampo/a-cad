@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- Scripts: **guías de indentación y buscar/reemplazar** en el campo Texto de las propiedades de un script. Una guía vertical por cada nivel de sangría; `Ctrl+F` o el botón `⌕` abren una barra con coincidencias resaltadas, `Aa` (mayúsculas), `ab|` (palabra completa, que entiende nombres como `JC_{DN}` o `ε`), siguiente/anterior, reemplazar y reemplazar todo (Deshacer del navegador sigue sirviendo). Sin expresiones regulares.
 - Scripts: **sugerencias al escribir en el campo Texto de las propiedades de un script**: nombres propios del script (parámetros, variables, contadores de `for`, funciones locales), las palabras `for`, `while`, `if`, `elif`, `else`, `return`, `break`, `continue` y lo que existe en ese lugar de la página. Enter o Tab aceptan, Esc cierra la lista sin cerrar la ventana, Ctrl+Espacio o el botón `ƒx` la abren a pedido.
 
 - Herramientas: **`sm2acad` traduce la sumatoria de SMath**: `sum(expr; k; desde; hasta)` pasa a `sumatoria(expr; k; desde; hasta)` (antes quedaba igual y A-CAD daba «No reconozco «k»»). Si el inicio es `Clear(k)` (lo que usa el calendario para dejar `k` libre) se toma como 1 y el conversor lo avisa, porque es un supuesto sobre SMath. `sum(v)` sin índice no cambia.
