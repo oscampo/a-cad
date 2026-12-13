@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- Herramientas: **vista previa de ramas** en `/preview/<rama>/` del sitio de GitHub Pages, lanzada a mano desde Actions → Preview, para probar una rama (en el iPad, por ejemplo) antes de fusionarla. Cada vista previa aísla su almacenamiento (localStorage e IndexedDB con prefijo propio), no registra el service worker y se marca con una franja «PREVIEW».
 
 - Herramientas: **`sm2acad` traduce la sumatoria de SMath**: `sum(expr; k; desde; hasta)` pasa a `sumatoria(expr; k; desde; hasta)` (antes quedaba igual y A-CAD daba «No reconozco «k»»). Si el inicio es `Clear(k)` (lo que usa el calendario para dejar `k` libre) se toma como 1 y el conversor lo avisa, porque es un supuesto sobre SMath. `sum(v)` sin índice no cambia.
 - Scripts: **un bloque `%` puede definir solo funciones** (cada una con su cuerpo debajo, con sangría), sin «el bloque no tiene ningún paso»; y **las variables que asigna el cuerpo de una función ya no pasan a ser variables del dibujo** (un bloque con `JC_{DOY}(Y; M; D):` y su `m:[31, 28, …]` local creaba una `m` global que pisaba la del dibujo). Un bloque crea solo sus propias variables y sus funciones.
