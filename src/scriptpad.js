@@ -2,6 +2,7 @@
 // Una sola lista en toda la pagina: se reasigna al campo que se esta editando.
 import { scriptSuggest } from './scriptcomplete.js';
 import { tr as t } from './i18n.js';
+import { guideLevels } from './codeedit.js';
 
 const K = { local: 'v', var: 'x', fn: 'ƒ', lib: 'B', dim: 'D', el: 'p', builtin: 'ƒ', kw: '¶' };
 let pop = null, cur = null; // cur: { ta, deps, items, ctx, hot, forced }
@@ -107,4 +108,54 @@ export function attachScriptComplete(ta, deps) {
   ta.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ta) { cur = me; close(); } }, 120));
   ta.addEventListener('scroll', () => { if (cur === me && pop && !pop.hidden) render(); });
   return { show: () => { mine(); update(true); }, close: () => { cur = me; close(); } };
+}
+
+// ---- Guias de indentacion: una linea vertical tenue por cada nivel de sangria (2 espacios), en una capa detras del campo (que es transparente).
+// Monoespaciado y sin partir lineas (el campo de un script ya es asi): el ancho de un caracter y la altura de una linea se miden una vez por cambio.
+// Las lineas en blanco heredan los niveles de las vecinas (el menor de la anterior y la siguiente con texto), para que la guia no se corte.
+export function attachIndentGuides(ta, box, { active }) {
+  const layer = document.createElement('div'), inner = document.createElement('div');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none;z-index:0';
+  inner.style.cssText = 'position:absolute;left:0;top:0;will-change:transform';
+  layer.appendChild(inner); box.appendChild(layer);
+  ta.style.position = 'relative'; ta.style.zIndex = '1';
+  let last = '';
+  const metrics = () => {
+    const cs = getComputedStyle(ta), probe = document.createElement('div');
+    probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs.font};letter-spacing:${cs.letterSpacing}`;
+    probe.textContent = 'M'.repeat(20) + '\nM'; document.body.appendChild(probe);
+    const r = probe.getBoundingClientRect(), m = { w: r.width / 20, h: r.height / 2 };
+    probe.remove(); return m;
+  };
+  const place = () => {
+    layer.style.left = ta.offsetLeft + ta.clientLeft + 'px'; layer.style.top = ta.offsetTop + ta.clientTop + 'px';
+    layer.style.width = ta.clientWidth + 'px'; layer.style.height = ta.clientHeight + 'px';
+    inner.style.transform = `translate(${-ta.scrollLeft}px,${-ta.scrollTop}px)`;
+  };
+  const build = () => {
+    layer.hidden = !active();
+    if (layer.hidden) { last = ''; return; }
+    const cs = getComputedStyle(ta), key = ta.value + '|' + cs.font + '|' + ta.clientWidth;
+    place();
+    if (key === last) return;
+    last = key;
+    const m = metrics(), step = m.w * 2, lv = guideLevels(ta.value);
+    inner.style.padding = `${parseFloat(cs.paddingTop)}px 0 0 ${parseFloat(cs.paddingLeft)}px`;
+    inner.textContent = '';
+    const line = 'color-mix(in srgb, var(--muted) 38%, transparent)';
+    const frag = document.createDocumentFragment();
+    for (const n of lv) {
+      const row = document.createElement('div');
+      row.style.cssText = `height:${m.h}px;width:${Math.max(1, n) * step}px;` + (n > 0 ? `background:repeating-linear-gradient(90deg,${line} 0 1px,transparent 1px ${step}px)` : '');
+      frag.appendChild(row);
+    }
+    inner.appendChild(frag);
+  };
+  ta.addEventListener('input', build);
+  ta.addEventListener('scroll', place);
+  ta.addEventListener('focus', build);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(build).observe(ta);
+  build();
+  return { refresh: () => { last = ''; build(); } };
 }

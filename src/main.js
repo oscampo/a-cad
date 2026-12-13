@@ -40,7 +40,7 @@ import { matrixAtPos, matrixLiterals, isMatrixOnly } from './matrixgrid.js';
 import { attachGreek } from './greek.js';
 import { migrateCalcDoc, calcStmts, textReadPos } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
-import { attachScriptComplete } from './scriptpad.js';
+import { attachScriptComplete, attachIndentGuides } from './scriptpad.js';
 import { isScript, parseScript } from './script.js';
 import { suggest, openCall, defSource, builtinInfo } from './complete.js';
 import * as gh from './github.js';
@@ -6562,6 +6562,7 @@ function openProps(h, extra) {
     spBtn.className = 'spBtn'; spBtn.onpointerdown = (e) => e.preventDefault(); spBtn.onclick = () => { ta.focus(); spc.show(); };
     taBox.style.position = 'relative'; taBox.appendChild(spBtn);
     const spBtnShow = () => { spBtn.hidden = !isSc(); }; spBtnShow(); ta.addEventListener('input', spBtnShow);
+    const guides = attachIndentGuides(ta, taBox, { active: isSc }); // lineas verticales por nivel de sangria, detras del texto
     ta.addEventListener('keydown', (e) => { if (isSc()) codeKeyEvent(e, ta); });
     ta.onchange = () => {
       if (!ta.value.trim()) { ta.value = propObj().text; return; }
