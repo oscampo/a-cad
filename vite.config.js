@@ -7,4 +7,4 @@ const git = (cmd) => execSync(cmd, { cwd: new URL('.', import.meta.url), stdio: 
 let build = 'dev';
 try { build = git('git rev-parse --short HEAD') + (git('git status --porcelain') ? '+' : ''); } catch { /* sin git: queda «dev» */ }
 
-export default defineConfig({ base: './', build: { target: 'es2022' }, define: { __BUILD__: JSON.stringify(build) } });
+export default defineConfig({ base: './', build: { target: 'es2022' }, define: { __BUILD__: JSON.stringify(build), __PREVIEW__: JSON.stringify(process.env.PREVIEW_NAME || '') } });
