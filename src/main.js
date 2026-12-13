@@ -6642,10 +6642,10 @@ function openProps(h, extra) {
         const bad = textVarErrors(doc).find((e) => !before.some((b) => b.key === e.key));
         if (bad) toast('⚠ ' + bad.msg, 8000);
       };
-      body.appendChild(propRow('Ejecución manual (el texto no se ejecuta solo: no calcula ni define nada, y si dibuja, solo al pulsar ▶; desmárcala para que se ejecute automáticamente)', mn));
+      body.appendChild(propRow('Ejecución manual', mn));
     }
-    if (isScript(o.text)) body.appendChild(propRow('Mostrar el código en el dibujo (si no, solo su nombre)', shc));
-    else if (o.lib) body.appendChild(propRow('Mostrar sus nombres públicos en el dibujo (si no, solo su nombre)', shc));
+    if (isScript(o.text)) body.appendChild(propRow('Mostrar el código en el dibujo', shc));
+    else if (o.lib) body.appendChild(propRow('Mostrar sus nombres públicos en el dibujo', shc));
     body.appendChild(propRow('Fuente', propSelect(FONTS.map((f) => [f[0], f[1]]), o.font || '', (v) => txSet('font', v))));
     if (globalDoc().page) body.appendChild(propRow('Altura (pt)', propNumber(ptOf(o.h), (v, i) => { const n = Number(v); if (n > 0) txSet('h', n * PT); else i.value = String(ptOf(propObj().h)); }, { min: '1', step: '0.5' })));
     else body.appendChild(propRow('Altura', propNumber(o.h, (v, i) => { const n = Number(v); if (n > 0) txSet('h', n); else i.value = String(propObj().h); }, { min: '0.01' })));
