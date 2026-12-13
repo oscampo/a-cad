@@ -6543,6 +6543,7 @@ function openProps(h, extra) {
       const sc = isSc();
       ta.style.fontFamily = gut.style.fontFamily = sc ? fontCss('mono') : '';
       ta.spellcheck = !sc; ta.wrap = sc ? 'off' : 'soft'; ta.style.whiteSpace = sc ? 'pre' : '';
+      ta.style.paddingRight = sc ? '112px' : ''; // los botones ƒx y ⌕ van en la esquina: que no tapen el final de las lineas
       gut.hidden = !sc;
       const err = sc ? parseScript(ta.value).err || '' : '';
       taErr.textContent = err ? '⚠ ' + err : ''; taErr.hidden = !err;
