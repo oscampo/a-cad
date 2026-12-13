@@ -314,3 +314,34 @@ Tamaño de la letra, como múltiplo del de la zona	Font size, as a multiple of t
 No se compara una celda que guarda una matriz: elige su contenido, p. ej. M_(2,1)_(3,4)	A cell that holds a matrix is not compared: pick its content, e.g. M_(2,1)_(3,4)
 El rango «{0}..{1}» de «{2}» va de menor a mayor	The range «{0}..{1}» of «{2}» must go from lower to higher
 Índice fuera de rango: «{0}» es una matriz de {1}×{2} ({3} elementos) y pides el elemento {4}	Index out of range: «{0}» is a {1}×{2} matrix ({3} elements) and you ask for element {4}
+Sugerencias: nombres del script, variables, funciones y palabras (Ctrl+Espacio)	Suggestions: script names, variables, functions and keywords (Ctrl+Space)
+Sugerencias	Suggestions
+Repite el bloque con i de 1 a n.	Repeats the block with i from 1 to n.
+Repite el bloque mientras se cumpla la condición.	Repeats the block while the condition holds.
+Ejecuta el bloque si se cumple la condición.	Runs the block if the condition holds.
+Otra condición, tras un if.	Another condition, after an if.
+El bloque cuando no se cumplió ningún if ni elif.	The block when no if or elif held.
+Termina el script con el valor x.	Ends the script with the value x.
+Sale del for o del while.	Leaves the for or the while.
+Pasa a la vuelta siguiente del for o del while.	Goes to the next turn of the for or the while.
+Separa el contador del rango en un for.	Separates the counter from the range in a for.
+función del script	script function
+parámetro	parameter
+función local	local function
+contador del for	for counter
+variable del script	script variable
+Buscar y reemplazar en el script (Ctrl+F)	Find and replace in the script (Ctrl+F)
+Buscar en el script	Find in the script
+Buscar	Find
+Reemplazar por	Replace with
+Distinguir mayúsculas	Match case
+Palabra completa: «x» no coincide dentro de «max», «x_1» ni «JC_{DN}»	Whole word: «x» does not match inside «max», «x_1» or «JC_{DN}»
+Anterior (Shift+Enter)	Previous (Shift+Enter)
+Siguiente (Enter)	Next (Enter)
+Reemplazar	Replace
+Todos	All
+Reemplazar esta coincidencia	Replace this match
+Reemplazar todas las coincidencias	Replace all matches
+Cerrar la búsqueda (Esc)	Close search (Esc)
+Sin resultados	No results
+{0} reemplazos	{0} replaced

@@ -43,3 +43,15 @@ export function codeKeyEvent(ev, el) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 }
+
+// Niveles de guia de cada linea: los de su sangria; una linea en blanco toma el menor de la anterior y la siguiente con texto (la guia no se corta).
+export const guideLevels = (text, step = 2) => {
+  const lines = String(text ?? '').split('\n'), ind = lines.map((l) => (l.trim() ? /^ */.exec(l)[0].length : -1));
+  const out = ind.map((n) => (n < 0 ? -1 : Math.floor(n / step)));
+  let next = 0;
+  for (let i = lines.length - 1; i >= 0; i--) { if (out[i] >= 0) next = out[i]; else out[i] = -next - 2; } // marca provisional: las blancas toman la siguiente
+  let prev = 0;
+  for (let i = 0; i < lines.length; i++) { if (out[i] >= 0) prev = out[i]; else out[i] = Math.min(prev, -out[i] - 2); }
+  return out;
+};
+
