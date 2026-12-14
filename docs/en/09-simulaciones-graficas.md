@@ -1,4 +1,4 @@
-<!-- es: b694d6eadd -->
+<!-- es: 38ed3e53bd -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -49,6 +49,18 @@ The player has:
 - Speed from 0.5x to 2.0x.
 
 When you stop, the drawing returns to how it was.
+
+### Simulation controller
+
+A **simulation controller** is a pill ![Simulation](../icons/play.svg) `▶ name` in the drawing that keeps **which actuators it moves** and its own **end time**. Use it to have several mechanisms in one file and play each one separately.
+
+- **Create.** In the Actuators group, **Controller**: tap where it goes. The actuators in the selection (their line, or both their points) are chosen from the start; in the window you can tick or untick others. Pick a name (letters, numbers and `_`) and the end time.
+- **Play.** Tap the `▶` of the pill: it opens the time bar and moves only its actuators. The other mechanisms stay still. Tapping the name opens its properties (also from the tree, under Actuators).
+- **With no controllers**, the usual simulation moves all the actuators. With at least one controller, the **Simulation** button asks you to tap the `▶` of one.
+- **What moves.** Only what is on its list receives the driving constraint. What is attached to a moving actuator (a dimension, a shared point) moves with it, as always; what is in another unconnected mechanism does not.
+- **When it ends.** `simend("name")` is 1 only in the step in which that controller reaches its end time; `simend()` without a name, for any. Example: `if(simend("clock"); play("alarm"); 0)`. See [simend](funciones.md).
+
+Limits of this version: one controller runs at a time; graphs still use all the actuators and the drawing's end time; the pill cannot be dragged (to move it, delete it and create another).
 
 ### Debugging an error
 

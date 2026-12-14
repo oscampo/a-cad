@@ -481,6 +481,10 @@ export function cleanup(doc) {
       const ok = a.kind === 'MR' ? doc.lines[a.line] && (a.c === doc.lines[a.line].a || a.c === doc.lines[a.line].b) : doc.pts[a.p1] && doc.pts[a.p2];
       if (!ok) { delete doc.acts[id]; changed = true; }
     }
+    for (const s of Object.values(doc.sims || {})) { // un controlador de simulacion pierde los actuadores que ya no existen (el vacio se conserva)
+      const keep = (s.acts || []).filter((id) => doc.acts?.[id]);
+      if (keep.length !== (s.acts || []).length) { s.acts = keep; changed = true; }
+    }
     for (const [id, sp] of Object.entries(doc.splines || {})) {
       const keep = sp.pts.filter((p) => p in doc.pts);
       if (keep.length !== sp.pts.length) { sp.pts = keep; changed = true; }

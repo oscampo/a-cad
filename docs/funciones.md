@@ -837,7 +837,7 @@ Se escriben al confirmar un cambio del dibujo, no al arrastrar ni en la simulaci
 
 - **`entered(nombre)`**: Da 1 en el paso que inició un Enter sobre el texto que define *nombre* (en la edición en el lugar, también si no lo cambiaste) y 0 en cualquier otro paso: abrir el dibujo, mover algo, editar otro texto. Sirve para ejecutar una orden al confirmarla: `wfile(si(entered(orden); hacer(x; orden); x); Estado)`. Ejemplo: `entered(x)`. Da: `0`.
 
-- **`simend()`**: Da 1 solo en el paso que corre cuando una simulación llega a su tiempo final y 0 en cualquier otro paso. Sirve para seguir con lo que va después de la simulación: `if(simend(); play("alarma"); 0)`. Ese paso es como el que confirma un cambio: ejecuta `wfile` y `play`, con el dibujo en su estado final (antes de volver a como estaba).
+- **`simend()`, `simend("nombre")`**: Da 1 solo en el paso que corre cuando una simulación llega a su tiempo final y 0 en cualquier otro paso. Con un nombre, solo para el controlador de simulación que se llama así; sin nombre, para cualquiera. Sirve para seguir con lo que va después de la simulación: `if(simend("reloj"); play("alarma"); 0)`. Ese paso es como el que confirma un cambio: ejecuta `wfile` y `play`, con el dibujo en su estado final (antes de volver a como estaba).
 
   No lo activan detener a mano, un aviso del mecanismo, el paso atrás, el ciclo (↻), el vaivén (⇄) ni mover la barra. Ejemplo: `simend()`. Da: `0`.
 

@@ -305,6 +305,7 @@ export function buildTree(doc, { by = 'type' } = {}) {
       ? compact([doc.lines[a.line] ? { key: `lk:ln:${a.line}`, label: `↗ Línea ${a.line}`, sel: { k: 'ln', id: a.line }, link: true } : null, ptNode(a.c, 'Centro:', 'ac', id)])
       : compact([ptNode(a.p1, 'Cola:', 'ac', id), ptNode(a.p2, 'Cabeza:', 'ac', id)]),
   }));
+  const simNodes = Object.entries(doc.sims || {}).map(([id, c]) => ({ key: `sc:${id}`, act: id, label: `Controlador ${c.name} · ${(c.acts || []).filter((k) => doc.acts?.[k]).map((k) => `${doc.acts[k].kind}${doc.acts[k].n}`).join(', ') || 'sin actuadores'} · hasta ${c.tEnd} s` }));
   const graphs = Object.entries(doc.graphs || {}).map(([id, g]) => ({ key: `gr:${id}`, act: id, label: `Gráfica ${id} · ${(g.series || []).join(', ') || 'sin relaciones'}` }));
   // contornos: el contorno selecciona todos sus elementos; dentro, sus elementos como enlaces en el orden del recorrido
   // abertura con tres cifras significativas (0.0143), con quien: el otro contorno, o «entre sus extremos» si casi se cierra solo
@@ -346,7 +347,7 @@ export function buildTree(doc, { by = 'type' } = {}) {
   const gpRoots = Object.keys(doc.grps || {}).filter((g) => !doc.grps[g].grp || !doc.grps[doc.grps[g].grp]);
   const gpCat = group('g:gp', 'Grupos', gpRoots.map(gpNode));
   const byLayer = by === 'layer' && Object.keys(doc.layers || {}).length > 0;
-  const rest = [group('g:ct', 'Contornos', [...ctrNodes.filter((n) => !inG('ct', n.ctr)), ...ctNodes]), ...(byLayer ? [] : [group('g:ac', 'Actuadores', acts)]), group('g:gr', 'Gráficas', graphs), { key: 'g:co', label: `Relaciones y cotas (${nCons})`, group: true, children: cons }, group('g:tr', 'Trazados', traces)];
+  const rest = [group('g:ct', 'Contornos', [...ctrNodes.filter((n) => !inG('ct', n.ctr)), ...ctNodes]), ...(byLayer ? [] : [group('g:ac', 'Actuadores', [...acts, ...simNodes])]), group('g:gr', 'Gráficas', graphs), { key: 'g:co', label: `Relaciones y cotas (${nCons})`, group: true, children: cons }, group('g:tr', 'Trazados', traces)];
   const nonEmpty = (a) => a.filter((g) => g.children.length);
   if (by !== 'layer' || !Object.keys(doc.layers || {}).length) return nonEmpty([gpCat, ...typeGroups(null), ...rest]);
   // por capa: todas las capas (tambien las vacias, para verlas y encenderlas) y «Sin capa» si tiene algo

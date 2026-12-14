@@ -1010,7 +1010,6 @@ function splineSlopes(X, Y) {
 const randOut = ([n, m], f) => (n === 1 && m === 1 ? { v: f(), r: false } : { m: Array.from({ length: n }, () => Array.from({ length: m }, f)) });
 const NF = {
   rand: { n: [0, 2], f: (A) => randOut(randDims(A, 'rand'), rnd01) }, // uniforme en [0, 1): rand(), rand(n) (n×n), rand(1, n) (una fila)
-  simend: { n: [0, 0], f: () => ({ v: isSimEnding() ? 1 : 0, r: false }) }, // simend(): 1 solo en el paso que corre al terminar una simulacion (ver datastore.js)
   time: { n: [0, 1], f: () => ({ v: Date.now() / 1000 + 11644473600, r: false, d: [0, 0, 1, 0, 0, 0, 0] }) }, // time(0): el reloj, en segundos (con unidad de tiempo) desde el 1 de enero de 1601 UTC, como time() de SMath; el argumento no influye. Una variable «time» propia gana (no es un nombre reservado)
   randn: { n: [0, 2], f: (A) => randOut(randDims(A, 'randn'), gauss) }, // normal estandar (media 0, desviacion 1)
   randi: { n: [1, 3], f: (A) => { // enteros: randi(imax, …) de 1 a imax, randi([a, b], …) de a a b
@@ -1372,6 +1371,7 @@ const SF = {
   lower: { n: [1, 1], f: (A) => strOrVec(A[0], 'lower(s)', (x) => x.toLowerCase()) },
   strtrim: { n: [1, 1], f: (A) => strOrVec(A[0], 'strtrim(s)', (x) => x.trim()) },
   reverse: { n: [1, 1], f: (A) => strOrVec(A[0], 'reverse(s)', (x) => [...x].reverse().join('')) },
+  simend: { n: [0, 1], f: (A) => { if (A.length && typeof A[0]?.str !== 'string') throw new Error('simend("nombre"): el nombre del controlador va entre comillas'); return { v: (A.length ? isSimEnding(A[0].str.trim()) : isSimEnding()) ? 1 : 0, r: false }; } }, // simend(): 1 solo en el paso que corre al terminar una simulacion; simend("nombre"): la de ese controlador (ver datastore.js)
   play: { n: [1, 1], f: (A) => { if (typeof A[0]?.str !== 'string') throw new Error('play("nombre"): el nombre del sonido va entre comillas'); return { v: soundPlay(A[0].str.trim()), r: false }; } }, // 1 si el dibujo tiene ese sonido (suena al confirmar el paso), 0 si no
   isempty: { n: [1, 1], f: (A) => ({ v: typeof A[0]?.str === 'string' ? (A[0].str === '' ? 1 : 0) : A[0]?.strs ? (A[0].strs.every((x) => x === '') ? 1 : 0) : 0, r: false }) }, // una cadena vacia; un numero o un vector nunca lo estan
   numel: { n: [1, 1], f: (A) => ({ v: A[0]?.strs ? A[0].strs.length : isM(A[0]) ? A[0].m.length * A[0].m[0].length : 1, r: false }) }, // tambien un vector de cadenas (el de strsplit)
