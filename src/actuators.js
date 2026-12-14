@@ -126,10 +126,13 @@ export function dropSimCons(doc) {
   }
   return n;
 }
-export function simBegin(doc) {
+// ids: los actuadores que se mueven (un controlador de simulacion); sin ids, todos. Los demas no reciben restriccion conductora: no se mueven por si
+// solos (lo que esta unido a un actuador movido se mueve con el, como siempre). La copia que restaura simEnd es del dibujo completo.
+export function simBegin(doc, ids) {
   freezeDimOrder(doc); // el orden de lectura de las cotas no cambia mientras el mecanismo se mueve
   const snap = JSON.stringify(doc), items = {};
   for (const [id, a] of Object.entries(doc.acts || {})) {
+    if (ids && !ids.includes(id)) continue;
     if (a.kind === 'MR') {
       const l = doc.lines[a.line], o = a.c === l.a ? l.b : l.a, C = doc.pts[a.c], O = doc.pts[o];
       const base = (Math.atan2(O.y - C.y, O.x - C.x) * 180) / Math.PI;
