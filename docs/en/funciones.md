@@ -838,6 +838,10 @@ They are written when a change to the drawing is confirmed, not while dragging o
 
 - **`entered(nombre)`**: Gives 1 in the step started by an Enter on the text that defines *name* (in in-place editing, also if you did not change it) and 0 in any other step: opening the drawing, moving something, editing another text. It is used to run a command when it is confirmed: `wfile(si(entered(orden); hacer(x; orden); x); Estado)`. Example: `entered(x)`. Gives: `0`.
 
+- **`simend()`**: Gives 1 only in the step that runs when a simulation reaches its end time, and 0 in any other step. Use it to carry on with what comes after the simulation: `if(simend(); play("alarma"); 0)`. That step is like the one that confirms a change: it runs `wfile` and `play`, with the drawing in its final state (before it goes back to how it was).
+
+  Stopping by hand, a warning from the mechanism, step back, the loop (↻), the back-and-forth (⇄) and moving the bar do not trigger it. Example: `simend()`. Gives: `0`.
+
 ## Sounds
 
 Audio files from the device's data folder. In File → Data… they are imported with a name, tried out, exported and deleted. When imported they are reduced (one channel, 16 kHz, 8 bits): about 16 KB per second.
@@ -846,7 +850,7 @@ The drawing carries embedded the sounds it names between quotation marks, `play(
 
 - **`play("nombre")`**: Plays the drawing's sound with that name, once, in the step that confirms a change to the drawing (an Enter in a text: the same step in which `wfile` runs). It gives 1 if the drawing has that sound and 0 if not, without an error.
 
-  It does not sound when redrawing, dragging, opening the drawing or during the simulation. It can be used inside a function or a library: `if(choca; play("explosion"); 0)`. Browsers only allow sound after a tap or a key press.
+  It does not sound when redrawing, dragging, opening the drawing or while the simulation runs; when it ends it does, in its final step, with `if(simend(); play("alarma"); 0)`. It can be used inside a function or a library: `if(choca; play("explosion"); 0)`. Browsers only let sound play after a tap or a key press.
 
 ## Drawing values
 

@@ -5,7 +5,7 @@ import { newDoc, addPoint, addText } from '../src/model.js';
 import { shownText } from '../src/text.js';
 import { textVarErrors } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
-import { setDataBackend, takeDataWrites, clearDataWrites, dataName, numText, dataChanged, setEntered } from '../src/datastore.js';
+import { setDataBackend, takeDataWrites, clearDataWrites, dataName, numText, dataChanged, setEntered, setSimEnding } from '../src/datastore.js';
 import { textVars } from '../src/params.js';
 
 let passed = 0;
@@ -99,6 +99,13 @@ t('rfile(nombre, inicial): el valor inicial si no hay datos (y solo entonces se 
   assert.equal(evalExpr('rfile(hay, 1/0)', {}).value, 3000); // con datos, el inicial no se calcula (1/0 no da error)
   assert.equal(evalExpr('rfile(nada, x0)', { vars: { x0: { v: 5 } } }).value, 5); // un nombre en el segundo lugar es una variable, no un archivo
   assert.throws(() => evalExpr('rfile(nada, 1, 2)', {}), /sobra un argumento/);
+});
+
+t('simend(): 1 solo en el paso del fin de una simulacion', () => {
+  assert.equal(evalExpr('simend()').value, 0);
+  setSimEnding(true); assert.equal(evalExpr('simend()').value, 1); assert.equal(evalExpr('if(simend(); 7; 9)').value, 7);
+  setSimEnding(false); assert.equal(evalExpr('simend()').value, 0); assert.equal(evalExpr('if(simend(); 7; 9)').value, 9);
+  assert.throws(() => evalExpr('simend(1)'), /simend|argumento/i);
 });
 
 t('entered(nombre): 1 solo en el paso que confirma con Enter el texto que define nombre', () => {

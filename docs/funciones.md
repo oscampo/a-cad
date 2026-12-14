@@ -837,6 +837,10 @@ Se escriben al confirmar un cambio del dibujo, no al arrastrar ni en la simulaci
 
 - **`entered(nombre)`**: Da 1 en el paso que inició un Enter sobre el texto que define *nombre* (en la edición en el lugar, también si no lo cambiaste) y 0 en cualquier otro paso: abrir el dibujo, mover algo, editar otro texto. Sirve para ejecutar una orden al confirmarla: `wfile(si(entered(orden); hacer(x; orden); x); Estado)`. Ejemplo: `entered(x)`. Da: `0`.
 
+- **`simend()`**: Da 1 solo en el paso que corre cuando una simulación llega a su tiempo final y 0 en cualquier otro paso. Sirve para seguir con lo que va después de la simulación: `if(simend(); play("alarma"); 0)`. Ese paso es como el que confirma un cambio: ejecuta `wfile` y `play`, con el dibujo en su estado final (antes de volver a como estaba).
+
+  No lo activan detener a mano, un aviso del mecanismo, el paso atrás, el ciclo (↻), el vaivén (⇄) ni mover la barra. Ejemplo: `simend()`. Da: `0`.
+
 ## Sonidos
 
 Archivos de audio de la carpeta de datos del dispositivo. En Archivo → Datos… se importan con un nombre, se prueban, exportan y borran. Al importarlos se reducen (un canal, 16 kHz, 8 bits): unos 16 KB por segundo.
@@ -845,7 +849,7 @@ El dibujo lleva incrustados los sonidos que nombra entre comillas, `play("nombre
 
 - **`play("nombre")`**: Hace sonar el sonido del dibujo con ese nombre, una vez, en el paso que confirma un cambio del dibujo (un Enter en un texto: el mismo paso en que se ejecuta `wfile`). Da 1 si el dibujo tiene ese sonido y 0 si no, sin error.
 
-  No suena al redibujar, al arrastrar, al abrir el dibujo ni en la simulación. Se puede usar dentro de una función o de una biblioteca: `if(choca; play("explosion"); 0)`. Los navegadores solo dejan sonar después de un toque o una tecla.
+  No suena al redibujar, al arrastrar, al abrir el dibujo ni mientras corre la simulación; al terminarla sí, en su paso final, con `if(simend(); play("alarma"); 0)`. Se puede usar dentro de una función o de una biblioteca: `if(choca; play("explosion"); 0)`. Los navegadores solo dejan sonar después de un toque o una tecla.
 
 ## Valores del dibujo
 
