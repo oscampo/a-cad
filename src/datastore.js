@@ -33,6 +33,11 @@ export const setSoundsActive = (on) => { soundsOn = !!on; if (!on) soundQ.clear(
 export const setSoundCatalog = (fn) => { soundHas = fn; }; // fn(nombre): 1 si el dibujo tiene ese sonido
 export function soundPlay(name) { if (!soundHas(name)) return 0; if (soundsOn) soundQ.add(name); return 1; }
 export function takeSounds() { const a = [...soundQ]; soundQ.clear(); return a; }
+// eval(texto; 1) deja aqui las variables que asigna el texto: el motor las enlaza al terminar la definicion que lo llamo (ver textVarState).
+// Es un canal como el de wfile: quien calcula anota, y quien lee el dibujo en orden recoge (takeExports) antes y despues de cada definicion.
+const exported = new Map();
+export const exportVar = (name, val) => { exported.set(name, val); };
+export function takeExports() { const e = [...exported]; exported.clear(); return e; }
 export function dataWrite(name, text) { pending.set(name, text); }
 export const clearDataWrites = () => pending.clear();
 export function takeDataWrites() { const w = [...pending]; pending.clear(); return w; }

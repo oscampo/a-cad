@@ -1,7 +1,7 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { dataVersion } from './datastore.js';
+import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
 import { evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, noteFvarsFn, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
@@ -860,7 +860,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     if (e.why) { st.bad.add(k); st.errs.set(e.name, e.why); if (e.block) blockErr(e.tid, e.why); failed.add(e.name); continue; }
     st.win.set(e.name, e);
     (st.byName.get(e.name) || st.byName.set(e.name, []).get(e.name)).push(e);
-    let val = null, ixfull = null, ixbase = null;
+    let val = null, ixfull = null, ixbase = null, exps = []; // exps: lo que eval(texto; 1) dejo para esta definicion
     if (e.block && !blockSeeds.has(e.tid)) { blockSeeds.set(e.tid, blockSeed(e.bnames, cur)); blockCur.set(e.tid, { ...cur }); } // una vez por bloque, antes de su primera variable: lo que valia ANTES del bloque
     // cada variable de un bloque vuelve a ejecutar el bloque: siempre con las variables de antes del bloque, no con las que ya cambio una
     // variable anterior del mismo bloque (si no, «x:horzcat(x, …)» agregaba una columna de mas por cada variable que venia antes)
@@ -889,7 +889,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     else {
       try {
         const rg = e.script ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango
-        genAsg(e.name); takeMembers(); // takeMembers: descarta los de una llamada anterior
+        genAsg(e.name); takeMembers(); takeExports(); // descartan los de una llamada anterior
         const evalOne = () => (rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur)); // las funciones locales de un script
         let r;
         if (e.pick) { // «[a, b]:expr»: la expresion se calcula una sola vez, con lo que valian las variables ANTES de asignar (así «[a, b]:[b, a]» las intercambia); cada nombre toma su elemento
@@ -899,6 +899,8 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
           r = pickOf(c.r, e.pick);
         } else r = evalOne();
         val = valOf(r);
+        exps = takeExports(); // eval(texto; 1): sus variables valen desde aqui, como miembros de esta (ver el enlace mas abajo)
+        for (const [n] of exps) { const bad = n === e.name ? 'es la misma variable que se define' : check({ name: n }); if (bad) throw new Error(`eval(…; 1): «${n}»: ${bad}`); }
         if (!e.script && !rg) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
           const ixd = indexedDef(e.name, cur, dimVars, !e.lib && !e.params && !doc.lib?.on, !e.lib && !e.params && !doc.lib?.on);
           if (ixd) ixfull = valOf(evalExpr('seq(' + ixd.base + '_(' + (ixd.at ?? 'zzix') + '):zzrhs; ' + ixd.base + ')', { vars: { ...cur, [ixd.base]: ixd.init, ...(ixd.at ? {} : { zzix: cur[ixd.sub] }), zzrhs: val }, allowMat: true, allowCplx: true })), ixbase = ixd.base;
@@ -931,6 +933,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
       if (val.gen) for (const [p, v] of Object.entries(genProps(val.gen))) bind(e.name + '.' + p, v); // p2.x, s1.L…: la variable manda sobre un elemento del dibujo con ese nombre
       const mem = e.params ? null : takeMembers(); // rect:pru(p5) → rect.pto2, rect.pto2.x: lo que la funcion dibujo en sus variables locales
       if (mem) for (const [n, m] of Object.entries(mem)) { bind(e.name + '.' + n, m); for (const [p, v] of Object.entries(genProps(m.gen))) bind(e.name + '.' + n + '.' + p, v); }
+      for (const [n, x] of exps) bind(n, x); // eval(texto; 1): las variables que asigno el texto quedan en el dibujo; se borran si esta definicion se redefine
       if (ks.length) genKeys.set(e.name, ks);
     } else back(e.name); // una definicion que falla deja la variable sin definir (o vuelve a la cota del mismo nombre)
   }
