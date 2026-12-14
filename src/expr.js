@@ -1452,7 +1452,7 @@ let DEF_RAD = false;
 let SYM_CALL = null;
 export const DERIV_MAX = 50; // el orden mayor de deriv: hasta 4 con diferencias finitas; mas, con la derivada simbolica (exacta)
 export const setSymCall = (f) => { SYM_CALL = f; };
-// Tolerancia de «≈» (opción del dibujo doc.approxTol, en Configuración): a ≈ b si |a − b| ≤ tol·máx(1, |a|, |b|)
+// Tolerancia de las comparaciones (opción del dibujo doc.approxTol, en Configuración): a ≈ b, a == b, a < b… tratan como iguales a dos valores con |a − b| ≤ tol·máx(1, |a|, |b|) (con unidades, sin el 1)
 export const APPROX_TOL = 1e-12;
 let TOL = APPROX_TOL;
 export const approxTol = () => TOL;
@@ -2034,7 +2034,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       if ((x.str !== undefined) !== (y.str !== undefined)) return false;
       if (x.str !== undefined) return x.str === y.str;
       if (!sameDim(x.d, y.d) && !zero0(x) && !zero0(y)) return false;
-      return Math.abs(x.v - y.v) <= 1e-9 * Math.max(x.d || y.d ? 0 : 1, Math.abs(x.v), Math.abs(y.v)) && Math.abs((x.im || 0) - (y.im || 0)) <= 1e-9 * Math.max(1, Math.abs(x.im || 0), Math.abs(y.im || 0));
+      return Math.abs(x.v - y.v) <= TOL * Math.max(x.d || y.d ? 0 : 1, Math.abs(x.v), Math.abs(y.v)) && Math.abs((x.im || 0) - (y.im || 0)) <= TOL * Math.max(1, Math.abs(x.im || 0), Math.abs(y.im || 0));
     };
     const m = Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => (same(one(A) ? A[0][0] : A[i][j], one(B) ? B[0][0] : B[i][j]) === want ? 1 : 0)));
     return R === 1 && C === 1 ? { v: m[0][0], r: false } : { m };
@@ -2055,7 +2055,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       return { v: (a.str === b.str) === (k.v === '==') ? 1 : 0, r: false };
     }
     const cmpNum = (x, y, hasD) => { // dos numeros reales: 1 si se cumple, 0 si no (la igualdad tolera el redondeo; con unidades la tolerancia es relativa: 3'pF no es 0)
-      const eq = Math.abs(x - y) <= 1e-9 * Math.max(hasD ? 0 : 1, Math.abs(x), Math.abs(y));
+      const eq = Math.abs(x - y) <= TOL * Math.max(hasD ? 0 : 1, Math.abs(x), Math.abs(y));
       return { '<': x < y && !eq, '>': x > y && !eq, '<=': x < y || eq, '>=': x > y || eq, '==': eq, '!=': !eq, '≈': Math.abs(x - y) <= TOL * Math.max(1, Math.abs(x), Math.abs(y)) }[k.v] ? 1 : 0;
     };
     if (isM(a) || isM(b)) { // un vector o una matriz contra un numero (o dos del mismo tamano): elemento a elemento, 0 o 1, como en find(v > 100)
@@ -2068,11 +2068,11 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     if (isC(a) || isC(b)) { // con complejos solo == y != (no hay orden): para comparar tamaños, abs() o real()
       if (k.v !== '==' && k.v !== '!=' && k.v !== '≈') throw new Error(`No se pueden comparar números complejos con «${k.v}»: usa abs(…) o real(…)`);
       if (!sameDim(a.d, b.d) && !zero0(a) && !zero0(b)) throw new Error(`No se puede comparar ${unitMsg(a.d)} con ${unitMsg(b.d)}`);
-      const x = cpair(a), y = cpair(b), eq = k.v === '≈' ? cabs(csub(x, y)) <= TOL * Math.max(1, cabs(x), cabs(y)) : cabs(csub(x, y)) <= 1e-9 * Math.max(a.d ? 0 : 1, cabs(x), cabs(y));
+      const x = cpair(a), y = cpair(b), eq = k.v === '≈' ? cabs(csub(x, y)) <= TOL * Math.max(1, cabs(x), cabs(y)) : cabs(csub(x, y)) <= TOL * Math.max(a.d ? 0 : 1, cabs(x), cabs(y));
       return { v: (k.v !== '!=') === eq ? 1 : 0, r: false };
     }
     if (!sameDim(a.d, b.d) && !zero0(a) && !zero0(b)) throw new Error(`No se puede comparar ${unitMsg(a.d)} con ${unitMsg(b.d)}`);
-    const x = a.v, y = b.v, eq = Math.abs(x - y) <= 1e-9 * Math.max(a.d ? 0 : 1, Math.abs(x), Math.abs(y)); // con unidades, la tolerancia es relativa (3'pF no es 0)
+    const x = a.v, y = b.v, eq = Math.abs(x - y) <= TOL * Math.max(a.d ? 0 : 1, Math.abs(x), Math.abs(y)); // con unidades, la tolerancia es relativa (3'pF no es 0)
     const ok = { '<': x < y && !eq, '>': x > y && !eq, '<=': x < y || eq, '>=': x > y || eq, '==': eq, '!=': !eq, '≈': Math.abs(x - y) <= TOL * Math.max(1, Math.abs(x), Math.abs(y)) }[k.v];
     return { v: ok ? 1 : 0, r: false };
   }
