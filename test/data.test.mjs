@@ -106,6 +106,11 @@ t('simend(): 1 solo en el paso del fin de una simulacion', () => {
   setSimEnding(true); assert.equal(evalExpr('simend()').value, 1); assert.equal(evalExpr('if(simend(); 7; 9)').value, 7);
   setSimEnding(false); assert.equal(evalExpr('simend()').value, 0); assert.equal(evalExpr('if(simend(); 7; 9)').value, 9);
   assert.throws(() => evalExpr('simend(1)'), /simend|argumento/i);
+  // el nombre del controlador tambien se acepta sin comillas, salvo que sea una variable
+  setSimEnding(true, 'sim1');
+  assert.equal(evalExpr('simend(sim1)', { vars: {} }).value, 1); assert.equal(evalExpr('simend(sim2)', { vars: {} }).value, 0); assert.equal(evalExpr('simend("sim1")').value, 1);
+  setSimEnding(false);
+  assert.throws(() => evalExpr('simend(sim1)', { vars: { sim1: { v: 3 } } }), /comillas/);
 });
 
 t('entered(nombre): 1 solo en el paso que confirma con Enter el texto que define nombre', () => {
