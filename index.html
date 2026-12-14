@@ -9,6 +9,29 @@
 <meta name="description" content="CAD 2D paramétrico para iOS/Android y navegador: restricciones, cotas con fórmulas, cálculo en el dibujo y simulaciones gráficas de mecanismos.">
 <meta name="theme-color" content="#1f2937">
 <script>try { var m = localStorage.getItem("a-cad-theme"); if (m === "light" || m === "dark" || m === "blueprint") document.documentElement.setAttribute("data-theme", m); } catch (e) {}</script>
+<script>
+// Diagnostico de arranque: si pasan 6 s y la app no pinto sus iconos (main.js no termino de arrancar), muestra en pantalla que fallo, para poder
+// verlo en un celular sin consola. Se quita solo si la app arranca despues. No hace nada si todo va bien.
+(function () {
+  var errs = [], box = null;
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && (t.src || t.href)) errs.push('no cargo: ' + (t.src || t.href));
+    else errs.push((e.message || 'error') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno + ':' + e.colno : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { errs.push('promesa: ' + (e.reason && (e.reason.message || e.reason))); });
+  var started = Date.now();
+  var timer = setInterval(function () {
+    var ok = !!document.querySelector('button svg');
+    if (ok) { if (box) box.remove(); clearInterval(timer); return; }
+    if (box || Date.now() - started < 6000 || !document.body) return;
+    box = document.createElement('pre');
+    box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;margin:0;padding:10px;background:#7f1d1d;color:#fff;font:12px/1.35 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;border-radius:8px;max-height:45vh;overflow:auto';
+    box.textContent = 'A-CAD no termino de arrancar\n' + (errs.length ? errs.join('\n') : 'sin errores capturados: el script no llego a ejecutarse o sigue cargando') + '\n' + navigator.userAgent;
+    document.body.appendChild(box);
+  }, 1000);
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
