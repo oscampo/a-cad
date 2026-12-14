@@ -58,6 +58,10 @@ t('≈ (y ~~): casi igual con la tolerancia del dibujo', () => {
   assert.equal(approxTol(), APPROX_TOL);
   setAngleMode({ approxTol: 1e-6 }); assert.equal(E('1e-8 ≈ 0').value, 1); assert.equal(E('1e-5 ≈ 0').value, 0);
   setAngleMode({}); assert.equal(approxTol(), 1e-12);
+  // la misma tolerancia gobierna ==, <, > ...: con time(0) (~1.3e10) un segundo de diferencia ya cuenta
+  assert.equal(E('1.3e10 < 1.3e10 + 1').value, 1); assert.equal(E('1.3e10 == 1.3e10 + 1').value, 0);
+  setAngleMode({ approxTol: 1e-6 }); assert.equal(E('1.3e10 < 1.3e10 + 1').value, 0); assert.equal(E('1.3e10 == 1.3e10 + 1').value, 1);
+  setAngleMode({}); assert.equal(E('0.1 + 0.2 == 0.3').value, 1);
 });
 
 t('interp1 con "extrap" (y "linear"); sin ella fuera de la tabla avisa', () => {

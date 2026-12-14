@@ -3183,7 +3183,7 @@ t('formulas: redondeo, comparacion y trigonometria extra', () => {
   // un valor que viene de π sigue siendo radianes tras redondear
   assert.equal(evalExpr('round(π; 2)').rad, true);
   // comparaciones: 1 si se cumple, 0 si no (== y != toleran el redondeo)
-  assert.equal(v('3<5'), 1); assert.equal(v('3>=5'), 0); assert.equal(v('2==2.0000000001'), 1); assert.equal(v('2!=3'), 1); assert.equal(v('5≤5'), 1);
+  assert.equal(v('3<5'), 1); assert.equal(v('3>=5'), 0); assert.equal(v('2==2.0000000000001'), 1); assert.equal(v('2==2.0000000001'), 0); assert.equal(v('2!=3'), 1); assert.equal(v('5≤5'), 1);
   near(v('2*(3<4)+1'), 3);
   // si(condicion; verdadero; falso) solo evalua la rama elegida
   near(v('si(1<2; 10; 20)'), 10); near(v('si(0; 1/0; 7)'), 7); near(v('if(2>1; 3; sqrt(-1)/0)'), 3);
