@@ -838,7 +838,7 @@ They are written when a change to the drawing is confirmed, not while dragging o
 
 - **`entered(nombre)`**: Gives 1 in the step started by an Enter on the text that defines *name* (in in-place editing, also if you did not change it) and 0 in any other step: opening the drawing, moving something, editing another text. It is used to run a command when it is confirmed: `wfile(si(entered(orden); hacer(x; orden); x); Estado)`. Example: `entered(x)`. Gives: `0`.
 
-- **`simend()`**: Gives 1 only in the step that runs when a simulation reaches its end time, and 0 in any other step. Use it to carry on with what comes after the simulation: `if(simend(); play("alarma"); 0)`. That step is like the one that confirms a change: it runs `wfile` and `play`, with the drawing in its final state (before it goes back to how it was).
+- **`simend()`, `simend("nombre")`**: Gives 1 only in the step that runs when a simulation reaches its end time, and 0 in any other step. With a name, only for the simulation controller with that name; without a name, for any. Use it to carry on with what comes after the simulation: `if(simend("reloj"); play("alarma"); 0)`. That step is like the one that confirms a change: it runs `wfile` and `play`, with the drawing in its final state (before it goes back to how it was).
 
   Stopping by hand, a warning from the mechanism, step back, the loop (↻), the back-and-forth (⇄) and moving the bar do not trigger it. Example: `simend()`. Gives: `0`.
 

@@ -336,6 +336,12 @@ dialog.help a { color: var(--accent); }
 #dlgGraph select { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--fg); }
 #dlgGraph { width: min(460px, calc(100vw - 16px)); }
 #dlgAct { width: min(420px, calc(100vw - 16px)); }
+#dlgSim { width: min(420px, calc(100vw - 16px)); }
+#dlgSim label { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 13px; }
+#dlgSim input:not([type=checkbox]) { width: 100%; min-height: 40px; font-size: 16px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--fg); box-sizing: border-box; }
+#dlgSim input[type=checkbox] { width: 22px; min-height: 0; height: 22px; vertical-align: middle; margin-right: 6px; }
+#simdActs { max-height: 40vh; overflow: auto; }
+#simdActs label { color: var(--fg); font-size: 14px; margin: 4px 0; }
 #simBar label { color: var(--muted); font-size: 13px; white-space: nowrap; }
 #tLayers { position: absolute; left: 8px; top: 8px; z-index: 4; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
 #tLayers.on { border-color: var(--accent); }
@@ -781,6 +787,14 @@ body.nopanel #panel { display: none; }
   <div id="actCwRow"><label><input type="checkbox" id="actCw"> Sentido horario (por defecto, antihorario)</label></div>
   <div class="row" id="actLayRow" style="margin-top:6px"><label for="actLay">Capa</label><select id="actLay" style="flex:1;min-height:36px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--btn)"></select></div>
   <div class="actions"><button id="actDel" type="button">Eliminar</button><button id="actCancel" type="button">Cancelar</button><button id="actOk" class="on">Aceptar</button></div>
+</form></dialog>
+<dialog id="dlgSim"><form method="dialog">
+  <button type="button" class="dhelp" data-help-ch="simulaciones" data-help-es="Controlador de simulación" data-help-en="Simulation controller" title="Ayuda de esta ventana" aria-label="Ayuda de esta ventana">?</button><b>Controlador de simulación</b>
+  <label>Nombre (para <code>simend("nombre")</code>) <input id="simdName" autocomplete="off" placeholder="p. ej. reloj"></label>
+  <label>Tiempo final (s) <input id="simdTend" inputmode="decimal" autocomplete="off"></label>
+  <label>Actuadores que mueve</label>
+  <div id="simdActs"></div>
+  <div class="actions"><button id="simdDel" type="button">Eliminar</button><button id="simdCancel" type="button">Cancelar</button><button id="simdOk" class="on">Aceptar</button></div>
 </form></dialog>
 <dialog id="dlgGraph"><form method="dialog">
   <button type="button" class="dhelp" data-help-ch="simulaciones" data-help-es="Gráficas" data-help-en="Graphs" title="Ayuda de esta ventana" aria-label="Ayuda de esta ventana">?</button><b>Gráfica</b>

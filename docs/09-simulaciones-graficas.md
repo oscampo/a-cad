@@ -49,6 +49,18 @@ El reproductor tiene:
 
 Al detener, el dibujo vuelve a como estaba.
 
+### Controlador de simulación
+
+Un **controlador de simulación** es una pastilla ![Simulación](icons/play.svg) `▶ nombre` en el dibujo que guarda **qué actuadores mueve** y su propio **tiempo final**. Sirve para tener varios mecanismos en un archivo y reproducir cada uno por separado.
+
+- **Crear.** En el grupo de Actuadores, **Controlador**: toca donde va. Los actuadores que estén en la selección (su línea, o sus dos puntos) quedan elegidos de entrada; en la ventana puedes marcar o quitar otros. Elige un nombre (letras, números y `_`) y el tiempo final.
+- **Reproducir.** Toca el `▶` de la pastilla: abre la barra de tiempo y mueve solo sus actuadores. El resto de los mecanismos queda quieto. Tocar el nombre abre sus propiedades (también desde el árbol, en Actuadores).
+- **Sin controladores**, la simulación de siempre mueve todos los actuadores. Con al menos un controlador, el botón **Simulación** pide tocar el `▶` de uno.
+- **Qué mueve.** Solo recibe la restricción que lo conduce lo que está en su lista. Lo que está unido a un actuador en movimiento (una cota, un punto compartido) se mueve con él, como siempre; si está en otro mecanismo sin conexión, no.
+- **Al terminar.** `simend("nombre")` vale 1 solo en el paso en que ese controlador llega a su tiempo final; `simend()` sin nombre, para cualquiera. Ejemplo: `if(simend("reloj"); play("alarma"); 0)`. Ver [simend](funciones.md).
+
+Límites de esta versión: corre un controlador a la vez; las gráficas siguen usando todos los actuadores y el tiempo final del dibujo; la pastilla no se arrastra (para cambiar de lugar, bórrala y crea otra).
+
 ### Depurar un error
 
 Si la simulación se pausa con un aviso, o una gráfica dice «Se detuvo en t = X», el mecanismo no pudo resolver ese instante: lo que pide el actuador no cabe con las restricciones, las cotas y la geometría. El dibujo se queda en el último estado que se resolvió, y casi siempre la causa se ve mirándolo.

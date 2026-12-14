@@ -46,6 +46,7 @@ import { isScript, parseScript } from './script.js';
 import { suggest, openCall, defSource, builtinInfo } from './complete.js';
 import * as gh from './github.js';
 import { sigOf, classify, checkDue, whenText } from './ghsync.js';
+import { addSim, simError, simActs, simList, actsInSelection } from './simctl.js';
 import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, dataChanged, setEntered, setSimEnding, setSoundsActive, setSoundCatalog, takeSounds } from './datastore.js';
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
@@ -128,6 +129,7 @@ try { graphHold = JSON.parse(localStorage.getItem(GCALC) || 'null'); } catch { /
 const gcalcMark = (v) => { try { if (v) localStorage.setItem(GCALC, JSON.stringify(v)); else localStorage.removeItem(GCALC); } catch { /* sin almacenamiento */ } };
 addEventListener('pagehide', () => gcalcMark(null)); // cerrar o recargar a proposito no es un fallo; un cierre forzado por el sistema no dispara este evento
 let simMode = 'none', simSpeed = 1, simDir = 1; // reproduccion: none | loop | pp (vaiven), escala de velocidad y sentido
+let simHits = [], simCtl = null; // controladores de simulacion: zonas tocables y el que corre ahora (id, o null: la simulacion de siempre, con todos los actuadores)
 let actHits = [], sim = null, simT = 0, graphStale = false, simRaf = 0, simPlayFrom = 0; // actuadores: zonas tocables y simulacion en curso
 const pointers = new Map();
 let gesture = null;
@@ -213,7 +215,7 @@ const usesWfile = () => Object.values(doc.texts || {}).some((t) => /wfile\s*\(|\
 // play("nombre") en un texto o en una funcion de una biblioteca insertada
 const usesPlay = () => Object.values(doc.texts || {}).some((t) => /play\s*\(|\beval\s*\(/i.test(String(t.text ?? '')) || (t.lib?.defs || []).some((d) => /play\s*\(/i.test(String(d.expr ?? ''))));
 // force: el paso del fin de una simulacion (simend() vale 1): corre con la simulacion activa y aunque el dibujo no cambie respecto del ultimo paso
-function flushData(force) {
+function flushData(force, simName = '') {
   if ((sim && !force) || drag || !(usesWfile() || usesPlay())) return;
   if (dataDoc !== doc.texts) { dataDoc = doc.texts; dataToast = false; } // otro dibujo (abierto o deshecho): el aviso vuelve a salir una vez
   const sig = JSON.stringify(withoutAssets(doc));
@@ -221,7 +223,7 @@ function flushData(force) {
   dataSig = sig;
   const st = dataStore();
   dataChanged(); clearDataWrites(); // sin la memoria del calculo: wfile tiene que ejecutarse en este paso (y rng("shuffle") cambia)
-  if (force) setSimEnding(true);
+  if (force) setSimEnding(true, simName);
   setSoundsActive(true); // play("nombre") solo anota el sonido mientras se calcula este paso
   try { textVars(doc); for (const t of Object.values(doc.texts)) if (RUNS.test(t.text)) shownText(doc, t); } catch { /* los errores ya se muestran en el dibujo */ }
   const snd = takeSounds(); setSoundsActive(false);
@@ -464,7 +466,7 @@ function renderTree() {
       if (k && ['DIST', 'DISTPL', 'ANG', 'RAD'].includes(k.t) && !k.ref) act(iconSvg('ruler'), 'Editar valor', () => editDimension(n.con));
       if (k?.t === 'LEAD') act(iconSvg('ruler'), 'Editar etiqueta', () => editLeader(n.con));
     }
-    if (n.act) { act(iconSvg('props'), 'Editar', () => treeEditAct(n.act)); act(iconSvg('trash'), 'Borrar', () => { pushUndo(); delete doc.acts?.[n.act]; delete doc.graphs?.[n.act]; delete graphData[n.act]; afterChange(); }); }
+    if (n.act) { act(iconSvg('props'), 'Editar', () => treeEditAct(n.act)); act(iconSvg('trash'), 'Borrar', () => { pushUndo(); delete doc.acts?.[n.act]; delete doc.sims?.[n.act]; delete doc.graphs?.[n.act]; delete graphData[n.act]; afterChange(); }); }
     if (n.sel && !n.link && !String(n.key).startsWith('tr:')) act(iconSvg('trash'), 'Borrar', () => treeDelete(n.sel));
     if (n.ctrFrom) act(iconSvg('ctr-make'), 'Crear un contorno con estos elementos', () => groupAsCtr(n.ctrFrom)); // un contorno detectado
     if (n.gp) { // un grupo: propiedades, disolver (los hijos suben un nivel) o borrarlo con todo lo que contiene
@@ -1643,6 +1645,7 @@ export function render(c, W, H, v, o) {
     }
   }
   drawActs(c, o);
+  drawSims(c);
   drawGraphs(c, o);
   drawTables(c, o);
   for (const [id, sp] of shownEntries(doc, 'splines')) {
@@ -2724,6 +2727,8 @@ function toolDown(p) {
   if (tool === 'select') {
     const pz = !sim ? playZoneAt(p) : null;
     if (pz) { drag = { p0: p, play: pz.id, started: true }; return; }
+    const sz = !sim && fkOn('ac') ? simZoneAt(p.x, p.y) : null;
+    if (sz) { drag = { p0: p, simz: sz, started: true }; return; }
     const gz = !sim && fkOn('ac') ? graphCtlAt(p.x, p.y) : null;
     if (gz) { ctlDown(gz, p); return; }
     let gh = !sim && fkOn('ac') ? graphAt(p.x, p.y) : null;
@@ -2932,9 +2937,11 @@ function toolUp(p, q) {
   if (sim) { if (tool === 'select' && !d?.started) selectAt(p); else if (tool !== 'select') toast('Detén la simulación para dibujar o editar'); return; }
   if (tool === 'mr' || tool === 'ml') { actTool(p); return; }
   if (tool === 'graph') { graphTool(p); return; }
+  if (tool === 'simctl') { simTool(p); return; }
   if (tool === 'table') { tableTool(p); return; }
   if (tool === 'select') {
     if (d?.play) { if (dist(p, d.p0) < 10) playText(d.play); return; }
+    if (d?.simz) { if (dist(p, d.p0) < 10) { if (d.simz.play) toggleSim(d.simz.id); else editSim(d.simz.id, false); } return; }
     if (d?.ctl) { ctlUp(d); return; }
     if (d?.gmove) {
       if (d.started) { if (Object.keys(d.orig).length) { recordTraces(doc, 2e-4); reparamSplines(doc); } afterChange(); return; }
@@ -5031,7 +5038,7 @@ const GROUPS = {
   arc: [['arcc', 'arc-c', 'Arco por centro y extremos (R)'], ['arc3', 'arc-3', 'Arco por 3 puntos (A)'], ['carcc', 'carcc', 'Arco constructivo por centro y extremos'], ['carc3', 'carc3', 'Arco constructivo por 3 puntos']],
   ellipse: [['ellipse', 'ellipse', 'Elipse: centro y dos ejes (O)'], ['earc', 'earc', 'Elipse parcial (arco elíptico)']],
   rect: [['rect', 'rect', 'Rectángulo por diagonal (B)'], ['rectc', 'rect-c', 'Rectángulo de centro']],
-  act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['table', 'table', 'Tabla: toca donde va su esquina superior izquierda; muestra el resultado de una expresión (una matriz, con otras matrices en sus celdas)', 'Tabla'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
+  act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['table', 'table', 'Tabla: toca donde va su esquina superior izquierda; muestra el resultado de una expresión (una matriz, con otras matrices en sus celdas)', 'Tabla'], ['simctl', 'play', 'Controlador de simulación: toca donde va; mueve solo los actuadores que elijas (o los de la selección) y tiene su propio tiempo final y nombre', 'Controlador'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
   corner: [['fillet', 'fillet', 'Redondeo (F): toca una esquina, o dos elementos, y teclea el radio'], ['chamfer', 'chamfer', 'Chaflán: toca una esquina y teclea la distancia']],
   clip: [['copy', 'copy', 'Copiar la selección (Ctrl+C)'], ['paste', 'paste', 'Pegar: toca el punto donde va el centro de lo copiado (Ctrl+V)'], ['copyUni', 'copy-uni', 'Copiar los textos seleccionados, con sus resultados, como texto legible (x⁵ − 10x³ + 15x) para un correo o un post', 'Copiar legible'], ['copyTex', 'copy-tex', 'Copiar los textos seleccionados, con sus resultados, en LaTeX (Overleaf, GitHub, foros con fórmulas)', 'Copiar LaTeX'], ['copyAcad', 'copy-acad', 'Copiar los textos seleccionados, con sus resultados, en la escritura de A-CAD (para pegarlos en otro dibujo)', 'Copiar A-CAD']],
 };
@@ -5097,6 +5104,71 @@ function drawActs(c, o) {
     }
     c.restore();
   }
+}
+// ---- controladores de simulacion: una pastilla «▶ nombre» en el dibujo (el ▶ la reproduce, el resto la edita)
+const SIM_PLAY_W = 34, SIM_H = 28;
+function drawSims(c) {
+  simHits = [];
+  for (const [id, sc] of simList(doc)) {
+    const P = toScreen({ x: sc.x, y: sc.y }), n = simActs(doc, sc).length;
+    c.save(); c.setLineDash([]); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.font = 'bold ' + 13 * dpr + 'px -apple-system, system-ui, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'left';
+    const tw = c.measureText(sc.name).width / dpr, w = SIM_PLAY_W + tw + 12, x = P.x * dpr, y = P.y * dpr, W = w * dpr, H = SIM_H * dpr, r = 8 * dpr;
+    c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + W, y, x + W, y + H, r); c.arcTo(x + W, y + H, x, y + H, r); c.arcTo(x, y + H, x, y, r); c.arcTo(x, y, x + W, y, r); c.closePath();
+    c.fillStyle = 'rgba(255,255,255,0.9)'; c.fill(); c.strokeStyle = ACT_COLOR; c.lineWidth = 2 * dpr; c.stroke();
+    c.fillStyle = n ? ACT_COLOR : '#999';
+    const tx = x + 11 * dpr, ty = y + H / 2, k = 7 * dpr; // el triangulo ▶
+    c.beginPath(); c.moveTo(tx, ty - k); c.lineTo(tx + k * 1.5, ty); c.lineTo(tx, ty + k); c.closePath(); c.fill();
+    c.fillText(sc.name, x + SIM_PLAY_W * dpr, ty);
+    c.restore();
+    simHits.push({ id, x: P.x, y: P.y, w, h: SIM_H });
+  }
+}
+// El controlador bajo un toque (pantalla): { id, play } (play: el toque cae en el ▶).
+function simZoneAt(sx, sy) {
+  for (let i = simHits.length - 1; i >= 0; i--) {
+    const h = simHits[i];
+    if (sx >= h.x && sx <= h.x + h.w && sy >= h.y && sy <= h.y + h.h) return { id: h.id, play: sx - h.x <= SIM_PLAY_W };
+  }
+  return null;
+}
+// Herramienta: toca donde va; los actuadores que estan en la seleccion actual quedan elegidos de entrada.
+function simTool(p) {
+  const hit = simZoneAt(p.x, p.y);
+  if (hit) { editSim(hit.id, false); return; }
+  const q = toModel(p.x, p.y);
+  pushUndo();
+  const id = addSim(doc, q.x, q.y, { acts: actsInSelection(doc, sel) });
+  afterChange(); editSim(id, true);
+}
+function editSim(id, nuevo) {
+  const sc = doc.sims?.[id];
+  if (!sc) return;
+  const dlg = $('dlgSim'), box = $('simdActs'), chk = {};
+  $('simdName').value = sc.name; $('simdTend').value = String(sc.tEnd);
+  box.textContent = '';
+  for (const [aid, a] of Object.entries(doc.acts || {})) {
+    const lab = document.createElement('label'), cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = (sc.acts || []).includes(aid); chk[aid] = cb;
+    lab.append(cb, ' ' + actName(a) + (a.kind === 'MR' ? ' (rotacional)' : ' (lineal)') + ' · ' + (a.mode === 'vel' ? 'velocidad' : 'desplazamiento') + ' = ' + (a.src === 'table' ? 'tabla' : a.expr));
+    box.append(lab);
+  }
+  if (!Object.keys(chk).length) box.textContent = 'No hay actuadores: crea antes un MR o un ML';
+  let done = false;
+  const finish = (act) => { if (done) return; done = true; dlg.close(); if (act === 'cancel' && nuevo) { rollback(); afterChange(); } };
+  $('simdOk').onclick = (ev) => {
+    ev.preventDefault();
+    const o = { name: $('simdName').value.trim(), tEnd: Number($('simdTend').value.replace(',', '.')), acts: Object.keys(chk).filter((k) => chk[k].checked) };
+    const err = simError(doc, id, o);
+    if (err) { toast(err); return; }
+    if (!nuevo) pushUndo();
+    Object.assign(doc.sims[id], o);
+    done = true; dlg.close(); afterChange();
+  };
+  $('simdDel').onclick = (ev) => { ev.preventDefault(); if (!nuevo) pushUndo(); delete doc.sims[id]; done = true; dlg.close(); afterChange(); };
+  $('simdCancel').onclick = (ev) => { ev.preventDefault(); finish('cancel'); };
+  dlg.oncancel = () => finish('cancel');
+  dlg.showModal();
 }
 function actAt(sx, sy) {
   for (const h of actHits) if (!h.g && Math.hypot(h.x - sx, h.y - sy) <= h.r) return h.id;
@@ -5903,6 +5975,7 @@ function mrMake(line, pt) {
 }
 // Cuadro de definicion de un actuador. nuevo: si se cancela, se deshace su creacion.
 function editAct(id, nuevo) {
+  if (doc.sims?.[id]) { editSim(id, nuevo); return; }
   if (doc.graphs?.[id]) { editGraph(id, nuevo); return; }
   const a = doc.acts?.[id];
   if (!a) return;
@@ -5937,8 +6010,13 @@ function editAct(id, nuevo) {
   dlg.showModal();
 }
 // Tiempo final: uno solo para el reproductor («hasta») y para todas las graficas (doc.tEnd); si cambia uno, cambia el otro.
-const TE = () => (Number(doc.tEnd) > 0 ? Number(doc.tEnd) : 10);
+const TE = () => { const v = Number(simCtl && doc.sims?.[simCtl] ? doc.sims[simCtl].tEnd : doc.tEnd); return v > 0 ? v : 10; }; // con un controlador, su tiempo final; si no, el del dibujo
 function setTEnd(v) {
+  if (simCtl && doc.sims?.[simCtl]) { // el tiempo final del controlador que corre (las graficas siguen con el del dibujo)
+    doc.sims[simCtl].tEnd = v;
+    if (sim) { const o = JSON.parse(sim.snap); if (o.sims?.[simCtl]) o.sims[simCtl].tEnd = v; sim.snap = JSON.stringify(o); }
+    return;
+  }
   doc.tEnd = v;
   if (sim) { const o = JSON.parse(sim.snap); o.tEnd = v; sim.snap = JSON.stringify(o); graphStale = true; } // al detener, el dibujo vuelve de la copia
   else { graphData = {}; scheduleGraphs(); }
@@ -5976,7 +6054,7 @@ function playSim() {
     else if (t <= 0 && simDir < 0) { if (simMode === 'pp') { t = -t; simDir = 1; } else { t = 0; stop = true; } }
     t = Math.min(TE(), Math.max(0, t));
     if (!simGoto(t)) return;
-    if (stop) { if (fin) flushData(true); pauseSim(); return; }
+    if (stop) { if (fin) flushData(true, simCtl && doc.sims?.[simCtl] ? doc.sims[simCtl].name : ''); pauseSim(); return; }
     simRaf = requestAnimationFrame(tick);
   };
   simRaf = requestAnimationFrame(tick); $('simPlay').textContent = '⏸';
@@ -5992,22 +6070,28 @@ function stopSim() {
   if (!sim) return;
   pauseSim();
   const trazas = doc.traces; // el dibujo vuelve a su estado, pero las trayectorias de la simulacion se conservan
-  simEnd(doc, sim); sim = null; simT = 0;
+  simEnd(doc, sim); sim = null; simT = 0; simCtl = null;
   if (trazas) doc.traces = trazas;
   dataSig = JSON.stringify(withoutAssets(doc)); // el dibujo restaurado no es un paso nuevo: wfile y play no se repiten al detener
   if (graphStale) { graphData = {}; graphStale = false; }
   $('simBar').hidden = true; pending = null; sel = sel.filter(exists);
   afterChange();
 }
-function toggleSim() {
+// id: un controlador de simulacion (solo mueve sus actuadores); sin id, la simulacion de siempre con todos los actuadores, que solo existe mientras
+// el dibujo no tenga controladores.
+function toggleSim(id) {
   if (sim) { stopSim(); return; }
-  if (!Object.keys(doc.acts || {}).length) { toast('Crea antes un actuador (MR o ML)'); return; }
-  for (const a of Object.values(doc.acts)) { const e = actError(doc, a); if (e) { toast(actName(a) + ': ' + e); return; } }
+  if (!id && simList(doc).length) { toast('Toca el ▶ de un controlador para simular su mecanismo'); return; }
+  const ctl = id ? doc.sims?.[id] : null;
+  const ids = ctl ? simActs(doc, ctl) : Object.keys(doc.acts || {});
+  if (!ids.length) { toast(ctl ? 'El controlador no tiene actuadores: edítalo y elige alguno' : 'Crea antes un actuador (MR o ML)'); return; }
+  for (const k of ids) { const e = actError(doc, doc.acts[k]); if (e) { toast(actName(doc.acts[k]) + ': ' + e); return; } }
   pending = null; sel = [];
-  sim = simBegin(doc); simT = 0; sim.tmax = 0;
+  simCtl = ctl ? id : null;
+  sim = simBegin(doc, ctl ? ids : undefined); simT = 0; sim.tmax = 0;
   for (const [pid, tr] of Object.entries(doc.traces || {})) if (doc.pts[pid]) tr.pts = [{ x: doc.pts[pid].x, y: doc.pts[pid].y }]; // la trayectoria parte de la posicion inicial
   $('simBar').hidden = false; simShow(); draw();
-  toast('Simulación: mueve el tiempo con la barra. El dibujo vuelve a su estado al detenerla');
+  toast(ctl ? `Simulación «${ctl.name}»: mueve el tiempo con la barra. El dibujo vuelve a su estado al detenerla` : 'Simulación: mueve el tiempo con la barra. El dibujo vuelve a su estado al detenerla');
 }
 $('simPlay').onclick = playSim;
 $('simBack').onclick = () => stepSim(-1);
