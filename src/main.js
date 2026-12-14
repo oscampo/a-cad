@@ -46,7 +46,7 @@ import { isScript, parseScript } from './script.js';
 import { suggest, openCall, defSource, builtinInfo } from './complete.js';
 import * as gh from './github.js';
 import { sigOf, classify, checkDue, whenText } from './ghsync.js';
-import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, dataChanged, setEntered, setSoundsActive, setSoundCatalog, takeSounds } from './datastore.js';
+import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, dataChanged, setEntered, setSimEnding, setSoundsActive, setSoundCatalog, takeSounds } from './datastore.js';
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
@@ -212,17 +212,20 @@ const RUNS = /wfile\s*\(|play\s*\(|\beval\s*\(/i;
 const usesWfile = () => Object.values(doc.texts || {}).some((t) => /wfile\s*\(|\beval\s*\(/i.test(String(t.text ?? '')));
 // play("nombre") en un texto o en una funcion de una biblioteca insertada
 const usesPlay = () => Object.values(doc.texts || {}).some((t) => /play\s*\(|\beval\s*\(/i.test(String(t.text ?? '')) || (t.lib?.defs || []).some((d) => /play\s*\(/i.test(String(d.expr ?? ''))));
-function flushData() {
-  if (sim || drag || !(usesWfile() || usesPlay())) return;
+// force: el paso del fin de una simulacion (simend() vale 1): corre con la simulacion activa y aunque el dibujo no cambie respecto del ultimo paso
+function flushData(force) {
+  if ((sim && !force) || drag || !(usesWfile() || usesPlay())) return;
   if (dataDoc !== doc.texts) { dataDoc = doc.texts; dataToast = false; } // otro dibujo (abierto o deshecho): el aviso vuelve a salir una vez
   const sig = JSON.stringify(withoutAssets(doc));
-  if (sig === dataSig) return;
+  if (sig === dataSig && !force) return;
   dataSig = sig;
   const st = dataStore();
   dataChanged(); clearDataWrites(); // sin la memoria del calculo: wfile tiene que ejecutarse en este paso (y rng("shuffle") cambia)
+  if (force) setSimEnding(true);
   setSoundsActive(true); // play("nombre") solo anota el sonido mientras se calcula este paso
   try { textVars(doc); for (const t of Object.values(doc.texts)) if (RUNS.test(t.text)) shownText(doc, t); } catch { /* los errores ya se muestran en el dibujo */ }
   const snd = takeSounds(); setSoundsActive(false);
+  if (force) setSimEnding(false);
   if (snd.length) playSounds(snd);
   const done = [];
   for (const [n, t] of takeDataWrites()) if (st.get(n) !== t) { st.set(n, t); done.push(n); }
@@ -5968,11 +5971,12 @@ function playSim() {
   const tick = (now) => {
     const dt = Math.min(0.25, (now - last) / 1000) * simSpeed; last = now;
     let t = simT + dt * simDir, stop = false;
-    if (t >= TE()) { if (simMode === 'loop') t = t - TE(); else if (simMode === 'pp') { t = 2 * TE() - t; simDir = -1; } else { t = TE(); stop = true; } }
+    let fin = false; // llego al tiempo final yendo hacia adelante: el unico fin que activa simend()
+    if (t >= TE()) { if (simMode === 'loop') t = t - TE(); else if (simMode === 'pp') { t = 2 * TE() - t; simDir = -1; } else { t = TE(); stop = true; fin = true; } }
     else if (t <= 0 && simDir < 0) { if (simMode === 'pp') { t = -t; simDir = 1; } else { t = 0; stop = true; } }
     t = Math.min(TE(), Math.max(0, t));
     if (!simGoto(t)) return;
-    if (stop) { pauseSim(); return; }
+    if (stop) { if (fin) flushData(true); pauseSim(); return; }
     simRaf = requestAnimationFrame(tick);
   };
   simRaf = requestAnimationFrame(tick); $('simPlay').textContent = '⏸';
@@ -5990,6 +5994,7 @@ function stopSim() {
   const trazas = doc.traces; // el dibujo vuelve a su estado, pero las trayectorias de la simulacion se conservan
   simEnd(doc, sim); sim = null; simT = 0;
   if (trazas) doc.traces = trazas;
+  dataSig = JSON.stringify(withoutAssets(doc)); // el dibujo restaurado no es un paso nuevo: wfile y play no se repiten al detener
   if (graphStale) { graphData = {}; graphStale = false; }
   $('simBar').hidden = true; pending = null; sel = sel.filter(exists);
   afterChange();

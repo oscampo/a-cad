@@ -6,7 +6,7 @@
 
 import { parseUnit, sameDim, mulDim, powDim, unitMsg, setUnitSystem, docUnitsHook, autoUnit, userUnitNames, unitsVersion } from './units.js';
 import { solveEqs } from './nsolve.js';
-import { dataRead, dataWrite, dataName, valueText, isEntered, soundPlay } from './datastore.js';
+import { dataRead, dataWrite, dataName, valueText, isEntered, isSimEnding, soundPlay } from './datastore.js';
 import { GREEK, GREEK_UP, addCalcFns } from './asciimath.js';
 import { nameToId } from './names.js';
 import { gridOf, cellsToValue, needSimple, stackGrids, transposeGrid, sizeOfGrid } from './cells.js';
@@ -1010,6 +1010,7 @@ function splineSlopes(X, Y) {
 const randOut = ([n, m], f) => (n === 1 && m === 1 ? { v: f(), r: false } : { m: Array.from({ length: n }, () => Array.from({ length: m }, f)) });
 const NF = {
   rand: { n: [0, 2], f: (A) => randOut(randDims(A, 'rand'), rnd01) }, // uniforme en [0, 1): rand(), rand(n) (n×n), rand(1, n) (una fila)
+  simend: { n: [0, 0], f: () => ({ v: isSimEnding() ? 1 : 0, r: false }) }, // simend(): 1 solo en el paso que corre al terminar una simulacion (ver datastore.js)
   time: { n: [0, 1], f: () => ({ v: Date.now() / 1000 + 11644473600, r: false, d: [0, 0, 1, 0, 0, 0, 0] }) }, // time(0): el reloj, en segundos (con unidad de tiempo) desde el 1 de enero de 1601 UTC, como time() de SMath; el argumento no influye. Una variable «time» propia gana (no es un nombre reservado)
   randn: { n: [0, 2], f: (A) => randOut(randDims(A, 'randn'), gauss) }, // normal estandar (media 0, desviacion 1)
   randi: { n: [1, 3], f: (A) => { // enteros: randi(imax, …) de 1 a imax, randi([a, b], …) de a a b
@@ -3222,7 +3223,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
         return call(k.v, [a]);
       }
       const A = [];
-      if (isOp(')') && (k.v === 'rand' || k.v === 'randn')) { p++; return call(k.v, A); } // rand() y randn(): un numero
+      if (isOp(')') && (k.v === 'rand' || k.v === 'randn' || k.v === 'simend')) { p++; return call(k.v, A); } // rand() y randn(): un numero
       if (isOp(')')) throw new Error(`«${k.v}» necesita al menos un valor`);
       for (;;) {
         A.push(cmp());

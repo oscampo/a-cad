@@ -16,6 +16,11 @@ export const dataStore = () => store;
 let entered = new Set();
 export function setEntered(names) { entered = new Set(names); ver++; }
 export const isEntered = (name) => entered.has(name);
+// simend(): 1 solo en el paso que corre al terminar una simulacion (llego a su tiempo final): main.js lo pone y lo quita. Detener a mano, un error
+// del mecanismo, el paso atras o un redibujo no lo activan. Como entered(), vale solo durante ese paso (cambia lo guardado: el calculo se repite).
+let simEnding = false;
+export function setSimEnding(on) { simEnding = !!on; ver++; }
+export const isSimEnding = () => simEnding;
 // rfile lee siempre lo guardado: lo que muestra un dibujo despues de un paso es lo que ese paso guardo. Para ver el resultado de un paso,
 // muestra lo que lees (q:rfile(E)), no lo que calculas para guardar (que ya es el paso siguiente).
 export const dataRead = (name) => store.get(name) ?? null;
