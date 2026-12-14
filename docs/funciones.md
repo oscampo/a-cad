@@ -425,7 +425,7 @@ Una cadena es un texto entre comillas: `"Cumple"`. Sirven las comillas “ ” d
 
 Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
-- **`num2str(x; n)`, `string(x)`**: Un número como texto, con su unidad y tal como lo muestra la app. Si das n, usa n decimales fijos. Ejemplo: `"Tensión: " + num2str(210.254'MPa)=`. Da: `“Tensión: 210.254 MPa”`.
+- **`num2str(x; n)`, `string(x)`**: Un número como texto, con su unidad y tal como lo muestra la app. Si das n, usa n decimales fijos. Con `num2str(x; "exacto")` da el texto que `str2num` lee de vuelta tal cual: 15 cifras, cadenas entre comillas, matrices, unidades (`5'mm`) y radianes (`'rad`). Ejemplo: `"Tensión: " + num2str(210.254'MPa)=`. Da: `“Tensión: 210.254 MPa”`.
 
 - **`sprintf(formato; …)`**: Da una cadena con el formato dado: %d, %f, %.2f, %e, %g, %s y %%. Los números van sin unidades: divide por la unidad que quieras (`F/1'kN`). Ejemplo: `sprintf("%.1f kN"; 12.345)=`. Da: `“12.3 kN”`.
 
@@ -435,7 +435,7 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`eval(s)`**: Ejecuta la cadena como instrucciones (como `seq`) y da el valor del último paso. Los pasos se separan con `;` y `a:2` define una variable local. Ve las variables definidas **antes**.
 
-  - **Definiciones.** `eval("q:[1,2;3,4]")` da la matriz, pero `q` no queda definida en el dibujo. Para guardarla, usa `M:eval(s)`.
+  - **Definiciones.** `eval("q:[1,2;3,4]")` da la matriz, pero `q` no queda definida en el dibujo. Para guardarla, usa `M:eval(s)`. Con `eval(s; 1)` las variables que asigna el texto quedan en el dibujo, como miembros de la definición que lo llamó (`test:eval("test_{b}:10"; 1)` deja `test_{b}`): valen desde ahí, también las que ya existían, y se borran si esa definición se redefine. Solo en una definición, no en una salida con `=`.
   - **Valores.** Un `=` al final pide el valor, como en un texto: `eval("q_(2,2)=")` es `q_(2,2)`.
   - **Archivos y sonido.** Puede usar `wfile`, `rfile` y `play`. `str2num`, que es solo de expresiones, no puede.
 

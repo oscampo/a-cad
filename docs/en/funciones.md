@@ -426,7 +426,7 @@ A string is text between quotation marks: `"Cumple"`. The “ ” quotation mark
 
 For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
-- **`num2str(x; n)`, `string(x)`**: A number as text, with its unit and as the app shows it. If you give n, it uses n fixed decimals. Example: `"Tensión: " + num2str(210.254'MPa)=`. Gives: `“Tensión: 210.254 MPa”`.
+- **`num2str(x; n)`, `string(x)`**: A number as text, with its unit and as the app shows it. If you give n, it uses n fixed decimals. With `num2str(x; "exacto")` it gives the text that `str2num` reads back as is: 15 digits, strings in quotes, matrices, units (`5'mm`) and radians (`'rad`). Example: `"Tensión: " + num2str(210.254'MPa)=`. Gives: `“Tensión: 210.254 MPa”`.
 
 - **`sprintf(formato; …)`**: Gives a string with the given format: %d, %f, %.2f, %e, %g, %s and %%. Numbers go without units: divide by the unit you want (`F/1'kN`). Example: `sprintf("%.1f kN"; 12.345)=`. Gives: `“12.3 kN”`.
 
@@ -436,7 +436,7 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`eval(s)`**: Runs the string as instructions (like `seq`) and gives the value of the last step. The steps are separated with `;` and `a:2` defines a local variable. It sees the variables defined **earlier**.
 
-  - **Definitions.** `eval("q:[1,2;3,4]")` gives the matrix, but `q` is not defined in the drawing. To keep it, use `M:eval(s)`.
+  - **Definitions.** `eval("q:[1,2;3,4]")` gives the matrix, but `q` is not defined in the drawing. To keep it, use `M:eval(s)`. With `eval(s; 1)` the variables the text assigns stay in the drawing, as members of the definition that called it (`test:eval("test_{b}:10"; 1)` leaves `test_{b}`): they hold from there on, including ones that already existed, and are removed if that definition is redefined. Only in a definition, not in an output with `=`.
   - **Values.** A trailing `=` asks for the value, as in a text: `eval("q_(2,2)=")` is `q_(2,2)`.
   - **Files and sound.** It can use `wfile`, `rfile` and `play`. `str2num`, which is for expressions only, cannot.
 

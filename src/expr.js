@@ -6,7 +6,7 @@
 
 import { parseUnit, sameDim, mulDim, powDim, unitMsg, setUnitSystem, docUnitsHook, autoUnit, userUnitNames, unitsVersion } from './units.js';
 import { solveEqs } from './nsolve.js';
-import { dataRead, dataWrite, dataName, valueText, isEntered, isSimEnding, soundPlay } from './datastore.js';
+import { dataRead, dataWrite, dataName, valueText, isEntered, isSimEnding, soundPlay, exportVar } from './datastore.js';
 import { GREEK, GREEK_UP, addCalcFns } from './asciimath.js';
 import { nameToId } from './names.js';
 import { gridOf, cellsToValue, needSimple, stackGrids, transposeGrid, sizeOfGrid } from './cells.js';
@@ -1170,6 +1170,18 @@ const NF = {
 // Un numero como texto, como lo muestra la app: hasta 3 decimales (los muy pequeños con 4 cifras), con la coma decimal del dibujo y su unidad
 // (la habitual del sistema de unidades: 210254000 Pa es «210.254 MPa»). n: decimales fijos.
 const fmtPlain = (x, n) => localNum(n !== undefined ? x.toFixed(n) : x !== 0 && Math.abs(x) < 1e-3 ? String(Number(x.toPrecision(4))) : Math.abs(x) >= 1000 ? String(Number(x.toFixed(1))) : String(Math.round(x * 1000) / 1000));
+// num2str(x; "exacto"): el texto de un valor que str2num lee de vuelta tal cual (la misma conversion que guarda wfile): 15 cifras, cadenas entre comillas,
+// matrices con celdas, unidades («5'mm») y la marca de radianes («0.785398163397448'rad»).
+function exactText(a, mode) {
+  const m = String(mode.str ?? '').trim().toLowerCase();
+  if (m !== 'exacto' && m !== 'exact') throw rt('num2str(x; "exacto"): el segundo valor es un número de decimales o la palabra "exacto"');
+  if (a?.fn) throw rt('num2str: una función no se convierte en texto');
+  const hasD = a.d && a.d.some((e) => e);
+  const mag = a.m ? Math.max(0, ...a.m.flat().map((x) => Math.abs(x))) : Math.hypot(a.v ?? 0, a.im || 0);
+  const units = !hasD ? [] : a.pu && a.pf ? [{ name: a.pu, f: a.pf, o: a.po }] : [autoUnit(mag, a.d)].filter(Boolean);
+  const t = valueText(a, units);
+  return !hasD && !a.m && !a.cells && !isS(a) && a.r ? t + "'rad" : t;
+}
 function numText(a, n) {
   if (isS(a)) return a.str ?? a.strs.join(' ');
   const one = (re, im, d) => {
@@ -1361,11 +1373,12 @@ const SF = {
   isa: { n: [2, 2], f: (A) => { const t = strArg(A[1], 'isa(x; tipo)', 'el tipo'); return { v: (t === 'earc' ? A[0]?.gen?.k === 'el' && A[0].gen.p1?.k === 'pt' : typeOf(A[0]) === t) ? 1 : 0, r: false }; } }, // «earc»: un arco eliptico (typeof dice «ellipse» de los dos; el arco tiene p1 y p2)
   // error("mensaje"): detiene el calculo con ese mensaje (para validar lo que recibe una funcion: else: error("solo T, L o R"))
   error: { n: [1, 1], f: (A) => { throw rt(strArg(A[0], 'error(mensaje)', 'el mensaje')); } },
-  num2str: { n: [1, 2], f: (A) => ({ str: numText(A[0], A[1] !== undefined ? intArg(A[1], 'num2str(x, n)', 'n', 0, 12) : undefined) }) },
+  // num2str(x; "exacto"): el texto con que str2num devuelve el mismo valor (15 cifras, cadenas entre comillas, unidades como 5'mm, radianes como 'rad)
+  num2str: { n: [1, 2], f: (A) => (isS(A[1]) ? { str: exactText(A[0], A[1]) } : { str: numText(A[0], A[1] !== undefined ? intArg(A[1], 'num2str(x, n)', 'n', 0, 12) : undefined) }) },
   string: { n: [1, 1], f: (A) => (A[0].strs ? A[0] : { str: numText(A[0]) }) },
   str2double: { n: [1, 1], f: (A) => { const t = strArg(A[0], 'str2double(s)').trim().replace(',', '.'), v = Number(t); if (!t || !Number.isFinite(v)) throw rt(`str2double: «${A[0].str}» no es un número`); return { v, r: false }; } },
   str2num: { n: [1, 1], f: (A) => SF.str2double.f(A) },
-  eval: { n: [1, 1], f: () => { throw new Error('eval'); } }, // se calcula en call(): necesita las variables del dibujo
+  eval: { n: [1, 2], f: () => { throw new Error('eval'); } }, // se calcula en call(): necesita las variables del dibujo
   sprintf: { n: [1, 50], f: sprintfA },
   strcat: { n: [1, 50], f: (A) => A.reduce((acc, a) => (acc ? strAdd(acc, a, 1) : (isS(a) ? a : (() => { throw strErr('strcat une cadenas'); })())), null) },
   upper: { n: [1, 1], f: (A) => strOrVec(A[0], 'upper(s)', (x) => x.toUpperCase()) },
@@ -2659,7 +2672,9 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     }
     const sep = decimalMode() === '.' ? ' (sepáralos con «,»)' : decimalMode() === ',' ? ' (sepáralos con «;»)' : ' (sepáralos con «;»: «2,5» es un solo número)';
     if (name === 'str2num' || name === 'eval') { // la cadena se calcula: str2num como una expresion (como en MATLAB), eval como instrucciones (con «:» y «;», asignan variables locales y vale la ultima)
-      if (A.length !== 1) throw new Error(name === 'eval' ? 'eval recibe 1 valor: la cadena que se ejecuta' : 'str2num recibe 1 valor: la cadena que se calcula');
+      if (name === 'eval' ? A.length < 1 || A.length > 2 : A.length !== 1) throw new Error(name === 'eval' ? 'eval recibe la cadena que se ejecuta y, si quieres que sus variables queden en el dibujo, un 1: eval(texto; 1)' : 'str2num recibe 1 valor: la cadena que se calcula');
+      if (name === 'eval' && A.length === 2 && (isS(A[1]) || isM(A[1]) || !Number.isFinite(A[1].v))) throw new Error('eval(texto; 1): el segundo valor es 1 (las variables que asigna el texto quedan en el dibujo) o 0');
+      const exportAsg = name === 'eval' && A.length === 2 && A[1].v !== 0, sc = exportAsg ? {} : null; // eval(texto; 1): sc.v recoge las variables con que se ejecuto
       if (typeof A[0].str !== 'string') throw new Error(name === 'eval' ? 'eval: el argumento es una cadena, p. ej. eval("a:2; a*3")' : 'str2num: el argumento es una cadena, p. ej. str2num("2+3")');
       if (depth >= 40) throw new Error(name === 'eval' ? 'eval se llama a sí misma demasiadas veces' : 'str2num se llama a sí misma demasiadas veces');
       if (!A[0].str.trim()) throw new Error(name === 'eval' ? 'eval: la cadena está vacía' : 'str2num: la cadena está vacía');
@@ -2668,7 +2683,14 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
       let r;
       const code = name === 'eval' ? A[0].str.replace(/(^|[^=<>!~])=\s*$/, '$1') : A[0].str; // en eval, un «=» al final es la marca de «dame el valor» de un texto: «q_(2,2)=» es q_(2,2) (no «==», «<=», «>=» ni «!=»)
       if (!code.trim()) throw new Error(name === 'eval' ? 'eval: la cadena está vacía' : 'str2num: la cadena está vacía');
-      try { r = evalExpr(name === 'eval' ? `seq(${code})` : code, { radians, vars, allowMat: true, allowCplx: true, depth: depth + 1, globals: globals || vars }); } catch (e) { throw /^(str2num|eval)/.test(e.message) ? e : name === 'eval' && /Carácter no válido «=»/.test(e.message) ? new Error(`eval: «${A[0].str}»: «=» solo vale al final (muestra el valor); para asignar usa «:», p. ej. a:4`) : new Error(`${name}: «${A[0].str}»: ${e.message}`); }
+      try { r = evalExpr(name === 'eval' ? `seq(${code})` : code, { radians, vars, allowMat: true, allowCplx: true, depth: depth + 1, globals: globals || vars, ...(sc ? { scope: sc } : {}) }); } catch (e) { throw /^(str2num|eval)/.test(e.message) ? e : name === 'eval' && /Carácter no válido «=»/.test(e.message) ? new Error(`eval: «${A[0].str}»: «=» solo vale al final (muestra el valor); para asignar usa «:», p. ej. a:4`) : new Error(`${name}: «${A[0].str}»: ${e.message}`); }
+      if (sc?.v) { // eval(texto; 1): lo que el texto asigno (variables nuevas o con otro valor) queda anotado; textVarState lo enlaza al terminar la definicion
+        for (const [n, x] of Object.entries(sc.v)) {
+          if (!x?.loc || x === vars?.[n] || x.fn) continue;
+          const { loc, ...val } = x;
+          exportVar(n, val.mat && val.mat.length === 1 && !val.mi ? (({ mat, ...rest }) => ({ vec: mat[0], ...rest }))(val) : val); // un vector fila se guarda como «vec», igual que las variables de texto
+        }
+      }
       if (r.str !== undefined) return { str: r.str };
       if (r.strs) return { strs: r.strs, ...(r.col ? { col: true } : {}) };
       if (r.cells) return { cells: r.cells };
