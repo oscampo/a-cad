@@ -445,7 +445,16 @@ function valOf(r) {
 }
 // «[a, b, c]:expr»: el elemento i (de n) del resultado, que debe ser un vector fila o columna de n valores (conserva unidad y complejos).
 function pickOf(r, { i, n }) {
-  if (r.cells) throw new Error('la asignación múltiple de una matriz con texto y números mezclados todavía no vale: usa un vector de números o de cadenas');
+  if (r.cells) { // texto, numeros y matrices mezclados («[a, b]:[1, "s"]»): cada celda pasa a su variable con su propio tipo
+    const R = r.cells.length, C = r.cells[0].length;
+    if (R > 1 && C > 1) throw new Error(`la expresión da una matriz de ${R}×${C}: la asignación múltiple pide un vector fila o columna`);
+    const flat = r.cells.flat();
+    if (flat.length !== n) throw new Error(`la expresión debe dar ${n} valores (uno por variable) y da ${flat.length}`);
+    const c = flat[i];
+    if (c.obj !== undefined) { const o = c.obj; return o.m ? { mat: o.m, ...(o.mi ? { mi: o.mi } : {}), value: NaN, rad: false, ...(o.d ? { dim: o.d } : {}) } : o.strs ? { strs: o.strs, ...(o.col ? { col: true } : {}) } : { ...o }; }
+    if (c.str !== undefined) return { str: c.str };
+    return { value: c.v, rad: !!c.r, ...(c.im ? { im: c.im } : {}), ...(c.d ? { dim: c.d } : {}), ...(c.pu ? { pu: c.pu, pf: c.pf, ...(c.po ? { po: c.po } : {}) } : {}) };
+  }
   if (r.strs) {
     const flat = Array.isArray(r.strs[0]) ? r.strs.flat() : r.strs;
     if (flat.length !== n) throw new Error(`la expresión debe dar ${n} valores (uno por variable) y da ${flat.length}`);

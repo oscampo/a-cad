@@ -1618,7 +1618,6 @@ export const EN = {
   "«{0}» entre dos matrices pide el mismo tamaño ({1}×{2} y {3}×{4})": "«{0}» between two matrices needs the same size ({1}×{2} and {3}×{4})",
   "a «[{0}]» le falta el valor ([{1}]:valor)": "«[{0}]» is missing its value ([{1}]:value)",
   "[{0}]: la expresión debe dar {1} valores (uno por variable)": "[{0}]: the expression must give {1} values (one per variable)",
-  "la asignación múltiple de una matriz con texto y números mezclados todavía no vale: usa un vector de números o de cadenas": "multiple assignment of a matrix mixing text and numbers does not work yet: use a vector of numbers or of strings",
   "la expresión debe dar {0} valores (uno por variable) y da {1}": "the expression must give {0} values (one per variable) and gives {1}",
   "la expresión debe dar {0} valores (uno por variable) y da un solo valor": "the expression must give {0} values (one per variable) and gives a single value",
   "la expresión da una matriz de {0}×{1}: la asignación múltiple pide un vector fila o columna": "the expression gives a {0}×{1} matrix: multiple assignment needs a row or column vector",

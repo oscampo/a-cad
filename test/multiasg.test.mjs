@@ -80,4 +80,19 @@ t('el nombre puede llevar subindice con coma: [x_(1,2), y]:[5, 6]', () => {
   const r = script('%\n  [x_(1,2),y]:[5,6]'); assert.equal(r.v.y, 6);
 });
 
+t('texto y numeros mezclados: cada nombre toma su celda con su tipo (cadena, numero, unidad, complejo)', () => {
+  const st = textVars(mk('[u1, u2]:[1, "s"]', '[p; q]:[["n"]; [7]]', '[k, l]:[2+3j, "s"]', '[a, b]:["n", 5\'mm]'));
+  assert.equal(st.errs.size, 0, [...st.errs.values()].join('|'));
+  assert.equal(st.vals.u1.v, 1); assert.equal(st.vals.u2.str, 's');
+  assert.equal(st.vals.p.str, 'n'); assert.equal(st.vals.q.v, 7);
+  assert.equal(st.vals.k.im, 3); assert.equal(st.vals.l.str, 's');
+  assert.equal(st.vals.a.str, 'n'); assert.ok(Math.abs(st.vals.b.v - 0.005) < 1e-12 && st.vals.b.d, 'conserva la unidad (5 mm, guardado en m)');
+  assert.equal(vals('[x, y]:[1, "s"]', 'z:x+1').v.z, 2, 'un numero de una asignacion mixta se usa en cuentas');
+});
+
+t('texto y numeros mezclados: errores claros (cantidad distinta, matriz de varias filas y columnas)', () => {
+  assert.match([...textVars(mk('[w1, w2]:[1, 2, "s"]')).errs.values()][0], /debe dar 2 valores .* da 3/);
+  assert.match([...textVars(mk('[x1, x2]:[1, "s"; 2, "t"]')).errs.values()][0], /matriz de 2×2/);
+});
+
 console.log(`\n${passed} pruebas de asignacion multiple pasaron`);
