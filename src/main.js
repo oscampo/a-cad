@@ -7330,7 +7330,7 @@ $('docTol').onchange = (e) => { // tolerancia de «≈»
   const v = Number(String(e.target.value).replace(',', '.'));
   if (!(v > 0) || v >= 1) { toast('La tolerancia es un número entre 0 y 1, p. ej. 1e-12'); e.target.value = String(Number(doc.approxTol) > 0 ? Number(doc.approxTol) : APPROX_TOL); return; }
   pushUndo(); if (v === APPROX_TOL) delete doc.approxTol; else doc.approxTol = v;
-  setAngleMode(doc); afterChange(); toast(`Tolerancia de ≈: ${v}`);
+  setAngleMode(doc); afterChange(); toast(`Tolerancia de comparación: ${v}`);
 };
 $('docUnits').onchange = (e) => { // sistema de unidades del documento: en que unidades se muestran los resultados sin unidad pedida
   pushUndo(); if (e.target.value === 'US') doc.units = 'US'; else delete doc.units;
