@@ -5135,7 +5135,7 @@ function simZoneAt(sx, sy) {
 // Herramienta: toca donde va; los actuadores que estan en la seleccion actual quedan elegidos de entrada.
 function simTool(p) {
   const hit = simZoneAt(p.x, p.y);
-  if (hit) { editSim(hit.id, false); return; }
+  if (hit) { if (hit.play) { setTool('select'); toggleSim(hit.id); } else editSim(hit.id, false); return; } // el ▶ simula aunque esta herramienta siga activa; el nombre edita
   const q = toModel(p.x, p.y);
   pushUndo();
   const id = addSim(doc, q.x, q.y, { acts: actsInSelection(doc, sel) });
@@ -6081,7 +6081,7 @@ function stopSim() {
 // el dibujo no tenga controladores.
 function toggleSim(id) {
   if (sim) { stopSim(); return; }
-  if (!id && simList(doc).length) { toast('Toca el ▶ de un controlador para simular su mecanismo'); return; }
+  if (!id && simList(doc).length) { if (tool === 'simctl') setTool('select'); toast('Toca el ▶ de un controlador para simular su mecanismo'); return; } // con la herramienta Controlador activa, el toque en el ▶ abriria sus propiedades
   const ctl = id ? doc.sims?.[id] : null;
   const ids = ctl ? simActs(doc, ctl) : Object.keys(doc.acts || {});
   if (!ids.length) { toast(ctl ? 'El controlador no tiene actuadores: edítalo y elige alguno' : 'Crea antes un actuador (MR o ML)'); return; }
