@@ -187,15 +187,20 @@ t('métodos con parámetros «nombre(a; b)», PC.iter y PC.lerp: la trayectoria 
 
 t('demo: posX, posY, velX y velY son fórmulas (la función Rebote del dibujo) y coinciden con la solución exacta en cualquier t, sin límite de tiempo; sirven en una gráfica', () => {
   fresh(); const D = demoDoc(); const ys = Object.values(D.pts).map((q) => q.y); let y0 = Math.min(...ys) - 13;
-  const ts = [0, 0.4, 1.5, 1.7, 2.5, 4, 5.5, 8];
+  const ts = [0, 0.4, 1.5, 2.5, 2.9, 4, 5.5, 8];
   ts.forEach((tt, i) => { for (const m of ['posX', 'posY', 'velX', 'velY']) addText(D, addPoint(D, 20, y0 -= 13), `$$r${m}${i}:PC.send("objeto"; "${m}"; ${tt})$$`, {}); });
   const s = textVars(D); NOERR(s);
-  const ref = (T) => { let [x, y] = [0, 10], [vx, vy] = [1, 2], r = T; const g = 9.81; for (let k = 0; k < 200; k++) { const tf = (vy + Math.sqrt(vy * vy + 2 * g * y)) / g; if (r <= tf) return [x + vx * r, y + vy * r - g * r * r / 2, vx, vy - g * r]; x += vx * tf; vy = 0.9 * (vy - g * tf); y = 0; vx *= 0.9; r -= tf; if (vy < 1e-6) return [x, 0, 0, 0]; } };
+  const ref = (T) => { let [x, y] = [0, 10], [vx, vy] = [1, 2], r = T; const g = 9.81; for (let k = 0; k < 200; k++) { const tf = (vy + Math.sqrt(vy * vy + 2 * g * y)) / g; if (r <= tf) return [x + vx * r, y + vy * r - g * r * r / 2, vx, vy - g * r]; x += vx * tf; vy = -0.9 * (vy - g * tf); y = 0; vx *= 0.9; r -= tf; if (vy < 1e-6) return [x, 0, 0, 0]; } };
   ts.forEach((tt, i) => { const R = ref(tt); ['posX', 'posY', 'velX', 'velY'].forEach((m, j) => assert.ok(Math.abs(num(s, `r${m}${i}`) - R[j]) < 1e-9, `${m}(${tt}) = ${num(s, `r${m}${i}`)} y no ${R[j]}`)); });
-  assert.ok(Math.abs(num(s, 'rposY0') - 10) < 1e-12 && num(s, 'rposY7') === 0, 'a t=0 está en el origen y a t=8 ya se detuvo en el suelo (más allá de los 3 s de PC.run)');
+  assert.ok(Math.abs(num(s, 'rposY0') - 10) < 1e-12, 'a t=0 está en el origen');
+  assert.ok(num(s, 'rposY3') > 0.5 && num(s, 'rposY4') > 0.1, 'después del primer rebote la partícula vuelve a subir (no se queda en el suelo)');
+  // contra PC.run (otro método: Euler con rebote, dt 0.01), lejos de los instantes de rebote: la diferencia es la del paso de tiempo
+  const H = mat(s, 'H'); let cmp = 0;
+  for (const [i, tt] of ts.entries()) { if (tt > 3 || tt === 0 || Math.abs(tt - 1.646) < 0.15) continue; const row = H[Math.round(tt / 0.01) - 1]; cmp++; assert.ok(Math.abs(num(s, `rposX${i}`) - row[1]) < 0.15 && Math.abs(num(s, `rposY${i}`) - row[2]) < 0.15, `t=${tt}: fórmula (${num(s, `rposX${i}`)}, ${num(s, `rposY${i}`)}) y PC.run (${row[1]}, ${row[2]})`); }
+  assert.ok(cmp >= 3, 'se compararon al menos 3 instantes con PC.run');
   const gid = addGraph(D, 24, y0 - 40, 43, 27, ['PC.send("objeto"; "posY"; x) vs PC.send("objeto"; "posX"; x)']); D.graphs[gid].axes = { x1: { min: 0, max: 6 } };
   const r = computeGraph(D, D.graphs[gid], () => ({})); assert.equal(r.error, null, String(r.error));
-  const pts = r.series[0].pts; assert.equal(pts.length, 100); assert.deepEqual(pts[0], [0, 10]); assert.ok(Math.min(...pts.map((q) => q[1])) < 1e-9, 'llega al suelo'); assert.ok(pts.every((q) => q[1] > -1e-9), 'nunca por debajo del suelo');
+  const pts = r.series[0].pts; assert.equal(pts.length, 100); assert.deepEqual(pts[0], [0, 10]); assert.ok(Math.min(...pts.map((q) => q[1])) < 0.5, 'llega al suelo (o casi, con 100 muestras)'); assert.ok(pts.every((q) => q[1] > -1e-9), 'nunca por debajo del suelo'); assert.ok(pts.some((q, i) => i > 0 && i < 99 && q[1] > 5 && q[0] > 1.7), 'la curva sube de nuevo después del primer rebote');
 });
 
 t('el dibujo de demostración calcula sin errores (con todos sus ejemplos)', () => {
