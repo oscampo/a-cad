@@ -364,3 +364,15 @@ num2str: una función no se convierte en texto	num2str: a function cannot be con
 eval recibe la cadena que se ejecuta y, si quieres que sus variables queden en el dibujo, un 1: eval(texto; 1)	eval takes the string to run and, if you want its variables to stay in the drawing, a 1: eval(text; 1)
 eval(texto; 1): el segundo valor es 1 (las variables que asigna el texto quedan en el dibujo) o 0	eval(text; 1): the second value is 1 (the variables the text assigns stay in the drawing) or 0
 es la misma variable que se define	it is the same variable being defined
+Insertar…	Insert…
+Tiempo y actuadores	Time and actuators
+Vectores y matrices	Vectors and matrices
+Funciones del dibujo	Drawing functions
+~Biblioteca 	Library 
+~ atributos)	attributes)
+Valores	Values
+~Atributo de 	Attribute of 
+~Métodos (con 	Methods (with 
+Insertar una variable, función u objeto en las relaciones	Insert a variable, function or object into the relations
+Atributo del objeto	Object attribute
+También p1.x, l1.len, c1.r… y funciones (sin, sqrt…)	Also p1.x, l1.len, c1.r… and functions (sin, sqrt…)

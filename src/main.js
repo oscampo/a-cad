@@ -28,7 +28,7 @@ import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, pars
 import { TRACE_STYLE } from './curves.js';
 import { graphPool } from './graphpool.js';
 import { layoutTable, evalAt, ZONES, zoneStyle, frameStyle } from './tables.js';
-import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarNames, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
+import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarGroups, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
 import { textValue, hasMath } from './text.js';
@@ -5859,6 +5859,46 @@ function renderSeriesStyles() {
     box.append(row);
   });
 }
+// Selector «Insertar…» de la ventana de la gráfica: variables, vectores, funciones, bibliotecas y objetos agrupados; lo elegido se escribe donde está el cursor de las relaciones.
+function buildGraphPicker() {
+  const ta = $('grSeries'), sel = $('grVarSel'), asel = $('grAttrSel'), G = graphVarGroups(doc);
+  let s0 = ta.value.length, s1 = s0;
+  const keep = () => { s0 = ta.selectionStart; s1 = ta.selectionEnd; };
+  ta.onblur = keep; ta.onkeyup = keep; ta.onclick = keep; ta.onselect = keep;
+  const put = (text, back = 0) => {
+    ta.value = ta.value.slice(0, s0) + text + ta.value.slice(s1);
+    const pos = s0 + text.length - back; s0 = s1 = pos;
+    ta.focus(); ta.setSelectionRange(pos, pos); ta.dispatchEvent(new Event('input'));
+  };
+  const add = (parent, label, value) => { const o = document.createElement('option'); o.textContent = label; o.value = value; parent.append(o); return o; };
+  const group = (label, items) => { if (!items.length) return; const g = document.createElement('optgroup'); g.label = label; for (const [l, v] of items) add(g, l, v); sel.append(g); };
+  sel.textContent = ''; asel.textContent = ''; asel.hidden = true;
+  add(sel, 'Insertar…', '');
+  group('Tiempo y actuadores', [...G.time, ...G.acts].map((n) => [n, 't:' + n]));
+  group('Variables', G.vars.map((n) => [n, 't:' + n]));
+  group('Vectores y matrices', G.vecs.map((n) => [n + ' (vector)', 't:' + n]));
+  group('Funciones del dibujo', G.funcs.map((n) => [n + '(…)', 'f:' + n]));
+  for (const l of G.libs) group('Biblioteca ' + l.alias, l.funcs.map((n) => [l.alias + '.' + n + '(…)', 'f:' + l.alias + '.' + n]));
+  group('Objetos', G.objs.map((o) => [o.name + ' (' + (o.vals.length + o.texts.length) + ' atributos)', 'o:' + o.name]));
+  sel.onchange = () => {
+    const v = sel.value; sel.value = '';
+    asel.hidden = true; asel.textContent = '';
+    if (v.startsWith('t:')) put(v.slice(2));
+    else if (v.startsWith('f:')) put(v.slice(2) + '()', 1);
+    else if (v.startsWith('o:')) {
+      const o = G.objs.find((x) => x.name === v.slice(2));
+      add(asel, 'Atributo de ' + o.name + '…', '');
+      if (o.vals.length) { const g = document.createElement('optgroup'); g.label = 'Valores'; for (const a of o.vals) add(g, a.attr + (a.vec ? ' (vector)' : ''), 't:' + a.full); asel.append(g); }
+      if (o.texts.length && o.send) { const g = document.createElement('optgroup'); g.label = 'Métodos (con ' + o.send + '.send)'; for (const a of o.texts) add(g, a, 'm:' + o.send + '.send("' + o.name + '"; "' + a + '"; '); asel.append(g); }
+      asel.hidden = false; asel.focus();
+    }
+  };
+  asel.onchange = () => {
+    const v = asel.value; asel.value = '';
+    if (v.startsWith('t:')) { put(v.slice(2)); asel.hidden = true; }
+    else if (v.startsWith('m:')) { put(v.slice(2) + 'x)'); asel.hidden = true; }
+  };
+}
 function editGraph(id, nuevo) {
   const g = doc.graphs?.[id];
   if (!g) return;
@@ -5868,7 +5908,7 @@ function editGraph(id, nuevo) {
   $('grAng').options[0].textContent = 'Del documento (' + (doc.angles === 'rad' ? 'radianes' : 'grados') + ')';
   $('grX').value = fmtG(g.x); $('grY').value = fmtG(g.y); $('grW').value = fmtG(g.w); $('grH').value = fmtG(g.h);
   renderSeriesStyles(); $('grSeries').oninput = () => { clearTimeout(styleTimer); styleTimer = setTimeout(renderSeriesStyles, 250); };
-  $('grVars').textContent = 'Variables: ' + graphVarNames(doc).join(', ') + '. También p1.x, l1.len, c1.r… y funciones (sin, sqrt…)';
+  buildGraphPicker();
   buildAxesUI();
   for (const k of AXES) { const a = axisCfg(g, k); $('ax_' + k + '_name').value = a.name; $('ax_' + k + '_scale').value = a.scale; for (const f of ['min', 'max', 'major', 'minor']) $('ax_' + k + '_' + f).value = a[f] ?? ''; }
   let done = false;
