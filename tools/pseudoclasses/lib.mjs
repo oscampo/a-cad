@@ -59,6 +59,25 @@ export const SCRIPTS = {
   chk(n)
   chkc(c)
   mkinst(c; n)`,
+  bindparams: `%bindparams(k; v):
+  # Fila «nombre(a; b)»: los parámetros a, b se ligan a arg, arg2 (y arg3) al llamar. Con una expresión sola (sin «:») queda «@a:arg; expr»: se evalúa aparte y no deja
+  # variables en el dibujo; con instrucciones, «a:arg; …» (a y b quedan como variables del dibujo cuando se ejecuta con PC.send en una definición).
+  if typeof(v)!="string":
+    error(strcat("PC: «"; k; "» lleva parámetros: su definición va en un texto"))
+  ps:strsplit(strrep(strrep(extractAfter(k; "("); ")"; ""); ";"; ","); ",")
+  an:["arg", "arg2", "arg3"]
+  if numel(ps)>3:
+    error(strcat("PC: «"; k; "» tiene más de 3 parámetros"))
+  b:""
+  for j in 1..numel(ps):
+    if strrep(ps_j; " "; "")!="":
+      b:strcat(b; strrep(ps_j; " "; ""); ":"; an_j; ";")
+  if b=="":
+    v
+  elif contains(v; ":"):
+    strcat(b; v)
+  else:
+    strcat("@"; b; v)`,
   mkinst: `%mkinst(c; n):
   code:""
   keys:""
@@ -73,6 +92,9 @@ export const SCRIPTS = {
     isl:0
     if k=="name":
       v:n
+    if contains(k; "("):
+      v:bindparams(k; v)
+      k:extractBefore(k; "(")
     if typeof(v)=="string":
       v:strrep(v; "self"; n)
       if startsWith(v; "="):
@@ -142,13 +164,20 @@ export const SCRIPTS = {
   arg3:if(nargin>4; varargin_3; 0)
   if has(n; m)==0:
     error(strcat("PC: «"; n; "» no tiene el método «"; m; "»"))
-  eval(raw(n; m); 1)`,
+  txt:raw(n; m)
+  if startsWith(txt; "@"):
+    eval(extractAfter(txt; 1))
+  else:
+    eval(txt; 1)`,
   call: `%call(m; varargin):
   # Evalúa una expresión guardada en texto. Argumentos: arg, arg2, arg3.
   arg:if(nargin>1; varargin_1; 0)
   arg2:if(nargin>2; varargin_2; 0)
   arg3:if(nargin>3; varargin_3; 0)
-  str2num(m)`,
+  if startsWith(m; "@"):
+    eval(extractAfter(m; 1))
+  else:
+    str2num(m)`,
   rowof: `%rowof(c; k):
   r:0
   for i in 1..rows(c):
@@ -326,7 +355,44 @@ export const SCRIPTS = {
   strcat("strcat("; tail; ")")`,
   onestep: `%onestep(n; m; pre; tail; st):
   # Un paso del método m sobre la copia local: devuelve el estado nuevo (texto)
-  eval(strcat(pre; st; if(st!=""; ";"; ""); raw(n; m); ";"; tail))`,
+  tstep(pre; raw(n; m); tail; st)`,
+  tstep: `%tstep(pre; mt; tail; st):
+  # Un paso del método (su texto mt) sobre el estado pre+st: devuelve el estado nuevo (texto)
+  eval(strcat(pre; st; if(st!=""; ";"; ""); mt; ";"; tail))`,
+  tailn: `%tailn(names):
+  # Como stail, pero con los nombres completos de las variables: "o_{p},o_{v}"
+  q:""""
+  vs:strsplit(names; ",")
+  tail:""
+  for i in 1..numel(vs):
+    tail:strcat(tail; if(i>1; ";"; ""); q; if(i>1; ";"; ""); vs_i; ":"; q; "; num2str("; vs_i; "; "; q; "exacto"; q; ")")
+  strcat("strcat("; tail; ")")`,
+  iter: `%iter(mt; dt; steps; names; consts; varargin):
+  # Itera el método mt (su texto, p. ej. self_{update}) steps veces con paso dt. names: las variables que cambian ("self_{p},self_{v}");
+  # consts: las que el método solo lee ("self_{masa},self_{cr}", o "" si no hay). Los valores van después, en ese orden: primero los de names y luego los de consts.
+  # Devuelve la tabla [t, names…] (una fila por paso; la primera es el estado inicial). Sirve en una fila «=» de la clase, que se calcula UNA vez:
+  # ["traj", "=PC.iter(self_{update}; 0.01; 300; ""self_{p},self_{v}""; ""self_{masa}""; self_{p}; self_{v}; self_{masa})"]
+  vs:strsplit(names; ",")
+  pre:strcat("arg:"; num2str(dt; "exacto"); ";")
+  cols:""
+  for i in 1..numel(vs):
+    pre:strcat(pre; vs_i; ":"; num2str(varargin_i; "exacto"); ";")
+    cols:strcat(cols; ", transpose("; vs_i; ")")
+  if consts!="":
+    cs:strsplit(consts; ",")
+    for j in 1..numel(cs):
+      pre:strcat(pre; cs_j; ":"; num2str(varargin_(numel(vs)+j); "exacto"); ";")
+  tail:tailn(names)
+  hist:eval(strcat(pre; "[[0"; cols; "]]"))
+  st:""
+  for s in 1..steps:
+    st:tstep(pre; mt; tail; st)
+    hist:[hist; eval(strcat(pre; st; ";[["; num2str(s*dt; "exacto"); cols; "]]"))]
+  hist`,
+  lerp: `%lerp(tab; t; col):
+  # La columna col de la tabla tab (primera columna: el tiempo) en el instante t, interpolada. Fuera de la tabla toma el extremo.
+  ts:tab_(:; 1)
+  interp1(ts; tab_(:; col); max(ts_(1); min(t; ts_(rows(tab)))))`,
   run: `%run(n; m; arg; steps; vars; k):
   # Ejecuta steps veces el método m de n sobre una COPIA local: la instancia no cambia.
   # arg: el argumento del método (p. ej. dt). vars: atributos que cambian, "p,v". Devuelve una fila [t, k] por paso.
@@ -411,7 +477,7 @@ export const SCRIPTS = {
 
 // Lo que se publica: lo demás (chk, raw, rd, wr, spre…) viaja como dependencia
 export const EXPORTS = ['inst', 'get', 'set', 'has', 'attrs', 'append', 'send', 'call', 'extend', 'add', 'instof', 'implements', 'copy', 'with', 'equal',
-  'values', 'sumof', 'where', 'map', 'run', 'final', 'step', 'state', 'reset', 'save', 'load', 'members', 'count', 'forget', 'show'];
+  'values', 'sumof', 'where', 'map', 'run', 'final', 'iter', 'lerp', 'step', 'state', 'reset', 'save', 'load', 'members', 'count', 'forget', 'show'];
 
 // Un documento con esas líneas (un texto por línea, de arriba abajo)
 export function fill(lines, { x = 20, y0 = -16.35, step = 12.763, h = 4.2333333333333325 } = {}) {
@@ -425,6 +491,7 @@ export const DOC_LINES = [
   'Una clase es una matriz [atributo, valor] (o una función que la devuelve). PC.inst(C; "f1") la convierte en variables del dibujo: f1_{atributo}.',
   'En los textos de la clase, «self» pasa a ser el nombre de la instancia. Filas especiales: name, class, project, init y bases (la pone extend).',
   'Valores de texto: «=expr» se calcula al crear (vectores y fórmulas, "=[0;10]"); «~expr» es un atributo derivado: PC.get lo calcula cada vez que se lee.',
+  'Una fila «nombre(a; b)» define un método con parámetros: PC.send(n; "nombre"; x; y) liga a=x y b=y (hasta 3). Con una expresión sola no deja variables en el dibujo, y sirve dentro de una gráfica. PC.iter(método; dt; pasos; nombres; constantes; valores…) itera un método y devuelve la tabla [t, nombres…]; PC.lerp(tabla; t; columna) la interpola. Con ellos el usuario define su propia dinámica (rebotes, colisiones…).',
   'Los métodos son texto: PC.send(n; m; arg; arg2; arg3) ejecuta el método m (instrucciones con «;» o una expresión). Para que lo que asigna quede en el dibujo, va en una definición: r:PC.send("f1"; "on").',
   'Con la fila «project» en la clase, la instancia puede guardar estado (PC.step, PC.save, PC.load) y se registra (PC.members, PC.count). Los datos viven en el dispositivo y son comunes a todos los dibujos: el proyecto evita choques.',
   '## Funciones',
@@ -432,7 +499,7 @@ export const DOC_LINES = [
 
 export function libDoc() {
   const L = fill([...DOC_LINES, ...Object.values(SCRIPTS)]);
-  L.lib = { on: true, name: 'PseudoClasses', alias: 'PC', version: 2, author: 'Oscar Campo', desc: 'Clases, instancias, herencia, métodos y estado con texto de cálculo (eval, str2num, wfile y rfile)', exports: EXPORTS, decimal: '.', angles: 'deg' };
+  L.lib = { on: true, name: 'PseudoClasses', alias: 'PC', version: 3, author: 'Oscar Campo', desc: 'Clases, instancias, herencia, métodos y estado con texto de cálculo (eval, str2num, wfile y rfile)', exports: EXPORTS, decimal: '.', angles: 'deg' };
   return L;
 }
 
@@ -474,7 +541,7 @@ export const DEMO_LINES = [
   '$$Rect:[["name","self"];["class","Rect"];["b",2];["h",3];["area","~self_{b}*self_{h}"]]$$',
   '$$r:PC.inst(Rect; "r")$$',
   '$$PC.get("r"; "area")=$$',
-  '$$x:PC.set("r"; "b"; 10)$$',
+  '$$rb:PC.set("r"; "b"; 10)$$',
   '$$PC.get("r"; "area")=$$',
   '$$x2:PC.append("r"; "color"; "gris")$$',
   '$$PC.attrs("r")=$$',
@@ -489,13 +556,16 @@ export const DEMO_LINES = [
   '$$PC.where("r,r2,s"; "h"; 3)=$$',
   '## 5. Objeto2D con vectores y trayectoria con rebote (PC.run)',
   'Una copia local avanza N pasos: la instancia no cambia. PC.final deja el estado final en la instancia con eval(…; 1).',
-  '%Objeto2D(masa; p0; v0; cr):\n  [["name","self"];["class","Objeto2D"];["masa",masa];["fneta","=[0;-9.81*self_{masa}]"];["p",strcat("=";num2str(p0;"exacto"))];["v",strcat("=";num2str(v0;"exacto"))];["cr",strcat("=";num2str(cr;"exacto"))];["update","a:self_{fneta}/self_{masa};self_{v}:a*arg+self_{v};self_{p}:self_{v}*arg+self_{p};if(self_{p}_(2)<=0; seq(self_{p}:[self_{p}_(1);0]; self_{v}:self_{v}.*self_{cr}); 0)"]]',
+  '%Objeto2D(masa; p0; v0; cr):\n  [["name","self"];["class","Objeto2D"];["masa",masa];["fneta","=[0;-9.81*self_{masa}]"];["p",strcat("=";num2str(p0;"exacto"))];["v",strcat("=";num2str(v0;"exacto"))];["cr",strcat("=";num2str(cr;"exacto"))];["update(dt)","a:self_{fneta}/self_{masa};self_{v}:a*dt+self_{v};self_{p}:self_{v}*dt+self_{p};if(self_{p}_(2)<=0; seq(self_{p}:[self_{p}_(1);0]; self_{v}:self_{v}.*self_{cr}); 0)"];["traj","=PC.iter(self_{update}; 0.01; 300; ""self_{p},self_{v}""; ""self_{fneta},self_{masa},self_{cr}""; self_{p}; self_{v}; self_{fneta}; self_{masa}; self_{cr})"];["posX(t)","PC.lerp(self_{traj}; t; 2)"];["posY(t)","PC.lerp(self_{traj}; t; 3)"];["velX(t)","PC.lerp(self_{traj}; t; 4)"];["velY(t)","PC.lerp(self_{traj}; t; 5)"]]',
   '$$objeto:PC.inst(Objeto2D(1; [0;10]; [1;2]; [0.9;-0.9]); "objeto")$$',
   '$$H:PC.run("objeto"; "update"; 0.01; 300; "p,v"; "p")$$',
   '$$rows(H)=$$',
   '$$H_(180;1..3)=$$',
   '$$H_(300;1..3)=$$',
   '$$min(H_(1..300;3))=$$',
+  'Un atributo puede ser una función: la fila «posY(t)» define el método posY con el parámetro t. La fila «traj» (con «=») calcula UNA vez la tabla de la trayectoria con PC.iter y posY(t) la interpola con PC.lerp. En una gráfica: PC.send("objeto"; "posY"; x) vs PC.send("objeto"; "posX"; x).',
+  '$$PC.send("objeto"; "posY"; 0.5)=$$',
+  '$$PC.send("objeto"; "velY"; 0.5)=$$',
   '## 6. Clase con parámetros: Fraction(x; y)',
   '%Fraction(x; y):\n  [["name","self"];["class","Fraction"];["num",x];["den",y];["value","[self_{num};self_{den}]"];["add","Fraction_{add}(str2num(self_{value}); str2num(PC.get(arg; ""value"")))"];["mul","Fraction_{mul}(str2num(self_{value}); str2num(PC.get(arg; ""value"")))"]]',
   METHOD_FN('add', 'a_(1)*b_(2)+a_(2)*b_(1)', 'a_(2)*b_(2)'),

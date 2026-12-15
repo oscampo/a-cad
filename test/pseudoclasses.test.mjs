@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addText } from '../src/model.js';
 import { textVars } from '../src/params.js';
+import { addGraph, computeGraph } from '../src/graphs.js';
 import { libPayload, checkLibrary } from '../src/library.js';
 import { setDecimal } from '../src/locale.js';
 import { setDataBackend, takeDataWrites, clearDataWrites, dataChanged } from '../src/datastore.js';
@@ -30,7 +31,7 @@ const Rect = 'Rect:[["name","self"];["class","Rect"];["b",2];["h",3];["area","~s
 t('la biblioteca pasa la revisión y publica sus funciones (lo demás viaja como dependencia)', () => {
   assert.deepEqual(checkLibrary(L), []);
   assert.deepEqual(EXPORTS.filter((n) => !SCRIPTS[n]), []);
-  assert.deepEqual(P.defs.map((d) => d.name).filter((n) => !EXPORTS.includes(n)).sort(), ['chk', 'chkc', 'dump', 'extcls', 'fname', 'islazy', 'mkinst', 'onestep', 'raw', 'regname', 'rd', 'rowof', 'spre', 'stail', 'wr'].sort());
+  assert.deepEqual(P.defs.map((d) => d.name).filter((n) => !EXPORTS.includes(n)).sort(), ['chk', 'chkc', 'dump', 'extcls', 'fname', 'islazy', 'mkinst', 'onestep', 'raw', 'regname', 'rd', 'rowof', 'spre', 'stail', 'tailn', 'tstep', 'bindparams', 'wr'].sort());
 });
 
 t('inst: crea las variables n_{atributo}, «self» pasa a ser el nombre, «=» calcula vectores y «~» queda como texto; valida el nombre', () => {
@@ -151,6 +152,37 @@ t('registro: inst anota cada instancia de la clase (sin repetir en cada paso); c
   const d3 = mk('Ro:[["name","self"];["class","Ro"];["project","t5"]]', 'f:PC.forget("t5"; "Ro"; "a")', 'm:PC.members("t5"; "Ro")', 'n:PC.count("t5"; "Ro")'); confirm(d3); const s3 = confirm(d3);
   assert.equal(str(s3, 'm'), ',b,', 'forget quita a «a»'); assert.equal(num(s3, 'n'), 1);
   assert.match(err(run('Ro:[["name","self"];["project","t5"]]', 'a:PC.inst(Ro; "a")'), 'a'), /también la fila «class»/);
+});
+
+t('métodos con parámetros «nombre(a; b)», PC.iter y PC.lerp: la trayectoria con rebote se calcula una vez, coincide con una simulación independiente y sirve en una gráfica', () => {
+  const O2D = '%Objeto2D(masa; p0; v0; cr):\n  [["name","self"];["class","Objeto2D"];["masa",masa];["fneta","=[0;-9.81*self_{masa}]"];["p",strcat("=";num2str(p0;"exacto"))];["v",strcat("=";num2str(v0;"exacto"))];["cr",strcat("=";num2str(cr;"exacto"))];["update(dt)","a:self_{fneta}/self_{masa};self_{v}:a*dt+self_{v};self_{p}:self_{v}*dt+self_{p};if(self_{p}_(2)<=0; seq(self_{p}:[self_{p}_(1);0]; self_{v}:self_{v}.*self_{cr}); 0)"];["traj","=PC.iter(self_{update}; 0.01; 300; ""self_{p},self_{v}""; ""self_{fneta},self_{masa},self_{cr}""; self_{p}; self_{v}; self_{fneta}; self_{masa}; self_{cr})"];["posX(t)","PC.lerp(self_{traj}; t; 2)"];["posY(t)","PC.lerp(self_{traj}; t; 3)"];["velY(t)","PC.lerp(self_{traj}; t; 5)"];["pos(t)","[PC.lerp(self_{traj}; t; 2); PC.lerp(self_{traj}; t; 3)]"]]';
+  const OBJ = [O2D, 'objeto:PC.inst(Objeto2D(1; [0;10]; [1;2]; [0.9;-0.9]); "objeto")'];
+  const s = run(...OBJ, 'a:PC.send("objeto"; "pos"; 1.5)', 'b:PC.send("objeto"; "posY"; 1.5)', 'c:PC.send("objeto"; "velY"; 1.5)', 'e0:PC.send("objeto"; "pos"; 0)', 'e1:PC.send("objeto"; "posY"; 99)', 'e2:PC.send("objeto"; "posY"; -5)', 'ai:PC.send("objeto"; "posX"; 0.505)', 'tr:rows(objeto_{traj})');
+  NOERR(s);
+  let p = [0, 10], v = [1, 2]; const P = [p], V = [v];
+  for (let i = 1; i <= 300; i++) { v = [v[0], v[1] - 9.81 * 0.01]; p = [p[0] + v[0] * 0.01, p[1] + v[1] * 0.01]; if (p[1] <= 0) { p[1] = 0; v = [v[0] * 0.9, v[1] * -0.9]; } P.push(p); V.push(v); }
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.equal(num(s, 'tr'), 301);
+  assert.ok(near(mat(s, 'a')[0][0], P[150][0]) && near(mat(s, 'a')[1][0], P[150][1]), 'pos en un instante de la malla');
+  assert.ok(near(num(s, 'b'), P[150][1]) && near(num(s, 'c'), V[150][1]), 'posY y velY');
+  assert.deepEqual(mat(s, 'e0'), [[0], [10]], 't=0 es el estado inicial');
+  assert.ok(near(num(s, 'e1'), P[300][1]) && near(num(s, 'e2'), 10), 'fuera del intervalo se toma el extremo');
+  assert.ok(near(num(s, 'ai'), (P[50][0] + P[51][0]) / 2), 'entre dos pasos interpola linealmente');
+  assert.match(err(run(...OBJ, 'a:PC.send("objeto"; "posY"; 0.5)', 'tv:t'), 'tv'), /«t» se usa antes de darle un valor/, 'el parámetro t de un método con una expresión no queda como variable del dibujo');
+  // otra dinámica, definida por el usuario: parámetros, una expresión que usa otro objeto y un método con instrucciones
+  const Pt = 'Pt:[["name","self"];["class","Pt"];["p","=[0;0]"];["v","=[1;0]"];["dist(o)","norm(self_{p}-PC.get(o; ""p""))"];["move(dt; k)","self_{p}:self_{p}+self_{v}*dt*k"]]';
+  const s2 = run(Pt, 'a:PC.inst(Pt; "a")', 'b:PC.with("a"; "b"; "p"; [3;4])', 'd:PC.send("a"; "dist"; "b")', 'm:PC.send("a"; "move"; 2; 5)', 'pa:a_{p}');
+  NOERR(s2); assert.equal(num(s2, 'd'), 5); assert.deepEqual(mat(s2, 'pa'), [[10], [0]]);
+  // errores claros
+  assert.match(err(run('Bp:[["name","self"];["f(a; b; c; d)","a"]]', 'o:PC.inst(Bp; "o")'), 'o'), /más de 3 parámetros/);
+  assert.match(err(run('Bq:[["name","self"];["f(a)",3]]', 'o:PC.inst(Bq; "o")'), 'o'), /su definición va en un texto/);
+  assert.match(err(run(...OBJ, 'z:PC.send("objeto"; "nada"; 1)'), 'z'), /no tiene el método «nada»/);
+  // en una gráfica: la curva posY(x) contra posX(x)
+  fresh(); const d = mk(...OBJ); const gid = addGraph(d, 0, 0, 40, 20, ['PC.send("objeto"; "posY"; x) vs PC.send("objeto"; "posX"; x)']); d.graphs[gid].axes = { x1: { min: 0, max: 3 } };
+  const r = computeGraph(d, d.graphs[gid], () => ({}));
+  assert.equal(r.error, null, String(r.error)); const pts = r.series[0].pts;
+  assert.equal(pts.length, 100); assert.deepEqual(pts[0], [0, 10]); assert.ok(near(pts[99][1], P[300][1]) && near(pts[99][0], P[300][0]));
+  assert.ok(Math.min(...pts.map((q) => q[1])) < 0.2, 'la curva llega al suelo (rebote)');
 });
 
 t('el dibujo de demostración calcula sin errores (con todos sus ejemplos)', () => {
