@@ -59,6 +59,25 @@ export const SCRIPTS = {
   chk(n)
   chkc(c)
   mkinst(c; n)`,
+  bindparams: `%bindparams(k; v):
+  # Fila «nombre(a; b)»: los parámetros a, b se ligan a arg, arg2 (y arg3) al llamar. Con una expresión sola (sin «:») queda «@a:arg; expr»: se evalúa aparte y no deja
+  # variables en el dibujo; con instrucciones, «a:arg; …» (a y b quedan como variables del dibujo cuando se ejecuta con PC.send en una definición).
+  if typeof(v)!="string":
+    error(strcat("PC: «"; k; "» lleva parámetros: su definición va en un texto"))
+  ps:strsplit(strrep(strrep(extractAfter(k; "("); ")"; ""); ";"; ","); ",")
+  an:["arg", "arg2", "arg3"]
+  if numel(ps)>3:
+    error(strcat("PC: «"; k; "» tiene más de 3 parámetros"))
+  b:""
+  for j in 1..numel(ps):
+    if strrep(ps_j; " "; "")!="":
+      b:strcat(b; strrep(ps_j; " "; ""); ":"; an_j; ";")
+  if b=="":
+    v
+  elif contains(v; ":"):
+    strcat(b; v)
+  else:
+    strcat("@"; b; v)`,
   mkinst: `%mkinst(c; n):
   code:""
   keys:""
@@ -66,7 +85,6 @@ export const SCRIPTS = {
   init:""
   proj:""
   cls:""
-  sim:""
   for i in 1..rows(c):
     k:c_(i;1)
     v:c_(i;2)
@@ -74,6 +92,9 @@ export const SCRIPTS = {
     isl:0
     if k=="name":
       v:n
+    if contains(k; "("):
+      v:bindparams(k; v)
+      k:extractBefore(k; "(")
     if typeof(v)=="string":
       v:strrep(v; "self"; n)
       if startsWith(v; "="):
@@ -86,8 +107,6 @@ export const SCRIPTS = {
       proj:v
     if k=="class":
       cls:v
-    if k=="sim":
-      sim:v
     if k=="init":
       init:v
     else:
@@ -99,8 +118,6 @@ export const SCRIPTS = {
         lazy:strcat(lazy; k; ",")
       keys:strcat(keys; k; ",")
   code:strcat(code; n; "_{attrs}:"; num2str(keys; "exacto"); ";"; n; "_{lazy}:"; num2str(lazy; "exacto"))
-  if sim!="":
-    code:strcat(code; ";"; simcode(c; n; code; sim))
   if init!="":
     code:strcat(code; ";"; init)
   if proj!="":
@@ -147,13 +164,20 @@ export const SCRIPTS = {
   arg3:if(nargin>4; varargin_3; 0)
   if has(n; m)==0:
     error(strcat("PC: «"; n; "» no tiene el método «"; m; "»"))
-  eval(raw(n; m); 1)`,
+  txt:raw(n; m)
+  if startsWith(txt; "@"):
+    eval(extractAfter(txt; 1))
+  else:
+    eval(txt; 1)`,
   call: `%call(m; varargin):
   # Evalúa una expresión guardada en texto. Argumentos: arg, arg2, arg3.
   arg:if(nargin>1; varargin_1; 0)
   arg2:if(nargin>2; varargin_2; 0)
   arg3:if(nargin>3; varargin_3; 0)
-  str2num(m)`,
+  if startsWith(m; "@"):
+    eval(extractAfter(m; 1))
+  else:
+    str2num(m)`,
   rowof: `%rowof(c; k):
   r:0
   for i in 1..rows(c):
@@ -335,75 +359,40 @@ export const SCRIPTS = {
   tstep: `%tstep(pre; mt; tail; st):
   # Un paso del método (su texto mt) sobre el estado pre+st: devuelve el estado nuevo (texto)
   eval(strcat(pre; st; if(st!=""; ";"; ""); mt; ";"; tail))`,
-  simcode: `%simcode(c; n; code; sim):
-  # Fila «sim» de la clase: "método;dt;pasos;vars" (p. ej. "update;0.01;300;p,v"). Calcula UNA vez la trayectoria al crear la instancia
-  # y devuelve las asignaciones de n_{traj} (tabla [t, vars…]), n_{trajv} (los nombres) y n_{trajd} (cuántos componentes tiene cada uno)
-  parts:strsplit(sim; ";")
-  if numel(parts)!=4:
-    error("PC: la fila «sim» es «método;dt;pasos;vars», p. ej. «update;0.01;300;p,v»")
-  r:rowof(c; parts_1)
-  if r==0:
-    error(strcat("PC: la fila «sim» nombra el método «"; parts_1; "», que la clase no tiene"))
-  mt:strrep(c_(r; 2); "self"; n)
-  dt:str2num(parts_2)
-  steps:str2num(parts_3)
-  vars:parts_4
-  vs:strsplit(vars; ",")
-  pre:strcat(code; ";arg:"; num2str(dt; "exacto"); ";")
-  tail:stail(n; vars)
+  tailn: `%tailn(names):
+  # Como stail, pero con los nombres completos de las variables: "o_{p},o_{v}"
+  q:""""
+  vs:strsplit(names; ",")
+  tail:""
+  for i in 1..numel(vs):
+    tail:strcat(tail; if(i>1; ";"; ""); q; if(i>1; ";"; ""); vs_i; ":"; q; "; num2str("; vs_i; "; "; q; "exacto"; q; ")")
+  strcat("strcat("; tail; ")")`,
+  iter: `%iter(mt; dt; steps; names; consts; varargin):
+  # Itera el método mt (su texto, p. ej. self_{update}) steps veces con paso dt. names: las variables que cambian ("self_{p},self_{v}");
+  # consts: las que el método solo lee ("self_{masa},self_{cr}", o "" si no hay). Los valores van después, en ese orden: primero los de names y luego los de consts.
+  # Devuelve la tabla [t, names…] (una fila por paso; la primera es el estado inicial). Sirve en una fila «=» de la clase, que se calcula UNA vez:
+  # ["traj", "=PC.iter(self_{update}; 0.01; 300; ""self_{p},self_{v}""; ""self_{masa}""; self_{p}; self_{v}; self_{masa})"]
+  vs:strsplit(names; ",")
+  pre:strcat("arg:"; num2str(dt; "exacto"); ";")
   cols:""
   for i in 1..numel(vs):
-    cols:strcat(cols; ", transpose("; n; "_{"; vs_i; "}"; ")")
-    nc:numel(eval(strcat(pre; n; "_{"; vs_i; "}")))
-    if i==1:
-      dims:[[nc]]
-    else:
-      dims:[[dims, nc]]
+    pre:strcat(pre; vs_i; ":"; num2str(varargin_i; "exacto"); ";")
+    cols:strcat(cols; ", transpose("; vs_i; ")")
+  if consts!="":
+    cs:strsplit(consts; ",")
+    for j in 1..numel(cs):
+      pre:strcat(pre; cs_j; ":"; num2str(varargin_(numel(vs)+j); "exacto"); ";")
+  tail:tailn(names)
   hist:eval(strcat(pre; "[[0"; cols; "]]"))
   st:""
   for s in 1..steps:
     st:tstep(pre; mt; tail; st)
-    row:eval(strcat(pre; st; ";[["; num2str(s*dt; "exacto"); cols; "]]"))
-    hist:[hist; row]
-  q:""""
-  strcat(n; "_{traj}:"; num2str(hist; "exacto"); ";"; n; "_{trajv}:"; q; vars; q; ";"; n; "_{trajd}:"; num2str(dims; "exacto"))`,
-  at: `%at(n; k; t; varargin):
-  # El atributo k de la instancia n en el instante t (de la trayectoria calculada con la fila «sim»), interpolado.
-  # at(n; "p"; t) devuelve el vector; at(n; "p"; t; 2) solo el componente 2. Fuera del intervalo calculado se toma el extremo.
-  tr:raw(n; "traj")
-  vs:strsplit(raw(n; "trajv"); ",")
-  dm:raw(n; "trajd")
-  col:2
-  nd:0
-  for i in 1..numel(vs):
-    if nd==0:
-      if vs_i==k:
-        nd:dm_(i)
-      else:
-        col:col+dm_(i)
-  if nd==0:
-    error(strcat("PC: «"; n; "» no calculó la trayectoria de «"; k; "» (revisa la fila «sim»)"))
-  ts:tr_(:; 1)
-  tt:max(ts_(1); min(t; ts_(rows(tr))))
-  if nargin>3:
-    interp1(ts; tr_(:; col+varargin_1-1); tt)
-  else:
-    out:interp1(ts; tr_(:; col); tt)
-    for j in 2..nd:
-      out:[out; interp1(ts; tr_(:; col+j-1); tt)]
-    out`,
-  pos: `%pos(n; t; varargin):
-  # La posición «p» de n en el instante t (fila «sim» de la clase); pos(n; t; 2) da solo el componente 2
-  if nargin>2:
-    at(n; "p"; t; varargin_1)
-  else:
-    at(n; "p"; t)`,
-  vel: `%vel(n; t; varargin):
-  # La velocidad «v» de n en el instante t (fila «sim» de la clase); vel(n; t; 1) da solo el componente 1
-  if nargin>2:
-    at(n; "v"; t; varargin_1)
-  else:
-    at(n; "v"; t)`,
+    hist:[hist; eval(strcat(pre; st; ";[["; num2str(s*dt; "exacto"); cols; "]]"))]
+  hist`,
+  lerp: `%lerp(tab; t; col):
+  # La columna col de la tabla tab (primera columna: el tiempo) en el instante t, interpolada. Fuera de la tabla toma el extremo.
+  ts:tab_(:; 1)
+  interp1(ts; tab_(:; col); max(ts_(1); min(t; ts_(rows(tab)))))`,
   run: `%run(n; m; arg; steps; vars; k):
   # Ejecuta steps veces el método m de n sobre una COPIA local: la instancia no cambia.
   # arg: el argumento del método (p. ej. dt). vars: atributos que cambian, "p,v". Devuelve una fila [t, k] por paso.
@@ -488,7 +477,7 @@ export const SCRIPTS = {
 
 // Lo que se publica: lo demás (chk, raw, rd, wr, spre…) viaja como dependencia
 export const EXPORTS = ['inst', 'get', 'set', 'has', 'attrs', 'append', 'send', 'call', 'extend', 'add', 'instof', 'implements', 'copy', 'with', 'equal',
-  'values', 'sumof', 'where', 'map', 'run', 'final', 'at', 'pos', 'vel', 'step', 'state', 'reset', 'save', 'load', 'members', 'count', 'forget', 'show'];
+  'values', 'sumof', 'where', 'map', 'run', 'final', 'iter', 'lerp', 'step', 'state', 'reset', 'save', 'load', 'members', 'count', 'forget', 'show'];
 
 // Un documento con esas líneas (un texto por línea, de arriba abajo)
 export function fill(lines, { x = 20, y0 = -16.35, step = 12.763, h = 4.2333333333333325 } = {}) {
@@ -502,7 +491,7 @@ export const DOC_LINES = [
   'Una clase es una matriz [atributo, valor] (o una función que la devuelve). PC.inst(C; "f1") la convierte en variables del dibujo: f1_{atributo}.',
   'En los textos de la clase, «self» pasa a ser el nombre de la instancia. Filas especiales: name, class, project, init y bases (la pone extend).',
   'Valores de texto: «=expr» se calcula al crear (vectores y fórmulas, "=[0;10]"); «~expr» es un atributo derivado: PC.get lo calcula cada vez que se lee.',
-  'Fila «sim» ("método;dt;pasos;vars", p. ej. "update;0.01;300;p,v"): calcula una vez la trayectoria al crear la instancia; PC.pos(n; t), PC.vel(n; t) y PC.at(n; atributo; t) la interpolan en cualquier t, también dentro de una gráfica. Fuera del intervalo calculado devuelven el extremo.',
+  'Una fila «nombre(a; b)» define un método con parámetros: PC.send(n; "nombre"; x; y) liga a=x y b=y (hasta 3). Con una expresión sola no deja variables en el dibujo, y sirve dentro de una gráfica. PC.iter(método; dt; pasos; nombres; constantes; valores…) itera un método y devuelve la tabla [t, nombres…]; PC.lerp(tabla; t; columna) la interpola. Con ellos el usuario define su propia dinámica (rebotes, colisiones…).',
   'Los métodos son texto: PC.send(n; m; arg; arg2; arg3) ejecuta el método m (instrucciones con «;» o una expresión). Para que lo que asigna quede en el dibujo, va en una definición: r:PC.send("f1"; "on").',
   'Con la fila «project» en la clase, la instancia puede guardar estado (PC.step, PC.save, PC.load) y se registra (PC.members, PC.count). Los datos viven en el dispositivo y son comunes a todos los dibujos: el proyecto evita choques.',
   '## Funciones',
@@ -567,16 +556,16 @@ export const DEMO_LINES = [
   '$$PC.where("r,r2,s"; "h"; 3)=$$',
   '## 5. Objeto2D con vectores y trayectoria con rebote (PC.run)',
   'Una copia local avanza N pasos: la instancia no cambia. PC.final deja el estado final en la instancia con eval(…; 1).',
-  '%Objeto2D(masa; p0; v0; cr):\n  [["name","self"];["class","Objeto2D"];["masa",masa];["fneta","=[0;-9.81*self_{masa}]"];["p",strcat("=";num2str(p0;"exacto"))];["v",strcat("=";num2str(v0;"exacto"))];["cr",strcat("=";num2str(cr;"exacto"))];["update","a:self_{fneta}/self_{masa};self_{v}:a*arg+self_{v};self_{p}:self_{v}*arg+self_{p};if(self_{p}_(2)<=0; seq(self_{p}:[self_{p}_(1);0]; self_{v}:self_{v}.*self_{cr}); 0)"];["sim","update;0.01;300;p,v"]]',
+  '%Objeto2D(masa; p0; v0; cr):\n  [["name","self"];["class","Objeto2D"];["masa",masa];["fneta","=[0;-9.81*self_{masa}]"];["p",strcat("=";num2str(p0;"exacto"))];["v",strcat("=";num2str(v0;"exacto"))];["cr",strcat("=";num2str(cr;"exacto"))];["update(dt)","a:self_{fneta}/self_{masa};self_{v}:a*dt+self_{v};self_{p}:self_{v}*dt+self_{p};if(self_{p}_(2)<=0; seq(self_{p}:[self_{p}_(1);0]; self_{v}:self_{v}.*self_{cr}); 0)"];["traj","=PC.iter(self_{update}; 0.01; 300; ""self_{p},self_{v}""; ""self_{fneta},self_{masa},self_{cr}""; self_{p}; self_{v}; self_{fneta}; self_{masa}; self_{cr})"];["posX(t)","PC.lerp(self_{traj}; t; 2)"];["posY(t)","PC.lerp(self_{traj}; t; 3)"];["velX(t)","PC.lerp(self_{traj}; t; 4)"];["velY(t)","PC.lerp(self_{traj}; t; 5)"]]',
   '$$objeto:PC.inst(Objeto2D(1; [0;10]; [1;2]; [0.9;-0.9]); "objeto")$$',
   '$$H:PC.run("objeto"; "update"; 0.01; 300; "p,v"; "p")$$',
   '$$rows(H)=$$',
   '$$H_(180;1..3)=$$',
   '$$H_(300;1..3)=$$',
   '$$min(H_(1..300;3))=$$',
-  'La fila «sim» de la clase calcula UNA vez la trayectoria al crear la instancia: PC.pos(n; t) y PC.vel(n; t) la interpolan en cualquier t (PC.pos(n; t; 2) da un solo componente). En una gráfica: PC.pos("objeto"; x; 2) vs PC.pos("objeto"; x; 1).',
-  '$$PC.pos("objeto"; 0.5)=$$',
-  '$$PC.vel("objeto"; 0.5)=$$',
+  'Un atributo puede ser una función: la fila «posY(t)» define el método posY con el parámetro t. La fila «traj» (con «=») calcula UNA vez la tabla de la trayectoria con PC.iter y posY(t) la interpola con PC.lerp. En una gráfica: PC.send("objeto"; "posY"; x) vs PC.send("objeto"; "posX"; x).',
+  '$$PC.send("objeto"; "posY"; 0.5)=$$',
+  '$$PC.send("objeto"; "velY"; 0.5)=$$',
   '## 6. Clase con parámetros: Fraction(x; y)',
   '%Fraction(x; y):\n  [["name","self"];["class","Fraction"];["num",x];["den",y];["value","[self_{num};self_{den}]"];["add","Fraction_{add}(str2num(self_{value}); str2num(PC.get(arg; ""value"")))"];["mul","Fraction_{mul}(str2num(self_{value}); str2num(PC.get(arg; ""value"")))"]]',
   METHOD_FN('add', 'a_(1)*b_(2)+a_(2)*b_(1)', 'a_(2)*b_(2)'),
