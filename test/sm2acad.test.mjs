@@ -202,4 +202,10 @@ t('zonas activadas con expresion, caption abajo y tabla fija de escalares', () =
   assert.equal(T.note, 'Tabla 1'); assert.ok(!T.caption);
   assert.equal(T.frame.inner, 'hv');
 });
+t('cadena de SMath con comillas internas sin escapar: se lee entera y sale con comillas dobladas', () => {
+  const r = convertExpr('mat("init:","eval(Objeto2D.name:"self")",1,2)');
+  assert.equal(r.text, '["init:", "eval(Objeto2D.name:""self"")"]');
+  assert.equal(convertExpr('mat("init:","eval(Objeto2D.name:""self"")",1,2)').text, r.text);
+  assert.throws(() => convertExpr('f("abc'), /cerrar la cadena/);
+});
 console.log(`\n${passed} pruebas de sm2acad`);

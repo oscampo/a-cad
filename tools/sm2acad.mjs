@@ -197,7 +197,7 @@ export function convertSm(xml, opts = {}) {
 
   // 5) emisión de expresiones
   const SELF = {}; // contador de uso de funciones desconocidas
-  const strLit = (v) => '"' + v.replace(/\\([0-9A-Fa-f]{4})\\/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/"/g, "'") + '"'; // SMath escribe un caracter como \0020\ (espacio), \002E\ (punto)…
+  const strLit = (v) => '"' + v.replace(/\\([0-9A-Fa-f]{4})\\/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/"/g, '""') + '"'; // SMath escribe un caracter como \0020\ (espacio), \002E\ (punto)…
   const atomic = (n) => n.k === 'num' || n.k === 'name' || n.k === 'str' || (n.k === 'call' && !['range', 'for', 'while', 'if', 'line'].includes(n.f)) || n.k === 'par';
   const prec = (n) => {
     if (n.k === 'op') return n.op === ':' || n.op === '≡' ? 0 : n.op === '&' ? PR.and : n.op === '|' ? PR.or : n.op in CMP ? PR['=='] : PR[n.op] ?? 5;
@@ -593,14 +593,30 @@ export function formatReport(r, name = '') {
 // ---------- una expresión suelta: «sm2acad.mjs "el(M,i,j)"» ----------
 // Lee la forma escrita de SMath (funciones con comas, ':' para asignar, 'unidad con apóstrofo, "cadenas", nombres con puntos) y la pasa por
 // el mismo conversor: se arma la fórmula en postfija como en un .sm y se convierte como una región suelta.
+// Cadena de SMath: las comillas internas no se escapan («"eval(a.b:"self")"»). Una comilla cierra solo si lo que sigue es «,», «)» o el fin
+// y los paréntesis dentro de la cadena van equilibrados; «""» también vale como comilla escapada (como en A-CAD).
+function readStr(src, i) {
+  let v = '', depth = 0;
+  for (; i < src.length; i++) {
+    const c = src[i];
+    if (c === '"') {
+      if (src[i + 1] === '"') { v += '"'; i++; continue; }
+      if (depth <= 0 && /^\s*(?:[,)]|$)/.test(src.slice(i + 1))) return { v, end: i + 1 };
+      v += c; continue;
+    }
+    if (c === '(') depth++; else if (c === ')') depth--;
+    v += c;
+  }
+  throw new Error('falta cerrar la cadena «"»');
+}
 function parseSmExpr(src) {
   const T = [];
-  const re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|("(?:[^"]*)")|('?)([A-Za-zα-ωΑ-Ω_~][\w.#~α-ωΑ-Ω]*)|(:=|==|!=|<=|>=|≠|≤|≥|≡|[-+*\/^:<>=&|¬(),]))/gy;
+  const re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|(")|('?)([A-Za-zα-ωΑ-Ω_~][\w.#~α-ωΑ-Ω]*)|(:=|==|!=|<=|>=|≠|≤|≥|≡|[-+*\/^:<>=&|¬(),]))/gy;
   let m, pos = 0;
   while (pos < src.length && (re.lastIndex = pos, m = re.exec(src))) {
     pos = re.lastIndex;
     if (m[1] != null) T.push({ t: 'num', v: m[1] });
-    else if (m[2] != null) T.push({ t: 'str', v: m[2].slice(1, -1) });
+    else if (m[2] != null) { const r = readStr(src, pos); T.push({ t: 'str', v: r.v }); pos = r.end; }
     else if (m[4] != null) T.push({ t: 'name', v: m[4].replace(/\.+$/, ''), unit: !!m[3] });
     else T.push({ t: 'op', v: m[5] });
   }
