@@ -185,6 +185,19 @@ t('métodos con parámetros «nombre(a; b)», PC.iter y PC.lerp: la trayectoria 
   assert.ok(Math.min(...pts.map((q) => q[1])) < 0.2, 'la curva llega al suelo (rebote)');
 });
 
+t('demo: posX, posY, velX y velY son fórmulas (la función Rebote del dibujo) y coinciden con la solución exacta en cualquier t, sin límite de tiempo; sirven en una gráfica', () => {
+  fresh(); const D = demoDoc(); const ys = Object.values(D.pts).map((q) => q.y); let y0 = Math.min(...ys) - 13;
+  const ts = [0, 0.4, 1.5, 1.7, 2.5, 4, 5.5, 8];
+  ts.forEach((tt, i) => { for (const m of ['posX', 'posY', 'velX', 'velY']) addText(D, addPoint(D, 20, y0 -= 13), `$$r${m}${i}:PC.send("objeto"; "${m}"; ${tt})$$`, {}); });
+  const s = textVars(D); NOERR(s);
+  const ref = (T) => { let [x, y] = [0, 10], [vx, vy] = [1, 2], r = T; const g = 9.81; for (let k = 0; k < 200; k++) { const tf = (vy + Math.sqrt(vy * vy + 2 * g * y)) / g; if (r <= tf) return [x + vx * r, y + vy * r - g * r * r / 2, vx, vy - g * r]; x += vx * tf; vy = 0.9 * (vy - g * tf); y = 0; vx *= 0.9; r -= tf; if (vy < 1e-6) return [x, 0, 0, 0]; } };
+  ts.forEach((tt, i) => { const R = ref(tt); ['posX', 'posY', 'velX', 'velY'].forEach((m, j) => assert.ok(Math.abs(num(s, `r${m}${i}`) - R[j]) < 1e-9, `${m}(${tt}) = ${num(s, `r${m}${i}`)} y no ${R[j]}`)); });
+  assert.ok(Math.abs(num(s, 'rposY0') - 10) < 1e-12 && num(s, 'rposY7') === 0, 'a t=0 está en el origen y a t=8 ya se detuvo en el suelo (más allá de los 3 s de PC.run)');
+  const gid = addGraph(D, 24, y0 - 40, 43, 27, ['PC.send("objeto"; "posY"; x) vs PC.send("objeto"; "posX"; x)']); D.graphs[gid].axes = { x1: { min: 0, max: 6 } };
+  const r = computeGraph(D, D.graphs[gid], () => ({})); assert.equal(r.error, null, String(r.error));
+  const pts = r.series[0].pts; assert.equal(pts.length, 100); assert.deepEqual(pts[0], [0, 10]); assert.ok(Math.min(...pts.map((q) => q[1])) < 1e-9, 'llega al suelo'); assert.ok(pts.every((q) => q[1] > -1e-9), 'nunca por debajo del suelo');
+});
+
 t('el dibujo de demostración calcula sin errores (con todos sus ejemplos)', () => {
   fresh(); const d = demoDoc(); confirm(d); const s = confirm(d);
   assert.equal([...s.errs].length, 0, [...s.errs].map(String).join(' | '));
