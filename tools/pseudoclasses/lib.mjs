@@ -66,6 +66,7 @@ export const SCRIPTS = {
   init:""
   proj:""
   cls:""
+  sim:""
   for i in 1..rows(c):
     k:c_(i;1)
     v:c_(i;2)
@@ -85,6 +86,8 @@ export const SCRIPTS = {
       proj:v
     if k=="class":
       cls:v
+    if k=="sim":
+      sim:v
     if k=="init":
       init:v
     else:
@@ -96,6 +99,8 @@ export const SCRIPTS = {
         lazy:strcat(lazy; k; ",")
       keys:strcat(keys; k; ",")
   code:strcat(code; n; "_{attrs}:"; num2str(keys; "exacto"); ";"; n; "_{lazy}:"; num2str(lazy; "exacto"))
+  if sim!="":
+    code:strcat(code; ";"; simcode(c; n; code; sim))
   if init!="":
     code:strcat(code; ";"; init)
   if proj!="":
@@ -326,7 +331,79 @@ export const SCRIPTS = {
   strcat("strcat("; tail; ")")`,
   onestep: `%onestep(n; m; pre; tail; st):
   # Un paso del método m sobre la copia local: devuelve el estado nuevo (texto)
-  eval(strcat(pre; st; if(st!=""; ";"; ""); raw(n; m); ";"; tail))`,
+  tstep(pre; raw(n; m); tail; st)`,
+  tstep: `%tstep(pre; mt; tail; st):
+  # Un paso del método (su texto mt) sobre el estado pre+st: devuelve el estado nuevo (texto)
+  eval(strcat(pre; st; if(st!=""; ";"; ""); mt; ";"; tail))`,
+  simcode: `%simcode(c; n; code; sim):
+  # Fila «sim» de la clase: "método;dt;pasos;vars" (p. ej. "update;0.01;300;p,v"). Calcula UNA vez la trayectoria al crear la instancia
+  # y devuelve las asignaciones de n_{traj} (tabla [t, vars…]), n_{trajv} (los nombres) y n_{trajd} (cuántos componentes tiene cada uno)
+  parts:strsplit(sim; ";")
+  if numel(parts)!=4:
+    error("PC: la fila «sim» es «método;dt;pasos;vars», p. ej. «update;0.01;300;p,v»")
+  r:rowof(c; parts_1)
+  if r==0:
+    error(strcat("PC: la fila «sim» nombra el método «"; parts_1; "», que la clase no tiene"))
+  mt:strrep(c_(r; 2); "self"; n)
+  dt:str2num(parts_2)
+  steps:str2num(parts_3)
+  vars:parts_4
+  vs:strsplit(vars; ",")
+  pre:strcat(code; ";arg:"; num2str(dt; "exacto"); ";")
+  tail:stail(n; vars)
+  cols:""
+  for i in 1..numel(vs):
+    cols:strcat(cols; ", transpose("; n; "_{"; vs_i; "}"; ")")
+    nc:numel(eval(strcat(pre; n; "_{"; vs_i; "}")))
+    if i==1:
+      dims:[[nc]]
+    else:
+      dims:[[dims, nc]]
+  hist:eval(strcat(pre; "[[0"; cols; "]]"))
+  st:""
+  for s in 1..steps:
+    st:tstep(pre; mt; tail; st)
+    row:eval(strcat(pre; st; ";[["; num2str(s*dt; "exacto"); cols; "]]"))
+    hist:[hist; row]
+  q:""""
+  strcat(n; "_{traj}:"; num2str(hist; "exacto"); ";"; n; "_{trajv}:"; q; vars; q; ";"; n; "_{trajd}:"; num2str(dims; "exacto"))`,
+  at: `%at(n; k; t; varargin):
+  # El atributo k de la instancia n en el instante t (de la trayectoria calculada con la fila «sim»), interpolado.
+  # at(n; "p"; t) devuelve el vector; at(n; "p"; t; 2) solo el componente 2. Fuera del intervalo calculado se toma el extremo.
+  tr:raw(n; "traj")
+  vs:strsplit(raw(n; "trajv"); ",")
+  dm:raw(n; "trajd")
+  col:2
+  nd:0
+  for i in 1..numel(vs):
+    if nd==0:
+      if vs_i==k:
+        nd:dm_(i)
+      else:
+        col:col+dm_(i)
+  if nd==0:
+    error(strcat("PC: «"; n; "» no calculó la trayectoria de «"; k; "» (revisa la fila «sim»)"))
+  ts:tr_(:; 1)
+  tt:max(ts_(1); min(t; ts_(rows(tr))))
+  if nargin>3:
+    interp1(ts; tr_(:; col+varargin_1-1); tt)
+  else:
+    out:interp1(ts; tr_(:; col); tt)
+    for j in 2..nd:
+      out:[out; interp1(ts; tr_(:; col+j-1); tt)]
+    out`,
+  pos: `%pos(n; t; varargin):
+  # La posición «p» de n en el instante t (fila «sim» de la clase); pos(n; t; 2) da solo el componente 2
+  if nargin>2:
+    at(n; "p"; t; varargin_1)
+  else:
+    at(n; "p"; t)`,
+  vel: `%vel(n; t; varargin):
+  # La velocidad «v» de n en el instante t (fila «sim» de la clase); vel(n; t; 1) da solo el componente 1
+  if nargin>2:
+    at(n; "v"; t; varargin_1)
+  else:
+    at(n; "v"; t)`,
   run: `%run(n; m; arg; steps; vars; k):
   # Ejecuta steps veces el método m de n sobre una COPIA local: la instancia no cambia.
   # arg: el argumento del método (p. ej. dt). vars: atributos que cambian, "p,v". Devuelve una fila [t, k] por paso.
@@ -411,7 +488,7 @@ export const SCRIPTS = {
 
 // Lo que se publica: lo demás (chk, raw, rd, wr, spre…) viaja como dependencia
 export const EXPORTS = ['inst', 'get', 'set', 'has', 'attrs', 'append', 'send', 'call', 'extend', 'add', 'instof', 'implements', 'copy', 'with', 'equal',
-  'values', 'sumof', 'where', 'map', 'run', 'final', 'step', 'state', 'reset', 'save', 'load', 'members', 'count', 'forget', 'show'];
+  'values', 'sumof', 'where', 'map', 'run', 'final', 'at', 'pos', 'vel', 'step', 'state', 'reset', 'save', 'load', 'members', 'count', 'forget', 'show'];
 
 // Un documento con esas líneas (un texto por línea, de arriba abajo)
 export function fill(lines, { x = 20, y0 = -16.35, step = 12.763, h = 4.2333333333333325 } = {}) {
@@ -425,6 +502,7 @@ export const DOC_LINES = [
   'Una clase es una matriz [atributo, valor] (o una función que la devuelve). PC.inst(C; "f1") la convierte en variables del dibujo: f1_{atributo}.',
   'En los textos de la clase, «self» pasa a ser el nombre de la instancia. Filas especiales: name, class, project, init y bases (la pone extend).',
   'Valores de texto: «=expr» se calcula al crear (vectores y fórmulas, "=[0;10]"); «~expr» es un atributo derivado: PC.get lo calcula cada vez que se lee.',
+  'Fila «sim» ("método;dt;pasos;vars", p. ej. "update;0.01;300;p,v"): calcula una vez la trayectoria al crear la instancia; PC.pos(n; t), PC.vel(n; t) y PC.at(n; atributo; t) la interpolan en cualquier t, también dentro de una gráfica. Fuera del intervalo calculado devuelven el extremo.',
   'Los métodos son texto: PC.send(n; m; arg; arg2; arg3) ejecuta el método m (instrucciones con «;» o una expresión). Para que lo que asigna quede en el dibujo, va en una definición: r:PC.send("f1"; "on").',
   'Con la fila «project» en la clase, la instancia puede guardar estado (PC.step, PC.save, PC.load) y se registra (PC.members, PC.count). Los datos viven en el dispositivo y son comunes a todos los dibujos: el proyecto evita choques.',
   '## Funciones',
@@ -432,7 +510,7 @@ export const DOC_LINES = [
 
 export function libDoc() {
   const L = fill([...DOC_LINES, ...Object.values(SCRIPTS)]);
-  L.lib = { on: true, name: 'PseudoClasses', alias: 'PC', version: 2, author: 'Oscar Campo', desc: 'Clases, instancias, herencia, métodos y estado con texto de cálculo (eval, str2num, wfile y rfile)', exports: EXPORTS, decimal: '.', angles: 'deg' };
+  L.lib = { on: true, name: 'PseudoClasses', alias: 'PC', version: 3, author: 'Oscar Campo', desc: 'Clases, instancias, herencia, métodos y estado con texto de cálculo (eval, str2num, wfile y rfile)', exports: EXPORTS, decimal: '.', angles: 'deg' };
   return L;
 }
 
@@ -474,7 +552,7 @@ export const DEMO_LINES = [
   '$$Rect:[["name","self"];["class","Rect"];["b",2];["h",3];["area","~self_{b}*self_{h}"]]$$',
   '$$r:PC.inst(Rect; "r")$$',
   '$$PC.get("r"; "area")=$$',
-  '$$x:PC.set("r"; "b"; 10)$$',
+  '$$rb:PC.set("r"; "b"; 10)$$',
   '$$PC.get("r"; "area")=$$',
   '$$x2:PC.append("r"; "color"; "gris")$$',
   '$$PC.attrs("r")=$$',
@@ -489,13 +567,16 @@ export const DEMO_LINES = [
   '$$PC.where("r,r2,s"; "h"; 3)=$$',
   '## 5. Objeto2D con vectores y trayectoria con rebote (PC.run)',
   'Una copia local avanza N pasos: la instancia no cambia. PC.final deja el estado final en la instancia con eval(…; 1).',
-  '%Objeto2D(masa; p0; v0; cr):\n  [["name","self"];["class","Objeto2D"];["masa",masa];["fneta","=[0;-9.81*self_{masa}]"];["p",strcat("=";num2str(p0;"exacto"))];["v",strcat("=";num2str(v0;"exacto"))];["cr",strcat("=";num2str(cr;"exacto"))];["update","a:self_{fneta}/self_{masa};self_{v}:a*arg+self_{v};self_{p}:self_{v}*arg+self_{p};if(self_{p}_(2)<=0; seq(self_{p}:[self_{p}_(1);0]; self_{v}:self_{v}.*self_{cr}); 0)"]]',
+  '%Objeto2D(masa; p0; v0; cr):\n  [["name","self"];["class","Objeto2D"];["masa",masa];["fneta","=[0;-9.81*self_{masa}]"];["p",strcat("=";num2str(p0;"exacto"))];["v",strcat("=";num2str(v0;"exacto"))];["cr",strcat("=";num2str(cr;"exacto"))];["update","a:self_{fneta}/self_{masa};self_{v}:a*arg+self_{v};self_{p}:self_{v}*arg+self_{p};if(self_{p}_(2)<=0; seq(self_{p}:[self_{p}_(1);0]; self_{v}:self_{v}.*self_{cr}); 0)"];["sim","update;0.01;300;p,v"]]',
   '$$objeto:PC.inst(Objeto2D(1; [0;10]; [1;2]; [0.9;-0.9]); "objeto")$$',
   '$$H:PC.run("objeto"; "update"; 0.01; 300; "p,v"; "p")$$',
   '$$rows(H)=$$',
   '$$H_(180;1..3)=$$',
   '$$H_(300;1..3)=$$',
   '$$min(H_(1..300;3))=$$',
+  'La fila «sim» de la clase calcula UNA vez la trayectoria al crear la instancia: PC.pos(n; t) y PC.vel(n; t) la interpolan en cualquier t (PC.pos(n; t; 2) da un solo componente). En una gráfica: PC.pos("objeto"; x; 2) vs PC.pos("objeto"; x; 1).',
+  '$$PC.pos("objeto"; 0.5)=$$',
+  '$$PC.vel("objeto"; 0.5)=$$',
   '## 6. Clase con parámetros: Fraction(x; y)',
   '%Fraction(x; y):\n  [["name","self"];["class","Fraction"];["num",x];["den",y];["value","[self_{num};self_{den}]"];["add","Fraction_{add}(str2num(self_{value}); str2num(PC.get(arg; ""value"")))"];["mul","Fraction_{mul}(str2num(self_{value}); str2num(PC.get(arg; ""value"")))"]]',
   METHOD_FN('add', 'a_(1)*b_(2)+a_(2)*b_(1)', 'a_(2)*b_(2)'),
