@@ -116,11 +116,49 @@ function splitLevels(src) {
 // Nombres de actuadores: «MR1», «ML2» (sin el simbolo de giro).
 const actKey = (a) => a.kind + a.n;
 
-export function graphVarNames(doc) {
-  const names = ['t'];
-  for (const a of Object.values(doc.acts || {})) names.push(actKey(a), actKey(a) + '.d', actKey(a) + '.v');
-  for (const [n, x] of Object.entries(varsOf(doc))) if (!n.includes('.')) names.push(x.fn ? n + '(…)' : x.vec || x.mat ? n + ' (vector)' : n);
-  return names;
+// Los nombres que se pueden usar en una relacion, agrupados para el selector «Insertar…» de la ventana de la grafica:
+// { time: ['t'], acts: ['MR1', 'MR1.d', …], vars: [...], vecs: [...], funcs: [...], libs: [{ alias, funcs: [...] }], objs: [{ name, vals: [{ attr, full, vec }], texts: [attr], send }] }.
+// Un objeto es un nombre con varios atributos «nombre_{atributo}» (las instancias de una clase de PseudoClasses): sus atributos no se listan sueltos.
+const OBJ_META = new Set(['name', 'class', 'project', 'attrs', 'lazy', 'bases']); // atributos internos de una instancia: no se grafican ni son metodos
+export function graphVarGroups(doc) {
+  const out = { time: ['t'], acts: [], vars: [], vecs: [], funcs: [], libs: [], objs: [] };
+  for (const a of Object.values(doc.acts || {})) out.acts.push(actKey(a), actKey(a) + '.d', actKey(a) + '.v');
+  const all = Object.entries(varsOf(doc)), attrs = new Map(), sub = /^(.+?)_\{(.+)\}$/, libs = new Map();
+  for (const [n, x] of all) {
+    const m = sub.exec(n);
+    if (m) { if (!attrs.has(m[1])) attrs.set(m[1], []); attrs.get(m[1]).push([m[2], n, x]); }
+  }
+  const isObj = (b) => (attrs.get(b)?.length || 0) >= 2;
+  for (const [n, x] of all) {
+    if (sub.test(n)) continue;
+    if (n.includes('.')) { // «PC.send»: una funcion de una biblioteca (p1.x, l1.len… no son variables: los entiende la grafica)
+      if (x.fn) { const al = n.slice(0, n.indexOf('.')); if (!libs.has(al)) libs.set(al, []); libs.get(al).push(n.slice(n.indexOf('.') + 1)); }
+      continue;
+    }
+    if (isObj(n) || n === 't' || x.unset || x.cells) continue; // la instancia misma («objeto») se elige en Objetos; t ya esta; sin valor o una tabla de texto (una clase) no se grafican
+    if (x.fn) out.funcs.push(n); else if (x.vec || x.mat) out.vecs.push(n); else if (!x.str) out.vars.push(n);
+  }
+  for (const [b, list] of attrs) {
+    if (!isObj(b)) { // un nombre con un solo atributo («x_{max}») es una variable normal
+      for (const [, n, x] of list) { if (x.unset || x.cells) continue; if (x.vec || x.mat) out.vecs.push(n); else if (!x.str) out.vars.push(n); }
+      continue;
+    }
+    const o = { name: b, vals: [], texts: [], send: null };
+    for (const [at, full, x] of list) {
+      if (OBJ_META.has(at)) continue;
+      if (x.str !== undefined && !x.vec && !x.mat) o.texts.push(at); else o.vals.push({ attr: at, full, vec: !!(x.vec || x.mat) });
+    }
+    out.objs.push(o);
+  }
+  const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+  for (const k of ['vars', 'vecs', 'funcs']) out[k].sort(cmp);
+  const pub = new Map(); // las funciones publicas de cada biblioteca insertada (las demas son internas y no se ofrecen)
+  for (const tx of Object.values(doc.texts || {})) if (tx.lib?.alias && Array.isArray(tx.lib.exports)) pub.set(tx.lib.alias, new Set(tx.lib.exports));
+  for (const [alias, funcs] of libs) { const ok = pub.get(alias), list = ok ? funcs.filter((f) => ok.has(f)) : funcs; if (list.length) out.libs.push({ alias, funcs: list.sort(cmp) }); }
+  out.libs.sort((a, b) => cmp(a.alias, b.alias));
+  out.objs.sort((a, b) => cmp(a.name, b.name));
+  for (const o of out.objs) { o.vals.sort((a, b) => cmp(a.attr, b.attr)); o.texts.sort(cmp); o.send = out.libs.find((l) => l.funcs.includes('send'))?.alias || null; }
+  return out;
 }
 
 // Calcula los datos: { series: [{ label, pts: [[x, y]...], color, ax, ay, tx }], error, tEnd }. solveFn: el solver del dibujo.
