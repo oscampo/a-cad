@@ -729,7 +729,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
   const check = (d) => { // ¿vale la definicion? (motivo si no)
     if (d.err) return `script «${d.name || '…'}»: ${d.err}`; // un script con un error de sintaxis (con su linea)
     if (isReservedName(d.name)) return reservedWhy(d.name);
-    if (!TEXT_NAME_RE.test(d.name)) return `«${d.name}» no es un nombre válido`;
+    if (!(d.script && /^[^.]+\.[^.]+$/.test(d.name) ? d.name.split('.').every((q) => TEXT_NAME_RE.test(q) && !isReservedName(q.replace(/'+$/, ''))) : TEXT_NAME_RE.test(d.name))) return `«${d.name}» no es un nombre válido`; // «Clase.metodo» (%Clase.metodo(self; x):) solo en un script
     const own = nameToId(normName(d.name)); // un punto, grupo o contorno ya se llama asi (names.js): nada comparte nombre
     if (own) return doc.pts?.[own] ? `«${d.name}» ya es el nombre del punto ${own}` : doc.lines?.[own] ? `«${d.name}» ya es el nombre de la línea ${own}` : doc.circles?.[own] ? `«${d.name}» ya es el nombre del círculo ${own}` : doc.arcs?.[own] ? `«${d.name}» ya es el nombre del arco ${own}` : doc.ellipses?.[own] ? `«${d.name}» ya es el nombre de la elipse ${own}` : doc.splines?.[own] ? `«${d.name}» ya es el nombre del spline ${own}` : doc.grps?.[own] ? `«${d.name}» ya es el nombre del grupo ${own}` : `«${d.name}» ya es el nombre del contorno ${own}`;
     if (d.params) {
@@ -930,7 +930,7 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
     else if (val) {
       dropGen(e.name); cur[e.name] = val; env[e.name] = val; st.defVal.set(k, val); if (e.eq) st.fnEnv.set(k, { ...cur });
       const ks = [], bind = (k2, v) => { cur[k2] = v; env[k2] = v; st.names.add(k2); ks.push(k2); };
-      if (val.gen) for (const [p, v] of Object.entries(genProps(val.gen))) bind(e.name + '.' + p, v); // p2.x, s1.L…: la variable manda sobre un elemento del dibujo con ese nombre
+      if (val.gen) { const put = (nm, g) => { for (const [p, v] of Object.entries(genProps(g))) { bind(nm + '.' + p, v); if (v.gen?.k === 'ob') put(nm + '.' + p, v.gen); } }; put(e.name, val.gen); } // una instancia dentro de otra: o.q.k // p2.x, s1.L…: la variable manda sobre un elemento del dibujo con ese nombre
       const mem = e.params ? null : takeMembers(); // rect:pru(p5) → rect.pto2, rect.pto2.x: lo que la funcion dibujo en sus variables locales
       if (mem) for (const [n, m] of Object.entries(mem)) { bind(e.name + '.' + n, m); for (const [p, v] of Object.entries(genProps(m.gen))) bind(e.name + '.' + n + '.' + p, v); }
       for (const [n, x] of exps) bind(n, x); // eval(texto; 1): las variables que asigno el texto quedan en el dibujo; se borran si esta definicion se redefine

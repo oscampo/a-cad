@@ -376,3 +376,7 @@ Valores	Values
 Insertar una variable, función u objeto en las relaciones	Insert a variable, function or object into the relations
 Atributo del objeto	Object attribute
 También p1.x, l1.len, c1.r… y funciones (sin, sqrt…)	Also p1.x, l1.len, c1.r… and functions (sin, sqrt…)
+«{0}» es {1} y no tiene «{2}» (atributos: {3})	«{0}» is {1} and has no «{2}» (attributes: {3})
+{0}: el atributo «{1}» no puede ser una función	{0}: attribute «{1}» cannot be a function
+línea 2: una clase solo declara sus atributos (%class Nombre(a; b):); sus métodos son funciones aparte: %Nombre.metodo(self; x):	line 2: a class only declares its attributes (%class Name(a; b):); its methods are separate functions: %Name.method(self; x):
+línea 1: los atributos de una clase son nombres separados por «;» o «,»	line 1: a class's attributes are names separated by «;» or «,»

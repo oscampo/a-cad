@@ -450,6 +450,8 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
   They work with `varargin`: `if isa(varargin_1; "line"): …`. Example: `typeof("a")=`. Gives: `“string”`.
 
+- **`%class Nombre(a; b):`, `%Nombre.metodo(self; x):`, `obj(…)`**: A **value class**: `%class Pelota(p; v):` declares the attributes and creates the constructor `Pelota(p; v)`. An instance is **immutable** (`o0:Pelota(2; 3)`, `o0.p` is 2, `typeof(o0)` gives `"Pelota"`). A method is a function `%Pelota.update(self; dt):` that receives the instance (`self.p`) and returns another one: `o1:Pelota.update(o0; 0.5)` leaves `o0` as it was. Attributes can be numbers, matrices, strings or other instances (`w.q.k`). `obj("Clase"; "a"; va; …)` is what `%class` builds; it is not used directly.
+
 - **`error("mensaje")`**: Stops the calculation with that message. It is used to validate what a function receives: `else: error("solo se admite T, L o R")`. The message is marked in the text, with the name of the function.
 
 - **`upper`, `lower`, `strtrim`, `reverse`**: They change the string to upper case (`upper`) or lower case (`lower`), remove the spaces at its ends (`strtrim`) or reverse it (`reverse`). Example: `upper("abc")=`. Gives: `“ABC”`.
