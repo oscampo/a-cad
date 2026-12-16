@@ -230,9 +230,9 @@ export const SCRIPTS = {
     if contains(raw(n; "bases"); strcat(","; cls; ",")):
       r:1
   r`,
-  implements: `%implements(n; list):
+  implements: `%implements(n; lst):
   # 1 si n tiene todos los atributos de la lista, separados por coma: "speak,area"
-  ks:strsplit(list; ",")
+  ks:strsplit(lst; ",")
   r:1
   for i in 1..numel(ks):
     if ks_i!="":

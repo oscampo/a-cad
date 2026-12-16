@@ -201,7 +201,7 @@ function tokenize(src, vars = null, loose = false) {
     }
     { const pm = c === '_' && last?.t === 'op' && (last.v === ')' || last.v === ']') ? /^_(\d+)(?![\w.])/.exec(src.slice(i)) : null; // «(A/2)_1»: como «(A/2)_(1)»
       if (pm) { toks.push({ t: 'pidx', src: pm[1], i, j: i + pm[0].length }); i += pm[0].length; continue; } }
-    if (c === '.' && last && ((last.t === 'op' && last.v === ')') || last.t === 'pattr' || (last.t === 'var' && vars && Object.prototype.hasOwnProperty.call(vars, last.v) && !vars[last.v]?.fn && /^\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*\(/.test(src.slice(i))))) { // «Pelota.update(o0; 0.5).p»: un atributo del objeto que devolvio la llamada (y «.q.k» encadenado); «o0.update(0.5)» y «….update(0.5)»: un metodo
+    if (c === '.' && last && ((last.t === 'op' && last.v === ')') || last.t === 'pattr' || (last.t === 'idx' && vars?.[last.base]?.gen?.k === 'obl') || (last.t === 'var' && vars && Object.prototype.hasOwnProperty.call(vars, last.v) && !vars[last.v]?.fn && /^\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*\(/.test(src.slice(i))))) { // «Pelota.update(o0; 0.5).p»: un atributo del objeto que devolvio la llamada (y «.q.k» encadenado); «o0.update(0.5)» y «….update(0.5)»: un metodo
       const am = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)(?![A-Za-z0-9_])/.exec(src.slice(i));
       if (am) { toks.push({ t: 'pattr', v: am[1], call: src[i + am[0].length] === '(', i, j: i + am[0].length }); i += am[0].length; continue; }
     }
@@ -255,7 +255,7 @@ function tokenize(src, vars = null, loose = false) {
         if (!(vars && Object.prototype.hasOwnProperty.call(vars, raw))) throw new Error(`No reconozco «${full}» (propiedades: p1.x, p1.y, l1.len, l1.ang, c1.r, c1.d)`);
       }
       // nombre de una biblioteca insertada: «UF.C_(surf)», «UF.S_e'», «UF.b_k» (alias + «.» + nombre; ver qualify.js y tvars.js)
-      if ((/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || vars?.[raw]?.gen?.k === 'ob') && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
+      if ((/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || vars?.[raw]?.gen?.k === 'ob' || vars?.[raw]?.gen?.k === 'obl') && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
         let m2 = SUB_RE.exec(src.slice(i + L + 1)) || ID_RE.exec(src.slice(i + L + 1));
         if (m2 && m2[0].endsWith(')')) { const ex = IDX_TAIL.exec(src.slice(i + L + 1 + m2[0].length)); if (ex) m2 = [m2[0] + ex[0]]; }
         if (m2 && !m2[0].endsWith(')')) { // primas: «UF.S_e'(…)» es la funcion S_e' de la biblioteca si existe
@@ -269,6 +269,7 @@ function tokenize(src, vars = null, loose = false) {
           if (vars && Object.prototype.hasOwnProperty.call(vars, full)) { const mp = vars[full]?.fn ? { name: full, ext: 0 } : memberProp(full, src, i + LL, vars, false), n = LL + mp.ext; toks.push({ t: vars[full]?.fn ? 'ufn' : 'var', v: mp.name, i, j: i + n }); i += n; continue; }
           if (vars && (ix = indexOfVar(full, vars))) { toks.push({ t: 'idx', base: ix.base, src: ix.src, i, j: i + LL }); i += LL; continue; }
           if (vars && Object.prototype.hasOwnProperty.call(vars, raw) && !vars[raw]?.fn && src[i + LL] === '(') { toks.push({ t: 'var', v: raw, i, j: i + L }); i += L; continue; } // «o0.update(0.5)»: la llamada a un metodo; el «.update» lo toma la regla de abajo
+          if (vars?.[raw]?.gen?.k === 'obl') throw new Error(`«${raw}» es una lista y sus elementos no tienen «${normName(m2[0])}» en común (o no es un número ni un texto)`);
           if (vars?.[raw]?.gen?.k === 'ob') throw new Error(`«${raw}» es ${vars[raw].gen.cls} y no tiene «${normName(m2[0])}» (atributos: ${Object.keys(vars[raw].gen.f).join(', ')})`);
           if (vars && Object.keys(vars).some((k) => k.startsWith(raw + '.'))) throw new Error(`La biblioteca «${raw}» no tiene «${normName(m2[0])}»`);
         }
@@ -1178,9 +1179,19 @@ const NF = {
 const fmtPlain = (x, n) => localNum(n !== undefined ? x.toFixed(n) : x !== 0 && Math.abs(x) < 1e-3 ? String(Number(x.toPrecision(4))) : Math.abs(x) >= 1000 ? String(Number(x.toFixed(1))) : String(Math.round(x * 1000) / 1000));
 // num2str(x; "exacto"): el texto de un valor que str2num lee de vuelta tal cual (la misma conversion que guarda wfile): 15 cifras, cadenas entre comillas,
 // matrices con celdas, unidades («5'mm») y la marca de radianes («0.785398163397448'rad»).
+// El texto exacto de una instancia como llamada a su constructor (con los atributos agregados por append); una lista, list(…). str2num lo vuelve a calcular: asi una instancia se guarda con wfile.
+function objText(a) {
+  if (a.gen.k === 'obl') return 'list(' + a.gen.items.map(objText).join('; ') + ')';
+  const f = a.gen.f, extra = a.gen.extra || [], base = a.gen.base || Object.keys(f).filter((k) => !extra.includes(k));
+  const at = (x) => (x.gen?.k === 'ob' || x.gen?.k === 'obl' ? objText(x) : exactText(objArg(x), { str: 'exacto' }));
+  let t = a.gen.cls + '(' + base.map((k) => at(f[k])).join('; ') + ')';
+  for (const k of extra) t = 'append(' + t + '; ' + JSON.stringify(k) + '; ' + at(f[k]) + ')';
+  return t;
+}
 function exactText(a, mode) {
   const m = String(mode.str ?? '').trim().toLowerCase();
   if (m !== 'exacto' && m !== 'exact') throw rt('num2str(x; "exacto"): el segundo valor es un número de decimales o la palabra "exacto"');
+  if (a?.gen?.k === 'ob' || a?.gen?.k === 'obl') return decimalMode() === ',' ? convertExpr(objText(a), '.', ',') : objText(a); // una instancia o una lista: el texto del constructor, que str2num vuelve a calcular («Pelota(2; 3)»)
   if (a?.fn) throw rt('num2str: una función no se convierte en texto');
   const hasD = a.d && a.d.some((e) => e);
   const mag = a.m ? Math.max(0, ...a.m.flat().map((x) => Math.abs(x))) : Math.hypot(a.v ?? 0, a.im || 0);
@@ -1260,6 +1271,17 @@ const implicitName = () => {
 // que ya se haya regenerado ni pueden formar un lazo. Las mismas que tienen los elementos del dibujo (geo.js).
 export function genProps(g) {
   const num = (v) => ({ v, r: false });
+  if (g?.k === 'obl') { // una lista de instancias: cada atributo comun es un vector columna (L.x), de numeros con la misma unidad o de cadenas
+    const its = g.items, out = {};
+    if (!its.length) return out;
+    for (const k of Object.keys(its[0].gen.f)) {
+      if (!its.every((o) => k in o.gen.f)) continue;
+      const vs = its.map((o) => o.gen.f[k]);
+      if (vs.every((x) => typeof x.str === 'string' && !x.gen && !x.strs)) out[k] = { strs: vs.map((x) => x.str), col: true };
+      else if (vs.every((x) => !x.mat && !x.vec && !x.cells && !x.strs && !x.gen && typeof x.str !== 'string' && Number.isFinite(x.v) && !x.im) && vs.every((x) => JSON.stringify(x.d || null) === JSON.stringify(vs[0].d || null))) out[k] = { mat: vs.map((x) => [x.v]), ...(vs[0].d ? { d: vs[0].d } : {}) };
+    }
+    return out;
+  }
   if (g?.k === 'ob') return g.f; // una instancia de una clase de valor: sus atributos tal como se guardaron (cada uno un valor completo: numero, matriz, cadena u otra instancia)
   if (g?.k === 'pt') return { x: num(g.x), y: num(g.y) };
   if (g?.k === 'ln' && g.a && g.b) { const dx = g.b.x - g.a.x, dy = g.b.y - g.a.y, L = Math.hypot(dx, dy); return { L: num(L), len: num(L), ang: { v: Math.atan2(dy, dx), r: true } }; }
@@ -1284,7 +1306,7 @@ const GEN_KEYS = [...GEN_PROPS, ...ROLES, ...ROLES.flatMap((r) => ['x', 'y'].map
 // fill: lo que el objeto no tiene (un circulo no tiene .n ni .a) queda como «sin valor» en vez de no existir: asi una funcion que recibe de todo (varargin, typeof) puede nombrar
 // k.n en una rama y k.c.x en otra sin que falle al leerla; solo da error si esa rama se ejecuta con un objeto que no lo tiene.
 function bindGen(vars, name, g, fill = false) {
-  const old = vars[name]?.gen; if (old?.k === 'ob') for (const k of Object.keys(old.f)) { delete vars[name + '.' + k]; for (const kk of Object.keys(vars)) if (kk.startsWith(name + '.' + k + '.')) delete vars[kk]; } // los atributos de la instancia anterior
+  const old = vars[name]?.gen; if (old?.k === 'ob' || old?.k === 'obl') for (const k of Object.keys(old.k === 'ob' ? old.f : genProps(old))) { delete vars[name + '.' + k]; for (const kk of Object.keys(vars)) if (kk.startsWith(name + '.' + k + '.')) delete vars[kk]; } // los atributos de la instancia anterior
   for (const key of GEN_KEYS) delete vars[name + '.' + key];
   if (!g) return;
   for (const [pr, val] of Object.entries(genProps(g))) {
@@ -1304,6 +1326,7 @@ export const setTopo = (fn) => { const prev = TOPO; TOPO = fn; return prev; }; /
 const GEN_TYPE = { pt: 'point', ln: 'line', ci: 'circle', ar: 'arc', el: 'ellipse', sp: 'spline', ct: 'contour', gp: 'group', tx: 'text', co: 'dimension' };
 function typeOf(a) {
   if (a?.gen && GEN_TYPE[a.gen.k]) return GEN_TYPE[a.gen.k];
+  if (a?.gen?.k === 'obl') return 'list'; // una lista de instancias
   if (a?.gen?.k === 'ob') return a.gen.cls; // una instancia de una clase de valor (%class): typeof da el nombre de la clase
   if (typeof a?.str === 'string') return 'string';
   if (a?.strs) return 'strings';
@@ -1344,6 +1367,7 @@ const genNum = (a, fn, what) => {
 const genStyle = (a, fn) => { if (a === undefined) return undefined; if (typeof a?.str !== 'string') throw new Error(`${fn}: el tipo de línea es una cadena, p. ej. "eje"`); return a.str.trim(); };
 // Igualdad de dos valores guardados como atributo (o de dos instancias): estructural y con la tolerancia de los numeros (una instancia dentro de otra tambien)
 function objEq(a, b) {
+  if (a?.gen?.k === 'obl' || b?.gen?.k === 'obl') return a?.gen?.k === 'obl' && b?.gen?.k === 'obl' && a.gen.items.length === b.gen.items.length && a.gen.items.every((o, i) => objEq(o, b.gen.items[i]));
   if (a?.gen?.k === 'ob' || b?.gen?.k === 'ob') {
     if (a?.gen?.k !== 'ob' || b?.gen?.k !== 'ob' || a.gen.cls !== b.gen.cls) return false;
     const ka = Object.keys(a.gen.f), kb = Object.keys(b.gen.f);
@@ -1365,6 +1389,11 @@ const objField = (v, cls, k) => {
   return v.cells ? { cells: v.cells } : isS(v) ? { ...v } : isM(v) ? { mat: v.m, ...(v.mi ? { mi: v.mi } : {}), ...(v.d ? { d: v.d } : {}) } : { v: v.v, ...(v.im ? { im: v.im } : {}), r: !!v.r, d: v.d };
 };
 const objShow = (cls, f) => cls + '(' + Object.entries(f).map(([k, x]) => k + '=' + (x.gen?.k === 'ob' ? x.str : typeof x.str === 'string' ? JSON.stringify(x.str) : Number.isFinite(x.v) ? +x.v.toPrecision(6) : x.mat || x.m || x.vec ? '[…]' : '?')).join(', ') + ')';
+const mkList = (items, fn) => {
+  for (const o of items) if (o?.gen?.k !== 'ob') throw new Error(`${fn}: una lista guarda instancias de una clase (%class), no números, textos ni otras listas`);
+  if (items.length > LOOP_MAX) throw new Error(`${fn}: la lista no puede pasar de ${LOOP_MAX.toLocaleString('es')} elementos`);
+  return { str: '[' + items.map((o) => o.str).join('; ') + ']', gen: { k: 'obl', items: items.map((o) => ({ str: o.str, gen: o.gen })) } };
+};
 const SF = {
   obj: { n: [1, 41], f: (A) => {
     const cls = genName(A[0], 'obj', 'la clase'), f = {};
@@ -1397,6 +1426,9 @@ const SF = {
     for (const c of [o.gen.cls, ...(o.gen.ext || [])]) { const r = CALLER?.(c + '.str', [o]); if (r) { if (typeof r.str !== 'string') throw new Error(`«${c}.str» debe dar una cadena`); return { str: r.str, gen: o.gen }; } }
     return o;
   } },
+  // list(a; b; …): una lista de instancias (sin argumentos, vacia); push(L; o; …): otra lista con esas instancias al final (la original no cambia)
+  list: { n: [0, 400], f: (A) => mkList(A, 'list') },
+  push: { n: [2, 400], f: (A) => { if (A[0]?.gen?.k !== 'obl') throw new Error('push: el primer valor debe ser una lista (list(…)); para agregar un atributo a una instancia usa append'); return mkList([...A[0].gen.items, ...A.slice(1)], 'push'); } },
   // append(o; "a"; v): una copia con un atributo NUEVO (que la clase no declara); si ya existe, usa withattr. El atributo viaja con la instancia (withattr, herencia, ==, texto de pantalla)
   append: { n: [3, 3], f: (A) => {
     const o = A[0];
@@ -1485,7 +1517,7 @@ const SF = {
   simend: { n: [0, 1], f: (A) => { if (A.length && typeof A[0]?.str !== 'string') throw new Error('simend("nombre"): el nombre del controlador va entre comillas'); return { v: (A.length ? isSimEnding(A[0].str.trim()) : isSimEnding()) ? 1 : 0, r: false }; } }, // simend(): 1 solo en el paso que corre al terminar una simulacion; simend("nombre"): la de ese controlador (ver datastore.js)
   play: { n: [1, 1], f: (A) => { if (typeof A[0]?.str !== 'string') throw new Error('play("nombre"): el nombre del sonido va entre comillas'); return { v: soundPlay(A[0].str.trim()), r: false }; } }, // 1 si el dibujo tiene ese sonido (suena al confirmar el paso), 0 si no
   isempty: { n: [1, 1], f: (A) => ({ v: typeof A[0]?.str === 'string' ? (A[0].str === '' ? 1 : 0) : A[0]?.strs ? (A[0].strs.every((x) => x === '') ? 1 : 0) : 0, r: false }) }, // una cadena vacia; un numero o un vector nunca lo estan
-  numel: { n: [1, 1], f: (A) => ({ v: A[0]?.strs ? A[0].strs.length : isM(A[0]) ? A[0].m.length * A[0].m[0].length : 1, r: false }) }, // tambien un vector de cadenas (el de strsplit)
+  numel: { n: [1, 1], f: (A) => ({ v: A[0]?.gen?.k === 'obl' ? A[0].gen.items.length : A[0]?.strs ? A[0].strs.length : isM(A[0]) ? A[0].m.length * A[0].m[0].length : 1, r: false }) }, // tambien un vector de cadenas (el de strsplit)
   replace: { n: [3, 3], f: (A) => SF.strrep.f(A) }, // como strrep (MATLAB tiene los dos)
   strrep: { n: [3, 3], f: (A) => { const o = strArg(A[1], 'strrep(s, viejo, nuevo)', 'viejo'), nw = strArg(A[2], 'strrep(s, viejo, nuevo)', 'nuevo'); if (!o) throw new Error('strrep: el texto a reemplazar no puede estar vacío'); return strOrVec(A[0], 'strrep(s, viejo, nuevo)', (x) => x.split(o).join(nw)); } },
   strsplit: { n: [1, 2], f: (A) => { const t = strArg(A[0], 'strsplit(s, separador)'), d = A[1] ? strArg(A[1], 'strsplit(s, separador)', 'el separador') : null; return { strs: d ? t.split(d) : t.trim().split(/\s+/), col: true }; } }, // un vector columna, como los demas
@@ -1956,6 +1988,17 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
   // Las variables con «end» (el ultimo indice de esa direccion); sin «end» en el indice no hace falta copiar todas las variables en cada lectura (A_i, n_i…: es lo mas frecuente)
   const endEnv = (src, n) => (src.includes('end') ? { ...vars, end: { v: n, r: false } } : vars);
   function assignElem(k, a) {
+    if (vars[k.base]?.gen?.k === 'obl') { // L_(i):o cambia (o agrega al final, i = numel+1) una instancia de una lista local
+      const L = vars[k.base].gen.items, ix = splitIdx(k.src), nm = `${k.base}_(${k.src})`;
+      if (ix.length !== 1) throw new Error(`«${k.base}» es una lista: lleva un índice, ${k.base}_(i)`);
+      if (a?.gen?.k !== 'ob') throw new Error(`A «${nm}» se le asigna una instancia de una clase`);
+      const q = evalExpr(ix[0], { vars: endEnv(ix[0], L.length), depth: depth + 1, globals }).value;
+      if (!(Number.isInteger(q) && q >= 1 && q <= L.length + 1)) throw new Error(`«${nm}»: el índice va de 1 a ${L.length + 1} (la lista tiene ${L.length})`);
+      const items = [...L]; items[q - 1] = a;
+      const nl = mkList(items, 'lista');
+      vars[k.base] = { ...nl, loc: true }; bindGen(vars, k.base, nl.gen);
+      return nl;
+    }
     const fresh = !!vars[k.base]?.unset, x = fresh ? { mat: [[0]] } : vars[k.base], name = `${k.base}_(${k.src})`; // sin valor («v_(1,3):5» sin v antes): se crea hasta el indice, con las demas posiciones vacias (0, o "" si el dibujo lo pide)
     if (!x || (!x.vec && !x.mat && !x.strs && !x.cells)) throw new Error(x?.unset ? `«${k.base}» se usa antes de darle un valor` : `«${k.base}» no es un vector ni una matriz: no se le asigna un elemento`);
     if (a?.fn) throw new Error(`A «${name}» se le asigna un valor, no una función`);
@@ -2167,7 +2210,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     let b = expr();
     if ((a.cells || b.cells || a.strs || b.strs) && (k.v === '==' || k.v === '!=')) return eqCells(a, b, k.v === '=='); // matrices con texto: elemento a elemento, 0 o 1 (para find(M == "[Vie]"))
     if (a.cells || b.cells) { a = nc(a, k.v); b = nc(b, k.v); }
-    if (a?.gen?.k === 'ob' || b?.gen?.k === 'ob') { // instancias de una clase: igualdad estructural (la misma clase y cada atributo igual, con la tolerancia de los numeros); no el texto con que se muestran
+    if (a?.gen?.k === 'ob' || b?.gen?.k === 'ob' || a?.gen?.k === 'obl' || b?.gen?.k === 'obl') { // instancias de una clase (y listas de ellas): igualdad estructural (la misma clase y cada atributo igual, con la tolerancia de los numeros); no el texto con que se muestran
       if (k.v !== '==' && k.v !== '!=') throw new Error(`Las instancias de una clase se comparan con == y !=, no con «${k.v}»`);
       return { v: objEq(a, b) === (k.v === '==') ? 1 : 0, r: false };
     }
@@ -2799,7 +2842,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
           exportVar(n, val.mat && val.mat.length === 1 && !val.mi ? (({ mat, ...rest }) => ({ vec: mat[0], ...rest }))(val) : val); // un vector fila se guarda como «vec», igual que las variables de texto
         }
       }
-      if (r.str !== undefined) return { str: r.str };
+      if (r.str !== undefined) return r.gen?.k === 'ob' || r.gen?.k === 'obl' ? { str: r.str, gen: r.gen } : { str: r.str };
       if (r.strs) return { strs: r.strs, ...(r.col ? { col: true } : {}) };
       if (r.cells) return { cells: r.cells };
       if (r.mat) return wd({ m: r.mat, ...(r.mi ? { mi: r.mi } : {}) }, r.dim);
@@ -3060,6 +3103,26 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     let a = primary();
     while (peek()?.t === 'pidx' || peek()?.t === 'pattr') { // «H(1,1)_(2,1)», «[1,2;3,4]_(1,2)»: un elemento del valor que acaba de calcularse; «f(x).p»: un atributo del objeto
       const k = toks[p++];
+      if (k.t === 'pattr' && k.call && a?.gen?.k === 'obl') { // «L.metodo(args)»: el metodo en cada instancia de la lista; instancias dan otra lista, numeros un vector columna, cadenas un vector de cadenas
+        p++; // «(»
+        const A = [];
+        if (!isOp(')')) for (;;) { A.push(expr()); if (peek()?.t === 'sep') { p++; continue; } break; }
+        if (!isOp(')')) throw new Error(`Falta cerrar el paréntesis de «${k.v}(…)»`);
+        p++;
+        const rs = a.gen.items.map((o, i) => { const mn = methodOf(o, k.v); if (!mn) throw new Error(`«${o.gen.cls}» (elemento ${i + 1} de la lista) no tiene el método «${k.v}»`); return callUser(mn, [o, ...A]); });
+        if (rs.length && rs.every(isOb)) a = mkList(rs, k.v);
+        else if (rs.length && rs.every((x) => typeof x.str === 'string' && !x.gen && !x.strs)) a = { strs: rs.map((x) => x.str), col: true };
+        else if (rs.length && rs.every((x) => !isS(x) && !isM(x) && !x.cells && !x.fn && Number.isFinite(x.v) && !x.im && JSON.stringify(x.d || null) === JSON.stringify(rs[0].d || null))) a = wd({ m: rs.map((x) => [x.v]) }, rs[0].d);
+        else if (!rs.length) a = { m: [[0]], v: 0, r: false };
+        else throw new Error(`«${k.v}» da resultados que no se juntan en una lista ni en un vector (instancias, números con la misma unidad o cadenas)`);
+        continue;
+      }
+      if (k.t === 'pattr' && !k.call && a?.gen?.k === 'obl') {
+        const f = genProps(a.gen)[normName(k.v)] ?? genProps(a.gen)[k.v];
+        if (!f) throw new Error(`«${k.v}» no es un atributo común de la lista (de números o de cadenas)`);
+        a = f.mat ? { m: f.mat, ...(f.d ? { d: f.d } : {}) } : { ...f };
+        continue;
+      }
       if (k.t === 'pattr' && k.call) { // un metodo: «o0.update(0.5)» llama a Clase.update(o0; 0.5), con la clase de la instancia
         if (a?.gen?.k !== 'ob') throw new Error(`El resultado no es una instancia de una clase: no tiene el método «${k.v}»`);
         const mn = methodOf(a, k.v);
@@ -3143,6 +3206,13 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
       return a.im ? cval([0, a.im * u.v], false, u.d) : wd({ v: a.v * u.v + (u.o || 0), r: u.r, ...(u.o ? { ab: 1 } : {}) }, u.d); // 30'°C: la temperatura 303,15 K (con su cero)
     }
     if (k.t === 'unit') return { v: k.u.f, r: !!k.u.r, d: k.u.d, ...(k.u.o ? { ab: 1 } : {}) }; // 'N, 'mm: vale su factor al SI, con su dimension
+    if (k.t === 'idx' && vars[k.base]?.gen?.k === 'obl') { // L_i: la i-esima instancia de una lista (end es la ultima)
+      const L = vars[k.base].gen.items, ix = splitIdx(k.src);
+      if (ix.length !== 1) throw new Error(`«${k.base}» es una lista: lleva un índice, ${k.base}_i`);
+      const q = evalExpr(ix[0], { vars: endEnv(ix[0], L.length), depth: depth + 1, globals }).value;
+      if (!(Number.isInteger(q) && q >= 1 && q <= L.length)) throw new Error(`Pides «${k.base}_${q}», pero la lista «${k.base}» tiene ${L.length} instancias`);
+      return { ...L[q - 1] };
+    }
     if (k.t === 'idx' && vars[k.base]?.gen && !vars[k.base].gen.list) throw new Error(`«${k.base}» no es un spline ni un contorno: no tiene «${k.base}_i» (es ${GEN_TYPE[vars[k.base].gen.k] || 'otra cosa'})`);
     if (k.t === 'idx' && vars[k.base]?.gen?.list) { // s_i (el i-esimo punto de un spline), k1_i (el i-esimo elemento de un grupo de contorno); con .prop, su propiedad (k1_i.len)
       const L = vars[k.base].gen.list, ix = splitIdx(k.src);
@@ -3388,7 +3458,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
         return call(k.v, [a]);
       }
       const A = [];
-      if (isOp(')') && (k.v === 'rand' || k.v === 'randn' || k.v === 'simend')) { p++; return call(k.v, A); } // rand() y randn(): un numero
+      if (isOp(')') && (k.v === 'rand' || k.v === 'randn' || k.v === 'simend' || k.v === 'list')) { p++; return call(k.v, A); } // rand() y randn(): un numero
       if (isOp(')')) throw new Error(`«${k.v}» necesita al menos un valor`);
       for (;;) {
         A.push(cmp());
@@ -3411,6 +3481,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
   if (members) for (const [n, x] of Object.entries(vars)) if (x?.loc && typeof x.str === 'string' && x.gen && !n.includes('.')) members[n] = { str: x.str, gen: x.gen };
   // un complejo solo sale donde se acepta (los textos de calculo y las funciones); una cota, un actuador o una grafica necesitan un real
   if (isS(res)) { // una cadena solo sale en los textos de calculo (y las funciones); una cota o una grafica necesitan un numero
+    if (!allowCplx && res.gen?.k === 'obl') throw new Error(`El resultado es una lista de ${res.gen.items.length} instancias: aquí hace falta un número; usa un atributo de la lista (L.atributo) o un elemento (L_(1))`);
     if (!allowCplx && res.gen?.k === 'ob') throw new Error(`El resultado es una instancia de ${res.gen.cls}: aquí hace falta un número; usa uno de sus atributos (${Object.keys(res.gen.f).join(', ')}), p. ej. «….${Object.keys(res.gen.f)[0]}»`);
     if (!allowCplx) throw new Error('El resultado es una cadena: aquí hace falta un número');
     return res.strs ? { strs: res.strs, ...(res.col ? { col: true } : {}), value: NaN } : { str: res.str, ...(res.gen ? { gen: res.gen } : {}), value: NaN };
