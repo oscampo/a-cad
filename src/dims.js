@@ -426,10 +426,17 @@ function layoutDimBase(doc, k, view) {
       const fits = circ ? 2 * rs >= tw + 2 * ARROW + 6 : rs >= tw + ARROW + 8;
       lp = fits ? (circ ? 0 : o.r * 0.5 * s) : rs + 26 * G; // por defecto dentro si cabe, fuera si no
     }
-    if (lp < 0) { ang += Math.PI; lp = -lp; }
+    const through = !!arc && lp < 0; // arco con lp < 0: la llamada va de la flecha (en el arco) POR el centro y sigue mas alla, como en SolidWorks; en un circulo, lp < 0 es el lado opuesto
+    if (lp < 0 && !through) { ang += Math.PI; lp = -lp; }
     const d = { x: Math.cos(ang), y: -Math.sin(ang) }, nrm = { x: -d.y, y: d.x };
     const P = { x: C.x + d.x * rs, y: C.y + d.y * rs };
-    if (lp > rs + 2) {
+    if (through) {
+      // flecha en el arco, linea por el centro (marca «+») hasta E, tramo horizontal y texto
+      const E = { x: C.x + d.x * lp, y: C.y + d.y * lp }, side = d.x > 0 ? -1 : 1, E2 = { x: E.x + side * 10, y: E.y }, m = 4 * G;
+      out.lines.push([P.x, P.y, E.x, E.y], [E.x, E.y, E2.x, E2.y], [C.x - m, C.y, C.x + m, C.y], [C.x, C.y - m, C.x, C.y + m]);
+      out.arrows.push({ x: P.x, y: P.y, dx: d.x, dy: d.y });
+      out.label = { x: E2.x + side * 1, y: E2.y, text, edge: side > 0 ? 'l' : 'r' };
+    } else if (lp > rs + 2) {
       // texto fuera: llamada radial + tramo horizontal + texto
       const E = { x: C.x + d.x * lp, y: C.y + d.y * lp };
       const side = d.x >= 0 ? 1 : -1, E2 = { x: E.x + side * 10, y: E.y };
@@ -524,6 +531,11 @@ export function dragDim(doc, k, view, p) {
     if (d < 4) return false;
     k.ang = Math.atan2(-dy, dx);
     k.lp = d / s;
+    const arc = doc.arcs[k.refs[0]];
+    if (arc && d < o.r * s) { // dentro del circulo y la direccion no cae en el arco, pero la contraria si: la flecha va en el arco y la llamada pasa por el centro (lp < 0)
+      const g = arcOf(doc, arc), Cm = doc.pts[o.c], at = (a) => inSweep(Cm, g.a0, g.sweep, { x: Cm.x + Math.cos(a), y: Cm.y + Math.sin(a) }, 1e-6);
+      if (!at(k.ang) && at(k.ang + Math.PI)) { k.ang = norm(k.ang + Math.PI); k.lp = -d / s; }
+    }
     return true;
   }
   return false;
