@@ -43,4 +43,10 @@ t('reasignar la variable a otra clase borra los atributos de la anterior', () =>
   const s = run(C, '%class Caja(w):', '%f(z):\n  o:Pelota(1; 2)\n  o:Caja(7)\n  o.w', 'r:f(0)'); NOERR(s);
   assert.equal(v(s, 'r'), 7);
 });
+t('«% class» (con espacio después de %) y espacios extra también declaran la clase', () => {
+  for (const h of ['% class Pelota(p; v):', '%   class   Pelota (p; v) :']) {
+    const r = run(h + '\n  Pelota.update(self; dt):\n    Pelota(self.p+self.v*dt; self.v)', 'o0:Pelota(2; 3)', 'o1:Pelota.update(o0; 0.5)', 'a:o1.p'); NOERR(r);
+    assert.equal(v(r, 'a'), 3.5);
+  }
+});
 console.log('\n' + passed + ' pruebas de clases de valor');
