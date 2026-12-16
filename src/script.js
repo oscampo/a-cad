@@ -39,7 +39,32 @@ const splitParams = (s) => splitFields(s).map((q) => normName(q.replace(FN_PARAM
 // Debajo, con sangria, van sus metodos: «Pelota.update(self; dt):» y su cuerpo. Un metodo recibe la instancia (self.p) y devuelve otra: nunca cambia la que recibio.
 // Es un bloque: el constructor y cada metodo pasan a ser funciones del dibujo (Pelota, Pelota.update).
 const CLASS_RE = new RegExp('^%\\s*' + /class\s+/.source + '(' + NAME + ')\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?\\s*(?:' + /extends\s+/.source + '(' + NAME + ')\\s*)?:\\s*(?:#.*)?$');
+// Parentesis, corchetes y llaves de todo el programa (sin cadenas ni comentarios): uno que sobra, que falta o que no cierra al que abrio es un error de
+// la linea donde ocurre. Antes pasaba sin aviso y el programa fallaba al llamarlo, mostrando solo ⚠.
+function bracketErr(raw) {
+  const st = [], pair = { ')': '(', ']': '[', '}': '{' };
+  for (let n = 0; n < raw.length; n++) {
+    const l = noCom(raw[n]); let q = null;
+    for (const c of l) {
+      if (q) { if (c === q || (q === '“' && c === '”')) q = null; continue; }
+      if (c === '"' || c === '“') q = c;
+      else if ('([{'.includes(c)) st.push({ c, n: n + 1 });
+      else if (pair[c]) {
+        if (!st.length) return `línea ${n + 1}: sobra «${c}» (no hay un «${pair[c]}» que cerrar)`;
+        const o = st.pop();
+        if (o.c !== pair[c]) return `línea ${n + 1}: «${c}» no cierra el «${o.c}» de la línea ${o.n}`;
+      }
+    }
+  }
+  return st.length ? `línea ${st[st.length - 1].n}: falta cerrar «${st[st.length - 1].c}»` : null;
+}
 export function parseScript(src) {
+  const r = parseScriptImpl(src);
+  if (r.err) return r;
+  const e = bracketErr(String(src ?? '').split('\n').map((l) => l.replace(/\t/g, '  ').replace(/\r$/, '')));
+  return e ? { ...r, err: e } : r;
+}
+function parseScriptImpl(src) {
   const raw = String(src ?? '').split('\n').map((l) => l.replace(/\t/g, '  ').replace(/\r$/, ''));
   const cm = CLASS_RE.exec(raw[0] || '');
   if (cm) {
