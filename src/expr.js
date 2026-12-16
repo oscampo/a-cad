@@ -201,9 +201,9 @@ function tokenize(src, vars = null, loose = false) {
     }
     { const pm = c === '_' && last?.t === 'op' && (last.v === ')' || last.v === ']') ? /^_(\d+)(?![\w.])/.exec(src.slice(i)) : null; // «(A/2)_1»: como «(A/2)_(1)»
       if (pm) { toks.push({ t: 'pidx', src: pm[1], i, j: i + pm[0].length }); i += pm[0].length; continue; } }
-    if (c === '.' && last && ((last.t === 'op' && last.v === ')') || last.t === 'pattr')) { // «Pelota.update(o0; 0.5).p»: un atributo del objeto que devolvio la llamada (y «.q.k» encadenado)
-      const am = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)(?![A-Za-z0-9_(])/.exec(src.slice(i));
-      if (am) { toks.push({ t: 'pattr', v: am[1], i, j: i + am[0].length }); i += am[0].length; continue; }
+    if (c === '.' && last && ((last.t === 'op' && last.v === ')') || last.t === 'pattr' || (last.t === 'var' && vars && Object.prototype.hasOwnProperty.call(vars, last.v) && !vars[last.v]?.fn && /^\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*\(/.test(src.slice(i))))) { // «Pelota.update(o0; 0.5).p»: un atributo del objeto que devolvio la llamada (y «.q.k» encadenado); «o0.update(0.5)» y «….update(0.5)»: un metodo
+      const am = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)(?![A-Za-z0-9_])/.exec(src.slice(i));
+      if (am) { toks.push({ t: 'pattr', v: am[1], call: src[i + am[0].length] === '(', i, j: i + am[0].length }); i += am[0].length; continue; }
     }
     if (c === '|' && depth > 0 && decimalMode() === ',') { toks.push({ t: 'sep', c, d: depth, i, j: i + 1 }); i++; continue; } // con coma decimal, «|» separa las filas de una matriz
     if (c === "'") { // unidad: «250'N», «3'(m/s)», «20'°»
@@ -255,7 +255,7 @@ function tokenize(src, vars = null, loose = false) {
         if (!(vars && Object.prototype.hasOwnProperty.call(vars, raw))) throw new Error(`No reconozco «${full}» (propiedades: p1.x, p1.y, l1.len, l1.ang, c1.r, c1.d)`);
       }
       // nombre de una biblioteca insertada: «UF.C_(surf)», «UF.S_e'», «UF.b_k» (alias + «.» + nombre; ver qualify.js y tvars.js)
-      if (/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
+      if ((/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || vars?.[raw]?.gen?.k === 'ob') && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
         let m2 = SUB_RE.exec(src.slice(i + L + 1)) || ID_RE.exec(src.slice(i + L + 1));
         if (m2 && m2[0].endsWith(')')) { const ex = IDX_TAIL.exec(src.slice(i + L + 1 + m2[0].length)); if (ex) m2 = [m2[0] + ex[0]]; }
         if (m2 && !m2[0].endsWith(')')) { // primas: «UF.S_e'(…)» es la funcion S_e' de la biblioteca si existe
@@ -268,6 +268,7 @@ function tokenize(src, vars = null, loose = false) {
           if (loose) { const mp = memberProp(full, src, i + LL, vars, true), n = LL + mp.ext; toks.push({ t: 'var', v: mp.name, i, j: i + n }); i += n; continue; }
           if (vars && Object.prototype.hasOwnProperty.call(vars, full)) { const mp = vars[full]?.fn ? { name: full, ext: 0 } : memberProp(full, src, i + LL, vars, false), n = LL + mp.ext; toks.push({ t: vars[full]?.fn ? 'ufn' : 'var', v: mp.name, i, j: i + n }); i += n; continue; }
           if (vars && (ix = indexOfVar(full, vars))) { toks.push({ t: 'idx', base: ix.base, src: ix.src, i, j: i + LL }); i += LL; continue; }
+          if (vars && Object.prototype.hasOwnProperty.call(vars, raw) && !vars[raw]?.fn && src[i + LL] === '(') { toks.push({ t: 'var', v: raw, i, j: i + L }); i += L; continue; } // «o0.update(0.5)»: la llamada a un metodo; el «.update» lo toma la regla de abajo
           if (vars?.[raw]?.gen?.k === 'ob') throw new Error(`«${raw}» es ${vars[raw].gen.cls} y no tiene «${normName(m2[0])}» (atributos: ${Object.keys(vars[raw].gen.f).join(', ')})`);
           if (vars && Object.keys(vars).some((k) => k.startsWith(raw + '.'))) throw new Error(`La biblioteca «${raw}» no tiene «${normName(m2[0])}»`);
         }
@@ -1341,13 +1342,58 @@ const genNum = (a, fn, what) => {
   return a.v;
 };
 const genStyle = (a, fn) => { if (a === undefined) return undefined; if (typeof a?.str !== 'string') throw new Error(`${fn}: el tipo de línea es una cadena, p. ej. "eje"`); return a.str.trim(); };
+// Igualdad de dos valores guardados como atributo (o de dos instancias): estructural y con la tolerancia de los numeros (una instancia dentro de otra tambien)
+function objEq(a, b) {
+  if (a?.gen?.k === 'ob' || b?.gen?.k === 'ob') {
+    if (a?.gen?.k !== 'ob' || b?.gen?.k !== 'ob' || a.gen.cls !== b.gen.cls) return false;
+    const ka = Object.keys(a.gen.f), kb = Object.keys(b.gen.f);
+    return ka.length === kb.length && ka.every((q) => q in b.gen.f && objEq(a.gen.f[q], b.gen.f[q]));
+  }
+  if (typeof a?.str === 'string' || typeof b?.str === 'string') return a?.str === b?.str;
+  if (a?.strs || b?.strs || a?.cells || b?.cells) return JSON.stringify(a?.strs || a?.cells) === JSON.stringify(b?.strs || b?.cells);
+  const num = (x, y) => Math.abs(x - y) <= TOL * Math.max(1, Math.abs(x), Math.abs(y));
+  const ma = a?.mat || a?.m || (a?.vec ? [a.vec] : null), mb = b?.mat || b?.m || (b?.vec ? [b.vec] : null);
+  if (ma || mb) return !!ma && !!mb && ma.length === mb.length && ma.every((r, i) => r.length === mb[i].length && r.every((x, j) => num(x, mb[i][j]))) && JSON.stringify(a.d || null) === JSON.stringify(b.d || null);
+  return num(a?.v, b?.v) && num(a?.im || 0, b?.im || 0) && JSON.stringify(a?.d || null) === JSON.stringify(b?.d || null);
+}
 // obj("Clase"; "a"; va; "b"; vb…): una instancia inmutable de una clase de valor (la crea el constructor que arma «%class Clase(a; b):», ver script.js)
+// Un atributo guardado como argumento de una llamada (la forma de un resultado: la matriz es {m})
+const objArg = (x) => (x.mat ? { m: x.mat, ...(x.mi ? { mi: x.mi } : {}), ...(x.d ? { d: x.d } : {}) } : x.vec ? { m: [x.vec], ...(x.d ? { d: x.d } : {}) } : x);
+// Un valor como se guarda de atributo: el mismo formato que una variable (como keep, mas abajo)
+const objField = (v, cls, k) => {
+  if (v.fn || v.fnv) throw new Error(`${cls}: el atributo «${k}» no puede ser una función`);
+  return v.cells ? { cells: v.cells } : isS(v) ? { ...v } : isM(v) ? { mat: v.m, ...(v.mi ? { mi: v.mi } : {}), ...(v.d ? { d: v.d } : {}) } : { v: v.v, ...(v.im ? { im: v.im } : {}), r: !!v.r, d: v.d };
+};
 const objShow = (cls, f) => cls + '(' + Object.entries(f).map(([k, x]) => k + '=' + (x.gen?.k === 'ob' ? x.str : typeof x.str === 'string' ? JSON.stringify(x.str) : Number.isFinite(x.v) ? +x.v.toPrecision(6) : x.mat || x.m || x.vec ? '[…]' : '?')).join(', ') + ')';
 const SF = {
   obj: { n: [1, 41], f: (A) => {
     const cls = genName(A[0], 'obj', 'la clase'), f = {};
-    for (let i = 1; i + 1 < A.length; i += 2) { const k = genName(A[i], 'obj', 'el atributo'), v = A[i + 1]; if (v.fn || v.fnv) throw new Error(`${cls}: el atributo «${k}» no puede ser una función`); f[k] = v.cells ? { cells: v.cells } : isS(v) ? { ...v } : isM(v) ? { mat: v.m, ...(v.mi ? { mi: v.mi } : {}), ...(v.d ? { d: v.d } : {}) } : { v: v.v, ...(v.im ? { im: v.im } : {}), r: !!v.r, d: v.d }; } // el mismo formato que una variable (como keep, mas abajo)
+    for (let i = 1; i + 1 < A.length; i += 2) f[genName(A[i], 'obj', 'el atributo')] = objField(A[i + 1], cls, A[i].str);
     return { str: objShow(cls, f), gen: { k: 'ob', cls, f } };
+  } },
+  // objcheck("Clase"; nargin; minimo; maximo): lo que arma el constructor de una clase con atributos por defecto (no se usa directamente)
+  objcheck: { n: [4, 4], f: (A) => {
+    const cls = genName(A[0], 'objcheck', 'la clase'), n = A[1].v, lo = A[2].v, hi = A[3].v;
+    if (n < lo) throw new Error(`${cls} necesita al menos ${lo} atributo(s) (recibió ${n})`);
+    if (n > hi) throw new Error(`${cls} recibe como máximo ${hi} atributo(s) (recibió ${n})`);
+    return { v: 0, r: false };
+  } },
+  // withattr(o; "a"; va; "b"; vb): una copia de la instancia con esos atributos cambiados (la misma clase); la original no cambia. Los atributos tienen que existir.
+  withattr: { n: [3, 41], f: (A) => {
+    const o = A[0];
+    if (o?.gen?.k !== 'ob') throw new Error('withattr: el primer valor debe ser una instancia de una clase');
+    const f = { ...o.gen.f };
+    if (A.length % 2 === 0) throw new Error('withattr(o; "atributo"; valor; …): cada atributo lleva su valor');
+    for (let i = 1; i + 1 < A.length; i += 2) { const k = genName(A[i], 'withattr', 'el atributo'); if (!(k in f)) throw new Error(`withattr: «${o.gen.cls}» no tiene «${k}» (atributos: ${Object.keys(o.gen.f).join(', ')})`); f[k] = objField(A[i + 1], o.gen.cls, k); }
+    const again = CALLER?.(o.gen.cls, (o.gen.base || Object.keys(f)).map((q) => objArg(f[q]))); // vuelve a pasar por el constructor (recalcula los atributos derivados)
+    if (again?.gen?.k === 'ob') return again;
+    return { str: objShow(o.gen.cls, f), gen: { k: 'ob', cls: o.gen.cls, f, ...(o.gen.base ? { base: o.gen.base } : {}) } };
+  } },
+  // objprop(o; "a"; v): lo que arma el constructor de una clase con atributos derivados: agrega el atributo derivado a la instancia (no se usa directamente)
+  objprop: { n: [3, 3], f: (A) => {
+    const o = A[0]; if (o?.gen?.k !== 'ob') throw new Error('objprop: el primer valor debe ser una instancia de una clase');
+    const k = genName(A[1], 'objprop', 'el atributo'), f = { ...o.gen.f, [k]: objField(A[2], o.gen.cls, k) };
+    return { str: objShow(o.gen.cls, f), gen: { k: 'ob', cls: o.gen.cls, f, base: o.gen.base || Object.keys(o.gen.f) } };
   } },
   point: { n: [2, 3], f: (A) => { // point(x; y): se llama como la variable; point("A"; x; y): con nombre explicito (p. ej. dentro de un for)
     const nm = A.length === 3 ? genName(A[0], 'point', 'el nombre') : implicitName(), i = A.length === 3 ? 1 : 0;
@@ -1782,7 +1828,11 @@ function withPrimes(s, vars) {
   }
   return out;
 }
-function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null, scope = null } = {}) {
+// Quien llama a una funcion propia desde donde se esta evaluando ahora (lo usa with, que vuelve a pasar por el constructor de la clase); evalExpr1 lo pone y lo restaura
+let CALLER = null;
+function evalExpr1(src, opts = {}) { const prev = CALLER; try { return evalExpr1b(src, opts); } finally { CALLER = prev; } }
+function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null, scope = null } = {}) {
+  CALLER = (n, A) => (vars?.[n]?.fn ? callUser(n, A) : null);
   const S = rewriteSeries(String(src ?? ''));
   vars = withLocals(S, withUnknowns(S, withPrimes(S, vars)));
   if (scope) scope.v = vars; // el alcance de un script: las variables con que se calcula su programa (ver callUser)
@@ -2084,6 +2134,10 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     let b = expr();
     if ((a.cells || b.cells || a.strs || b.strs) && (k.v === '==' || k.v === '!=')) return eqCells(a, b, k.v === '=='); // matrices con texto: elemento a elemento, 0 o 1 (para find(M == "[Vie]"))
     if (a.cells || b.cells) { a = nc(a, k.v); b = nc(b, k.v); }
+    if (a?.gen?.k === 'ob' || b?.gen?.k === 'ob') { // instancias de una clase: igualdad estructural (la misma clase y cada atributo igual, con la tolerancia de los numeros); no el texto con que se muestran
+      if (k.v !== '==' && k.v !== '!=') throw new Error(`Las instancias de una clase se comparan con == y !=, no con «${k.v}»`);
+      return { v: objEq(a, b) === (k.v === '==') ? 1 : 0, r: false };
+    }
     if (isS(a) || isS(b)) { // cadenas: solo == y != entre dos cadenas
       if (!isS(a) || !isS(b)) throw new Error('Una cadena solo se compara con otra cadena (para un número, num2str(…))');
       if (k.v !== '==' && k.v !== '!=') throw new Error(`Las cadenas se comparan con == y !=, no con «${k.v}»`);
@@ -2959,6 +3013,18 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
     let a = primary();
     while (peek()?.t === 'pidx' || peek()?.t === 'pattr') { // «H(1,1)_(2,1)», «[1,2;3,4]_(1,2)»: un elemento del valor que acaba de calcularse; «f(x).p»: un atributo del objeto
       const k = toks[p++];
+      if (k.t === 'pattr' && k.call) { // un metodo: «o0.update(0.5)» llama a Clase.update(o0; 0.5), con la clase de la instancia
+        if (a?.gen?.k !== 'ob') throw new Error(`El resultado no es una instancia de una clase: no tiene el método «${k.v}»`);
+        const mn = a.gen.cls + '.' + k.v;
+        if (!vars?.[mn]?.fn) throw new Error(`«${a.gen.cls}» no tiene el método «${k.v}»`);
+        p++; // «(»
+        const A = [a];
+        if (!isOp(')')) for (;;) { A.push(expr()); if (peek()?.t === 'sep') { p++; continue; } break; }
+        if (!isOp(')')) throw new Error(`Falta cerrar el paréntesis de «${k.v}(…)»`);
+        p++;
+        a = callUser(mn, A);
+        continue;
+      }
       if (k.t === 'pattr') {
         if (a?.gen?.k !== 'ob') throw new Error(`El resultado no es una instancia de una clase: no tiene «${k.v}»`);
         const f = a.gen.f[normName(k.v)] ?? a.gen.f[k.v];

@@ -383,3 +383,14 @@ línea {0}: dentro de una clase solo van sus métodos: {1}.metodo(self; x):	line
 El resultado es una instancia de {0}: aquí hace falta un número; usa uno de sus atributos ({1}), p. ej. «….{2}»	The result is an instance of {0}: a number is needed here; use one of its attributes ({1}), e.g. «….{2}»
 El resultado no es una instancia de una clase: no tiene «{0}»	The result is not a class instance: it has no «{0}»
 «{0}» no tiene «{1}» (atributos: {2})	«{0}» has no «{1}» (attributes: {2})
+{0} necesita al menos {1} atributo(s) (recibió {2})	{0} needs at least {1} attribute(s) (got {2})
+{0} recibe como máximo {1} atributo(s) (recibió {2})	{0} takes at most {1} attribute(s) (got {2})
+withattr: el primer valor debe ser una instancia de una clase	withattr: the first value must be a class instance
+withattr(o; "atributo"; valor; …): cada atributo lleva su valor	withattr(o; "attribute"; value; …): each attribute takes a value
+withattr: «{0}» no tiene «{1}» (atributos: {2})	withattr: «{0}» has no «{1}» (attributes: {2})
+objprop: el primer valor debe ser una instancia de una clase	objprop: the first value must be a class instance
+Las instancias de una clase se comparan con == y !=, no con «{0}»	Class instances are compared with == and !=, not with «{0}»
+El resultado no es una instancia de una clase: no tiene el método «{0}»	The result is not a class instance: it has no method «{0}»
+«{0}» no tiene el método «{1}»	«{0}» has no method «{1}»
+Falta cerrar el paréntesis de «{0}(…)»	Missing closing parenthesis of «{0}(…)»
+línea 1: los atributos con valor por defecto (g=9.81) van después de los obligatorios	line 1: attributes with a default value (g=9.81) go after the required ones
