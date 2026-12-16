@@ -58,15 +58,21 @@ export function qualify(expr, names, alias, locals = new Set()) {
 }
 
 // Una definicion de la biblioteca, reescrita: { expr, lib } (lib: las funciones locales de un script, tambien reescritas)
+// El nombre de una clase de la biblioteca, dentro de lo que arma %class (script.js), es una cadena: obj("Vec"; …), objcheck("Vec"; …), objinh(self; "Madre") y el texto de Clase.__ext.
+// Ahi se califica tambien (UV.Vec): asi la instancia lleva el nombre completo de su clase y sus metodos se buscan como UV.Vec.metodo.
+const qualClass = (t, names, alias) => String(t)
+  .replace(/\b(obj|objcheck)\(\"([^\"]+)\"/g, (m, f, c) => (names.has(c) ? `${f}(\"${alias}.${c}\"` : m))
+  .replace(/\bobjinh\((\w+); \"([^\"]+)\"\)/g, (m, v, c) => (names.has(c) ? `objinh(${v}; \"${alias}.${c}\")` : m));
 export function qualifyDef(d, names, alias) {
   const loc = localsOf(d.params, d.expr, d.lib);
-  const expr = qualify(d.expr, names, alias, loc);
+  let expr = qualClass(qualify(d.expr, names, alias, loc), names, alias);
+  if (String(d.name).endsWith('.__ext')) expr = String(d.expr).replace(/^\"(.*)\"$/, (m, c) => (names.has(c) ? `\"${alias}.${c}\"` : m));
   let lib = null;
   if (d.lib && Object.keys(d.lib).length) {
     lib = {};
     for (const [g, x] of Object.entries(d.lib)) {
       const gl = new Set([...loc, ...(x.fn?.params || [])]);
-      lib[g] = { fn: { params: x.fn.params, body: qualify(x.fn.body, names, alias, gl) } };
+      lib[g] = { fn: { params: x.fn.params, body: qualClass(qualify(x.fn.body, names, alias, gl), names, alias) } };
     }
     for (const g of Object.values(lib)) Object.defineProperty(g.fn, 'lib', { value: lib, enumerable: false }); // se ven entre ellas (como en script.js)
   }

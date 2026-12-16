@@ -251,7 +251,7 @@ function tokenize(src, vars = null, loose = false) {
       else if (eid && !dm && inGenArgs(toks)) { raw = eid; name = raw.toLowerCase(); } // «ini» como valor de una funcion o de typeof: el elemento
       if (dm) {
         const full = raw + '.' + dm[1], flen = L + dm[0].length; // flen: lo escrito (el nombre del usuario puede ser mas largo o mas corto que el id)
-        if (loose || (vars && Object.prototype.hasOwnProperty.call(vars, full))) { const mp = memberProp(full, src, i + flen, vars, loose), n = flen + mp.ext; toks.push({ t: 'var', v: mp.name, i, j: i + n }); i += n; continue; }
+        if (loose || (vars && Object.prototype.hasOwnProperty.call(vars, full))) { const isFn = !loose && vars[full]?.fn, mp = isFn ? { name: full, ext: 0 } : memberProp(full, src, i + flen, vars, loose), n = flen + mp.ext; toks.push({ t: isFn ? 'ufn' : 'var', v: mp.name, i, j: i + n }); i += n; continue; } // «Vec3.modulo(self)»: una clase cuyo nombre parece el de un elemento (letras y cifras) llama a su metodo, no lee una propiedad
         if (!(vars && Object.prototype.hasOwnProperty.call(vars, raw))) throw new Error(`No reconozco «${full}» (propiedades: p1.x, p1.y, l1.len, l1.ang, c1.r, c1.d)`);
       }
       // nombre de una biblioteca insertada: «UF.C_(surf)», «UF.S_e'», «UF.b_k» (alias + «.» + nombre; ver qualify.js y tvars.js)
@@ -266,7 +266,11 @@ function tokenize(src, vars = null, loose = false) {
         if (m2) {
           const full = raw + '.' + normName(m2[0]), LL = L + 1 + m2[0].length;
           if (loose) { const mp = memberProp(full, src, i + LL, vars, true), n = LL + mp.ext; toks.push({ t: 'var', v: mp.name, i, j: i + n }); i += n; continue; }
-          if (vars && Object.prototype.hasOwnProperty.call(vars, full)) { const mp = vars[full]?.fn ? { name: full, ext: 0 } : memberProp(full, src, i + LL, vars, false), n = LL + mp.ext; toks.push({ t: vars[full]?.fn ? 'ufn' : 'var', v: mp.name, i, j: i + n }); i += n; continue; }
+          if (vars && Object.prototype.hasOwnProperty.call(vars, full)) {
+            let fullN = full, LLn = LL; // «UV.Vec.modulo(a)»: el metodo de una clase de una biblioteca (alias.Clase.metodo) es otro nombre de la biblioteca
+            for (let g = 0; g < 2; g++) { const mm = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)/.exec(src.slice(i + LLn)); if (mm && vars[fullN]?.fn && Object.prototype.hasOwnProperty.call(vars, fullN + '.' + mm[1])) { fullN += '.' + mm[1]; LLn += mm[0].length; } else break; }
+            const mp = vars[fullN]?.fn ? { name: fullN, ext: 0 } : memberProp(fullN, src, i + LLn, vars, false), n = LLn + mp.ext; toks.push({ t: vars[fullN]?.fn ? 'ufn' : 'var', v: mp.name, i, j: i + n }); i += n; continue;
+          }
           if (vars && (ix = indexOfVar(full, vars))) { toks.push({ t: 'idx', base: ix.base, src: ix.src, i, j: i + LL }); i += LL; continue; }
           if (vars && Object.prototype.hasOwnProperty.call(vars, raw) && !vars[raw]?.fn && src[i + LL] === '(') { toks.push({ t: 'var', v: raw, i, j: i + L }); i += L; continue; } // «o0.update(0.5)»: la llamada a un metodo; el «.update» lo toma la regla de abajo
           if (vars?.[raw]?.gen?.k === 'ob') throw new Error(`«${raw}» es ${vars[raw].gen.cls} y no tiene «${normName(m2[0])}» (atributos: ${Object.keys(vars[raw].gen.f).join(', ')})`);
