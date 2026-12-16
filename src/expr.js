@@ -1192,6 +1192,22 @@ function objText(a) {
   for (const k of extra) t = 'append(' + t + '; ' + JSON.stringify(k) + '; ' + at(f[k]) + ')';
   return t;
 }
+// traces(valor; "etiqueta"): devuelve el mismo valor y deja una fila en el rastro del calculo del dibujo (el panel «Rastro»). Solo registra cuando el calculo de los
+// textos lo pide (setTraceSink, desde tvars.js); en graficas, actuadores y simulaciones solo devuelve el valor, para no llenar el rastro con miles de muestras.
+let traceSink = null;
+export const TRACE_MAX = 500;
+export function setTraceSink(s) { const p = traceSink; traceSink = s; return p; }
+function traceText(a) {
+  const cut = (t) => (t.length > 160 ? t.slice(0, 157) + '…' : t);
+  try {
+    if (a?.gen) return cut(objText(a));
+    if (a?.fn) return '(fn)';
+    if (a?.strs) return `${a.strs.length} textos ` + cut('[' + a.strs.map((s) => JSON.stringify(s)).join('; ') + ']');
+    if (isS(a)) return JSON.stringify(a.str);
+    if (isM(a)) return `${a.m.length}×${a.m[0].length} ` + cut(numText(a));
+    return numText(a);
+  } catch (e) { return '(valor)'; }
+}
 function exactText(a, mode) {
   const m = String(mode.str ?? '').trim().toLowerCase();
   if (m !== 'exacto' && m !== 'exact') throw rt('num2str(x; "exacto"): el segundo valor es un número de decimales o la palabra "exacto"');
@@ -1504,6 +1520,12 @@ const SF = {
   // que recibe de todo (varargin) y decide segun lo que llega. Un objeto del dibujo (l5, c2, k1) llega a una funcion propia o a typeof por su nombre.
   typeof: { n: [1, 1], f: (A) => ({ str: typeOf(A[0]) }) },
   isa: { n: [2, 2], f: (A) => { const t = strArg(A[1], 'isa(x; tipo)', 'el tipo'); return { v: (t === 'earc' ? A[0]?.gen?.k === 'el' && A[0].gen.p1?.k === 'pt' : typeOf(A[0]) === t || (A[0]?.gen?.k === 'ob' && !!A[0].gen.ext?.includes(t))) ? 1 : 0, r: false }; } }, // «earc»: un arco eliptico (typeof dice «ellipse» de los dos; el arco tiene p1 y p2)
+  // traces(valor; "etiqueta"): el mismo valor, y una fila en el panel Rastro (etiqueta, valor): para ver valores dentro de un script o de una funcion sin cambiar el resultado
+  traces: { n: [1, 2], f: (A) => {
+    if (A[1] !== undefined && !isS(A[1])) throw new Error('traces(valor; "etiqueta"): la etiqueta debe ser una cadena');
+    if (traceSink) { if (traceSink.length < TRACE_MAX) traceSink.push({ label: A[1]?.str ?? '', text: traceText(A[0]), type: typeOf(A[0]) }); else traceSink.over = (traceSink.over || 0) + 1; }
+    return A[0];
+  } },
   // error("mensaje"): detiene el calculo con ese mensaje (para validar lo que recibe una funcion: else: error("solo T, L o R"))
   error: { n: [1, 1], f: (A) => { throw rt(strArg(A[0], 'error(mensaje)', 'el mensaje')); } },
   // num2str(x; "exacto"): el texto con que str2num devuelve el mismo valor (15 cifras, cadenas entre comillas, unidades como 5'mm, radianes como 'rad)

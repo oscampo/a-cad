@@ -459,6 +459,8 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`error("mensaje")`**: Detiene el cálculo con ese mensaje. Sirve para validar lo que recibe una función: `else: error("solo se admite T, L o R")`. El mensaje sale marcado en el texto, con el nombre de la función.
 
+- **`traces(valor; "etiqueta")`**: Da el mismo valor y deja una fila en el panel **Rastro** (el botón «Rastro» de la barra de estado) con la etiqueta y el valor. Sirve para ver valores dentro de un script o de una función sin cambiar el resultado: `y:traces(x^2; "y")`. Registra hasta 500 filas del cálculo del dibujo; en gráficas y simulaciones solo da el valor. Ejemplo: `traces(2+3; "suma")+1`. Da: `6`.
+
 - **`upper`, `lower`, `strtrim`, `reverse`**: Pasan la cadena a mayúsculas (`upper`) o a minúsculas (`lower`), le quitan los espacios de los extremos (`strtrim`) o la invierten (`reverse`). Ejemplo: `upper("abc")=`. Da: `“ABC”`.
 
 - **`strrep(s; viejo; nuevo)`, `replace(s; viejo; nuevo)`**: Reemplazan todas las apariciones de «viejo» por «nuevo». Ejemplo: `strrep("a-b-c"; "-"; "+")=`. Da: `“a+b+c”`.

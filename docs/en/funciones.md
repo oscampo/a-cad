@@ -460,6 +460,8 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`error("mensaje")`**: Stops the calculation with that message. It is used to validate what a function receives: `else: error("solo se admite T, L o R")`. The message is marked in the text, with the name of the function.
 
+- **`traces(valor; "etiqueta")`**: Gives the same value and leaves a row in the **Trace** panel (the "Trace" button in the status bar) with the label and the value. Useful to see values inside a script or a function without changing the result: `y:traces(x^2; "y")`. It records up to 500 rows of the drawing's calculation; in graphs and simulations it only gives the value. Example: `traces(2+3; "suma")+1`. Gives: `6`.
+
 - **`upper`, `lower`, `strtrim`, `reverse`**: They change the string to upper case (`upper`) or lower case (`lower`), remove the spaces at its ends (`strtrim`) or reverse it (`reverse`). Example: `upper("abc")=`. Gives: `“ABC”`.
 
 - **`strrep(s; viejo; nuevo)`, `replace(s; viejo; nuevo)`**: They replace every occurrence of "viejo" with "nuevo". Example: `strrep("a-b-c"; "-"; "+")=`. Gives: `“a+b+c”`.

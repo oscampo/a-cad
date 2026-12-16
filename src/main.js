@@ -291,6 +291,32 @@ function dataMoved() {
   if (usesTextVars(doc) || hasReactive(doc)) { const bak = snapshot(), r = settle(doc, solve, []); if (!r.ok) doc = unsnap(bak, doc.assets); else if (dataSig) dataSig = JSON.stringify(withoutAssets(doc)); }
   draw();
 }
+// Rastro: las filas que dejan las llamadas traces(valor; "etiqueta") en el calculo de los textos (el boton aparece en la barra de estado cuando hay).
+let traceRows = [];
+function updateTraceChip() {
+  let tr = [];
+  try { tr = usesTextVars(doc) ? textVars(doc).traces || [] : []; } catch (e) { tr = []; }
+  traceRows = tr;
+  const b = $('traceChip'); b.hidden = !tr.length;
+  b.textContent = tr.length ? `Rastro (${tr.length + (tr.over || 0)})` : 'Rastro';
+  if ($('dlgTrace').open) renderTrace();
+}
+function renderTrace() {
+  const box = $('traceList'), over = traceRows.over || 0;
+  $('traceCount').textContent = `${traceRows.length + over}`;
+  box.textContent = '';
+  const tb = document.createElement('table'), hd = tb.createTHead().insertRow();
+  for (const h of ['N.º', 'Etiqueta', 'Valor']) { const th = document.createElement('th'); th.textContent = h; hd.append(th); }
+  const body = tb.createTBody();
+  traceRows.forEach((r, i) => { const row = body.insertRow(); row.insertCell().textContent = String(i + 1); row.insertCell().textContent = r.label; row.insertCell().textContent = r.text; });
+  box.append(tb);
+  if (over) { const p = document.createElement('p'); p.style.color = 'var(--muted)'; p.textContent = `Solo se guardan las primeras ${traceRows.length} filas (${over} más no se muestran).`; box.append(p); }
+}
+function openTraceDlg() {
+  const dlg = $('dlgTrace'); renderTrace();
+  $('traceCopy').onclick = () => { const t = traceRows.map((r, i) => `${i + 1}\t${r.label}\t${r.text}`).join('\n'); (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Rastro copiado')).catch(() => toast('No se pudo copiar')); };
+  dlg.showModal();
+}
 function openDataDlg() {
   const dlg = $('dlgData'), box = $('dataList');
   const render = () => {
@@ -370,7 +396,7 @@ function regenGen() {
 // Al terminar de cargar el motor de calculo simbolico (se descarga la primera vez que un texto usa «expr==»): las salidas que mostraban
 // «…» y las funciones definidas con «==» se recalculan. Como afterChange, pero sin tocar lo aleatorio ni guardar (el dibujo no cambio).
 onSymReady(() => { scheduleGraphs(); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } draw(); renderTree(); });
-function afterChange() { scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
+function afterChange() { updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
 
 // Un boton de restriccion solo se activa si la seleccion actual le sirve (mismas reglas que applyCon).
 function updateEnabled() {
@@ -7970,6 +7996,7 @@ function libPropRows(body, id, o) {
 }
 $('libIns').onclick = insertLibraryCmd;
 $('dataMgr').onclick = openDataDlg;
+$('traceChip').onclick = openTraceDlg;
 $('ghSave').onclick = ghSaveCmd;
 $('ghOpen').onclick = ghOpenCmd;
 $('ghCfg').onclick = openGhCfg;
