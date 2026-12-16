@@ -95,7 +95,7 @@ export const TIME_VAR = 't';
 export const FUTURE_VARS = new Set(['j']);
 export const LOGIC_WORDS = ['and', 'or', 'not', 'xor']; // operadores logicos: solo en esa minuscula exacta
 const LOGIC_BS = { and: 'and', wedge: 'and', land: 'and', or: 'or', vee: 'or', lor: 'or', not: 'not', neg: 'not', lnot: 'not', xor: 'xor', oplus: 'xor' }; // con barra: «\and», «\wedge», «\lor»…
-export const isReservedName = (n) => { const l = String(n).toLowerCase(); if (l === 'time' || l === 'append') return false; /* time() es blanda: una variable «time» gana */ return FUTURE_VARS.has(n) || LOGIC_WORDS.includes(n) || l in FUNCS || l in MULTI || l in CONSTS || LAZY.has(l) || MATFN.has(l) || l in NF || l in SFL || l === 'log10' || l === 'clear' || l === 'all' || l === 'solve'; };
+export const isReservedName = (n) => { const l = String(n).toLowerCase(); if (l === 'time') return false; /* time() es blanda: una variable «time» gana */ return FUTURE_VARS.has(n) || LOGIC_WORDS.includes(n) || l in FUNCS || l in MULTI || l in CONSTS || LAZY.has(l) || MATFN.has(l) || l in NF || l in SFL || l === 'log10' || l === 'clear' || l === 'all' || l === 'solve'; };
 export const reservedWhy = (n) => (LOGIC_WORDS.includes(n) ? `«${n}» es un operador lógico (and, or, not, xor)` : n === TIME_VAR ? `«${n}» está reservada para el tiempo` : n === 'j' ? '«j» es la unidad imaginaria (3+4j)' : FUTURE_VARS.has(n) ? `«${n}» está reservada para uso futuro` : String(n).toLowerCase() === 'all' ? `«${n}» está reservada para clear(all)` : `«${n}» es una función o constante`);
 export const NAME_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*$/;
 const ID_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*/;
