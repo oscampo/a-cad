@@ -18,12 +18,12 @@ import { TEXT_NAME_RE, normName, isReservedName, reservedWhy } from './expr.js';
 
 export const isScript = (s) => typeof s === 'string' && s[0] === '%';
 const NAME = "[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*(?:_\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\)|_\\{[^{}()\\n]+\\})?(?:\\^\\{[^{}()\\n]+\\})?'*"; // con superindice de texto «σ^{2}» (llaves = parte del nombre; el exponente es ^(2) o ^2); con subindice de varias letras: «C_(surf)», o entre llaves (siempre parte del nombre): «foo_{SubName}»; o un indice con parentesis dentro (dos niveles): «b_(k + 7*(j - 1))»
-const HEAD_RE = new RegExp('^%\\s*((?:' + NAME + '\\.)?' + NAME + ')(?<!_)\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?\\s*:=?\\s*(.*)$'); // un parametro puede ser una funcion con sus variables: «bode(G(s))»
+const HEAD_RE = new RegExp('^%\\s*(' + NAME + ')(?<!_)\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?\\s*:=?\\s*(.*)$'); // un parametro puede ser una funcion con sus variables: «bode(G(s))»
 const FOR_RE = new RegExp('^for\\s+(' + NAME + ')\\s+in\\s+(.+?)\\s*:$');
 const WHILE_RE = /^while\s+(.+?)\s*:$/;
 const IF_RE = /^if\s+(.+?)\s*:$/;
 const ELIF_RE = /^elif\s+(.+?)\s*:$/;
-const FN_RE = new RegExp('^(' + NAME + ')(?<!_)\\s*\\(([^()]*)\\)\\s*:=?\\s*(.*)$'); // «k_(x):…» es la variable k_(x), no la funcion k_
+const FN_RE = new RegExp('^((?:' + NAME + '\\.)?' + NAME + ')(?<!_)\\s*\\(([^()]*)\\)\\s*:=?\\s*(.*)$'); // «k_(x):…» es la variable k_(x), no la funcion k_
 const ASG_RE = new RegExp('^(' + NAME + ')\\s*:=?\\s*(.*)$');
 const NAME_RE = new RegExp('^' + NAME + '$');
 const MULTI_RE = new RegExp('^\\[\\s*((?:' + NAME + ')(?:\\s*[,;]\\s*(?:' + NAME + '))+)\\s*\\]\\s*:=?\\s*(.*)$'); // «[a, b, c]:expr»: asignacion multiple (ver translate)
@@ -36,16 +36,24 @@ const splitParams = (s) => splitFields(s).map((q) => normName(q.replace(FN_PARAM
 
 // { name, params (array o null si es variable), body (formula del motor), lib ({ nombre: { fn } } funciones locales), err, sig }
 // «%class Pelota(p; v):» declara una clase de valor: define el constructor Pelota(p; v), que devuelve una instancia INMUTABLE con esos atributos (obj, ver expr.js).
-// Un metodo es una funcion «%Pelota.update(self; dt):» que recibe la instancia (self.p) y devuelve otra: nunca cambia la que recibio.
+// Debajo, con sangria, van sus metodos: «Pelota.update(self; dt):» y su cuerpo. Un metodo recibe la instancia (self.p) y devuelve otra: nunca cambia la que recibio.
+// Es un bloque: el constructor y cada metodo pasan a ser funciones del dibujo (Pelota, Pelota.update).
 const CLASS_RE = new RegExp('^%\\s*' + /class\s+/.source + '(' + NAME + ')\\s*\\(((?:[^()]|\\([^()]*\\))*)\\)\\s*:\\s*(?:#.*)?$');
 export function parseScript(src) {
   const raw = String(src ?? '').split('\n').map((l) => l.replace(/\t/g, '  ').replace(/\r$/, ''));
   const cm = CLASS_RE.exec(raw[0] || '');
   if (cm) {
-    if (raw.slice(1).some((l) => noCom(l).trim())) return { err: 'línea 2: una clase solo declara sus atributos (%class Nombre(a; b):); sus métodos son funciones aparte: %Nombre.metodo(self; x):', sig: 'class ' + cm[1] };
-    const name = normName(cm[1]), params = splitParams(cm[2]);
-    if (!params.length || params.some((q) => !q || !TEXT_NAME_RE.test(q))) return { err: 'línea 1: los atributos de una clase son nombres separados por «;» o «,»', sig: 'class ' + name };
-    return { name, params, sig: 'class ' + name + '(' + splitFields(cm[2]).join('; ') + ')', body: 'obj(' + [`"${name}"`, ...params.flatMap((q) => [`"${q}"`, q])].join(S) + ')', lib: {} };
+    const name = normName(cm[1]), params = splitParams(cm[2]), sig = 'class ' + name + '(' + splitFields(cm[2]).join('; ') + ')';
+    if (!params.length || params.some((q) => !q || !TEXT_NAME_RE.test(q))) return { err: 'línea 1: los atributos de una clase son nombres separados por «;» o «,»', sig };
+    const body = [];
+    raw.slice(1).forEach((l, n) => { const t = noCom(l); if (t.trim()) body.push({ n: n + 2, ind: /^ */.exec(t)[0].length, s: t.trim() }); });
+    const b0 = body.length ? Math.min(...body.map((q) => q.ind)) : 0;
+    for (const q of body) { q.ind -= b0; if (q.ind === 0 && !(q.s.startsWith(name + '.') && FN_RE.test(q.s))) return { err: `línea ${q.n}: dentro de una clase solo van sus métodos: ${name}.metodo(self; x):`, sig }; }
+    const ctor = { n: 1, ind: 0, s: `${name}(${params.join(S)}): obj(${[`"${name}"`, ...params.flatMap((q) => [`"${q}"`, q])].join(S)})` };
+    const out = { name: '', params: null, block: true, lib: {}, sig };
+    const r = translate([ctor, ...body], out, -1);
+    if (r.err) return r;
+    return { ...r, names: Object.keys(r.lib), sig };
   }
   if (/^%\s*(#.*)?$/.test(raw[0] || '')) return parseBlock(raw);
   const head = HEAD_RE.exec(raw[0] || '');
