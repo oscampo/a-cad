@@ -99,4 +99,30 @@ t('o.metodo(args): llamada con punto, encadenada, dentro de un for y con nombres
   r = run(C2, 'miObjetoLargo:Pelota(1; 2)', 'a:miObjetoLargo.update(1).p', 'b:miObjetoLargo.p'); NOERR(r);
   assert.deepEqual([v(r, 'a'), v(r, 'b')], [3, 1]);
 });
+const AN = '%class Animal(name; sound):\n  Animal.speak(self):\n    strcat(self.name; " says "; self.sound)\n  Animal.legs:\n    4';
+const DG = '%class Dog(name; sound) extends Animal:\n  Dog.speak(self):\n    strcat(Animal.speak(self); "!")\n  Dog.fetch(self):\n    strcat(self.name; " fetches")';
+const PP = '%class Pup(name; sound) extends Dog:\n  Pup.speak(self):\n    strcat(Dog.speak(self); "?")';
+t('herencia: despacho por la clase real, métodos y derivados heredados, isa y withattr', () => {
+  const r = run(AN, DG, PP, 'a:Animal("cat"; "meow")', 'd:Dog("rex"; "woof")', 'p:Pup("p"; "yip")', 's1:a.speak()', 's2:d.speak()', 's3:p.speak()', 'f:p.fetch()', 'l:p.legs', 't:typeof(p)',
+    'i1:isa(p; "Animal")', 'i2:isa(p; "Dog")', 'i3:isa(d; "Pup")', 'i4:isa(a; "Dog")', 'w:withattr(p; "name"; "q")', 'ws:w.speak()', 'wl:w.legs', 'wt:typeof(w)'); NOERR(r);
+  const S = (n) => r.vals[n].str;
+  assert.deepEqual(['s1', 's2', 's3', 'f', 't', 'ws', 'wt'].map(S), ['cat says meow', 'rex says woof!', 'p says yip!?', 'p fetches', 'Pup', 'q says yip!?', 'Pup']);
+  assert.deepEqual(['l', 'i1', 'i2', 'i3', 'i4', 'wl'].map((n) => v(r, n)), [4, 1, 1, 0, 0, 4]);
+});
+t('herencia: un método que no existe en ninguna clase de la cadena da error', () => {
+  const r = run(AN, DG, 'd:Dog("rex"; "woof")', 'x:d.vuela()'); assert.match(r.errs.get('x'), /«Dog» no tiene el método «vuela»/);
+});
+const FR = '%class Fraction(num; den):\n  Fraction.add(self; o):\n    Fraction(self.num*o.den+o.num*self.den; self.den*o.den)\n  Fraction.radd(k; self):\n    Fraction(k*self.den+self.num; self.den)\n  Fraction.mul(self; o):\n    Fraction(self.num*o.num; self.den*o.den)\n  Fraction.neg(self):\n    Fraction(-self.num; self.den)\n  Fraction.sub(self; o):\n    self+(-o)\n  Fraction.pow(self; k):\n    Fraction(self.num^k; self.den^k)\n  Fraction.str(self):\n    strcat(num2str(self.num); "/"; num2str(self.den))';
+t('operadores (+ - * ^ y el signo menos, también con un número a la izquierda) y texto propio str', () => {
+  const r = run(FR, 'f1:Fraction(1; 2)', 'f2:Fraction(1; 3)', 's:f1+f2', 'm:f1*f2', 'd:f1-f2', 'n:-f1', 'q:2+f1', 'x:f1^2', 'y:f1+f2+f1'); NOERR(r);
+  assert.deepEqual(['s', 'm', 'd', 'n', 'q', 'x', 'y'].map((n) => r.vals[n].str), ['5/6', '1/6', '1/6', '-1/2', '5/2', '1/4', '16/12']);
+});
+t('operador no definido: error que nombra la clase y el método', () => {
+  const r = run('%class P(a):', 'p:P(1)', 'q:p+p', 'z:-p', 'w:p*2');
+  assert.match(r.errs.get('q'), /«P» no define el operador «\+» \(método P\.add\)/); assert.match(r.errs.get('z'), /no define el signo menos/); assert.match(r.errs.get('w'), /P\.mul/);
+});
+t('str heredado: la hija muestra el texto del método str de la madre', () => {
+  const r = run('%class A(x):\n  A.str(self):\n    strcat("A<"; num2str(self.x); ">")', '%class B(x) extends A:', 'b:B(3)'); NOERR(r);
+  assert.equal(r.vals.b.str, 'A<3>');
+});
 console.log('\n' + passed + ' pruebas de clases de valor');
