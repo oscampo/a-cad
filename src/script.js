@@ -38,12 +38,12 @@ const splitParams = (s) => splitFields(s).map((q) => normName(q.replace(FN_PARAM
 // «%class Pelota(p; v):» declara una clase de valor: define el constructor Pelota(p; v), que devuelve una instancia INMUTABLE con esos atributos (obj, ver expr.js).
 // Debajo, con sangria, van sus metodos: «Pelota.update(self; dt):» y su cuerpo. Un metodo recibe la instancia (self.p) y devuelve otra: nunca cambia la que recibio.
 // Es un bloque: el constructor y cada metodo pasan a ser funciones del dibujo (Pelota, Pelota.update).
-const CLASS_RE = new RegExp('^%\\s*' + /class\s+/.source + '(' + NAME + ')\\s*\\(((?:[^()]|\\([^()]*\\))*)\\)\\s*:\\s*(?:#.*)?$');
+const CLASS_RE = new RegExp('^%\\s*' + /class\s+/.source + '(' + NAME + ')\\s*\\(((?:[^()]|\\([^()]*\\))*)\\)\\s*(?:' + /extends\s+/.source + '(' + NAME + ')\\s*)?:\\s*(?:#.*)?$');
 export function parseScript(src) {
   const raw = String(src ?? '').split('\n').map((l) => l.replace(/\t/g, '  ').replace(/\r$/, ''));
   const cm = CLASS_RE.exec(raw[0] || '');
   if (cm) {
-    const name = normName(cm[1]), sig = 'class ' + name + '(' + splitFields(cm[2]).join(', ') + ')'; // la coma o el «;» segun el separador decimal se pone al mostrarla (shownSig, tvars.js)
+    const name = normName(cm[1]), parent = cm[3] ? normName(cm[3]) : null, sig = 'class ' + name + '(' + splitFields(cm[2]).join(', ') + ')' + (parent ? ' extends ' + parent : ''); // la coma o el «;» segun el separador decimal se pone al mostrarla (shownSig, tvars.js)
     // los atributos: «p» (obligatorio) o «g=9.81» (con valor por defecto, despues de los obligatorios)
     const fields = splitFields(cm[2]).map((q) => { const m = /^([^=\s]+)\s*=\s*(.+)$/.exec(q); return m ? { n: normName(m[1]), d: m[2].trim() } : { n: normName(q) }; });
     if (!fields.length || fields.some((q) => !q.n || !TEXT_NAME_RE.test(q.n))) return { err: 'línea 1: los atributos de una clase son nombres separados por «;» o «,»', sig };
@@ -62,17 +62,22 @@ export function parseScript(src) {
     const ps = fields.map((q) => q.n), defs = fields.some((q) => q.d !== undefined), req = fields.filter((q) => q.d === undefined).length;
     const arg = (q, i) => (defs ? (q.d === undefined ? `varargin_${i + 1}` : `if(nargin>=${i + 1}${S}varargin_${i + 1}${S}${q.d})`) : q.n);
     const make = `obj(${[`"${name}"`, ...fields.flatMap((q, i) => [`"${q.n}"`, arg(q, i)])].join(S)})`;
+    const hasStr = body.some((q) => q.ind === 0 && q.s.startsWith(name + '.str(')), hid = [];
+    if (parent) hid.push({ n: 1, ind: 0, s: `${name}.__ext(z): "${parent}"` }); // la clase madre (el constructor y la busqueda de metodos la siguen)
+    if (props.length) hid.push({ n: 1, ind: 0, s: `${name}.__der(z): "${props.join(',')}"` }); // sus atributos derivados (los de la clase madre los calcula tambien el constructor de la hija)
     const ctor = [];
-    if (!defs && !props.length) ctor.push({ n: 1, ind: 0, s: `${name}(${ps.join(S)}): ${make}` });
+    if (!defs && !props.length && !parent && !hasStr) ctor.push({ n: 1, ind: 0, s: `${name}(${ps.join(S)}): ${make}` });
     else {
       ctor.push({ n: 1, ind: 0, s: `${name}(${defs ? 'varargin' : ps.join(S)}):` });
       if (defs) ctor.push({ n: 1, ind: 1, s: `objcheck("${name}"${S}nargin${S}${req}${S}${ps.length})` }); // cuantos atributos recibio (obligatorios y con valor por defecto)
       ctor.push({ n: 1, ind: 1, s: `self:${make}` });
+      if (parent) ctor.push({ n: 1, ind: 1, s: `self:objinh(self${S}"${parent}")` });
       for (const pr of props) ctor.push({ n: 1, ind: 1, s: `self:objprop(self${S}"${pr}"${S}${name}.${pr}(self))` });
+      if (parent || hasStr) ctor.push({ n: 1, ind: 1, s: 'self:objstr(self)' }); // el texto con que se muestra: el del metodo str de la clase (o de una madre)
       ctor.push({ n: 1, ind: 1, s: 'self' });
     }
     const out = { name: '', params: null, block: true, lib: {}, sig };
-    const r = translate([...ctor, ...body], out, -1);
+    const r = translate([...ctor, ...hid, ...body], out, -1);
     if (r.err) return r;
     return { ...r, names: Object.keys(r.lib), sig };
   }

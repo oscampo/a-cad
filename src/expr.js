@@ -1378,6 +1378,25 @@ const SF = {
     if (n > hi) throw new Error(`${cls} recibe como máximo ${hi} atributo(s) (recibió ${n})`);
     return { v: 0, r: false };
   } },
+  // objinh(self; "Madre"): lo que arma el constructor de una clase que extiende a otra: guarda la cadena de clases madre y calcula los atributos derivados de las madres (no se usa directamente)
+  objinh: { n: [2, 2], f: (A) => {
+    const o = A[0]; if (o?.gen?.k !== 'ob') throw new Error('objinh: el primer valor debe ser una instancia de una clase');
+    const ext = []; let cur = genName(A[1], 'objinh', 'la clase madre');
+    while (cur && !ext.includes(cur) && ext.length < 32) { ext.push(cur); cur = CALLER?.(cur + '.__ext', [{ v: 0, r: false }])?.str || ''; }
+    const base = o.gen.base || Object.keys(o.gen.f);
+    let x = { str: o.str, gen: { ...o.gen, base, ext } };
+    for (const c of [...ext].reverse()) for (const n of (CALLER?.(c + '.__der', [{ v: 0, r: false }])?.str || '').split(',').filter(Boolean)) {
+      const v = CALLER?.(c + '.' + n, [x]); if (!v) throw new Error(`«${c}» no define el atributo derivado «${n}»`);
+      const f = { ...x.gen.f, [n]: objField(v, x.gen.cls, n) }; x = { str: objShow(x.gen.cls, f), gen: { ...x.gen, f } };
+    }
+    return x;
+  } },
+  // objstr(self): si la clase (o una madre) define el metodo str(self), ese texto es el que muestra la instancia
+  objstr: { n: [1, 1], f: (A) => {
+    const o = A[0]; if (o?.gen?.k !== 'ob') throw new Error('objstr: el valor debe ser una instancia de una clase');
+    for (const c of [o.gen.cls, ...(o.gen.ext || [])]) { const r = CALLER?.(c + '.str', [o]); if (r) { if (typeof r.str !== 'string') throw new Error(`«${c}.str» debe dar una cadena`); return { str: r.str, gen: o.gen }; } }
+    return o;
+  } },
   // withattr(o; "a"; va; "b"; vb): una copia de la instancia con esos atributos cambiados (la misma clase); la original no cambia. Los atributos tienen que existir.
   withattr: { n: [3, 41], f: (A) => {
     const o = A[0];
@@ -1387,13 +1406,13 @@ const SF = {
     for (let i = 1; i + 1 < A.length; i += 2) { const k = genName(A[i], 'withattr', 'el atributo'); if (!(k in f)) throw new Error(`withattr: «${o.gen.cls}» no tiene «${k}» (atributos: ${Object.keys(o.gen.f).join(', ')})`); f[k] = objField(A[i + 1], o.gen.cls, k); }
     const again = CALLER?.(o.gen.cls, (o.gen.base || Object.keys(f)).map((q) => objArg(f[q]))); // vuelve a pasar por el constructor (recalcula los atributos derivados)
     if (again?.gen?.k === 'ob') return again;
-    return { str: objShow(o.gen.cls, f), gen: { k: 'ob', cls: o.gen.cls, f, ...(o.gen.base ? { base: o.gen.base } : {}) } };
+    return { str: objShow(o.gen.cls, f), gen: { k: 'ob', cls: o.gen.cls, f, ...(o.gen.base ? { base: o.gen.base } : {}), ...(o.gen.ext ? { ext: o.gen.ext } : {}) } };
   } },
   // objprop(o; "a"; v): lo que arma el constructor de una clase con atributos derivados: agrega el atributo derivado a la instancia (no se usa directamente)
   objprop: { n: [3, 3], f: (A) => {
     const o = A[0]; if (o?.gen?.k !== 'ob') throw new Error('objprop: el primer valor debe ser una instancia de una clase');
     const k = genName(A[1], 'objprop', 'el atributo'), f = { ...o.gen.f, [k]: objField(A[2], o.gen.cls, k) };
-    return { str: objShow(o.gen.cls, f), gen: { k: 'ob', cls: o.gen.cls, f, base: o.gen.base || Object.keys(o.gen.f) } };
+    return { str: objShow(o.gen.cls, f), gen: { k: 'ob', cls: o.gen.cls, f, base: o.gen.base || Object.keys(o.gen.f), ...(o.gen.ext ? { ext: o.gen.ext } : {}) } };
   } },
   point: { n: [2, 3], f: (A) => { // point(x; y): se llama como la variable; point("A"; x; y): con nombre explicito (p. ej. dentro de un for)
     const nm = A.length === 3 ? genName(A[0], 'point', 'el nombre') : implicitName(), i = A.length === 3 ? 1 : 0;
@@ -1434,7 +1453,7 @@ const SF = {
   // typeof(x) dice que es x («point», «line», «circle», «arc», «spline», «contour», «number»…) e isa(x; "tipo") da 1 si lo es y 0 si no: para una funcion
   // que recibe de todo (varargin) y decide segun lo que llega. Un objeto del dibujo (l5, c2, k1) llega a una funcion propia o a typeof por su nombre.
   typeof: { n: [1, 1], f: (A) => ({ str: typeOf(A[0]) }) },
-  isa: { n: [2, 2], f: (A) => { const t = strArg(A[1], 'isa(x; tipo)', 'el tipo'); return { v: (t === 'earc' ? A[0]?.gen?.k === 'el' && A[0].gen.p1?.k === 'pt' : typeOf(A[0]) === t) ? 1 : 0, r: false }; } }, // «earc»: un arco eliptico (typeof dice «ellipse» de los dos; el arco tiene p1 y p2)
+  isa: { n: [2, 2], f: (A) => { const t = strArg(A[1], 'isa(x; tipo)', 'el tipo'); return { v: (t === 'earc' ? A[0]?.gen?.k === 'el' && A[0].gen.p1?.k === 'pt' : typeOf(A[0]) === t || (A[0]?.gen?.k === 'ob' && !!A[0].gen.ext?.includes(t))) ? 1 : 0, r: false }; } }, // «earc»: un arco eliptico (typeof dice «ellipse» de los dos; el arco tiene p1 y p2)
   // error("mensaje"): detiene el calculo con ese mensaje (para validar lo que recibe una funcion: else: error("solo T, L o R"))
   error: { n: [1, 1], f: (A) => { throw rt(strArg(A[0], 'error(mensaje)', 'el mensaje')); } },
   // num2str(x; "exacto"): el texto con que str2num devuelve el mismo valor (15 cifras, cadenas entre comillas, unidades como 5'mm, radianes como 'rad)
@@ -2855,10 +2874,21 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
   }
 
   const nc = (a, what) => (a?.cells ? needSimple(a, what) : a); // una matriz con celdas en un operador: numerica (o de cadenas) si se puede, o un error que dice por que
+  // el metodo m de la clase de la instancia o de una de sus madres (la mas cercana): su nombre, o null
+  const methodOf = (o, m) => { if (o?.gen?.k !== 'ob') return null; for (const c of [o.gen.cls, ...(o.gen.ext || [])]) if (vars?.[c + '.' + m]?.fn) return c + '.' + m; return null; };
+  // un operador con una instancia: «a+b» llama a Clase.add(a; b) (la de a); si solo b lo es, a Clase.radd(a; b)
+  const OPNAME = { '+': 'add', '-': 'sub', '*': 'mul', '.*': 'mul', '/': 'div', './': 'div', '^': 'pow' };
+  const opCall = (o, a, b) => {
+    const m = OPNAME[o], mn = methodOf(a, m) || methodOf(b, 'r' + m);
+    if (!mn) throw new Error(`«${(a?.gen?.k === 'ob' ? a : b).gen.cls}» no define el operador «${o}» (método ${(a?.gen?.k === 'ob' ? a : b).gen.cls}.${a?.gen?.k === 'ob' ? m : 'r' + m})`);
+    return callUser(mn, [a, b]);
+  };
+  const isOb = (x) => x?.gen?.k === 'ob';
   function expr() {
     let a = term();
     while (isOp('+') || isOp('-')) {
       const o = toks[p++].v, s = o === '+' ? 1 : -1; let b = term();
+      if (isOb(a) || isOb(b)) { a = opCall(o, a, b); continue; }
       if (a.cells || b.cells) { a = nc(a, o); b = nc(b, o); }
       if (isS(a) || isS(b)) { a = strAdd(a, b, s); continue; } // cadenas: «+» las une
       if (a.ab && b.ab && s > 0) throw new Error("No se suman dos temperaturas en °C o °F (son absolutas, con su cero): una diferencia se resta, y para sumar usa K");
@@ -2882,6 +2912,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
       if (!(isOp('*') && (peek().x || peek().d))) last = null; // cualquier otro operador rompe la cadena
       if (isOp('.*') || isOp('./')) { // elemento a elemento
         const o = toks[p++].v; let b = unary();
+        if (isOb(a) || isOb(b)) { a = opCall(o, a, b); continue; }
         if (a.cells || b.cells) { a = nc(a, o); b = nc(b, o); }
         if (isS(a) || isS(b)) throw new Error('Una cadena no se multiplica ni se divide');
         noAbs(a, b, o);
@@ -2889,6 +2920,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
         if (!isM(a) && !isM(b)) { if (o === './' && b.v === 0) throw rt('División entre cero'); a = mulU(a, b, o === '.*' ? 1 : -1, o === '.*' ? a.v * b.v : a.v / b.v); } else a = wd(o === '.*' ? elementwise(a, b, (x, y) => x * y, 'multiplicar elemento a elemento') : elementwise(a, b, divEl, 'dividir elemento a elemento'), mulDim(a.d, b.d, o === '.*' ? 1 : -1));
       } else if (isOp('*') || isOp('/')) {
         const ot = toks[p++], o = ot.v, asUnit = peek()?.t === 'unit'; let b = unary();
+        if (isOb(a) || isOb(b)) { a = opCall(o, a, b); continue; }
         if (a.cells || b.cells) { a = nc(a, o); b = nc(b, o); }
         if (isS(a) || isS(b)) throw new Error('Una cadena no se multiplica ni se divide');
         noAbs(a, b, o);
@@ -2907,6 +2939,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
         } else a = isM(a) || isM(b) ? wd(mulM(a, b), mulDim(a.d, b.d)) : mulU(a, b, 1, a.v * b.v, asUnit);
       } else if (startsFactor()) { // multiplicacion implicita: 2π, 3(4+1)
         const asUnit = peek()?.t === 'unit'; let b = unary();
+        if (isOb(a) || isOb(b)) { a = opCall('*', a, b); continue; }
         if (a.cells || b.cells) { a = nc(a, '*'); b = nc(b, '*'); }
         if (isS(a) || isS(b)) throw new Error('Una cadena no se multiplica ni se divide');
         noAbs(a, b, '*');
@@ -2916,7 +2949,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     }
   }
   function unary() {
-    if (isOp('-')) { p++; const a = nc(unary(), '-'); if (isS(a)) throw new Error('Una cadena no lleva signo'); if (isC(a)) return isM(a) ? wd(cmapM(a, (z) => [-z[0], -z[1]]), a.d) : cval([-a.v, -a.im], a.r, a.d); return isM(a) ? wd(mapM(a, (x) => -x), a.d) : { v: -a.v, r: a.r, d: a.d }; }
+    if (isOp('-')) { p++; const a0 = unary(); if (isOb(a0)) { const mn = methodOf(a0, 'neg'); if (!mn) throw new Error(`«${a0.gen.cls}» no define el signo menos (método ${a0.gen.cls}.neg)`); return callUser(mn, [a0]); } const a = nc(a0, '-'); if (isS(a)) throw new Error('Una cadena no lleva signo'); if (isC(a)) return isM(a) ? wd(cmapM(a, (z) => [-z[0], -z[1]]), a.d) : cval([-a.v, -a.im], a.r, a.d); return isM(a) ? wd(mapM(a, (x) => -x), a.d) : { v: -a.v, r: a.r, d: a.d }; }
     if (isOp('+')) { p++; return unary(); }
     return power();
   }
@@ -3015,8 +3048,8 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
       const k = toks[p++];
       if (k.t === 'pattr' && k.call) { // un metodo: «o0.update(0.5)» llama a Clase.update(o0; 0.5), con la clase de la instancia
         if (a?.gen?.k !== 'ob') throw new Error(`El resultado no es una instancia de una clase: no tiene el método «${k.v}»`);
-        const mn = a.gen.cls + '.' + k.v;
-        if (!vars?.[mn]?.fn) throw new Error(`«${a.gen.cls}» no tiene el método «${k.v}»`);
+        const mn = methodOf(a, k.v);
+        if (!mn) throw new Error(`«${a.gen.cls}» no tiene el método «${k.v}»`);
         p++; // «(»
         const A = [a];
         if (!isOp(')')) for (;;) { A.push(expr()); if (peek()?.t === 'sep') { p++; continue; } break; }
@@ -3042,9 +3075,10 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
       if (isS(a) || isC(a) || a.d) throw new Error('«!» (factorial) es de un número entero sin unidades');
       a = isM(a) ? wd(mapM(a, FUNCS.factorial)) : { v: FUNCS.factorial(a.v), r: false };
     }
-    if (isS(a) && (isOp('^') || isOp('.^')) && toks[p + 1]?.t !== 'tr') throw new Error('Una cadena no se eleva a una potencia');
+    if (isS(a) && !isOb(a) && (isOp('^') || isOp('.^')) && toks[p + 1]?.t !== 'tr') throw new Error('Una cadena no se eleva a una potencia');
     if (isOp('^')) {
       p++;
+      if (isOb(a)) return opCall('^', a, unary()); // Clase.pow(a; b)
       // «A^T» con una variable T en el dibujo (T:6): sobre una matriz o un vector es la transpuesta (elevar una matriz a T casi nunca es lo que se
       // quiere, y una no cuadrada ni se puede); sobre un numero, la potencia. Antes una T del dibujo convertia toda transpuesta en «^6».
       const trVar = peek()?.t === 'var' && peek().v === 'T' && (isM(a) || !!a.cells) && !(toks[p + 1]?.t === 'op' && (toks[p + 1].v === '(' || toks[p + 1].v === '['));
