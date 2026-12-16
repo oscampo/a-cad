@@ -50,7 +50,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
-
+- Scripts y clases: **un paréntesis, corchete o llave que sobra, falta o no cierra al que abrió ahora da error con su línea** (`línea 3: sobra «)»`). Antes el programa se aceptaba y solo fallaba al llamarlo, y la salida mostraba un ⚠ sin motivo.
 - Clases: un nombre de clase que parece el de un elemento del dibujo (`Vec3`, `V3`: letras y cifras) daba «es una función: escríbela con paréntesis» en cuanto la clase tenía un atributo derivado (`Vec3.modulo:`) o valores por defecto.
 - Conversor `sm2acad`: **una cadena de SMath con comillas dentro** (`"eval(Objeto2D.name:"self")"`) ya no da «falta «)»»: se lee entera y sale con las comillas dobladas (`""`), como las escribe A-CAD. La comilla que cierra es la que va seguida de `,`, `)` o el fin con los paréntesis equilibrados.
 - Cálculo simbólico: **`solve([ec1; ec2], [x; y])==` responde con un vector**, con el mismo formato que las incógnitas: `[x==-1/11; y==31/11; z==18/11]` para una columna, `[x==6, y==4]` para una fila y, con varias soluciones, un vector por cada una (`[x==3; y==4], [x==-4; y==-3]`). Con las incógnitas sueltas (`solve(ec1; ec2; x; y)==`) la respuesta sigue igual (`x==6, y==4`). Con coma decimal, los elementos de la columna van separados con `|`.

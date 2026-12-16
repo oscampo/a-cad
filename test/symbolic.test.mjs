@@ -539,8 +539,8 @@ await t('MaclaurinSeries: derivadas de orden 5 a 9, «n!», paréntesis de más 
   const ok = mk('%\nfor i in 1..N:\n  d_(i):deriv(f(x),x,i)', 'g(x):d\nfmc(x):f(0)+' + '\\' + 'sum_(n=1)^N((g(0)_(n)*x^n)/(n!))\nd==\nfmc(1)=\nfmc(2)=');
   assert.match(ok, /d-=\[cos\(x\); -sin\(x\); -cos\(x\); sin\(x\); cos\(x\); -sin\(x\); -cos\(x\); sin\(x\); cos\(x\)\]/);
   assert.match(ok, /fmc\(1\)=0\.841\nfmc\(2\)=0\.909/); // sin(1), sin(2)
-  assert.match(mk('%\nfor i in 1..N:\n  d_(i):deriv(f(x),x,i))', 'd='), /⚠ «d»: sobra un «\)»: revisa los paréntesis/); // antes: «deriv: x no tiene un valor numérico…»
-  assert.match(mk('%\nfor i in 1..N:\n  d_(i):deriv(f(x),x,i', 'd='), /⚠ «d»: falta cerrar un «\(»/);
+  assert.match(mk('%\nfor i in 1..N:\n  d_(i):deriv(f(x),x,i))', 'd='), /⚠ línea 3: sobra «\)»/); // antes: «deriv: x no tiene un valor numérico…»
+  assert.match(mk('%\nfor i in 1..N:\n  d_(i):deriv(f(x),x,i', 'd='), /⚠ línea 3: falta cerrar «\(»/);
   assert.match(mk('%\nfor i in 1..N:\n  f_(i):deriv(f(x),x,i)', 'f(1)='), /⚠ «f»: «f» es una función: «f_\(i\)» no es una posición de un vector/); // antes: reemplazaba f en silencio
   setAngleMode({}); setDecimal(null);
 });

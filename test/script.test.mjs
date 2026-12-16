@@ -148,3 +148,11 @@ t('bloque colapsado: «% # Descripcion» muestra la descripcion; «%» solo (con
 });
 
 console.log(`\n${passed} pruebas de scripts pasaron`);
+
+// Parentesis que sobran, faltan o no cierran: error con su linea (antes el programa fallaba al llamarlo, solo con ⚠)
+assert.match(parseScript('%f(x):\n  y:x+1)\n  y').err, /^línea 2: sobra «\)»/);
+assert.match(parseScript('%f(x):\n  y:(x+1\n  y').err, /^línea 2: falta cerrar «\(»/);
+assert.match(parseScript('%f(x):\n  y:[1 2)\n  y').err, /^línea 2: «\)» no cierra el «\[» de la línea 2/);
+assert.match(parseScript('% class D:\n  D.a(self):\n    "hi")').err, /^línea 3: sobra «\)»/);
+assert.ok(!parseScript('%f(x):\n  s:"a)(b"  # )\n  [s; x]').err, 'cadenas y comentarios no cuentan');
+console.log('script: parentesis ok');
