@@ -13,6 +13,7 @@ import { actDisp, simBegin, simStep } from './actuators.js';
 import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
 import { parseRange, rangeValues } from './tvars.js';
 import { autoUnit, sameDim } from './units.js';
+import { methodsOf } from './complete.js';
 
 export const GRAPH_COLORS = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2'];
 export const GRAPH_COLORS_BP = ['#9fe0ff', '#ff9a8a', '#a7f3a0', '#e0b3ff', '#ffd166', '#7ee8e8']; // sobre el papel azul del modo Plano: las del mismo orden, claras (solo para las series sin color propio)
@@ -121,7 +122,7 @@ const actKey = (a) => a.kind + a.n;
 // Un objeto es un nombre con varios atributos «nombre_{atributo}» (las instancias de una clase de PseudoClasses): sus atributos no se listan sueltos.
 const OBJ_META = new Set(['name', 'class', 'project', 'attrs', 'lazy', 'bases']); // atributos internos de una instancia: no se grafican ni son metodos
 export function graphVarGroups(doc) {
-  const out = { time: ['t'], acts: [], vars: [], vecs: [], funcs: [], libs: [], objs: [] };
+  const out = { time: ['t'], acts: [], vars: [], vecs: [], funcs: [], libs: [], objs: [], insts: [] };
   for (const a of Object.values(doc.acts || {})) out.acts.push(actKey(a), actKey(a) + '.d', actKey(a) + '.v');
   const all = Object.entries(varsOf(doc)), attrs = new Map(), sub = /^(.+?)_\{(.+)\}$/, libs = new Map();
   for (const [n, x] of all) {
@@ -150,13 +151,27 @@ export function graphVarGroups(doc) {
     }
     out.objs.push(o);
   }
+  // Instancias de las clases nativas (%class) y listas de ellas: sus atributos con numeros o vectores se grafican (o0.p, L.x) y sus metodos se llaman con punto (o0.posY(x))
+  const allVars = Object.fromEntries(all);
+  for (const [n, x] of all) {
+    const g = x.gen;
+    if (n.includes('.') || (g?.k !== 'ob' && g?.k !== 'obl')) continue;
+    const gi = g.k === 'obl' ? g.items[0]?.gen : g, o = { name: n, cls: gi?.cls || '', list: g.k === 'obl' ? g.items.length : 0, vals: [], texts: [], methods: gi ? methodsOf(allVars, gi) : [] };
+    for (const k of Object.keys(gi?.f || {})) {
+      const a = allVars[n + '.' + k];
+      if (!a || a.unset || a.gen || a.cells) continue;
+      if (a.str !== undefined || a.strs) o.texts.push(k); else o.vals.push({ attr: k, full: n + '.' + k, vec: !!(a.vec || a.mat) });
+    }
+    o.vals.sort((p, q) => p.attr.localeCompare(q.attr, undefined, { numeric: true })); o.texts.sort();
+    out.insts.push(o);
+  }
   const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
   for (const k of ['vars', 'vecs', 'funcs']) out[k].sort(cmp);
   const pub = new Map(); // las funciones publicas de cada biblioteca insertada (las demas son internas y no se ofrecen)
   for (const tx of Object.values(doc.texts || {})) if (tx.lib?.alias && Array.isArray(tx.lib.exports)) pub.set(tx.lib.alias, new Set(tx.lib.exports));
   for (const [alias, funcs] of libs) { const ok = pub.get(alias), list = ok ? funcs.filter((f) => ok.has(f)) : funcs; if (list.length) out.libs.push({ alias, funcs: list.sort(cmp) }); }
   out.libs.sort((a, b) => cmp(a.alias, b.alias));
-  out.objs.sort((a, b) => cmp(a.name, b.name));
+  out.objs.sort((a, b) => cmp(a.name, b.name)); out.insts.sort((a, b) => cmp(a.name, b.name));
   for (const o of out.objs) { o.vals.sort((a, b) => cmp(a.attr, b.attr)); o.texts.sort(cmp); o.send = out.libs.find((l) => l.funcs.includes('send'))?.alias || null; }
   return out;
 }

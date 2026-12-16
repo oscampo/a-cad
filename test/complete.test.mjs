@@ -2,7 +2,7 @@
 // llamada abierta y ayuda de las funciones de biblioteca.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addText, addLine } from '../src/model.js';
-import { completeContext, suggest, openCall, defSource, builtinInfo, scriptHelp, rankNames } from '../src/complete.js';
+import { memberNames, methodParams, visibleNames, completeContext, suggest, openCall, defSource, builtinInfo, scriptHelp, rankNames } from '../src/complete.js';
 import { libPayload } from '../src/library.js';
 import { setDecimal } from '../src/locale.js';
 
@@ -117,6 +117,15 @@ t('funciones de A-CAD: todas con ayuda; firma y ejemplo de la referencia', () =>
   assert.ok([...b.values()].every((x) => x.desc));
   assert.equal(b.get('interp1').sig, 'interp1(xs; ys; x)');
   assert.match(b.get('linspace').ex, /^linspace\(/);
+});
+
+t('«o.»: atributos y métodos de la instancia (sin self ni lo oculto) y los parámetros del método; una lista igual', () => {
+  const d = newDoc(); d.decimal = '.';
+  ['%class Pt(x; y):\n  Pt.gap(self; q):\n    self.x-q.x\n  Pt.s: self.x+self.y', '$$a:Pt(1; 2)$$', '$$L:list(a; Pt(3; 4))$$'].forEach((l, i) => addText(d, addPoint(d, 0, 100 - i * 10), l, {}));
+  const { vars, all } = visibleNames(d, 0, 0);
+  for (const b of ['a', 'L']) assert.deepEqual(memberNames(vars, b).map((m) => m.kind + ':' + m.name).sort(), ['attr:s', 'attr:x', 'attr:y', 'method:gap']);
+  assert.deepEqual(methodParams(vars, 'a.gap'), ['q']); assert.equal(methodParams(vars, 'a.x'), null);
+  assert.deepEqual(all.filter((x) => x.name === 'a').map((x) => x.kind), ['var'], 'la instancia no sale también como elemento');
 });
 
 console.log(`\n${passed} pruebas de completado pasaron`);
