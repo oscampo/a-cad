@@ -72,4 +72,31 @@ t('gráficas: «Pelota.update(o0; x).p vs x» traza el atributo; la instancia so
   const pts = r.series[0].pts; assert.ok(pts.length > 10); assert.ok(Math.abs(pts[0][1] - 2) < 1e-9); assert.ok(Math.abs(pts[pts.length - 1][1] - (2 + 3 * 4)) < 1e-9);
   r = g('Pelota.update(o0; x) vs x'); assert.match(String(r.error), /instancia de Pelota.*atributos \(p, v\)/);
 });
+t('igualdad estructural: la misma clase y cada atributo igual (no el texto redondeado de pantalla)', () => {
+  const r = run('%class A(m; k):', '%class B(m; k):', 'a:A([1;2;3]; 5)', 'b:A([1;2;3.0000001]; 5)', 'c:A([1;2;3]; 5)', 'd:B([1;2;3]; 5)', 'e1:a==b', 'e2:a==c', 'e3:a!=b', 'e4:a==d', 'e5:A(1;1)==A(1;1)'); NOERR(r);
+  assert.deepEqual(['e1', 'e2', 'e3', 'e4', 'e5'].map((n) => v(r, n)), [0, 1, 1, 0, 1]);
+});
+t('withattr: una copia con atributos cambiados; el atributo debe existir', () => {
+  const r = run('%class R(b; h):', 'r:R(2; 3)', 'r2:withattr(r; "b"; 10)', 'a:r.b', 'b:r2.b', 'c:r2.h', 't:typeof(r2)', 'x:withattr(r; "zz"; 1)');
+  assert.deepEqual([v(r, 'a'), v(r, 'b'), v(r, 'c'), r.vals.t.str], [2, 10, 3, 'R']);
+  assert.match(r.errs.get('x'), /«R» no tiene «zz» \(atributos: b, h\)/);
+});
+t('atributos con valor por defecto y errores de cantidad', () => {
+  let r = run('%class P(p; v=0; g=9.81):', 'a:P(1)', 'b:P(1; 2)', 'c:P(1; 2; 3)', 'x:a.v', 'y:a.g', 'z:c.g', 'w:b.v'); NOERR(r);
+  assert.deepEqual(['x', 'y', 'z', 'w'].map((n) => v(r, n)), [0, 9.81, 3, 2]);
+  r = run('%class P(p; v=0):', 'a:P()', 'b:P(1; 2; 3)'); assert.match(r.errs.get('a'), /P necesita al menos 1 atributo\(s\) \(recibió 0\)/); assert.match(r.errs.get('b'), /recibe como máximo 2/);
+  r = run('%class P(v=0; p):'); assert.ok([...r.errs.values()].some((m) => /van después de los obligatorios/.test(m)));
+});
+t('atributos derivados: se calculan al crear y withattr los recalcula', () => {
+  const r = run('%class Rect(b; h=1):\n  Rect.area:\n    self.b*self.h\n  Rect.per: 2*(self.b+self.h)', 'r:Rect(2; 3)', 'a:r.area', 'p:r.per', 'r2:withattr(r; "b"; 10)', 'a2:r2.area', 'a0:r.area', 'r3:Rect(4)', 'a3:r3.area'); NOERR(r);
+  assert.deepEqual(['a', 'p', 'a2', 'a0', 'a3'].map((n) => v(r, n)), [6, 10, 30, 6, 4]);
+});
+t('o.metodo(args): llamada con punto, encadenada, dentro de un for y con nombres largos', () => {
+  const C2 = '%class Pelota(p; v):\n  Pelota.update(self; dt):\n    Pelota(self.p+self.v*dt; self.v)\n  Pelota.avanza(self; n; dt):\n    o:self\n    for i in 1..n:\n      o:o.update(dt)\n    o';
+  let r = run(C2, 'o0:Pelota(2; 3)', 'o1:o0.update(0.5)', 'a:o1.p', 'b:o0.update(0.5).update(0.5).p', 'c:Pelota.update(o0; 1).update(1).p', 'd:o0.avanza(4; 0.5).p', 'q:o0.nada(1)', 'n:(1+2).update(1)'); 
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((n) => v(r, n)), [3.5, 5, 8, 8]);
+  assert.match(r.errs.get('q'), /«Pelota» no tiene el método «nada»/); assert.match(r.errs.get('n'), /no es una instancia/);
+  r = run(C2, 'miObjetoLargo:Pelota(1; 2)', 'a:miObjetoLargo.update(1).p', 'b:miObjetoLargo.p'); NOERR(r);
+  assert.deepEqual([v(r, 'a'), v(r, 'b')], [3, 1]);
+});
 console.log('\n' + passed + ' pruebas de clases de valor');
