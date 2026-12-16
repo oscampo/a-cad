@@ -264,6 +264,7 @@ function tokenize(src, vars = null, loose = false) {
           if (loose) { const mp = memberProp(full, src, i + LL, vars, true), n = LL + mp.ext; toks.push({ t: 'var', v: mp.name, i, j: i + n }); i += n; continue; }
           if (vars && Object.prototype.hasOwnProperty.call(vars, full)) { const mp = vars[full]?.fn ? { name: full, ext: 0 } : memberProp(full, src, i + LL, vars, false), n = LL + mp.ext; toks.push({ t: vars[full]?.fn ? 'ufn' : 'var', v: mp.name, i, j: i + n }); i += n; continue; }
           if (vars && (ix = indexOfVar(full, vars))) { toks.push({ t: 'idx', base: ix.base, src: ix.src, i, j: i + LL }); i += LL; continue; }
+          if (vars?.[raw]?.gen?.k === 'ob') throw new Error(`«${raw}» es ${vars[raw].gen.cls} y no tiene «${normName(m2[0])}» (atributos: ${Object.keys(vars[raw].gen.f).join(', ')})`);
           if (vars && Object.keys(vars).some((k) => k.startsWith(raw + '.'))) throw new Error(`La biblioteca «${raw}» no tiene «${normName(m2[0])}»`);
         }
       }
@@ -1254,6 +1255,7 @@ const implicitName = () => {
 // que ya se haya regenerado ni pueden formar un lazo. Las mismas que tienen los elementos del dibujo (geo.js).
 export function genProps(g) {
   const num = (v) => ({ v, r: false });
+  if (g?.k === 'ob') return g.f; // una instancia de una clase de valor: sus atributos tal como se guardaron (cada uno un valor completo: numero, matriz, cadena u otra instancia)
   if (g?.k === 'pt') return { x: num(g.x), y: num(g.y) };
   if (g?.k === 'ln' && g.a && g.b) { const dx = g.b.x - g.a.x, dy = g.b.y - g.a.y, L = Math.hypot(dx, dy); return { L: num(L), len: num(L), ang: { v: Math.atan2(dy, dx), r: true } }; }
   if (g?.k === 'ci') return { r: num(g.r), d: num(2 * g.r), x: num(g.x), y: num(g.y) };
@@ -1277,9 +1279,13 @@ const GEN_KEYS = [...GEN_PROPS, ...ROLES, ...ROLES.flatMap((r) => ['x', 'y'].map
 // fill: lo que el objeto no tiene (un circulo no tiene .n ni .a) queda como «sin valor» en vez de no existir: asi una funcion que recibe de todo (varargin, typeof) puede nombrar
 // k.n en una rama y k.c.x en otra sin que falle al leerla; solo da error si esa rama se ejecuta con un objeto que no lo tiene.
 function bindGen(vars, name, g, fill = false) {
+  const old = vars[name]?.gen; if (old?.k === 'ob') for (const k of Object.keys(old.f)) { delete vars[name + '.' + k]; for (const kk of Object.keys(vars)) if (kk.startsWith(name + '.' + k + '.')) delete vars[kk]; } // los atributos de la instancia anterior
   for (const key of GEN_KEYS) delete vars[name + '.' + key];
   if (!g) return;
-  for (const [pr, val] of Object.entries(genProps(g))) vars[name + '.' + pr] = { ...val, loc: true };
+  for (const [pr, val] of Object.entries(genProps(g))) {
+    vars[name + '.' + pr] = { ...val, loc: true };
+    if (val.gen?.k === 'ob') bindGen(vars, name + '.' + pr, val.gen); // una instancia dentro de otra: o.q.k
+  }
   for (const [role, pg] of genRoles(g)) {
     vars[name + '.' + role] = { str: pg.id ?? '', gen: pg, loc: true };
     for (const [pr, val] of Object.entries(genProps(pg))) vars[name + '.' + role + '.' + pr] = { ...val, loc: true };
@@ -1293,6 +1299,7 @@ export const setTopo = (fn) => { const prev = TOPO; TOPO = fn; return prev; }; /
 const GEN_TYPE = { pt: 'point', ln: 'line', ci: 'circle', ar: 'arc', el: 'ellipse', sp: 'spline', ct: 'contour', gp: 'group', tx: 'text', co: 'dimension' };
 function typeOf(a) {
   if (a?.gen && GEN_TYPE[a.gen.k]) return GEN_TYPE[a.gen.k];
+  if (a?.gen?.k === 'ob') return a.gen.cls; // una instancia de una clase de valor (%class): typeof da el nombre de la clase
   if (typeof a?.str === 'string') return 'string';
   if (a?.strs) return 'strings';
   if (a?.mat || a?.m || a?.cells) return 'matrix';
@@ -1330,7 +1337,14 @@ const genNum = (a, fn, what) => {
   return a.v;
 };
 const genStyle = (a, fn) => { if (a === undefined) return undefined; if (typeof a?.str !== 'string') throw new Error(`${fn}: el tipo de línea es una cadena, p. ej. "eje"`); return a.str.trim(); };
+// obj("Clase"; "a"; va; "b"; vb…): una instancia inmutable de una clase de valor (la crea el constructor que arma «%class Clase(a; b):», ver script.js)
+const objShow = (cls, f) => cls + '(' + Object.entries(f).map(([k, x]) => k + '=' + (x.gen?.k === 'ob' ? x.str : typeof x.str === 'string' ? JSON.stringify(x.str) : Number.isFinite(x.v) ? +x.v.toPrecision(6) : x.mat || x.m || x.vec ? '[…]' : '?')).join(', ') + ')';
 const SF = {
+  obj: { n: [1, 41], f: (A) => {
+    const cls = genName(A[0], 'obj', 'la clase'), f = {};
+    for (let i = 1; i + 1 < A.length; i += 2) { const k = genName(A[i], 'obj', 'el atributo'), v = A[i + 1]; if (v.fn || v.fnv) throw new Error(`${cls}: el atributo «${k}» no puede ser una función`); f[k] = v.cells ? { cells: v.cells } : isS(v) ? { ...v } : isM(v) ? { mat: v.m, ...(v.mi ? { mi: v.mi } : {}), ...(v.d ? { d: v.d } : {}) } : { v: v.v, ...(v.im ? { im: v.im } : {}), r: !!v.r, d: v.d }; } // el mismo formato que una variable (como keep, mas abajo)
+    return { str: objShow(cls, f), gen: { k: 'ob', cls, f } };
+  } },
   point: { n: [2, 3], f: (A) => { // point(x; y): se llama como la variable; point("A"; x; y): con nombre explicito (p. ej. dentro de un for)
     const nm = A.length === 3 ? genName(A[0], 'point', 'el nombre') : implicitName(), i = A.length === 3 ? 1 : 0;
     const x = genNum(A[i], 'point', 'x'), y = genNum(A[i + 1], 'point', 'y'); GEN?.point(nm, x, y); return { str: nm, gen: { k: 'pt', x, y, ...(GEN?.cur?.() ? { ns: GEN.cur() } : {}) } }; // ns: el texto que lo genero; al usar la variable en otro texto, line/arc/circle saben de donde viene
@@ -1543,12 +1557,15 @@ function withLocals(s, vars) {
   const has = (n) => Object.prototype.hasOwnProperty.call(out, n) || names.has(n);
   const usedProps = new Set(); // los «nombre.prop» que el texto lee: una variable local asignada con un objeto dibujado los tendra
   for (const m of s.matchAll(/(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)\.((?:a|b|c|p1|p2)\.(?:x|y)|x|y|L|len|ang|r|d|n|area|a|b|c|p1|p2)(?![A-Za-z0-9_])/g)) { usedProps.add(normName(m[1]) + '.' + m[2]); if (m[2].includes('.')) usedProps.add(normName(m[1]) + '.' + m[2].split('.')[0]); } // «o.a.x» pide tambien «o.a»
+  const anyProps = new Set(); // todo «nombre.atributo» que el texto lee, aunque el atributo no sea de los de un elemento (los de una instancia de clase)
+  for (const m of s.matchAll(/(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)((?:\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9_]*)+)(?!\()/g)) { const p = m[2].split('.').slice(1); for (let i = 1; i <= p.length; i++) anyProps.add(normName(m[1]) + '.' + p.slice(0, i).join('.')); }
   for (const n of names) {
     const ip = indexParts(n);
     if (ip && ip.base !== n && has(ip.base) && !Object.prototype.hasOwnProperty.call(out, n)) continue; // «v_1:…»: un elemento de v, no una variable nueva (stmt avisa)
     if (!Object.prototype.hasOwnProperty.call(out, n)) {
       out[n] = { v: NaN, r: false, loc: true, unset: true };
       const drawn = GEN_RE.test(s);
+      for (const k of anyProps) if (k.startsWith(n + '.') && !Object.prototype.hasOwnProperty.call(out, k)) out[k] = { v: NaN, r: false, loc: true, unset: true }; // o.p de una instancia de clase (%class): sus atributos se conocen al asignarla
       for (const pr of GEN_KEYS) if ((drawn || usedProps.has(n + '.' + pr)) && !Object.prototype.hasOwnProperty.call(out, n + '.' + pr)) out[n + '.' + pr] = { v: NaN, r: false, loc: true, unset: true }; // pto2.x, s1.L de lo que dibuja la variable, o de un punto que le llega (pt:varargin_1, luego pt.x) (se llenan al asignarla)
     }
     else if (!out[n]?.fn && !out[n]?.loc) out[n] = { ...out[n], loc: true }; // ya existe afuera (b:-0.113) y el programa lo asigna (b:[…]): b_k es un indice aunque afuera b sea un numero; conserva su valor por si se lee antes
