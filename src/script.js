@@ -43,7 +43,7 @@ export function parseScript(src) {
   const raw = String(src ?? '').split('\n').map((l) => l.replace(/\t/g, '  ').replace(/\r$/, ''));
   const cm = CLASS_RE.exec(raw[0] || '');
   if (cm) {
-    const name = normName(cm[1]), params = splitParams(cm[2]), sig = 'class ' + name + '(' + splitFields(cm[2]).join('; ') + ')';
+    const name = normName(cm[1]), params = splitParams(cm[2]), sig = 'class ' + name + '(' + splitFields(cm[2]).join(', ') + ')'; // la coma o el «;» segun el separador decimal se pone al mostrarla (shownSig, tvars.js)
     if (!params.length || params.some((q) => !q || !TEXT_NAME_RE.test(q))) return { err: 'línea 1: los atributos de una clase son nombres separados por «;» o «,»', sig };
     const body = [];
     raw.slice(1).forEach((l, n) => { const t = noCom(l); if (t.trim()) body.push({ n: n + 2, ind: /^ */.exec(t)[0].length, s: t.trim() }); });
