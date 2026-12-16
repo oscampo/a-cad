@@ -5,6 +5,7 @@ import { textVars } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
 import { addGraph, computeGraph } from '../src/graphs.js';
 import { scriptStmt, shownSig } from '../src/tvars.js';
+import { checkLibrary, libPayload, libDefs, defaultExports } from '../src/library.js';
 setDecimal('.');
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -133,6 +134,22 @@ t('append: atributo nuevo (falla si ya existe), withattr lo conserva, también e
   assert.match(r.errs.get('q'), /withattr/);
   const r2 = run('% class Caja:\n  Caja.describe(self):\n    "una caja"', 'c:Caja()', 'd:append(c; "w"; 3)', 'a:d.w', 'm:c.describe()', 't:typeof(c)');
   assert.equal(v(r2, 'a'), 3); assert.equal(r2.vals.m.str, 'una caja'); assert.equal(r2.vals.t.str, 'Caja');
+});
+t('un nombre de clase como Vec3 o V3 (letras y cifras, parecido al de un elemento) llama a sus métodos y atributos derivados', () => {
+  const r = run('%class V3(x; y=0):\n  V3.mm:\n    self.x+self.y\n  V3.dob(self):\n    V3(self.x*2; self.y*2)', '%class Vec3(x; y; z) extends V3:\n  Vec3.mm:\n    self.x+self.y+self.z', 'a:V3(1; 2)', 'b:Vec3(1; 2; 3)', 'c:a.dob().mm', 'd:b.mm', 'g:b.dob().mm'); NOERR(r);
+  assert.deepEqual(['c', 'd', 'g'].map((n) => v(r, n)), [6, 6, 6]);
+});
+const libDoc = (lines, name, alias, exports) => { const d = newDoc(); d.decimal = '.'; lines.forEach((l, i) => addText(d, addPoint(d, 0, 280 - i * 10), l, {})); d.lib = { on: true, name, alias, version: 1, author: 'x', desc: 't', exports, decimal: '.', angles: 'deg' }; return d; };
+t('clases en una biblioteca: se revisa, se inserta con alias y la instancia lleva el nombre completo de su clase (métodos, derivados, herencia, isa, forma larga)', () => {
+  const L = libDoc(['%class Vec(x; y):\n  Vec.modulo:\n    sqrt(self.x^2+self.y^2)\n  Vec.add(self; o):\n    Vec(self.x+o.x; self.y+o.y)', '%class Vec3(x; y; z) extends Vec:\n  Vec3.modulo:\n    sqrt(self.x^2+self.y^2+self.z^2)', '%dob(a):\n  a.add(a)'], 'Vectores', 'UV', ['Vec', 'Vec3', 'dob']);
+  assert.deepEqual(checkLibrary(L), []); assert.deepEqual(defaultExports(libDefs(L).defs), ['Vec', 'Vec3', 'dob']);
+  const D = newDoc(); D.decimal = '.';
+  const bid = addText(D, addPoint(D, 0, 290), '▸ Vectores', {}); D.texts[bid].lib = libPayload(L);
+  ['a:UV.Vec(3; 4)', 'l:a.modulo', 'b:a.add(a)', 'bx:b.x', 'c:UV.Vec3(1; 2; 2)', 'cl:c.modulo', 'cb:c.add(c)', 'd:UV.dob(a)', 'dx:d.y', 'tt:typeof(a)', 'ia:isa(c; "UV.Vec")', 'ib:isa(a; "UV.Vec3")', 'sl:UV.Vec.modulo(a)', 'w:withattr(c; "z"; 0).modulo'].forEach((l, i) => addText(D, addPoint(D, 0, 280 - i * 10), '$$' + l + '$$', {}));
+  const r = textVars(D);
+  NOERR(r);
+  assert.deepEqual(['l', 'bx', 'cl', 'dx', 'ia', 'ib', 'sl', 'w'].map((n) => v(r, n)), [5, 6, 3, 8, 1, 0, 5, Math.sqrt(5)]);
+  assert.equal(r.vals.tt.str, 'UV.Vec'); assert.equal(r.vals.cb.gen.cls, 'UV.Vec'); assert.equal(r.vals.cb.gen.f.x.v, 2);
 });
 const PT = '%class Pt(x; y; n):\n  Pt.modulo(self):\n    sqrt(self.x^2+self.y^2)\n  Pt.shift(self; d):\n    Pt(self.x+d; self.y; self.n)';
 t('listas de instancias: list, push, numel, L_(i), L_(end), atributos y métodos vectorizados, ==, typeof', () => {

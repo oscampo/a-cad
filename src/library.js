@@ -29,6 +29,7 @@ export function refsOf(d, known = new Map()) {
     for (const r of exprRefs(String(s ?? ''))) {
       if (!/^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]/.test(r)) continue; // restos que no son un nombre («_» de T_(st)_(1,2))
       if (known.has(r)) { if (!loc.has(r)) out.add(r); continue; }
+      if (r.includes('.') && loc.has(r.split('.')[0])) continue; // self.x, o.p: el atributo de un parametro o de una variable local, no una medida del dibujo
       const ip = indexParts(r), n = ip && !r.includes('.') ? ip.base : r;
       if (!loc.has(n) && !loc.has(r)) out.add(n);
       if (ip && ip.src !== r) add(ip.src); // lo que se lee dentro del indice: «m_(libre(m, k))» necesita libre
@@ -52,6 +53,8 @@ export function libClosure(doc, exports) {
     if (!d) { if (exports.includes(n)) missing.push(n); continue; }
     names.add(n);
     if (d.err) errors.push(d.err);
+    for (const k of defs.keys()) if (k.startsWith(n + '.')) todo.push(k); // una clase lleva sus metodos, sus atributos derivados y lo oculto de la herencia (Clase.metodo, Clase.__ext, Clase.__der)
+    if (n.endsWith('.__ext')) { const par = /^"(.*)"$/.exec(String(d.expr ?? '').trim()); if (par) todo.push(par[1]); } // la clase madre viaja con la hija
     for (const r of refsOf(d, defs)) {
       if (defs.has(r)) todo.push(r);
       else if (r.includes('.') || dims.has(r)) measures.add(`«${n}» lee ${r}`);
@@ -60,7 +63,7 @@ export function libClosure(doc, exports) {
   return { names, missing, measures: [...measures], errors, defs };
 }
 
-export const defaultExports = (defs) => [...defs.values()].filter((d) => d.kind !== 'var').map((d) => d.name);
+export const defaultExports = (defs) => [...defs.values()].filter((d) => d.kind !== 'var' && !d.name.includes('.')).map((d) => d.name); // Clase.metodo viaja con su clase: no se marca aparte
 
 // Alias: corto, de letras y numeros, que no sea una funcion de la app ni se confunda con un punto, una linea, un arco… (p1, l3, c2)
 export function aliasProblem(alias) {
