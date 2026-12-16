@@ -201,6 +201,10 @@ function tokenize(src, vars = null, loose = false) {
     }
     { const pm = c === '_' && last?.t === 'op' && (last.v === ')' || last.v === ']') ? /^_(\d+)(?![\w.])/.exec(src.slice(i)) : null; // «(A/2)_1»: como «(A/2)_(1)»
       if (pm) { toks.push({ t: 'pidx', src: pm[1], i, j: i + pm[0].length }); i += pm[0].length; continue; } }
+    if (c === '.' && last && ((last.t === 'op' && last.v === ')') || last.t === 'pattr')) { // «Pelota.update(o0; 0.5).p»: un atributo del objeto que devolvio la llamada (y «.q.k» encadenado)
+      const am = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)(?![A-Za-z0-9_(])/.exec(src.slice(i));
+      if (am) { toks.push({ t: 'pattr', v: am[1], i, j: i + am[0].length }); i += am[0].length; continue; }
+    }
     if (c === '|' && depth > 0 && decimalMode() === ',') { toks.push({ t: 'sep', c, d: depth, i, j: i + 1 }); i++; continue; } // con coma decimal, «|» separa las filas de una matriz
     if (c === "'") { // unidad: «250'N», «3'(m/s)», «20'°»
       const um = /^'\s*(\([^()]*\)|[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*[²³]?)/.exec(src.slice(i));
@@ -2953,8 +2957,15 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
   }
   function power() {
     let a = primary();
-    while (peek()?.t === 'pidx') { // «H(1,1)_(2,1)», «[1,2;3,4]_(1,2)»: un elemento del valor que acaba de calcularse
+    while (peek()?.t === 'pidx' || peek()?.t === 'pattr') { // «H(1,1)_(2,1)», «[1,2;3,4]_(1,2)»: un elemento del valor que acaba de calcularse; «f(x).p»: un atributo del objeto
       const k = toks[p++];
+      if (k.t === 'pattr') {
+        if (a?.gen?.k !== 'ob') throw new Error(`El resultado no es una instancia de una clase: no tiene «${k.v}»`);
+        const f = a.gen.f[normName(k.v)] ?? a.gen.f[k.v];
+        if (!f) throw new Error(`«${a.gen.cls}» no tiene «${k.v}» (atributos: ${Object.keys(a.gen.f).join(', ')})`);
+        a = f.mat ? { m: f.mat, ...(f.mi ? { mi: f.mi } : {}), ...(f.d ? { d: f.d } : {}) } : f.vec ? { m: [f.vec], ...(f.d ? { d: f.d } : {}) } : { ...f };
+        continue;
+      }
       if (a.strs || a.cells) { a = cellsToValue(cellsPick(gridOf(a), k.src, '…')); continue; } // «(D_(2,2))_(2)»: un elemento de un vector de cadenas o de una matriz con celdas (un almacen)
       if (isS(a)) throw new Error('Una cadena sola no lleva índice: solo un vector de cadenas, una matriz o un vector de números');
       if (!isM(a)) throw new Error('El resultado no es un vector ni una matriz: no lleva índice');
@@ -3286,6 +3297,7 @@ function evalExpr1(src, { radians = DEF_RAD, vars = null, allowMat = false, allo
   if (members) for (const [n, x] of Object.entries(vars)) if (x?.loc && typeof x.str === 'string' && x.gen && !n.includes('.')) members[n] = { str: x.str, gen: x.gen };
   // un complejo solo sale donde se acepta (los textos de calculo y las funciones); una cota, un actuador o una grafica necesitan un real
   if (isS(res)) { // una cadena solo sale en los textos de calculo (y las funciones); una cota o una grafica necesitan un numero
+    if (!allowCplx && res.gen?.k === 'ob') throw new Error(`El resultado es una instancia de ${res.gen.cls}: aquí hace falta un número; usa uno de sus atributos (${Object.keys(res.gen.f).join(', ')}), p. ej. «….${Object.keys(res.gen.f)[0]}»`);
     if (!allowCplx) throw new Error('El resultado es una cadena: aquí hace falta un número');
     return res.strs ? { strs: res.strs, ...(res.col ? { col: true } : {}), value: NaN } : { str: res.str, ...(res.gen ? { gen: res.gen } : {}), value: NaN };
   }
