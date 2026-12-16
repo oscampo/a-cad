@@ -215,7 +215,9 @@ export function showFlat(s) {
 // Un script («%f(x):» y el programa con sangria, ver script.js) es una sola definicion: la funcion (o la variable) que nombra su firma.
 const SCRIPTS = new Map();
 // Lo que muestra un script colapsado: su firma, o (un bloque «% # Descripcion») la descripcion en vez de la lista de sus variables y funciones
-export const shownSig = (p) => (p.block && p.desc) || p.sig;
+// Los argumentos de una firma se separan como en el resto de la app: «,» con punto decimal y «;» con coma decimal.
+const FSIG = /^(class )?[^\s(,]+\(.*\)$/;
+export const shownSig = (p) => (p.block && p.desc) || (decimalMode() === ',' && p.sig && FSIG.test(p.sig) ? p.sig.replace(/,\s*/g, '; ') : p.sig);
 export function scriptStmt(s) {
   let r = SCRIPTS.get(s);
   if (!r) {

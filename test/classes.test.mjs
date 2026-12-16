@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { newDoc, addPoint, addText } from '../src/model.js';
 import { textVars } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
+import { scriptStmt, shownSig } from '../src/tvars.js';
 setDecimal('.');
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -48,5 +49,12 @@ t('«% class» (con espacio después de %) y espacios extra también declaran la
     const r = run(h + '\n  Pelota.update(self; dt):\n    Pelota(self.p+self.v*dt; self.v)', 'o0:Pelota(2; 3)', 'o1:Pelota.update(o0; 0.5)', 'a:o1.p'); NOERR(r);
     assert.equal(v(r, 'a'), 3.5);
   }
+});
+t('la firma colapsada separa los argumentos según el separador decimal: «,» con punto, «;» con coma', () => {
+  const src = '% class Pelota(p, v):\n  Pelota.update(self, dt):\n    Pelota(self.p+self.v*dt, self.v)';
+  try {
+    setDecimal('.'); assert.equal(shownSig(scriptStmt(src)), 'class Pelota(p, v)'); assert.equal(shownSig(scriptStmt('%f(a, b):\n  a+b')), 'f(a, b)');
+    setDecimal(','); assert.equal(shownSig(scriptStmt(src)), 'class Pelota(p; v)'); assert.equal(shownSig(scriptStmt('%f(a; b):\n  a+b')), 'f(a; b)'); assert.equal(shownSig(scriptStmt('%\n  a:1\n  b:2')), 'a, b'); // la lista de variables de un bloque no es una firma
+  } finally { setDecimal('.'); }
 });
 console.log('\n' + passed + ' pruebas de clases de valor');
