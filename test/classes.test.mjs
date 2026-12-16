@@ -151,4 +151,37 @@ t('clases en una biblioteca: se revisa, se inserta con alias y la instancia llev
   assert.deepEqual(['l', 'bx', 'cl', 'dx', 'ia', 'ib', 'sl', 'w'].map((n) => v(r, n)), [5, 6, 3, 8, 1, 0, 5, Math.sqrt(5)]);
   assert.equal(r.vals.tt.str, 'UV.Vec'); assert.equal(r.vals.cb.gen.cls, 'UV.Vec'); assert.equal(r.vals.cb.gen.f.x.v, 2);
 });
+const PT = '%class Pt(x; y; n):\n  Pt.modulo(self):\n    sqrt(self.x^2+self.y^2)\n  Pt.shift(self; d):\n    Pt(self.x+d; self.y; self.n)';
+t('listas de instancias: list, push, numel, L_(i), L_(end), atributos y métodos vectorizados, ==, typeof', () => {
+  const r = run(PT, 'a:Pt(3; 4; "a")', 'b:Pt(6; 8; "b")', 'L:list(a; b)', 'n:numel(L)', 'x:L_(2).x', 'm1:L_(1).modulo()', 'xs:L.x', 'ns:L.n', 'ms:L.modulo()', 'L2:L.shift(1)', 'xs2:L2.x', 'tt:typeof(L)',
+    'L3:push(L; Pt(0; 0; "c"))', 'n3:numel(L3)', 'last:L3_(end).n', 'eq:L==L', 'eq2:L==L3', 'n0:numel(list())', 'bad:push(a; b)'); 
+  assert.deepEqual(['n', 'x', 'm1', 'n3', 'eq', 'eq2', 'n0'].map((q) => v(r, q)), [2, 6, 5, 3, 1, 0, 0]);
+  assert.deepEqual(r.vals.xs.mat, [[3], [6]]); assert.deepEqual(r.vals.ms.mat, [[5], [10]]); assert.deepEqual(r.vals.xs2.mat, [[4], [7]]);
+  assert.deepEqual(r.vals.ns.strs, ['a', 'b']); assert.equal(r.vals.tt.str, 'list'); assert.equal(r.vals.last.str, 'c');
+  assert.match(r.errs.get('bad'), /push: el primer valor debe ser una lista/);
+});
+t('listas: una función arma la lista con push y L_(i):o, el resultado se grafica con L.y vs L.x', () => {
+  const M = '%mk(n):\n  L:list()\n  q:Pt(0; 1; "q")\n  for i in 1..n:\n    L:push(L; q)\n    q:Pt(q.x+1; q.y*2; "q")\n  L_(1):Pt(100; 100; "z")\n  L';
+  const d = newDoc(); d.decimal = '.';
+  [PT, M, '$$L:mk(5)$$', '$$xs:L.x$$', '$$bad:L_(9)$$'].forEach((l, i) => addText(d, addPoint(d, 0, 280 - i * 10), l.startsWith('%') ? l : l, {}));
+  const r = textVars(d); assert.deepEqual(r.vals.xs.mat, [[100], [1], [2], [3], [4]]); assert.match(r.errs.get('bad'), /la lista «L» tiene 5/);
+  const gid = addGraph(d, 0, 0, 30, 20, ['L.y vs L.x']), g = computeGraph(d, d.graphs[gid], () => ({}));
+  assert.equal(g.error, null); assert.deepEqual(g.series[0].pts, [[100, 100], [1, 2], [2, 4], [3, 8], [4, 16]]);
+});
+t('listas: una lista solo guarda instancias', () => {
+  const r = run(PT, 'L:list(1; 2)', 'M:list(list())'); assert.match(r.errs.get('L'), /una lista guarda instancias/); assert.match(r.errs.get('M'), /una lista guarda instancias/);
+});
+t('instancias y listas se guardan como texto: num2str(o; "exacto") y str2num las reconstruyen (atributos agregados, anidadas, vectores, listas)', () => {
+  const B = '%class Bola(m; p; nom):\n  Bola.d:\n    self.m*3', PA = '%class Par(a; b):';
+  for (const dec of ['.', ',']) {
+    setDecimal(dec);
+    const D = (x) => (dec === ',' ? x.replace(/(\d)\.(\d)/g, '$1,$2') : x);
+    const d = newDoc(); d.decimal = dec;
+    [B, PA, D('$$o:append(Bola(0.1+0.2; [1.5; 2]; "x.y"); "z"; 7)$$'), '$$t:num2str(o; "exacto")$$', '$$o2:str2num(t)$$', '$$eq:o2==o$$', '$$dd:o2.d$$', '$$zz:o2.z$$',
+      '$$pr:Par(o; Bola(1; [0; 0]; "q"))$$', '$$pr2:str2num(num2str(pr; "exacto"))$$', '$$eq2:pr2==pr$$', '$$L:list(o; o2)$$', '$$L2:str2num(num2str(L; "exacto"))$$', '$$eq3:L2==L$$', '$$n:numel(L2)$$'].forEach((l, i) => addText(d, addPoint(d, 0, 280 - i * 10), l, {}));
+    const r = textVars(d); NOERR(r);
+    assert.deepEqual(['eq', 'eq2', 'eq3', 'zz', 'n'].map((q) => v(r, q)), [1, 1, 1, 7, 2]); assert.equal(r.vals.o2.gen.f.nom.str, 'x.y');
+  }
+  setDecimal('.');
+});
 console.log('\n' + passed + ' pruebas de clases de valor');
