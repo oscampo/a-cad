@@ -2,6 +2,7 @@
 import { init_planegcs_module, GcsWrapper } from '@salusoft89/planegcs';
 import { conRefs, addCon, ellipseOf, ellipseParam, isPartial } from './model.js';
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
+import { setRatioApply } from './params.js';
 import { bsplineThrough, bsplineSamples, bsplinePoint, bsplineTangent, sampleParam, chordParams, validParams } from './bspline.js';
 
 let g = null;
@@ -718,6 +719,13 @@ export function retuneRel(doc, k, ratio) {
   k.ratio = ratio; k.refs[1] = chk.q;
   return { ok: true, q: chk.q, changed: !!chk.changed };
 }
+// Como se aplica una razon que viene de una formula (params.js la reevalua al cambiar las variables). En un engranaje, la postura de ese momento pasa a ser el
+// punto de partida (retuneRel). En una cremallera solo cambia la razon: el punto que avanza se valida al terminar de resolver, cuando la geometria ya siguio a las variables.
+setRatioApply((doc, k, val) => {
+  if (k.t === 'GEAR') return retuneRel(doc, k, val);
+  if (!Number.isFinite(val) || val === 0) return { ok: false, bad: true };
+  k.ratio = val; return { ok: true };
+});
 // La razon como se escribe: «7/3» si es una fraccion sencilla (denominador hasta 100), si no el numero.
 export function ratioText(x) {
   if (!Number.isFinite(x)) return String(x);

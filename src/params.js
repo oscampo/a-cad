@@ -239,7 +239,7 @@ export function renameElement(doc, id, raw) {
   const to = isValidElName(v) ? v : id;
   let n = 0, scripts = 0;
   const swap = (s) => { const r = renameWord(s, old, to); if (r !== s) n++; return r; };
-  for (const k of Object.values(doc.cons)) { if (k.expr) k.expr = swap(k.expr); if (k.scaleExpr) k.scaleExpr = swap(k.scaleExpr); }
+  for (const k of Object.values(doc.cons)) { if (k.expr) k.expr = swap(k.expr); if (k.scaleExpr) k.scaleExpr = swap(k.scaleExpr); if (k.rexpr) k.rexpr = swap(k.rexpr); }
   for (const a of Object.values(doc.acts || {})) if (typeof a.expr === 'string') a.expr = swap(a.expr);
   for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => (typeof s === 'string' ? swap(s) : s));
   const ren = (p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: swap(p.expr) } : p);
@@ -328,7 +328,7 @@ export function renameTextVar(doc, old, raw) {
     const s = calcSrc(calcParse(t.text).map((tk) => (tk.t === 'math' ? { ...tk, lines: tk.lines.map((l) => l.map(ren)) } : tk)));
     if (s !== t.text) { t.text = s; n++; }
   }
-  for (const k of Object.values(doc.cons || {})) { set(k, 'expr'); set(k, 'scaleExpr'); }
+  for (const k of Object.values(doc.cons || {})) { set(k, 'expr'); set(k, 'scaleExpr'); set(k, 'rexpr'); }
   for (const a of Object.values(doc.acts || {})) set(a, 'expr');
   for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { if (typeof s !== 'string') return s; const r = renameWord(s, old, to); if (r !== s) n++; return r; });
   return { n, scripts, skipped };
@@ -339,7 +339,7 @@ export function renameDim(doc, id, raw) {
   const k = doc.cons[id], old = k.name, name = normName(raw); // «alpha» se guarda como «α»
   if (!old || old === name) { k.name = name; return; }
   k.name = name;
-  for (const o of Object.values(doc.cons)) { if (o.expr) o.expr = renameInExpr(o.expr, old, name); if (o.scaleExpr) o.scaleExpr = renameInExpr(o.scaleExpr, old, name); }
+  for (const o of Object.values(doc.cons)) { if (o.expr) o.expr = renameInExpr(o.expr, old, name); if (o.scaleExpr) o.scaleExpr = renameInExpr(o.scaleExpr, old, name); if (o.rexpr) o.rexpr = renameInExpr(o.rexpr, old, name); }
   // las salidas de los textos («D1=») y los valores de sus variables («x:2*D1») tambien siguen al nombre (los literales `...` no)
   const ren = (p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: renameInExpr(p.expr, old, name) } : p);
   for (const t of Object.values(doc.texts || {})) {
@@ -367,6 +367,24 @@ export function fillDimUnits(doc, all = false) {
 // omega < 1 amortigua (subrelajacion): el valor nuevo solo avanza esa fraccion hacia el de la formula; evita que una
 // realimentacion con pendiente -1 oscile para siempre al repetir.
 // hook(id, viejo, formula): si se da, decide el valor nuevo (settle lo usa para aplicar el metodo de la secante).
+// Razon de engranaje o cremallera con formula (k.rexpr): se reevalua con las variables de ahora. solver.js registra como se aplica (retuneRel), para que
+// params.js no dependa del solver.
+let ratioApply = null;
+export const setRatioApply = (f) => { ratioApply = f; };
+export function refreshRatios(doc) {
+  const ks = Object.values(doc.cons || {}).filter((k) => k.rexpr && (k.t === 'GEAR' || k.t === 'RACK'));
+  if (!ks.length || !ratioApply) return { ok: true };
+  let vars;
+  try { vars = varsOf(doc); } catch (e) { return { ok: false, error: `Razón de la relación: ${e.message}` }; }
+  for (const k of ks) {
+    let val;
+    try { val = parseValue(k.rexpr, { vars }); } catch (e) { return { ok: false, error: `Razón de la relación «${k.rexpr}»: ${e.message}` }; }
+    if (!Number.isFinite(val) || val === 0) return { ok: false, error: `Razón de la relación «${k.rexpr}»: debe ser un número distinto de 0` };
+    if (Math.abs(val - k.ratio) <= 1e-9 * Math.max(1, Math.abs(val))) continue;
+    if (!ratioApply(doc, k, val).ok) return { ok: false, error: `Razón de la relación «${k.rexpr}»: no sirve con ${Math.round(val * 1e6) / 1e6}` };
+  }
+  return { ok: true };
+}
 export function recompute(doc, omega = 1, hook = null) {
   syncUserUnits(doc); // las unidades de usuario del dibujo («2'persona») antes de evaluar
   for (const [, k] of drivers(doc)) if (k.t === 'ANG' && k.expr && k.cur === undefined) initAngle(doc, k); // las angulares con formula usan valor continuo
@@ -425,6 +443,8 @@ export function recompute(doc, omega = 1, hook = null) {
       k.v = hook ? hook(id, k.v, tv, true) : omega === 1 ? tv : k.v + omega * (tv - k.v);
     }
   }
+  const rr = refreshRatios(doc);
+  if (!rr.ok) { doc.cons = JSON.parse(bak); return rr; }
   return { ok: true, count: order.length, resid };
 }
 
