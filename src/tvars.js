@@ -4,7 +4,7 @@
 import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
-import { evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, noteFvarsFn, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
+import { setTraceSink, evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, noteFvarsFn, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
 import { nameToId, listNames } from './names.js';
 import { splitMath } from './mathlayout.js';
 import { parseUnit, sameDim, unitMsg, setUserUnits, addUserUnit, onDocUnits, unitsVersion, UNIT_NAME_RE } from './units.js';
@@ -709,7 +709,12 @@ function indexedDef(name, cur, dimVars, strict = false, digits = false) {
   const init = old || { v: NaN, r: false, loc: true, unset: true }; // sin base: se crea como columna, con las demas posiciones vacias (0, o "" si el dibujo lo pide)
   return { base, sub, init };
 }
+// El calculo de los textos con el rastro de traces(…): la lista de filas queda en st.traces (la del primer calculo, aunque el resultado venga de la memoria).
 export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = []) {
+  const sink = [], prev = setTraceSink(sink);
+  try { const st = textVarStateImpl(doc, dimVars, dimNames, probes); if (!st.traces) st.traces = sink; return st; } finally { setTraceSink(prev); }
+}
+function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) {
   setAngleMode(doc);
   const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), symRes: new Map(), goals: [] };
   const blockSeeds = new Map(), blockCur = new Map(); // tid de un bloque sin firma -> sus asignaciones iniciales (blockSeed) y las variables de antes del bloque
