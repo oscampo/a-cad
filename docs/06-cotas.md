@@ -55,6 +55,7 @@ Siguen la norma ANSI:
 
 - **Texto dentro:** la línea de cota va por el interior.
 - **Texto fuera:** una llamada radial con la flecha tocando desde afuera.
+- **Llamada por el centro** (solo arcos): arrastra el texto **dentro del círculo, hacia el lado donde no hay arco**. La flecha se queda en el arco, la línea pasa por el centro (con su marca «+») y sigue más allá hasta un tramo horizontal con el texto, como en SolidWorks.
 
 ## Cota a escala
 
