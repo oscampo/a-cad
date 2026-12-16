@@ -1,4 +1,4 @@
-<!-- es: 38ed3e53bd -->
+<!-- es: 241fc174bf -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -276,7 +276,7 @@ The pose at that moment is the starting point and from then on the rotation of b
 ### The rotation ratio
 
 - It is negative if they turn in opposite directions.
-- It accepts a formula, e.g. `-17/34`.
+- It accepts a formula, e.g. `-17/34`. If the formula uses **drawing variables** (`-L/r`), the ratio follows them: changing `r` or `L` recalculates it, and the current pose becomes the starting point (the gear does not jump). A variable that does not exist gives a clear error.
 - With equal modules it is −z1/z2, or the ratio of the pitch or base diameters, not of the outside ones.
 - **To correct it**, double-click (or double-tap) the label of the relation (`G1`, `G2`…). The ratio opens with its current value (`7/3` if it is a simple fraction). On accepting, the pose at that moment becomes the starting point, as when it was created. It can be undone.
 
@@ -286,7 +286,7 @@ Drag any point of one of the gears and the other turns with the ratio, for sever
 
 Conditions: each gear turns around a fixed point (the end of the line that coincides with it) and its points are tied to the center, like those of a [circular array](04-dividir-copiar-y-repetir.md#circular-array).
 
-It does not model tooth contact. If you change `z` or `m`, position again and create the relation again.
+It does not model tooth contact. If the ratio is a formula of variables (`-z1/z2`), changing `z` or `m` updates it automatically. If it is a fixed number, position again and create the relation again.
 
 ## Rack
 
@@ -306,7 +306,7 @@ Then type the ratio.
 
 It is how far the point advances for each radian the wheel turns (signed; the radius of the wheel). A wheel rolling to the right on the ground turns clockwise, so the ratio is −radius.
 
-To correct it, double-click (or double-tap) the label of the relation (`Cr1`, `Cr2`…). With the new ratio the point that advances must still be the center of the wheel (at |ratio| from the rack line); if not, the app says so and changes nothing.
+The ratio can also be a formula of variables (`-R`): it is recalculated when `R` changes. To correct it, double-click (or double-tap) the label of the relation (`Cr1`, `Cr2`…). With the new ratio the point that advances must still be the center of the wheel (at |ratio| from the rack line); if not, the app says so and changes nothing.
 
 ### Which point to choose
 

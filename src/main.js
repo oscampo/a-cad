@@ -4101,20 +4101,20 @@ async function applyCon(kind) {
     case 'GEAR': {
       if (lns.length !== 2) return bad('Selecciona 2 líneas: una rígida con cada engranaje (por ejemplo la radial de cada uno)');
       if (doc.cons && Object.values(doc.cons).some((k) => k.t === 'GEAR' && k.refs.includes(lns[0]) && k.refs.includes(lns[1]))) return bad('Esas dos líneas ya tienen una relación de engranaje');
-      const val = await askNumber('Giro de la 2.ª línea por cada giro de la 1.ª (negativo si giran en sentido contrario; admite fórmula, ej. -17/34)', -1);
+      const val = await askNumber('Giro de la 2.ª línea por cada giro de la 1.ª (negativo si giran en sentido contrario; admite fórmula, ej. -17/34)', -1), fx = dlgExpr; // una fórmula con variables (-L/r) se guarda y la razón la sigue
       if (val === null || !Number.isFinite(val) || val === 0) return;
-      list.push(makeGear(doc, lns[0], lns[1], val));
+      list.push({ ...makeGear(doc, lns[0], lns[1], val), ...(fx ? { rexpr: fx } : {}) });
       toast('Engranaje: la postura actual es el punto de partida; arrastra cualquiera de los dos');
       break;
     }
     case 'RACK': {
       if (lns.length !== 2 || pts.length !== 1) return bad('Selecciona la línea radial de la rueda, luego la línea de la cremallera (o el suelo) y el punto que avanza (el centro de la rueda, o un punto de la cremallera)');
       const [wl, rl] = lns, [wa, wb] = lineEnds(wl).map((i) => doc.pts[i]);
-      const val = await askNumber('Avance del punto por cada radián que gira la rueda (con signo: radio de la rueda; una rueda que rueda hacia la derecha por el suelo, −radio; admite fórmula)', -Math.round(dist(wa, wb) * 1000) / 1000);
+      const val = await askNumber('Avance del punto por cada radián que gira la rueda (con signo: radio de la rueda; una rueda que rueda hacia la derecha por el suelo, −radio; admite fórmula)', -Math.round(dist(wa, wb) * 1000) / 1000), fx = dlgExpr;
       if (val === null || !Number.isFinite(val) || val === 0) return;
       const chk = checkRack(doc, wl, pts[0], rl, val);
       if (!chk.ok) return bad(`El punto que avanza debe ser el centro de la rueda (a ${Math.round(Math.abs(val) * 1000) / 1000} de la línea de la cremallera) o un punto de la cremallera; el elegido está a ${Math.round(chk.dist * 1000) / 1000}. Un punto del borde no sirve`);
-      list.push(makeRack(doc, wl, chk.q, rl, val));
+      list.push({ ...makeRack(doc, wl, chk.q, rl, val), ...(fx ? { rexpr: fx } : {}) });
       toast(chk.changed ? `Se usó el otro extremo de la línea de la rueda (${chk.q}): es su centro, y el punto del borde no avanza a ritmo uniforme` : 'Rueda y cremallera: arrastra la rueda, la cremallera o el punto; el otro se mueve con la razón');
       break;
     }
@@ -4502,10 +4502,13 @@ async function editMech(id) {
   dlgCtx = { vars: varsOf(doc), list: varsList(doc) };
   const val = await askNumber(gear
     ? 'Giro de la 2.ª línea por cada giro de la 1.ª (negativo si giran en sentido contrario; admite fórmula, ej. -17/34)'
-    : 'Avance del punto por cada radián que gira la rueda (con signo: radio de la rueda; una rueda que rueda hacia la derecha por el suelo, −radio; admite fórmula)', ratioText(k.ratio));
-  if (val === null || !Number.isFinite(val) || val === 0 || Math.abs(val - k.ratio) < 1e-9 * Math.max(1, Math.abs(val))) return; // sin cambio: nada que hacer
+    : 'Avance del punto por cada radián que gira la rueda (con signo: radio de la rueda; una rueda que rueda hacia la derecha por el suelo, −radio; admite fórmula)', k.rexpr || ratioText(k.ratio)), fx = dlgExpr || undefined;
+  if (val === null || !Number.isFinite(val) || val === 0) return;
+  const same = Math.abs(val - k.ratio) < 1e-9 * Math.max(1, Math.abs(val));
+  if (same && fx === k.rexpr) return; // sin cambio: nada que hacer
   pushUndo();
-  const r = retuneRel(doc, k, val);
+  const r = same ? { ok: true } : retuneRel(doc, k, val); // la misma razón con otra fórmula solo cambia lo que se guarda
+  if (r.ok) { if (fx) k.rexpr = fx; else delete k.rexpr; }
   if (!r.ok) {
     undoStack.pop(); updateButtons();
     toast(r.bad ? 'Esa razón no sirve: tiene que ser un número distinto de 0' : `El punto que avanza debe ser el centro de la rueda (a ${Math.round(Math.abs(val) * 1000) / 1000} de la línea de la cremallera) o un punto de la cremallera; está a ${Math.round(r.dist * 1000) / 1000}. Cambia la razón al radio de la rueda`);

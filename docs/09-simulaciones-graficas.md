@@ -275,7 +275,7 @@ La postura de ese momento es el punto de partida y de ahí en adelante el giro d
 ### La razón de giro
 
 - Es negativa si giran en sentido contrario.
-- Admite fórmula, p. ej. `-17/34`.
+- Admite fórmula, p. ej. `-17/34`. Si la fórmula usa **variables del dibujo** (`-L/r`), la razón las sigue: al cambiar `r` o `L` se recalcula sola, y la postura de ese momento pasa a ser el punto de partida (el engrane no salta). Una variable que no existe da un error claro.
 - Con módulos iguales es −z1/z2, o la razón de los diámetros primitivos o de base, no la de los exteriores.
 - **Para corregirla**, haz doble clic (o doble toque) sobre la etiqueta de la relación (`G1`, `G2`…). Se abre la razón con su valor actual (`7/3` si es una fracción sencilla). Al aceptar, la postura de ese momento pasa a ser el punto de partida, como al crearla. Se puede deshacer.
 
@@ -285,7 +285,7 @@ Arrastra cualquier punto de uno de los engranes y el otro gira con la razón, va
 
 Condiciones: cada engranaje gira alrededor de un punto fijo (el extremo de la línea que coincide con él) y sus puntos están amarrados al centro, como los de una [matriz circular](04-dividir-copiar-y-repetir.md#matriz-circular).
 
-No modela el contacto de los dientes. Si cambias `z` o `m`, vuelve a posicionar y a crear la relación.
+No modela el contacto de los dientes. Si la razón es una fórmula de variables (`-z1/z2`), cambiar `z` o `m` la actualiza sola. Si es un número fijo, vuelve a posicionar y a crear la relación.
 
 ## Cremallera
 
@@ -305,7 +305,7 @@ Luego teclea la razón.
 
 Es cuánto avanza el punto por cada radián que gira la rueda (con signo; el radio de la rueda). Una rueda que rueda hacia la derecha por el suelo gira en sentido horario, así que la razón es −radio.
 
-Para corregirla, haz doble clic (o doble toque) sobre la etiqueta de la relación (`Cr1`, `Cr2`…). Con la razón nueva el punto que avanza tiene que seguir siendo el centro de la rueda (a |razón| de la línea de la cremallera); si no, la app lo avisa y no cambia nada.
+La razón también puede ser una fórmula de variables (`-R`): se recalcula al cambiar `R`. Para corregirla, haz doble clic (o doble toque) sobre la etiqueta de la relación (`Cr1`, `Cr2`…). Con la razón nueva el punto que avanza tiene que seguir siendo el centro de la rueda (a |razón| de la línea de la cremallera); si no, la app lo avisa y no cambia nada.
 
 ### Qué punto elegir
 
