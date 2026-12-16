@@ -140,12 +140,12 @@ export const SCRIPTS = {
   set: `%set(n; k; v):
   # Cambia el atributo k de n. Se usa en una definición: x:PC.set("f1"; "num"; 3)
   if has(n; k)==0:
-    error(strcat("PC: «"; n; "» no tiene el atributo «"; k; "»: usa PC.append para agregarlo"))
+    error(strcat("PC: «"; n; "» no tiene el atributo «"; k; "»: usa PC.addattr para agregarlo"))
   if islazy(n; k)==1:
     error(strcat("PC: «"; k; "» es un atributo derivado («~»): se calcula, no se asigna"))
   eval(strcat(n; "_{"; k; "}:"; num2str(v; "exacto")); 1)
   v`,
-  append: `%append(n; k; v):
+  addattr: `%addattr(n; k; v):
   # Agrega un atributo nuevo (o cambia uno) a la instancia n
   if typeof(k)!="string":
     error("PC: el nombre del atributo va entre comillas")
@@ -476,7 +476,7 @@ export const SCRIPTS = {
 };
 
 // Lo que se publica: lo demás (chk, raw, rd, wr, spre…) viaja como dependencia
-export const EXPORTS = ['inst', 'get', 'set', 'has', 'attrs', 'append', 'send', 'call', 'extend', 'add', 'instof', 'implements', 'copy', 'with', 'equal',
+export const EXPORTS = ['inst', 'get', 'set', 'has', 'attrs', 'addattr', 'send', 'call', 'extend', 'add', 'instof', 'implements', 'copy', 'with', 'equal',
   'values', 'sumof', 'where', 'map', 'run', 'final', 'iter', 'lerp', 'step', 'state', 'reset', 'save', 'load', 'members', 'count', 'forget', 'show'];
 
 // Un documento con esas líneas (un texto por línea, de arriba abajo)
@@ -543,7 +543,7 @@ export const DEMO_LINES = [
   '$$PC.get("r"; "area")=$$',
   '$$rb:PC.set("r"; "b"; 10)$$',
   '$$PC.get("r"; "area")=$$',
-  '$$x2:PC.append("r"; "color"; "gris")$$',
+  '$$x2:PC.addattr("r"; "color"; "gris")$$',
   '$$PC.attrs("r")=$$',
   '$$r2:PC.with("r"; "r2"; "h"; 5)$$',
   '$$PC.get("r2"; "area")=$$',

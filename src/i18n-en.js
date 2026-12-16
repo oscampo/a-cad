@@ -403,6 +403,8 @@ export const EN = {
   "«{0}.str» debe dar una cadena": "«{0}.str» must give a string",
   "«{0}» no define el operador «{1}» (método {2}.{3})": "«{0}» does not define the operator «{1}» (method {2}.{3})",
   "«{0}» no define el signo menos (método {1}.neg)": "«{0}» does not define the minus sign (method {1}.neg)",
+  "append: el primer valor debe ser una instancia de una clase": "append: the first value must be a class instance",
+  "append: «{0}» ya tiene «{1}»; para cambiarlo usa withattr": "append: «{0}» already has «{1}»; to change it use withattr",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",

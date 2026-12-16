@@ -46,16 +46,16 @@ t('inst: crea las variables n_{atributo}, «self» pasa a ser el nombre, «=» c
   assert.match(err(run('zz:PC.extend("x"; [["a",1]])'), 'zz'), /la clase es una matriz/);
 });
 
-t('get, has, set, append: errores claros; un atributo «~» se calcula al leerlo y «=» se queda con el valor de cuando se creó', () => {
+t('get, has, set, addattr: errores claros; un atributo «~» se calcula al leerlo y «=» se queda con el valor de cuando se creó', () => {
   const s = run(Rect, 'r:PC.inst(Rect; "r")', 'a0:PC.get("r"; "area")', 'f0:PC.get("r"; "fixed")', 'x:PC.set("r"; "b"; 10)', 'a1:PC.get("r"; "area")', 'f1:PC.get("r"; "fixed")',
-    'y:PC.append("r"; "color"; "gris")', 'co:PC.get("r"; "color")', 'at:PC.attrs("r")', 'h1:PC.has("r"; "color")', 'h2:PC.has("r"; "col")');
+    'y:PC.addattr("r"; "color"; "gris")', 'co:PC.get("r"; "color")', 'at:PC.attrs("r")', 'h1:PC.has("r"; "color")', 'h2:PC.has("r"; "col")');
   NOERR(s);
   assert.equal(num(s, 'a0'), 6); assert.equal(num(s, 'a1'), 30, 'el derivado se actualiza');
   assert.equal(num(s, 'f0'), 6); assert.equal(num(s, 'f1'), 6, 'lo calculado con «=» no se actualiza');
   assert.equal(str(s, 'co'), 'gris'); assert.equal(str(s, 'at'), 'name,class,b,h,area,fixed,color,');
   assert.equal(num(s, 'h1'), 1); assert.equal(num(s, 'h2'), 0, 'has no confunde col con color');
   assert.match(err(run(Rect, 'r:PC.inst(Rect; "r")', 'q:PC.get("r"; "zz")'), 'q'), /«r» no tiene el atributo «zz»/);
-  assert.match(err(run(Rect, 'r:PC.inst(Rect; "r")', 'q:PC.set("r"; "zz"; 1)'), 'q'), /usa PC.append/);
+  assert.match(err(run(Rect, 'r:PC.inst(Rect; "r")', 'q:PC.set("r"; "zz"; 1)'), 'q'), /usa PC.addattr/);
   assert.match(err(run(Rect, 'r:PC.inst(Rect; "r")', 'q:PC.set("r"; "area"; 1)'), 'q'), /derivado/);
 });
 

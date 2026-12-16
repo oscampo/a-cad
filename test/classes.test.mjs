@@ -125,4 +125,13 @@ t('str heredado: la hija muestra el texto del método str de la madre', () => {
   const r = run('%class A(x):\n  A.str(self):\n    strcat("A<"; num2str(self.x); ">")', '%class B(x) extends A:', 'b:B(3)'); NOERR(r);
   assert.equal(r.vals.b.str, 'A<3>');
 });
+t('append: atributo nuevo (falla si ya existe), withattr lo conserva, también en clases sin atributos', () => {
+  const R = '%class Rect(b; h):\n  Rect.area:\n    self.b*self.h';
+  const r = run(R, 'r:Rect(2; 3)', 'r2:append(r; "color"; "gris")', 'a:r2.color', 'b:r2.area', 'r3:withattr(r2; "b"; 10)', 'c:r3.color', 'd:r3.area', 'q:append(r2; "color"; "x")', 'eq1:r2==r', 'eq2:r2==append(r; "color"; "gris")');
+  assert.equal(r.vals.a.str, 'gris'); assert.equal(r.vals.c.str, 'gris');
+  assert.deepEqual(['b', 'd', 'eq1', 'eq2'].map((n) => v(r, n)), [6, 30, 0, 1]);
+  assert.match(r.errs.get('q'), /withattr/);
+  const r2 = run('% class Caja:\n  Caja.describe(self):\n    "una caja"', 'c:Caja()', 'd:append(c; "w"; 3)', 'a:d.w', 'm:c.describe()', 't:typeof(c)');
+  assert.equal(v(r2, 'a'), 3); assert.equal(r2.vals.m.str, 'una caja'); assert.equal(r2.vals.t.str, 'Caja');
+});
 console.log('\n' + passed + ' pruebas de clases de valor');
