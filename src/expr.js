@@ -95,7 +95,7 @@ export const TIME_VAR = 't';
 export const FUTURE_VARS = new Set(['j']);
 export const LOGIC_WORDS = ['and', 'or', 'not', 'xor']; // operadores logicos: solo en esa minuscula exacta
 const LOGIC_BS = { and: 'and', wedge: 'and', land: 'and', or: 'or', vee: 'or', lor: 'or', not: 'not', neg: 'not', lnot: 'not', xor: 'xor', oplus: 'xor' }; // con barra: «\and», «\wedge», «\lor»…
-export const isReservedName = (n) => { const l = String(n).toLowerCase(); if (l === 'time') return false; /* time() es blanda: una variable «time» gana */ return FUTURE_VARS.has(n) || LOGIC_WORDS.includes(n) || l in FUNCS || l in MULTI || l in CONSTS || LAZY.has(l) || MATFN.has(l) || l in NF || l in SFL || l === 'log10' || l === 'clear' || l === 'all' || l === 'solve'; };
+export const isReservedName = (n) => { const l = String(n).toLowerCase(); if (l === 'time' || l === 'append') return false; /* time() es blanda: una variable «time» gana */ return FUTURE_VARS.has(n) || LOGIC_WORDS.includes(n) || l in FUNCS || l in MULTI || l in CONSTS || LAZY.has(l) || MATFN.has(l) || l in NF || l in SFL || l === 'log10' || l === 'clear' || l === 'all' || l === 'solve'; };
 export const reservedWhy = (n) => (LOGIC_WORDS.includes(n) ? `«${n}» es un operador lógico (and, or, not, xor)` : n === TIME_VAR ? `«${n}» está reservada para el tiempo` : n === 'j' ? '«j» es la unidad imaginaria (3+4j)' : FUTURE_VARS.has(n) ? `«${n}» está reservada para uso futuro` : String(n).toLowerCase() === 'all' ? `«${n}» está reservada para clear(all)` : `«${n}» es una función o constante`);
 export const NAME_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*$/;
 const ID_RE = /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*/;
@@ -1397,6 +1397,15 @@ const SF = {
     for (const c of [o.gen.cls, ...(o.gen.ext || [])]) { const r = CALLER?.(c + '.str', [o]); if (r) { if (typeof r.str !== 'string') throw new Error(`«${c}.str» debe dar una cadena`); return { str: r.str, gen: o.gen }; } }
     return o;
   } },
+  // append(o; "a"; v): una copia con un atributo NUEVO (que la clase no declara); si ya existe, usa withattr. El atributo viaja con la instancia (withattr, herencia, ==, texto de pantalla)
+  append: { n: [3, 3], f: (A) => {
+    const o = A[0];
+    if (o?.gen?.k !== 'ob') throw new Error('append: el primer valor debe ser una instancia de una clase');
+    const k = genName(A[1], 'append', 'el atributo');
+    if (k in o.gen.f) throw new Error(`append: «${o.gen.cls}» ya tiene «${k}»; para cambiarlo usa withattr`);
+    const f = { ...o.gen.f, [k]: objField(A[2], o.gen.cls, k) };
+    return { str: objShow(o.gen.cls, f), gen: { ...o.gen, f, base: o.gen.base || Object.keys(o.gen.f), extra: [...(o.gen.extra || []), k] } };
+  } },
   // withattr(o; "a"; va; "b"; vb): una copia de la instancia con esos atributos cambiados (la misma clase); la original no cambia. Los atributos tienen que existir.
   withattr: { n: [3, 41], f: (A) => {
     const o = A[0];
@@ -1404,8 +1413,13 @@ const SF = {
     const f = { ...o.gen.f };
     if (A.length % 2 === 0) throw new Error('withattr(o; "atributo"; valor; …): cada atributo lleva su valor');
     for (let i = 1; i + 1 < A.length; i += 2) { const k = genName(A[i], 'withattr', 'el atributo'); if (!(k in f)) throw new Error(`withattr: «${o.gen.cls}» no tiene «${k}» (atributos: ${Object.keys(o.gen.f).join(', ')})`); f[k] = objField(A[i + 1], o.gen.cls, k); }
-    const again = CALLER?.(o.gen.cls, (o.gen.base || Object.keys(f)).map((q) => objArg(f[q]))); // vuelve a pasar por el constructor (recalcula los atributos derivados)
-    if (again?.gen?.k === 'ob') return again;
+    const again = CALLER?.(o.gen.cls, (o.gen.base || Object.keys(f).filter((q) => !o.gen.extra?.includes(q))).map((q) => objArg(f[q]))); // vuelve a pasar por el constructor (recalcula los atributos derivados)
+    if (again?.gen?.k === 'ob') {
+      const extra = o.gen.extra; if (!extra?.length) return again;
+      const f2 = { ...again.gen.f }; for (const q of extra) f2[q] = f[q]; // los atributos agregados con append viajan con la copia
+      const plain = again.str === objShow(again.gen.cls, again.gen.f);
+      return { str: plain ? objShow(again.gen.cls, f2) : again.str, gen: { ...again.gen, f: f2, extra } };
+    }
     return { str: objShow(o.gen.cls, f), gen: { k: 'ob', cls: o.gen.cls, f, ...(o.gen.base ? { base: o.gen.base } : {}), ...(o.gen.ext ? { ext: o.gen.ext } : {}) } };
   } },
   // objprop(o; "a"; v): lo que arma el constructor de una clase con atributos derivados: agrega el atributo derivado a la instancia (no se usa directamente)

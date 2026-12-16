@@ -38,15 +38,15 @@ const splitParams = (s) => splitFields(s).map((q) => normName(q.replace(FN_PARAM
 // «%class Pelota(p; v):» declara una clase de valor: define el constructor Pelota(p; v), que devuelve una instancia INMUTABLE con esos atributos (obj, ver expr.js).
 // Debajo, con sangria, van sus metodos: «Pelota.update(self; dt):» y su cuerpo. Un metodo recibe la instancia (self.p) y devuelve otra: nunca cambia la que recibio.
 // Es un bloque: el constructor y cada metodo pasan a ser funciones del dibujo (Pelota, Pelota.update).
-const CLASS_RE = new RegExp('^%\\s*' + /class\s+/.source + '(' + NAME + ')\\s*\\(((?:[^()]|\\([^()]*\\))*)\\)\\s*(?:' + /extends\s+/.source + '(' + NAME + ')\\s*)?:\\s*(?:#.*)?$');
+const CLASS_RE = new RegExp('^%\\s*' + /class\s+/.source + '(' + NAME + ')\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?\\s*(?:' + /extends\s+/.source + '(' + NAME + ')\\s*)?:\\s*(?:#.*)?$');
 export function parseScript(src) {
   const raw = String(src ?? '').split('\n').map((l) => l.replace(/\t/g, '  ').replace(/\r$/, ''));
   const cm = CLASS_RE.exec(raw[0] || '');
   if (cm) {
-    const name = normName(cm[1]), parent = cm[3] ? normName(cm[3]) : null, sig = 'class ' + name + '(' + splitFields(cm[2]).join(', ') + ')' + (parent ? ' extends ' + parent : ''); // la coma o el «;» segun el separador decimal se pone al mostrarla (shownSig, tvars.js)
+    const name = normName(cm[1]), parent = cm[3] ? normName(cm[3]) : null, flds = splitFields(cm[2] ?? '').filter(Boolean), sig = 'class ' + name + (cm[2] === undefined ? '' : '(' + flds.join(', ') + ')') + (parent ? ' extends ' + parent : ''); // la coma o el «;» segun el separador decimal se pone al mostrarla (shownSig, tvars.js)
     // los atributos: «p» (obligatorio) o «g=9.81» (con valor por defecto, despues de los obligatorios)
-    const fields = splitFields(cm[2]).map((q) => { const m = /^([^=\s]+)\s*=\s*(.+)$/.exec(q); return m ? { n: normName(m[1]), d: m[2].trim() } : { n: normName(q) }; });
-    if (!fields.length || fields.some((q) => !q.n || !TEXT_NAME_RE.test(q.n))) return { err: 'línea 1: los atributos de una clase son nombres separados por «;» o «,»', sig };
+    const fields = flds.map((q) => { const m = /^([^=\s]+)\s*=\s*(.+)$/.exec(q); return m ? { n: normName(m[1]), d: m[2].trim() } : { n: normName(q) }; });
+    if (fields.some((q) => !q.n || !TEXT_NAME_RE.test(q.n))) return { err: 'línea 1: los atributos de una clase son nombres separados por «;» o «,»', sig };
     if (fields.some((q, i) => q.d === undefined && i > 0 && fields[i - 1].d !== undefined)) return { err: 'línea 1: los atributos con valor por defecto (g=9.81) van después de los obligatorios', sig };
     const body = [];
     raw.slice(1).forEach((l, n) => { const t = noCom(l); if (t.trim()) body.push({ n: n + 2, ind: /^ */.exec(t)[0].length, s: t.trim() }); });
@@ -59,7 +59,8 @@ export function parseScript(src) {
       if (pm) { props.push(normName(pm[1])); q.s = `${name}.${normName(pm[1])}(self):${pm[2] ? ' ' + pm[2] : ''}`; continue; }
       if (!(q.s.startsWith(name + '.') && FN_RE.test(q.s))) return { err: `línea ${q.n}: dentro de una clase solo van sus métodos: ${name}.metodo(self; x):`, sig };
     }
-    const ps = fields.map((q) => q.n), defs = fields.some((q) => q.d !== undefined), req = fields.filter((q) => q.d === undefined).length;
+    const ps = fields.map((q) => q.n), defs = !fields.length || fields.some((q) => q.d !== undefined), // sin atributos declarados: el constructor se llama Clase() y los atributos se agregan con append
+       req = fields.filter((q) => q.d === undefined).length;
     const arg = (q, i) => (defs ? (q.d === undefined ? `varargin_${i + 1}` : `if(nargin>=${i + 1}${S}varargin_${i + 1}${S}${q.d})`) : q.n);
     const make = `obj(${[`"${name}"`, ...fields.flatMap((q, i) => [`"${q.n}"`, arg(q, i)])].join(S)})`;
     const hasStr = body.some((q) => q.ind === 0 && q.s.startsWith(name + '.str(')), hid = [];
