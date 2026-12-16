@@ -62,42 +62,39 @@ function ctrProp(doc, id, prop) {
   return num(Math.abs(A) / 2);
 }
 
+// Registro de clases de elementos: cada coleccion del dibujo es una «clase» con sus atributos. Un atributo es { get(doc, id) -> {v, r} | null, rad?: true si vale un angulo }.
+// Es el unico lugar donde se declara que atributos tiene cada clase: propOf, geoVars, isGeoName, el autocompletado y las pruebas leen de aqui. Los atributos que no se
+// guardan (len, area, ra, sweep…) se derivan del dibujo y los cambia el solver, no una asignacion.
+const GEO_NUM = (f) => ({ get: (doc, id) => { const v = f(doc, id); return v === null || v === undefined ? null : num(v); } });
+const GEO_ANG = (f) => ({ get: (doc, id) => { const v = f(doc, id); return v === null || v === undefined ? null : ang(v); }, rad: true });
+const ends = (doc, id) => { const l = doc.lines[id], A = l && doc.pts[l.a], B = l && doc.pts[l.b]; return A && B ? [A, B] : null; };
+const ctr = (doc, id) => { const o = doc.circles[id] || doc.arcs[id]; return o && doc.pts[o.c] ? [o, doc.pts[o.c]] : null; };
+const elg = (doc, id) => { const el = doc.ellipses[id]; return el && doc.pts[el.c] && doc.pts[el.a] && doc.pts[el.b] ? [el, ellipseOf(doc, el)] : null; };
+const grpAttr = (pr) => GEO_NUM((doc, id) => { const v = elementValue(doc, id); return v && Number.isFinite(v[pr]) ? v[pr] : null; });
+const lineLen = GEO_NUM((doc, id) => { const e = ends(doc, id); return e ? Math.hypot(e[1].x - e[0].x, e[1].y - e[0].y) : null; });
+export const GEO_CLASSES = {
+  pts: { label: 'punto', attrs: { x: GEO_NUM((doc, id) => doc.pts[id]?.x), y: GEO_NUM((doc, id) => doc.pts[id]?.y) } },
+  lines: { label: 'linea', attrs: { len: lineLen, L: lineLen, ang: GEO_ANG((doc, id) => { const e = ends(doc, id); return e ? Math.atan2(e[1].y - e[0].y, e[1].x - e[0].x) : null; }) } },
+  circles: { label: 'circulo', attrs: { r: GEO_NUM((doc, id) => ctr(doc, id)?.[0].r), d: GEO_NUM((doc, id) => { const c = ctr(doc, id); return c ? 2 * c[0].r : null; }), x: GEO_NUM((doc, id) => ctr(doc, id)?.[1].x), y: GEO_NUM((doc, id) => ctr(doc, id)?.[1].y) } },
+  arcs: { label: 'arco', attrs: { r: GEO_NUM((doc, id) => ctr(doc, id)?.[0].r), x: GEO_NUM((doc, id) => ctr(doc, id)?.[1].x), y: GEO_NUM((doc, id) => ctr(doc, id)?.[1].y) } },
+  ctrs: { label: 'contorno', attrs: { L: GEO_NUM((doc, id) => ctrProp(doc, id, 'L')?.v), len: GEO_NUM((doc, id) => ctrProp(doc, id, 'len')?.v), area: GEO_NUM((doc, id) => ctrProp(doc, id, 'area')?.v), n: GEO_NUM((doc, id) => ctrMembers(doc, id).length) } },
+  splines: { label: 'spline', attrs: { n: GEO_NUM((doc, id) => doc.splines[id].pts.length) } },
+  ellipses: { label: 'elipse', attrs: {
+    x: GEO_NUM((doc, id) => elg(doc, id)?.[1].cx), y: GEO_NUM((doc, id) => elg(doc, id)?.[1].cy), ra: GEO_NUM((doc, id) => elg(doc, id)?.[1].ra), rb: GEO_NUM((doc, id) => elg(doc, id)?.[1].rb),
+    ang: GEO_ANG((doc, id) => { const g = elg(doc, id)?.[1]; return g ? Math.atan2(g.uy, g.ux) : null; }),
+    sweep: GEO_ANG((doc, id) => { const e = elg(doc, id); return e && isPartial(e[0]) && doc.pts[e[0].p1] && doc.pts[e[0].p2] ? ellipseRange(doc, e[0], e[1]).sweep : null; }),
+  } },
+  grps: { label: 'grupo', attrs: Object.fromEntries(['n', 'xmin', 'xmax', 'ymin', 'ymax', 'w', 'h'].map((p) => [p, grpAttr(p)])) },
+};
+// La coleccion de un id (el orden es el de siempre: un id solo esta en una, pero ctrs/splines/ellipses/grps se miran antes).
+const collOf = (doc, id) => { for (const k of ['ctrs', 'splines', 'ellipses', 'grps', 'pts', 'lines']) if (doc[k]?.[id]) return k; return doc.circles?.[id] ? 'circles' : doc.arcs?.[id] ? 'arcs' : null; };
+export const geoClassOf = (doc, id) => collOf(doc, id);
+export const geoAttrNames = (coll) => Object.keys(GEO_CLASSES[coll]?.attrs || {});
 export function propOf(doc, id, prop) {
-  if (doc.ctrs?.[id]) return prop === 'n' ? num(ctrMembers(doc, id).length) : ctrProp(doc, id, prop);
-  if (doc.splines?.[id]) return prop === 'n' ? num(doc.splines[id].pts.length) : null;
-  const el = doc.ellipses?.[id]; // una elipse: centro, semiejes (el 1 es el del punto a, el 2 lo da la distancia de b al eje 1), angulo del eje 1 y, el arco eliptico, lo que barre
-  if (el) {
-    if (!(doc.pts[el.c] && doc.pts[el.a] && doc.pts[el.b])) return null;
-    const g = ellipseOf(doc, el);
-    if (prop === 'x') return num(g.cx);
-    if (prop === 'y') return num(g.cy);
-    if (prop === 'ra') return num(g.ra);
-    if (prop === 'rb') return num(g.rb);
-    if (prop === 'ang') return ang(Math.atan2(g.uy, g.ux));
-    if (prop === 'sweep' && isPartial(el) && doc.pts[el.p1] && doc.pts[el.p2]) return ang(ellipseRange(doc, el, g).sweep); // el angulo parametrico de p1 a p2, antihorario
-    return null;
-  }
-  if (doc.grps?.[id]) { const v = GRP_PROPS.includes(prop) ? elementValue(doc, id) : null; return v && Number.isFinite(v[prop]) ? num(v[prop]) : null; } // un grupo: cuantos objetos tiene y su caja envolvente
-  const p = doc.pts[id];
-  if (p) return prop === 'x' ? num(p.x) : prop === 'y' ? num(p.y) : null;
-  const l = doc.lines[id];
-  if (l) {
-    const A = doc.pts[l.a], B = doc.pts[l.b];
-    if (!A || !B) return null;
-    if (prop === 'len' || prop === 'L') return num(Math.hypot(B.x - A.x, B.y - A.y));
-    if (prop === 'ang') return ang(Math.atan2(B.y - A.y, B.x - A.x));
-    return null;
-  }
-  const o = doc.circles[id] || doc.arcs[id], C = o && doc.pts[o.c];
-  if (!C) return null;
-  if (prop === 'r') return num(o.r);
-  if (prop === 'd' && doc.circles[id]) return num(2 * o.r);
-  if (prop === 'x') return num(C.x);
-  if (prop === 'y') return num(C.y);
-  return null;
+  const k = collOf(doc, id), at = k && Object.prototype.hasOwnProperty.call(GEO_CLASSES[k].attrs, prop) ? GEO_CLASSES[k].attrs[prop] : null;
+  return at ? at.get(doc, id) : null;
 }
-const GRP_PROPS = ['n', 'xmin', 'xmax', 'ymin', 'ymax', 'w', 'h'];
-const PROPS = { pts: ['x', 'y'], lines: ['len', 'L', 'ang'], circles: ['r', 'd', 'x', 'y'], arcs: ['r', 'x', 'y'], ctrs: ['L', 'len', 'area', 'n'], splines: ['n'], ellipses: ['x', 'y', 'ra', 'rb', 'ang', 'sweep'], grps: GRP_PROPS };
+const PROPS = Object.fromEntries(Object.entries(GEO_CLASSES).map(([k, c]) => [k, Object.keys(c.attrs)]));
 
 // Los nombres que el usuario puso a puntos, lineas, circulos, arcos, grupos y contornos (name): nombre normalizado -> id. Solo los que pueden usarse como nombre (ver names.js) y no chocan
 // con una cota (la cota gana, como una variable de texto: un dibujo anterior no cambia). Un nombre repetido no llama a ninguno.
@@ -121,8 +118,7 @@ function splitGeo(name) {
 export function geoVars(doc) {
   const out = {}, names = elementNames(doc);
   setNames(names); // lo leen el evaluador (expr.js) y checkElName; cada vez que se arman las variables del dibujo
-  for (const [key, props] of Object.entries(PROPS)) if (key !== 'grps') for (const id of Object.keys(doc[key] || {})) for (const pr of props) { const x = propOf(doc, id, pr); if (x) out[id + '.' + pr] = x; }
-  for (const id of Object.keys(doc.grps || {})) { const v = elementValue(doc, id); for (const pr of GRP_PROPS) if (Number.isFinite(v?.[pr])) out[id + '.' + pr] = num(v[pr]); } // un grupo: una sola vez por grupo
+  for (const [key, props] of Object.entries(PROPS)) for (const id of Object.keys(doc[key] || {})) for (const pr of props) { const x = propOf(doc, id, pr); if (x) out[id + '.' + pr] = x; }
   for (const [n, id] of names) for (const props of Object.values(PROPS)) for (const pr of props) { const x = out[id + '.' + pr]; if (x) out[n + '.' + pr] = x; }
   return out;
 }
