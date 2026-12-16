@@ -43,7 +43,7 @@ import { migrateCalcDoc, calcStmts, textReadPos } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
 import { attachScriptComplete, attachIndentGuides, attachScriptFind } from './scriptpad.js';
 import { isScript, parseScript } from './script.js';
-import { suggest, openCall, defSource, builtinInfo } from './complete.js';
+import { suggest, openCall, defSource, builtinInfo, methodParamsAt } from './complete.js';
 import * as gh from './github.js';
 import { sigOf, classify, checkDue, whenText } from './ghsync.js';
 import { addSim, simError, simActs, simList, actsInSelection } from './simctl.js';
@@ -3655,8 +3655,8 @@ const CC_KEY = 'acad-cc';
 const ccMode = () => { try { const m = localStorage.getItem(CC_KEY); if (m === 'auto' || m === 'demand') return m; } catch { /* sin almacenamiento */ } return window.matchMedia?.('(min-width: 700px)').matches ? 'auto' : 'demand'; };
 const ccPop = $('ccPop'), ccList = $('ccList'), ccDet = $('ccDet'), ccParam = $('ccParam');
 let cc = null; // { items, hot, ctx, forced }
-const CC_K = { var: 'x', fn: 'ƒ', lib: 'B', dim: 'D', el: 'p', builtin: 'ƒ' };
-const CC_KIND = { var: 'Variable del documento', fn: 'Función del documento', lib: 'Biblioteca', dim: 'Cota', el: 'Elemento del dibujo', builtin: 'Función de A-CAD' };
+const CC_K = { var: 'x', fn: 'ƒ', lib: 'B', dim: 'D', el: 'p', builtin: 'ƒ', attr: 'a', method: 'm' };
+const CC_KIND = { var: 'Variable del documento', fn: 'Función del documento', lib: 'Biblioteca', dim: 'Cota', el: 'Elemento del dibujo', builtin: 'Función de A-CAD', attr: 'Atributo de una instancia', method: 'Método de una clase' };
 // esquina superior izquierda del cuadro, en el dibujo: el lugar de lo que se escribe en el orden de lectura
 const ccWhere = () => { const P = toModel(txLiveBox.offsetLeft, txLiveBox.offsetTop); return [P.y, P.x]; };
 const ccArg = () => (decimalMode() === ',' ? '; ' : ', ');
@@ -3734,6 +3734,9 @@ function ccDetail(it) {
     const sg = document.createElement('div'); sg.className = 'sig'; sg.textContent = b.sig.replace(/;\s*/g, ccArg()); ccDet.appendChild(sg);
     if (b.desc) add('', b.desc);
     if (b.ex) add('ex', b.ex.replace(/;\s*/g, ccArg()));
+  } else if (it.kind === 'method') { // o0.update(dt): la firma sin self y la clase que lo define
+    const sg = document.createElement('div'); sg.className = 'sig'; sg.textContent = `${base}${it.name}(${(it.params || []).join(ccArg())})`; ccDet.appendChild(sg);
+    add('', tr('Método de') + ' ' + it.cls);
   } else if (it.isAlias) {
     add('', it.kind === 'lib' ? `Biblioteca insertada: escribe ${it.insert} para ver sus nombres públicos.` : `Escribe ${it.insert} para ver sus medidas.`);
   } else {
@@ -3754,7 +3757,7 @@ function ccParamShow0() {
   if (call) {
     const b = !call.name.includes('.') && builtinInfo().get(call.name);
     if (b) ps = (/\((.*)\)/.exec(b.sig)?.[1] || '').split(/;\s*/);
-    else ps = defSource(doc, call.name)?.params || null;
+    else ps = defSource(doc, call.name)?.params || methodParamsAt(doc, call.name, ...ccWhere()) || null; // «o0.update(»: los parametros del metodo de la instancia (sin self)
   }
   if (!ps || !ps[0]) { ccParam.hidden = true; return; }
   ccParam.textContent = '';
@@ -3768,7 +3771,7 @@ function ccParamShow0() {
 function ccAccept(it) {
   if (!it || !cc) return;
   const v = txLive.value, pos = txLive.selectionStart, start = cc.ctx.start;
-  const call = !it.isAlias && (it.kind === 'builtin' || (it.params && it.params.length)) && v[pos] !== '(';
+  const call = !it.isAlias && (it.kind === 'builtin' || it.kind === 'method' || (it.params && it.params.length)) && v[pos] !== '(';
   const ins = it.insert + (call ? '()' : ''), caret = start + it.insert.length + (call ? 1 : 0);
   txLive.value = v.slice(0, start) + ins + v.slice(pos);
   txLive.focus(); txLive.setSelectionRange(caret, caret);
@@ -5880,11 +5883,19 @@ function buildGraphPicker() {
   group('Funciones del dibujo', G.funcs.map((n) => [n + '(…)', 'f:' + n]));
   for (const l of G.libs) group('Biblioteca ' + l.alias, l.funcs.map((n) => [l.alias + '.' + n + '(…)', 'f:' + l.alias + '.' + n]));
   group('Objetos', G.objs.map((o) => [o.name + ' (' + (o.vals.length + o.texts.length) + ' atributos)', 'o:' + o.name]));
+  group('Instancias de clases', G.insts.map((o) => [o.name + ' (' + o.cls + (o.list ? ' ×' + o.list : '') + ')', 'i:' + o.name]));
   sel.onchange = () => {
     const v = sel.value; sel.value = '';
     asel.hidden = true; asel.textContent = '';
     if (v.startsWith('t:')) put(v.slice(2));
     else if (v.startsWith('f:')) put(v.slice(2) + '()', 1);
+    else if (v.startsWith('i:')) {
+      const o = G.insts.find((x) => x.name === v.slice(2));
+      add(asel, 'Atributo o método de ' + o.name + '…', '');
+      if (o.vals.length) { const g = document.createElement('optgroup'); g.label = 'Valores'; for (const a of o.vals) add(g, a.attr + (a.vec ? ' (vector)' : ''), 't:' + a.full); asel.append(g); }
+      if (o.methods.length) { const g = document.createElement('optgroup'); g.label = 'Métodos'; for (const m of o.methods) add(g, m.name + '(' + m.params.join('; ') + ')', 'f:' + o.name + '.' + m.name); asel.append(g); }
+      asel.hidden = false; asel.focus();
+    }
     else if (v.startsWith('o:')) {
       const o = G.objs.find((x) => x.name === v.slice(2));
       add(asel, 'Atributo de ' + o.name + '…', '');
@@ -5896,6 +5907,7 @@ function buildGraphPicker() {
   asel.onchange = () => {
     const v = asel.value; asel.value = '';
     if (v.startsWith('t:')) { put(v.slice(2)); asel.hidden = true; }
+    else if (v.startsWith('f:')) { put(v.slice(2) + '()', 1); asel.hidden = true; }
     else if (v.startsWith('m:')) { put(v.slice(2) + 'x)'); asel.hidden = true; }
   };
 }

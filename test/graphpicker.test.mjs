@@ -40,4 +40,13 @@ t('el dibujo de demostración de PseudoClasses: unas pocas entradas, el objeto c
   assert.ok(G.objs.some((x) => x.name === 'f1') && G.objs.some((x) => x.name === 'rex'), 'otras instancias del demo');
 });
 
+t('instancias de clases nativas y listas: sus atributos numéricos y sus métodos (sin self) van en insts', () => {
+  const G = graphVarGroups(mk('%class Pt(x; y):\n  Pt.gap(self; q):\n    self.x-q.x\n  Pt.s: self.x+self.y', 'a:Pt(1; 2)', 'L:list(a; Pt(3; 4))'));
+  assert.deepEqual(G.insts.map((o) => [o.name, o.cls, o.list]), [['a', 'Pt', 0], ['L', 'Pt', 2]]);
+  assert.deepEqual(G.insts[0].vals.map((a) => [a.full, a.vec]), [['a.s', false], ['a.x', false], ['a.y', false]]);
+  assert.deepEqual(G.insts[1].vals.map((a) => [a.full, a.vec]), [['L.s', true], ['L.x', true], ['L.y', true]]);
+  assert.deepEqual(G.insts[0].methods, [{ name: 'gap', cls: 'Pt', params: ['q'] }]);
+  assert.ok(!G.vars.includes('a') && !G.vecs.includes('L'), 'la instancia no es una variable normal');
+});
+
 console.log(`\n${passed} pruebas del selector de variables de la gráfica`);

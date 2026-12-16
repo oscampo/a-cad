@@ -67,7 +67,7 @@ export function visibleNames(doc, top, left) {
   const els = new Set();
   for (const [key, v] of Object.entries(vars)) {
     const dot = key.indexOf('.');
-    if (dot > 0) { const base = key.slice(0, dot); if (!aliases.has(base)) els.add(base); continue; } // «UF.x» van por su alias; «p1.x» por su elemento
+    if (dot > 0) { const base = key.slice(0, dot); if (!aliases.has(base) && !(base in vars)) els.add(base); continue; } // «UF.x» van por su alias; «p1.x» por su elemento
     out.push({ name: key, insert: key, kind: dims.has(key) ? 'dim' : v?.fn ? 'fn' : 'var', value: v, params: v?.fn?.params || null });
   }
   for (const a of aliases) if (Object.keys(vars).some((k) => k.startsWith(a + '.'))) out.push({ name: a, insert: a + '.', kind: 'lib', isAlias: true });
@@ -75,17 +75,50 @@ export function visibleNames(doc, top, left) {
   for (const [name, b] of builtinInfo()) if (!(name in vars)) out.push({ name, insert: name, kind: 'builtin', sig: b.sig, help: b.desc, ex: b.ex, params: /\((.*)\)/.exec(b.sig)?.[1].split(/,\s*/).filter((p) => p && p !== '…') || null });
   return { all: out, vars };
 }
-// Los miembros de «base.»: los nombres publicos de una biblioteca o las medidas de un elemento del dibujo
+// La instancia de una clase (%class) que es «base» (de una lista, la de su primer elemento): su gen, o null
+const instOf = (vars, base) => { const g = vars[base]?.gen; return g?.k === 'ob' ? g : g?.k === 'obl' ? g.items[0]?.gen || null : null; };
+// Los metodos que una instancia entiende: los Clase.metodo de su clase y de sus madres (sin los atributos derivados, que se leen como atributos, ni lo oculto «__»).
+// [{ name, cls, params }]: params sin «self», que va delante en la forma larga y en la de punto lo pone el punto.
+export function methodsOf(vars, g) {
+  const out = [], seen = new Set(Object.keys(g?.f || {}));
+  for (const cls of [g?.cls, ...(g?.ext || [])]) {
+    if (!cls) continue;
+    for (const [key, v] of Object.entries(vars)) {
+      if (!key.startsWith(cls + '.') || !v?.fn) continue;
+      const name = key.slice(cls.length + 1);
+      if (name.includes('.') || name.startsWith('__') || seen.has(name)) continue;
+      seen.add(name); out.push({ name, cls, params: (v.fn.params || []).slice(1) });
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+// Los parametros de un metodo llamado con punto («o0.update»): para la firma de la llamada abierta. null si no es el metodo de una instancia.
+export function methodParams(vars, name) {
+  const dot = name.lastIndexOf('.');
+  if (dot < 1) return null;
+  const g = instOf(vars, name.slice(0, dot));
+  return g ? methodsOf(vars, g).find((m) => m.name === name.slice(dot + 1))?.params || null : null;
+}
+// Los parametros de «o0.update» en ese lugar de la pagina (para la firma de la llamada abierta), o null
+export function methodParamsAt(doc, name, top, left) { return name.includes('.') ? methodParams(varsAt(doc, top, left).vars, name) : null; }
+// Los miembros de «base.»: los nombres publicos de una biblioteca, las medidas de un elemento del dibujo o los atributos y metodos de una instancia
 export function memberNames(vars, base) {
-  const pre = base + '.', out = [];
-  for (const [key, v] of Object.entries(vars)) if (key.startsWith(pre)) out.push({ name: key.slice(pre.length), full: key, insert: key.slice(pre.length), kind: /^[plcaestgy]\d+$/.test(base) ? 'el' : 'lib', value: v, params: v?.fn?.params || null });
+  const pre = base + '.', out = [], g = instOf(vars, base);
+  for (const [key, v] of Object.entries(vars)) {
+    if (!key.startsWith(pre)) continue;
+    const name = key.slice(pre.length);
+    if (name.startsWith('__') || (g && (name === 'self' || name.startsWith('self.')))) continue;
+    if (g) { if (!name.includes('.')) out.push({ name, full: key, insert: name, kind: 'attr', value: v, params: null }); continue; } // una instancia: sus atributos (los anidados «q.k» van por «q.»)
+    out.push({ name, full: key, insert: name, kind: /^[plcaestgy]\d+$/.test(base) ? 'el' : 'lib', value: v, params: v?.fn?.params || null });
+  }
+  if (g) for (const m of methodsOf(vars, g)) out.push({ name: m.name, full: base + '.' + m.name, insert: m.name, kind: 'method', cls: m.cls, value: vars[m.cls + '.' + m.name], params: m.params });
   return out;
 }
 
 // Orden: primero lo que empieza igual (sin distinguir mayusculas, como SMath), luego lo que empieza igual sin «_()'», luego lo que lo contiene y, desde
 // 2 letras, lo que tiene esas letras en orden («csu» -> «C_(surf)»). A igual coincidencia: lo del documento, las cotas, las bibliotecas,
 // las funciones de A-CAD y los elementos; y el nombre mas corto.
-const RANK = { local: -1, var: 0, fn: 0, dim: 1, lib: 2, kw: 2.5, builtin: 3, el: 4 };
+const RANK = { local: -1, attr: -0.5, method: -0.4, var: 0, fn: 0, dim: 1, lib: 2, kw: 2.5, builtin: 3, el: 4 };
 export function rankNames(list, q, max = 50) {
   const nq = normKey(q), out = [];
   for (const it of list) {

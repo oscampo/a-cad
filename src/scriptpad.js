@@ -5,7 +5,7 @@ import { tr } from './i18n.js';
 import { guideLevels } from './codeedit.js';
 import { findAll, stepMatch, replaceAll, lineCol } from './findtext.js';
 
-const K = { local: 'v', var: 'x', fn: 'ƒ', lib: 'B', dim: 'D', el: 'p', builtin: 'ƒ', kw: '¶' };
+const K = { local: 'v', var: 'x', fn: 'ƒ', lib: 'B', dim: 'D', el: 'p', builtin: 'ƒ', kw: '¶', attr: 'a', method: 'm' };
 let pop = null, cur = null; // cur: { ta, deps, items, ctx, hot, forced }
 
 const mk = () => {
@@ -73,7 +73,7 @@ function update(forced = cur?.forced) {
 function accept(it) {
   if (!it || !cur) return;
   const { ta } = cur, v = ta.value, pos = ta.selectionStart, start = cur.ctx.start;
-  const call = !it.isAlias && it.kind !== 'kw' && (it.kind === 'builtin' || (it.params && it.params.length)) && v[pos] !== '(';
+  const call = !it.isAlias && it.kind !== 'kw' && (it.kind === 'builtin' || it.kind === 'method' || (it.params && it.params.length)) && v[pos] !== '(';
   const ins = it.insert + (call ? '()' : ''), caret = start + it.insert.length + (call ? 1 : 0);
   ta.value = v.slice(0, start) + ins + v.slice(pos);
   ta.focus(); ta.setSelectionRange(caret, caret);
