@@ -449,7 +449,7 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
   Sirven con `varargin`: `if isa(varargin_1; "line"): …`. Ejemplo: `typeof("a")=`. Da: `“string”`.
 
-- **`%class Nombre(a; b):`, `obj(…)`**: Una **clase de valor**: `%class Pelota(p; v):` declara los atributos y crea el constructor `Pelota(p; v)`; debajo, con sangría, van sus métodos: `Pelota.update(self; dt):` y su cuerpo. La instancia es **inmutable** (`o0:Pelota(2; 3)`, `o0.p` vale 2, `typeof(o0)` da `"Pelota"`). Un método recibe la instancia (`self.p`) y devuelve otra: `o1:Pelota.update(o0; 0.5)` deja `o0` como estaba. Los atributos pueden ser números, matrices, cadenas u otras instancias (`w.q.k`). `obj("Clase"; "a"; va; …)` es lo que arma `%class`; no se usa directamente.
+- **`%class Nombre(a; b):`, `obj(…)`**: Una **clase de valor**: `%class Pelota(p; v):` declara los atributos y crea el constructor `Pelota(p; v)`; debajo, con sangría, van sus métodos: `Pelota.update(self; dt):` y su cuerpo. La instancia es **inmutable** (`o0:Pelota(2; 3)`, `o0.p` vale 2, `typeof(o0)` da `"Pelota"`). Un método recibe la instancia (`self.p`) y devuelve otra: `o1:Pelota.update(o0; 0.5)` deja `o0` como estaba. Los atributos pueden ser números, matrices, cadenas u otras instancias (`w.q.k`). También el resultado de una llamada: `Pelota.update(o0; x).p` (sirve en una gráfica: `Pelota.update(o0; x).p vs x`). `obj("Clase"; "a"; va; …)` es lo que arma `%class`; no se usa directamente.
 
 - **`error("mensaje")`**: Detiene el cálculo con ese mensaje. Sirve para validar lo que recibe una función: `else: error("solo se admite T, L o R")`. El mensaje sale marcado en el texto, con el nombre de la función.
 
