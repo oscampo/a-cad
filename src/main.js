@@ -46,6 +46,7 @@ import { isScript, parseScript } from './script.js';
 import { suggest, openCall, defSource, builtinInfo, methodParamsAt } from './complete.js';
 import * as gh from './github.js';
 import { sigOf, classify, checkDue, whenText } from './ghsync.js';
+import { isDirty, tagText } from './filestate.js';
 import { addSim, simError, simActs, simList, actsInSelection } from './simctl.js';
 import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, dataChanged, setEntered, setSimEnding, setSoundsActive, setSoundCatalog, takeSounds } from './datastore.js';
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
@@ -329,7 +330,7 @@ async function openRecentDlg() {
     for (const e of list) {
       const row = document.createElement('div'); row.className = 'gm-row';
       const info = document.createElement('div'); info.style.cssText = 'flex:1 1 auto;min-width:0';
-      const b = document.createElement('b'); b.textContent = e.name || 'sin nombre';
+      const b = document.createElement('b'); b.textContent = (e.name || 'sin nombre') + (e.dirty ? '*' : '');
       const sm = document.createElement('small'); sm.style.cssText = 'display:block;color:var(--muted)';
       sm.textContent = `${e.pts} puntos, ${e.tx} textos · ${new Date(e.at).toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
       info.append(b, sm);
@@ -341,7 +342,7 @@ async function openRecentDlg() {
         try { await recentsDel(e.id); } catch { /* queda en la lista */ }
         opts.ghPath = e.ghPath || null; loadDoc(d); opts.fileBase = e.name || '';
         if (e.view) view = e.view; else fitView();
-        afterChange(); persist(); toast('Abierto: ' + (e.name || 'sin nombre'));
+        afterChange(); opts.fileSig = e.fileSig || null; updateFileTag(); persist(); toast('Abierto: ' + (e.name || 'sin nombre'));
       };
       const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Quitar'; del.title = 'Quita esta copia de la lista (no borra ningún archivo)';
       del.onclick = async () => { try { await recentsDel(e.id); list = list.filter((q) => q.id !== e.id); render(); } catch { toast('No se pudo quitar'); } };
@@ -409,13 +410,17 @@ function persist() {
   if (sim) return; // no se guarda el dibujo movido por la simulacion
   saveTimer = setTimeout(() => {
     autosaveAt = Date.now();
-    try { localStorage.setItem(STORE, JSON.stringify({ doc: docOut(doc), view, cur, opts, at: autosaveAt })); quotaWarned = false; } catch { if (doc.images && Object.keys(doc.images).length && !quotaWarned) { quotaWarned = true; toast('Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios'); } }
+    try { const dj = JSON.stringify(docOut(doc)); sigNow = sigOf(dj); updateFileTag(); localStorage.setItem(STORE, '{"doc":' + dj + ',"view":' + JSON.stringify(view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}'); quotaWarned = false; } catch { if (doc.images && Object.keys(doc.images).length && !quotaWarned) { quotaWarned = true; toast('Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios'); } }
   }, 300);
 }
 // afterChange tambien mantiene al dia las cotas que leen medidas (si no se estabilizan, se deja como estaba)
 // Nombre del archivo actual, arriba a la derecha del dibujo (con el estilo de la version). Se actualiza al abrir, guardar y empezar uno nuevo.
+// Con «*» si hay cambios sin guardar (en un archivo o en GitHub): la firma del dibujo ahora (sigNow, la calcula persist) difiere de opts.fileSig.
+let sigNow = null;
+const markSaved = (sig) => { opts.fileSig = sig ?? docSig(); updateFileTag(); }; // el dibujo coincide con un archivo: al abrirlo, guardarlo o empezarlo
+const unsavedNow = () => isDirty({ sigNow: sigNow ?? (sigNow = docSig()), fileSig: opts.fileSig, hasName: !!opts.fileBase, empty: isEmptyDoc(doc) });
 function updateFileTag() {
-  const el = $('fileTag'), t = opts.fileBase ? opts.fileBase + '.' + FILE_EXT : 'sin nombre';
+  const el = $('fileTag'), t = tagText(opts.fileBase, FILE_EXT, unsavedNow());
   if (el && el.textContent !== t) el.textContent = t;
 }
 // Dibujo generado por scripts (gen.js): los textos que llaman a point/line/circle se vuelven a leer tras cada cambio y lo generado se reconcilia
@@ -958,7 +963,7 @@ async function openExample(name) {
     $('dlgH').close();
     opts.ghPath = null; loadDoc(j.doc || j); opts.fileBase = name;
     const on = enableView(j.view || viewNeeds(j.doc || j)); // lo que el ejemplo nombra y estaba oculto en Vista
-    fitView(); afterChange();
+    fitView(); afterChange(); markSaved();
     const en = getLang() === 'en';
     toast((en ? 'Example opened: ' : 'Ejemplo abierto: ') + name + (on.length ? (en ? '. Turned on in View: ' : '. Se activó en Vista: ') + on.join(', ') : ''));
   } catch (err) { toast((getLang() === 'en' ? 'The example could not be opened: ' : 'No se pudo abrir el ejemplo: ') + err.message); }
@@ -2729,7 +2734,7 @@ async function openRepoLink(L) {
     // el nombre para «Guardar en GitHub» solo si esta en la carpeta configurada (guardar siempre escribe alli)
     const name = path.split('/').pop(), inDir = path === gh.filePath(c, name);
     opts.fileBase = inDir ? cleanFileBase(name, FILE_EXT) || '' : '';
-    fitView(); afterChange(); opts.ghSig = docSig(); persist();
+    fitView(); afterChange(); opts.ghSig = docSig(); markSaved(opts.ghSig); persist();
     toast('Abierto de GitHub: ' + path);
     if (L.anchor) goAnchor(L.anchor); // si no existe ese lugar, lo dice (y el dibujo queda abierto)
     setTimeout(warnRedundant, 2800);
@@ -4806,24 +4811,25 @@ function askFileName(ext, suffix = '') {
     dlg.showModal(); inp.focus(); inp.select();
   });
 }
-async function saveFile(ext, suffix, makeBlob) {
+// onSaved: se llama cuando el archivo SI salio (no si se cancelo la hoja de Compartir o el dialogo de guardar): con eso se quita el «*» del rotulo.
+async function saveFile(ext, suffix, makeBlob, onSaved) {
   const name = await askFileName(ext, suffix);
   if (!name) return;
   const bl = makeBlob();
-  if (bl) download(name, bl);
+  if (bl) download(name, bl, onSaved);
 }
 
 // Entrega de un archivo. En iPad, iPhone y Android, con la hoja de Compartir del sistema: «Guardar en Archivos» deja elegir la carpeta,
 // incluida Google Drive (con su app instalada), iCloud o el dispositivo. En el PC, con el dialogo «Guardar como» del sistema donde lo
 // hay (Chrome y Edge), para elegir la carpeta (la de Google Drive para escritorio, por ejemplo); si no, una descarga normal.
 const mobileOS = () => /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPadOS se presenta como Mac
-function download(name, blob) {
+function download(name, blob, onSaved) {
   const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
   let share = false;
   try { share = mobileOS() && !!navigator.canShare?.({ files: [file] }); } catch (e) { share = false; }
-  if (share) { deliver(file, () => navigator.share({ files: [file] }), true); return; }
-  if (!mobileOS() && typeof window.showSaveFilePicker === 'function') { deliver(file, () => saveAsFile(file), false); return; }
-  plainDownload(name, blob);
+  if (share) { deliver(file, () => navigator.share({ files: [file] }), true, onSaved); return; }
+  if (!mobileOS() && typeof window.showSaveFilePicker === 'function') { deliver(file, () => saveAsFile(file), false, onSaved); return; }
+  plainDownload(name, blob); onSaved?.(); // una descarga normal: el navegador no dice si el usuario la guardo; se da por guardada
 }
 async function saveAsFile(file) {
   const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [])[1];
@@ -4833,11 +4839,11 @@ async function saveAsFile(file) {
   toast('Guardado: ' + h.name);
 }
 // go: abre la hoja o el dialogo. El sistema lo bloquea si ya paso el toque (un PDF tarda en generarse): un boton lo abre con un toque nuevo.
-async function deliver(file, go, share) {
+async function deliver(file, go, share, onSaved) {
   const fail = (e) => e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
-  try { await go(); return; } catch (e) {
-    if (e?.name === 'AbortError') return; // cerro la hoja o el dialogo sin elegir
-    if (!fail(e)) { plainDownload(file.name, file); return; }
+  try { await go(); onSaved?.(); return; } catch (e) {
+    if (e?.name === 'AbortError') return; // cerro la hoja o el dialogo sin elegir: no se guardo
+    if (!fail(e)) { plainDownload(file.name, file); onSaved?.(); return; }
   }
   const dlg = $('dlgShare');
   $('shareMsg').textContent = `«${file.name}» está listo.`;
@@ -4846,7 +4852,7 @@ async function deliver(file, go, share) {
   $('shareCancel').onclick = () => dlg.close();
   $('shareGo').onclick = async () => {
     dlg.close();
-    try { await go(); } catch (e) { if (e?.name !== 'AbortError') plainDownload(file.name, file); }
+    try { await go(); onSaved?.(); } catch (e) { if (e?.name !== 'AbortError') { plainDownload(file.name, file); onSaved?.(); } }
   };
   dlg.showModal();
 }
@@ -4954,7 +4960,7 @@ function loadDoc(d) {
   if (nSub) setTimeout(() => toast(`Subíndices actualizados en ${nSub} texto${nSub > 1 ? 's' : ''}: nombre_(texto) pasó a nombre_{texto} (el paréntesis es la posición en un vector)`), 2600);
   if (!(doc.tEnd > 0)) { const m = Math.max(0, ...Object.values(doc.graphs || {}).map((g) => Number(g.t1) || 0)); if (m > 0) doc.tEnd = m; } // dibujos anteriores: el tiempo final de sus graficas
   for (const g of Object.values(doc.graphs || {})) delete g.t1; // una grafica ya no tiene tiempo final propio: lo define el reproductor
-  undoStack = []; redoStack = []; sel = []; pending = null;
+  undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null;
   setAngleMode(doc);
   fillDimUnits(doc); // cotas guardadas como «2'cm»: la etiqueta dice «2 cm»
   ensureImagePoints(doc); syncImages(doc); // imagenes de dibujos anteriores: su punto de insercion
@@ -7590,15 +7596,15 @@ $('ltDel').onclick = () => {
 // Dejar un dibujo (nuevo, abrir otro, ejemplo, GitHub) lo guarda como copia en «Recientes» de este dispositivo; solo si eso falla se pregunta antes de perderlo.
 async function stashCurrent() {
   if (isEmptyDoc(doc)) return true;
-  try { await recentsPut(makeRecent(doc, { name: opts.fileBase, view, ghPath: opts.ghPath, docJson: JSON.stringify(docOut(doc)) })); return true; } catch { return false; }
+  try { await recentsPut(makeRecent(doc, { name: opts.fileBase, view, ghPath: opts.ghPath, docJson: JSON.stringify(docOut(doc)), fileSig: opts.fileSig, dirty: unsavedNow() })); return true; } catch { return false; }
 }
-$('fNew').onclick = async () => { if (!(await stashCurrent()) && !confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) return; loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); };
-$('fSave').onclick = () => saveFile(doc.lib?.on ? LIB_EXT : FILE_EXT, '', () => new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: FILE_MIME }));
+$('fNew').onclick = async () => { if (!(await stashCurrent()) && !confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) return; loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); markSaved(); };
+$('fSave').onclick = () => { let sig = null; saveFile(doc.lib?.on ? LIB_EXT : FILE_EXT, '', () => { sig = docSig(); return new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: FILE_MIME }); }, () => markSaved(sig)); };
 $('fLoad').onclick = () => $('fileIn').click();
 // Abre un archivo del dispositivo: un .acad o un .json de antes (el contenido es el mismo)
 async function openLocalFile(f) {
   opts.ghPath = null; // un archivo del dispositivo, no de GitHub
-  try { const j = JSON.parse(await f.text()); await stashCurrent(); loadDoc(j.doc || j); const b = cleanFileBase(f.name, FILE_EXT); if (b) opts.fileBase = b; fitView(); afterChange(); toast('Abierto: ' + f.name); setTimeout(warnRedundant, 2800); }
+  try { const j = JSON.parse(await f.text()); await stashCurrent(); loadDoc(j.doc || j); const b = cleanFileBase(f.name, FILE_EXT); if (b) opts.fileBase = b; fitView(); afterChange(); markSaved(); toast('Abierto: ' + f.name); setTimeout(warnRedundant, 2800); }
   catch (err) { toast('No se pudo abrir: ' + err.message); }
 }
 $('fileIn').onchange = async (e) => {
@@ -7749,10 +7755,10 @@ async function ghSaveCmd() {
           }
         } catch (e) { toast('No se pudo mover el original a la papelera: ' + e.message); }
       }
-      opts.ghPath = path; opts.ghSig = docSig(); persist();
+      opts.ghPath = path; opts.ghSig = docSig(); markSaved(opts.ghSig); persist();
     } else {
       const old = opts.ghPath; // el .json de antes con el mismo nombre: queda solo el .acad
-      opts.ghPath = path; opts.ghSig = sigSave; persist(); toast(`Guardado en GitHub: ${path}`);
+      opts.ghPath = path; opts.ghSig = sigSave; markSaved(opts.ghSig); persist(); toast(`Guardado en GitHub: ${path}`);
       if (old && old !== path && /\.json$/i.test(old) && old.replace(/\.json$/i, '') === path.replace(/\.acad$/i, '')) {
         try {
           if ((await gh.currentSha(c, old)) && confirm(`Este dibujo se abrió como «${old}» y ahora queda en «${path}». ¿Mandar el .json anterior a la papelera de GitHub? Desde la papelera se puede restaurar.`)) {
@@ -7825,7 +7831,7 @@ async function ghOpenCmd() {
       loadDoc(j.doc || j);
       gh.rememberSha(c, p, f.sha); opts.ghPath = p; // de donde vino (al guardarlo como biblioteca, el original puede ir a la papelera)
       const base = cleanFileBase(f.name, FILE_EXT); if (base) opts.fileBase = base;
-      fitView(); afterChange(); opts.ghSig = docSig(); persist(); toast('Abierto de GitHub: ' + f.name); setTimeout(warnRedundant, 2800);
+      fitView(); afterChange(); opts.ghSig = docSig(); markSaved(opts.ghSig); persist(); toast('Abierto de GitHub: ' + f.name); setTimeout(warnRedundant, 2800);
     } catch (e) { toast('No se pudo abrir: ' + e.message); }
   }
   // Ejecuta op(nombre) sobre cada seleccionado, uno tras otro (GitHub limita las escrituras seguidas); junta los errores y recarga al final.
@@ -8135,7 +8141,7 @@ async function ghNewUpdate(c, path) {
     }
     loadDoc(j.doc || j);
     if (sha) gh.rememberSha(c, path, sha);
-    opts.ghPath = path; afterChange(); opts.ghSig = docSig(); persist();
+    opts.ghPath = path; afterChange(); opts.ghSig = docSig(); markSaved(opts.ghSig); persist();
     toast('Actualizado de GitHub: ' + path);
   } catch (e) { toast('No se pudo actualizar: ' + e.message); }
 }
@@ -8169,6 +8175,7 @@ async function boot() {
       dataSig = JSON.stringify(withoutAssets(doc)); dataDoc = doc.texts; dataToast = true;
     }
   } catch { /* sin estado previo */ }
+  sigNow = null; updateFileTag();
   $('intMs').value = String(opts.intMs); $('lockDeg').value = String(opts.lockDeg);
   for (const [id, key] of [['tGrid', 'grid'], ['tSnap', 'snap'], ['tCons', 'cons'], ['tTouch', 'touch'], ['tPts', 'pts'], ['tDims', 'dims'], ['tTexts', 'texts'], ['tLock', 'lock'], ['tDSnap', 'dsnap']]) $(id).setAttribute('aria-pressed', String(opts[key]));
   $('ltScale').value = String(opts.ltScale);
