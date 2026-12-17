@@ -299,6 +299,7 @@ dialog.help a { color: var(--accent); }
 #helpResume { position: fixed; left: 50%; transform: translateX(-50%); bottom: 44px; z-index: 50; padding: 8px 16px; border-radius: 999px; background: var(--accent); color: #fff; border: 0; font: inherit; font-weight: 600; box-shadow: 0 4px 16px #0006; cursor: pointer; }
 #toast { white-space: pre-line; position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90%; z-index: 5; }
 #toast.show { opacity: .95; }
+#toast.toastTop { position: fixed; inset: 12px auto auto 50%; margin: 0; border: 0; width: max-content; max-width: 90%; overflow: visible; }
 #ghNew { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: min(92%, 560px); padding: 8px 10px 8px 14px; border-radius: 10px; background: var(--bg); color: var(--fg); border: 1px solid var(--accent); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
 #ghNew[hidden] { display: none; }
 #ghNew span { flex: 1 1 220px; }

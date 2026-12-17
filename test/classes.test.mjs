@@ -1,7 +1,7 @@
 // Clases de valor (%class): instancias inmutables con atributos, métodos %Clase.metodo(self; …), typeof y objetos dentro de objetos.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addText } from '../src/model.js';
-import { textVars } from '../src/params.js';
+import { textVars, textProblems } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
 import { addGraph, computeGraph } from '../src/graphs.js';
 import { scriptStmt, shownSig } from '../src/tvars.js';
@@ -185,3 +185,28 @@ t('instancias y listas se guardan como texto: num2str(o; "exacto") y str2num las
   setDecimal('.');
 });
 console.log('\n' + passed + ' pruebas de clases de valor');
+
+// Quitar un atributo a una clase con instancias ya creadas: el motivo que se dice es el de la instancia (aridad del constructor),
+// no el de una lectura posterior de la misma variable («R2D2:append(R2D2; …)» → «se define más abajo»)
+{
+  const d = newDoc(), mk = (s) => addText(d, addPoint(d, 0, 0), s);
+  const c = mk('% class Droid(name):\n  Droid.hi(self):\n    "Hi " + self.name\n');
+  mk('$$R2D2:Droid("R2D2")$$'); mk('$$R2D2:append(R2D2;"fab";"Cybot")$$');
+  const id = c.id ?? c;
+  d.texts[id].text = '% class Droid:\n  Droid.hi(self):\n    "Hi"\n';
+  const why = textVars(d).errs.get('R2D2');
+  assert.match(why, /Droid recibe como máximo 0 atributo/);
+  assert.ok(!/se define más abajo/.test(why), 'no debe esconder la causa real');
+  console.log('clases: causa real del error conservada');
+}
+
+// textProblems: el motivo de cada ⚠ de un texto, para la barra de estado
+{
+  const d = newDoc(), mk = (s) => { const r = addText(d, addPoint(d, 0, 0), s); return r.id ?? r; };
+  const c = mk('% class Droid:\n  Droid.hi(self):\n    "Hi"\n'), a = mk('$$R2D2:Droid("R2D2")$$'), b = mk('$$R2D2.hi()=$$'), ok = mk('$$x:3$$');
+  assert.deepEqual(textProblems(d, c), []);
+  assert.deepEqual(textProblems(d, ok), []);
+  assert.match(textProblems(d, a)[0], /Droid recibe como máximo 0 atributo/);
+  assert.match(textProblems(d, b)[0], /^R2D2\.hi\(\): «R2D2» no se pudo calcular \(.*Droid recibe/);
+  console.log('textProblems ok');
+}

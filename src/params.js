@@ -215,6 +215,23 @@ export function rootCause(doc, msg) {
   });
 }
 
+// Los problemas de un texto, con su motivo, para decirlos al tocarlo (barra de estado): un programa o bloque que no vale, una definicion que falla y las
+// salidas «expr=» que dan ⚠. Cada una con la causa real (rootCause), sin repetir. [] si el texto no tiene ninguno.
+export function textProblems(doc, tid) {
+  if (!doc.texts?.[tid] || !hasDefs(doc)) return [];
+  let st; try { st = textVars(doc); } catch (e) { return []; }
+  const out = [], add = (m) => { if (m && !out.includes(m)) out.push(m); };
+  if (st.blockErrs?.has(tid)) add(st.blockErrs.get(tid));
+  for (const [name, evs] of st.byName || []) if (evs.some((e) => e.tid === tid) && st.errs.has(name)) add(st.errs.get(name));
+  for (const [k, env] of st.outEnv || []) {
+    if (!k.startsWith(tid + ':')) continue;
+    const a = st.at?.get(k);
+    if (!a?.expr || st.defVal?.has(k)) continue;
+    try { evalExpr(a.expr, { vars: env, allowMat: true, allowCplx: true }); } catch (e) { add(`${a.expr}: ${rootCause(doc, e.message)}`); }
+  }
+  return out;
+}
+
 export function textVarErrors(doc) {
   syncUserUnits(doc);
   const ue = [...UDEF_ERR].map(([s, msg]) => ({ key: 'u|' + s + '|' + msg, msg: `${s}: ${msg}` })); // definiciones de unidad que no valen

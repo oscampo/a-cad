@@ -51,7 +51,7 @@ import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, d
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
-import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -148,8 +148,13 @@ function toast(msg, ms = 2600) {
   const t = $('toast');
   t.textContent = msg;
   t.classList.add('show');
+  // Con una ventana modal abierta, el aviso (dentro del lienzo) queda detras de ella y no se ve: pasa a la capa superior (popover), fija en la parte alta de la ventana.
+  const modal = !!document.querySelector('dialog[open]') && typeof t.showPopover === 'function';
+  const popOff = () => { try { if (t.matches(':popover-open')) t.hidePopover(); } catch (e) { /* sin popover */ } t.removeAttribute('popover'); t.classList.remove('toastTop'); };
+  popOff();
+  if (modal) { try { t.setAttribute('popover', 'manual'); t.classList.add('toastTop'); t.showPopover(); } catch (e) { popOff(); } }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); popOff(); }, ms);
 }
 // color de una serie de gráfica: «fg» es el del papel; en el modo Plano las series sin color propio usan la paleta clara (solo en pantalla: una exportación usa su propio fondo)
 const serCol = (s, o) => (s.color === 'fg' ? o.fg : themeName === 'blueprint' && s.ci !== undefined && o.bg === theme.bg ? GRAPH_COLORS_BP[s.ci] : s.color);
@@ -3419,10 +3424,13 @@ function askText(labelText, initial) {
 // Tras cambiar un texto: las variables que define («x:valor») no pueden chocar con una cota, repetirse ni fallar (un problema
 // que ya existia antes de la edicion no cuenta) y las cotas con formulas que las leen se recalculan. false: se deshizo todo.
 let txEditErr = ''; // el motivo del ultimo rechazo de textEditOk (el editor de matrices lo muestra en su linea de estado)
-function textEditOk(before, quiet = false) {
+// keep: el cambio es del usuario y se queda aunque destape un error en otra parte del archivo (el motivo sale en la barra de estado al tocar el texto con ⚠). Sin keep
+// (renombrar una variable, el editor de matrices) un error nuevo deshace todo.
+function textEditOk(before, quiet = false, keep = false) {
   txEditErr = '';
   const bad = textVarErrors(doc).find((e) => !before.some((b) => b.key === e.key));
-  if (bad) { txEditErr = bad.msg; rollback(); if (!quiet) toast(bad.msg); afterChange(); return false; }
+  if (bad && keep) txEditErr = bad.msg; // el motivo se ve al tocar el texto que muestra ⚠ (barra de estado)
+  else if (bad) { txEditErr = bad.msg; rollback(); if (!quiet) toast(bad.msg); afterChange(); return false; }
   if (usesTextVars(doc)) {
     const st = settle(doc, solve, []);
     if (!st.ok) { txEditErr = st.error || 'No se pudo: entra en conflicto con otras restricciones'; rollback(); if (!quiet) toast(txEditErr); afterChange(); return false; }
@@ -3605,7 +3613,7 @@ function commitTextEdit(enter = false) {
   pushUndo(); t.text = text;
   setEntered(enterNames(text));
   try {
-    if (!textEditOk(before)) { txLayout(); return false; }
+    if (!textEditOk(before, false, true)) { txLayout(); return false; }
     endTextLive(); afterChange();
   } finally { setEntered([]); }
   return true;
@@ -3623,7 +3631,7 @@ function commitTextLive(enter = false) {
   if (!reuse) doc.pts[pid].txOnly = true; // punto propio del texto: solo se ve al seleccionarlo
   const id = addText(doc, pid, text, { h: cur.tx.h ?? niceHeight(), ang: cur.tx.ang, anchor: text[0] === '%' ? 'tl' : cur.tx.anchor, color: cur.color, readable: cur.tx.readable, font: cur.tx.font }); // un script cuelga de su esquina superior: al expandirlo crece hacia abajo
   { const L = textMarginX(doc, pid); if (L != null && doc.pts[pid].x < L) doc.pts[pid].x = L; } // el texto nuevo no empieza a la izquierda del margen
-  if (!textEditOk(before)) return false;
+  if (!textEditOk(before, false, true)) return false;
   // La siguiente entrada va justo debajo de este texto (sea cual sea su altura): las entradas siguientes cuelgan de un cursor, y su texto se
   // coloca con el borde superior en el cursor.
   const t = doc.texts[id], P = doc.pts[pid], pose = textPose(doc, t), f = textFrame(shownText(doc, t), measureRel, pose.anchor);
@@ -4706,7 +4714,7 @@ function updateStatus(p) {
     if (s.k === 'pt') { const q = doc.pts[s.id]; txt = `Punto ${s.id} (${fmt(q.x)}, ${fmt(q.y)})${q.fixed ? ' fijo' : ''}${isMark(doc, s.id) ? ' · marca de referencia en ' + q.mark : ''}`; }
     else if (s.k === 'ln') { const [a, b] = lineEnds(s.id).map((i) => doc.pts[i]); txt = `${doc.lines[s.id].vec ? 'Vector' : 'Línea'} ${s.id}: ${doc.lines[s.id].vec ? 'magnitud' : 'longitud'} ${fmt(dist(a, b))}, ángulo ${fmt((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI)}°, ${ltLabel(doc.lines[s.id])}`; }
     else if (s.k === 'ci') txt = `Círculo ${s.id}: radio ${fmt(doc.circles[s.id].r)}, ${ltLabel(doc.circles[s.id])}`;
-    else if (s.k === 'tx') { const t = doc.texts[s.id]; txt = `Texto ${s.id}: “${t.text.split('\n')[0].slice(0, 24)}”, ${fmt(t.ang)}°, insercion ${t.anchor}${t.ref ? ', alineado con una línea' : ''}`; }
+    else if (s.k === 'tx') { const t = doc.texts[s.id]; txt = `Texto ${s.id}: “${t.text.split('\n')[0].slice(0, 24)}”, ${fmt(t.ang)}°, insercion ${t.anchor}${t.ref ? ', alineado con una línea' : ''}`; const pr = textProblems(doc, s.id); if (pr.length) txt += ` · ⚠ ${pr.slice(0, 3).join(' · ')}${pr.length > 3 ? ' …' : ''}`; }
     else if (s.k === 'sp') { const sp = doc.splines[s.id]; txt = `Spline ${s.id}: ${sp.pts.length} puntos, ${sp.closed ? 'cerrada' : 'abierta'}, ${ltLabel(sp)}`; }
     else if (s.k === 'el') { const g = ellipseOf(doc, doc.ellipses[s.id]); txt = `${isPartial(doc.ellipses[s.id]) ? `Arco elíptico ${s.id} de ${fmt((ellipseRange(doc, doc.ellipses[s.id], g).sweep * 180) / Math.PI)}°` : 'Elipse ' + s.id}: semiejes ${fmt(g.ra)} y ${fmt(g.rb)}, ${ltLabel(doc.ellipses[s.id])}`; }
     else if (s.k === 'ar') { const g = arcOf(doc, doc.arcs[s.id]); txt = `Arco ${s.id}: radio ${fmt(doc.arcs[s.id].r)}, ${fmt((g.sweep * 180) / Math.PI)}°, ${ltLabel(doc.arcs[s.id])}`; }
@@ -6747,7 +6755,7 @@ function openProps(h, extra) {
       const before = textVarErrors(doc);
       pushUndo(); propObj().text = ta.value;
       if (isSc() && !shc.checked) delete propObj().open;
-      if (textEditOk(before)) afterChange();
+      if (textEditOk(before, false, true)) afterChange();
     };
     // doble toque sobre una matriz: su editor de celdas. Si el texto es solo esa matriz, la ventana es la de matrices (sin etiqueta ni campo «Texto», como la de scripts); si trae
     // mas (otra formula, una salida), el campo «Texto» se queda debajo de la rejilla y lo que se escribe en uno se ve en el otro.
