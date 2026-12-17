@@ -51,7 +51,7 @@ import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, d
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
-import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -3424,12 +3424,12 @@ function askText(labelText, initial) {
 // Tras cambiar un texto: las variables que define («x:valor») no pueden chocar con una cota, repetirse ni fallar (un problema
 // que ya existia antes de la edicion no cuenta) y las cotas con formulas que las leen se recalculan. false: se deshizo todo.
 let txEditErr = ''; // el motivo del ultimo rechazo de textEditOk (el editor de matrices lo muestra en su linea de estado)
-// keep: el cambio es del usuario y se queda aunque destape un error en otra parte del archivo (se avisa cual; Deshacer lo revierte). Sin keep
+// keep: el cambio es del usuario y se queda aunque destape un error en otra parte del archivo (el motivo sale en la barra de estado al tocar el texto con ⚠). Sin keep
 // (renombrar una variable, el editor de matrices) un error nuevo deshace todo.
 function textEditOk(before, quiet = false, keep = false) {
   txEditErr = '';
   const bad = textVarErrors(doc).find((e) => !before.some((b) => b.key === e.key));
-  if (bad && keep) { txEditErr = bad.msg; if (!quiet) toast('⚠ ' + bad.msg + '\n' + tr('El cambio se aplicó; Deshacer lo revierte.'), 8000); }
+  if (bad && keep) txEditErr = bad.msg; // el motivo se ve al tocar el texto que muestra ⚠ (barra de estado)
   else if (bad) { txEditErr = bad.msg; rollback(); if (!quiet) toast(bad.msg); afterChange(); return false; }
   if (usesTextVars(doc)) {
     const st = settle(doc, solve, []);
@@ -4714,7 +4714,7 @@ function updateStatus(p) {
     if (s.k === 'pt') { const q = doc.pts[s.id]; txt = `Punto ${s.id} (${fmt(q.x)}, ${fmt(q.y)})${q.fixed ? ' fijo' : ''}${isMark(doc, s.id) ? ' · marca de referencia en ' + q.mark : ''}`; }
     else if (s.k === 'ln') { const [a, b] = lineEnds(s.id).map((i) => doc.pts[i]); txt = `${doc.lines[s.id].vec ? 'Vector' : 'Línea'} ${s.id}: ${doc.lines[s.id].vec ? 'magnitud' : 'longitud'} ${fmt(dist(a, b))}, ángulo ${fmt((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI)}°, ${ltLabel(doc.lines[s.id])}`; }
     else if (s.k === 'ci') txt = `Círculo ${s.id}: radio ${fmt(doc.circles[s.id].r)}, ${ltLabel(doc.circles[s.id])}`;
-    else if (s.k === 'tx') { const t = doc.texts[s.id]; txt = `Texto ${s.id}: “${t.text.split('\n')[0].slice(0, 24)}”, ${fmt(t.ang)}°, insercion ${t.anchor}${t.ref ? ', alineado con una línea' : ''}`; }
+    else if (s.k === 'tx') { const t = doc.texts[s.id]; txt = `Texto ${s.id}: “${t.text.split('\n')[0].slice(0, 24)}”, ${fmt(t.ang)}°, insercion ${t.anchor}${t.ref ? ', alineado con una línea' : ''}`; const pr = textProblems(doc, s.id); if (pr.length) txt += ` · ⚠ ${pr.slice(0, 3).join(' · ')}${pr.length > 3 ? ' …' : ''}`; }
     else if (s.k === 'sp') { const sp = doc.splines[s.id]; txt = `Spline ${s.id}: ${sp.pts.length} puntos, ${sp.closed ? 'cerrada' : 'abierta'}, ${ltLabel(sp)}`; }
     else if (s.k === 'el') { const g = ellipseOf(doc, doc.ellipses[s.id]); txt = `${isPartial(doc.ellipses[s.id]) ? `Arco elíptico ${s.id} de ${fmt((ellipseRange(doc, doc.ellipses[s.id], g).sweep * 180) / Math.PI)}°` : 'Elipse ' + s.id}: semiejes ${fmt(g.ra)} y ${fmt(g.rb)}, ${ltLabel(doc.ellipses[s.id])}`; }
     else if (s.k === 'ar') { const g = arcOf(doc, doc.arcs[s.id]); txt = `Arco ${s.id}: radio ${fmt(doc.arcs[s.id].r)}, ${fmt((g.sweep * 180) / Math.PI)}°, ${ltLabel(doc.arcs[s.id])}`; }

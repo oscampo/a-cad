@@ -1,7 +1,7 @@
 // Clases de valor (%class): instancias inmutables con atributos, métodos %Clase.metodo(self; …), typeof y objetos dentro de objetos.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addText } from '../src/model.js';
-import { textVars } from '../src/params.js';
+import { textVars, textProblems } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
 import { addGraph, computeGraph } from '../src/graphs.js';
 import { scriptStmt, shownSig } from '../src/tvars.js';
@@ -198,4 +198,15 @@ console.log('\n' + passed + ' pruebas de clases de valor');
   assert.match(why, /Droid recibe como máximo 0 atributo/);
   assert.ok(!/se define más abajo/.test(why), 'no debe esconder la causa real');
   console.log('clases: causa real del error conservada');
+}
+
+// textProblems: el motivo de cada ⚠ de un texto, para la barra de estado
+{
+  const d = newDoc(), mk = (s) => { const r = addText(d, addPoint(d, 0, 0), s); return r.id ?? r; };
+  const c = mk('% class Droid:\n  Droid.hi(self):\n    "Hi"\n'), a = mk('$$R2D2:Droid("R2D2")$$'), b = mk('$$R2D2.hi()=$$'), ok = mk('$$x:3$$');
+  assert.deepEqual(textProblems(d, c), []);
+  assert.deepEqual(textProblems(d, ok), []);
+  assert.match(textProblems(d, a)[0], /Droid recibe como máximo 0 atributo/);
+  assert.match(textProblems(d, b)[0], /^R2D2\.hi\(\): «R2D2» no se pudo calcular \(.*Droid recibe/);
+  console.log('textProblems ok');
 }

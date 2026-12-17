@@ -436,7 +436,6 @@ export const EN = {
   "línea {0}: sobra «{1}» (no hay un «{2}» que cerrar)": "line {0}: extra «{1}» (there is no «{2}» to close)",
   "línea {0}: «{1}» no cierra el «{2}» de la línea {3}": "line {0}: «{1}» does not close the «{2}» from line {3}",
   "línea {0}: falta cerrar «{1}»": "line {0}: missing closing for «{1}»",
-  "El cambio se aplicó; Deshacer lo revierte.": "The change was applied; Undo reverts it.",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",
