@@ -6,9 +6,9 @@ export const MAX_RECENT = 10;
 // Un dibujo sin nada no se guarda como reciente.
 export const isEmptyDoc = (d) => !d || (!Object.keys(d.pts || {}).length && !Object.keys(d.texts || {}).length && !Object.keys(d.lines || {}).length);
 
-// Entrada de la lista: { id, name, at, json (el dibujo ya serializado), view, ghPath, pts (cuantos puntos), tx (cuantos textos) }
-export function makeRecent(doc, { name = '', view = null, ghPath = null, docJson, now = Date.now() } = {}) {
-  return { id: now.toString(36) + Math.random().toString(36).slice(2, 7), name: String(name || ''), at: now, json: docJson, view, ghPath: ghPath || null, pts: Object.keys(doc.pts || {}).length, tx: Object.keys(doc.texts || {}).length };
+// Entrada de la lista: { id, name, at, json (el dibujo ya serializado), view, ghPath, fileSig (la firma del ultimo archivo guardado), dirty (habia cambios sin guardar), pts (cuantos puntos), tx (cuantos textos) }
+export function makeRecent(doc, { name = '', view = null, ghPath = null, docJson, fileSig = null, dirty = false, now = Date.now() } = {}) {
+  return { id: now.toString(36) + Math.random().toString(36).slice(2, 7), name: String(name || ''), at: now, json: docJson, view, ghPath: ghPath || null, fileSig: fileSig || null, dirty: !!dirty, pts: Object.keys(doc.pts || {}).length, tx: Object.keys(doc.texts || {}).length };
 }
 
 // Agrega e (la mas nueva primero). Un dibujo con el mismo nombre (no vacio) reemplaza al anterior: es el mismo archivo en otro momento. Pasa de max: se van los mas viejos.

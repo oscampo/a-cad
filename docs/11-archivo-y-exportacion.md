@@ -17,6 +17,14 @@ Aprende a guardar y abrir dibujos (también en un repositorio de GitHub) y a exp
 - ![Datos](icons/database.svg) **Datos**
 - ![Exportar](icons/export.svg) **Exportar…**
 
+## Cambios sin guardar
+
+El nombre del archivo (arriba a la derecha del dibujo) lleva un **\*** cuando hay cambios sin guardar: `pendulo.acad*`. Se quita al **Guardar** (cuando el archivo sale de verdad: si cierras la hoja de Compartir o cancelas el diálogo, sigue el \*), al **Guardar en GitHub**, y al volver con Deshacer al estado guardado. Abrir un archivo o empezar un dibujo nuevo parten sin \*. Un dibujo con contenido y sin nombre muestra `sin nombre*`.
+
+- El \* solo dice que el dibujo difiere de la última vez que lo guardaste **en un archivo o en GitHub**. No distingue a dónde: si lo descargaste pero querías subirlo a GitHub, no avisa.
+- En una descarga normal del navegador (sin diálogo de guardar) la app no puede saber si llegó a guardarse: se da por guardada al descargar.
+- En **Recientes**, un dibujo con cambios sin guardar lleva también el \*.
+
 ## Recientes
 
 Al empezar un dibujo nuevo, abrir otro archivo, un ejemplo o uno de GitHub, el dibujo que dejas queda guardado como **copia en este dispositivo**. **Archivo → Recientes…** (o un toque en el nombre del archivo, arriba a la derecha del dibujo) lista las últimas 10 copias con su fecha: **Abrir** guarda el dibujo actual y trae esa copia; **Quitar** la saca de la lista sin borrar ningún archivo.

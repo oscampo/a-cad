@@ -1,4 +1,4 @@
-<!-- es: 72f6119ff1 -->
+<!-- es: 0877d6adef -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -17,6 +17,14 @@ Learn to save and open drawings (also in a GitHub repository) and to export to P
 - **Insert**: image and library
 - ![Data](../icons/database.svg) **Data**
 - ![Export](../icons/export.svg) **Export…**
+
+## Unsaved changes
+
+The file name (top right of the drawing) carries a **\*** when there are unsaved changes: `pendulo.acad*`. It goes away on **Save** (when the file really goes out: if you close the Share sheet or cancel the dialog, the \* stays), on **Save to GitHub**, and when Undo takes the drawing back to the saved state. Opening a file or starting a new drawing begins without \*. A drawing with content and no name shows `sin nombre*`.
+
+- The \* only says the drawing differs from the last time you saved it **to a file or to GitHub**. It does not tell where: if you downloaded it but meant to push it to GitHub, it does not warn.
+- With a normal browser download (no save dialog) the app cannot know whether it was actually saved: it is considered saved when downloaded.
+- In **Recent**, a drawing with unsaved changes also carries the \*.
 
 ## Recent
 
