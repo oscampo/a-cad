@@ -11,10 +11,20 @@ Aprende a guardar y abrir dibujos (también en un repositorio de GitHub) y a exp
 ![Archivo](icons/save.svg) **Botón Archivo** (barra, entre el menú y la ayuda) abre el [desplegable](desplegables.md#archivo) con:
 
 - ![Nuevo dibujo](icons/file-plus.svg) **Nuevo**, ![Abrir](icons/folder-open.svg) **Abrir** y ![Guardar](icons/save.svg) **Guardar**
+- ![Recientes](icons/folder-open.svg) **Recientes…**: saltar a un dibujo que dejaste (ver [Recientes](#recientes))
 - **GitHub**: abrir, guardar y configurar
 - **Insertar**: imagen y biblioteca
 - ![Datos](icons/database.svg) **Datos**
 - ![Exportar](icons/export.svg) **Exportar…**
+
+## Recientes
+
+Al empezar un dibujo nuevo, abrir otro archivo, un ejemplo o uno de GitHub, el dibujo que dejas queda guardado como **copia en este dispositivo**. **Archivo → Recientes…** (o un toque en el nombre del archivo, arriba a la derecha del dibujo) lista las últimas 10 copias con su fecha: **Abrir** guarda el dibujo actual y trae esa copia; **Quitar** la saca de la lista sin borrar ningún archivo.
+
+- Son copias, **no los archivos**: la app no tiene acceso a la carpeta de donde abriste el archivo. Si cambias el original en otro lugar (Drive, tu PC), la copia sigue siendo la de cuando lo dejaste.
+- Dos dibujos con el mismo nombre ocupan un solo lugar: la copia más nueva reemplaza a la anterior. Un dibujo sin nombre nunca reemplaza a otro.
+- Un dibujo vacío no se guarda. Empezar uno nuevo ya no pregunta «¿se pierde lo no guardado?»: el anterior queda en Recientes (si el dispositivo no puede guardarlo, sí pregunta).
+- Al volver a una copia se pierde el historial de deshacer.
 
 ## Exportar
 
