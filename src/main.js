@@ -3612,6 +3612,7 @@ function startTextEdit(id, p) {
   txLayout(); draw();
   const k = textTapCaret(t, ed, p);
   txLive.focus(); txLive.setSelectionRange(k, k); ccClose();
+  updateStatus(); // el motivo de los ⚠ de este texto (con el dedo no hay movimiento del puntero que lo actualice)
   tapLog('ed:open');
 }
 function txEditLayout() {
@@ -4742,6 +4743,11 @@ function ltLabel(o) {
   return `línea ${lt.label.toLowerCase()}${o.ls && o.ls !== 1 ? ' ×' + o.ls : ''}`;
 }
 
+// Los motivos de los ⚠ de un texto, uno por linea: «Texto t12: motivo1\nmotivo2…». La barra se desplaza si no caben; solo un exceso enorme (50) se cuenta.
+function problemLines(id, pr) {
+  const shown = pr.slice(0, 50), more = pr.length - shown.length;
+  return `Texto ${id}: ${shown.join('\n')}${more > 0 ? '\n' + `… y ${more} más` : ''}`;
+}
 function updateStatus(p) {
   let txt = (toolName === 'earc' && (pending?.g ? 'Elipse parcial: arrastra sobre la elipse punteada desde donde empieza el tramo hasta donde termina (o toca el inicio y luego el fin). Esc cancela.' : HINTS.earc)) || HINTS[tool];
   if (sel.length === 1) {
@@ -4749,20 +4755,24 @@ function updateStatus(p) {
     if (s.k === 'pt') { const q = doc.pts[s.id]; txt = `Punto ${s.id} (${fmt(q.x)}, ${fmt(q.y)})${q.fixed ? ' fijo' : ''}${isMark(doc, s.id) ? ' · marca de referencia en ' + q.mark : ''}`; }
     else if (s.k === 'ln') { const [a, b] = lineEnds(s.id).map((i) => doc.pts[i]); txt = `${doc.lines[s.id].vec ? 'Vector' : 'Línea'} ${s.id}: ${doc.lines[s.id].vec ? 'magnitud' : 'longitud'} ${fmt(dist(a, b))}, ángulo ${fmt((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI)}°, ${ltLabel(doc.lines[s.id])}`; }
     else if (s.k === 'ci') txt = `Círculo ${s.id}: radio ${fmt(doc.circles[s.id].r)}, ${ltLabel(doc.circles[s.id])}`;
-    else if (s.k === 'tx') { const t = doc.texts[s.id]; txt = `Texto ${s.id}: “${t.text.split('\n')[0].slice(0, 24)}”, ${fmt(t.ang)}°, insercion ${t.anchor}${t.ref ? ', alineado con una línea' : ''}`; const pr = textProblems(doc, s.id); if (pr.length) txt += ` · ⚠ ${pr.slice(0, 3).join(' · ')}${pr.length > 3 ? ' …' : ''}`; }
+    else if (s.k === 'tx') { const t = doc.texts[s.id]; txt = `Texto ${s.id}: “${t.text.split('\n')[0].slice(0, 24)}”, ${fmt(t.ang)}°, insercion ${t.anchor}${t.ref ? ', alineado con una línea' : ''}`; const pr = textProblems(doc, s.id); if (pr.length) txt += '\n' + problemLines(s.id, pr); }
     else if (s.k === 'sp') { const sp = doc.splines[s.id]; txt = `Spline ${s.id}: ${sp.pts.length} puntos, ${sp.closed ? 'cerrada' : 'abierta'}, ${ltLabel(sp)}`; }
     else if (s.k === 'el') { const g = ellipseOf(doc, doc.ellipses[s.id]); txt = `${isPartial(doc.ellipses[s.id]) ? `Arco elíptico ${s.id} de ${fmt((ellipseRange(doc, doc.ellipses[s.id], g).sweep * 180) / Math.PI)}°` : 'Elipse ' + s.id}: semiejes ${fmt(g.ra)} y ${fmt(g.rb)}, ${ltLabel(doc.ellipses[s.id])}`; }
     else if (s.k === 'ar') { const g = arcOf(doc, doc.arcs[s.id]); txt = `Arco ${s.id}: radio ${fmt(doc.arcs[s.id].r)}, ${fmt((g.sweep * 180) / Math.PI)}°, ${ltLabel(doc.arcs[s.id])}`; }
     else if (s.k === 'ha') txt = `Relleno ${s.id} seleccionado`;
     else if (s.k === 'co') txt = `Restricción/cota ${doc.cons[s.id]?.name || s.id} seleccionada`;
   } else if (sel.length > 1) txt = `${sel.length} objetos seleccionados: ${sel.slice(0, 6).map((q) => q.id).join(', ')}${sel.length > 6 ? '…' : ''}`; // sus nombres, para poder referenciarlos
+  { // editando un texto en el lugar (un toque sobre el): el motivo de sus ⚠ en la barra, como con el texto seleccionado
+    const ed = txState?.edit && doc.texts[txState.edit] ? txState.edit : null, pr = ed ? textProblems(doc, ed) : [];
+    if (pr.length) txt = problemLines(ed, pr);
+  }
   const gn = selMulti && selMulti.owner === sel ? multiGraphs().size : 0;
   if (gn && (sel.length || gn > 1)) txt = `${sel.length + gn} objetos seleccionados (${gn} gráfica${gn === 1 ? '' : 's'})`;
   if (p && tool !== 'select') { const m = snapAt(p.x, p.y); txt += `   (${fmt(m.x)}, ${fmt(m.y)})${m.type !== 'free' ? ' ' + { pt: 'punto', ln: 'sobre línea', ci: 'sobre círculo' }[m.type] : ''}`; }
   statusOwner = null;
   { const ow = genOwners(doc, sel); if (ow.length) { statusOwner = ow[0]; txt += ` · generado por el texto ${ow.join(', ')} (toca aquí para verlo)`; } } // lo generado por un script: de que texto viene
   $('status').style.cursor = statusOwner ? 'pointer' : '';
-  $('status').textContent = txt;
+  $('status').textContent = txt; $('status').classList.toggle('multi', txt.includes('\n'));
 }
 // Centra la vista en un texto (el que genero lo seleccionado, que puede estar fuera de lo que se ve).
 function showText(id) {

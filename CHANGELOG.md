@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- Textos de cálculo: **al tocar un texto con ⚠ (edición en el lugar), la barra de estado lista el motivo de cada falla**, una por línea (`Texto t12: motivo` y debajo las demás), con barra de desplazamiento si no caben. Antes solo aparecía, en una línea, al seleccionarlo con una caja de selección.
 - Archivo: **Recientes…** (Archivo, o un toque en el nombre del archivo). Al empezar un dibujo nuevo, abrir otro archivo, un ejemplo o uno de GitHub, el dibujo que dejas queda como copia en este dispositivo (las últimas 10) para saltar de uno a otro con un toque. Son copias, no los archivos originales; empezar un dibujo nuevo ya no pregunta si se pierde lo no guardado.
 
 - Cálculo: **`traces(valor; "etiqueta")`**, para ver valores intermedios dentro de un script o de una función. Devuelve el mismo valor (se puede envolver cualquier expresión: `y:traces(x^2; "y")`) y deja una fila en el nuevo panel **Rastro**, que se abre con el botón «Rastro (n)» de la barra de estado (aparece cuando hay filas) y se puede copiar. Registra hasta 500 filas del cálculo de los textos, en el orden en que se calcularon, con las instancias de clases como su constructor y las matrices con su tamaño. En gráficas, actuadores y simulaciones solo devuelve el valor, para no llenar el rastro con miles de muestras.
