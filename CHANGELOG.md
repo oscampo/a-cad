@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- Archivo: **pestañas** para saltar entre los dibujos de Recientes. Con más de un dibujo aparece una barra bajo las herramientas (orden fijo, `+` para uno nuevo, `×` para cerrar; con `*` pide confirmación). Solo la pestaña activa está viva: al saltar, el dibujo que dejas se guarda como copia y pierde su historial de deshacer.
 - Archivo: **el nombre del archivo lleva `*` cuando hay cambios sin guardar** (`pendulo.acad*`, `sin nombre*`). Se quita al guardar (el archivo debe salir de verdad: cancelar la hoja de Compartir lo deja), al guardar en GitHub y al volver con Deshacer al estado guardado. También aparece en **Recientes**. Un autoguardado de antes de esta versión muestra `*` hasta el primer guardado o apertura.
 - Textos de cálculo: **al tocar un texto con ⚠ (edición en el lugar), la barra de estado lista el motivo de cada falla**, una por línea (`Texto t12: motivo` y debajo las demás), con barra de desplazamiento si no caben. Antes solo aparecía, en una línea, al seleccionarlo con una caja de selección.
 - Archivo: **Recientes…** (Archivo, o un toque en el nombre del archivo). Al empezar un dibujo nuevo, abrir otro archivo, un ejemplo o uno de GitHub, el dibujo que dejas queda como copia en este dispositivo (las últimas 10) para saltar de uno a otro con un toque. Son copias, no los archivos originales; empezar un dibujo nuevo ya no pregunta si se pierde lo no guardado.

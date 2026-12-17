@@ -25,6 +25,17 @@ El nombre del archivo (arriba a la derecha del dibujo) lleva un **\*** cuando ha
 - En una descarga normal del navegador (sin diálogo de guardar) la app no puede saber si llegó a guardarse: se da por guardada al descargar.
 - En **Recientes**, un dibujo con cambios sin guardar lleva también el \*.
 
+## Pestañas
+
+Cuando hay más de un dibujo (el actual y al menos una copia de [Recientes](#recientes)), aparece una **barra de pestañas** bajo la barra de herramientas. Cada pestaña es un dibujo; toca una para saltar a ella, **+** empieza un dibujo nuevo y **×** cierra la pestaña.
+
+- El **orden es fijo**: cada dibujo ocupa su lugar cuando se abre, y saltar entre pestañas no las reordena. Los dibujos sin nombre se numeran (`sin nombre`, `sin nombre 2`).
+- Las pestañas son las mismas copias de Recientes: **solo la activa está “viva”**. Al saltar, el dibujo que dejas se guarda como copia y se pierde su historial de deshacer.
+- **Cerrar** una pestaña descarta ese dibujo (su copia puede ser el único lugar donde están sus cambios): si lleva `*`, pide confirmación. Cerrar la activa abre la siguiente (o la anterior).
+- Un dibujo vacío no se guarda al dejarlo: su pestaña desaparece al saltar a otra.
+- Mientras se cambia de pestaña, los toques siguientes se ignoran.
+- **Archivo → Recientes…** sigue mostrando la lista completa.
+
 ## Recientes
 
 Al empezar un dibujo nuevo, abrir otro archivo, un ejemplo o uno de GitHub, el dibujo que dejas queda guardado como **copia en este dispositivo**. **Archivo → Recientes…** (o un toque en el nombre del archivo, arriba a la derecha del dibujo) lista las últimas 10 copias con su fecha: **Abrir** guarda el dibujo actual y trae esa copia; **Quitar** la saca de la lista sin borrar ningún archivo.

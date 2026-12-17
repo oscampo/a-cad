@@ -1,4 +1,4 @@
-<!-- es: 0877d6adef -->
+<!-- es: 0e2fbe740b -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -25,6 +25,17 @@ The file name (top right of the drawing) carries a **\*** when there are unsaved
 - The \* only says the drawing differs from the last time you saved it **to a file or to GitHub**. It does not tell where: if you downloaded it but meant to push it to GitHub, it does not warn.
 - With a normal browser download (no save dialog) the app cannot know whether it was actually saved: it is considered saved when downloaded.
 - In **Recent**, a drawing with unsaved changes also carries the \*.
+
+## Tabs
+
+When there is more than one drawing (the current one and at least one copy from [Recent](#recent)), a **tab bar** appears under the toolbar. Each tab is a drawing; tap one to jump to it, **+** starts a new drawing and **×** closes the tab.
+
+- The **order is fixed**: each drawing takes its place when opened, and jumping between tabs does not reorder them. Drawings with no name are numbered (`sin nombre`, `sin nombre 2`).
+- The tabs are the same copies as Recent: **only the active one is “live”**. When you jump, the drawing you leave is kept as a copy and its undo history is lost.
+- **Closing** a tab discards that drawing (its copy may be the only place its changes are): if it carries `*`, it asks first. Closing the active one opens the next (or the previous).
+- An empty drawing is not kept when you leave it: its tab disappears when you jump to another.
+- While switching tabs, further taps are ignored.
+- **File → Recent…** still shows the full list.
 
 ## Recent
 
