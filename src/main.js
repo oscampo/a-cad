@@ -3424,10 +3424,13 @@ function askText(labelText, initial) {
 // Tras cambiar un texto: las variables que define («x:valor») no pueden chocar con una cota, repetirse ni fallar (un problema
 // que ya existia antes de la edicion no cuenta) y las cotas con formulas que las leen se recalculan. false: se deshizo todo.
 let txEditErr = ''; // el motivo del ultimo rechazo de textEditOk (el editor de matrices lo muestra en su linea de estado)
-function textEditOk(before, quiet = false) {
+// keep: el cambio es del usuario y se queda aunque destape un error en otra parte del archivo (se avisa cual; Deshacer lo revierte). Sin keep
+// (renombrar una variable, el editor de matrices) un error nuevo deshace todo.
+function textEditOk(before, quiet = false, keep = false) {
   txEditErr = '';
   const bad = textVarErrors(doc).find((e) => !before.some((b) => b.key === e.key));
-  if (bad) { txEditErr = bad.msg; rollback(); if (!quiet) toast(bad.msg); afterChange(); return false; }
+  if (bad && keep) { txEditErr = bad.msg; if (!quiet) toast('⚠ ' + bad.msg + '\n' + tr('El cambio se aplicó; Deshacer lo revierte.'), 8000); }
+  else if (bad) { txEditErr = bad.msg; rollback(); if (!quiet) toast(bad.msg); afterChange(); return false; }
   if (usesTextVars(doc)) {
     const st = settle(doc, solve, []);
     if (!st.ok) { txEditErr = st.error || 'No se pudo: entra en conflicto con otras restricciones'; rollback(); if (!quiet) toast(txEditErr); afterChange(); return false; }
@@ -3610,7 +3613,7 @@ function commitTextEdit(enter = false) {
   pushUndo(); t.text = text;
   setEntered(enterNames(text));
   try {
-    if (!textEditOk(before)) { txLayout(); return false; }
+    if (!textEditOk(before, false, true)) { txLayout(); return false; }
     endTextLive(); afterChange();
   } finally { setEntered([]); }
   return true;
@@ -3628,7 +3631,7 @@ function commitTextLive(enter = false) {
   if (!reuse) doc.pts[pid].txOnly = true; // punto propio del texto: solo se ve al seleccionarlo
   const id = addText(doc, pid, text, { h: cur.tx.h ?? niceHeight(), ang: cur.tx.ang, anchor: text[0] === '%' ? 'tl' : cur.tx.anchor, color: cur.color, readable: cur.tx.readable, font: cur.tx.font }); // un script cuelga de su esquina superior: al expandirlo crece hacia abajo
   { const L = textMarginX(doc, pid); if (L != null && doc.pts[pid].x < L) doc.pts[pid].x = L; } // el texto nuevo no empieza a la izquierda del margen
-  if (!textEditOk(before)) return false;
+  if (!textEditOk(before, false, true)) return false;
   // La siguiente entrada va justo debajo de este texto (sea cual sea su altura): las entradas siguientes cuelgan de un cursor, y su texto se
   // coloca con el borde superior en el cursor.
   const t = doc.texts[id], P = doc.pts[pid], pose = textPose(doc, t), f = textFrame(shownText(doc, t), measureRel, pose.anchor);
@@ -6752,7 +6755,7 @@ function openProps(h, extra) {
       const before = textVarErrors(doc);
       pushUndo(); propObj().text = ta.value;
       if (isSc() && !shc.checked) delete propObj().open;
-      if (textEditOk(before)) afterChange();
+      if (textEditOk(before, false, true)) afterChange();
     };
     // doble toque sobre una matriz: su editor de celdas. Si el texto es solo esa matriz, la ventana es la de matrices (sin etiqueta ni campo «Texto», como la de scripts); si trae
     // mas (otra formula, una salida), el campo «Texto» se queda debajo de la rejilla y lo que se escribe en uno se ve en el otro.
