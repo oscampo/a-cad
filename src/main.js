@@ -4743,9 +4743,9 @@ function ltLabel(o) {
   return `línea ${lt.label.toLowerCase()}${o.ls && o.ls !== 1 ? ' ×' + o.ls : ''}`;
 }
 
-// Los motivos de los ⚠ de un texto, uno por linea: «Texto t12: motivo1\nmotivo2…». Con mas de 6, el resto se cuenta.
+// Los motivos de los ⚠ de un texto, uno por linea: «Texto t12: motivo1\nmotivo2…». La barra se desplaza si no caben; solo un exceso enorme (50) se cuenta.
 function problemLines(id, pr) {
-  const shown = pr.slice(0, 6), more = pr.length - shown.length;
+  const shown = pr.slice(0, 50), more = pr.length - shown.length;
   return `Texto ${id}: ${shown.join('\n')}${more > 0 ? '\n' + `… y ${more} más` : ''}`;
 }
 function updateStatus(p) {
