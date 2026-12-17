@@ -328,7 +328,7 @@ async function openRecent(e, { discard = false } = {}) {
   try {
     let d; try { d = JSON.parse(e.json); } catch { toast('No se pudo abrir: la copia está dañada'); return; }
     if (!discard) await stashCurrent();
-    try { await recentsDel(e.id); } catch { /* queda en la lista */ }
+    try { await recentsDel(e.id); tabList = tabList.filter((q) => q.id !== e.id); } catch { /* queda en la lista */ } // ya no es una copia: es el dibujo actual (si no, saldria dos veces)
     opts.ghPath = e.ghPath || null; loadDoc(d); opts.fileBase = e.name || '';
     if (e.view) view = e.view; else fitView();
     afterChange(); opts.fileSig = e.fileSig || null; opts.tabOrd = e.ord || e.at; updateFileTag(); persist(); toast('Abierto: ' + (e.name || 'sin nombre'));
@@ -5001,7 +5001,7 @@ function loadDoc(d) {
   if (nSub) setTimeout(() => toast(`Subíndices actualizados en ${nSub} texto${nSub > 1 ? 's' : ''}: nombre_(texto) pasó a nombre_{texto} (el paréntesis es la posición en un vector)`), 2600);
   if (!(doc.tEnd > 0)) { const m = Math.max(0, ...Object.values(doc.graphs || {}).map((g) => Number(g.t1) || 0)); if (m > 0) doc.tEnd = m; } // dibujos anteriores: el tiempo final de sus graficas
   for (const g of Object.values(doc.graphs || {})) delete g.t1; // una grafica ya no tiene tiempo final propio: lo define el reproductor
-  undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null; opts.tabOrd = Date.now(); // un dibujo abierto, nuevo o de un ejemplo ocupa una pestaña nueva, al final
+  undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null; refreshTabs(); opts.tabOrd = Date.now(); // un dibujo abierto, nuevo o de un ejemplo ocupa una pestaña nueva, al final
   setAngleMode(doc);
   fillDimUnits(doc); // cotas guardadas como «2'cm»: la etiqueta dice «2 cm»
   ensureImagePoints(doc); syncImages(doc); // imagenes de dibujos anteriores: su punto de insercion
@@ -7637,7 +7637,7 @@ $('ltDel').onclick = () => {
 // Dejar un dibujo (nuevo, abrir otro, ejemplo, GitHub) lo guarda como copia en «Recientes» de este dispositivo; solo si eso falla se pregunta antes de perderlo.
 async function stashCurrent() {
   if (isEmptyDoc(doc)) return true;
-  try { await recentsPut(makeRecent(doc, { name: opts.fileBase, view, ghPath: opts.ghPath, docJson: JSON.stringify(docOut(doc)), fileSig: opts.fileSig, dirty: unsavedNow(), ord: opts.tabOrd })); refreshTabs(); return true; } catch { return false; }
+  try { await recentsPut(makeRecent(doc, { name: opts.fileBase, view, ghPath: opts.ghPath, docJson: JSON.stringify(docOut(doc)), fileSig: opts.fileSig, dirty: unsavedNow(), ord: opts.tabOrd })); return true; } catch { return false; } // sin refrescar las pestañas aqui: el dibujo sigue siendo el actual y saldria duplicado hasta que se cargue el otro (loadDoc las refresca)
 }
 $('fNew').onclick = async () => { if (!(await stashCurrent()) && !confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) return; loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); markSaved(); };
 $('fSave').onclick = () => { let sig = null; saveFile(doc.lib?.on ? LIB_EXT : FILE_EXT, '', () => { sig = docSig(); return new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: FILE_MIME }); }, () => markSaved(sig)); };
