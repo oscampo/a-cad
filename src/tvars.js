@@ -929,7 +929,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
           try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; if (!asFormula && /^No reconozco/.test(why) && !String(e2.message).includes(why)) why = `${why}. Como fórmula tampoco se puede: ${e2.message}`; }
         }
         if (asFormula) val = { fn: { params: [], body, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
-        else { val = null; ixfull = null; st.bad.add(k); st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
+        else { val = null; ixfull = null; st.bad.add(k); if (!(st.errs.has(e.name) && String(why).startsWith(`No reconozco «${e.name}»`))) st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); /* releer la propia definicion que ya fallo no es la causa: se conserva el primer motivo */ if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
       }
     }
     if (val) failed.delete(ixfull ? ixbase : e.name); else failed.add(e.name);

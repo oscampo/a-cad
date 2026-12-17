@@ -148,8 +148,13 @@ function toast(msg, ms = 2600) {
   const t = $('toast');
   t.textContent = msg;
   t.classList.add('show');
+  // Con una ventana modal abierta, el aviso (dentro del lienzo) queda detras de ella y no se ve: pasa a la capa superior (popover), fija en la parte alta de la ventana.
+  const modal = !!document.querySelector('dialog[open]') && typeof t.showPopover === 'function';
+  const popOff = () => { try { if (t.matches(':popover-open')) t.hidePopover(); } catch (e) { /* sin popover */ } t.removeAttribute('popover'); t.classList.remove('toastTop'); };
+  popOff();
+  if (modal) { try { t.setAttribute('popover', 'manual'); t.classList.add('toastTop'); t.showPopover(); } catch (e) { popOff(); } }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); popOff(); }, ms);
 }
 // color de una serie de gráfica: «fg» es el del papel; en el modo Plano las series sin color propio usan la paleta clara (solo en pantalla: una exportación usa su propio fondo)
 const serCol = (s, o) => (s.color === 'fg' ? o.fg : themeName === 'blueprint' && s.ci !== undefined && o.bg === theme.bg ? GRAPH_COLORS_BP[s.ci] : s.color);

@@ -185,3 +185,17 @@ t('instancias y listas se guardan como texto: num2str(o; "exacto") y str2num las
   setDecimal('.');
 });
 console.log('\n' + passed + ' pruebas de clases de valor');
+
+// Quitar un atributo a una clase con instancias ya creadas: el motivo que se dice es el de la instancia (aridad del constructor),
+// no el de una lectura posterior de la misma variable («R2D2:append(R2D2; …)» → «se define más abajo»)
+{
+  const d = newDoc(), mk = (s) => addText(d, addPoint(d, 0, 0), s);
+  const c = mk('% class Droid(name):\n  Droid.hi(self):\n    "Hi " + self.name\n');
+  mk('$$R2D2:Droid("R2D2")$$'); mk('$$R2D2:append(R2D2;"fab";"Cybot")$$');
+  const id = c.id ?? c;
+  d.texts[id].text = '% class Droid:\n  Droid.hi(self):\n    "Hi"\n';
+  const why = textVars(d).errs.get('R2D2');
+  assert.match(why, /Droid recibe como máximo 0 atributo/);
+  assert.ok(!/se define más abajo/.test(why), 'no debe esconder la causa real');
+  console.log('clases: causa real del error conservada');
+}
