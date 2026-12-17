@@ -3612,6 +3612,7 @@ function startTextEdit(id, p) {
   txLayout(); draw();
   const k = textTapCaret(t, ed, p);
   txLive.focus(); txLive.setSelectionRange(k, k); ccClose();
+  updateStatus(); // el motivo de los ⚠ de este texto (con el dedo no hay movimiento del puntero que lo actualice)
   tapLog('ed:open');
 }
 function txEditLayout() {
@@ -4756,6 +4757,10 @@ function updateStatus(p) {
     else if (s.k === 'ha') txt = `Relleno ${s.id} seleccionado`;
     else if (s.k === 'co') txt = `Restricción/cota ${doc.cons[s.id]?.name || s.id} seleccionada`;
   } else if (sel.length > 1) txt = `${sel.length} objetos seleccionados: ${sel.slice(0, 6).map((q) => q.id).join(', ')}${sel.length > 6 ? '…' : ''}`; // sus nombres, para poder referenciarlos
+  { // editando un texto en el lugar (un toque sobre el): el motivo de sus ⚠ en la barra, como con el texto seleccionado
+    const ed = txState?.edit && doc.texts[txState.edit] ? txState.edit : null, pr = ed ? textProblems(doc, ed) : [];
+    if (pr.length) txt = `⚠ ${pr.slice(0, 3).join(' · ')}${pr.length > 3 ? ' …' : ''}`;
+  }
   const gn = selMulti && selMulti.owner === sel ? multiGraphs().size : 0;
   if (gn && (sel.length || gn > 1)) txt = `${sel.length + gn} objetos seleccionados (${gn} gráfica${gn === 1 ? '' : 's'})`;
   if (p && tool !== 'select') { const m = snapAt(p.x, p.y); txt += `   (${fmt(m.x)}, ${fmt(m.y)})${m.type !== 'free' ? ' ' + { pt: 'punto', ln: 'sobre línea', ci: 'sobre círculo' }[m.type] : ''}`; }
