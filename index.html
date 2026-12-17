@@ -64,7 +64,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } /* sin zoom por doble toque en ninguna zona (el lienzo lo reduce a none) */
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.3 -apple-system, system-ui, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none; }
-body { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body { display: grid; grid-template-rows: auto auto 1fr auto; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); align-items: center; }
 #bar .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
 button, select, input { font: inherit; color: var(--fg); }
@@ -73,6 +73,14 @@ button:hover { border-color: var(--muted); }
 button.on, button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 button:disabled { opacity: .35; cursor: default; }
 main { display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
+body > header { grid-row: 1; } body > #tabBar { grid-row: 2; } body > main { grid-row: 3; } body > footer { grid-row: 4; }
+#tabBar { display: flex; align-items: flex-end; gap: 2px; padding: 4px 6px 0; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--line); background: var(--panel); }
+#tabBar[hidden] { display: none; }
+.tab { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; max-width: 220px; min-height: 36px; padding: 0 4px 0 12px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--bg); color: var(--muted); cursor: pointer; user-select: none; }
+.tab.on { color: var(--fg); font-weight: 600; box-shadow: 0 2px 0 var(--bg); margin-bottom: -1px; border-color: var(--muted); }
+.tabLb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabx, .tabAdd { min-height: 28px; min-width: 28px; padding: 0; border: 0; background: none; color: var(--muted); border-radius: 6px; font-size: 18px; line-height: 1; }
+.tabAdd { align-self: center; margin-left: 4px; }
 #stage { position: relative; min-width: 0; min-height: 0; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 /* Barra de desplazamiento vertical en vista de pagina: delgada, se ensancha al pasar el puntero o al arrastrar */
@@ -469,6 +477,7 @@ body.nopanel #panel { display: none; }
   <button class="grp" data-group="file" data-icon="save"><i></i><b class="chev"></b></button>
   <button id="tHelp" data-icon="help" title="Ayuda y documentación" aria-label="Ayuda"><i></i></button>
 </header>
+<div id="tabBar" role="tablist" hidden></div>
 <main>
   <div id="stage"><canvas id="cv"></canvas><div id="pgScroll" hidden title="Recorrer la página"><div id="pgThumb"></div></div><div id="txLiveBox" hidden><button id="txCc" type="button" title="Sugerencias: variables, funciones y bibliotecas (Ctrl+Espacio)" aria-label="Sugerencias">ƒx</button><textarea id="txLive" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Entrada de texto"></textarea></div><div id="ccPop" hidden><ul id="ccList" role="listbox" aria-label="Sugerencias"></ul><div id="ccDet"></div></div><div id="ccParam" hidden></div><div id="linkChip" hidden role="toolbar" aria-label="Enlaces del texto"></div><div id="toast"></div>
   <div id="simBar" hidden><button id="simBack" title="Paso atrás (1/100 del tiempo total)">◀|</button><button id="simPlay" title="Reproducir o pausar">▶</button><button id="simFwd" title="Paso adelante (1/100 del tiempo total)">|▶</button><input id="simRange" type="range" min="0" max="10" step="0.01" value="0" aria-label="Tiempo"><label>t <input id="simT" inputmode="decimal" size="5" value="0"></label><label>hasta <input id="simTmax" inputmode="decimal" size="4" value="10"></label><button id="simLoop" title="Repetir en ciclo (loop)">↻</button><button id="simPP" title="Vaivén (ping-pong)">⇄</button><select id="simSpeed" title="Velocidad de reproducción"><option value="0.5">0.5x</option><option value="1" selected>1.0x</option><option value="1.5">1.5x</option><option value="2">2.0x</option></select><button id="simStop" title="Detener la simulación y volver al dibujo">Detener</button></div>

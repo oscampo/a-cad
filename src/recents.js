@@ -7,8 +7,16 @@ export const MAX_RECENT = 10;
 export const isEmptyDoc = (d) => !d || (!Object.keys(d.pts || {}).length && !Object.keys(d.texts || {}).length && !Object.keys(d.lines || {}).length);
 
 // Entrada de la lista: { id, name, at, json (el dibujo ya serializado), view, ghPath, fileSig (la firma del ultimo archivo guardado), dirty (habia cambios sin guardar), pts (cuantos puntos), tx (cuantos textos) }
-export function makeRecent(doc, { name = '', view = null, ghPath = null, docJson, fileSig = null, dirty = false, now = Date.now() } = {}) {
-  return { id: now.toString(36) + Math.random().toString(36).slice(2, 7), name: String(name || ''), at: now, json: docJson, view, ghPath: ghPath || null, fileSig: fileSig || null, dirty: !!dirty, pts: Object.keys(doc.pts || {}).length, tx: Object.keys(doc.texts || {}).length };
+export function makeRecent(doc, { name = '', view = null, ghPath = null, docJson, fileSig = null, dirty = false, ord = null, now = Date.now() } = {}) {
+  return { id: now.toString(36) + Math.random().toString(36).slice(2, 7), name: String(name || ''), at: now, json: docJson, view, ghPath: ghPath || null, fileSig: fileSig || null, dirty: !!dirty, ord: ord || now, pts: Object.keys(doc.pts || {}).length, tx: Object.keys(doc.texts || {}).length };
+}
+
+// Las pestañas: el dibujo actual (cur: { ord, name, dirty }) y las copias, en un orden FIJO (ord: cuando cada dibujo abrio su lugar; no cambia al saltar de uno a otro).
+// Un dibujo sin nombre se numera por su lugar («sin nombre», «sin nombre 2»…). Devuelve [{ cur, entry, name, dirty, label }].
+export function tabItems(list, cur) {
+  const items = [...list.map((e) => ({ cur: false, entry: e, ord: e.ord || e.at, name: e.name, dirty: !!e.dirty })), { cur: true, entry: null, ord: cur.ord || Infinity, name: cur.name || '', dirty: !!cur.dirty }].sort((a, b) => a.ord - b.ord);
+  let n = 0;
+  return items.map((t) => ({ ...t, label: (t.name || (++n > 1 ? 'sin nombre ' + n : 'sin nombre')) + (t.dirty ? '*' : '') }));
 }
 
 // Agrega e (la mas nueva primero). Un dibujo con el mismo nombre (no vacio) reemplaza al anterior: es el mismo archivo en otro momento. Pasa de max: se van los mas viejos.

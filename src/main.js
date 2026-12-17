@@ -52,7 +52,7 @@ import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, d
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
-import { makeRecent, isEmptyDoc, recentsAll, recentsPut, recentsDel } from './recents.js';
+import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
 import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
@@ -320,6 +320,54 @@ function renderTrace() {
   if (over) { const p = document.createElement('p'); p.style.color = 'var(--muted)'; p.textContent = `Solo se guardan las primeras ${traceRows.length} filas (${over} más no se muestran).`; box.append(p); }
 }
 // Recientes: copias de los dibujos que se dejaron (ver stashCurrent), para saltar de uno a otro. Abrir uno guarda el actual y saca ese de la lista (vuelve al dejarlo).
+// Abre una copia de Recientes: guarda el dibujo actual (salvo discard: se cierra su pestaña) y la saca de la lista. tabBusy: un segundo toque durante el cambio no hace nada.
+let tabBusy = false;
+async function openRecent(e, { discard = false } = {}) {
+  if (tabBusy) return;
+  tabBusy = true;
+  try {
+    let d; try { d = JSON.parse(e.json); } catch { toast('No se pudo abrir: la copia está dañada'); return; }
+    if (!discard) await stashCurrent();
+    try { await recentsDel(e.id); } catch { /* queda en la lista */ }
+    opts.ghPath = e.ghPath || null; loadDoc(d); opts.fileBase = e.name || '';
+    if (e.view) view = e.view; else fitView();
+    afterChange(); opts.fileSig = e.fileSig || null; opts.tabOrd = e.ord || e.at; updateFileTag(); persist(); toast('Abierto: ' + (e.name || 'sin nombre'));
+  } finally { tabBusy = false; refreshTabs(); }
+}
+// Barra de pestañas: el dibujo actual y las copias de Recientes, en orden fijo. Solo cuando hay mas de un dibujo.
+let tabList = [], tabSig = '';
+async function refreshTabs() { try { tabList = await recentsAll(); } catch { tabList = []; } renderTabs(); }
+function renderTabs() {
+  const bar = $('tabBar');
+  if (!bar) return;
+  if (!tabList.length) { if (!bar.hidden) { bar.hidden = true; bar.textContent = ''; tabSig = ''; } return; }
+  const items = tabItems(tabList, { ord: opts.tabOrd, name: opts.fileBase, dirty: unsavedNow() });
+  const sig = items.map((t) => (t.cur ? '>' : '') + t.label + '|' + (t.entry?.id || '')).join('\n');
+  bar.hidden = false;
+  if (sig === tabSig) return;
+  tabSig = sig; bar.textContent = '';
+  for (const t of items) {
+    const tab = document.createElement('div'); tab.className = 'tab' + (t.cur ? ' on' : ''); tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', String(t.cur));
+    const lb = document.createElement('span'); lb.className = 'tabLb'; lb.textContent = t.label; lb.title = t.label;
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'tabx'; x.textContent = '×'; x.title = 'Cerrar esta pestaña'; x.setAttribute('aria-label', 'Cerrar esta pestaña');
+    tab.append(lb, x);
+    tab.onclick = (ev) => { if (ev.target === x) return; if (!t.cur) openRecent(t.entry); };
+    x.onclick = () => closeTab(t, items);
+    bar.appendChild(tab);
+  }
+  const add = document.createElement('button'); add.type = 'button'; add.className = 'tabAdd'; add.textContent = '+'; add.title = 'Dibujo nuevo'; add.setAttribute('aria-label', 'Dibujo nuevo');
+  add.onclick = () => $('fNew').onclick();
+  bar.appendChild(add);
+  bar.querySelector('.tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+// Cerrar una pestaña descarta ese dibujo (su copia es a menudo la unica donde estan los cambios): con «*», se pregunta.
+async function closeTab(t, items) {
+  if (tabBusy) return;
+  if (t.dirty && !confirm(`«${t.name || 'sin nombre'}» tiene cambios sin guardar. ¿Cerrar la pestaña y descartarlos?`)) return;
+  if (!t.cur) { try { await recentsDel(t.entry.id); } catch { toast('No se pudo cerrar'); } refreshTabs(); return; }
+  const i = items.indexOf(t), next = items.slice(i + 1).find((q) => !q.cur) || items.slice(0, i).reverse().find((q) => !q.cur); // la siguiente; si no hay, la anterior
+  if (next) openRecent(next.entry, { discard: true });
+}
 async function openRecentDlg() {
   const dlg = $('dlgRecent'), box = $('recentList');
   let list = [];
@@ -335,17 +383,9 @@ async function openRecentDlg() {
       sm.textContent = `${e.pts} puntos, ${e.tx} textos · ${new Date(e.at).toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
       info.append(b, sm);
       const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Abrir';
-      go.onclick = async () => {
-        let d; try { d = JSON.parse(e.json); } catch { toast('No se pudo abrir: la copia está dañada'); return; }
-        dlg.close();
-        await stashCurrent();
-        try { await recentsDel(e.id); } catch { /* queda en la lista */ }
-        opts.ghPath = e.ghPath || null; loadDoc(d); opts.fileBase = e.name || '';
-        if (e.view) view = e.view; else fitView();
-        afterChange(); opts.fileSig = e.fileSig || null; updateFileTag(); persist(); toast('Abierto: ' + (e.name || 'sin nombre'));
-      };
+      go.onclick = () => { dlg.close(); openRecent(e); };
       const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Quitar'; del.title = 'Quita esta copia de la lista (no borra ningún archivo)';
-      del.onclick = async () => { try { await recentsDel(e.id); list = list.filter((q) => q.id !== e.id); render(); } catch { toast('No se pudo quitar'); } };
+      del.onclick = async () => { try { await recentsDel(e.id); list = list.filter((q) => q.id !== e.id); render(); refreshTabs(); } catch { toast('No se pudo quitar'); } };
       row.append(info, go, del); box.appendChild(row);
     }
   };
@@ -422,6 +462,7 @@ const unsavedNow = () => isDirty({ sigNow: sigNow ?? (sigNow = docSig()), fileSi
 function updateFileTag() {
   const el = $('fileTag'), t = tagText(opts.fileBase, FILE_EXT, unsavedNow());
   if (el && el.textContent !== t) el.textContent = t;
+  renderTabs();
 }
 // Dibujo generado por scripts (gen.js): los textos que llaman a point/line/circle se vuelven a leer tras cada cambio y lo generado se reconcilia
 // (posiciones, fijo, borrado); si algo cambio, el dibujo se vuelve a resolver con lo generado como ancla. El aviso sale una vez por mensaje.
@@ -4960,7 +5001,7 @@ function loadDoc(d) {
   if (nSub) setTimeout(() => toast(`Subíndices actualizados en ${nSub} texto${nSub > 1 ? 's' : ''}: nombre_(texto) pasó a nombre_{texto} (el paréntesis es la posición en un vector)`), 2600);
   if (!(doc.tEnd > 0)) { const m = Math.max(0, ...Object.values(doc.graphs || {}).map((g) => Number(g.t1) || 0)); if (m > 0) doc.tEnd = m; } // dibujos anteriores: el tiempo final de sus graficas
   for (const g of Object.values(doc.graphs || {})) delete g.t1; // una grafica ya no tiene tiempo final propio: lo define el reproductor
-  undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null;
+  undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null; opts.tabOrd = Date.now(); // un dibujo abierto, nuevo o de un ejemplo ocupa una pestaña nueva, al final
   setAngleMode(doc);
   fillDimUnits(doc); // cotas guardadas como «2'cm»: la etiqueta dice «2 cm»
   ensureImagePoints(doc); syncImages(doc); // imagenes de dibujos anteriores: su punto de insercion
@@ -7596,7 +7637,7 @@ $('ltDel').onclick = () => {
 // Dejar un dibujo (nuevo, abrir otro, ejemplo, GitHub) lo guarda como copia en «Recientes» de este dispositivo; solo si eso falla se pregunta antes de perderlo.
 async function stashCurrent() {
   if (isEmptyDoc(doc)) return true;
-  try { await recentsPut(makeRecent(doc, { name: opts.fileBase, view, ghPath: opts.ghPath, docJson: JSON.stringify(docOut(doc)), fileSig: opts.fileSig, dirty: unsavedNow() })); return true; } catch { return false; }
+  try { await recentsPut(makeRecent(doc, { name: opts.fileBase, view, ghPath: opts.ghPath, docJson: JSON.stringify(docOut(doc)), fileSig: opts.fileSig, dirty: unsavedNow(), ord: opts.tabOrd })); refreshTabs(); return true; } catch { return false; }
 }
 $('fNew').onclick = async () => { if (!(await stashCurrent()) && !confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) return; loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); markSaved(); };
 $('fSave').onclick = () => { let sig = null; saveFile(doc.lib?.on ? LIB_EXT : FILE_EXT, '', () => { sig = docSig(); return new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: FILE_MIME }); }, () => markSaved(sig)); };
@@ -8139,7 +8180,7 @@ async function ghNewUpdate(c, path) {
       const base = opts.fileBase || 'dibujo';
       saveLocalCopy(`${base} (este dispositivo).${FILE_EXT}`, JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1));
     }
-    loadDoc(j.doc || j);
+    const keepOrd = opts.tabOrd; loadDoc(j.doc || j); opts.tabOrd = keepOrd; // es el mismo dibujo, actualizado: conserva su lugar
     if (sha) gh.rememberSha(c, path, sha);
     opts.ghPath = path; afterChange(); opts.ghSig = docSig(); markSaved(opts.ghSig); persist();
     toast('Actualizado de GitHub: ' + path);
@@ -8175,7 +8216,7 @@ async function boot() {
       dataSig = JSON.stringify(withoutAssets(doc)); dataDoc = doc.texts; dataToast = true;
     }
   } catch { /* sin estado previo */ }
-  sigNow = null; updateFileTag();
+  opts.tabOrd ||= Date.now(); sigNow = null; updateFileTag(); refreshTabs();
   $('intMs').value = String(opts.intMs); $('lockDeg').value = String(opts.lockDeg);
   for (const [id, key] of [['tGrid', 'grid'], ['tSnap', 'snap'], ['tCons', 'cons'], ['tTouch', 'touch'], ['tPts', 'pts'], ['tDims', 'dims'], ['tTexts', 'texts'], ['tLock', 'lock'], ['tDSnap', 'dsnap']]) $(id).setAttribute('aria-pressed', String(opts[key]));
   $('ltScale').value = String(opts.ltScale);
