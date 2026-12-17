@@ -351,7 +351,7 @@ dialog.help a { color: var(--accent); }
 #tLayers { position: absolute; left: 8px; top: 8px; z-index: 4; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
 #tLayers.on { border-color: var(--accent); }
 #relTag { position: absolute; left: 8px; bottom: 6px; z-index: 3; font-style: italic; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; user-select: none; } /* mismo tamano que el texto de ayuda de abajo (hereda el del cuerpo) */
-#fileTag { position: absolute; right: 8px; top: 6px; z-index: 3; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; color: var(--muted); pointer-events: none; user-select: none; }
+#fileTag { position: absolute; right: 8px; top: 6px; z-index: 3; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; color: var(--muted); cursor: pointer; user-select: none; }
 #layerName { position: absolute; left: 8px; top: 58px; z-index: 4; max-width: min(60%, 260px); padding: 3px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: .92; }
 .gm-tabs { display: flex; gap: 6px; margin-bottom: 6px; }
 .gm-auto { border: 1px dashed var(--line); border-radius: 8px; padding: 8px; margin: 6px 0; font-size: 13px; }
@@ -573,7 +573,7 @@ body.nopanel #panel { display: none; }
 </main>
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
-  <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fPng"></button><button id="fPdf"></button>
+  <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
   <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fExport"></button>
   <input type="file" id="fileIn">
   <button id="fImg"></button><input type="file" id="imgIn" accept="image/*"><button id="libIns"></button><button id="dataMgr"></button>
@@ -660,6 +660,12 @@ body.nopanel #panel { display: none; }
   <div id="ovList"></div>
   <div id="ovBtns"><button type="button" id="ovAll">Todos</button><button type="button" id="ovProp" title="Abre las propiedades del elemento marcado (debe haber uno solo)">Propiedades</button><span class="sp"></span><button type="button" id="ovNo">Cancelar</button><button type="button" id="ovOk" class="on">Confirmar</button></div>
 </div>
+<dialog id="dlgRecent"><form method="dialog" style="width:min(520px,calc(100vw - 48px))">
+  <p style="margin:0 0 6px"><b>Recientes</b></p>
+  <small>Copias de los dibujos que dejaste, guardadas solo en este dispositivo. No son los archivos: si cambias el original en otro lugar, aquí sigue la versión de cuando lo dejaste.</small>
+  <div id="recentList" style="margin:8px 0;max-height:50vh;overflow:auto"></div>
+  <div class="actions"><button class="on">Cerrar</button></div>
+</form></dialog>
 <dialog id="dlgTrace"><form method="dialog" style="width:min(560px,calc(100vw - 48px))">
   <p style="margin:0 0 6px"><b>Rastro</b> <span id="traceCount" style="color:var(--muted);font-size:13px"></span></p>
   <small>Los valores que registran las llamadas <code>traces(valor; "etiqueta")</code> en los textos de cálculo, en el orden en que se calcularon. <code>traces</code> devuelve el mismo valor, así que se puede poner dentro de cualquier expresión.</small>

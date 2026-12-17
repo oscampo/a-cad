@@ -51,6 +51,7 @@ import { setDataBackend, dataStore, clearDataWrites, takeDataWrites, dataName, d
 import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
+import { makeRecent, isEmptyDoc, recentsAll, recentsPut, recentsDel } from './recents.js';
 import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
@@ -317,6 +318,40 @@ function renderTrace() {
   box.append(tb);
   if (over) { const p = document.createElement('p'); p.style.color = 'var(--muted)'; p.textContent = `Solo se guardan las primeras ${traceRows.length} filas (${over} más no se muestran).`; box.append(p); }
 }
+// Recientes: copias de los dibujos que se dejaron (ver stashCurrent), para saltar de uno a otro. Abrir uno guarda el actual y saca ese de la lista (vuelve al dejarlo).
+async function openRecentDlg() {
+  const dlg = $('dlgRecent'), box = $('recentList');
+  let list = [];
+  try { list = await recentsAll(); } catch { list = []; }
+  const render = () => {
+    box.textContent = '';
+    if (!list.length) { box.textContent = 'Todavía no hay dibujos recientes. Aquí aparece cada dibujo que dejas al empezar uno nuevo o abrir otro.'; return; }
+    for (const e of list) {
+      const row = document.createElement('div'); row.className = 'gm-row';
+      const info = document.createElement('div'); info.style.cssText = 'flex:1 1 auto;min-width:0';
+      const b = document.createElement('b'); b.textContent = e.name || 'sin nombre';
+      const sm = document.createElement('small'); sm.style.cssText = 'display:block;color:var(--muted)';
+      sm.textContent = `${e.pts} puntos, ${e.tx} textos · ${new Date(e.at).toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+      info.append(b, sm);
+      const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Abrir';
+      go.onclick = async () => {
+        let d; try { d = JSON.parse(e.json); } catch { toast('No se pudo abrir: la copia está dañada'); return; }
+        dlg.close();
+        await stashCurrent();
+        try { await recentsDel(e.id); } catch { /* queda en la lista */ }
+        opts.ghPath = e.ghPath || null; loadDoc(d); opts.fileBase = e.name || '';
+        if (e.view) view = e.view; else fitView();
+        afterChange(); persist(); toast('Abierto: ' + (e.name || 'sin nombre'));
+      };
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Quitar'; del.title = 'Quita esta copia de la lista (no borra ningún archivo)';
+      del.onclick = async () => { try { await recentsDel(e.id); list = list.filter((q) => q.id !== e.id); render(); } catch { toast('No se pudo quitar'); } };
+      row.append(info, go, del); box.appendChild(row);
+    }
+  };
+  render(); dlg.showModal();
+}
+$('fRecent').onclick = openRecentDlg;
+$('fileTag').onclick = openRecentDlg;
 function openTraceDlg() {
   const dlg = $('dlgTrace'); renderTrace();
   $('traceCopy').onclick = () => { const t = traceRows.map((r, i) => `${i + 1}\t${r.label}\t${r.text}`).join('\n'); (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Rastro copiado')).catch(() => toast('No se pudo copiar')); };
@@ -917,7 +952,7 @@ async function openExample(name) {
   const key = (getLang() === 'en' && base(name + '.en')) || base(name);
   if (!key) { toast(getLang() === 'en' ? 'That example is not available' : 'Ese ejemplo no está disponible'); return; }
   const filled = Object.keys(doc.lines).length + Object.keys(doc.circles).length + Object.keys(doc.texts).length + Object.keys(doc.arcs || {}).length > 0;
-  if (filled && !confirm(getLang() === 'en' ? 'Opening the example replaces the current drawing (what is not saved is lost). Continue?' : 'Abrir el ejemplo reemplaza el dibujo actual (se pierde lo no guardado). ¿Continuar?')) return;
+  if (filled && !(await stashCurrent()) && !confirm(getLang() === 'en' ? 'Opening the example replaces the current drawing (what is not saved is lost). Continue?' : 'Abrir el ejemplo reemplaza el dibujo actual (se pierde lo no guardado). ¿Continuar?')) return;
   try {
     const j = JSON.parse(await EXAMPLES[key]());
     $('dlgH').close();
@@ -5067,7 +5102,7 @@ document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setT
 // toca la esquina marcada o mantén presionado para ver las demás.
 const GROUPS = {
   // ['-', null, 'Titulo'] es un separador de seccion (titulo vacio: solo la linea); no es una herramienta
-  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fLoad', 'folder-open', 'Abrir…'], ['fSave', 'save', 'Guardar (.acad)'],
+  file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fLoad', 'folder-open', 'Abrir…'], ['fRecent', 'folder-open', 'Recientes…'], ['fSave', 'save', 'Guardar (.acad)'],
     ['-', null, 'GitHub'], ['ghOpen', 'gh-open', 'Abrir de GitHub…'], ['ghSave', 'gh-save', 'Guardar en GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'],
     ['-', null, 'Insertar'], ['fImg', 'image-plus', 'Insertar imagen…'], ['libIns', 'library', 'Insertar biblioteca…'],
     ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ['fExport', 'export', 'Exportar…']],
@@ -5084,7 +5119,7 @@ const GROUPS = {
 };
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
-const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
+const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
 const MENU_ONLY = new Set(['file']); // el boton solo abre el desplegable (nunca ejecuta algo, p. ej. "Nuevo")
 const COPY_FMT = { copyUni: 'uni', copyTex: 'tex', copyAcad: 'acad' }; // las acciones de copiar resultados (grupo Copiar)
 const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id) || id in COPY_FMT;
@@ -7542,13 +7577,18 @@ $('ltDel').onclick = () => {
   fillLtypes(); afterChange();
 };
 
-$('fNew').onclick = () => { if (confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) { loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); } };
+// Dejar un dibujo (nuevo, abrir otro, ejemplo, GitHub) lo guarda como copia en «Recientes» de este dispositivo; solo si eso falla se pregunta antes de perderlo.
+async function stashCurrent() {
+  if (isEmptyDoc(doc)) return true;
+  try { await recentsPut(makeRecent(doc, { name: opts.fileBase, view, ghPath: opts.ghPath, docJson: JSON.stringify(docOut(doc)) })); return true; } catch { return false; }
+}
+$('fNew').onclick = async () => { if (!(await stashCurrent()) && !confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) return; loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); };
 $('fSave').onclick = () => saveFile(doc.lib?.on ? LIB_EXT : FILE_EXT, '', () => new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: FILE_MIME }));
 $('fLoad').onclick = () => $('fileIn').click();
 // Abre un archivo del dispositivo: un .acad o un .json de antes (el contenido es el mismo)
 async function openLocalFile(f) {
   opts.ghPath = null; // un archivo del dispositivo, no de GitHub
-  try { const j = JSON.parse(await f.text()); loadDoc(j.doc || j); const b = cleanFileBase(f.name, FILE_EXT); if (b) opts.fileBase = b; fitView(); afterChange(); toast('Abierto: ' + f.name); setTimeout(warnRedundant, 2800); }
+  try { const j = JSON.parse(await f.text()); await stashCurrent(); loadDoc(j.doc || j); const b = cleanFileBase(f.name, FILE_EXT); if (b) opts.fileBase = b; fitView(); afterChange(); toast('Abierto: ' + f.name); setTimeout(warnRedundant, 2800); }
   catch (err) { toast('No se pudo abrir: ' + err.message); }
 }
 $('fileIn').onchange = async (e) => {
@@ -7771,6 +7811,7 @@ async function ghOpenCmd() {
     try {
       toast('Abriendo de GitHub…');
       const j = JSON.parse(await gh.read(c, p));
+      await stashCurrent();
       loadDoc(j.doc || j);
       gh.rememberSha(c, p, f.sha); opts.ghPath = p; // de donde vino (al guardarlo como biblioteca, el original puede ir a la papelera)
       const base = cleanFileBase(f.name, FILE_EXT); if (base) opts.fileBase = base;

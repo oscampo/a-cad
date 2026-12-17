@@ -1,4 +1,4 @@
-<!-- es: e109f82ebe -->
+<!-- es: 72f6119ff1 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -12,10 +12,20 @@ Learn to save and open drawings (also in a GitHub repository) and to export to P
 ![File](../icons/save.svg) **File button** (bar, between the menu and help) opens the [dropdown](desplegables.md#file) with:
 
 - ![New drawing](../icons/file-plus.svg) **New**, ![Open](../icons/folder-open.svg) **Open** and ![Save](../icons/save.svg) **Save**
+- ![Recent](../icons/folder-open.svg) **Recent…**: jump to a drawing you left (see [Recent](#recent))
 - **GitHub**: open, save and set up
 - **Insert**: image and library
 - ![Data](../icons/database.svg) **Data**
 - ![Export](../icons/export.svg) **Export…**
+
+## Recent
+
+When you start a new drawing or open another file, an example or one from GitHub, the drawing you leave is kept as a **copy on this device**. **File → Recent…** (or a tap on the file name, top right of the drawing) lists the last 10 copies with their date: **Open** saves the current drawing and brings that copy; **Remove** takes it off the list without deleting any file.
+
+- They are copies, **not the files**: the app has no access to the folder you opened the file from. If you change the original elsewhere (Drive, your PC), the copy remains the one from when you left it.
+- Two drawings with the same name take a single place: the newer copy replaces the older one. A drawing with no name never replaces another.
+- An empty drawing is not kept. Starting a new one no longer asks «is what is not saved lost?»: the previous one stays in Recent (if the device cannot keep it, it does ask).
+- Going back to a copy loses the undo history.
 
 ## Export
 
