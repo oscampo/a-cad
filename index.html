@@ -403,7 +403,7 @@ dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--p
   top: var(--vvt, 0px); margin: 8px auto auto; max-height: calc(var(--vvh, 100dvh) - 16px); overflow-y: auto; }
 dialog::backdrop { background: rgba(0,0,0,.4); }
 dialog input { width: 100%; min-height: 44px; font-size: 18px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); }
-dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; position: sticky; bottom: -16px; padding: 8px 0 2px; background: var(--panel); }
+dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; position: sticky; bottom: -16px; z-index: 2; padding: 8px 0 2px; background: var(--panel); } /* z-index: un campo con hijos absolutos (el editor de un script) pintaba encima y se llevaba el toque del boton */
 .txa { display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; margin: 4px 0 8px; }
 .txa button { padding: 4px; min-width: 44px; }
 canvas.preview { width: 100%; height: 24px; display: block; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
@@ -790,7 +790,7 @@ body.nopanel #panel { display: none; }
   </div>
   <div class="actions"><button id="cfgOk" class="on">Cerrar</button></div>
 </form></dialog>
-<dialog id="dlgR"><form method="dialog">
+<dialog id="dlgR"><form method="dialog" novalidate>
   <p style="margin:0 0 6px"><b>Propiedades</b> <span id="prTitle" style="color:var(--muted);font-size:13px"></span></p>
   <div id="prBody"></div>
   <p style="margin:10px 0 2px;font-size:13px" id="prConsH"><b>Restricciones y cotas</b></p>
