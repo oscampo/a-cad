@@ -6793,16 +6793,16 @@ function openProps(h, extra) {
     const ta = document.createElement('textarea');
     // el cuadro ocupa todo el ancho de la ventana (en su propia linea, bajo «Texto») y crece con las lineas del texto (de 3 a 14)
     ta.value = o.text;
-    ta.style.cssText = 'flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box;min-height:56px;padding:6px 8px;border:0;border-radius:0;background:transparent;color:var(--fg);font:inherit;line-height:1.4;resize:vertical;outline-offset:-2px';
+    ta.style.cssText = 'flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box;min-height:56px;padding:6px 8px;border:0;border-radius:0;background:transparent;color:var(--fg);font:inherit;line-height:1.4;resize:vertical;outline-offset:-2px;overscroll-behavior:contain;max-height:calc(var(--vvh, 100dvh) * .6)'; // tope de altura: un texto largo se recorre dentro del campo, no estirando la ventana; overscroll: al llegar al final no arrastra el desplazamiento de la ventana
     // el campo va en un marco con una columna de numeros de linea a la izquierda (solo en un script: ver taFont)
     const taBox = document.createElement('div'), gut = document.createElement('div');
     taBox.style.cssText = 'flex:1 1 100%;width:100%;display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;background:var(--btn);overflow:hidden';
-    gut.style.cssText = 'flex:none;padding:6px 6px 6px 8px;text-align:right;color:var(--muted);border-right:1px solid var(--line);user-select:none;-webkit-user-select:none;overflow:hidden;white-space:pre;font:inherit;line-height:1.4';
+    gut.style.cssText = 'flex:none;align-self:flex-start;box-sizing:border-box;padding:6px 6px 6px 8px;text-align:right;color:var(--muted);border-right:1px solid var(--line);user-select:none;-webkit-user-select:none;overflow:hidden;white-space:pre;font:inherit;line-height:1.4';
     gut.setAttribute('aria-hidden', 'true');
     taBox.append(gut, ta);
     const taErr = document.createElement('div'); // el error de sintaxis de un script, bajo el campo
     taErr.style.cssText = 'flex:1 1 100%;color:var(--warn);font-size:14px;margin-top:4px';
-    const taRows = () => { ta.rows = Math.max(3, Math.min(14, ta.value.split('\n').length + 1)); };
+    const taRows = () => { ta.rows = Math.max(3, ta.value.split('\n').length + 1); }; // el tope lo pone max-height (un 60 % del area visible)
     taRows(); ta.addEventListener('input', taRows);
     attachAutoPair(ta, () => false); // lo guardado: texto con Markdown y formulas entre $...$
     // un script se edita como codigo: monoespaciada, Enter con sangria, Tab; al salir del campo se colapsa (salvo «Mostrar el código»)
@@ -6820,10 +6820,13 @@ function openProps(h, extra) {
       if (!sc) return;
       const bad = Number(/^línea (\d+)/.exec(err)?.[1] || 0);
       gut.innerHTML = ta.value.split('\n').map((_, i) => (i + 1 === bad ? `<b style="color:var(--warn)">${i + 1}</b>` : String(i + 1))).join('\n');
-      gut.scrollTop = ta.scrollTop;
+      gutSync();
     };
+    // la columna sigue al campo; la barra horizontal del campo le quita altura visible: se le suma abajo para que el ultimo numero llegue a su linea
+    const gutSync = () => { gut.style.height = ta.offsetHeight + 'px'; gut.style.paddingBottom = 6 + Math.max(0, ta.offsetHeight - ta.clientHeight) + 'px'; gut.scrollTop = ta.scrollTop; };
     taFont(); ta.addEventListener('input', taFont);
-    ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
+    ta.addEventListener('scroll', gutSync);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(gutSync).observe(ta); // al crecer el campo, o al estirarlo con la mano, la columna toma su altura
     // sugerencias en el script (lo del documento en ese lugar de la pagina, los nombres del propio script y las palabras for, if, return…): antes que la sangria, para que Enter y Tab acepten
     const spc = attachScriptComplete(ta, {
       doc: () => doc, host: $('dlgR'), mode: ccMode, active: isSc,
