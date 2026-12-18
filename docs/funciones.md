@@ -552,7 +552,7 @@ Como siempre en el orden de lectura, el script va arriba o a la izquierda de lo 
 
   Da: `“a”`.
 
-- **`line(a; b)`, `line(a; b; "eje")`**: Una línea entre dos puntos ya creados con `point`, dados por su nombre o por la variable que lo guarda. El tipo de línea es opcional ("eje", "oculta"…); sin él, la línea es continua. Ejemplo: `line("A"; "B")=`. Da: `“A-B”`.
+- **`line(a; b)`, `line(a; b; "eje")`**: Una línea entre dos puntos ya creados con `point`, dados por su nombre o por la variable que lo guarda. El tipo de línea es opcional ("eje", "oculta"…); sin él, la línea es continua. El mismo texto también puede llevar un grosor (`fino`, `normal`, `grueso`) y un color (`#rrggbb`), en cualquier orden: `"continua fino"`, `"eje #dc2626"`. Vale igual para `circle`, `arc`, `ellipse`, `earc` y `spline`. Ejemplo: `line("A"; "B")=`. Da: `“A-B”`.
 
 - **`circle(c; r)`, `circle(c; r; "oculta")`**: Un círculo con centro en el punto c (creado con `point`) y radio r. El tipo de línea es opcional. Ejemplo: `circle("A"; 4)=`. Da: `“o(A)”`.
 

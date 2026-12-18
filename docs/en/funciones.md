@@ -553,7 +553,7 @@ As always in the reading order, the script goes above or to the left of what rea
 
   Gives: `“a”`.
 
-- **`line(a; b)`, `line(a; b; "eje")`**: A line between two points already created with `point`, given by their name or by the variable that holds them. The line type is optional ("eje", "oculta"…); without it, the line is continuous. Example: `line("A"; "B")=`. Gives: `“A-B”`.
+- **`line(a; b)`, `line(a; b; "eje")`**: A line between two points already created with `point`, given by their name or by the variable that holds them. The line type is optional ("eje", "oculta"…); without it, the line is continuous. The same text can also carry a weight (`fino`, `normal`, `grueso`) and a color (`#rrggbb`), in any order: `"continua fino"`, `"eje #dc2626"`. The same applies to `circle`, `arc`, `ellipse`, `earc` and `spline`. Example: `line("A"; "B")=`. Gives: `“A-B”`.
 
 - **`circle(c; r)`, `circle(c; r; "oculta")`**: A circle centered on the point c (created with `point`) with radius r. The line type is optional. Example: `circle("A"; 4)=`. Gives: `“o(A)”`.
 

@@ -14,7 +14,16 @@ const DIM = new Set(['DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD']);
 const fmt = (x) => String(Math.round(x * 1000) / 1000);
 
 // Â¿Algun texto llama a las funciones de dibujo? (barato: se mira antes de gastar una evaluacion)
-export const hasGenCalls = (doc) => Object.values(doc.texts || {}).some((t) => typeof t.text === 'string' && GEN_RE.test(t.text));
+// Tambien las bibliotecas insertadas: una clase o funcion de una biblioteca puede dibujar (s.frontal(...)) sin que point( aparezca en ningun texto visible.
+// Se recuerda por carga de la biblioteca (WeakMap): esto corre en cada regeneracion.
+const libGen = new WeakMap();
+const libDraws = (lib) => {
+  if (!Array.isArray(lib?.defs)) return false;
+  let r = libGen.get(lib);
+  if (r === undefined) { r = lib.defs.some((d) => GEN_RE.test(String(d.expr || '')) || Object.values(d.lib || {}).some((x) => GEN_RE.test(String(x?.fn?.body || '')))); libGen.set(lib, r); }
+  return r;
+};
+export const hasGenCalls = (doc) => Object.values(doc.texts || {}).some((t) => (typeof t.text === 'string' && GEN_RE.test(t.text)) || libDraws(t.lib));
 // Los ids de lo generado, y si un id lo es.
 export const genSet = (doc) => new Set(Object.values(doc.gen?.map || {}));
 export const isGen = (doc, id) => !!doc.gen?.map && Object.values(doc.gen.map).includes(id);
@@ -152,6 +161,28 @@ export function bareCalls(doc, only = null) { // only: el id de un solo texto (â
 
 // Hace que el dibujo diga lo que piden los textos. Devuelve { changed, errs, notes }: changed = se movio o se creo/borro algo (hay que volver a
 // resolver el dibujo); errs: lo que no se pudo (se muestra al usuario); notes: avisos (p. ej. un punto que dejo de generarse pero otros usan).
+// El estilo de lo que dibuja un script: un tipo de linea ("eje") o, ademas, un grosor (fino, normal, grueso) y un color (#rrggbb), en cualquier orden y
+// separados por espacios o comas: "continua fino", "eje #dc2626". Una cadena que ya es un tipo de linea se toma entera (un tipo propio puede llevar espacios).
+const WEIGHTS = { fino: 1, fina: 1, normal: 2, grueso: 3.5, gruesa: 3.5 };
+export function parseStyle(doc, s) {
+  if (s === undefined) return {};
+  const lt = allLtypes(doc);
+  if (s in lt) return { ltype: s };
+  const out = {};
+  for (const tk of String(s).trim().split(/[\s,]+/).filter(Boolean)) {
+    if (tk in lt) out.ltype = tk;
+    else if (tk.toLowerCase() in WEIGHTS) out.w = WEIGHTS[tk.toLowerCase()];
+    else if (/^#[0-9a-f]{6}$/i.test(tk)) out.color = tk.toLowerCase();
+    else return null;
+  }
+  return Object.keys(out).length ? out : null;
+}
+// aplica a un elemento ya generado lo que el script pide ahora (solo lo que nombra: lo demas lo cambio la persona y se respeta)
+function applyStyle(doc, o, s) {
+  const st = parseStyle(doc, s); let ch = false;
+  if (st) for (const k of Object.keys(st)) if (o[k] !== st[k]) { o[k] = st[k]; ch = true; }
+  return ch;
+}
 export function regenerate(doc) {
   const out = { changed: false, errs: [], notes: [] };
   out.notes.push(...bareCalls(doc));
@@ -190,8 +221,8 @@ export function regenerate(doc) {
   for (const key of Object.keys(rel)) if (!asked(key) && !badNs.has(key.split('/')[0])) delete rel[key]; // el script (o su texto) ya no lo llama: es un elemento normal del todo
   for (const m of [req.pts, req.lines, req.circles, req.arcs, req.splines, req.ellipses, req.contours]) for (const key of [...m.keys()]) if (key in rel) m.delete(key);
   const map = doc.gen.map, seen = new Set(), note = (m) => out.errs.push(m);
-  const ltOk = (s) => s === undefined || s in allLtypes(doc);
-  const STYLE = (s) => ({ color: 'auto', ltype: s || 'continua', w: 2, ls: 1 });
+  const ltOk = (s) => parseStyle(doc, s) !== null;
+  const STYLE = (s) => ({ color: 'auto', ltype: 'continua', w: 2, ls: 1, ...parseStyle(doc, s) });
   // puntos
   for (const [key, r] of req.pts) {
     seen.add(key);
@@ -213,7 +244,7 @@ export function regenerate(doc) {
     if (!(id && doc.lines[id])) { id = addLine(doc, a, b, STYLE(r.style)); map[key] = id; out.changed = true; }
     const l = doc.lines[id];
     if (l.a !== a || l.b !== b) { l.a = a; l.b = b; out.changed = true; }
-    if (r.style !== undefined && l.ltype !== r.style) { l.ltype = r.style; out.changed = true; }
+    if (applyStyle(doc, l, r.style)) out.changed = true;
   }
   // circulos
   for (const [key, r] of req.circles) {
@@ -226,7 +257,7 @@ export function regenerate(doc) {
     const o = doc.circles[id];
     if (o.c !== c) { o.c = c; out.changed = true; }
     if (Math.abs(o.r - r.r) > EPS) { o.r = r.r; out.changed = true; }
-    if (r.style !== undefined && o.ltype !== r.style) { o.ltype = r.style; out.changed = true; }
+    if (applyStyle(doc, o, r.style)) out.changed = true;
   }
   // arcos: centro y dos extremos (antihorario de a a b); los extremos deben estar a la misma distancia del centro, que es el radio
   for (const [key, r] of req.arcs) {
@@ -241,7 +272,7 @@ export function regenerate(doc) {
     const o = doc.arcs[id];
     if (o.c !== c || o.a !== a || o.b !== b) { o.c = c; o.a = a; o.b = b; out.changed = true; }
     if (Math.abs(o.r - ra) > EPS) { o.r = ra; out.changed = true; }
-    if (r.style !== undefined && o.ltype !== r.style) { o.ltype = r.style; out.changed = true; }
+    if (applyStyle(doc, o, r.style)) out.changed = true;
   }
   // splines: por puntos creados con point (al menos 2; 3 si es cerrado)
   for (const [key, r] of req.splines) {
@@ -254,7 +285,7 @@ export function regenerate(doc) {
     const o = doc.splines[id];
     if (o.pts.join('|') !== ids.join('|')) { o.pts = [...ids]; delete o.ts; out.changed = true; }
     if (!!o.closed !== !!r.closed) { o.closed = !!r.closed; delete o.ts; out.changed = true; }
-    if (r.style !== undefined && o.ltype !== r.style) { o.ltype = r.style; out.changed = true; }
+    if (applyStyle(doc, o, r.style)) out.changed = true;
   }
   // elipses y arcos elipticos: centro, extremo del eje 1 (a) y un punto del eje 2 (b); con p1 y p2 es un arco eliptico (antihorario de p1 a p2)
   for (const [key, r] of req.ellipses) {
@@ -272,7 +303,7 @@ export function regenerate(doc) {
     const o = doc.ellipses[id];
     if (o.c !== c || o.a !== a || o.b !== b) { o.c = c; o.a = a; o.b = b; out.changed = true; }
     if ((o.p1 || null) !== p1 || (o.p2 || null) !== p2) { if (p1 && p2) { o.p1 = p1; o.p2 = p2; } else { delete o.p1; delete o.p2; } out.changed = true; }
-    if (r.style !== undefined && o.ltype !== r.style) { o.ltype = r.style; out.changed = true; }
+    if (applyStyle(doc, o, r.style)) out.changed = true;
   }
   // contornos: agrupan los elementos que el script dio (lineas, arcos, splines generados); el grupo (doc.ctrs) tambien es generado
   const CT = { ln: 'lines', ar: 'arcs', sp: 'splines', el: 'ellipses' };
@@ -405,8 +436,8 @@ export function runGen(doc, ns) {
     return out;
   }
   const made = new Map(), ids = [], note = (m) => out.notes.push(m); // made: llave de la peticion -> id nuevo
-  const STYLE = (s) => ({ color: 'auto', ltype: s || 'continua', w: 2, ls: 1 });
-  const ltOk = (s) => s === undefined || s in allLtypes(doc);
+  const STYLE = (s) => ({ color: 'auto', ltype: 'continua', w: 2, ls: 1, ...parseStyle(doc, s) });
+  const ltOk = (s) => parseStyle(doc, s) !== null;
   for (const [key, r] of req.pts) { const id = addPoint(doc, r.x, r.y); made.set(key, id); ids.push(id); }
   const pid = (name, from) => made.get((from || ns) + '/' + name) || (from ? doc.gen?.map?.[from + '/' + name] || doc.gen?.rel?.[from + '/' + name] : undefined) || (doc.pts[name] ? name : undefined);
   const has = (id) => !!(id && doc.pts[id]);
