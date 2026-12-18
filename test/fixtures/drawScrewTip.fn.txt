@@ -1,0 +1,23 @@
+%drawScrewTip(n; x; y; dm; ac; d3):
+  # Vista desde la punta, centrada en (x; y).
+  # Visto desde la punta: el hexágono de la cabeza asoma por detrás del vástago.
+  R:ac/2
+  for i in 0..5:
+    point(n+"V"+num2str(i); x+R*cos(i*pi/3); y+R*sin(i*pi/3))
+  for i in 0..5:
+    line(n+"V"+num2str(i); n+"V"+num2str(mod(i+1; 6)))
+  # Diámetro mayor de la rosca: círculo grueso.
+  point(n+"C"; x; y)
+  circle(n+"C"; dm/2)
+  # Diámetro menor: arco fino de 3/4 de círculo (270°), abierto en el cuadrante superior derecho.
+  # Va de 90° a 360° en sentido antihorario.
+  point(n+"Ra"; x; y+d3/2)
+  point(n+"Rb"; x+d3/2; y)
+  arc(n+"C"; n+"Ra"; n+"Rb"; "continua fino")
+  point(n+"AL"; x-R-3; y)
+  point(n+"AR"; x+R+3; y)
+  point(n+"AU"; x; y+R+3)
+  point(n+"AD"; x; y-R-3)
+  line(n+"AL"; n+"AR"; "eje fino")
+  line(n+"AU"; n+"AD"; "eje fino")
+  1

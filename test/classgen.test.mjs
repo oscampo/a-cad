@@ -11,14 +11,16 @@ setDecimal('.');
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const mk = (...ls) => { const d = newDoc(); d.decimal = '.'; ls.forEach((l, i) => addText(d, addPoint(d, 0, 280 - i * 10), l.startsWith('%') || l.startsWith('$$') ? l : '$$' + l + '$$', {})); return d; };
-const SCREW = fs.readFileSync(new URL('./fixtures/Screw.class.txt', import.meta.url), 'utf8').trimEnd();
+const fx = (f) => fs.readFileSync(new URL('./fixtures/' + f, import.meta.url), 'utf8').trimEnd();
+const SCREW = fx('Screw.class.txt'), SCREWUN = fx('ScrewUN.class.txt');
+const DRAW = ['drawScrewFront.fn.txt', 'drawScrewHead.fn.txt', 'drawScrewTip.fn.txt'].map(fx); // el dibujo que comparten las dos clases, una función por texto
 const made = (d) => new Set(Object.values(d.gen.map));
 const P = (d, n) => d.pts[d.gen.map[Object.keys(d.gen.map).find((k) => k.endsWith('/' + n))]];
 const lineOf = (d, a, b) => d.lines[d.gen.map[Object.keys(d.gen.map).find((k) => k.endsWith('/' + a + '|' + b) || k.endsWith('/' + b + '|' + a))]]; // la llave de una linea guarda los extremos ordenados
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) < tol;
 
 t('un método de clase dibuja: elementos reales, no solo valores', () => {
-  const d = mk(SCREW, 's:Screw(8; 30)', 'f:s.frontal("F"; 0; 0)', 'l:s.lateral("L"; 50; 0)');
+  const d = mk(...DRAW, SCREW, 's:Screw(8; 30)', 'f:s.frontal("F"; 0; 0)', 'l:s.lateral("L"; 50; 0)');
   const r = regenerate(d);
   assert.deepEqual(r.errs, []); assert.deepEqual(r.notes, []);
   assert.equal(Object.keys(d.arcs).length, 3, 'tres arcos de chaflán en la cabeza');
@@ -28,7 +30,7 @@ t('un método de clase dibuja: elementos reales, no solo valores', () => {
 });
 
 t('valores del tornillo M8: tabla ISO, área de esfuerzo y longitud de rosca', () => {
-  const d = mk(SCREW, 's:Screw(8; 30)', 'k:s.k', 'ac:s.ac', 'd3:s.d3', 'As:s.As', 'b:s.b', 'u:Screw(8; 30; 1)', 'bu:u.b', 'c:Screw(8; 10)', 'bc:c.b');
+  const d = mk(...DRAW, SCREW, 's:Screw(8; 30)', 'k:s.k', 'ac:s.ac', 'd3:s.d3', 'As:s.As', 'b:s.b', 'u:Screw(8; 30; 1)', 'bu:u.b', 'c:Screw(8; 10)', 'bc:c.b');
   const s = textVars(d);
   assert.equal(s.errs.size, 0, [...s.errs.values()].join(' | '));
   assert.equal(s.vals.k.v, 5.3);
@@ -41,7 +43,7 @@ t('valores del tornillo M8: tabla ISO, área de esfuerzo y longitud de rosca', (
 });
 
 t('vista frontal: cabeza con chaflán de 30° (ISO 4014), vástago, chaflán de punta, fin de rosca y eje', () => {
-  const d = mk(SCREW, 's:Screw(8; 30)', 'f:s.frontal("F"; 10; 20)');
+  const d = mk(...DRAW, SCREW, 's:Screw(8; 30)', 'f:s.frontal("F"; 10; 20)');
   regenerate(d);
   const ac = 2 * 13 / Math.sqrt(3), cc = (ac - 13) / 2 / Math.sqrt(3);
   assert.ok(near(P(d, 'FHL').x, 10 - ac / 2) && P(d, 'FHL').y === 20, 'la cabeza mide ac de ancho (tres caras)');
@@ -60,14 +62,14 @@ t('vista frontal: cabeza con chaflán de 30° (ISO 4014), vástago, chaflán de 
 });
 
 t('rosca total (ISO 4017): sin línea de fin de rosca, y las finas llegan a la cabeza', () => {
-  const d = mk(SCREW, 's:Screw(12; 40; 1)', 'f:s.frontal("F"; 0; 0)');
+  const d = mk(...DRAW, SCREW, 's:Screw(12; 40; 1)', 'f:s.frontal("F"; 0; 0)');
   regenerate(d);
   assert.equal(lineOf(d, 'FEL', 'FER'), undefined);
   assert.ok(near(P(d, 'FRL').y, 0), 'la fina nace en la cara de apoyo de la cabeza');
 });
 
 t('vistas de cabeza y de punta: hexágono con círculo tangente a las caras, arco fino de 3/4 y ejes', () => {
-  const d = mk(SCREW, 's:Screw(8; 30)', 'l:s.lateral("L"; 50; 0)', 'p:s.punta("P"; 90; 0)');
+  const d = mk(...DRAW, SCREW, 's:Screw(8; 30)', 'l:s.lateral("L"; 50; 0)', 'p:s.punta("P"; 90; 0)');
   regenerate(d);
   const ac = 2 * 13 / Math.sqrt(3);
   assert.ok(near(Math.hypot(P(d, 'LV0').x - 50, P(d, 'LV0').y), ac / 2, 1e-9), 'radio del hexágono = ac/2');
@@ -116,14 +118,14 @@ t('estilo: uno desconocido se avisa y no dibuja ese elemento', () => {
 });
 
 t('tamaño fuera de la tabla: el error dice qué falta, no «índice fuera de rango»', () => {
-  const s = textVars(mk(SCREW, 's:Screw(7; 30)'));
+  const s = textVars(mk(...DRAW, SCREW, 's:Screw(7; 30)'));
   const msg = [...s.errs.values()].join(' | ');
   assert.match(msg, /no hay M7 en la tabla/);
   assert.doesNotMatch(msg, /fuera de rango/);
 });
 
 t('varios tornillos en textos distintos con el mismo prefijo no se pisan', () => {
-  const d = mk(SCREW, 's:Screw(8; 30)', 'u:s.frontal("X"; 0; 0)', 'w:s.frontal("X"; 50; 0)');
+  const d = mk(...DRAW, SCREW, 's:Screw(8; 30)', 'u:s.frontal("X"; 0; 0)', 'w:s.frontal("X"; 50; 0)');
   regenerate(d);
   const xs = Object.entries(d.gen.map).filter(([k]) => /XHL$/.test(k)).map(([, id]) => d.pts[id].x).sort((a, b) => a - b);
   assert.equal(xs.length, 2);
@@ -131,7 +133,7 @@ t('varios tornillos en textos distintos con el mismo prefijo no se pisan', () =>
 });
 
 t('una clase de una biblioteca dibuja aunque ningún texto visible llame a point()', () => {
-  const L = newDoc(); L.decimal = '.'; addText(L, addPoint(L, 0, 280), SCREW, {});
+  const L = newDoc(); L.decimal = '.'; [...DRAW, SCREW].forEach((x, i) => addText(L, addPoint(L, 0, 280 - i * 10), x, {}));
   L.lib = { on: true, name: 'Tornillos', alias: 'TN', version: 1, author: 'x', desc: 't', exports: ['Screw'], decimal: '.', angles: 'deg' };
   assert.deepEqual(checkLibrary(L), []);
   const D = newDoc(); D.decimal = '.';
@@ -145,13 +147,85 @@ t('una clase de una biblioteca dibuja aunque ningún texto visible llame a point
 });
 
 t('rendimiento: 20 tornillos con tres vistas regeneran en menos de 1 s (Node)', () => {
-  const d = mk(SCREW, 's:Screw(8; 30)');
+  const d = mk(...DRAW, SCREW, 's:Screw(8; 30)');
   for (let i = 0; i < 20; i++) { addText(d, addPoint(d, 0, 0), `$$f${i}:s.frontal("F${i}"; ${i * 20}; 0)$$`); addText(d, addPoint(d, 0, 0), `$$l${i}:s.lateral("L${i}"; ${i * 20}; 40)$$`); addText(d, addPoint(d, 0, 0), `$$p${i}:s.punta("P${i}"; ${i * 20}; 80)$$`); }
   const t0 = performance.now(); const r = regenerate(d); const ms = performance.now() - t0;
   assert.deepEqual(r.errs, []);
   assert.equal(Object.keys(d.circles).length, 40);
   assert.ok(ms < 1000, `tardó ${ms.toFixed(0)} ms`);
   console.log(`   (${Object.keys(d.pts).length} puntos, ${Object.keys(d.lines).length} líneas, ${ms.toFixed(0)} ms)`);
+});
+
+// ---- ScrewUN: rosca unificada (UNC/UNF), entradas en pulgadas, dibujo en mm, cabeza ASME B18.2.1 ----
+const UN = (...ls) => mk(...DRAW, SCREW, SCREWUN, ...ls);
+const IN = 25.4;
+
+t('ScrewUN: hilos por pulgada y área de esfuerzo de los 9 tamaños, UNC y UNF, contra las tablas de ASME B1.1', () => {
+  const ds = ['1/4', '5/16', '3/8', '7/16', '1/2', '5/8', '3/4', '7/8', '1'];
+  const tpiC = [20, 18, 16, 14, 13, 11, 10, 9, 8], tpiF = [28, 24, 24, 20, 20, 18, 16, 14, 12];
+  const asC = [0.0318, 0.0524, 0.0775, 0.1063, 0.1419, 0.2260, 0.3340, 0.4620, 0.6057], asF = [0.0364, 0.0580, 0.0878, 0.1187, 0.1599, 0.2560, 0.3730, 0.5090, 0.6630]; // in², de memoria con 3 o 4 cifras
+  const d = UN(...ds.flatMap((x, i) => [`c${i}:ScrewUN(${x}; 2)`, `nc${i}:c${i}.n`, `ac${i}:c${i}.Asi`, `f${i}:ScrewUN(${x}; 2; 0; 1)`, `nf${i}:f${i}.n`, `af${i}:f${i}.Asi`]));
+  const s = textVars(d); assert.equal(s.errs.size, 0, [...s.errs.values()].join(' | '));
+  ds.forEach((_, i) => {
+    assert.equal(s.vals['nc' + i].v, tpiC[i]); assert.equal(s.vals['nf' + i].v, tpiF[i]);
+    assert.ok(near(s.vals['ac' + i].v, asC[i], 6e-4), `UNC ${ds[i]}: ${s.vals['ac' + i].v}`); assert.ok(near(s.vals['af' + i].v, asF[i], 6e-4), `UNF ${ds[i]}: ${s.vals['af' + i].v}`);
+  });
+});
+
+t('ScrewUN 1/2-13: paso, cabeza ASME (3/4 de llave, 5/16 de altura), rosca ASME y valores en mm', () => {
+  const s = textVars(UN('u:ScrewUN(1/2; 3/2)', 'P:u.P', 's:u.s', 'k:u.k', 'dm:u.dm', 'Lm:u.Lm', 'b:u.b', 'As:u.As', 'd3:u.d3', 'ac:u.ac', 'v:ScrewUN(1/2; 7)', 'bv:v.b', 't:ScrewUN(1/2; 3/2; 1)', 'bt:t.b', 'c:ScrewUN(1/2; 1/2)', 'bc:c.b'));
+  assert.equal(s.errs.size, 0, [...s.errs.values()].join(' | '));
+  assert.ok(near(s.vals.P.v, IN / 13) && near(s.vals.s.v, 0.75 * IN) && near(s.vals.k.v, 5 / 16 * IN));
+  assert.ok(near(s.vals.dm.v, 12.7) && near(s.vals.Lm.v, 38.1));
+  assert.ok(near(s.vals.b.v, 1.25 * IN), 'L <= 6 in: 2d + 1/4');
+  assert.ok(near(s.vals.bv.v, 1.5 * IN), 'L > 6 in: 2d + 1/2');
+  assert.ok(near(s.vals.bt.v, 1.5 * IN), 'rosca total: toda la longitud');
+  assert.ok(near(s.vals.bc.v, 0.5 * IN), 'un tornillo corto: la rosca no pasa de su longitud');
+  assert.ok(near(s.vals.As.v, 0.1419 * 645.16, 0.05), 'As en mm²');
+  assert.ok(near(s.vals.d3.v, 12.7 - 1.22687 * IN / 13, 1e-9) && near(s.vals.ac.v, 2 * 0.75 * IN / Math.sqrt(3), 1e-9));
+});
+
+t('ScrewUN: el área ASME es menor que la métrica con las mismas medidas, y no se confunden', () => {
+  const s = textVars(UN('u:ScrewUN(1/2; 2)', 'a:u.As', 'm:Screw(12; 50)', 'am:m.As'));
+  assert.equal(s.errs.size, 0, [...s.errs.values()].join(' | '));
+  assert.ok(s.vals.a.v < Math.PI / 4 * ((12.7 - 0.64952 * IN / 13 + 12.7 - 1.22687 * IN / 13) / 2) ** 2, 'la fórmula ISO daría más con 1/2-13');
+  assert.ok(near(s.vals.am.v, 84.27, 0.05), 'Screw sigue dando M12 = 84,27 mm²');
+});
+
+t('ScrewUN: la vista frontal sale en mm, con la cabeza ASME y la punta a L pulgadas', () => {
+  const d = UN('u:ScrewUN(1/2; 3/2)', 'f:u.frontal("F"; 10; 20)');
+  assert.deepEqual(regenerate(d).errs, []);
+  const s = 0.75 * IN, ac = 2 * s / Math.sqrt(3), k = 5 / 16 * IN;
+  assert.ok(near(P(d, 'FHR').x - P(d, 'FHL').x, ac) && near(P(d, 'FTL').y, 20 + k) && near(P(d, 'FTR').x - P(d, 'FTL').x, s));
+  assert.ok(near(P(d, 'FPL').y, 20 - 1.5 * IN) && near(P(d, 'FSR').x - P(d, 'FSL').x, 12.7), 'longitud de 1.5 in y diámetro de 1/2 in');
+  assert.ok(near(P(d, 'FEL').y, 20 - 1.5 * IN + 1.25 * IN), 'fin de rosca a b de la punta');
+  assert.equal(Object.keys(d.arcs).length, 3);
+  const fino = lineOf(d, 'FRL', 'FPL'); assert.ok(fino && fino.w === 1, 'el diámetro menor sigue en fina');
+});
+
+t('ScrewUN: vistas de cabeza y de punta', () => {
+  const d = UN('u:ScrewUN(3/8; 1)', 'l:u.lateral("L"; 50; 0)', 'p:u.punta("P"; 90; 0)');
+  assert.deepEqual(regenerate(d).errs, []);
+  const circs = Object.values(d.circles).sort((a, b) => b.r - a.r);
+  assert.ok(near(circs[0].r, 9 / 16 * IN / 2) && near(circs[1].r, 3 / 8 * IN / 2), 'círculos de s (9/16) y d (3/8)');
+});
+
+t('ScrewUN: un tamaño fuera de la tabla (con número o decimal) avisa qué hay', () => {
+  const msg = [...textVars(UN('u:ScrewUN(0.4; 1)')).errs.values()].join(' | ');
+  assert.match(msg, /no hay 0\.4 in en la tabla \(1\/4, 5\/16/);
+});
+
+t('ScrewUN: viaja en la biblioteca con Screw y sus funciones de dibujo', () => {
+  const L = newDoc(); L.decimal = '.';
+  [...DRAW, SCREW, SCREWUN].forEach((x, i) => addText(L, addPoint(L, 0, 280 - i * 10), x, {}));
+  L.lib = { on: true, name: 'Tornillos', alias: 'TN', version: 2, author: 'x', desc: 't', exports: ['Screw', 'ScrewUN'], decimal: '.', angles: 'deg' };
+  assert.deepEqual(checkLibrary(L), []);
+  const D = newDoc(); D.decimal = '.';
+  const b = addText(D, addPoint(D, 0, 290), '▸ Tornillos', {}); D.texts[b].lib = libPayload(L);
+  ['u:TN.ScrewUN(1/2; 3/2)', 'f:u.frontal("F"; 0; 0)', 'm:TN.Screw(8; 30)', 'g:m.frontal("G"; 60; 0)', 'a:u.As'].forEach((q, i) => addText(D, addPoint(D, 0, 270 - i * 10), '$$' + q + '$$', {}));
+  const r = regenerate(D); assert.deepEqual(r.errs, []);
+  assert.equal(Object.keys(D.arcs).length, 6, 'tres arcos de chaflán por tornillo');
+  assert.equal(regenerate(D).changed, false);
 });
 
 console.log(`\n${passed} pruebas ok`);
