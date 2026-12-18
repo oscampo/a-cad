@@ -14,7 +14,16 @@ const DIM = new Set(['DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD']);
 const fmt = (x) => String(Math.round(x * 1000) / 1000);
 
 // ¿Algun texto llama a las funciones de dibujo? (barato: se mira antes de gastar una evaluacion)
-export const hasGenCalls = (doc) => Object.values(doc.texts || {}).some((t) => typeof t.text === 'string' && GEN_RE.test(t.text));
+// Tambien las bibliotecas insertadas: una clase o funcion de una biblioteca puede dibujar (s.frontal(...)) sin que point( aparezca en ningun texto visible.
+// Se recuerda por carga de la biblioteca (WeakMap): esto corre en cada regeneracion.
+const libGen = new WeakMap();
+const libDraws = (lib) => {
+  if (!Array.isArray(lib?.defs)) return false;
+  let r = libGen.get(lib);
+  if (r === undefined) { r = lib.defs.some((d) => GEN_RE.test(String(d.expr || '')) || Object.values(d.lib || {}).some((x) => GEN_RE.test(String(x?.fn?.body || '')))); libGen.set(lib, r); }
+  return r;
+};
+export const hasGenCalls = (doc) => Object.values(doc.texts || {}).some((t) => (typeof t.text === 'string' && GEN_RE.test(t.text)) || libDraws(t.lib));
 // Los ids de lo generado, y si un id lo es.
 export const genSet = (doc) => new Set(Object.values(doc.gen?.map || {}));
 export const isGen = (doc, id) => !!doc.gen?.map && Object.values(doc.gen.map).includes(id);

@@ -4,6 +4,7 @@ import { newDoc, addPoint, addText } from '../src/model.js';
 import { regenerate, parseStyle } from '../src/gen.js';
 import { textVars } from '../src/params.js';
 import { setDecimal } from '../src/locale.js';
+import { libPayload, checkLibrary } from '../src/library.js';
 setDecimal('.');
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -138,6 +139,20 @@ t('varios tornillos en textos distintos con el mismo prefijo no se pisan', () =>
   const xs = gen(d, /XH1$/).map((id) => d.pts[id].x).sort((a, b) => a - b);
   assert.equal(xs.length, 2);
   assert.ok(Math.abs(xs[1] - xs[0] - 50) < 1e-9);
+});
+
+t('una clase de una biblioteca dibuja aunque ningún texto visible llame a point()', () => {
+  const L = newDoc(); L.decimal = '.'; addText(L, addPoint(L, 0, 280), SCREW, {});
+  L.lib = { on: true, name: 'Tornillos', alias: 'TN', version: 1, author: 'x', desc: 't', exports: ['Screw'], decimal: '.', angles: 'deg' };
+  assert.deepEqual(checkLibrary(L), []);
+  const D = newDoc(); D.decimal = '.';
+  const b = addText(D, addPoint(D, 0, 290), '▸ Tornillos', {}); D.texts[b].lib = libPayload(L);
+  ['s:TN.Screw(8; 30)', 'f:s.frontal("F"; 0; 0)', 'l:s.lateral("L"; 50; 0)'].forEach((q, i) => addText(D, addPoint(D, 0, 270 - i * 10), '$$' + q + '$$', {}));
+  const r = regenerate(D);
+  assert.deepEqual(r.errs, []);
+  assert.equal(Object.keys(D.lines).length, 2 + 6); assert.equal(Object.keys(D.circles).length, 2);
+  const ln = Object.values(D.lines).find((x) => x.w === 1 && x.color === '#dc2626'); assert.ok(ln, 'la rosca fina y roja de la biblioteca');
+  assert.equal(regenerate(D).changed, false);
 });
 
 t('rendimiento: 20 tornillos con dos vistas regeneran en menos de 1 s (Node)', () => {
