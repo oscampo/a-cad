@@ -1,8 +1,10 @@
-%drawScrewFront(n; x; y; dm; Lm; k; s; ac; cc; d3; b):
+%drawScrewFront(n; x; y; dm; Lm; k; s; ac; cc; d3; b; est):
   # Dibujo del tornillo hexagonal, compartido por Screw (métrico) y ScrewUN (pulgadas).
   # Todas las medidas llegan en mm, ya resueltas; las funciones no saben de normas ni de tablas.
   #   n prefijo de los nombres, x y y origen, dm diámetro mayor, Lm longitud, k altura de cabeza,
-  #   s llave, ac ancho entre esquinas, cc caída del chaflán, d3 diámetro menor, b longitud de rosca.
+  #   s llave, ac ancho entre esquinas, cc caída del chaflán, d3 diámetro menor, b longitud de rosca,
+  #   est estilo de la rosca: 0 ISO 6410 (menor en continua fina, línea gruesa de fin de rosca),
+  #   1 ASME Y14.6 simplificada (menor en línea oculta, sin línea de fin de rosca).
   # Vista frontal: cabeza arriba, origen en el centro de la cara de apoyo.
   # Cabeza vista por las esquinas: tres caras, ancho ac, aristas verticales en ±ac/4 y ±ac/2.
   w:ac
@@ -55,17 +57,23 @@
   line(n+"SLb"; n+"PL")
   line(n+"SRb"; n+"PR")
   line(n+"PL"; n+"PR")
-  # Diámetro menor de la rosca: línea continua fina, desde el fin de la rosca hasta la punta.
+  # Diámetro menor de la rosca, desde el fin de la rosca hasta la punta. ISO 6410: continua fina.
+  # ASME Y14.6 simplificada: línea oculta (fina).
   point(n+"RL"; x-d3/2; ye)
   point(n+"RR"; x+d3/2; ye)
-  line(n+"RL"; n+"PL"; "continua fino")
-  line(n+"RR"; n+"PR"; "continua fino")
-  # Fin de la rosca útil: línea gruesa sobre todo el diámetro. Con rosca total coincidiría con
-  # la cara de apoyo de la cabeza, y no se dibuja.
-  if b<Lm:
-    point(n+"EL"; x-dm/2; ye)
-    point(n+"ER"; x+dm/2; ye)
-    line(n+"EL"; n+"ER")
+  if est==1:
+    line(n+"RL"; n+"PL"; "oculta fino")
+    line(n+"RR"; n+"PR"; "oculta fino")
+  else:
+    line(n+"RL"; n+"PL"; "continua fino")
+    line(n+"RR"; n+"PR"; "continua fino")
+    # Fin de la rosca útil (solo en ISO): línea gruesa sobre todo el diámetro. Con rosca total coincidiría
+    # con la cara de apoyo de la cabeza, y no se dibuja. En ASME simplificada no hay línea transversal:
+    # la longitud de rosca se acota, y las líneas ocultas marcan dónde empieza.
+    if b<Lm:
+      point(n+"EL"; x-dm/2; ye)
+      point(n+"ER"; x+dm/2; ye)
+      line(n+"EL"; n+"ER")
   # Eje de simetría: trazo y punto fino, 3 mm más largo que la figura por los dos lados.
   point(n+"AT"; x; h+3)
   point(n+"AB"; x; yb-3)

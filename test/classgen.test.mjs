@@ -192,8 +192,8 @@ t('ScrewUN: el área ASME es menor que la métrica con las mismas medidas, y no 
   assert.ok(near(s.vals.am.v, 84.27, 0.05), 'Screw sigue dando M12 = 84,27 mm²');
 });
 
-t('ScrewUN: la vista frontal sale en mm, con la cabeza ASME y la punta a L pulgadas', () => {
-  const d = UN('u:ScrewUN(1/2; 3/2)', 'f:u.frontal("F"; 10; 20)');
+t('ScrewUN (estilo ISO, estilo=0): la vista frontal sale en mm, con la cabeza ASME y la punta a L pulgadas', () => {
+  const d = UN('u:ScrewUN(1/2; 3/2; 0; 0; 0)', 'f:u.frontal("F"; 10; 20)');
   assert.deepEqual(regenerate(d).errs, []);
   const s = 0.75 * IN, ac = 2 * s / Math.sqrt(3), k = 5 / 16 * IN;
   assert.ok(near(P(d, 'FHR').x - P(d, 'FHL').x, ac) && near(P(d, 'FTL').y, 20 + k) && near(P(d, 'FTR').x - P(d, 'FTL').x, s));
@@ -204,10 +204,45 @@ t('ScrewUN: la vista frontal sale en mm, con la cabeza ASME y la punta a L pulga
 });
 
 t('ScrewUN: vistas de cabeza y de punta', () => {
-  const d = UN('u:ScrewUN(3/8; 1)', 'l:u.lateral("L"; 50; 0)', 'p:u.punta("P"; 90; 0)');
+  const d = UN('u:ScrewUN(3/8; 1; 0; 0; 0)', 'l:u.lateral("L"; 50; 0)', 'p:u.punta("P"; 90; 0)');
   assert.deepEqual(regenerate(d).errs, []);
   const circs = Object.values(d.circles).sort((a, b) => b.r - a.r);
   assert.ok(near(circs[0].r, 9 / 16 * IN / 2) && near(circs[1].r, 3 / 8 * IN / 2), 'círculos de s (9/16) y d (3/8)');
+});
+
+t('ScrewUN ASME Y14.6 simplificada (por defecto): menor en línea oculta fina, sin línea de fin de rosca', () => {
+  const d = UN('u:ScrewUN(1/2; 3/2)', 'f:u.frontal("F"; 10; 20)');
+  assert.deepEqual(regenerate(d).errs, []);
+  assert.equal(lineOf(d, 'FEL', 'FER'), undefined, 'sin línea transversal de fin de rosca');
+  for (const [a, b] of [['FRL', 'FPL'], ['FRR', 'FPR']]) { const l = lineOf(d, a, b); assert.ok(l && l.ltype === 'oculta' && l.w === 1, 'el diámetro menor: oculta fina'); }
+  const yb = 20 - 1.5 * IN; assert.ok(near(P(d, 'FRL').y, yb + 1.25 * IN), 'las ocultas nacen a b de la punta');
+  assert.ok(near(lineOf(d, 'FSL', 'FSLb').w, 2) && lineOf(d, 'FSL', 'FSLb').ltype === 'continua', 'el diámetro mayor sigue visible y grueso');
+  assert.equal(Object.values(d.lines).filter((l) => l.ltype === 'continua' && l.w === 1).length, 0, 'ninguna continua fina: eso es ISO');
+});
+
+t('ScrewUN ASME simplificada en la vista de punta: círculo menor oculto completo, sin arco', () => {
+  const d = UN('u:ScrewUN(1/2; 3/2)', 'p:u.punta("P"; 0; 0)');
+  assert.deepEqual(regenerate(d).errs, []);
+  assert.equal(Object.keys(d.arcs).length, 0);
+  const oc = Object.values(d.circles).filter((c) => c.ltype === 'oculta');
+  assert.equal(oc.length, 1); assert.ok(near(oc[0].r, (12.7 - 1.22687 * IN / 13) / 2, 1e-9) && oc[0].w === 1);
+  assert.ok(Object.values(d.circles).some((c) => near(c.r, 6.35) && c.w === 2 && c.ltype === 'continua'), 'el mayor, grueso');
+});
+
+t('ScrewUN rosca total con ASME: las ocultas llegan a la cabeza', () => {
+  const d = UN('u:ScrewUN(1/2; 3/2; 1)', 'f:u.frontal("F"; 0; 0)');
+  regenerate(d); assert.ok(near(P(d, 'FRL').y, 0));
+});
+
+t('ScrewUN.designacion: nota de rosca diámetro-hilos serie-clase', () => {
+  const s = textVars(UN('u:ScrewUN(1/2; 3/2)', 't:u.designacion("2A")', 'v:ScrewUN(7/8; 3; 0; 1)', 'tv:v.designacion("3A")', 'w:ScrewUN(1; 2)', 'tw:w.designacion("2A")'));
+  assert.equal(s.errs.size, 0, [...s.errs.values()].join(' | '));
+  assert.equal(s.vals.t.str, '1/2-13 UNC-2A'); assert.equal(s.vals.tv.str, '7/8-14 UNF-3A'); assert.equal(s.vals.tw.str, '1-8 UNC-2A');
+});
+
+t('Screw (métrico) sigue en ISO 6410 aunque ScrewUN use ASME por defecto', () => {
+  const d = mk(...DRAW, SCREW, 's:Screw(8; 30)', 'f:s.frontal("F"; 0; 0)', 'p:s.punta("P"; 50; 0)'); regenerate(d);
+  assert.ok(lineOf(d, 'FEL', 'FER') && lineOf(d, 'FRL', 'FPL').ltype === 'continua' && Object.keys(d.arcs).length === 4);
 });
 
 t('ScrewUN: un tamaño fuera de la tabla (con número o decimal) avisa qué hay', () => {

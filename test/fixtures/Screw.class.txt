@@ -70,8 +70,8 @@
 
   # ---- Vistas: llaman a las funciones de dibujo con las medidas ya resueltas ----
   Screw.frontal(self; n; x; y):
-    drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b)
+    drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b; 0)
   Screw.lateral(self; n; x; y):
     drawScrewHead(n; x; y; self.s; self.ac)
   Screw.punta(self; n; x; y):
-    drawScrewTip(n; x; y; self.dm; self.ac; self.d3)
+    drawScrewTip(n; x; y; self.dm; self.ac; self.d3; 0)

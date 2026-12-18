@@ -1,5 +1,5 @@
-%drawScrewTip(n; x; y; dm; ac; d3):
-  # Vista desde la punta, centrada en (x; y).
+%drawScrewTip(n; x; y; dm; ac; d3; est):
+  # Vista desde la punta, centrada en (x; y). est: 0 ISO 6410, 1 ASME Y14.6 simplificada.
   # Visto desde la punta: el hexágono de la cabeza asoma por detrás del vástago.
   R:ac/2
   for i in 0..5:
@@ -9,11 +9,15 @@
   # Diámetro mayor de la rosca: círculo grueso.
   point(n+"C"; x; y)
   circle(n+"C"; dm/2)
-  # Diámetro menor: arco fino de 3/4 de círculo (270°), abierto en el cuadrante superior derecho.
-  # Va de 90° a 360° en sentido antihorario.
-  point(n+"Ra"; x; y+d3/2)
-  point(n+"Rb"; x+d3/2; y)
-  arc(n+"C"; n+"Ra"; n+"Rb"; "continua fino")
+  # Diámetro menor. ISO 6410: arco fino de 3/4 de círculo (270°), abierto en el cuadrante superior
+  # derecho, de 90° a 360° en sentido antihorario. ASME Y14.6 simplificada: círculo oculto completo.
+  if est==1:
+    point(n+"C2"; x; y)
+    circle(n+"C2"; d3/2; "oculta fino")
+  else:
+    point(n+"Ra"; x; y+d3/2)
+    point(n+"Rb"; x+d3/2; y)
+    arc(n+"C"; n+"Ra"; n+"Rb"; "continua fino")
   point(n+"AL"; x-R-3; y)
   point(n+"AR"; x+R+3; y)
   point(n+"AU"; x; y+R+3)

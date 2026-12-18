@@ -1,4 +1,4 @@
-%class ScrewUN(d; L; total=0; fino=0):
+%class ScrewUN(d; L; total=0; fino=0; estilo=1):
   # Tornillo hexagonal de rosca unificada UN (UNC o UNF), cabeza ASME B18.2.1 (hex cap screw).
   # Hermano de Screw (métrico): mismas vistas y mismo dibujo (funciones drawScrew…), otras tablas.
   # Las entradas van en PULGADAS; todo lo derivado y todo el dibujo sale en mm, las unidades del
@@ -9,6 +9,8 @@
   #   L      longitud bajo la cabeza en pulgadas, hasta la punta (1.5 o 3/2).
   #   total  0 (por defecto): rosca parcial. 1: rosca total.
   #   fino   0 (por defecto): serie gruesa UNC. 1: serie fina UNF.
+  #   estilo cómo se dibuja la rosca. 1 (por defecto): ASME Y14.6 simplificada, el diámetro menor en línea
+  #          oculta y sin línea de fin de rosca. 0: ISO 6410, como Screw. No hay aún esquemática ni detallada.
   #
   # Derivados (mm salvo n y Asi):
   #   n hilos por pulgada, P paso, s llave, k altura de cabeza, ac ancho entre esquinas, d2 diámetro
@@ -16,6 +18,7 @@
   #   cc caída del chaflán, dm y Lm diámetro y longitud en mm.
   #
   # Vistas: u.frontal(n; x; y), u.lateral(n; x; y), u.punta(n; x; y), como en Screw.
+  # Designación para la nota de rosca: u.designacion("2A") da "1/2-13 UNC-2A".
   # Uso: u:ScrewUN(1/2; 1.5)    f:u.frontal("F"; 100; 50)    As:u.As    n:u.n
   # No cubre tamaños con número (#10…) ni la serie de 8 hilos.
 
@@ -84,8 +87,17 @@
 
   # ---- Vistas ----
   ScrewUN.frontal(self; n; x; y):
-    drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b)
+    drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b; self.estilo)
   ScrewUN.lateral(self; n; x; y):
     drawScrewHead(n; x; y; self.s; self.ac)
   ScrewUN.punta(self; n; x; y):
-    drawScrewTip(n; x; y; self.dm; self.ac; self.d3)
+    drawScrewTip(n; x; y; self.dm; self.ac; self.d3; self.estilo)
+
+  # ---- Designación de la rosca (ASME Y14.6): diámetro-hilos serie-clase, por ejemplo 1/2-13 UNC-2A ----
+  # cl es la clase de ajuste como cadena: "2A" (externa, la más usual), "3A", "1A".
+  ScrewUN.designacion(self; cl):
+    ft:["1/4"; "5/16"; "3/8"; "7/16"; "1/2"; "5/8"; "3/4"; "7/8"; "1"]_(self.i)
+    sr:"UNC"
+    if self.fino==1:
+      sr:"UNF"
+    strcat(ft; "-"; num2str(self.n); " "; sr; "-"; cl)
