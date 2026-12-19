@@ -56,7 +56,9 @@
   NutUN.tabla(self):
     [["d (in)", self.d]; ["n (hilos/in)", self.n]; ["P (mm)", self.P]; ["s (mm)", self.s]; ["m (mm)", self.m]; ["ac (mm)", self.ac]; ["d3 (mm)", self.d3]]
 
-  NutUN.frontal(self; n; x; y):
-    drawNutFront(n; x; y; self.ac; self.m; self.dm; self.d3)
-  NutUN.lateral(self; n; x; y):
-    drawNutTop(n; x; y; self.ac; self.s; self.dm; self.d3)
+  NutUN.frontal(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawNutFront(n; x; y; self.ac; self.m; self.dm; self.d3; ang)
+  NutUN.lateral(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawNutTop(n; x; y; self.ac; self.s; self.dm; self.d3; ang)

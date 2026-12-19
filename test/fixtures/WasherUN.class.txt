@@ -52,7 +52,9 @@
   WasherUN.tabla(self):
     [["d (in)", self.d]; ["d1 (mm)", self.d1]; ["d2 (mm)", self.d2]; ["h (mm)", self.h]]
 
-  WasherUN.frontal(self; n; x; y):
-    drawWasherFront(n; x; y; self.d1; self.d2; self.h)
-  WasherUN.lateral(self; n; x; y):
-    drawWasherTop(n; x; y; self.d1; self.d2)
+  WasherUN.frontal(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawWasherFront(n; x; y; self.d1; self.d2; self.h; ang)
+  WasherUN.lateral(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawWasherTop(n; x; y; self.d1; self.d2; ang)

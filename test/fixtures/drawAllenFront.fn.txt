@@ -1,4 +1,6 @@
-%drawAllenFront(n; x; y; dm; Lm; dk; kh; ea; ts; d3; b; est):
+%drawAllenFront(n; x; y; dm; Lm; dk; kh; ea; ts; d3; b; est; ang):
+  #   ang giro del dibujo en grados, antihorario alrededor de (x; y): 0 es la orientación normal; 90 la pone
+  #   horizontal con la cabeza a la izquierda y -90 con la cabeza a la derecha.
   # Vista frontal del tornillo Allen de cabeza cilíndrica (ISO 4762), compartida con la rosca de drawScrewShank.
   # Medidas en mm: dm diámetro mayor, Lm longitud bajo la cabeza, dk diámetro de la cabeza, kh altura de la
   # cabeza, ea ancho entre esquinas del hueco hexagonal, ts profundidad del hueco, d3 diámetro menor,
@@ -6,27 +8,27 @@
   # Origen en el centro de la cara de apoyo, cabeza arriba. Hueco visto por las esquinas, en línea oculta fina:
   # sus lados hasta la profundidad ts y el fondo cónico de 118° de la broca (la punta a 0.3 ea más abajo).
   h:y+kh
-  point(n+"HL"; x-dk/2; y)
-  point(n+"HR"; x+dk/2; y)
-  point(n+"TL"; x-dk/2; h)
-  point(n+"TR"; x+dk/2; h)
+  rotPoint(n+"HL"; x; y; x-dk/2; y; ang)
+  rotPoint(n+"HR"; x; y; x+dk/2; y; ang)
+  rotPoint(n+"TL"; x; y; x-dk/2; h; ang)
+  rotPoint(n+"TR"; x; y; x+dk/2; h; ang)
   line(n+"HL"; n+"HR")
   line(n+"HL"; n+"TL")
   line(n+"HR"; n+"TR")
   line(n+"TL"; n+"TR")
   # Hueco: QL y QR en la cara superior, QLb y QRb al fondo de los lados, QA la punta del cono.
-  point(n+"QL"; x-ea/2; h)
-  point(n+"QR"; x+ea/2; h)
-  point(n+"QLb"; x-ea/2; h-ts)
-  point(n+"QRb"; x+ea/2; h-ts)
-  point(n+"QA"; x; h-ts-0.3*ea)
+  rotPoint(n+"QL"; x; y; x-ea/2; h; ang)
+  rotPoint(n+"QR"; x; y; x+ea/2; h; ang)
+  rotPoint(n+"QLb"; x; y; x-ea/2; h-ts; ang)
+  rotPoint(n+"QRb"; x; y; x+ea/2; h-ts; ang)
+  rotPoint(n+"QA"; x; y; x; h-ts-0.3*ea; ang)
   line(n+"QL"; n+"QLb"; "oculta fino")
   line(n+"QR"; n+"QRb"; "oculta fino")
   line(n+"QLb"; n+"QA"; "oculta fino")
   line(n+"QRb"; n+"QA"; "oculta fino")
-  drawScrewShank(n; x; y; dm; Lm; d3; b; est)
+  drawScrewShank(n; x; y; dm; Lm; d3; b; est; ang)
   # Eje de simetría, 3 mm más largo que la figura por los dos lados.
-  point(n+"AT"; x; h+3)
-  point(n+"AB"; x; y-Lm-3)
+  rotPoint(n+"AT"; x; y; x; h+3; ang)
+  rotPoint(n+"AB"; x; y; x; y-Lm-3; ang)
   line(n+"AT"; n+"AB"; "eje fino")
   1

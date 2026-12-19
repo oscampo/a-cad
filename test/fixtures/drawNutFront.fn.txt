@@ -1,20 +1,22 @@
-%drawNutFront(n; x; y; ac; m; dm; d3):
+%drawNutFront(n; x; y; ac; m; dm; d3; ang):
+  #   ang giro del dibujo en grados, antihorario alrededor de (x; y): 0 es la orientación normal; 90 la pone
+  #   horizontal con la cara superior a la izquierda y -90 con la cara superior a la derecha.
   # Vista frontal de la tuerca hexagonal (ISO 4032), origen en el centro de la cara inferior.
   # Medidas en mm: ac ancho entre esquinas, m altura, dm diámetro mayor de la rosca, d3 su diámetro menor.
   # Vista por las esquinas: tres caras, aristas verticales en ±ac/4. La rosca interior está oculta: diámetro
   # mayor y menor en línea oculta fina (ISO 6410). No dibuja el doble chaflán de las caras.
-  point(n+"BL"; x-ac/2; y)
-  point(n+"BR"; x+ac/2; y)
-  point(n+"TL"; x-ac/2; y+m)
-  point(n+"TR"; x+ac/2; y+m)
+  rotPoint(n+"BL"; x; y; x-ac/2; y; ang)
+  rotPoint(n+"BR"; x; y; x+ac/2; y; ang)
+  rotPoint(n+"TL"; x; y; x-ac/2; y+m; ang)
+  rotPoint(n+"TR"; x; y; x+ac/2; y+m; ang)
   line(n+"BL"; n+"BR")
   line(n+"TL"; n+"TR")
   line(n+"BL"; n+"TL")
   line(n+"BR"; n+"TR")
-  point(n+"ML"; x-ac/4; y)
-  point(n+"MR"; x+ac/4; y)
-  point(n+"MLt"; x-ac/4; y+m)
-  point(n+"MRt"; x+ac/4; y+m)
+  rotPoint(n+"ML"; x; y; x-ac/4; y; ang)
+  rotPoint(n+"MR"; x; y; x+ac/4; y; ang)
+  rotPoint(n+"MLt"; x; y; x-ac/4; y+m; ang)
+  rotPoint(n+"MRt"; x; y; x+ac/4; y+m; ang)
   line(n+"ML"; n+"MLt")
   line(n+"MR"; n+"MRt")
   # Rosca interior (oculta).
@@ -22,13 +24,13 @@
     r:dm/2
     if i==1:
       r:d3/2
-    point(n+"I"+num2str(i)+"Lb"; x-r; y)
-    point(n+"I"+num2str(i)+"Lt"; x-r; y+m)
-    point(n+"I"+num2str(i)+"Rb"; x+r; y)
-    point(n+"I"+num2str(i)+"Rt"; x+r; y+m)
+    rotPoint(n+"I"+num2str(i)+"Lb"; x; y; x-r; y; ang)
+    rotPoint(n+"I"+num2str(i)+"Lt"; x; y; x-r; y+m; ang)
+    rotPoint(n+"I"+num2str(i)+"Rb"; x; y; x+r; y; ang)
+    rotPoint(n+"I"+num2str(i)+"Rt"; x; y; x+r; y+m; ang)
     line(n+"I"+num2str(i)+"Lb"; n+"I"+num2str(i)+"Lt"; "oculta fino")
     line(n+"I"+num2str(i)+"Rb"; n+"I"+num2str(i)+"Rt"; "oculta fino")
-  point(n+"AT"; x; y+m+3)
-  point(n+"AB"; x; y-3)
+  rotPoint(n+"AT"; x; y; x; y+m+3; ang)
+  rotPoint(n+"AB"; x; y; x; y-3; ang)
   line(n+"AT"; n+"AB"; "eje fino")
   1

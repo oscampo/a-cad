@@ -1,19 +1,21 @@
-%drawScrewHead(n; x; y; s; ac):
+%drawScrewHead(n; x; y; s; ac; ang):
+  #   ang giro del dibujo en grados, antihorario alrededor de (x; y): 0 es la orientación normal; 90 la pone
+  #   horizontal con la cabeza a la izquierda y -90 con la cabeza a la derecha.
   # Vista de cabeza, centrada en (x; y).
   # Hexágono con esquinas a izquierda y derecha, como lo exige la vista frontal. V0..V5 son sus vértices.
   R:ac/2
   for i in 0..5:
-    point(n+"V"+num2str(i); x+R*cos(i*pi/3); y+R*sin(i*pi/3))
+    rotPoint(n+"V"+num2str(i); x; y; x+R*cos(i*pi/3); y+R*sin(i*pi/3); ang)
   for i in 0..5:
     line(n+"V"+num2str(i); n+"V"+num2str(mod(i+1; 6)))
   # Círculo del chaflán de la cabeza, de diámetro s (tangente a las caras): borde visible, línea gruesa.
-  point(n+"C"; x; y)
+  rotPoint(n+"C"; x; y; x; y; ang)
   circle(n+"C"; s/2)
   # Ejes: dos líneas finas que cruzan el centro y sobresalen 3 mm.
-  point(n+"AL"; x-R-3; y)
-  point(n+"AR"; x+R+3; y)
-  point(n+"AU"; x; y+R+3)
-  point(n+"AD"; x; y-R-3)
+  rotPoint(n+"AL"; x; y; x-R-3; y; ang)
+  rotPoint(n+"AR"; x; y; x+R+3; y; ang)
+  rotPoint(n+"AU"; x; y; x; y+R+3; ang)
+  rotPoint(n+"AD"; x; y; x; y-R-3; ang)
   line(n+"AL"; n+"AR"; "eje fino")
   line(n+"AU"; n+"AD"; "eje fino")
   1

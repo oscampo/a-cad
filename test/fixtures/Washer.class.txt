@@ -30,7 +30,9 @@
   Washer.tabla(self):
     [["d1 (mm)", self.d1]; ["d2 (mm)", self.d2]; ["h (mm)", self.h]]
 
-  Washer.frontal(self; n; x; y):
-    drawWasherFront(n; x; y; self.d1; self.d2; self.h)
-  Washer.lateral(self; n; x; y):
-    drawWasherTop(n; x; y; self.d1; self.d2)
+  Washer.frontal(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawWasherFront(n; x; y; self.d1; self.d2; self.h; ang)
+  Washer.lateral(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawWasherTop(n; x; y; self.d1; self.d2; ang)

@@ -1,22 +1,24 @@
-%drawAllenTip(n; x; y; dm; dk; d3; est):
+%drawAllenTip(n; x; y; dm; dk; d3; est; ang):
+  #   ang giro del dibujo en grados, antihorario alrededor de (x; y): 0 es la orientación normal; 90 la pone
+  #   horizontal con la cabeza a la izquierda y -90 con la cabeza a la derecha.
   # Vista desde la punta del tornillo Allen, centrada en (x; y). La cabeza asoma por detrás del vástago: su
   # círculo de diámetro dk. Rosca como en drawScrewTip: diámetro mayor grueso y menor según est
   # (0 ISO 6410, arco fino de 3/4; 1 ASME Y14.6 simplificada, círculo oculto completo).
-  point(n+"K"; x; y)
+  rotPoint(n+"K"; x; y; x; y; ang)
   circle(n+"K"; dk/2)
-  point(n+"C"; x; y)
+  rotPoint(n+"C"; x; y; x; y; ang)
   circle(n+"C"; dm/2)
   if est==1:
-    point(n+"C2"; x; y)
+    rotPoint(n+"C2"; x; y; x; y; ang)
     circle(n+"C2"; d3/2; "oculta fino")
   else:
-    point(n+"Ra"; x; y+d3/2)
-    point(n+"Rb"; x+d3/2; y)
+    rotPoint(n+"Ra"; x; y; x; y+d3/2; ang)
+    rotPoint(n+"Rb"; x; y; x+d3/2; y; ang)
     arc(n+"C"; n+"Ra"; n+"Rb"; "continua fino")
-  point(n+"AL"; x-dk/2-3; y)
-  point(n+"AR"; x+dk/2+3; y)
-  point(n+"AU"; x; y+dk/2+3)
-  point(n+"AD"; x; y-dk/2-3)
+  rotPoint(n+"AL"; x; y; x-dk/2-3; y; ang)
+  rotPoint(n+"AR"; x; y; x+dk/2+3; y; ang)
+  rotPoint(n+"AU"; x; y; x; y+dk/2+3; ang)
+  rotPoint(n+"AD"; x; y; x; y-dk/2-3; ang)
   line(n+"AL"; n+"AR"; "eje fino")
   line(n+"AU"; n+"AD"; "eje fino")
   1

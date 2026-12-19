@@ -1,22 +1,24 @@
-%drawNutTop(n; x; y; ac; s; dm; d3):
+%drawNutTop(n; x; y; ac; s; dm; d3; ang):
+  #   ang giro del dibujo en grados, antihorario alrededor de (x; y): 0 es la orientación normal; 90 la pone
+  #   horizontal con la cara superior a la izquierda y -90 con la cara superior a la derecha.
   # Vista de la tuerca desde arriba, centrada en (x; y). Hexágono con esquinas a izquierda y derecha, círculo
   # del chaflán de diámetro s, y la rosca interior: diámetro menor en continua gruesa y el mayor en un arco fino
   # de 3/4 de círculo, abierto en el cuadrante superior derecho (ISO 6410).
   R:ac/2
   for i in 0..5:
-    point(n+"V"+num2str(i); x+R*cos(i*pi/3); y+R*sin(i*pi/3))
+    rotPoint(n+"V"+num2str(i); x; y; x+R*cos(i*pi/3); y+R*sin(i*pi/3); ang)
   for i in 0..5:
     line(n+"V"+num2str(i); n+"V"+num2str(mod(i+1; 6)))
-  point(n+"C"; x; y)
+  rotPoint(n+"C"; x; y; x; y; ang)
   circle(n+"C"; s/2)
   circle(n+"C"; d3/2)
-  point(n+"Ra"; x; y+dm/2)
-  point(n+"Rb"; x+dm/2; y)
+  rotPoint(n+"Ra"; x; y; x; y+dm/2; ang)
+  rotPoint(n+"Rb"; x; y; x+dm/2; y; ang)
   arc(n+"C"; n+"Ra"; n+"Rb"; "continua fino")
-  point(n+"AL"; x-R-3; y)
-  point(n+"AR"; x+R+3; y)
-  point(n+"AU"; x; y+R+3)
-  point(n+"AD"; x; y-R-3)
+  rotPoint(n+"AL"; x; y; x-R-3; y; ang)
+  rotPoint(n+"AR"; x; y; x+R+3; y; ang)
+  rotPoint(n+"AU"; x; y; x; y+R+3; ang)
+  rotPoint(n+"AD"; x; y; x; y-R-3; ang)
   line(n+"AL"; n+"AR"; "eje fino")
   line(n+"AU"; n+"AD"; "eje fino")
   1

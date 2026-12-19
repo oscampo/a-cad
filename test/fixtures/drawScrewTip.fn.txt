@@ -1,27 +1,29 @@
-%drawScrewTip(n; x; y; dm; ac; d3; est):
+%drawScrewTip(n; x; y; dm; ac; d3; est; ang):
+  #   ang giro del dibujo en grados, antihorario alrededor de (x; y): 0 es la orientación normal; 90 la pone
+  #   horizontal con la cabeza a la izquierda y -90 con la cabeza a la derecha.
   # Vista desde la punta, centrada en (x; y). est: 0 ISO 6410, 1 ASME Y14.6 simplificada.
   # Visto desde la punta: el hexágono de la cabeza asoma por detrás del vástago.
   R:ac/2
   for i in 0..5:
-    point(n+"V"+num2str(i); x+R*cos(i*pi/3); y+R*sin(i*pi/3))
+    rotPoint(n+"V"+num2str(i); x; y; x+R*cos(i*pi/3); y+R*sin(i*pi/3); ang)
   for i in 0..5:
     line(n+"V"+num2str(i); n+"V"+num2str(mod(i+1; 6)))
   # Diámetro mayor de la rosca: círculo grueso.
-  point(n+"C"; x; y)
+  rotPoint(n+"C"; x; y; x; y; ang)
   circle(n+"C"; dm/2)
   # Diámetro menor. ISO 6410: arco fino de 3/4 de círculo (270°), abierto en el cuadrante superior
   # derecho, de 90° a 360° en sentido antihorario. ASME Y14.6 simplificada: círculo oculto completo.
   if est==1:
-    point(n+"C2"; x; y)
+    rotPoint(n+"C2"; x; y; x; y; ang)
     circle(n+"C2"; d3/2; "oculta fino")
   else:
-    point(n+"Ra"; x; y+d3/2)
-    point(n+"Rb"; x+d3/2; y)
+    rotPoint(n+"Ra"; x; y; x; y+d3/2; ang)
+    rotPoint(n+"Rb"; x; y; x+d3/2; y; ang)
     arc(n+"C"; n+"Ra"; n+"Rb"; "continua fino")
-  point(n+"AL"; x-R-3; y)
-  point(n+"AR"; x+R+3; y)
-  point(n+"AU"; x; y+R+3)
-  point(n+"AD"; x; y-R-3)
+  rotPoint(n+"AL"; x; y; x-R-3; y; ang)
+  rotPoint(n+"AR"; x; y; x+R+3; y; ang)
+  rotPoint(n+"AU"; x; y; x; y+R+3; ang)
+  rotPoint(n+"AD"; x; y; x; y-R-3; ang)
   line(n+"AL"; n+"AR"; "eje fino")
   line(n+"AU"; n+"AD"; "eje fino")
   1

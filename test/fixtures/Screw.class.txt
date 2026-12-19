@@ -23,6 +23,9 @@
   #   s.frontal(n; x; y)   cabeza arriba, origen en el centro de la cara de apoyo.
   #   s.lateral(n; x; y)   vista de cabeza, centrada en (x; y).
   #   s.punta(n; x; y)     vista desde la punta, centrada en (x; y).
+  #   Las tres aceptan un ángulo opcional al final, en grados: s.frontal(n; x; y; 90). Gira el dibujo en sentido
+  #   antihorario alrededor de (x; y), desde su posición normal: 90 lo pone horizontal con la cabeza a la izquierda,
+  #   -90 con la cabeza a la derecha, 180 con la cabeza abajo. Sin él, 0.
   #
   # Mostrar: x=… muestra una línea (Screw …); x.tabla() la geometría y x.tablaUnion() la unión, como tablas de nombre y valor.
   # Uso: s:Screw(8; 30)    f:s.frontal("F"; 100; 50)    As:s.As
@@ -168,9 +171,12 @@
   Screw.tablaUnion(self):
     [["Sp (MPa)", self.Sp]; ["Sut (MPa)", self.Sut]; ["Se (MPa)", self.Se]; ["Fp (N)", self.Fp]; ["Fi (N)", self.Fi]; ["kb (N/mm)", self.kb]; ["km (N/mm)", self.km]; ["C", self.C]]
 
-  Screw.frontal(self; n; x; y):
-    drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b; 0)
-  Screw.lateral(self; n; x; y):
-    drawScrewHead(n; x; y; self.s; self.ac)
-  Screw.punta(self; n; x; y):
-    drawScrewTip(n; x; y; self.dm; self.ac; self.d3; 0)
+  Screw.frontal(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b; 0; ang)
+  Screw.lateral(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawScrewHead(n; x; y; self.s; self.ac; ang)
+  Screw.punta(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawScrewTip(n; x; y; self.dm; self.ac; self.d3; 0; ang)
