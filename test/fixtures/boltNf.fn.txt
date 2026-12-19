@@ -1,0 +1,11 @@
+%boltNf(At; Sut; Se; Fi; C; Pmax; Pmin):
+  # Factor de seguridad a la fatiga del perno con precarga, criterio de Goodman (Shigley 10.ª ed.,
+  # Ecs. 8-35, 8-36 y 8-38), para una carga externa que va de Pmin a Pmax:
+  #   sa = C (Pmax - Pmin) / (2 At),  sm = C (Pmax + Pmin) / (2 At) + Fi / At,  si = Fi / At
+  #   nf = Se (Sut - si) / (Sut sa + Se (sm - si))
+  # At área de esfuerzo, Sut y Se resistencias del perno (Se axial, ya con Kf), Fi precarga, C constante de
+  # la unión. N, mm² y MPa.
+  sa:C*(Pmax-Pmin)/(2*At)
+  sm:C*(Pmax+Pmin)/(2*At)+Fi/At
+  si:Fi/At
+  Se*(Sut-si)/(Sut*sa+Se*(sm-si))

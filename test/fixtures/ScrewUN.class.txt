@@ -1,4 +1,4 @@
-%class ScrewUN(d; L; total=0; fino=0; estilo=1):
+%class ScrewUN(d; L; total=0; fino=0; estilo=1; clase=0; l=0; mat="steel"; perm=0):
   # Tornillo hexagonal de rosca unificada UN (UNC o UNF), cabeza ASME B18.2.1 (hex cap screw).
   # Hermano de Screw (métrico): mismas vistas y mismo dibujo (funciones drawScrew…), otras tablas.
   # Las entradas van en PULGADAS; todo lo derivado y todo el dibujo sale en mm, las unidades del
@@ -9,6 +9,10 @@
   #   L      longitud bajo la cabeza en pulgadas, hasta la punta (1.5 o 3/2).
   #   total  0 (por defecto): rosca parcial. 1: rosca total.
   #   fino   0 (por defecto): serie gruesa UNC. 1: serie fina UNF.
+  #   clase  grado SAE como número (1, 2, 4, 5, 5.2, 7, 8, 8.2). 0 (por defecto): sin datos de resistencia.
+  #   l      agarre de la unión en pulgadas, como d y L (0: sin unión).
+  #   mat    material de las piezas unidas: "steel" (por defecto), "aluminum", "copper" o "gray cast iron".
+  #   perm   0 (por defecto): unión desarmable, Fi = 0.75 Fp. 1: permanente, Fi = 0.90 Fp.
   #   estilo cómo se dibuja la rosca. 1 (por defecto): ASME Y14.6 simplificada, el diámetro menor en línea
   #          oculta. 0: ISO 6410, como Screw. No hay aún esquemática ni detallada.
   #
@@ -86,6 +90,77 @@
   # En mm², para usarla junto con el resto de los cálculos (fatiga).
   ScrewUN.As:
     self.Asi*645.16
+
+  # ---- Unión atornillada (Shigley, cap. 8) ----
+  # Solo si das el grado (clase, por ejemplo 5) y, para kb y km, el agarre l. Fuerzas en N, esfuerzos en MPa, rigideces en N/mm. Las propiedades
+  # son las de las tablas de Shigley: pide un tamaño que la tabla no cubre y da un error que lo dice.
+  # Sp resistencia de prueba, Sut última, Sy fluencia, Se fatiga axial del perno (rosca laminada, ya con Kf;
+  # 0 si el libro no la da para esa clase). Fp = As Sp la carga de prueba.
+  # Fi precarga: 0.75 Fp (unión desarmable, por defecto) o 0.90 Fp (permanente, perm=1).
+  # kb rigidez del perno en el agarre l, km la de las piezas (Wileman, todas del material mat) y kmc la
+  # del cono de 30°; C = kb/(kb+km) la constante de la unión. Con l=0 estas cuatro dan 0.
+  ScrewUN.Sp:
+    v:0
+    if self.clase!=0:
+      v:boltPropSAE(self.clase; self.d; 1)
+    v
+  ScrewUN.Sut:
+    v:0
+    if self.clase!=0:
+      v:boltPropSAE(self.clase; self.d; 2)
+    v
+  ScrewUN.Sy:
+    v:0
+    if self.clase!=0:
+      v:boltPropSAE(self.clase; self.d; 3)
+    v
+  ScrewUN.Se:
+    v:0
+    if self.clase!=0:
+      v:boltPropSAE(self.clase; self.d; 4)
+    v
+  ScrewUN.Fp:
+    self.As*self.Sp
+  ScrewUN.Fi:
+    self.Fp*(0.75+0.15*self.perm)
+  ScrewUN.kb:
+    v:0
+    if self.l>0:
+      v:boltKb(self.dm; self.As; self.Lm; self.b; 25.4*self.l; 207000)
+    v
+  ScrewUN.km:
+    v:0
+    if self.l>0:
+      v:boltKm(self.dm; 25.4*self.l; self.mat)
+    v
+  ScrewUN.kmc:
+    v:0
+    if self.l>0:
+      v:boltKmc(self.dm; 25.4*self.l; boltMat(self.mat; 1))
+    v
+  ScrewUN.C:
+    v:0
+    if self.l>0:
+      v:self.kb/(self.kb+self.km)
+    v
+
+  # Par de apriete T = K Fi d (Ec. 8-27). K es el factor del perno, 0.2 si no sabes otro (Tabla 8-15: 0.30 sin recubrimiento, 0.20 zincado,
+  # 0.18 lubricado, 0.16 cadmiado, 0.12 antiagarre). En N·mm.
+  ScrewUN.par(self; K):
+    self.Fi*K*self.dm
+  # Factores de seguridad con la carga externa P (N) por perno. nL: carga de sobrecarga hasta la prueba
+  # (Ec. 8-28), n0: separación de la unión (Ec. 8-29), np: fluencia, Sp contra el esfuerzo máximo del perno,
+  # nf: fatiga con Goodman (Ecs. 8-35 a 8-38) para una carga que va de Pmin a Pmax.
+  ScrewUN.nL(self; P):
+    (self.Fp-self.Fi)/(self.C*P)
+  ScrewUN.n0(self; P):
+    self.Fi/(P*(1-self.C))
+  ScrewUN.np(self; P):
+    self.Fp/(self.C*P+self.Fi)
+  ScrewUN.nf(self; Pmax; Pmin):
+    if self.Se==0:
+      error("ScrewUN.nf: Shigley no reporta Se para esa clase (solo los grados 5, 7 y 8)")
+    boltNf(self.As; self.Sut; self.Se; self.Fi; self.C; Pmax; Pmin)
 
   # ---- Vistas ----
   ScrewUN.frontal(self; n; x; y):

@@ -1,0 +1,10 @@
+%boltKb(d; At; L; LT; l; Eb):
+  # Rigidez del perno en la zona apretada, Shigley (10.ª ed.) Ec. 8-17 con el procedimiento de la Tabla 8-7:
+  #   kb = Ad At Eb / (Ad lt + At ld)
+  # d diámetro mayor, At área de esfuerzo, L longitud del perno bajo la cabeza, LT longitud roscada,
+  # l agarre (espesor apretado) y Eb módulo del perno. Unidades coherentes: mm, mm², MPa dan N/mm.
+  # ld es lo que queda sin rosca dentro del agarre: L - LT, sin pasar del agarre; lt es el resto.
+  Ad:pi*d^2/4
+  ld:min(max(L-LT; 0); l)
+  lt:l-ld
+  Ad*At*Eb/(Ad*lt+At*ld)

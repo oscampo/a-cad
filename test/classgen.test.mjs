@@ -14,6 +14,8 @@ const mk = (...ls) => { const d = newDoc(); d.decimal = '.'; ls.forEach((l, i) =
 const fx = (f) => fs.readFileSync(new URL('./fixtures/' + f, import.meta.url), 'utf8').trimEnd();
 const SCREW = fx('Screw.class.txt'), SCREWUN = fx('ScrewUN.class.txt');
 const DRAW = ['drawScrewFront.fn.txt', 'drawScrewHead.fn.txt', 'drawScrewTip.fn.txt'].map(fx); // el dibujo que comparten las dos clases, una función por texto
+const BOLT = ['boltPropISO', 'boltPropSAE', 'boltMat', 'boltKb', 'boltKm', 'boltKmc', 'boltNf'].map((n) => fx(n + '.fn.txt')); // la unión atornillada (Shigley) que comparten las dos clases
+DRAW.push(...BOLT);
 const made = (d) => new Set(Object.values(d.gen.map));
 const P = (d, n) => d.pts[d.gen.map[Object.keys(d.gen.map).find((k) => k.endsWith('/' + n))]];
 const lineOf = (d, a, b) => d.lines[d.gen.map[Object.keys(d.gen.map).find((k) => k.endsWith('/' + a + '|' + b) || k.endsWith('/' + b + '|' + a))]]; // la llave de una linea guarda los extremos ordenados
@@ -262,6 +264,110 @@ t('ScrewUN: viaja en la biblioteca con Screw y sus funciones de dibujo', () => {
   const r = regenerate(D); assert.deepEqual(r.errs, []);
   assert.equal(Object.keys(D.arcs).length, 6, 'tres arcos de chaflán por tornillo');
   assert.equal(regenerate(D).changed, false);
+});
+
+// ---- Unión atornillada (Shigley, 10.ª ed., cap. 8). Los ejemplos del libro son la referencia: los resuelve en pulgadas y lbf. ----
+const KPSI = 6.894757293168, LBF = 4.4482216152605, INCH = 25.4;
+const MLBFIN = (v) => v * INCH / LBF / 1e6; // N/mm a Mlbf/in
+const q = (setup, ...ex) => { const d = mk(...DRAW, SCREW, SCREWUN, ...setup, ...ex.map((x, i) => 'v' + i + ':' + x)); regenerate(d); const st = textVars(d); return { v: ex.map((_, i) => st.vals['v' + i]?.v), errs: [...st.errs.values()].join(' | ') }; };
+const rel = (a, b, tol) => Math.abs(a - b) <= tol * Math.abs(b);
+
+t('Shigley Tabla 8-11 (clases métricas): los valores, el rango de tamaños y el error fuera de él', () => {
+  const P = (g, d, p) => q([], `boltPropISO("${g}"; ${d}; ${p})`).v[0];
+  const T = { '4.6': [225, 400, 240, 0], '4.8': [310, 420, 340, 0], '5.8': [380, 520, 420, 0], '8.8': [600, 830, 660, 129], '9.8': [650, 900, 720, 140], '10.9': [830, 1040, 940, 162], '12.9': [970, 1220, 1100, 190] };
+  const dm = { '4.6': 8, '4.8': 8, '5.8': 8, '8.8': 20, '9.8': 8, '10.9': 8, '12.9': 8 };
+  for (const g of Object.keys(T)) for (let p = 1; p <= 4; p++) assert.equal(P(g, dm[g], p), T[g][p - 1], `${g} p=${p}`);
+  const e = q([], 'boltPropISO("8.8"; 8; 1)').errs;
+  assert.match(e, /clase 8\.8 solo de M16 a M36.*no para M8/, 'Shigley da 8.8 solo de M16 a M36: no se inventa para M8: ' + e);
+  assert.match(q([], 'boltPropISO("9.8"; 20; 1)').errs, /M1\.6 a M16/);
+  assert.match(q([], 'boltPropISO("7.7"; 8; 1)').errs, /no hay la clase 7\.7/);
+  assert.match(q([], 'boltPropISO("10.9"; 8; 5)').errs, /p es 1/);
+});
+
+t('Shigley Tabla 8-9 y 8-17 (grados SAE): valores en MPa, grados 2 y 5 que cambian con el tamaño, y rangos', () => {
+  const P = (g, d, p) => q([], `boltPropSAE(${g}; ${d}; ${p})`).v[0] / KPSI;
+  const T = { 1: [33, 60, 36, 0], 4: [65, 115, 100, 0], 5.2: [85, 120, 92, 0], 7: [105, 133, 115, 20.6], 8: [120, 150, 130, 23.2], 8.2: [120, 150, 130, 0] };
+  for (const g of Object.keys(T)) for (let p = 1; p <= 4; p++) assert.ok(near(P(g, 0.5, p), T[g][p - 1], 1e-9), `grado ${g} p=${p}`);
+  assert.ok([1, 2, 3, 4].every((p, i) => near(P(5, 0.5, p), [85, 120, 92, 18.6][i], 1e-9)), 'grado 5 hasta 1 in');
+  assert.ok([1, 2, 3, 4].every((p, i) => near(P(5, 1.125, p), [74, 105, 81, 16.3][i], 1e-9)), 'grado 5 desde 1 1/8 in');
+  assert.ok([1, 2, 3].every((p, i) => near(P(2, 0.5, p), [55, 74, 57][i], 1e-9)) && [1, 2, 3].every((p, i) => near(P(2, 0.875, p), [33, 60, 36][i], 1e-9)), 'grado 2 cambia sobre 3/4 in');
+  assert.ok(near(P(2, 0.75, 1), 55, 1e-9), 'el grado 2 llega a 3/4 in con 55 kpsi (inclusive)');
+  assert.match(q([], 'boltPropSAE(8.2; 1.25; 1)').errs, /grado 8\.2 de 1\/4 a 1 in/);
+  assert.match(q([], 'boltPropSAE(3; 0.5; 1)').errs, /no hay el grado 3/);
+});
+
+t('Shigley Ej. 8-2 (1/2-20 UNF, grip 1.345 in): kb 3.69, km 14.64 (cono) y 14.92 (Wileman) Mlbf/in', () => {
+  const r = q(['u:ScrewUN(1/2; 1.5; 0; 1; 1; 5; 1.345)'], 'u.kb', 'u.kmc', 'u.km', 'u.As/645.16');
+  assert.equal(r.errs, '');
+  assert.ok(rel(MLBFIN(r.v[0]), 3.69, 0.005), 'kb ' + MLBFIN(r.v[0]));
+  assert.ok(rel(MLBFIN(r.v[1]), 14.64, 0.005), 'km por cono ' + MLBFIN(r.v[1]));
+  assert.ok(rel(MLBFIN(r.v[2]), 14.92, 0.005), 'km de Wileman ' + MLBFIN(r.v[2]));
+  assert.ok(near(r.v[3], 0.1599, 1e-4), 'At de 1/2-20 UNF, 0.1599 in²');
+});
+
+t('Shigley Ej. 8-4 (5/8-11 grado 5, L 2.25, grip 1.5, hierro gris): kb 5.21, Fi 14.4 kip, y nL y n0 con N=6', () => {
+  const r = q(['u:ScrewUN(5/8; 2.25; 0; 0; 1; 5; 1.5; "gray cast iron")'], 'u.kb', 'u.Fi', 'u.Fp', 'u.C', 'u.nL(6000*' + LBF + ')', 'u.n0(6000*' + LBF + ')');
+  assert.equal(r.errs, '');
+  assert.ok(rel(MLBFIN(r.v[0]), 5.21, 0.005), 'kb');
+  assert.ok(rel(r.v[1] / LBF / 1000, 14.4, 0.002), 'Fi = 0.75 At Sp = 14.4 kip: ' + r.v[1] / LBF / 1000);
+  assert.ok(rel(r.v[2], r.v[1] / 0.75, 1e-12), 'Fp = Fi / 0.75');
+  // El libro usa Eci = 14 Mpsi y el cono (C = 0.368, nL 2.18, n0 3.80). Aquí E = 100 GPa (Tabla 8-8, 14.5 Mpsi) y
+  // Wileman, por eso C da 0.363 y los factores salen ~1 % distintos.
+  assert.ok(rel(r.v[3], 0.368, 0.02), 'C ' + r.v[3]);
+  assert.ok(rel(r.v[4], 2.18, 0.02), 'nL ' + r.v[4]);
+  assert.ok(rel(r.v[5], 3.80, 0.02), 'n0 ' + r.v[5]);
+  assert.ok(rel(MLBFIN(q([], `boltKmc(0.625*${INCH}; 1.5*${INCH}; 14e3*${KPSI})`).v[0]), 8.95, 0.002), 'km del cono con E = 14 Mpsi, como el libro: 8.95');
+});
+
+t('Shigley Ej. 8-7 (5/8-11 grado 5, rosca total, grip 1): kb 6.78 y nf 2.44 (Goodman, C 0.280, P de 0 a 5 kip)', () => {
+  const r = q(['u:ScrewUN(5/8; 1; 1; 0; 1; 5; 1)'], 'u.kb', 'u.Sut/' + KPSI, 'u.Se/' + KPSI, `boltNf(0.226; 120; 18.6; 14.4; 0.280; 5; 0)`);
+  assert.ok(rel(MLBFIN(r.v[0]), 6.78, 0.005), 'kb = At E / l con la rosca total: ' + MLBFIN(r.v[0]));
+  assert.ok(near(r.v[1], 120, 1e-9) && near(r.v[2], 18.6, 1e-9));
+  assert.ok(rel(r.v[3], 2.44, 0.002), 'nf ' + r.v[3]);
+  // nf de la clase = Goodman escrito aparte con sus propios valores
+  const u = q(['u:ScrewUN(5/8; 1; 1; 0; 1; 5; 1)'], 'u.nf(20000; 0)', 'u.As', 'u.Sut', 'u.Se', 'u.Fi', 'u.C').v;
+  const [nf, At, Sut, Se, Fi, C] = u, sa = C * 20000 / (2 * At), si = Fi / At, sm = sa + si;
+  assert.ok(near(nf, Se * (Sut - si) / (Sut * sa + Se * (sm - si)), 1e-9), 'Goodman Ec. 8-38 con Pmin = 0');
+});
+
+t('Shigley Tabla 8-8 (materiales) y rigidez con el agarre dentro de la parte lisa', () => {
+  const M = { steel: [207000, 0.78715, 0.62873], aluminum: [71000, 0.79670, 0.63816], copper: [119000, 0.79568, 0.63553], 'gray cast iron': [100000, 0.77871, 0.61616] };
+  for (const m of Object.keys(M)) for (let k = 1; k <= 3; k++) assert.equal(q([], `boltMat("${m}"; ${k})`).v[0], M[m][k - 1], `${m} k=${k}`);
+  assert.match(q([], 'boltMat("wood"; 1)').errs, /no hay el material/);
+  // M12 L=60 tiene 30 mm de rosca y 30 lisos: con un agarre de 20 mm todo el agarre es liso, kb = Ad E / l
+  const kb = q(['s:Screw(12; 60; 0; "10.9"; 20)'], 's.kb').v[0];
+  assert.ok(near(kb, Math.PI * 144 / 4 * 207000 / 20, 1e-6), 'agarre en la parte lisa: ' + kb);
+});
+
+t('Screw métrico con clase: M12 10.9, par de apriete, factores de seguridad, y errores que dicen qué falta', () => {
+  const r = q(['s:Screw(12; 60; 0; "10.9"; 40)'], 's.Sp', 's.Sut', 's.Sy', 's.Se', 's.As', 's.Fi', 's.Fp', 's.C', 's.kb', 's.km', 's.par(0.2)', 's.nL(10000)', 's.n0(10000)', 's.np(10000)', 's.nf(10000; 0)');
+  assert.equal(r.errs, '');
+  const [Sp, Sut, Sy, Se, As, Fi, Fp, C, kb, km, T, nL, n0, np] = r.v;
+  assert.deepEqual([Sp, Sut, Sy, Se], [830, 1040, 940, 162]);
+  assert.ok(near(Fp, As * 830, 1e-9) && near(Fi, 0.75 * Fp, 1e-9), 'Fi = 0.75 At Sp');
+  assert.ok(near(C, kb / (kb + km), 1e-12) && C > 0 && C < 0.5);
+  assert.ok(near(T, 0.2 * Fi * 12, 1e-9), 'T = K Fi d');
+  assert.ok(near(nL, (Fp - Fi) / (C * 10000), 1e-9) && near(n0, Fi / (10000 * (1 - C)), 1e-9) && near(np, Fp / (C * 10000 + Fi), 1e-9));
+  assert.equal(q(['s:Screw(12; 60; 0; "10.9"; 40; "steel"; 1)'], 's.Fi/s.Fp').v[0], 0.9, 'perm=1: Fi = 0.90 Fp');
+  assert.match(q(['s:Screw(8; 30; 0; "8.8"; 40)'], 's.As').errs, /clase 8\.8 solo de M16 a M36/);
+  const f = q(['s:Screw(8; 30; 0; "5.8"; 40)'], 's.Fi', 's.Se', 's.nf(1000; 0)');
+  assert.ok(f.v[0] > 0 && f.v[1] === 0, 'la 5.8 tiene Sp pero Shigley no da su Se: Se = 0');
+  assert.match(f.errs, /Shigley no reporta Se/);
+});
+
+t('Sin clase la clase no cambia nada: ceros en la unión, y el dibujo y los derivados de siempre', () => {
+  const r = q(['s:Screw(8; 30)', 'u:ScrewUN(1/2; 1.5)'], 's.Sp', 's.Fi', 's.kb', 's.C', 's.As', 'u.Sp', 'u.C', 'u.As');
+  assert.equal(r.errs, '');
+  assert.deepEqual(r.v.slice(0, 4), [0, 0, 0, 0]); assert.deepEqual(r.v.slice(5, 7), [0, 0]);
+  assert.ok(r.v[4] > 30 && r.v[7] > 80);
+  const d = mk(...DRAW, SCREW, 's:Screw(8; 30; 0; "10.9"; 40)', 'f:s.frontal("F"; 0; 0)'); const g = regenerate(d);
+  assert.deepEqual(g.errs, []); assert.ok(Object.keys(d.lines).length > 15, 'con clase también dibuja');
+});
+
+t('b de Screw sigue ISO 4014 / Shigley Tabla 8-7: 2d+6 hasta L=125, 2d+12 hasta 200, 2d+25 más allá', () => {
+  const b = (L) => q([`s:Screw(12; ${L})`], 's.b').v[0];
+  assert.equal(b(60), 30); assert.equal(b(125), 30); assert.equal(b(150), 36); assert.equal(b(200), 36); assert.equal(b(250), 49);
+  assert.equal(q(['s:Screw(12; 20)'], 's.b').v[0], 20, 'nunca más que L');
 });
 
 console.log(`\n${passed} pruebas ok`);

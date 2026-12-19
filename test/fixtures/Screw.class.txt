@@ -1,4 +1,4 @@
-%class Screw(d; L; total=0):
+%class Screw(d; L; total=0; clase=""; l=0; mat="steel"; perm=0):
   # Tornillo hexagonal métrico, ISO 4014 (rosca parcial) o ISO 4017 (rosca total).
   # Dibuja sus vistas con las convenciones de ISO 6410 (roscas) e ISO 128 (líneas).
   #
@@ -6,10 +6,14 @@
   #   d      diámetro nominal. Solo M5, M6, M8, M10, M12, M16 y M20 (los de la tabla).
   #   L      longitud bajo la cabeza, hasta la punta.
   #   total  0 (por defecto): rosca parcial, ISO 4014. 1: rosca total, ISO 4017.
+  #   clase  clase de resistencia como cadena, "4.6" a "12.9" (""  por defecto: sin datos de resistencia).
+  #   l      agarre de la unión en mm: el espesor apretado entre la cabeza y la tuerca (0: sin unión).
+  #   mat    material de las piezas unidas: "steel" (por defecto), "aluminum", "copper" o "gray cast iron".
+  #   perm   0 (por defecto): unión desarmable, Fi = 0.75 Fp. 1: permanente, Fi = 0.90 Fp.
   #
   # Derivados (se leen como atributos: s.As, s.d3, s.b…):
   #   P paso, s ancho entre caras (medida de llave), k altura de cabeza, ac ancho entre esquinas,
-  #   d2 diámetro de flancos, d3 diámetro menor, b longitud de rosca, As área de esfuerzo,
+  #   d2 diámetro de flancos, d3 diámetro menor, b longitud de rosca, As área de esfuerzo, y con la clase (Shigley, cap. 8) Sp, Sut, Sy, Se, Fp, Fi, kb, km, kmc y C,
   #   cc caída del chaflán.
   #
   # Vistas (métodos que dibujan elementos reales; n es el prefijo de sus nombres y x, y el origen).
@@ -58,11 +62,16 @@
   # Longitud de rosca: toda la longitud con total=1; con rosca parcial, 2d+6 (L hasta 125),
   # y nunca más que la longitud del tornillo.
   Screw.b:
-    bb:min(self.Lm; 2*self.dm+6)
+    # ISO 4014 / Shigley Tabla 8-7: 2d+6 hasta L=125, 2d+12 hasta 200, 2d+25 más allá. Con total=1, toda la longitud.
+    lt:2*self.d+6
+    if self.L>125:
+      lt:2*self.d+12
+    if self.L>200:
+      lt:2*self.d+25
+    bb:min(self.L; lt)
     if self.total==1:
-      bb:self.Lm
+      bb:self.L
     bb
-  # Área de esfuerzo a tracción: π/4·((d2+d3)/2)². Conecta con los cálculos de fatiga.
   Screw.As:
     pi/4*((self.d2+self.d3)/2)^2
   # Caída del chaflán de la cabeza: el chaflán de 30° corta las esquinas desde el círculo de diámetro s.
@@ -70,6 +79,77 @@
     (self.ac-self.s)/2/sqrt(3)
 
   # ---- Vistas: llaman a las funciones de dibujo con las medidas ya resueltas ----
+  # ---- Unión atornillada (Shigley, cap. 8) ----
+  # Solo si das la clase de resistencia (clase, por ejemplo "8.8") y, para kb y km, el agarre l en mm. Fuerzas en N, esfuerzos en MPa, rigideces en N/mm. Las propiedades
+  # son las de las tablas de Shigley: pide un tamaño que la tabla no cubre y da un error que lo dice.
+  # Sp resistencia de prueba, Sut última, Sy fluencia, Se fatiga axial del perno (rosca laminada, ya con Kf;
+  # 0 si el libro no la da para esa clase). Fp = As Sp la carga de prueba.
+  # Fi precarga: 0.75 Fp (unión desarmable, por defecto) o 0.90 Fp (permanente, perm=1).
+  # kb rigidez del perno en el agarre l, km la de las piezas (Wileman, todas del material mat) y kmc la
+  # del cono de 30°; C = kb/(kb+km) la constante de la unión. Con l=0 estas cuatro dan 0.
+  Screw.Sp:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 1)
+    v
+  Screw.Sut:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 2)
+    v
+  Screw.Sy:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 3)
+    v
+  Screw.Se:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 4)
+    v
+  Screw.Fp:
+    self.As*self.Sp
+  Screw.Fi:
+    self.Fp*(0.75+0.15*self.perm)
+  Screw.kb:
+    v:0
+    if self.l>0:
+      v:boltKb(self.d; self.As; self.L; self.b; self.l; 207000)
+    v
+  Screw.km:
+    v:0
+    if self.l>0:
+      v:boltKm(self.d; self.l; self.mat)
+    v
+  Screw.kmc:
+    v:0
+    if self.l>0:
+      v:boltKmc(self.d; self.l; boltMat(self.mat; 1))
+    v
+  Screw.C:
+    v:0
+    if self.l>0:
+      v:self.kb/(self.kb+self.km)
+    v
+
+  # Par de apriete T = K Fi d (Ec. 8-27). K es el factor del perno, 0.2 si no sabes otro (Tabla 8-15: 0.30 sin recubrimiento, 0.20 zincado,
+  # 0.18 lubricado, 0.16 cadmiado, 0.12 antiagarre). En N·mm.
+  Screw.par(self; K):
+    self.Fi*K*self.d
+  # Factores de seguridad con la carga externa P (N) por perno. nL: carga de sobrecarga hasta la prueba
+  # (Ec. 8-28), n0: separación de la unión (Ec. 8-29), np: fluencia, Sp contra el esfuerzo máximo del perno,
+  # nf: fatiga con Goodman (Ecs. 8-35 a 8-38) para una carga que va de Pmin a Pmax.
+  Screw.nL(self; P):
+    (self.Fp-self.Fi)/(self.C*P)
+  Screw.n0(self; P):
+    self.Fi/(P*(1-self.C))
+  Screw.np(self; P):
+    self.Fp/(self.C*P+self.Fi)
+  Screw.nf(self; Pmax; Pmin):
+    if self.Se==0:
+      error("Screw.nf: Shigley no reporta Se para esa clase (solo 8.8, 9.8, 10.9 y 12.9)")
+    boltNf(self.As; self.Sut; self.Se; self.Fi; self.C; Pmax; Pmin)
+
   Screw.frontal(self; n; x; y):
     drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b; 0)
   Screw.lateral(self; n; x; y):

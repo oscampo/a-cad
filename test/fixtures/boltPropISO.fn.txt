@@ -1,0 +1,23 @@
+%boltPropISO(g; dm; p):
+  # Propiedades de un perno métrico por clase, de Shigley (Diseño en ingeniería mecánica, 10.ª ed., cap. 8):
+  # Sp, Sut y Sy de la Tabla 8-11, y Se de la Tabla 8-17 (resistencia a la fatiga axial con rosca laminada,
+  # ya corregida por Kf). En MPa.
+  # g es la clase como cadena ("4.6" a "12.9"), dm el diámetro nominal en mm y p la propiedad:
+  # 1 Sp (prueba), 2 Sut (última), 3 Sy (fluencia), 4 Se (fatiga).
+  # Shigley da cada clase solo en un rango de tamaños (8.8: M16 a M36; 4.8, 9.8: hasta M16...). Fuera de él
+  # da un error, no un valor. Se da 0 cuando el libro no reporta Se para la clase (4.6, 4.8, 5.8).
+  nom:["4.6"; "4.8"; "5.8"; "8.8"; "9.8"; "10.9"; "12.9"]
+  j:0
+  for i in 1..7:
+    if strcmp(nom_(i); g):
+      j:i
+  if j==0:
+    error(strcat("boltPropISO: no hay la clase "; g; " en Shigley (4.6, 4.8, 5.8, 8.8, 9.8, 10.9, 12.9)"))
+  lo:[5; 1.6; 5; 16; 1.6; 5; 1.6]_(j)
+  hi:[36; 16; 24; 36; 16; 36; 36]_(j)
+  if (dm<lo)+(dm>hi)>0:
+    error(strcat("boltPropISO: Shigley da la clase "; g; " solo de M"; num2str(lo); " a M"; num2str(hi); " (Tabla 8-11), no para M"; num2str(dm)))
+  if (p<1)+(p>4)>0:
+    error("boltPropISO: p es 1 (Sp), 2 (Sut), 3 (Sy) o 4 (Se)")
+  M:[225, 400, 240, 0; 310, 420, 340, 0; 380, 520, 420, 0; 600, 830, 660, 129; 650, 900, 720, 140; 830, 1040, 940, 162; 970, 1220, 1100, 190]
+  M_(j; p)
