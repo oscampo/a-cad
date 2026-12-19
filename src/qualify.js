@@ -8,6 +8,7 @@ import { normName } from './expr.js';
 const L0 = 'A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ';
 const NAME_AT = new RegExp(`^[${L0}_](?:[${L0}0-9]|_(?!\\())*(?:_\\([^()]*\\))?'*`); // un «_» seguido de «(» es del subindice: Neuber_(steels)
 const ASG = new RegExp(`(?<![${L0}0-9_'.])([${L0}_](?:[${L0}0-9]|_(?!\\())*(?:_\\([^()]*\\))?'*)\\s*:(?!=)`, 'g');
+const NAME_START = new RegExp(`[${L0}_]`), NAME_PART = new RegExp(`[${L0}0-9_'.]`), LETTER = new RegExp(`[${L0}]`); // (antes se armaban en cada caracter)
 const FORV = /(?:^|[^A-Za-z0-9_])for\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*'*)\s*[,;]/g; // la variable de un for
 
 // Nombres locales de un cuerpo: parametros, asignaciones de un programa («s:…»), variable de un for, funciones locales de un script
@@ -41,10 +42,10 @@ export function qualify(expr, names, alias, locals = new Set()) {
       out += s.slice(i, j + 1); i = j + 1; continue;
     }
     const prev = i ? s[i - 1] : '';
-    if (new RegExp(`[${L0}_]`).test(c) && !new RegExp(`[${L0}0-9_'.]`).test(prev)) {
+    if (NAME_START.test(c) && !NAME_PART.test(prev)) {
       const m = NAME_AT.exec(s.slice(i));
       const txt = m[0], raw = normName(txt), next = s[i + txt.length];
-      const qualifiedAlready = next === '.' && new RegExp(`[${L0}]`).test(s[i + txt.length + 1] || ''); // «UF.x» u otra propiedad: se deja
+      const qualifiedAlready = next === '.' && LETTER.test(s[i + txt.length + 1] || ''); // «UF.x» u otra propiedad: se deja
       let rep = txt;
       if (!qualifiedAlready && !locals.has(raw)) {
         if (names.has(raw)) rep = alias + '.' + txt;
@@ -63,6 +64,16 @@ export function qualify(expr, names, alias, locals = new Set()) {
 const qualClass = (t, names, alias) => String(t)
   .replace(/\b(obj|objcheck)\(\"([^\"]+)\"/g, (m, f, c) => (names.has(c) ? `${f}(\"${alias}.${c}\"` : m))
   .replace(/\bobjinh\((\w+); \"([^\"]+)\"\)/g, (m, v, c) => (names.has(c) ? `objinh(${v}; \"${alias}.${c}\")` : m));
+// Las definiciones de una biblioteca reescritas, por biblioteca y alias: su contenido no cambia por dentro (se reemplaza entero al insertarla o actualizarla),
+// y reescribirlas (cientos de definiciones, caracter por caracter) en cada calculo era lo mas lento de leer los textos.
+const qualCache = new WeakMap();
+export function qualifyLib(L, alias) {
+  const hit = qualCache.get(L);
+  if (hit && hit.alias === alias && hit.defs === L.defs) return hit.out;
+  const names = new Set((L.defs || []).map((d) => d.name)), out = (L.defs || []).map((d) => qualifyDef(d, names, alias));
+  qualCache.set(L, { alias, defs: L.defs, out });
+  return out;
+}
 export function qualifyDef(d, names, alias) {
   const loc = localsOf(d.params, d.expr, d.lib);
   let expr = qualClass(qualify(d.expr, names, alias, loc), names, alias);

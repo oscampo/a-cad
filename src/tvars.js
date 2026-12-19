@@ -10,7 +10,7 @@ import { splitMath } from './mathlayout.js';
 import { parseUnit, sameDim, unitMsg, setUserUnits, addUserUnit, onDocUnits, unitsVersion, UNIT_NAME_RE } from './units.js';
 import { solveEqs, splitEq, eqResiduals } from './nsolve.js';
 import { isScript, parseScript } from './script.js';
-import { qualifyDef } from './qualify.js';
+import { qualifyLib } from './qualify.js';
 import { symEval, symVersion } from './symbolic.js';
 // Tolerancia de una meta sobre el dibujo («solve(D5 == 40'mm; D1)=»): el solver geometrico no es exacto.
 export const GOAL_TOL = 1e-6;
@@ -801,9 +801,9 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
     const dropGen = (n) => { for (const k2 of genKeys.get(n) || []) { delete env[k2]; if (k2 in dimVars) cur[k2] = dimVars[k2]; else delete cur[k2]; } genKeys.delete(n); }; // al redefinirla o borrarla, sus propiedades se van (vuelven las de la geometria con ese nombre, si hay)
     const back = (n) => { dropGen(n); delete env[n]; if (n in dimVars && !hid.has(n) && !dimLater.has(n)) cur[n] = dimVars[n]; else { delete cur[n]; if (n in dimVars && !hid.has(n)) pend.add(n); } };
     if (e.kind === 'lib') { // biblioteca insertada: sus definiciones valen desde aqui como alias.nombre, atadas a sus propios nombres (qualify.js)
-      const L = e.lib, A = String(L.alias || ''), names = new Set((L.defs || []).map((d) => d.name));
-      for (const d of L.defs || []) {
-        const key = A + '.' + d.name, q = qualifyDef(d, names, A);
+      const L = e.lib, A = String(L.alias || ''), qs = qualifyLib(L, A);
+      for (const [di, d] of (L.defs || []).entries()) {
+        const key = A + '.' + d.name, q = qs[di];
         let val = null;
         if (d.fvars) noteFvarsFn(d.name);
         if (d.params) val = { fn: { params: d.params, ...(d.fvars ? { fvars: d.fvars } : {}), body: q.expr, ...(q.lib ? { lib: q.lib, ...(d.scope ? { scope: true } : {}) } : {}) } };
