@@ -2664,7 +2664,16 @@ function startDimTool() {
   if (plan.kind) { runDim(plan.kind); return; }
   afterChange();
 }
+// Un toque que tarda en procesarse (afterChange recalcula todo: en un documento pesado son cientos de ms) no debe gastar la ventana del
+// doble toque: el segundo toque queda en cola mientras el primero se procesa, asi que el tiempo se cuenta desde que termino de procesarse.
 function selectAt(p) {
+  const t0 = performance.now();
+  try { return selectAt1(p); } finally {
+    const t1 = performance.now();
+    for (const o of [lastCoTap, lastTap, lastTxTap, lastImgTap]) if (o && o.t >= t0) o.t = t1;
+  }
+}
+function selectAt1(p) {
   if (pickResolve) {
     const r = pickResolve;
     pickResolve = null;
