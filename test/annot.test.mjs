@@ -181,4 +181,17 @@ await t('línea indicativa: su etiqueta «$$x=$$» lee las variables (números y
   assert.ok(!groups.some((g) => g === 'vv|=' || g === 'des|='), 'ninguna etiqueta queda sin valor');
 });
 
+await t('línea indicativa con «Mostrar solo el resultado»: la etiqueta sale como el valor, sin «x =» (número y cadena), también en el SVG', () => {
+  const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), l = addLine(d, a, b, { color: 'auto', ltype: 'continua', w: 2 });
+  addText(d, addPoint(d, 0, 50), '$$vv:7.25$$', { h: 3 }); addText(d, addPoint(d, 0, 40), '$$des:strcat("1/2"; "-13")$$', { h: 3 });
+  d.cons.k1 = { t: 'LEAD', refs: [b, l], lbl: '$$vv=$$', ox: 5, oy: 5, h: 3, valOnly: true };
+  d.cons.k2 = { t: 'LEAD', refs: [a, l], lbl: '$$des=$$', ox: 5, oy: -5, h: 3, valOnly: true };
+  assert.equal(layoutDim(d, d.cons.k1, view).label.valOnly, true, 'la etiqueta lleva la marca hasta el dibujo');
+  const svg = exportSVG(d), gs = (svg.match(/<g transform="translate[^>]*>(?:<text[^>]*>[^<]*<\/text>)+<\/g>/g) || []).map((g) => (g.match(/>([^<]*)<\/text>/g) || []).map((x) => x.slice(1, -7)).join('|'));
+  assert.ok(gs.includes('7.25'), 'el número solo, sin «vv =»: ' + gs.join(' // '));
+  assert.match(svg, /<tspan[^>]*>1\/2-13<\/tspan>/, 'la cadena como texto, sin comillas ni «des =»');
+  assert.ok(!gs.some((g) => /^(vv|des)\|=/.test(g)), 'ninguna etiqueta conserva «x =»');
+  d.cons.k1.valOnly = false; assert.match(exportSVG(d), />=<\/text>/, 'sin la marca vuelve a salir «vv =»');
+});
+
 console.log(`\n${passed} pruebas de etiquetas y anotaciones pasaron`);

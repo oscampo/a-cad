@@ -2077,7 +2077,7 @@ function drawDim(c, id, k, col, o = null) {
 
 // Etiqueta de una linea indicativa: un texto con altura en unidades del dibujo y su anclaje en (x, y) de pantalla
 function drawLeadLabel(c, lab, id, color) {
-  const t0 = { text: lab.text, h: lab.h, anchor: lab.anchor, ...(lab.font ? { font: lab.font } : {}) }, t = { ...t0, text: textValue(doc, t0) } /* «$$x=$$»: con el valor de las variables, como un texto */, f = textFrame(t, measureRel, lab.anchor), sc = view.s;
+  const t0 = { text: lab.text, h: lab.h, anchor: lab.anchor, ...(lab.font ? { font: lab.font } : {}), ...(lab.valOnly ? { valOnly: true } : {}) }, t = { ...t0, text: textValue(doc, t0) } /* «$$x=$$»: con el valor de las variables, como un texto */, f = textFrame(t, measureRel, lab.anchor), sc = view.s;
   c.save(); c.translate(lab.x * dpr, lab.y * dpr); paintFrame(c, f, t, color); c.restore();
   const bx = lab.x + f.xmin * sc, by = lab.y - f.ymax * sc, bw = f.w * sc, bh = f.hh * sc, px = Math.max(0, (24 - bw) / 2), py = Math.max(0, (24 - bh) / 2); // se puede tocar aunque se vea chica
   if (id) labelHits.push({ x: bx - px, y: by - py, w: bw + 2 * px, h: bh + 2 * py, id });
@@ -4516,6 +4516,7 @@ function askLeader(k, isNew) {
     hIn.value = String(inPt ? ptOf(h0) : Math.round(h0 * 1000) / 1000);
     const fSel = $('leadFont'); if (!fSel.options.length) for (const [fk, fn] of FONTS) { const op = document.createElement('option'); op.value = fk; op.textContent = fn; op.style.fontFamily = fontCss(fk); fSel.appendChild(op); }
     fSel.value = k.font || '';
+    $('leadValOnly').checked = !!k.valOnly;
     $('leadLayRow').style.display = fillLayerSelect($('leadLay'), isNew ? doc.curLayer : k.layer) ? 'flex' : 'none';
     let anchor = k.anchor || leadAnchorDefault(doc, k);
     const paint = () => {
@@ -4537,7 +4538,7 @@ function askLeader(k, isNew) {
       const hv = Number(String(hIn.value).replace(',', '.'));
       if (!(hv > 0)) { toast('La altura debe ser un número mayor que cero'); return; }
       const h = inPt ? hv * PT : hv;
-      finish({ lbl: leadLabel(inp.value) ?? undefined, h, font: fSel.value || undefined, anchor, layer: $('leadLay').value || undefined, ...(k.on ? { at: posSel.value } : {}) });
+      finish({ lbl: leadLabel(inp.value) ?? undefined, h, font: fSel.value || undefined, valOnly: $('leadValOnly').checked || undefined, anchor, layer: $('leadLay').value || undefined, ...(k.on ? { at: posSel.value } : {}) });
     };
     $('leadCancel').onclick = () => finish(null);
     dlg.oncancel = () => finish(null);

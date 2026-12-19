@@ -335,7 +335,7 @@ function layoutDimBase(doc, k, view) {
     // que el trazo y la punta desaparecia. Con una mas fina no se achica (la flecha sigue la de las cotas).
     const wLine = (leadBody(doc, k) || k).w ?? 2, gw = Math.max(1, wLine / 2);
     const len = ARROW0 * dimGainV(doc, {}, view) * gw, hw = len * ARROW_HW; // la del documento: un fs o th propio de la linea indicativa no cuenta
-    out.label = { x: Ps.x, y: Ps.y, text: Lp.text, model: true, h: Lp.h, anchor: Lp.anchor, ...(k.font ? { font: k.font } : {}) };
+    out.label = { x: Ps.x, y: Ps.y, text: Lp.text, model: true, h: Lp.h, anchor: Lp.anchor, ...(k.font ? { font: k.font } : {}), ...(k.valOnly ? { valOnly: true } : {}) };
     if (k.on) { // el elemento es el cuerpo: flecha en la punta, en la direccion de la curva
       const B = bodyEnds(doc, k, v); if (!B) return out;
       out.arrows.push({ x: B.T.x, y: B.T.y, dx: B.u.x, dy: B.u.y, len, hw }); // la punta toca el punto (ASME), sin adelantarla

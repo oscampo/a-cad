@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- Líneas indicativas: **«Mostrar solo el resultado»** en su ventana, como en los textos: `$$x=$$` se dibuja solo con su valor (`7.25`, o una cadena sin comillas), no como `x = 7.25`; también al exportar a SVG.
 - Dibujo generado por scripts: **el estilo de `line`, `circle`, `arc`, `ellipse`, `earc` y `spline` acepta grosor y color**, además del tipo de línea: `"continua fino"`, `"eje #dc2626"` (grosor `fino`, `normal` o `grueso`; color `#rrggbb`; en cualquier orden). Antes todo lo generado salía con grosor normal y color automático, así que un script no podía distinguir línea gruesa de fina (la rosca de un tornillo, por ejemplo). Una cadena que ya es un tipo de línea se comporta igual que antes.
 - Archivo: **pestañas** para saltar entre los dibujos de Recientes. Con más de un dibujo aparece una barra bajo las herramientas (orden fijo, `+` para uno nuevo, `×` para cerrar; con `*` pide confirmación). Solo la pestaña activa está viva: al saltar, el dibujo que dejas se guarda como copia y pierde su historial de deshacer.
 - Archivo: **el nombre del archivo lleva `*` cuando hay cambios sin guardar** (`pendulo.acad*`, `sin nombre*`). Se quita al guardar (el archivo debe salir de verdad: cancelar la hoja de Compartir lo deja), al guardar en GitHub y al volver con Deshacer al estado guardado. También aparece en **Recientes**. Un autoguardado de antes de esta versión muestra `*` hasta el primer guardado o apertura.
