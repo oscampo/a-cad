@@ -1,21 +1,23 @@
-%drawWasherFront(n; x; y; d1; d2; h):
+%drawWasherFront(n; x; y; d1; d2; h; ang):
+  #   ang giro del dibujo en grados, antihorario alrededor de (x; y): 0 es la orientación normal; 90 la pone
+  #   horizontal con la cara superior a la izquierda y -90 con la cara superior a la derecha.
   # Vista frontal de la arandela plana (ISO 7089), origen en el centro de su cara inferior.
   # Medidas en mm: d1 diámetro del agujero, d2 diámetro exterior, h espesor. El agujero va en línea oculta fina.
-  point(n+"BL"; x-d2/2; y)
-  point(n+"BR"; x+d2/2; y)
-  point(n+"TL"; x-d2/2; y+h)
-  point(n+"TR"; x+d2/2; y+h)
+  rotPoint(n+"BL"; x; y; x-d2/2; y; ang)
+  rotPoint(n+"BR"; x; y; x+d2/2; y; ang)
+  rotPoint(n+"TL"; x; y; x-d2/2; y+h; ang)
+  rotPoint(n+"TR"; x; y; x+d2/2; y+h; ang)
   line(n+"BL"; n+"BR")
   line(n+"TL"; n+"TR")
   line(n+"BL"; n+"TL")
   line(n+"BR"; n+"TR")
-  point(n+"HLb"; x-d1/2; y)
-  point(n+"HLt"; x-d1/2; y+h)
-  point(n+"HRb"; x+d1/2; y)
-  point(n+"HRt"; x+d1/2; y+h)
+  rotPoint(n+"HLb"; x; y; x-d1/2; y; ang)
+  rotPoint(n+"HLt"; x; y; x-d1/2; y+h; ang)
+  rotPoint(n+"HRb"; x; y; x+d1/2; y; ang)
+  rotPoint(n+"HRt"; x; y; x+d1/2; y+h; ang)
   line(n+"HLb"; n+"HLt"; "oculta fino")
   line(n+"HRb"; n+"HRt"; "oculta fino")
-  point(n+"AT"; x; y+h+3)
-  point(n+"AB"; x; y-3)
+  rotPoint(n+"AT"; x; y; x; y+h+3; ang)
+  rotPoint(n+"AB"; x; y; x; y-3; ang)
   line(n+"AT"; n+"AB"; "eje fino")
   1

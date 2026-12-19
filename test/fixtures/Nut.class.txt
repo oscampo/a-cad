@@ -41,7 +41,9 @@
   Nut.tabla(self):
     [["d (mm)", self.d]; ["P (mm)", self.P]; ["s (mm)", self.s]; ["m (mm)", self.m]; ["dw (mm)", self.dw]; ["d3 (mm)", self.d3]]
 
-  Nut.frontal(self; n; x; y):
-    drawNutFront(n; x; y; self.ac; self.m; self.d; self.d3)
-  Nut.lateral(self; n; x; y):
-    drawNutTop(n; x; y; self.ac; self.s; self.d; self.d3)
+  Nut.frontal(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawNutFront(n; x; y; self.ac; self.m; self.d; self.d3; ang)
+  Nut.lateral(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawNutTop(n; x; y; self.ac; self.s; self.d; self.d3; ang)

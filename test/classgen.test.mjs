@@ -13,7 +13,7 @@ const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const mk = (...ls) => { const d = newDoc(); d.decimal = '.'; ls.forEach((l, i) => addText(d, addPoint(d, 0, 280 - i * 10), l.startsWith('%') || l.startsWith('$$') ? l : '$$' + l + '$$', {})); return d; };
 const fx = (f) => fs.readFileSync(new URL('./fixtures/' + f, import.meta.url), 'utf8').trimEnd();
 const SCREW = fx('Screw.class.txt'), SCREWUN = fx('ScrewUN.class.txt'), SCREWALLEN = fx('ScrewAllen.class.txt');
-const NUT = fx('Nut.class.txt'), WASHER = fx('Washer.class.txt'), JOINT = fx('Joint.class.txt');
+const NUT = fx('Nut.class.txt'), WASHER = fx('Washer.class.txt'), JOINT = fx('Joint.class.txt'), NUTUN = fx('NutUN.class.txt'), WASHERUN = fx('WasherUN.class.txt');
 const DRAW = ['drawScrewFront.fn.txt', 'drawScrewShank.fn.txt', 'drawScrewHead.fn.txt', 'drawScrewTip.fn.txt', 'drawAllenFront.fn.txt', 'drawAllenTop.fn.txt', 'drawAllenTip.fn.txt', 'drawNutFront.fn.txt', 'drawNutTop.fn.txt', 'drawWasherFront.fn.txt', 'drawWasherTop.fn.txt', 'rotPoint.fn.txt'].map(fx); // el dibujo que comparten las dos clases, una función por texto
 const BOLT = ['boltPropISO', 'boltPropSAE', 'boltMat', 'boltKb', 'boltKm', 'boltKmc', 'boltNf'].map((n) => fx(n + '.fn.txt')); // la unión atornillada (Shigley) que comparten las dos clases
 DRAW.push(...BOLT);
@@ -270,7 +270,7 @@ t('ScrewUN: viaja en la biblioteca con Screw y sus funciones de dibujo', () => {
 // ---- Unión atornillada (Shigley, 10.ª ed., cap. 8). Los ejemplos del libro son la referencia: los resuelve en pulgadas y lbf. ----
 const KPSI = 6.894757293168, LBF = 4.4482216152605, INCH = 25.4;
 const MLBFIN = (v) => v * INCH / LBF / 1e6; // N/mm a Mlbf/in
-const q = (setup, ...ex) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, NUT, WASHER, JOINT, ...setup, ...ex.map((x, i) => 'v' + i + ':' + x)); regenerate(d); const st = textVars(d); return { v: ex.map((_, i) => st.vals['v' + i]?.v), errs: [...st.errs.values()].join(' | ') }; };
+const q = (setup, ...ex) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, NUT, WASHER, JOINT, NUTUN, WASHERUN, ...setup, ...ex.map((x, i) => 'v' + i + ':' + x)); regenerate(d); const st = textVars(d); return { v: ex.map((_, i) => st.vals['v' + i]?.v), errs: [...st.errs.values()].join(' | ') }; };
 const rel = (a, b, tol) => Math.abs(a - b) <= tol * Math.abs(b);
 
 t('Shigley Tabla 8-11 (clases métricas): los valores, el rango de tamaños y el error fuera de él', () => {
@@ -429,7 +429,7 @@ t('ScrewAllen con clase: la unión de Shigley con su propia longitud de rosca', 
 });
 
 // Cómo se muestran las instancias: una línea corta (str) y tablas de nombre y valor, no los 29 campos
-const qv = (setup, ...ex) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, NUT, WASHER, JOINT, ...setup, ...ex.map((x, i) => 'v' + i + ':' + x)); regenerate(d); const st = textVars(d); return { v: ex.map((_, i) => st.vals['v' + i]), errs: [...st.errs.values()].join(' | ') }; };
+const qv = (setup, ...ex) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, NUT, WASHER, JOINT, NUTUN, WASHERUN, ...setup, ...ex.map((x, i) => 'v' + i + ':' + x)); regenerate(d); const st = textVars(d); return { v: ex.map((_, i) => st.vals['v' + i]), errs: [...st.errs.values()].join(' | ') }; };
 const rows = (m) => m.cells.map((r) => [r[0].str, r[1].v]);
 
 t('str: una línea corta por instancia, con la clase de resistencia si la hay', () => {
@@ -493,6 +493,64 @@ t('Nut y Washer: vistas con la geometría de la norma', () => {
   assert.ok(near(P(d, 'WTR').x - P(d, 'WTL').x, 24) && near(P(d, 'WTL').y, 22.5) && near(P(d, 'WHRb').x - 100, 6.5), 'arandela: d2, h y agujero d1');
 });
 
+// Tuerca y arandela de pulgadas (ASME B18.2.2 y B18.21.1), hermanas de ScrewUN
+const DIAM_IN = [1 / 4, 5 / 16, 3 / 8, 7 / 16, 1 / 2, 5 / 8, 3 / 4, 7 / 8, 1];
+t('NutUN: ancho entre caras y altura nominales, y contra una segunda fuente (tabla de FreeCAD Fasteners, en mm)', () => {
+  const F = [7 / 16, 1 / 2, 9 / 16, 11 / 16, 3 / 4, 15 / 16, 9 / 8, 21 / 16, 3 / 2], H = [7 / 32, 17 / 64, 21 / 64, 3 / 8, 7 / 16, 35 / 64, 41 / 64, 3 / 4, 55 / 64];
+  const FC_M = [5.5626, 6.7437, 8.3439, 9.525, 11.1125, 13.8938, 16.2814, 19.05, 21.8186]; // la altura de la hex nut en esa tabla
+  const FC_S = [10.9982, 12.5603, 14.1478, 17.3101, 18.8722, 23.622, 28.1051, 32.7787, 37.465]; // su ancho entre caras es el promedio del máximo y el mínimo
+  const ex = []; for (const dd of ['1/4', '5/16', '3/8', '7/16', '1/2', '5/8', '3/4', '7/8', '1']) ex.push(`NutUN(${dd}).s`, `NutUN(${dd}).m`);
+  const r = q([], ...ex); assert.equal(r.errs, '');
+  DIAM_IN.forEach((_, n) => {
+    assert.ok(near(r.v[2 * n], 25.4 * F[n], 1e-9), `s ${n}`); assert.ok(near(r.v[2 * n + 1], 25.4 * H[n], 1e-9), `m ${n}`);
+    assert.ok(Math.abs(r.v[2 * n + 1] - FC_M[n]) < 0.02, `m contra FreeCAD ${n}`); // la altura coincide a 0.02 mm
+    assert.ok(r.v[2 * n] >= FC_S[n] && r.v[2 * n] - FC_S[n] < 0.7, `s nominal (máximo) sobre el promedio de FreeCAD ${n}`);
+  });
+});
+
+t('NutUN: hilos, paso y diámetro menor en UNC y UNF, designación, str, tabla y el error fuera de la tabla', () => {
+  const nC = [20, 18, 16, 14, 13, 11, 10, 9, 8], nF = [28, 24, 24, 20, 20, 18, 16, 14, 12], D = ['1/4', '5/16', '3/8', '7/16', '1/2', '5/8', '3/4', '7/8', '1'];
+  const ex = []; for (const dd of D) ex.push(`NutUN(${dd}).n`, `NutUN(${dd}; 1).n`, `NutUN(${dd}).d3`, `NutUN(${dd}; 1).P`);
+  const r = q([], ...ex); assert.equal(r.errs, '');
+  DIAM_IN.forEach((dd, k) => {
+    assert.equal(r.v[4 * k], nC[k], `n UNC ${D[k]}`); assert.equal(r.v[4 * k + 1], nF[k], `n UNF ${D[k]}`);
+    assert.ok(near(r.v[4 * k + 2], 25.4 * dd - 1.0825 * 25.4 / nC[k], 1e-9), `d3 ${D[k]}`); assert.ok(near(r.v[4 * k + 3], 25.4 / nF[k], 1e-9), `P UNF ${D[k]}`);
+  });
+  const v = qv(['a:NutUN(1/2)', 'b:NutUN(3/4; 1)', 'c:NutUN(1/2)'], 'a', 'b', 'c.designacion()', 'b.designacion()', 'a.tabla()', 'a.ac');
+  assert.equal(v.errs, ''); assert.equal(v.v[0].str, 'NutUN 1/2-13 UNC'); assert.equal(v.v[1].str, 'NutUN 3/4-16 UNF');
+  assert.equal(v.v[2].str, '1/2-13 UNC'); assert.equal(v.v[3].str, '3/4-16 UNF');
+  assert.deepEqual(rows(v.v[4]).map((x) => x[0]), ['d (in)', 'n (hilos/in)', 'P (mm)', 's (mm)', 'm (mm)', 'ac (mm)', 'd3 (mm)']);
+  assert.ok(near(v.v[5].v, 2 * 19.05 / Math.sqrt(3), 1e-9));
+  assert.match(q(['t:NutUN(9/16)'], 't.m').errs, /NutUN: no hay 0\.563 in en la tabla/);
+});
+
+t('WasherUN: las tres series (estrecha, regular, ancha) contra la tabla de FreeCAD Fasteners (mm) y los errores', () => {
+  const D = ['1/4', '5/16', '3/8', '7/16', '1/2', '5/8', '3/4', '7/8', '1'];
+  const D1 = [7.1374, 8.7376, 10.3124, 11.9126, 13.4874, 16.6624, 20.6248, 23.8252, 26.9748];
+  const D2 = [[12.7, 15.875, 18.6436, 22.225, 25.4, 31.75, 34.925, 37.3126, 44.45], [18.6436, 22.225, 25.4, 28.575, 31.75, 44.45, 50.8, 57.15, 63.5], [25.4, 28.575, 31.75, 37.3126, 44.45, 57.15, 63.5, 69.85, 76.2]];
+  const HH = [[1.6002, 1.6002, 1.6002, 1.6002, 1.6002, 2.54, 2.54, 2.54, 2.54], [1.6002, 1.6002, 1.6002, 1.6002, 2.54, 2.54, 2.54, 4.064, 4.064], [1.6002, 1.6002, 2.54, 2.54, 2.54, 4.064, 4.064, 4.064, 4.064]];
+  const ex = []; for (const dd of D) for (const sr of [0, 1, 2]) ex.push(`WasherUN(${dd}; ${sr}).d1`, `WasherUN(${dd}; ${sr}).d2`, `WasherUN(${dd}; ${sr}).h`);
+  const r = q([], ...ex); assert.equal(r.errs, '');
+  D.forEach((_, k) => [0, 1, 2].forEach((sr) => {
+    const o = 9 * k + 3 * sr;
+    assert.ok(near(r.v[o], D1[k], 1e-3), `d1 ${D[k]}`); assert.ok(near(r.v[o + 1], D2[sr][k], 1e-3), `d2 ${D[k]} serie ${sr}`); assert.ok(near(r.v[o + 2], HH[sr][k], 1e-3), `h ${D[k]} serie ${sr}`);
+  }));
+  const v = qv(['a:WasherUN(1/2)', 'b:WasherUN(3/8; 2)'], 'a', 'b', 'a.tabla()', 'WasherUN(1/4; 0)');
+  assert.equal(v.errs, ''); assert.equal(v.v[0].str, 'WasherUN 0.5 in regular'); assert.equal(v.v[1].str, 'WasherUN 0.375 in ancha'); assert.equal(v.v[3].str, 'WasherUN 0.25 in estrecha');
+  assert.deepEqual(rows(v.v[2]).map((x) => x[0]), ['d (in)', 'd1 (mm)', 'd2 (mm)', 'h (mm)']);
+  assert.match(q(['w:WasherUN(9/16)'], 'w.h').errs, /WasherUN: no hay 0\.563 in en la tabla/); assert.match(q(['w:WasherUN(1/2; 3)'], 'w.h').errs, /serie es 0 \(estrecha\), 1 \(regular\) o 2 \(ancha\)/);
+});
+
+t('NutUN y WasherUN: vistas con las medidas en mm (las del dibujo)', () => {
+  const d = mk(...DRAW, NUTUN, WASHERUN, 't:NutUN(1/2)', 'w:WasherUN(1/2)', 'a:t.frontal("N"; 10; 20)', 'b:t.lateral("L"; 60; 0)', 'c:w.frontal("W"; 100; 20)', 'e2:w.lateral("H"; 140; 0)');
+  const r = regenerate(d); assert.deepEqual(r.errs, []); assert.deepEqual(r.notes, []);
+  const ac = 2 * 19.05 / Math.sqrt(3), m = 25.4 * 7 / 16, d3 = 12.7 - 1.0825 * 25.4 / 13;
+  assert.ok(near(P(d, 'NBR').x - P(d, 'NBL').x, ac) && near(P(d, 'NTL').y, 20 + m), 'tuerca: ac de ancho y m de alto');
+  assert.ok(near(P(d, 'NI0Rb').x - 10, 6.35) && near(P(d, 'NI1Rb').x - 10, d3 / 2), 'rosca interior oculta: d y d3');
+  assert.equal(lineOf(d, 'NI0Rb', 'NI0Rt').ltype, 'oculta'); assert.equal(Object.keys(d.circles).length, 4); assert.equal(Object.keys(d.arcs).length, 1);
+  assert.ok(near(P(d, 'WTR').x - P(d, 'WTL').x, 31.75) && near(P(d, 'WTL').y, 20 + 2.54) && near(P(d, 'WHRb').x - 100, 13.4874 / 2), 'arandela regular 1/2: d2, h y agujero d1');
+});
+
 t('Joint: agarre, longitud normalizada y las propiedades del tornillo que arma', () => {
   const r = qv(['j1:Joint(12; "10.9"; 40)', 'j2:Joint(12; "10.9"; 40; 0)', 'j3:Joint(8; "10.9"; 25; 1)', 'sc:Screw(12; 60; 0; "10.9"; 45)'], 'j1.l', 'j1.Lmin', 'j1.L', 'j2.l', 'j2.Lmin', 'j2.L', 'j3.l', 'j3.L', 'j1.tor.kb', 'sc.kb', 'j1.nf(10000; 0)', 'sc.nf(10000; 0)', 'j1.nL(10000)', 'j1', 'j1.tabla()');
   assert.equal(r.errs, '');
@@ -521,13 +579,13 @@ t('Joint: la vista frontal apila tornillo, arandela, piezas, arandela y tuerca',
 
 // Giro del dibujo: ángulo opcional al final de frontal, lateral y punta (grados, antihorario alrededor del origen de la vista).
 const ptNames = (d) => Object.keys(d.gen.map).map((k) => k.split('/').pop()).filter((k) => !k.includes('|') && P(d, k));
-const rotDocs = (setup, call, ang, angles) => { const mkd = (a) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, ...setup, 'f:' + call.replace('@', a === null ? '' : '; ' + a)); if (angles) d.angles = angles; regenerate(d); return d; }; return [mkd(null), mkd(ang)]; };
-const CASES = [['s:Screw(8; 30)', 's', 'Screw'], ['u:ScrewUN(1/2; 3/2)', 'u', 'ScrewUN'], ['a:ScrewAllen(8; 30)', 'a', 'ScrewAllen']];
-for (const [setup, v, cls] of CASES) for (const vista of ['frontal', 'lateral', 'punta']) {
+const rotDocs = (setup, call, ang, angles) => { const mkd = (a) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, NUT, WASHER, NUTUN, WASHERUN, ...setup, 'f:' + call.replace('@', a === null ? '' : '; ' + a)); if (angles) d.angles = angles; regenerate(d); return d; }; return [mkd(null), mkd(ang)]; };
+const CASES = [['s:Screw(8; 30)', 's', 'Screw', 1], ['u:ScrewUN(1/2; 3/2)', 'u', 'ScrewUN', 1], ['a:ScrewAllen(8; 30)', 'a', 'ScrewAllen', 1], ['n:Nut(12)', 'n', 'Nut', 0], ['w:Washer(12)', 'w', 'Washer', 0], ['n:NutUN(1/2)', 'n', 'NutUN', 0], ['w:WasherUN(1/2)', 'w', 'WasherUN', 0]];
+for (const [setup, v, cls, tip] of CASES) for (const vista of tip ? ['frontal', 'lateral', 'punta'] : ['frontal', 'lateral']) {
   t(`giro de ${cls}.${vista}: cada punto gira alrededor del origen; arcos y círculos con él`, () => {
     for (const ang of [90, -90, 30, 180]) {
       const [d0, d1] = rotDocs([setup], `${v}.${vista}("F"; 10; 20@)`, ang);
-      const names = ptNames(d0); assert.ok(names.length >= 6, 'hay puntos');
+      const names = ptNames(d0); assert.ok(names.length >= 5, 'hay puntos');
       const c = Math.cos(ang * Math.PI / 180), sn = Math.sin(ang * Math.PI / 180);
       for (const nm of names) {
         const a = P(d0, nm), b = P(d1, nm);
@@ -549,6 +607,12 @@ t('giro de la vista frontal: 90 pone la cabeza a la izquierda y -90 a la derecha
     assert.ok(Math.abs(P(d90, 'FHL').x - 10) < 1e-9 && Math.abs(P(d90, 'FHR').x - 10) < 1e-9, 'la cara de apoyo queda vertical sobre el origen');
     assert.ok(P(dm90, top).x > 10 && P(dm90, 'FPL').x < 10, '-90: horizontal, cabeza a la derecha');
     for (const nm of ptNames(d0)) assert.ok(near(P(d0b, nm).x, P(d0, nm).x, 1e-12) && near(P(d0b, nm).y, P(d0, nm).y, 1e-12), 'con 0 no cambia nada');
+  }
+});
+t('giro de tuercas y arandelas: 90 pone la cara superior a la izquierda y -90 a la derecha', () => {
+  for (const [setup, v] of [['n:Nut(12)', 'n'], ['w:Washer(12)', 'w'], ['n:NutUN(1/2)', 'n'], ['w:WasherUN(1/2)', 'w']]) {
+    const [d0, d90] = rotDocs([setup], `${v}.frontal("F"; 10; 20@)`, 90), [, dm] = rotDocs([setup], `${v}.frontal("F"; 10; 20@)`, -90);
+    assert.ok(P(d0, 'FTL').y > 20 && P(d90, 'FTL').x < 10 && P(dm, 'FTL').x > 10 && near(P(d90, 'FBL').x, 10), setup);
   }
 });
 t('giro: igual en un documento en radianes, y con el origen en cualquier lugar', () => {
