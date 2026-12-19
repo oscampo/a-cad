@@ -12,8 +12,8 @@ let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const mk = (...ls) => { const d = newDoc(); d.decimal = '.'; ls.forEach((l, i) => addText(d, addPoint(d, 0, 280 - i * 10), l.startsWith('%') || l.startsWith('$$') ? l : '$$' + l + '$$', {})); return d; };
 const fx = (f) => fs.readFileSync(new URL('./fixtures/' + f, import.meta.url), 'utf8').trimEnd();
-const SCREW = fx('Screw.class.txt'), SCREWUN = fx('ScrewUN.class.txt');
-const DRAW = ['drawScrewFront.fn.txt', 'drawScrewHead.fn.txt', 'drawScrewTip.fn.txt'].map(fx); // el dibujo que comparten las dos clases, una función por texto
+const SCREW = fx('Screw.class.txt'), SCREWUN = fx('ScrewUN.class.txt'), SCREWALLEN = fx('ScrewAllen.class.txt');
+const DRAW = ['drawScrewFront.fn.txt', 'drawScrewShank.fn.txt', 'drawScrewHead.fn.txt', 'drawScrewTip.fn.txt', 'drawAllenFront.fn.txt', 'drawAllenTop.fn.txt', 'drawAllenTip.fn.txt'].map(fx); // el dibujo que comparten las dos clases, una función por texto
 const BOLT = ['boltPropISO', 'boltPropSAE', 'boltMat', 'boltKb', 'boltKm', 'boltKmc', 'boltNf'].map((n) => fx(n + '.fn.txt')); // la unión atornillada (Shigley) que comparten las dos clases
 DRAW.push(...BOLT);
 const made = (d) => new Set(Object.values(d.gen.map));
@@ -269,7 +269,7 @@ t('ScrewUN: viaja en la biblioteca con Screw y sus funciones de dibujo', () => {
 // ---- Unión atornillada (Shigley, 10.ª ed., cap. 8). Los ejemplos del libro son la referencia: los resuelve en pulgadas y lbf. ----
 const KPSI = 6.894757293168, LBF = 4.4482216152605, INCH = 25.4;
 const MLBFIN = (v) => v * INCH / LBF / 1e6; // N/mm a Mlbf/in
-const q = (setup, ...ex) => { const d = mk(...DRAW, SCREW, SCREWUN, ...setup, ...ex.map((x, i) => 'v' + i + ':' + x)); regenerate(d); const st = textVars(d); return { v: ex.map((_, i) => st.vals['v' + i]?.v), errs: [...st.errs.values()].join(' | ') }; };
+const q = (setup, ...ex) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, ...setup, ...ex.map((x, i) => 'v' + i + ':' + x)); regenerate(d); const st = textVars(d); return { v: ex.map((_, i) => st.vals['v' + i]?.v), errs: [...st.errs.values()].join(' | ') }; };
 const rel = (a, b, tol) => Math.abs(a - b) <= tol * Math.abs(b);
 
 t('Shigley Tabla 8-11 (clases métricas): los valores, el rango de tamaños y el error fuera de él', () => {
@@ -368,6 +368,63 @@ t('b de Screw sigue ISO 4014 / Shigley Tabla 8-7: 2d+6 hasta L=125, 2d+12 hasta 
   const b = (L) => q([`s:Screw(12; ${L})`], 's.b').v[0];
   assert.equal(b(60), 30); assert.equal(b(125), 30); assert.equal(b(150), 36); assert.equal(b(200), 36); assert.equal(b(250), 49);
   assert.equal(q(['s:Screw(12; 20)'], 's.b').v[0], 20, 'nunca más que L');
+});
+
+// ---- Allen ISO 4762 ----
+const AL = (...ls) => mk(...DRAW, SCREW, SCREWALLEN, ...ls);
+
+t('ScrewAllen: tabla ISO 4762 (dk, kh, sa, ts) de M5 a M20, y el error fuera de ella', () => {
+  const T = { 5: [8.5, 5, 4, 2.5], 6: [10, 6, 5, 3], 8: [13, 8, 6, 4], 10: [16, 10, 8, 5], 12: [18, 12, 10, 6], 16: [24, 16, 14, 8], 20: [30, 20, 17, 10] };
+  for (const d of Object.keys(T)) {
+    const r = q([`a:ScrewAllen(${d}; 40)`], 'a.dk', 'a.kh', 'a.sa', 'a.ts', 'a.ea', 'a.P');
+    assert.equal(r.errs, ''); assert.deepEqual(r.v.slice(0, 4), T[d], 'M' + d);
+    assert.ok(near(r.v[4], 2 * T[d][2] / Math.sqrt(3), 1e-9), 'ea = 2 sa/√3');
+  }
+  assert.match(q(['a:ScrewAllen(7; 40)'], 'a.dk').errs, /ScrewAllen: no hay M7/);
+});
+
+t('ScrewAllen: longitud de rosca de ISO 4762 (2d+12, 2d+18, 2d+31), distinta de la del hexagonal', () => {
+  const b = (L, tot = 0) => q([`a:ScrewAllen(8; ${L}; ${tot})`], 'a.b').v[0];
+  assert.equal(b(30), 28); assert.equal(b(125), 28); assert.equal(b(150), 34); assert.equal(b(250), 47);
+  assert.equal(b(20), 20, 'nunca más que L'); assert.equal(b(60, 1), 60, 'rosca total');
+  assert.equal(q(['s:Screw(8; 60)'], 's.b').v[0], 22, 'el hexagonal ISO 4014 usa 2d+6');
+});
+
+t('ScrewAllen vista frontal: cabeza cilíndrica, hueco en línea oculta con fondo cónico, vástago y eje', () => {
+  const d = AL('a:ScrewAllen(8; 30)', 'f:a.frontal("F"; 10; 20)'); const r = regenerate(d);
+  assert.deepEqual(r.errs, []);
+  const ea = 2 * 6 / Math.sqrt(3);
+  assert.ok(near(P(d, 'FHL').x, 10 - 6.5) && near(P(d, 'FHR').x, 10 + 6.5) && P(d, 'FHL').y === 20, 'cabeza de dk = 13');
+  assert.ok(near(P(d, 'FTL').y, 28) && near(P(d, 'FTR').x, 16.5), 'altura k = d = 8');
+  assert.ok(lineOf(d, 'FTL', 'FTR').w === 2 && lineOf(d, 'FHL', 'FTL').w === 2, 'contorno de la cabeza: grueso');
+  assert.ok(near(P(d, 'FQL').x, 10 - ea / 2) && near(P(d, 'FQL').y, 28), 'el hueco, visto por las esquinas, desde la cara superior');
+  assert.ok(near(P(d, 'FQLb').y, 28 - 4), 'a la profundidad ts = 4');
+  assert.ok(near(P(d, 'FQA').y, 28 - 4 - 0.3 * ea) && near(P(d, 'FQA').x, 10), 'punta del cono de la broca');
+  for (const [a, b] of [['FQL', 'FQLb'], ['FQR', 'FQRb'], ['FQLb', 'FQA'], ['FQRb', 'FQA']]) { const l = lineOf(d, a, b); assert.ok(l && l.ltype === 'oculta' && l.w === 1, `${a}|${b}: oculta fina`); }
+  assert.ok(near(P(d, 'FSL').x, 6) && near(P(d, 'FPL').y, -10), 'el vástago de d = 8 y L = 30 (como el del hexagonal)');
+  const ax = lineOf(d, 'FAT', 'FAB'); assert.ok(ax && ax.ltype === 'eje' && near(P(d, 'FAT').y, 31) && near(P(d, 'FAB').y, -13));
+  assert.ok(lineOf(d, 'FEL', 'FER'), 'fin de rosca: L=30 con b=28');
+  assert.ok(lineOf(d, 'FRL', 'FPL').ltype === 'continua' && lineOf(d, 'FRL', 'FPL').w === 1, 'diámetro menor: continua fina (ISO 6410)');
+});
+
+t('ScrewAllen vistas lateral y de punta: círculo de la cabeza y hueco hexagonal; la punta con la rosca', () => {
+  const d = AL('a:ScrewAllen(8; 30)', 'l:a.lateral("L"; 50; 0)', 'p:a.punta("P"; 90; 0)'); const r = regenerate(d);
+  assert.deepEqual(r.errs, []);
+  const ea = 2 * 6 / Math.sqrt(3), radii = Object.values(d.circles).map((c) => c.r).sort((a, b) => a - b);
+  assert.ok(radii.filter((v) => near(v, 6.5)).length === 2, 'círculo de la cabeza (dk/2) en las dos vistas');
+  assert.ok(radii.some((v) => near(v, 4)), 'diámetro mayor de la rosca visto desde la punta');
+  assert.ok(near(P(d, 'LV0').x, 50 + ea / 2) && near(P(d, 'LV3').x, 50 - ea / 2), 'hueco con las esquinas a izquierda y derecha');
+  assert.ok(near(P(d, 'LV1').y, ea / 2 * Math.sin(Math.PI / 3)), 'vértice a 60°');
+});
+
+t('ScrewAllen con clase: la unión de Shigley con su propia longitud de rosca', () => {
+  const r = q(['a:ScrewAllen(12; 60; 0; "10.9"; 40)', 's:Screw(12; 60; 0; "10.9"; 40)'], 'a.Sp', 'a.Fi', 'a.kb', 'boltKb(12; a.As; 60; a.b; 40; 207000)', 's.kb', 'a.nf(10000; 0)', 'a.par(0.2)', 'a.nL(10000)', 'a.b', 's.b');
+  assert.equal(r.errs, '');
+  assert.equal(r.v[0], 830); assert.ok(near(r.v[2], r.v[3], 1e-9), 'kb con b de ISO 4762');
+  assert.ok(r.v[8] === 36 && r.v[9] === 30, 'b de Allen 36 y del hexagonal 30');
+  assert.ok(r.v[2] < r.v[4], 'más rosca (de área menor) dentro del agarre: kb menor que el del hexagonal');
+  assert.ok(r.v[5] > 0 && near(r.v[6], 0.2 * r.v[1] * 12, 1e-9));
+  assert.match(q(['a:ScrewAllen(8; 30; 0; "8.8"; 20)'], 'a.As').errs, /clase 8\.8 solo de M16 a M36/);
 });
 
 console.log(`\n${passed} pruebas ok`);

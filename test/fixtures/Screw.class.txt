@@ -13,11 +13,13 @@
   #
   # Derivados (se leen como atributos: s.As, s.d3, s.b…):
   #   P paso, s ancho entre caras (medida de llave), k altura de cabeza, ac ancho entre esquinas,
-  #   d2 diámetro de flancos, d3 diámetro menor, b longitud de rosca, As área de esfuerzo, y con la clase (Shigley, cap. 8) Sp, Sut, Sy, Se, Fp, Fi, kb, km, kmc y C,
+  #   d2 diámetro de flancos, d3 diámetro menor, b longitud de rosca, As área de esfuerzo,
   #   cc caída del chaflán.
+  # Con la clase (y el agarre l para kb, km y C), la unión atornillada de Shigley, cap. 8: Sp, Sut, Sy, Se,
+  # Fp, Fi, kb, km, kmc y C, y los métodos par, nL, n0, np y nf. Ver «Unión atornillada» más abajo.
   #
   # Vistas (métodos que dibujan elementos reales; n es el prefijo de sus nombres y x, y el origen).
-  # El dibujo lo hacen las funciones drawScrew…, que comparte ScrewUN:
+  # El dibujo lo hacen las funciones drawScrew…, que comparte ScrewUN (y el vástago, ScrewAllen):
   #   s.frontal(n; x; y)   cabeza arriba, origen en el centro de la cara de apoyo.
   #   s.lateral(n; x; y)   vista de cabeza, centrada en (x; y).
   #   s.punta(n; x; y)     vista desde la punta, centrada en (x; y).
@@ -59,10 +61,9 @@
     self.dm-0.64952*self.P
   Screw.d3:
     self.dm-1.22687*self.P
-  # Longitud de rosca: toda la longitud con total=1; con rosca parcial, 2d+6 (L hasta 125),
-  # y nunca más que la longitud del tornillo.
+  # Longitud de rosca, ISO 4014 y Shigley Tabla 8-7: 2d+6 hasta L=125, 2d+12 hasta 200 y 2d+25 más allá,
+  # y nunca más que la longitud del tornillo. Con total=1, toda la longitud.
   Screw.b:
-    # ISO 4014 / Shigley Tabla 8-7: 2d+6 hasta L=125, 2d+12 hasta 200, 2d+25 más allá. Con total=1, toda la longitud.
     lt:2*self.d+6
     if self.L>125:
       lt:2*self.d+12

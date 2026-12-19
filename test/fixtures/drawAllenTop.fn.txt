@@ -1,0 +1,18 @@
+%drawAllenTop(n; x; y; dk; ea):
+  # Vista de cabeza del tornillo Allen, centrada en (x; y): el círculo de la cabeza (línea gruesa) y el hueco
+  # hexagonal con las esquinas a izquierda y derecha, de ancho entre esquinas ea, como la vista frontal.
+  point(n+"C"; x; y)
+  circle(n+"C"; dk/2)
+  R:ea/2
+  for i in 0..5:
+    point(n+"V"+num2str(i); x+R*cos(i*pi/3); y+R*sin(i*pi/3))
+  for i in 0..5:
+    line(n+"V"+num2str(i); n+"V"+num2str(mod(i+1; 6)))
+  # Ejes: dos líneas finas que cruzan el centro y sobresalen 3 mm.
+  point(n+"AL"; x-dk/2-3; y)
+  point(n+"AR"; x+dk/2+3; y)
+  point(n+"AU"; x; y+dk/2+3)
+  point(n+"AD"; x; y-dk/2-3)
+  line(n+"AL"; n+"AR"; "eje fino")
+  line(n+"AU"; n+"AD"; "eje fino")
+  1
