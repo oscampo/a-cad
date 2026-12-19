@@ -24,6 +24,7 @@
   #   s.lateral(n; x; y)   vista de cabeza, centrada en (x; y).
   #   s.punta(n; x; y)     vista desde la punta, centrada en (x; y).
   #
+  # Mostrar: x=… muestra una línea (Screw …); x.tabla() la geometría y x.tablaUnion() la unión, como tablas de nombre y valor.
   # Uso: s:Screw(8; 30)    f:s.frontal("F"; 100; 50)    As:s.As
   # n debe ser distinto para cada vista dentro de un mismo texto.
 
@@ -150,6 +151,22 @@
     if self.Se==0:
       error("Screw.nf: Shigley no reporta Se para esa clase (solo 8.8, 9.8, 10.9 y 12.9)")
     boltNf(self.As; self.Sut; self.Se; self.Fi; self.C; Pmax; Pmin)
+
+  # ---- Cómo se muestra ----
+  # Sin esto, mostrar la instancia (o=) imprime todos sus campos. Screw.str da una línea corta, y Screw.tabla() y
+  # Screw.tablaUnion() devuelven tablas (nombre y valor) que se ven con = o con «Mostrar solo el resultado».
+  Screw.str(self):
+    t:strcat("Screw M"; num2str(self.d); "x"; num2str(self.L))
+    if strcmp(self.clase; "")==0:
+      t:strcat(t; " "; self.clase)
+    t
+  # Geometría (mm).
+  Screw.tabla(self):
+    [["d (mm)", self.d]; ["L (mm)", self.L]; ["P (mm)", self.P]; ["b (mm)", self.b]; ["s (mm)", self.s]; ["k (mm)", self.k]; ["As (mm2)", self.As]]
+  # Unión atornillada: resistencia en MPa, fuerzas en N, rigideces en N/mm (ceros si falta la clase o el agarre l). Ocho filas, el máximo que
+  # la app muestra entera (más de 8 se abrevian con «⋮»): Sy no está, se lee con .Sy.
+  Screw.tablaUnion(self):
+    [["Sp (MPa)", self.Sp]; ["Sut (MPa)", self.Sut]; ["Se (MPa)", self.Se]; ["Fp (N)", self.Fp]; ["Fi (N)", self.Fi]; ["kb (N/mm)", self.kb]; ["km (N/mm)", self.km]; ["C", self.C]]
 
   Screw.frontal(self; n; x; y):
     drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b; 0)

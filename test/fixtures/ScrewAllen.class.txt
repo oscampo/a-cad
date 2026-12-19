@@ -22,6 +22,7 @@
   #   a.punta(n; x; y)     vista desde la punta, centrada en (x; y).
   # No dibuja el chaflán ni el radio del borde superior de la cabeza.
   #
+  # Mostrar: x=… muestra una línea (ScrewAllen …); x.tabla() la geometría y x.tablaUnion() la unión, como tablas de nombre y valor.
   # Uso: a:ScrewAllen(8; 30)    f:a.frontal("F"; 100; 50)    As:a.As
   # n debe ser distinto para cada vista dentro de un mismo texto.
 
@@ -152,6 +153,22 @@
     boltNf(self.As; self.Sut; self.Se; self.Fi; self.C; Pmax; Pmin)
 
   # ---- Vistas: llaman a las funciones de dibujo con las medidas ya resueltas ----
+  # ---- Cómo se muestra ----
+  # Sin esto, mostrar la instancia (o=) imprime todos sus campos. ScrewAllen.str da una línea corta, y ScrewAllen.tabla() y
+  # ScrewAllen.tablaUnion() devuelven tablas (nombre y valor) que se ven con = o con «Mostrar solo el resultado».
+  ScrewAllen.str(self):
+    t:strcat("ScrewAllen M"; num2str(self.d); "x"; num2str(self.L))
+    if strcmp(self.clase; "")==0:
+      t:strcat(t; " "; self.clase)
+    t
+  # Geometría (mm).
+  ScrewAllen.tabla(self):
+    [["d (mm)", self.d]; ["L (mm)", self.L]; ["P (mm)", self.P]; ["b (mm)", self.b]; ["dk (mm)", self.dk]; ["kh (mm)", self.kh]; ["sa (mm)", self.sa]; ["As (mm2)", self.As]]
+  # Unión atornillada: resistencia en MPa, fuerzas en N, rigideces en N/mm (ceros si falta la clase o el agarre l). Ocho filas, el máximo que
+  # la app muestra entera (más de 8 se abrevian con «⋮»): Sy no está, se lee con .Sy.
+  ScrewAllen.tablaUnion(self):
+    [["Sp (MPa)", self.Sp]; ["Sut (MPa)", self.Sut]; ["Se (MPa)", self.Se]; ["Fp (N)", self.Fp]; ["Fi (N)", self.Fi]; ["kb (N/mm)", self.kb]; ["km (N/mm)", self.km]; ["C", self.C]]
+
   ScrewAllen.frontal(self; n; x; y):
     drawAllenFront(n; x; y; self.dm; self.Lm; self.dk; self.kh; self.ea; self.ts; self.d3; self.b; 0)
   ScrewAllen.lateral(self; n; x; y):

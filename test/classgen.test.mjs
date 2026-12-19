@@ -427,4 +427,38 @@ t('ScrewAllen con clase: la unión de Shigley con su propia longitud de rosca', 
   assert.match(q(['a:ScrewAllen(8; 30; 0; "8.8"; 20)'], 'a.As').errs, /clase 8\.8 solo de M16 a M36/);
 });
 
+// Cómo se muestran las instancias: una línea corta (str) y tablas de nombre y valor, no los 29 campos
+const qv = (setup, ...ex) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, ...setup, ...ex.map((x, i) => 'v' + i + ':' + x)); regenerate(d); const st = textVars(d); return { v: ex.map((_, i) => st.vals['v' + i]), errs: [...st.errs.values()].join(' | ') }; };
+const rows = (m) => m.cells.map((r) => [r[0].str, r[1].v]);
+
+t('str: una línea corta por instancia, con la clase de resistencia si la hay', () => {
+  const r = qv(['a:Screw(12; 60; 0; "10.9"; 40)', 'b:Screw(8; 30)', 'u:ScrewUN(1/2; 1.5; 0; 0; 1; 5; 1)', 'w:ScrewAllen(8; 30; 0; "10.9")'], 'a', 'b', 'u', 'w');
+  assert.equal(r.errs, '');
+  assert.equal(r.v[0].str, 'Screw M12x60 10.9'); assert.equal(r.v[1].str, 'Screw M8x30');
+  assert.equal(r.v[2].str, 'ScrewUN 1/2-13 UNC-2A x 1.5 in SAE 5'); assert.equal(r.v[3].str, 'ScrewAllen M8x30 10.9');
+  assert.ok(r.v.every((x) => x.str.length < 40), 'cabe en el ancho del papel');
+});
+
+t('tabla: geometría de nombre y valor, a lo más 8 filas (más las abrevia la app con «⋮»)', () => {
+  const r = qv(['a:Screw(12; 60; 0; "10.9"; 40)', 'u:ScrewUN(1/2; 1.5)', 'w:ScrewAllen(8; 30)'], 'a.tabla()', 'u.tabla()', 'w.tabla()', 'a.As', 'u.As', 'w.dk');
+  assert.equal(r.errs, '');
+  assert.deepEqual(rows(r.v[0]).map((x) => x[0]), ['d (mm)', 'L (mm)', 'P (mm)', 'b (mm)', 's (mm)', 'k (mm)', 'As (mm2)']);
+  assert.deepEqual(rows(r.v[0]).map((x) => x[1]).slice(0, 6), [12, 60, 1.75, 30, 18, 7.5]); assert.equal(rows(r.v[0])[6][1], r.v[3].v);
+  assert.equal(rows(r.v[1])[0][0], 'd (in)'); assert.equal(rows(r.v[1])[2][1], 13, 'hilos por pulgada'); assert.equal(rows(r.v[1])[7][1], r.v[4].v);
+  assert.equal(rows(r.v[2]).find((x) => x[0] === 'dk (mm)')[1], 13); assert.equal(rows(r.v[2])[3][1], 28, 'b de ISO 4762');
+  for (const m of r.v.slice(0, 3)) assert.ok(m.cells.length <= 8 && m.cells.every((c) => c.length === 2));
+});
+
+t('tablaUnion: las propiedades de Shigley de la instancia, en la tabla y como atributos', () => {
+  const r = qv(['a:Screw(12; 60; 0; "10.9"; 40)', 'u:ScrewUN(1/2; 1.5; 0; 0; 1; 5; 1)', 'w:ScrewAllen(12; 60; 0; "10.9"; 40)', 'n:Screw(8; 30)'], 'a.tablaUnion()', 'u.tablaUnion()', 'w.tablaUnion()', 'n.tablaUnion()', 'a.Fi', 'a.kb', 'a.C', 'u.Se', 'w.kb');
+  assert.equal(r.errs, '');
+  const A = rows(r.v[0]); assert.equal(A.length, 8);
+  assert.deepEqual(A.map((x) => x[0]), ['Sp (MPa)', 'Sut (MPa)', 'Se (MPa)', 'Fp (N)', 'Fi (N)', 'kb (N/mm)', 'km (N/mm)', 'C']);
+  assert.equal(A[0][1], 830); assert.equal(A[1][1], 1040); assert.equal(A[2][1], 162);
+  assert.equal(A[4][1], r.v[4].v); assert.equal(A[5][1], r.v[5].v); assert.equal(A[7][1], r.v[6].v);
+  assert.equal(rows(r.v[1])[2][1], r.v[7].v, 'ScrewUN: Se en MPa');
+  assert.equal(rows(r.v[2])[5][1], r.v[8].v, 'ScrewAllen: kb con su rosca');
+  assert.ok(rows(r.v[3]).every((x) => x[1] === 0), 'sin clase ni agarre: ceros, no error');
+});
+
 console.log(`\n${passed} pruebas ok`);
