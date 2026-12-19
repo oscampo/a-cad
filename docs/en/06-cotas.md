@@ -1,4 +1,4 @@
-<!-- es: d9950eb2e0 -->
+<!-- es: 9a4f960a1f -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -278,7 +278,7 @@ The color is only visible on screen: points do not appear in exports.
 
 ### Arrows
 
-Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard: their length is the height of the digits and their base is a third of the length (3:1), filled. Leaders use the same arrow as the document's dimensions.
+Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard: their length is the height of the digits and their base is a third of the length (3:1), filled. Leaders use the same arrow as the document's dimensions; with a line thicker than normal (weight 2), the arrow grows with the weight so the line does not hide it.
 
 ## Leaders
 
@@ -299,6 +299,9 @@ In its window (when creating it and with a double tap) you choose:
 - **Placement**: on a line, an arc or an elliptical arc, an endpoint or the midpoint (by default, the midpoint, beside the line); on a spline, any of its points.
 - The **insertion point** of its box (corners, midpoints or center, as in the texts; it is kept a quarter of its height away from the point).
 - The **font** and the **height** (with a page, in points, like the texts; it starts with the font and height of new texts).
+- **Show only the result**: as in the texts, `$$x=$$` is drawn with its value only (`7.25`), not as `x = 7.25`; a string comes out without quotes.
+
+A label with a formula **reads the drawing's variables** (those of the texts and of the dimensions), like a text: `$$des=$$` shows the value of `des`.
 
 **Dragging.** You can also drag the label: it jumps to the nearest allowed place. If the geometry moves, it goes with it.
 

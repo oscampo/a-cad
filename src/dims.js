@@ -331,8 +331,11 @@ function layoutDimBase(doc, k, view) {
     const Ps = v(Lp.P), C = v(Lp.C);
     // la flecha es la de las cotas (ASME Y14.2, 3:1): con la letra de las cotas del documento (px de pantalla, o unidades del dibujo
     // con «Cotas con la letra de los textos»), no con la altura de la etiqueta ni con el grosor de la linea
-    const len = ARROW0 * dimGainV(doc, {}, view), hw = len * ARROW_HW; // la del documento: un fs o th propio de la linea indicativa no cuenta
-    out.label = { x: Ps.x, y: Ps.y, text: Lp.text, model: true, h: Lp.h, anchor: Lp.anchor, ...(k.font ? { font: k.font } : {}) };
+    // Con una linea mas gruesa que la normal (2) la flecha crece con ella: con el tamaño fijo, la base (2·hw) quedaba apenas mas ancha
+    // que el trazo y la punta desaparecia. Con una mas fina no se achica (la flecha sigue la de las cotas).
+    const wLine = (leadBody(doc, k) || k).w ?? 2, gw = Math.max(1, wLine / 2);
+    const len = ARROW0 * dimGainV(doc, {}, view) * gw, hw = len * ARROW_HW; // la del documento: un fs o th propio de la linea indicativa no cuenta
+    out.label = { x: Ps.x, y: Ps.y, text: Lp.text, model: true, h: Lp.h, anchor: Lp.anchor, ...(k.font ? { font: k.font } : {}), ...(k.valOnly ? { valOnly: true } : {}) };
     if (k.on) { // el elemento es el cuerpo: flecha en la punta, en la direccion de la curva
       const B = bodyEnds(doc, k, v); if (!B) return out;
       out.arrows.push({ x: B.T.x, y: B.T.y, dx: B.u.x, dy: B.u.y, len, hw }); // la punta toca el punto (ASME), sin adelantarla

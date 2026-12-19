@@ -277,7 +277,7 @@ El color solo se ve en pantalla: los puntos no salen en las exportaciones.
 
 ### Flechas
 
-Las flechas y las separaciones crecen con la letra. Las cabezas de flecha siguen la norma ASME Y14.2: su largo es la altura de las cifras y su base, un tercio del largo (3:1), rellenas. Las líneas indicativas usan la misma flecha que las cotas del documento.
+Las flechas y las separaciones crecen con la letra. Las cabezas de flecha siguen la norma ASME Y14.2: su largo es la altura de las cifras y su base, un tercio del largo (3:1), rellenas. Las líneas indicativas usan la misma flecha que las cotas del documento; con un trazo más grueso que el normal (grosor 2), la flecha crece con el grosor para que no quede tapada por la línea.
 
 ## Líneas indicativas
 
@@ -298,6 +298,9 @@ En su ventana (al crearla y con doble toque) eliges:
 - **Dónde va**: en una recta, un arco o un arco elíptico, un extremo o el punto medio (por defecto, el punto medio, al lado de la línea); en un spline, cualquiera de sus puntos.
 - El **punto de inserción** de su caja (esquinas, medios o centro, como en los textos; queda separada del punto un cuarto de altura).
 - La **fuente** y la **altura** (con hoja, en puntos, como los textos; nace con la fuente y la altura de los textos nuevos).
+- **Mostrar solo el resultado**: como en los textos, `$$x=$$` se dibuja solo con su valor (`7.25`) y no como `x = 7.25`; una cadena sale sin comillas.
+
+Una etiqueta con fórmula **lee las variables** del dibujo (las de los textos y las de las cotas), igual que un texto: `$$des=$$` muestra el valor de `des`.
 
 **Arrastrar.** También puedes arrastrar la etiqueta: salta al lugar permitido más cercano. Si la geometría se mueve, la acompaña.
 
