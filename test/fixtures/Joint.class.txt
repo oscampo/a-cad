@@ -1,0 +1,89 @@
+%class Joint(d; clase; t; nw=2; mat="steel"; perm=0):
+  # Unión atornillada métrica: tornillo hexagonal (Screw, ISO 4014), arandelas (Washer, ISO 7089) y tuerca (Nut,
+  # ISO 4032). Calcula el agarre, elige la longitud normalizada del tornillo y arma las tres piezas, así que
+  # las propiedades de Shigley (Sp, Fi, kb, km, C, factores de seguridad) salen de los espesores.
+  #
+  # Atributos (mm salvo clase y nw):
+  #   d      diámetro nominal. Solo M5, M6, M8, M10, M12, M16 y M20.
+  #   clase  clase de resistencia del tornillo como cadena ("10.9"; Shigley la da según el tamaño, ver Screw).
+  #   t      espesor total de las piezas unidas, sin arandelas.
+  #   nw     arandelas: 2 (por defecto, bajo la cabeza y bajo la tuerca), 1 (solo bajo la cabeza) o 0.
+  #   mat    material de las piezas unidas: "steel", "aluminum", "copper" o "gray cast iron".
+  #   perm   0 (por defecto): unión desarmable. 1: permanente.
+  #
+  # Derivados:
+  #   l     agarre: t más el espesor de las arandelas (lo que aprietan la cabeza y la tuerca).
+  #   Lmin  longitud mínima del tornillo: l más la altura de la tuerca y dos pasos de rosca que sobresalen.
+  #   L     la primera longitud normalizada (20, 25 … 200) que alcanza Lmin.
+  #   tor   el Screw de esa unión: j.tor.As, j.tor.Fi, j.tor.kb, j.tor.nL(P)… (o los métodos de más abajo).
+  #   ar    la Washer, tu la Nut.
+  # Con la clase, los métodos par, nL, n0, np y nf son los de Screw (ver ahí). Esta clase no elige el tamaño
+  # del tornillo por ti: lo das tú, y revisa los factores de seguridad.
+  #
+  # Vista frontal: j.frontal(n; x; y), con el origen en el centro de la cara de apoyo de la cabeza. Dibuja el
+  # tornillo, las arandelas, el contorno de las piezas unidas y la tuerca (sin corte: ni sombreado ni agujeros).
+  # n debe ser distinto para cada vista dentro de un mismo texto.
+  # Mostrar: x= muestra una línea; x.tabla() el resumen de la unión.
+  # Uso: j:Joint(12; "10.9"; 40)    f:j.frontal("J"; 100; 50)    n:j.nf(10000; 0)
+
+  Joint.ar:
+    Washer(self.d)
+  Joint.tu:
+    Nut(self.d)
+  Joint.l:
+    if self.nw<0 or self.nw>2:
+      error("Joint: nw es 0, 1 o 2 arandelas")
+    self.t+self.nw*self.ar.h
+  Joint.Lmin:
+    self.l+self.tu.m+2*self.tu.P
+  Joint.L:
+    # La primera longitud de la serie normalizada que alcanza Lmin.
+    lst:[20; 25; 30; 35; 40; 45; 50; 55; 60; 65; 70; 80; 90; 100; 110; 120; 130; 140; 150; 160; 180; 200]
+    v:0
+    for i in 1..22:
+      if v==0 and lst_(i)>=self.Lmin:
+        v:lst_(i)
+    if v==0:
+      error(strcat("Joint: hace falta un tornillo de al menos "; num2str(self.Lmin); " mm y la serie llega a 200"))
+    v
+  Joint.tor:
+    Screw(self.d; self.L; 0; self.clase; self.l; self.mat; self.perm)
+
+  Joint.par(self; K):
+    self.tor.par(K)
+  Joint.nL(self; P):
+    self.tor.nL(P)
+  Joint.n0(self; P):
+    self.tor.n0(P)
+  Joint.np(self; P):
+    self.tor.np(P)
+  Joint.nf(self; Pmax; Pmin):
+    self.tor.nf(Pmax; Pmin)
+
+  Joint.str(self):
+    strcat("Joint M"; num2str(self.d); "x"; num2str(self.L); " "; self.clase; " agarre "; num2str(self.l))
+  Joint.tabla(self):
+    [["l (mm)", self.l]; ["Lmin (mm)", self.Lmin]; ["L (mm)", self.L]; ["Fi (N)", self.tor.Fi]; ["kb (N/mm)", self.tor.kb]; ["km (N/mm)", self.tor.km]; ["C", self.tor.C]]
+
+  # Origen en la cara de apoyo de la cabeza; hacia abajo: arandela, piezas, arandela y tuerca.
+  Joint.frontal(self; n; x; y):
+    self.tor.frontal(n+"S"; x; y)
+    yb:y
+    if self.nw>=1:
+      yb:yb-self.ar.h
+      self.ar.frontal(n+"A"; x; yb)
+    # Contorno de las piezas: dos líneas horizontales a cada lado de la unión, 1.5 d2 de ancho.
+    w:1.5*self.ar.d2
+    point(n+"PL1"; x-w; yb)
+    point(n+"PR1"; x+w; yb)
+    yb:yb-self.t
+    point(n+"PL2"; x-w; yb)
+    point(n+"PR2"; x+w; yb)
+    line(n+"PL1"; n+"PR1")
+    line(n+"PL2"; n+"PR2")
+    line(n+"PL1"; n+"PL2")
+    line(n+"PR1"; n+"PR2")
+    if self.nw==2:
+      yb:yb-self.ar.h
+      self.ar.frontal(n+"B"; x; yb)
+    self.tu.frontal(n+"N"; x; yb-self.tu.m)

@@ -1,0 +1,47 @@
+%class Nut(d):
+  # Tuerca hexagonal métrica, ISO 4032 (estilo 1, rosca gruesa). Hermana de Screw: se dibuja con las mismas
+  # convenciones (ISO 6410 para la rosca interior, ISO 128 para las líneas). Todo en mm.
+  #
+  # Atributos:
+  #   d    diámetro nominal. Solo M5, M6, M8, M10, M12, M16 y M20 (los de la tabla).
+  #
+  # Derivados: P paso, s ancho entre caras (medida de llave), ac ancho entre esquinas (2s/√3),
+  # m altura, dw diámetro de la cara de apoyo, da el diámetro
+  # máximo del agujero libre, d3 el diámetro menor de la rosca interior (ISO 724: d - 1.0825 P).
+  # Las medidas salen de una tabla de FreeCAD Fasteners (fuente secundaria): verifícalas contra ISO 4032
+  # antes de usarlas en un plano de fabricación.
+  #
+  # Vistas: n.frontal(n; x; y) con el origen en el centro de la cara inferior, y n.lateral(n; x; y) desde arriba,
+  # centrada en (x; y). No dibuja el doble chaflán de las caras.
+  # Mostrar: x= muestra una línea; x.tabla() las medidas.
+  # Uso: t:Nut(12)    f:t.frontal("N"; 100; 50)    m:t.m
+
+  Nut.i:
+    j:find([5; 6; 8; 10; 12; 16; 20] == self.d)
+    if j==0:
+      error(strcat("Nut: no hay M"; num2str(self.d); " en la tabla (M5, M6, M8, M10, M12, M16, M20)"))
+    j
+  Nut.P:
+    [0.8; 1; 1.25; 1.5; 1.75; 2; 2.5]_(self.i)
+  Nut.s:
+    [8; 10; 13; 16; 18; 24; 30]_(self.i)
+  Nut.m:
+    [4.7; 5.2; 6.8; 8.4; 10.8; 14.8; 18]_(self.i)
+  Nut.dw:
+    [7.5; 9.5; 11.7; 14.7; 16.7; 22.4; 28.2]_(self.i)
+  Nut.da:
+    [5.75; 6.75; 8.75; 10.8; 13; 17.3; 21.6]_(self.i)
+  Nut.ac:
+    2*self.s/sqrt(3)
+  Nut.d3:
+    self.d-1.0825*self.P
+
+  Nut.str(self):
+    strcat("Nut M"; num2str(self.d))
+  Nut.tabla(self):
+    [["d (mm)", self.d]; ["P (mm)", self.P]; ["s (mm)", self.s]; ["m (mm)", self.m]; ["dw (mm)", self.dw]; ["d3 (mm)", self.d3]]
+
+  Nut.frontal(self; n; x; y):
+    drawNutFront(n; x; y; self.ac; self.m; self.d; self.d3)
+  Nut.lateral(self; n; x; y):
+    drawNutTop(n; x; y; self.ac; self.s; self.d; self.d3)

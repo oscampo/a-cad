@@ -1,0 +1,34 @@
+%drawNutFront(n; x; y; ac; m; dm; d3):
+  # Vista frontal de la tuerca hexagonal (ISO 4032), origen en el centro de la cara inferior.
+  # Medidas en mm: ac ancho entre esquinas, m altura, dm diámetro mayor de la rosca, d3 su diámetro menor.
+  # Vista por las esquinas: tres caras, aristas verticales en ±ac/4. La rosca interior está oculta: diámetro
+  # mayor y menor en línea oculta fina (ISO 6410). No dibuja el doble chaflán de las caras.
+  point(n+"BL"; x-ac/2; y)
+  point(n+"BR"; x+ac/2; y)
+  point(n+"TL"; x-ac/2; y+m)
+  point(n+"TR"; x+ac/2; y+m)
+  line(n+"BL"; n+"BR")
+  line(n+"TL"; n+"TR")
+  line(n+"BL"; n+"TL")
+  line(n+"BR"; n+"TR")
+  point(n+"ML"; x-ac/4; y)
+  point(n+"MR"; x+ac/4; y)
+  point(n+"MLt"; x-ac/4; y+m)
+  point(n+"MRt"; x+ac/4; y+m)
+  line(n+"ML"; n+"MLt")
+  line(n+"MR"; n+"MRt")
+  # Rosca interior (oculta).
+  for i in 0..1:
+    r:dm/2
+    if i==1:
+      r:d3/2
+    point(n+"I"+num2str(i)+"Lb"; x-r; y)
+    point(n+"I"+num2str(i)+"Lt"; x-r; y+m)
+    point(n+"I"+num2str(i)+"Rb"; x+r; y)
+    point(n+"I"+num2str(i)+"Rt"; x+r; y+m)
+    line(n+"I"+num2str(i)+"Lb"; n+"I"+num2str(i)+"Lt"; "oculta fino")
+    line(n+"I"+num2str(i)+"Rb"; n+"I"+num2str(i)+"Rt"; "oculta fino")
+  point(n+"AT"; x; y+m+3)
+  point(n+"AB"; x; y-3)
+  line(n+"AT"; n+"AB"; "eje fino")
+  1

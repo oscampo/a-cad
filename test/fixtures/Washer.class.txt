@@ -1,0 +1,36 @@
+%class Washer(d):
+  # Arandela plana métrica, ISO 7089 (serie normal, forma A). Todo en mm.
+  #
+  # Atributos:
+  #   d    diámetro nominal del tornillo. Solo M5, M6, M8, M10, M12, M16 y M20 (los de la tabla).
+  #
+  # Derivados: d1 diámetro del agujero, d2 diámetro exterior, h espesor.
+  # Las medidas salen de una tabla de FreeCAD Fasteners (fuente secundaria): verifícalas contra ISO 7089
+  # antes de usarlas en un plano de fabricación.
+  #
+  # Vistas: w.frontal(n; x; y) con el origen en el centro de la cara inferior, y w.lateral(n; x; y) desde arriba,
+  # centrada en (x; y).
+  # Mostrar: x= muestra una línea; x.tabla() las medidas.
+  # Uso: w:Washer(12)    f:w.frontal("W"; 100; 50)    h:w.h
+
+  Washer.i:
+    j:find([5; 6; 8; 10; 12; 16; 20] == self.d)
+    if j==0:
+      error(strcat("Washer: no hay M"; num2str(self.d); " en la tabla (M5, M6, M8, M10, M12, M16, M20)"))
+    j
+  Washer.d1:
+    [5.3; 6.4; 8.4; 10.5; 13; 17; 21]_(self.i)
+  Washer.d2:
+    [10; 12; 16; 20; 24; 30; 37]_(self.i)
+  Washer.h:
+    [1; 1.6; 1.6; 2; 2.5; 3; 3]_(self.i)
+
+  Washer.str(self):
+    strcat("Washer M"; num2str(self.d))
+  Washer.tabla(self):
+    [["d1 (mm)", self.d1]; ["d2 (mm)", self.d2]; ["h (mm)", self.h]]
+
+  Washer.frontal(self; n; x; y):
+    drawWasherFront(n; x; y; self.d1; self.d2; self.h)
+  Washer.lateral(self; n; x; y):
+    drawWasherTop(n; x; y; self.d1; self.d2)
