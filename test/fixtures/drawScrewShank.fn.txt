@@ -1,4 +1,6 @@
-%drawScrewShank(n; x; y; dm; Lm; d3; b; est):
+%drawScrewShank(n; x; y; dm; Lm; d3; b; est; ang):
+  #   ang giro del dibujo en grados, antihorario alrededor de (x; y): 0 es la orientación normal; 90 la pone
+  #   horizontal con la cabeza a la izquierda y -90 con la cabeza a la derecha.
   # Vástago roscado, compartido por todos los tornillos (hexagonal y Allen). Mismas medidas en mm.
   #   n prefijo, x y y centro de la cara de apoyo de la cabeza, dm diámetro mayor, Lm longitud bajo la cabeza,
   #   d3 diámetro menor, b longitud de rosca, est estilo (0 ISO 6410, 1 ASME Y14.6 simplificada).
@@ -7,12 +9,12 @@
   yb:y-Lm
   ye:yb+b
   # Vástago: contorno grueso al diámetro mayor, chaflán de punta a 45° y la punta.
-  point(n+"SL"; x-dm/2; y)
-  point(n+"SR"; x+dm/2; y)
-  point(n+"SLb"; x-dm/2; yb+c2)
-  point(n+"SRb"; x+dm/2; yb+c2)
-  point(n+"PL"; x-d3/2; yb)
-  point(n+"PR"; x+d3/2; yb)
+  rotPoint(n+"SL"; x; y; x-dm/2; y; ang)
+  rotPoint(n+"SR"; x; y; x+dm/2; y; ang)
+  rotPoint(n+"SLb"; x; y; x-dm/2; yb+c2; ang)
+  rotPoint(n+"SRb"; x; y; x+dm/2; yb+c2; ang)
+  rotPoint(n+"PL"; x; y; x-d3/2; yb; ang)
+  rotPoint(n+"PR"; x; y; x+d3/2; yb; ang)
   line(n+"SL"; n+"SLb")
   line(n+"SR"; n+"SRb")
   line(n+"SLb"; n+"PL")
@@ -20,8 +22,8 @@
   line(n+"PL"; n+"PR")
   # Diámetro menor de la rosca, desde el fin de la rosca hasta la punta. ISO 6410: continua fina.
   # ASME Y14.6 simplificada: línea oculta (fina).
-  point(n+"RL"; x-d3/2; ye)
-  point(n+"RR"; x+d3/2; ye)
+  rotPoint(n+"RL"; x; y; x-d3/2; ye; ang)
+  rotPoint(n+"RR"; x; y; x+d3/2; ye; ang)
   if est==1:
     line(n+"RL"; n+"PL"; "oculta fino")
     line(n+"RR"; n+"PR"; "oculta fino")
@@ -32,7 +34,7 @@
   # las líneas del diámetro menor. La longitud de rosca se acota desde la punta hasta ella. Con rosca total
   # coincidiría con la cara de apoyo de la cabeza, y no se dibuja.
   if b<Lm:
-    point(n+"EL"; x-dm/2; ye)
-    point(n+"ER"; x+dm/2; ye)
+    rotPoint(n+"EL"; x; y; x-dm/2; ye; ang)
+    rotPoint(n+"ER"; x; y; x+dm/2; ye; ang)
     line(n+"EL"; n+"ER")
   1

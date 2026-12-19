@@ -14,7 +14,7 @@ const mk = (...ls) => { const d = newDoc(); d.decimal = '.'; ls.forEach((l, i) =
 const fx = (f) => fs.readFileSync(new URL('./fixtures/' + f, import.meta.url), 'utf8').trimEnd();
 const SCREW = fx('Screw.class.txt'), SCREWUN = fx('ScrewUN.class.txt'), SCREWALLEN = fx('ScrewAllen.class.txt');
 const NUT = fx('Nut.class.txt'), WASHER = fx('Washer.class.txt'), JOINT = fx('Joint.class.txt');
-const DRAW = ['drawScrewFront.fn.txt', 'drawScrewShank.fn.txt', 'drawScrewHead.fn.txt', 'drawScrewTip.fn.txt', 'drawAllenFront.fn.txt', 'drawAllenTop.fn.txt', 'drawAllenTip.fn.txt', 'drawNutFront.fn.txt', 'drawNutTop.fn.txt', 'drawWasherFront.fn.txt', 'drawWasherTop.fn.txt'].map(fx); // el dibujo que comparten las dos clases, una función por texto
+const DRAW = ['drawScrewFront.fn.txt', 'drawScrewShank.fn.txt', 'drawScrewHead.fn.txt', 'drawScrewTip.fn.txt', 'drawAllenFront.fn.txt', 'drawAllenTop.fn.txt', 'drawAllenTip.fn.txt', 'drawNutFront.fn.txt', 'drawNutTop.fn.txt', 'drawWasherFront.fn.txt', 'drawWasherTop.fn.txt', 'rotPoint.fn.txt'].map(fx); // el dibujo que comparten las dos clases, una función por texto
 const BOLT = ['boltPropISO', 'boltPropSAE', 'boltMat', 'boltKb', 'boltKm', 'boltKmc', 'boltNf'].map((n) => fx(n + '.fn.txt')); // la unión atornillada (Shigley) que comparten las dos clases
 DRAW.push(...BOLT);
 const made = (d) => new Set(Object.values(d.gen.map));
@@ -517,6 +517,48 @@ t('Joint: la vista frontal apila tornillo, arandela, piezas, arandela y tuerca',
   const s0 = mk(...DRAW, SCREW, NUT, WASHER, JOINT, 'jx:Joint(12; "10.9"; 40; 0)', 'f:jx.frontal("J"; 0; 100)'); regenerate(s0);
   assert.ok(!Object.keys(s0.gen.map).some((k) => k.endsWith('/JABL') || k.endsWith('/JBBL')), 'sin arandelas, no se dibujan');
   assert.ok(near(P(s0, 'JPL1').y, 100) && near(P(s0, 'JNTL').y, 60), 'sin arandelas, las piezas parten de la cabeza');
+});
+
+// Giro del dibujo: ángulo opcional al final de frontal, lateral y punta (grados, antihorario alrededor del origen de la vista).
+const ptNames = (d) => Object.keys(d.gen.map).map((k) => k.split('/').pop()).filter((k) => !k.includes('|') && P(d, k));
+const rotDocs = (setup, call, ang, angles) => { const mkd = (a) => { const d = mk(...DRAW, SCREW, SCREWUN, SCREWALLEN, ...setup, 'f:' + call.replace('@', a === null ? '' : '; ' + a)); if (angles) d.angles = angles; regenerate(d); return d; }; return [mkd(null), mkd(ang)]; };
+const CASES = [['s:Screw(8; 30)', 's', 'Screw'], ['u:ScrewUN(1/2; 3/2)', 'u', 'ScrewUN'], ['a:ScrewAllen(8; 30)', 'a', 'ScrewAllen']];
+for (const [setup, v, cls] of CASES) for (const vista of ['frontal', 'lateral', 'punta']) {
+  t(`giro de ${cls}.${vista}: cada punto gira alrededor del origen; arcos y círculos con él`, () => {
+    for (const ang of [90, -90, 30, 180]) {
+      const [d0, d1] = rotDocs([setup], `${v}.${vista}("F"; 10; 20@)`, ang);
+      const names = ptNames(d0); assert.ok(names.length >= 6, 'hay puntos');
+      const c = Math.cos(ang * Math.PI / 180), sn = Math.sin(ang * Math.PI / 180);
+      for (const nm of names) {
+        const a = P(d0, nm), b = P(d1, nm);
+        assert.ok(near(b.x, 10 + (a.x - 10) * c - (a.y - 20) * sn) && near(b.y, 20 + (a.x - 10) * sn + (a.y - 20) * c), `${nm} a ${ang}°`);
+      }
+      assert.deepEqual(ptNames(d1).sort(), names.sort(), 'los mismos nombres');
+      assert.equal(Object.keys(d1.lines).length, Object.keys(d0.lines).length); assert.equal(Object.keys(d1.arcs).length, Object.keys(d0.arcs).length); assert.equal(Object.keys(d1.circles).length, Object.keys(d0.circles).length);
+      const ends = (d, o) => { const q = (id) => d.pts[id]; return Object.values(d.arcs).map((r) => [q(r.c), q(r.a), q(r.b)].map((p) => [p.x, p.y])); };
+      const A0 = ends(d0), A1 = ends(d1); A0.forEach((arc, i) => arc.forEach((p, j) => assert.ok(near(A1[i][j][0], 10 + (p[0] - 10) * c - (p[1] - 20) * sn) && near(A1[i][j][1], 20 + (p[0] - 10) * sn + (p[1] - 20) * c), 'el arco gira con sus extremos (sigue de a a b en sentido antihorario)')));
+    }
+  });
+}
+t('giro de la vista frontal: 90 pone la cabeza a la izquierda y -90 a la derecha; 0 es el dibujo de siempre', () => {
+  for (const [setup, v, top] of [['s:Screw(8; 30)', 's', 'FTL'], ['a:ScrewAllen(8; 30)', 'a', 'FTL']]) {
+    const [d0, d90] = rotDocs([setup], `${v}.frontal("F"; 10; 20@)`, 90), [, dm90] = rotDocs([setup], `${v}.frontal("F"; 10; 20@)`, -90);
+    const [, d0b] = rotDocs([setup], `${v}.frontal("F"; 10; 20@)`, 0);
+    assert.ok(P(d0, top).y > 20 && P(d0, 'FPL').y < 20, 'sin ángulo: cabeza arriba, punta abajo');
+    assert.ok(P(d90, top).x < 10 && P(d90, 'FPL').x > 10, '90: horizontal, cabeza a la izquierda');
+    assert.ok(Math.abs(P(d90, 'FHL').x - 10) < 1e-9 && Math.abs(P(d90, 'FHR').x - 10) < 1e-9, 'la cara de apoyo queda vertical sobre el origen');
+    assert.ok(P(dm90, top).x > 10 && P(dm90, 'FPL').x < 10, '-90: horizontal, cabeza a la derecha');
+    for (const nm of ptNames(d0)) assert.ok(near(P(d0b, nm).x, P(d0, nm).x, 1e-12) && near(P(d0b, nm).y, P(d0, nm).y, 1e-12), 'con 0 no cambia nada');
+  }
+});
+t('giro: igual en un documento en radianes, y con el origen en cualquier lugar', () => {
+  const [, dd] = rotDocs(['s:Screw(8; 30)'], 's.frontal("F"; -7; 3@)', 90, 'deg'), [, dr] = rotDocs(['s:Screw(8; 30)'], 's.frontal("F"; -7; 3@)', 90, 'rad');
+  for (const nm of ptNames(dd)) assert.ok(near(P(dd, nm).x, P(dr, nm).x, 1e-9) && near(P(dd, nm).y, P(dr, nm).y, 1e-9), nm);
+  assert.ok(P(dd, 'FTL').x < -7, 'cabeza a la izquierda del origen');
+});
+t('giro: la unión (Joint) llama a frontal sin ángulo y no cambia', () => {
+  const d = mk(...DRAW, SCREW, NUT, WASHER, JOINT, 'jx:Joint(12; "10.9"; 40)', 'f:jx.frontal("J"; 0; 100)'); regenerate(d);
+  assert.ok(P(d, 'JSTL').y > 100 && P(d, 'JSPL').y < 100 && near(P(d, 'JSTL').x, -P(d, 'JSTR').x), 'tornillo vertical, cabeza arriba');
 });
 
 console.log(`\n${passed} pruebas ok`);

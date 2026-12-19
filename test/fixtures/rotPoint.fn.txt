@@ -1,0 +1,8 @@
+%rotPoint(nm; x; y; X; Y; a):
+  # Crea el punto nm en (X; Y) girado a grados en sentido antihorario alrededor de (x; y). Con a=0 es point(nm; X; Y).
+  # Lo usan las funciones de dibujo de los tornillos para orientar la figura. Se escribe a*pi/180 para que sirva
+  # igual en un documento en grados que en radianes.
+  c:cos(a*pi/180)
+  s:sin(a*pi/180)
+  point(nm; x+(X-x)*c-(Y-y)*s; y+(X-x)*s+(Y-y)*c)
+  1

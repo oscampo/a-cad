@@ -20,6 +20,9 @@
   #   a.frontal(n; x; y)   cabeza arriba, hueco en línea oculta, origen en el centro de la cara de apoyo.
   #   a.lateral(n; x; y)   vista de cabeza: círculo y hueco hexagonal, centrada en (x; y).
   #   a.punta(n; x; y)     vista desde la punta, centrada en (x; y).
+  #   Las tres aceptan un ángulo opcional al final, en grados: s.frontal(n; x; y; 90). Gira el dibujo en sentido
+  #   antihorario alrededor de (x; y), desde su posición normal: 90 lo pone horizontal con la cabeza a la izquierda,
+  #   -90 con la cabeza a la derecha, 180 con la cabeza abajo. Sin él, 0.
   # No dibuja el chaflán ni el radio del borde superior de la cabeza.
   #
   # Mostrar: x=… muestra una línea (ScrewAllen …); x.tabla() la geometría y x.tablaUnion() la unión, como tablas de nombre y valor.
@@ -169,9 +172,12 @@
   ScrewAllen.tablaUnion(self):
     [["Sp (MPa)", self.Sp]; ["Sut (MPa)", self.Sut]; ["Se (MPa)", self.Se]; ["Fp (N)", self.Fp]; ["Fi (N)", self.Fi]; ["kb (N/mm)", self.kb]; ["km (N/mm)", self.km]; ["C", self.C]]
 
-  ScrewAllen.frontal(self; n; x; y):
-    drawAllenFront(n; x; y; self.dm; self.Lm; self.dk; self.kh; self.ea; self.ts; self.d3; self.b; 0)
-  ScrewAllen.lateral(self; n; x; y):
-    drawAllenTop(n; x; y; self.dk; self.ea)
-  ScrewAllen.punta(self; n; x; y):
-    drawAllenTip(n; x; y; self.dm; self.dk; self.d3; 0)
+  ScrewAllen.frontal(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawAllenFront(n; x; y; self.dm; self.Lm; self.dk; self.kh; self.ea; self.ts; self.d3; self.b; 0; ang)
+  ScrewAllen.lateral(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawAllenTop(n; x; y; self.dk; self.ea; ang)
+  ScrewAllen.punta(self; n; x; y; varargin):
+    ang:if(nargin>4; varargin_1; 0)
+    drawAllenTip(n; x; y; self.dm; self.dk; self.d3; 0; ang)
