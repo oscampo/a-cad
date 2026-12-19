@@ -1275,6 +1275,14 @@ function sprintfA(A) {
 let GEN = null;
 export const setGenSink = (s) => { GEN = s; };
 export const genActive = () => !!GEN;
+// Graba lo que el calculo le pide al recolector de dibujo (at, point, line…) para poder repetirlo sin recalcular (ver textVarState en tvars.js).
+export function genRecord() {
+  if (!GEN) return null;
+  const real = GEN, log = [];
+  GEN = new Proxy(real, { get(t, k) { const v = t[k]; if (typeof v !== 'function') return v; return k === 'cur' ? v.bind(t) : (...a) => { log.push([k, a]); return v.apply(t, a); }; } });
+  return { log, stop() { GEN = real; } };
+}
+export function genReplay(log) { for (const [k, a] of log) GEN[k](...a); }
 // El nombre de lo que dibuja point(x; y) sin etiqueta es el de la variable a la que se asigna (lo pone quien evalua el enunciado: tvars.js); si el
 // enunciado dibuja varios (un for, una funcion), el 1.o lleva el nombre y los demas «nombre#2», «nombre#3»…
 // Dentro de un programa (una funcion o un seq), «pa:point(…)» es una variable LOCAL: lo que dibuja se llama «r.pa» (r: la variable a la que se asigna la llamada,

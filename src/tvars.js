@@ -4,7 +4,7 @@
 import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
-import { setTraceSink, evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, noteFvarsFn, genActive, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
+import { setTraceSink, evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, noteFvarsFn, genActive, genRecord, genReplay, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
 import { nameToId, listNames } from './names.js';
 import { splitMath } from './mathlayout.js';
 import { parseUnit, sameDim, unitMsg, setUserUnits, addUserUnit, onDocUnits, unitsVersion, UNIT_NAME_RE } from './units.js';
@@ -711,8 +711,8 @@ function indexedDef(name, cur, dimVars, strict = false, digits = false) {
 }
 // El calculo de los textos con el rastro de traces(…): la lista de filas queda en st.traces (la del primer calculo, aunque el resultado venga de la memoria).
 export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = []) {
-  const sink = [], prev = setTraceSink(sink);
-  try { const st = textVarStateImpl(doc, dimVars, dimNames, probes); if (!st.traces) st.traces = sink; return st; } finally { setTraceSink(prev); }
+  const sink = [], prev = setTraceSink(sink), rec = genRecord();
+  try { const st = textVarStateImpl(doc, dimVars, dimNames, probes); if (!st.traces) st.traces = sink; if (rec && !st.genLog) Object.defineProperty(st, 'genLog', { value: rec.log, enumerable: false }); return st; } finally { setTraceSink(prev); rec?.stop(); }
 }
 // La clave de la memoria de textVarState serializa los eventos; el de una biblioteca insertada lleva todo su contenido (cientos de definiciones, ~1 MB), y eso
 // se repetia en cada calculo (decenas por cada movimiento del raton). El contenido de una biblioteca no cambia por dentro (se reemplaza entero al insertarla o
@@ -741,7 +741,8 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   // las opciones del dibujo que cambian como se calcula lo mismo (setAngleMode): indicador decimal, tolerancia de ≈, notacion cientifica, sistema de unidades, sintaxis
   const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
   const key = JSON.stringify([evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
-  if (!genActive() && memo.has(key)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); return hit; } // (se vuelve a poner al final: el que menos se usa sale primero) // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
+  if (memo.has(key) && (!genActive() || memo.get(key).genLog)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); if (genActive()) genReplay(hit.genLog); return hit; } // con el dibujo generado activo, solo vale lo calculado con el (genLog: lo que le pidio al recolector, que se repite)
+  // // (se vuelve a poner al final: el que menos se usa sale primero) // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
   const check = (d) => { // ¿vale la definicion? (motivo si no)
     if (d.err) return `script «${d.name || '…'}»: ${d.err}`; // un script con un error de sintaxis (con su linea)
