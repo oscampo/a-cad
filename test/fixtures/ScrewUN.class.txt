@@ -10,7 +10,7 @@
   #   total  0 (por defecto): rosca parcial. 1: rosca total.
   #   fino   0 (por defecto): serie gruesa UNC. 1: serie fina UNF.
   #   estilo cómo se dibuja la rosca. 1 (por defecto): ASME Y14.6 simplificada, el diámetro menor en línea
-  #          oculta y sin línea de fin de rosca. 0: ISO 6410, como Screw. No hay aún esquemática ni detallada.
+  #          oculta. 0: ISO 6410, como Screw. No hay aún esquemática ni detallada.
   #
   # Derivados (mm salvo n y Asi):
   #   n hilos por pulgada, P paso, s ancho entre caras (medida de llave), k altura de cabeza,

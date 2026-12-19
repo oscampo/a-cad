@@ -210,10 +210,11 @@ t('ScrewUN: vistas de cabeza y de punta', () => {
   assert.ok(near(circs[0].r, 9 / 16 * IN / 2) && near(circs[1].r, 3 / 8 * IN / 2), 'círculos de s (9/16) y d (3/8)');
 });
 
-t('ScrewUN ASME Y14.6 simplificada (por defecto): menor en línea oculta fina, sin línea de fin de rosca', () => {
+t('ScrewUN ASME Y14.6 simplificada (por defecto): menor en línea oculta fina que nace en la línea de fin de rosca', () => {
   const d = UN('u:ScrewUN(1/2; 3/2)', 'f:u.frontal("F"; 10; 20)');
   assert.deepEqual(regenerate(d).errs, []);
-  assert.equal(lineOf(d, 'FEL', 'FER'), undefined, 'sin línea transversal de fin de rosca');
+  const fin = lineOf(d, 'FEL', 'FER'); assert.ok(fin && fin.w === 2 && fin.ltype === 'continua', 'línea de fin de rosca: visible y gruesa, sobre todo el diámetro');
+  assert.ok(near(P(d, 'FEL').y, 20 - 1.5 * IN + 1.25 * IN) && near(P(d, 'FER').x - P(d, 'FEL').x, 12.7), 'a b de la punta, de ancho d');
   for (const [a, b] of [['FRL', 'FPL'], ['FRR', 'FPR']]) { const l = lineOf(d, a, b); assert.ok(l && l.ltype === 'oculta' && l.w === 1, 'el diámetro menor: oculta fina'); }
   const yb = 20 - 1.5 * IN; assert.ok(near(P(d, 'FRL').y, yb + 1.25 * IN), 'las ocultas nacen a b de la punta');
   assert.ok(near(lineOf(d, 'FSL', 'FSLb').w, 2) && lineOf(d, 'FSL', 'FSLb').ltype === 'continua', 'el diámetro mayor sigue visible y grueso');
@@ -231,7 +232,7 @@ t('ScrewUN ASME simplificada en la vista de punta: círculo menor oculto complet
 
 t('ScrewUN rosca total con ASME: las ocultas llegan a la cabeza', () => {
   const d = UN('u:ScrewUN(1/2; 3/2; 1)', 'f:u.frontal("F"; 0; 0)');
-  regenerate(d); assert.ok(near(P(d, 'FRL').y, 0));
+  regenerate(d); assert.ok(near(P(d, 'FRL').y, 0)); assert.equal(lineOf(d, 'FEL', 'FER'), undefined, 'con rosca total, sin línea de fin');
 });
 
 t('ScrewUN.designacion: nota de rosca diámetro-hilos serie-clase', () => {
