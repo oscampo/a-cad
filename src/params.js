@@ -102,7 +102,24 @@ function withTopo(doc, fn) {
   const prev = setTopo((name) => elementValue(doc, name, (id, p) => propOf(doc, id, p)));
   try { return fn(); } finally { setTopo(prev); }
 }
+// Dentro de un cuadro de dibujo (draw en main.js) el dibujo no cambia, pero cada texto, biblioteca o script que se dibuja pide textVars (≈40 veces por cuadro, ~1 ms
+// cada una aun con la memoria de cálculo, solo por armar la clave): se pide una vez por cuadro y las demas toman ese resultado (el mismo objeto que daria la memoria).
+let FRAME = null;
+export function inFrame(fn) {
+  if (FRAME) return fn();
+  FRAME = new Map();
+  try { return fn(); } finally { FRAME = null; }
+}
 export function textVars(doc, exceptId = null) {
+  if (!FRAME) return textVars0(doc, exceptId);
+  let m = FRAME.get(doc);
+  if (!m) FRAME.set(doc, m = new Map());
+  if (m.has(exceptId)) return m.get(exceptId);
+  const st = textVars0(doc, exceptId);
+  m.set(exceptId, st);
+  return st;
+}
+function textVars0(doc, exceptId) {
   const dimVars = geoVars(doc);
   for (const [id, k] of named(doc)) if (id !== exceptId) dimVars[k.name] = varValue(doc, k);
   return withTopo(doc, () => textVarState(doc, dimVars, new Set(named(doc).map(([, k]) => k.name)), probesOf(doc)));
