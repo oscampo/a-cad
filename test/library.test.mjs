@@ -137,4 +137,17 @@ t('una función privada que se usa dentro de un índice viaja con la biblioteca 
   assert.match(shownText(d, b).text, /=8\$\$$/); // m_(uno(1)) = m_2
 });
 
+t('la memoria de cálculo distingue una biblioteca de otra (aunque se serialice solo su huella), y no se confunde por anotar la ruta o el sha', () => {
+  const mkLib = (body) => { const src = newDoc(); src.decimal = '.'; addText(src, addPoint(src, 0, 300), '$$h(x):' + body + '$$', {}); src.lib = { on: true, name: 'Prueba', alias: 'PR', version: 1, exports: ['h'] }; return libPayload(src); };
+  const d = newDoc(); d.decimal = '.';
+  const bid = addText(d, addPoint(d, 0, 300), '▸ Prueba', { anchor: 'tl' }), oid = addText(d, addPoint(d, 0, 290), '$$PR.h(5)=$$', {});
+  const val = () => shownText(d, d.texts[oid]).text.replace(/[\uE000-\uF8FF]/g, '').replace(/color\(gray\)\(PR\.\)/g, 'PR.');
+  const P1 = mkLib('x*2'); d.texts[bid].lib = P1;
+  assert.equal(val(), '$$PR.h(5)=10$$'); assert.equal(val(), '$$PR.h(5)=10$$', 'la segunda lectura sale de la memoria');
+  P1.path = 'MyLibrary/Prueba.acad.lib'; P1.sha = 'abc'; // lo que anota «Buscar versión nueva»: no cambia lo que se calcula
+  assert.equal(val(), '$$PR.h(5)=10$$');
+  d.texts[bid].lib = mkLib('x*3'); assert.equal(val(), '$$PR.h(5)=15$$', 'otra biblioteca con el mismo alias y la misma versión: otro resultado');
+  d.texts[bid].lib = P1; assert.equal(val(), '$$PR.h(5)=10$$', 'volver a la anterior (un deshacer) da el de antes');
+});
+
 console.log(`\n${passed} pruebas de bibliotecas pasaron`);
