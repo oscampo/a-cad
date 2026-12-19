@@ -1,6 +1,6 @@
 import { visibleDoc, hatchLoops, allLtypes, arcOf, arcSamples, splinePolyline, ellipsePolyline } from './model.js';
 import { dashFromPattern, norm, splineBezier } from './geom.js';
-import { textFrame, textCorners, textPose, shownText, runsOf, plainText, framePrims, LINE_SPACING, fontCss, TEXT_BG_PAD } from './text.js';
+import { textFrame, textCorners, textPose, shownText, textValue, runsOf, plainText, framePrims, LINE_SPACING, fontCss, TEXT_BG_PAD } from './text.js';
 import { vecArrow } from './vectors.js';
 import { layoutDim, lblIsMath, lblPlain, leadBody, leadBodies, leadLabelPlace, ARROW, ARROW_HW, DIAM, diamGeom } from './dims.js';
 
@@ -175,7 +175,7 @@ export function exportSVG(doc, ltScale = 1, vis = {}) {
   // textos: ancho aproximado (0.6 de la altura por caracter) solo para alinear
   const WL = withLeadTexts(doc); doc = WL.doc; // las etiquetas de las lineas indicativas, como textos
   for (const t0 of vis.texts === false ? [] : [...Object.values(doc.texts || {}), ...WL.extra]) {
-    const t = t0.lead ? t0 : shownText(doc, t0);
+    const t = t0.lead ? { ...t0, text: textValue(doc, t0) } : shownText(doc, t0); // la etiqueta de una linea indicativa lee las variables como un texto
     const P = doc.pts[t.pt];
     if (!P) continue;
     const pose = textPose(doc, t);
@@ -249,7 +249,7 @@ export function exportDXF(doc, viewScale = 5, vis = {}) {
   // textos: una entidad TEXT por linea, alineada segun el punto de insercion (ancho aproximado)
   const WL = withLeadTexts(doc); doc = WL.doc; // las etiquetas de las lineas indicativas, como textos
   for (const t0 of vis.texts === false ? [] : [...Object.values(doc.texts || {}), ...WL.extra]) {
-    const t = t0.lead ? t0 : shownText(doc, t0);
+    const t = t0.lead ? { ...t0, text: textValue(doc, t0) } : shownText(doc, t0); // la etiqueta de una linea indicativa lee las variables como un texto
     const P = doc.pts[t.pt];
     if (!P) continue;
     const pose = textPose(doc, t);

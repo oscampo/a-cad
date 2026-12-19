@@ -2077,7 +2077,7 @@ function drawDim(c, id, k, col, o = null) {
 
 // Etiqueta de una linea indicativa: un texto con altura en unidades del dibujo y su anclaje en (x, y) de pantalla
 function drawLeadLabel(c, lab, id, color) {
-  const t = { text: lab.text, h: lab.h, anchor: lab.anchor, ...(lab.font ? { font: lab.font } : {}) }, f = textFrame(t, measureRel, lab.anchor), sc = view.s;
+  const t0 = { text: lab.text, h: lab.h, anchor: lab.anchor, ...(lab.font ? { font: lab.font } : {}) }, t = { ...t0, text: textValue(doc, t0) } /* «$$x=$$»: con el valor de las variables, como un texto */, f = textFrame(t, measureRel, lab.anchor), sc = view.s;
   c.save(); c.translate(lab.x * dpr, lab.y * dpr); paintFrame(c, f, t, color); c.restore();
   const bx = lab.x + f.xmin * sc, by = lab.y - f.ymax * sc, bw = f.w * sc, bh = f.hh * sc, px = Math.max(0, (24 - bw) / 2), py = Math.max(0, (24 - bh) / 2); // se puede tocar aunque se vea chica
   if (id) labelHits.push({ x: bx - px, y: by - py, w: bw + 2 * px, h: bh + 2 * py, id });
