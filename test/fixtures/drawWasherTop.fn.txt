@@ -1,0 +1,13 @@
+%drawWasherTop(n; x; y; d1; d2):
+  # Vista de la arandela desde arriba, centrada en (x; y): el círculo exterior, el del agujero y los ejes.
+  point(n+"C"; x; y)
+  circle(n+"C"; d2/2)
+  circle(n+"C"; d1/2)
+  R:d2/2
+  point(n+"AL"; x-R-3; y)
+  point(n+"AR"; x+R+3; y)
+  point(n+"AU"; x; y+R+3)
+  point(n+"AD"; x; y-R-3)
+  line(n+"AL"; n+"AR"; "eje fino")
+  line(n+"AU"; n+"AD"; "eje fino")
+  1
