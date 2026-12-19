@@ -8,8 +8,9 @@
   #   total  0 (por defecto): rosca parcial, ISO 4014. 1: rosca total, ISO 4017.
   #
   # Derivados (se leen como atributos: s.As, s.d3, s.b…):
-  #   P paso, s llave, k altura de cabeza, ac ancho entre esquinas, d2 diámetro de
-  #   flancos, d3 diámetro menor, b longitud de rosca, As área de esfuerzo, cc caída del chaflán.
+  #   P paso, s ancho entre caras (medida de llave), k altura de cabeza, ac ancho entre esquinas,
+  #   d2 diámetro de flancos, d3 diámetro menor, b longitud de rosca, As área de esfuerzo,
+  #   cc caída del chaflán.
   #
   # Vistas (métodos que dibujan elementos reales; n es el prefijo de sus nombres y x, y el origen).
   # El dibujo lo hacen las funciones drawScrew…, que comparte ScrewUN:
@@ -37,8 +38,8 @@
   # Paso de la rosca gruesa (ISO 261), un valor por diámetro de la tabla.
   Screw.P:
     [0.8; 1; 1.25; 1.5; 1.75; 2; 2.5]_(self.i)
-  # Llave (s), distancia entre caras de la cabeza. Valores de memoria: verifícalos contra la norma
-  # antes de usarlos en un cálculo real (M10 y M12 difieren de DIN 933).
+  # Ancho entre caras (s, medida de llave) de la cabeza. Valores de memoria: verifícalos contra la
+  # norma antes de usarlos en un cálculo real (M10 y M12 difieren de DIN 933).
   Screw.s:
     [8; 10; 13; 16; 18; 24; 30]_(self.i)
   # Altura nominal de la cabeza.

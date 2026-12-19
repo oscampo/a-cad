@@ -2,7 +2,8 @@
   # Dibujo del tornillo hexagonal, compartido por Screw (métrico) y ScrewUN (pulgadas).
   # Todas las medidas llegan en mm, ya resueltas; las funciones no saben de normas ni de tablas.
   #   n prefijo de los nombres, x y y origen, dm diámetro mayor, Lm longitud, k altura de cabeza,
-  #   s llave, ac ancho entre esquinas, cc caída del chaflán, d3 diámetro menor, b longitud de rosca,
+  #   s ancho entre caras (medida de llave), ac ancho entre esquinas, cc caída del chaflán,
+  #   d3 diámetro menor, b longitud de rosca,
   #   est estilo de la rosca: 0 ISO 6410 (menor en continua fina, línea gruesa de fin de rosca),
   #   1 ASME Y14.6 simplificada (menor en línea oculta, sin línea de fin de rosca).
   # Vista frontal: cabeza arriba, origen en el centro de la cara de apoyo.

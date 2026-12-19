@@ -13,9 +13,10 @@
   #          oculta y sin línea de fin de rosca. 0: ISO 6410, como Screw. No hay aún esquemática ni detallada.
   #
   # Derivados (mm salvo n y Asi):
-  #   n hilos por pulgada, P paso, s llave, k altura de cabeza, ac ancho entre esquinas, d2 diámetro
-  #   de flancos, d3 diámetro menor, b longitud de rosca, As área de esfuerzo (mm²), Asi lo mismo en in²,
-  #   cc caída del chaflán, dm y Lm diámetro y longitud en mm.
+  #   n hilos por pulgada, P paso, s ancho entre caras (medida de llave), k altura de cabeza,
+  #   ac ancho entre esquinas, d2 diámetro de flancos, d3 diámetro menor, b longitud de rosca,
+  #   As área de esfuerzo (mm²), Asi lo mismo en in², cc caída del chaflán, dm y Lm diámetro y
+  #   longitud en mm.
   #
   # Vistas: u.frontal(n; x; y), u.lateral(n; x; y), u.punta(n; x; y), como en Screw.
   # Designación para la nota de rosca: u.designacion("2A") da "1/2-13 UNC-2A".
@@ -46,7 +47,8 @@
   # Paso en mm: 25.4/n.
   ScrewUN.P:
     25.4/self.n
-  # Llave (F) y altura de cabeza (H) nominales, ASME B18.2.1, en pulgadas convertidas a mm.
+  # Ancho entre caras (F, medida de llave) y altura de cabeza (H) nominales, ASME B18.2.1, en
+  # pulgadas convertidas a mm.
   # Fuente: una tabla de ficientdesign.com, no la norma: verifícalas antes de un uso crítico.
   ScrewUN.s:
     25.4*[7/16; 1/2; 9/16; 5/8; 3/4; 15/16; 9/8; 21/16; 3/2]_(self.i)
