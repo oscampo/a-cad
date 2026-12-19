@@ -363,15 +363,16 @@ function layoutDimBase(doc, k, view) {
       out.lines.push([A.x + n.x * sg * 3, A.y + n.y * sg * 3, A2.x + n.x * sg * 5, A2.y + n.y * sg * 5]);
       // DISTPL: el pie cae sobre la recta INFINITA y puede quedar fuera del segmento dibujado; la linea de extension debe nacer en
       // el elemento (su extremo mas cercano, con el hueco de 3 px) y no en el vacio (ASME Y14.5: arrancan en el elemento acotado)
-      let tB = 0, skipB = false;
+      let s0 = 3, e1 = Math.abs(off) + 5, skipB = false; // desde 3 px del pie hasta 5 px mas alla de la linea de cota (medidos hacia la cota)
       if (k.t === 'DISTPL') {
         const l = doc.lines[k.refs[1]], pa = v(doc.pts[l.a]), pb = v(doc.pts[l.b]);
         const ta = ((pa.x - B.x) * n.x + (pa.y - B.y) * n.y) * sg, tb = ((pb.x - B.x) * n.x + (pb.y - B.y) * n.y) * sg;
         const near = Math.min(ta, tb), far = Math.max(ta, tb), O = Math.abs(off);
-        if (far < O) tB = Math.max(far, -1e9); // el elemento no llega a la linea de cota (a cualquier lado del pie): la extension nace en su extremo mas cercano a ella y la atraviesa
-        else if (near < O) skipB = true; // la linea de cota cruza el elemento: el propio elemento hace de extension
+        if (far < O) s0 = far + 3; // el elemento no llega a la linea de cota (a cualquier lado del pie): la extension nace a 3 px de su extremo mas cercano a ella y la atraviesa
+        else if (near >= O) { s0 = near - 3; e1 = O - 5; } // la cota queda entre el punto y el elemento: la extension baja del elemento hasta pasar 5 px la linea de cota
+        else skipB = true; // la linea de cota cruza el elemento: el propio elemento hace de extension
       }
-      if (!skipB) out.lines.push([B.x + n.x * sg * (tB + 3), B.y + n.y * sg * (tB + 3), B2.x + n.x * sg * 5, B2.y + n.y * sg * 5]);
+      if (!skipB) out.lines.push([B.x + n.x * sg * s0, B.y + n.y * sg * s0, B.x + n.x * sg * e1, B.y + n.y * sg * e1]);
     }
     const t = k.lt ?? 0.5;
     const lo = Math.min(0, t), hi = Math.max(1, t);

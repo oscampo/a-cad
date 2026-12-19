@@ -206,6 +206,8 @@ t('cota punto a recta: la línea de extensión nace en el elemento, no en el pie
   assert.equal(layoutDim(d, d.cons[k2], view).lines.filter((e) => e[0] === 150 && e[2] === 150).length, 0, 'la cota cruza el eje: el eje hace de extensión');
   d.cons[k2].off = -40; // cota al lado opuesto del eje (caso real: origen abajo-izquierda, cota arriba)
   assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && Math.abs(e[1] - 18.7) < 1e-9 && e[3] === -45), 'sale del extremo del eje y llega a la cota');
+  d.cons[k2].off = 10; // origen, cota, elemento: baja del eje hasta pasar la cota
+  assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && Math.abs(e[1] - 18.7) < 1e-9 && e[3] === 5), 'del eje a la cota, sin nacer en el pie');
   d.cons[k2].off = 100; // pasa del elemento
   assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && e[1] === 66 && e[3] === 105), 'sale del extremo del eje (63 + 3)');
 });
