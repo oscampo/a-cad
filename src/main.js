@@ -53,7 +53,7 @@ import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
-import { varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -1548,7 +1548,8 @@ function strokeArc(c, cx, cy, r, a0, sweep, dash) {
   c.stroke();
 }
 
-function draw() {
+function draw() { inFrame(draw1); }
+function draw1() {
   if (!document.getElementById('ccPop').hidden) ccCheck(); // la lista de sugerencias no sobrevive a su entrada ni muestra un texto viejo
   setAngleMode(doc); // angulos e indicador decimal del dibujo activos para todo lo que se lea o se escriba
   render(ctx, cv.width, cv.height, view, { fg: theme.fg, bg: theme.bg, grid: opts.grid, cons: opts.cons, dims: opts.dims, texts: opts.texts, ui: true });
