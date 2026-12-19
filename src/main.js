@@ -8071,6 +8071,7 @@ async function checkLibUpdates() {
 async function updateLibrary(id) {
   const t = doc.texts[id], c = gh.loadCfg();
   if (!t?.lib) return;
+  if (!t.lib.path) { toast('Esta copia no guarda de qué archivo de GitHub viene: vuelve a insertarla desde GitHub para buscar versiones nuevas'); return; }
   if (!gh.isReady(c)) { toast('Para buscar versiones nuevas hace falta configurar GitHub'); return; }
   try {
     toast('Buscando en GitHub…');
@@ -8096,7 +8097,7 @@ function libPropRows(body, id, o) {
   const add = (txt, muted) => { const e = document.createElement('div'); e.textContent = txt; if (muted) e.style.color = 'var(--muted)'; info.append(e); };
   add(`${L.name} · v${L.version || 0}${o.libNew > (L.version || 0) ? ` (en GitHub hay v${o.libNew})` : ''}`);
   add(`Alias ${L.alias}: sus nombres se usan como ${L.alias}.nombre`, true);
-  add(`${(L.exports || []).length} nombres públicos y ${(L.defs || []).length - (L.exports || []).length} privados · copiada de ${L.path}`, true);
+  add(L.path ? `${(L.exports || []).length} nombres públicos y ${(L.defs || []).length - (L.exports || []).length} privados · copiada de ${L.path}` : `${(L.exports || []).length} nombres públicos y ${(L.defs || []).length - (L.exports || []).length} privados · sin ruta de origen`, true);
   const w = libAngleWarn(L); if (w) { const e = document.createElement('div'); e.textContent = '⚠ ' + w; e.style.color = 'var(--warn)'; info.append(e); }
   body.appendChild(propRow('Biblioteca', info));
   const b = document.createElement('button'); b.type = 'button';
