@@ -8049,7 +8049,12 @@ function placeLibrary(it, alias) {
   const w = libAngleWarn(P); if (w) setTimeout(() => toast(w), 3500);
 }
 // sha de una biblioteca insertada: en su ruta guardada o, si ya no esta, con alguno de sus otros nombres (X.json, X.alib.json, X.acad.lib); si lo encuentra, la ruta pasa a ser esa
+// Sin ruta guardada (la biblioteca vino dentro de un dibujo), se busca donde las guarda la app: MyLibrary/<nombre>.acad.lib y sus variantes
 async function findLibSha(c, lib) {
+  if (!lib.path) {
+    for (const p of libPathVariants(LIB_DIR + '/' + libFileName(lib))) { const sha = await gh.currentSha(c, p); if (sha) { lib.path = p; return sha; } }
+    return null;
+  }
   let sha = await gh.currentSha(c, lib.path);
   if (sha) return sha;
   for (const p of libPathVariants(lib.path)) { if (p === lib.path) continue; if ((sha = await gh.currentSha(c, p))) { lib.path = p; return sha; } }
@@ -8071,15 +8076,14 @@ async function checkLibUpdates() {
 async function updateLibrary(id) {
   const t = doc.texts[id], c = gh.loadCfg();
   if (!t?.lib) return;
-  if (!t.lib.path) { toast('Esta copia no guarda de qué archivo de GitHub viene: vuelve a insertarla desde GitHub para buscar versiones nuevas'); return; }
   if (!gh.isReady(c)) { toast('Para buscar versiones nuevas hace falta configurar GitHub'); return; }
   try {
     toast('Buscando en GitHub…');
     const sha = await findLibSha(c, t.lib);
-    if (!sha) { toast(`${t.lib.path} ya no está en GitHub: queda la copia de este documento`); return; }
+    if (!sha) { toast(t.lib.path ? `${t.lib.path} ya no está en GitHub: queda la copia de este documento` : `No hay «${t.lib.name}» en ${LIB_DIR}/ de tu repositorio: queda la copia de este documento`); return; }
     const j = JSON.parse(await gh.read(c, t.lib.path)), d = j.doc || j, L = d.lib || {};
     if (!L.on) { toast(`${t.lib.path} ya no está marcado como biblioteca`); return; }
-    if ((L.version || 0) <= (t.lib.version || 0) && sha === t.lib.sha) { delete t.libNew; toast(`Ya es la última versión (v${t.lib.version || 0})`); draw(); return; }
+    if ((L.version || 0) <= (t.lib.version || 0) && (!t.lib.sha || sha === t.lib.sha)) { t.lib.sha = sha; delete t.libNew; toast(`Ya es la última versión (v${t.lib.version || 0})`); draw(); return; } // sin sha guardada (vino dentro de un dibujo) manda la versión
     const old = new Set(t.lib.exports || []), nw = new Set(L.exports || []);
     const add = [...nw].filter((n) => !old.has(n)), gone = [...old].filter((n) => !nw.has(n));
     const lines = [`Actualizar ${t.lib.name} de v${t.lib.version || 0} a v${L.version || 0}?`, ...(add.length ? ['Nuevos: ' + add.join(', ')] : []), ...(gone.length ? ['Ya no están (las fórmulas que los usan darán ⚠): ' + gone.join(', ')] : [])];
@@ -8097,7 +8101,7 @@ function libPropRows(body, id, o) {
   const add = (txt, muted) => { const e = document.createElement('div'); e.textContent = txt; if (muted) e.style.color = 'var(--muted)'; info.append(e); };
   add(`${L.name} · v${L.version || 0}${o.libNew > (L.version || 0) ? ` (en GitHub hay v${o.libNew})` : ''}`);
   add(`Alias ${L.alias}: sus nombres se usan como ${L.alias}.nombre`, true);
-  add(L.path ? `${(L.exports || []).length} nombres públicos y ${(L.defs || []).length - (L.exports || []).length} privados · copiada de ${L.path}` : `${(L.exports || []).length} nombres públicos y ${(L.defs || []).length - (L.exports || []).length} privados · sin ruta de origen`, true);
+  add(L.path ? `${(L.exports || []).length} nombres públicos y ${(L.defs || []).length - (L.exports || []).length} privados · copiada de ${L.path}` : `${(L.exports || []).length} nombres públicos y ${(L.defs || []).length - (L.exports || []).length} privados · sin ruta guardada: se busca por su nombre`, true);
   const w = libAngleWarn(L); if (w) { const e = document.createElement('div'); e.textContent = '⚠ ' + w; e.style.color = 'var(--warn)'; info.append(e); }
   body.appendChild(propRow('Biblioteca', info));
   const b = document.createElement('button'); b.type = 'button';
