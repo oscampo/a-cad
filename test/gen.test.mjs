@@ -703,4 +703,24 @@ t('un contorno puede incluir una elipse generada; typeof de una elipse es «elli
   assert.equal(textVars(d).vals?.ty?.str ?? textVars(d).vals?.ty, 'ellipse');
 });
 
+t('regenerar de nuevo con lo mismo repite el dibujo desde la memoria; volver a un valor anterior tambien', () => {
+  const { d, tid } = mk();
+  regenerate(d); regenerate(d); // la segunda ya ve los nombres de lo generado: desde la tercera la clave es estable
+  const snap = () => JSON.stringify([Object.values(d.pts).map((p) => [p.x, p.y]), Object.values(d.lines).map((l) => [l.a, l.b])]);
+  const s40 = snap(), np = n(d.pts), nl = n(d.lines);
+  const r2 = regenerate(d); // misma clave (la primera vez con ella: se calcula; la siguiente sale de la memoria)
+  regenerate(d);
+  const r2b = regenerate(d); assert.equal(r2b.changed, false); // misma clave: sale de la memoria, y debe pedir lo mismo al recolector
+  assert.equal(r2.changed, false); assert.deepEqual(r2.errs, []);
+  assert.equal(snap(), s40);
+  d.texts[tid].text = CARA.replace('w:40', 'w:60'); regenerate(d);
+  assert.notEqual(snap(), s40);
+  d.texts[tid].text = CARA; const r3 = regenerate(d); // vuelve al primer calculo (en la memoria)
+  assert.deepEqual(r3.errs, []); assert.equal(snap(), s40); assert.equal(n(d.pts), np); assert.equal(n(d.lines), nl);
+  // un error repetido desde la memoria sigue avisando
+  d.texts[tid].text = CARA.replace('\nda:line(d; a)', '\nda:line(d; "Q")');
+  const e1 = regenerate(d).errs.length, e2 = regenerate(d).errs.length;
+  assert.ok(e1 > 0); assert.equal(e2, e1);
+});
+
 console.log(`${passed} pruebas de dibujo generado`);
