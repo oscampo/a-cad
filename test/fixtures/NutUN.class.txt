@@ -1,0 +1,62 @@
+%class NutUN(d; fino=0):
+  # Tuerca hexagonal de rosca unificada UN (UNC o UNF), ASME B18.2.2 (hex nut, acabada). Hermana de Nut (métrica) y
+  # de ScrewUN: mismas vistas y mismo dibujo (drawNutFront, drawNutTop). Las entradas van en PULGADAS; todo lo
+  # derivado y todo el dibujo sale en mm, las unidades del documento (1 in = 25.4 mm).
+  #
+  # Atributos:
+  #   d     diámetro nominal en pulgadas, como fracción: 1/4, 5/16, 3/8, 7/16, 1/2, 5/8, 3/4, 7/8 o 1.
+  #   fino  0 (por defecto): serie gruesa UNC. 1: serie fina UNF. Las medidas de la tuerca son las mismas en las dos;
+  #         la serie solo cambia los hilos por pulgada, el paso y el diámetro menor de la rosca.
+  #
+  # Derivados (mm salvo n): n hilos por pulgada, P paso, dm diámetro nominal, s ancho entre caras (medida de llave),
+  # m altura, ac ancho entre esquinas (2s/√3), d3 diámetro menor de la rosca interior (d - 1.0825 P).
+  # Las medidas son las nominales de ASME B18.2.2 (las mismas s de ScrewUN). Dos fuentes concuerdan: las alturas coinciden
+  # con las de una tabla de FreeCAD Fasteners (fuente secundaria) a menos de 0.02 mm, y su ancho entre caras es el
+  # promedio de máximo y mínimo. Aun así, verifícalas contra la norma antes de un plano de fabricación.
+  # No cubre tuercas con número (#10…), las delgadas (jam) ni las pesadas.
+  #
+  # Vistas: n.frontal(n; x; y) con el origen en el centro de la cara inferior, y n.lateral(n; x; y) desde arriba,
+  # centrada en (x; y). No dibuja el doble chaflán de las caras.
+  # Designación: n.designacion() da "1/2-13 UNC".
+  # Mostrar: x= muestra una línea; x.tabla() las medidas.
+  # Uso: t:NutUN(1/2)    f:t.frontal("N"; 100; 50)    m:t.m
+
+  NutUN.dm:
+    25.4*self.d
+  NutUN.i:
+    j:find([1/4; 5/16; 3/8; 7/16; 1/2; 5/8; 3/4; 7/8; 1] == self.d)
+    if j==0:
+      error(strcat("NutUN: no hay "; num2str(self.d); " in en la tabla (1/4, 5/16, 3/8, 7/16, 1/2, 5/8, 3/4, 7/8, 1)"))
+    j
+  NutUN.n:
+    if self.fino==1:
+      nn:[28; 24; 24; 20; 20; 18; 16; 14; 12]_(self.i)
+    else:
+      nn:[20; 18; 16; 14; 13; 11; 10; 9; 8]_(self.i)
+    nn
+  NutUN.P:
+    25.4/self.n
+  NutUN.s:
+    25.4*[7/16; 1/2; 9/16; 11/16; 3/4; 15/16; 9/8; 21/16; 3/2]_(self.i)
+  NutUN.m:
+    25.4*[7/32; 17/64; 21/64; 3/8; 7/16; 35/64; 41/64; 3/4; 55/64]_(self.i)
+  NutUN.ac:
+    2*self.s/sqrt(3)
+  NutUN.d3:
+    self.dm-1.0825*self.P
+
+  NutUN.designacion(self):
+    ft:["1/4"; "5/16"; "3/8"; "7/16"; "1/2"; "5/8"; "3/4"; "7/8"; "1"]_(self.i)
+    sr:"UNC"
+    if self.fino==1:
+      sr:"UNF"
+    strcat(ft; "-"; num2str(self.n); " "; sr)
+  NutUN.str(self):
+    strcat("NutUN "; self.designacion())
+  NutUN.tabla(self):
+    [["d (in)", self.d]; ["n (hilos/in)", self.n]; ["P (mm)", self.P]; ["s (mm)", self.s]; ["m (mm)", self.m]; ["ac (mm)", self.ac]; ["d3 (mm)", self.d3]]
+
+  NutUN.frontal(self; n; x; y):
+    drawNutFront(n; x; y; self.ac; self.m; self.dm; self.d3)
+  NutUN.lateral(self; n; x; y):
+    drawNutTop(n; x; y; self.ac; self.s; self.dm; self.d3)

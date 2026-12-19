@@ -1,0 +1,58 @@
+%class WasherUN(d; serie=1):
+  # Arandela plana de pulgadas, ASME B18.21.1 (Tipo A, tres series). Hermana de Washer (métrica, ISO 7089): mismas vistas
+  # y mismo dibujo (drawWasherFront, drawWasherTop). Las entradas van en PULGADAS; todo lo derivado y todo el dibujo sale
+  # en mm, las unidades del documento (1 in = 25.4 mm).
+  #
+  # Atributos:
+  #   d      diámetro nominal del tornillo en pulgadas, como fracción: 1/4, 5/16, 3/8, 7/16, 1/2, 5/8, 3/4, 7/8 o 1.
+  #   serie  0: estrecha (narrow). 1 (por defecto): regular. 2: ancha (wide).
+  #
+  # Derivados (mm): d1 diámetro del agujero, d2 diámetro exterior, h espesor (el máximo de la tabla).
+  # Las medidas salen de una tabla de FreeCAD Fasteners (fuente secundaria, una sola fuente): verifícalas contra ASME B18.21.1
+  # antes de usarlas en un plano de fabricación. Pueden diferir de otras tablas de arandelas (por ejemplo la de Shigley), que
+  # no siempre son de la misma edición ni de la misma serie.
+  # No cubre arandelas de tornillos con número (#10…) ni las de más de 1 in.
+  #
+  # Vistas: w.frontal(n; x; y) con el origen en el centro de la cara inferior, y w.lateral(n; x; y) desde arriba,
+  # centrada en (x; y).
+  # Mostrar: x= muestra una línea; x.tabla() las medidas.
+  # Uso: w:WasherUN(1/2)    f:w.frontal("W"; 100; 50)    h:w.h
+
+  WasherUN.i:
+    j:find([1/4; 5/16; 3/8; 7/16; 1/2; 5/8; 3/4; 7/8; 1] == self.d)
+    if j==0:
+      error(strcat("WasherUN: no hay "; num2str(self.d); " in en la tabla (1/4, 5/16, 3/8, 7/16, 1/2, 5/8, 3/4, 7/8, 1)"))
+    j
+  WasherUN.k:
+    if self.serie<0 or self.serie>2:
+      error("WasherUN: serie es 0 (estrecha), 1 (regular) o 2 (ancha)")
+    self.serie
+  WasherUN.d1:
+    25.4*[0.281; 0.344; 0.406; 0.469; 0.531; 0.656; 0.812; 0.938; 1.062]_(self.i)
+  WasherUN.d2:
+    if self.k==0:
+      v:[0.5; 0.625; 0.734; 0.875; 1; 1.25; 1.375; 1.469; 1.75]_(self.i)
+    elif self.k==1:
+      v:[0.734; 0.875; 1; 1.125; 1.25; 1.75; 2; 2.25; 2.5]_(self.i)
+    else:
+      v:[1; 1.125; 1.25; 1.469; 1.75; 2.25; 2.5; 2.75; 3]_(self.i)
+    25.4*v
+  WasherUN.h:
+    if self.k==0:
+      v:[0.063; 0.063; 0.063; 0.063; 0.063; 0.1; 0.1; 0.1; 0.1]_(self.i)
+    elif self.k==1:
+      v:[0.063; 0.063; 0.063; 0.063; 0.1; 0.1; 0.1; 0.16; 0.16]_(self.i)
+    else:
+      v:[0.063; 0.063; 0.1; 0.1; 0.1; 0.16; 0.16; 0.16; 0.16]_(self.i)
+    25.4*v
+
+  WasherUN.str(self):
+    nm:["estrecha"; "regular"; "ancha"]_(self.k+1)
+    strcat("WasherUN "; num2str(self.d); " in "; nm)
+  WasherUN.tabla(self):
+    [["d (in)", self.d]; ["d1 (mm)", self.d1]; ["d2 (mm)", self.d2]; ["h (mm)", self.h]]
+
+  WasherUN.frontal(self; n; x; y):
+    drawWasherFront(n; x; y; self.d1; self.d2; self.h)
+  WasherUN.lateral(self; n; x; y):
+    drawWasherTop(n; x; y; self.d1; self.d2)
