@@ -1,6 +1,6 @@
 // Cotas con etiqueta libre y tamaño de letra; lineas indicativas (anotaciones LEAD): geometria, arrastre, exportacion.
 import assert from 'node:assert/strict';
-import { newDoc, addPoint, addLine, addCircle, addArc, addSpline, addCon, deleteItems, addLayer, consHidden, visibleDoc, layerCount, deleteLayer } from '../src/model.js';
+import { newDoc, addPoint, addText, addLine, addCircle, addArc, addSpline, addCon, deleteItems, addLayer, consHidden, visibleDoc, layerCount, deleteLayer } from '../src/model.js';
 import { splitLabel, splitScale, dimText, layoutDim, dragDim, pointOnElement, leadLabel, dimGain, endOfElement, leadSpots, leadLabelPlace, LEAD_GAP } from '../src/dims.js';
 import { exportSVG, exportSVGLaser, laserClasses } from '../src/export.js';
 import { solve, initSolver } from '../src/solver.js';
@@ -124,8 +124,8 @@ await t('flechas de cota según ASME Y14.2: largo = altura de las cifras y base 
   assert.ok(Math.abs(len - 3 * 6) < 1e-3); // 3 de altura × 6 (escala del SVG): el largo es la altura de las cifras
 });
 
-await t('flecha de línea indicativa = flecha de cota: mismo largo y 3:1, con zoom; no depende del grosor ni de la altura de la etiqueta', () => {
-  const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 20, 0), l = addLine(d, a, b, { w: 3.5 });
+await t('flecha de línea indicativa = flecha de cota con el grosor normal: mismo largo y 3:1, con zoom; no depende de la altura de la etiqueta (con un trazo más grueso crece: prueba aparte)', () => {
+  const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 20, 0), l = addLine(d, a, b, { w: 2 });
   const k = { t: 'LEAD', refs: [b, l], on: 1, lbl: '"F"', h: 3, fs: 18 }, kd = { t: 'DIST', refs: [a, b], v: 20 };
   for (const dimText of [false, true]) {
     if (dimText) { d.dimText = true; d.dimH = 2.5; }
@@ -156,6 +156,60 @@ await t('cotas en capas: toman la capa actual; con la capa apagada no se dibujan
   assert.ok(solve(d, []).ok); assert.ok(Math.abs(d.pts[b].x - 25) < 1e-6, 'manda igual');
   assert.equal(layerCount(d, lay), 1);
   deleteLayer(d, lay); assert.equal(d.cons[k].layer, undefined); // borrar la capa la deja sin capa
+});
+
+await t('línea indicativa: la flecha crece con el grosor del trazo (la base no se esconde bajo la línea), y no se achica con uno fino', () => {
+  const mk = (w) => { const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), l = addLine(d, a, b, { color: 'auto', ltype: 'continua', w }); return layoutDim(d, { t: 'LEAD', refs: [b, l], on: 1, lbl: '"q"', h: 2 }, view).arrows[0]; };
+  const n = mk(2), g = mk(3.5), f = mk(1);
+  assert.ok(Math.abs(n.len - 12) < 1e-9 && Math.abs(n.hw - 2) < 1e-9, 'normal: la de las cotas');
+  assert.ok(Math.abs(g.len - 21) < 1e-9 && Math.abs(g.hw - 3.5) < 1e-9, 'grueso 3.5: len y base proporcionales (hw = w)');
+  assert.ok(g.hw >= 3.5 && g.hw / 3.5 >= n.hw / 2, 'la base sobresale del trazo igual que con el grosor normal');
+  assert.ok(Math.abs(f.len - 12) < 1e-9, 'fino: igual que la normal');
+  // sin cuerpo: la recta propia de la linea indicativa usa su propio grosor
+  const d = newDoc(), a = addPoint(d, 0, 0), q = addPoint(d, 10, 0), r = layoutDim(d, { t: 'LEAD', refs: [a], lbl: '"q"', ox: 20, oy: 20, h: 2, w: 3.5 }, view);
+  assert.ok(Math.abs(r.arrows[0].len - 21) < 1e-9, 'la recta propia también');
+});
+
+await t('línea indicativa: su etiqueta «$$x=$$» lee las variables (números y cadenas), en pantalla y en el SVG', () => {
+  const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), l = addLine(d, a, b, { color: 'auto', ltype: 'continua', w: 2 });
+  addText(d, addPoint(d, 0, 50), '$$vv:7.25$$', { h: 3 }); addText(d, addPoint(d, 0, 40), '$$des:strcat("1/2"; "-13")$$', { h: 3 });
+  d.cons.k1 = { t: 'LEAD', refs: [b, l], lbl: '$$vv=$$', ox: 5, oy: 5, h: 3 };
+  d.cons.k2 = { t: 'LEAD', refs: [a, l], lbl: '$$des=$$', ox: 5, oy: -5, h: 3 };
+  const svg = exportSVG(d), groups = (svg.match(/<g transform="translate[^>]*>(?:<text[^>]*>[^<]*<\/text>)+<\/g>/g) || []).map((g) => (g.match(/>([^<]*)<\/text>/g) || []).map((x) => x.slice(1, -7)).join('|'));
+  assert.ok(groups.includes('vv|=|7.25'), 'el valor numérico de vv: ' + groups.join(' // '));
+  assert.ok(groups.some((g) => /^des\|=\|.*1\/2-13/.test(g)), 'el valor de una cadena: ' + groups.join(' // '));
+  assert.ok(!groups.some((g) => g === 'vv|=' || g === 'des|='), 'ninguna etiqueta queda sin valor');
+});
+
+await t('línea indicativa con «Mostrar solo el resultado»: la etiqueta sale como el valor, sin «x =» (número y cadena), también en el SVG', () => {
+  const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), l = addLine(d, a, b, { color: 'auto', ltype: 'continua', w: 2 });
+  addText(d, addPoint(d, 0, 50), '$$vv:7.25$$', { h: 3 }); addText(d, addPoint(d, 0, 40), '$$des:strcat("1/2"; "-13")$$', { h: 3 });
+  d.cons.k1 = { t: 'LEAD', refs: [b, l], lbl: '$$vv=$$', ox: 5, oy: 5, h: 3, valOnly: true };
+  d.cons.k2 = { t: 'LEAD', refs: [a, l], lbl: '$$des=$$', ox: 5, oy: -5, h: 3, valOnly: true };
+  assert.equal(layoutDim(d, d.cons.k1, view).label.valOnly, true, 'la etiqueta lleva la marca hasta el dibujo');
+  const svg = exportSVG(d), gs = (svg.match(/<g transform="translate[^>]*>(?:<text[^>]*>[^<]*<\/text>)+<\/g>/g) || []).map((g) => (g.match(/>([^<]*)<\/text>/g) || []).map((x) => x.slice(1, -7)).join('|'));
+  assert.ok(gs.includes('7.25'), 'el número solo, sin «vv =»: ' + gs.join(' // '));
+  assert.match(svg, /<tspan[^>]*>1\/2-13<\/tspan>/, 'la cadena como texto, sin comillas ni «des =»');
+  assert.ok(!gs.some((g) => /^(vv|des)\|=/.test(g)), 'ninguna etiqueta conserva «x =»');
+  d.cons.k1.valOnly = false; assert.match(exportSVG(d), />=<\/text>/, 'sin la marca vuelve a salir «vv =»');
+});
+
+t('cota punto a recta: la línea de extensión nace en el elemento, no en el pie de la recta infinita', () => {
+  const d = newDoc(), o = addPoint(d, 0, 0), view = { s: 1, ox: 0, oy: 0 };
+  const m = addPoint(d, 150, -30), n2 = addPoint(d, 140, -30), l = addLine(d, m, n2);
+  const k = addCon(d, { t: 'DISTPL', refs: [o, l], v: 30, off: -200 });
+  const at = (q) => layoutDim(d, d.cons[k], view).lines.find((e) => e[2] === 205 && e[1] === 30 && e[0] > 100);
+  assert.equal(at()[0], 153, 'tras el extremo más lejano (150) con 3 px de hueco, no sobre el elemento ni en el pie (0)');
+  d.cons[k].off = 20; // el elemento queda del lado contrario de la cota (como el eje bajo el origen con la cota arriba): la extensión lo atraviesa desde su extremo
+  assert.ok(layoutDim(d, d.cons[k], view).lines.some((e) => e[0] === 137 && e[2] === -25), 'arranca a 3 px del elemento (140), no en el pie');
+  const a = addPoint(d, 150, -21.7), b = addPoint(d, 150, -63), ax = addLine(d, a, b), k2 = addCon(d, { t: 'DISTPL', refs: [o, ax], v: 150, off: 40 });
+  assert.equal(layoutDim(d, d.cons[k2], view).lines.filter((e) => e[0] === 150 && e[2] === 150).length, 0, 'la cota cruza el eje: el eje hace de extensión');
+  d.cons[k2].off = -40; // cota al lado opuesto del eje (caso real: origen abajo-izquierda, cota arriba)
+  assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && Math.abs(e[1] - 18.7) < 1e-9 && e[3] === -45), 'sale del extremo del eje y llega a la cota');
+  d.cons[k2].off = 10; // origen, cota, elemento: baja del eje hasta pasar la cota
+  assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && Math.abs(e[1] - 18.7) < 1e-9 && e[3] === 5), 'del eje a la cota, sin nacer en el pie');
+  d.cons[k2].off = 100; // pasa del elemento
+  assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && e[1] === 66 && e[3] === 105), 'sale del extremo del eje (63 + 3)');
 });
 
 console.log(`\n${passed} pruebas de etiquetas y anotaciones pasaron`);
