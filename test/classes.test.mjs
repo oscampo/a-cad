@@ -193,6 +193,14 @@ t('reasignar una variable con una instancia de otra clase borra los atributos de
 });
 console.log('\n' + passed + ' pruebas de clases de valor');
 
+// Un parámetro con el mismo nombre que una variable del dibujo que es una instancia: dentro de la función vale lo que se le pasó, y los atributos
+// de la instancia del dibujo no se cuelan (antes «g(m)» leía «o.p» de la «o» del dibujo)
+t('un parámetro que se llama como una instancia del dibujo: no se cuelan sus atributos', () => {
+  const s = run('%class A(p; q):', '%class B(z):', 'o:A(1; 2)', 'm:B(7)', '%g(o):\n  o.z', '%h(o):\n  o.p', 'r1:g(m)', 'r2:h(o)', 'r3:h(m)', 'r4:o.q');
+  assert.equal(v(s, 'r1'), 7); assert.equal(v(s, 'r2'), 1); assert.equal(v(s, 'r4'), 2);
+  assert.match(s.errs.get('r3') || '', /B y no tiene «p»/);
+});
+
 // Quitar un atributo a una clase con instancias ya creadas: el motivo que se dice es el de la instancia (aridad del constructor),
 // no el de una lectura posterior de la misma variable («R2D2:append(R2D2; …)» → «se define más abajo»)
 {

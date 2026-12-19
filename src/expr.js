@@ -1333,13 +1333,22 @@ const GEN_KEYS = [...GEN_PROPS, ...ROLES, ...ROLES.flatMap((r) => ['x', 'y'].map
 // Escribe en vars las propiedades de un objeto dibujado bajo su nombre (nombre.x, nombre.a, nombre.a.x…); lo que habia antes bajo ese nombre se borra.
 // fill: lo que el objeto no tiene (un circulo no tiene .n ni .a) queda como «sin valor» en vez de no existir: asi una funcion que recibe de todo (varargin, typeof) puede nombrar
 // k.n en una rama y k.c.x en otra sin que falle al leerla; solo da error si esa rama se ejecuta con un objeto que no lo tiene.
-function bindGen(vars, name, g, fill = false) {
-  const old = vars[name]?.gen;
+// «nombre.x», «nombre.a.y»…: los nombres que bindGen borra y rellena, armados una vez por nombre (eran ~40 cadenas nuevas por parametro en cada llamada)
+const genKeyMemo = new Map();
+const genKeysOf = (name) => {
+  let r = genKeyMemo.get(name);
+  if (!r) { if (genKeyMemo.size > 4000) genKeyMemo.clear(); r = GEN_KEYS.map((k) => name + '.' + k); genKeyMemo.set(name, r); }
+  return r;
+};
+// oldGen: lo que valia ese nombre antes (si quien llama ya le puso el valor nuevo, como callUser con sus parametros): sus atributos son los que pueden haber quedado
+function bindGen(vars, name, g, fill = false, oldGen = vars[name]?.gen) {
+  const old = oldGen;
   if (old?.k === 'ob' || old?.k === 'obl') { // los atributos de la instancia anterior y lo que cuelga de ellos (nombre.atributo y nombre.atributo.…): un solo recorrido, no uno por atributo
     const own = new Set(Object.keys(old.k === 'ob' ? old.f : genProps(old))), pre = name + '.';
     for (const kk of Object.keys(vars)) if (kk.startsWith(pre)) { const rest = kk.slice(pre.length), dot = rest.indexOf('.'); if (own.has(dot < 0 ? rest : rest.slice(0, dot))) delete vars[kk]; }
   }
-  for (const key of GEN_KEYS) delete vars[name + '.' + key];
+  const nk = genKeysOf(name);
+  for (const k of nk) if (k in vars) delete vars[k];
   if (!g) return;
   for (const [pr, val] of Object.entries(genProps(g))) {
     vars[name + '.' + pr] = { ...val, loc: true };
@@ -1349,7 +1358,7 @@ function bindGen(vars, name, g, fill = false) {
     vars[name + '.' + role] = { str: pg.id ?? '', gen: pg, loc: true };
     for (const [pr, val] of Object.entries(genProps(pg))) vars[name + '.' + role + '.' + pr] = { ...val, loc: true };
   }
-  if (fill) for (const key of GEN_KEYS) if (!(name + '.' + key in vars)) vars[name + '.' + key] = { v: NaN, r: false, loc: true, unset: true };
+  if (fill) for (const k of nk) if (!(k in vars)) vars[k] = { v: NaN, r: false, loc: true, unset: true };
 }
 // Un objeto dibujado del dibujo (una linea, un arco, un circulo, un spline, un grupo de contorno) por su nombre: lo da params.js (textVars) mientras se evalua.
 let TOPO = null;
@@ -1696,9 +1705,10 @@ const ASG_RE = /(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.]
 const ASG_IDX_RE = /(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]*)_\((?:[^()]|\([^()]*\))*\)\s*:(?![:=])/g;
 const ASG_BRACE_RE = /(?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'.])([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*?(?:_\{[^{}()\n]+\}(?:\^\{[^{}()\n]+\})?|\^\{[^{}()\n]+\}))\s*:(?![:=])/g; // «masa_{tot}:5»: el subindice entre llaves es parte del nombre
 const FOR_RE = /(?:^|[^A-Za-z0-9_])for\s*\(\s*([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*'*)\s*[,;]/g;
-function withLocals(s, vars) {
+// own: vars es de uso exclusivo de esta evaluacion (la copia que armo callUser, o la que dejo otro paso): el programa le asigna sus locales sin copiarla otra vez
+function withLocals(s, vars, own = false) {
   if (!PROG_RE.test(s)) return vars;
-  const out = { ...(vars || {}) }, names = new Set();
+  const out = own && vars ? vars : { ...(vars || {}) }, names = new Set();
   for (const re of [ASG_RE, ASG_BRACE_RE, FOR_RE]) for (const m of s.matchAll(re)) names.add(normName(m[1]));
   for (const m of s.matchAll(ASG_IDX_RE)) { const b = normName(m[1]); if (!Object.prototype.hasOwnProperty.call(out, b)) names.add(b); } // «v_(1,3):5» con v sin valor: v es local y se crea al asignarle el elemento
   // «C_n:…» con n el contador de un for: tambien es una posicion de C (C_n sin parentesis lo es cuando n es un contador), asi que C es
@@ -1934,10 +1944,10 @@ function withPrimes(s, vars) {
 // Quien llama a una funcion propia desde donde se esta evaluando ahora (lo usa with, que vuelve a pasar por el constructor de la clase); evalExpr1 lo pone y lo restaura
 let CALLER = null;
 function evalExpr1(src, opts = {}) { const prev = CALLER; try { return evalExpr1b(src, opts); } finally { CALLER = prev; } }
-function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null, scope = null } = {}) {
+function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, allowCplx = false, depth = 0, globals = null, members = null, scope = null, ownVars = false } = {}) {
   CALLER = (n, A) => (vars?.[n]?.fn ? callUser(n, A) : null);
   const S = rewriteSeries(String(src ?? ''));
-  vars = withLocals(S, withUnknowns(S, withPrimes(S, vars)));
+  { const v1 = withPrimes(S, vars), v2 = withUnknowns(S, v1); vars = withLocals(S, v2, (ownVars && v2 === vars) || v2 !== vars); }
   if (scope) scope.v = vars; // el alcance de un script: las variables con que se calcula su programa (ver callUser)
   const toks = tokenizeC(S, vars);
   if (!toks.length) throw new Error('Escribe un valor');
@@ -2952,11 +2962,12 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     const keep = (a) => a.fnv ? { fn: a.fnv.fn } : a.cells ? { cells: a.cells } : isS(a) ? { ...a } : isM(a) ? wd({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}) }, a.d) : { v: a.v, ...(a.im ? { im: a.im } : {}), r: !!a.r, d: a.d };
     if (va) local.varargin = { args: A.slice(nFix).map(keep), loc: true };
     local.nargin = { v: A.length, r: false, loc: true };
+    const prevGen = f.params.slice(0, nFix).map((q) => local[q]?.gen); // lo que valian los parametros (variables del dibujo con el mismo nombre) antes de ponerles el valor
     f.params.slice(0, nFix).forEach((q, i) => { local[q] = A[i].fnv ? { fn: A[i].fnv.fn } : A[i].cells ? { cells: A[i].cells } : isS(A[i]) ? { ...A[i] } : isM(A[i]) ? wd({ mat: A[i].m, ...(A[i].mi ? { mi: A[i].mi } : {}) }, A[i].d) : { v: A[i].v, ...(A[i].im ? { im: A[i].im } : {}), r: !!A[i].r, d: A[i].d }; });
-    f.params.slice(0, nFix).forEach((q, i) => { if (A[i]?.gen) bindGen(local, q, A[i].gen, true); }); // un parametro que es un punto, una linea…: tiene sus propiedades (p.x, l.L)
+    f.params.slice(0, nFix).forEach((q, i) => { if (A[i]?.gen) bindGen(local, q, A[i].gen, true, prevGen[i] ?? null); }); // un parametro que es un punto, una linea…: tiene sus propiedades (p.x, l.L)
     try {
       const memOut = depth === 0 ? {} : null; // la llamada de mas afuera guarda lo que sus locales dibujaron (takeMembers)
-      const r = evalExpr(f.body, { radians, vars: local, allowMat: true, allowCplx: true, depth: depth + 1, globals: g, members: memOut, scope });
+      const r = evalExpr(f.body, { radians, vars: local, allowMat: true, allowCplx: true, depth: depth + 1, globals: g, members: memOut, scope, ownVars: true });
       if (memOut) LAST_MEMBERS = memOut;
       if (typeof r.str === 'string') return r.gen ? { str: r.str, gen: r.gen } : { str: r.str }; // gen: los datos del objeto que dibuja (ver point)
       if (r.strs) return { strs: r.strs, ...(r.col ? { col: true } : {}) };
