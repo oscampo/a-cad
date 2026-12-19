@@ -194,4 +194,18 @@ await t('línea indicativa con «Mostrar solo el resultado»: la etiqueta sale c
   d.cons.k1.valOnly = false; assert.match(exportSVG(d), />=<\/text>/, 'sin la marca vuelve a salir «vv =»');
 });
 
+t('cota punto a recta: la línea de extensión nace en el elemento, no en el pie de la recta infinita', () => {
+  const d = newDoc(), o = addPoint(d, 0, 0), view = { s: 1, ox: 0, oy: 0 };
+  const m = addPoint(d, 150, -30), n2 = addPoint(d, 140, -30), l = addLine(d, m, n2);
+  const k = addCon(d, { t: 'DISTPL', refs: [o, l], v: 30, off: -200 });
+  const at = (q) => layoutDim(d, d.cons[k], view).lines.find((e) => e[2] === 205 && e[1] === 30 && e[0] > 100);
+  assert.equal(at()[0], 153, 'tras el extremo más lejano (150) con 3 px de hueco, no sobre el elemento ni en el pie (0)');
+  d.cons[k].off = 20; // la línea de cota cruza antes del elemento
+  assert.ok(layoutDim(d, d.cons[k], view).lines.every((e) => !(e[0] === e[2] && e[0] > 100)));
+  const a = addPoint(d, 150, -21.7), b = addPoint(d, 150, -63), ax = addLine(d, a, b), k2 = addCon(d, { t: 'DISTPL', refs: [o, ax], v: 150, off: 40 });
+  assert.equal(layoutDim(d, d.cons[k2], view).lines.filter((e) => e[0] === 150 && e[2] === 150).length, 0, 'la cota cruza el eje: el eje hace de extensión');
+  d.cons[k2].off = 100; // pasa del elemento
+  assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && e[1] === 66 && e[3] === 105), 'sale del extremo del eje (63 + 3)');
+});
+
 console.log(`\n${passed} pruebas de etiquetas y anotaciones pasaron`);
