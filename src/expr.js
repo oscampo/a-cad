@@ -1326,7 +1326,11 @@ const GEN_KEYS = [...GEN_PROPS, ...ROLES, ...ROLES.flatMap((r) => ['x', 'y'].map
 // fill: lo que el objeto no tiene (un circulo no tiene .n ni .a) queda como «sin valor» en vez de no existir: asi una funcion que recibe de todo (varargin, typeof) puede nombrar
 // k.n en una rama y k.c.x en otra sin que falle al leerla; solo da error si esa rama se ejecuta con un objeto que no lo tiene.
 function bindGen(vars, name, g, fill = false) {
-  const old = vars[name]?.gen; if (old?.k === 'ob' || old?.k === 'obl') for (const k of Object.keys(old.k === 'ob' ? old.f : genProps(old))) { delete vars[name + '.' + k]; for (const kk of Object.keys(vars)) if (kk.startsWith(name + '.' + k + '.')) delete vars[kk]; } // los atributos de la instancia anterior
+  const old = vars[name]?.gen;
+  if (old?.k === 'ob' || old?.k === 'obl') { // los atributos de la instancia anterior y lo que cuelga de ellos (nombre.atributo y nombre.atributo.…): un solo recorrido, no uno por atributo
+    const own = new Set(Object.keys(old.k === 'ob' ? old.f : genProps(old))), pre = name + '.';
+    for (const kk of Object.keys(vars)) if (kk.startsWith(pre)) { const rest = kk.slice(pre.length), dot = rest.indexOf('.'); if (own.has(dot < 0 ? rest : rest.slice(0, dot))) delete vars[kk]; }
+  }
   for (const key of GEN_KEYS) delete vars[name + '.' + key];
   if (!g) return;
   for (const [pr, val] of Object.entries(genProps(g))) {

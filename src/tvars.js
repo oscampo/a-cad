@@ -714,6 +714,16 @@ export function textVarState(doc, dimVars = {}, dimNames = new Set(), probes = [
   const sink = [], prev = setTraceSink(sink);
   try { const st = textVarStateImpl(doc, dimVars, dimNames, probes); if (!st.traces) st.traces = sink; return st; } finally { setTraceSink(prev); }
 }
+// La clave de la memoria de textVarState serializa los eventos; el de una biblioteca insertada lleva todo su contenido (cientos de definiciones, ~1 MB), y eso
+// se repetia en cada calculo (decenas por cada movimiento del raton). El contenido de una biblioteca no cambia por dentro (se reemplaza entero al insertarla o
+// actualizarla), asi que basta su huella, calculada una vez por objeto. La ruta y el sha que se anotan despues no cambian lo que se calcula.
+const libSigs = new WeakMap();
+const libSig = (lib) => {
+  let s = libSigs.get(lib);
+  if (s === undefined) { const { path, sha, ...rest } = lib, j = JSON.stringify(rest); let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < j.length; i++) { const c = j.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } s = `lib:${j.length}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`; libSigs.set(lib, s); }
+  return s;
+};
+const libReplacer = (k, v) => (k === 'lib' && v && typeof v === 'object' && Array.isArray(v.defs) ? libSig(v) : v);
 function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) {
   setAngleMode(doc);
   const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), symRes: new Map(), goals: [] };
@@ -727,7 +737,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const blockErr = (tid, msg) => { if (!st.blockErrs.has(tid)) st.blockErrs.set(tid, msg); };
   const events = readingEvents(doc, probes);
   if (!events.some((e) => e.kind !== 'dim')) return st; // sin definiciones ni salidas: nada que leer
-  const evJson = JSON.stringify(events), memo = memoOf(doc);
+  const evJson = JSON.stringify(events, libReplacer), memo = memoOf(doc);
   // las opciones del dibujo que cambian como se calcula lo mismo (setAngleMode): indicador decimal, tolerancia de ≈, notacion cientifica, sistema de unidades, sintaxis
   const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
   const key = JSON.stringify([evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico

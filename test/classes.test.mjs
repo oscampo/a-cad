@@ -184,6 +184,13 @@ t('instancias y listas se guardan como texto: num2str(o; "exacto") y str2num las
   }
   setDecimal('.');
 });
+t('reasignar una variable con una instancia de otra clase borra los atributos de la anterior (también dentro de una función)', () => {
+  const A = '%class Aa(d; e1):\n  Aa.q:\n    self.d*2', B = '%class Bb(w):\n  Bb.z:\n    self.w+1';
+  const stale = run(A, B, '%f(x):\n  o:Bb(x)\n  o:Aa(x; 1)\n  o.w', 'r:f(3)');
+  assert.equal(stale.vals.r, undefined, 'o.w es de Bb: tras o:Aa(x; 1) no queda su valor viejo (3)'); assert.ok(stale.errs.has('r'));
+  const ok = run(A, B, '%g(x):\n  o:Aa(x; 1)\n  o:Bb(x)\n  o.z', 'r:g(3)'); NOERR(ok); assert.equal(v(ok, 'r'), 4);
+  const ok2 = run(A, B, '%h(x):\n  o:Aa(x; 1)\n  q:o.q\n  o:Aa(x+1; 1)\n  q+o.q', 'r:h(3)'); NOERR(ok2); assert.equal(v(ok2, 'r'), 14);
+});
 console.log('\n' + passed + ' pruebas de clases de valor');
 
 // Quitar un atributo a una clase con instancias ya creadas: el motivo que se dice es el de la instancia (aridad del constructor),
