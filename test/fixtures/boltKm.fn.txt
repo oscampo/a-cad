@@ -1,0 +1,5 @@
+%boltKm(d; l; mat):
+  # Rigidez de las piezas unidas, ajuste de elementos finitos de Wileman, Choudury y Green (Shigley 10.ª ed.,
+  # Ec. 8-23): km = E d A exp(B d / l). Vale solo si TODAS las piezas son del mismo material (mat, como en
+  # boltMat). d diámetro nominal y l agarre, en mm: da N/mm.
+  boltMat(mat; 1)*d*boltMat(mat; 2)*exp(boltMat(mat; 3)*d/l)

@@ -1,0 +1,197 @@
+%class ScrewUN(d; L; total=0; fino=0; estilo=1; clase=0; l=0; mat="steel"; perm=0):
+  # Tornillo hexagonal de rosca unificada UN (UNC o UNF), cabeza ASME B18.2.1 (hex cap screw).
+  # Hermano de Screw (métrico): mismas vistas y mismo dibujo (funciones drawScrew…), otras tablas.
+  # Las entradas van en PULGADAS; todo lo derivado y todo el dibujo sale en mm, las unidades del
+  # documento (1 in = 25.4 mm).
+  #
+  # Atributos:
+  #   d      diámetro nominal en pulgadas, como fracción: 1/4, 5/16, 3/8, 7/16, 1/2, 5/8, 3/4, 7/8 o 1.
+  #   L      longitud bajo la cabeza en pulgadas, hasta la punta (1.5 o 3/2).
+  #   total  0 (por defecto): rosca parcial. 1: rosca total.
+  #   fino   0 (por defecto): serie gruesa UNC. 1: serie fina UNF.
+  #   clase  grado SAE como número (1, 2, 4, 5, 5.2, 7, 8, 8.2). 0 (por defecto): sin datos de resistencia.
+  #   l      agarre de la unión en pulgadas, como d y L (0: sin unión).
+  #   mat    material de las piezas unidas: "steel" (por defecto), "aluminum", "copper" o "gray cast iron".
+  #   perm   0 (por defecto): unión desarmable, Fi = 0.75 Fp. 1: permanente, Fi = 0.90 Fp.
+  #   estilo cómo se dibuja la rosca. 1 (por defecto): ASME Y14.6 simplificada, el diámetro menor en línea
+  #          oculta. 0: ISO 6410, como Screw. No hay aún esquemática ni detallada.
+  #
+  # Derivados (mm salvo n y Asi):
+  #   n hilos por pulgada, P paso, s ancho entre caras (medida de llave), k altura de cabeza,
+  #   ac ancho entre esquinas, d2 diámetro de flancos, d3 diámetro menor, b longitud de rosca,
+  #   As área de esfuerzo (mm²), Asi lo mismo en in², cc caída del chaflán, dm y Lm diámetro y
+  #   longitud en mm.
+  #
+  # Vistas: u.frontal(n; x; y), u.lateral(n; x; y), u.punta(n; x; y), como en Screw.
+  # Designación para la nota de rosca: u.designacion("2A") da "1/2-13 UNC-2A".
+  # Mostrar: x=… muestra una línea (ScrewUN …); x.tabla() la geometría y x.tablaUnion() la unión, como tablas de nombre y valor.
+  # Uso: u:ScrewUN(1/2; 1.5)    f:u.frontal("F"; 100; 50)    As:u.As    n:u.n
+  # No cubre tamaños con número (#10…) ni la serie de 8 hilos.
+
+  # ---- Medidas en mm ----
+  ScrewUN.dm:
+    25.4*self.d
+  ScrewUN.Lm:
+    25.4*self.L
+
+  # ---- Tablas, una entrada por diámetro: 1/4, 5/16, 3/8, 7/16, 1/2, 5/8, 3/4, 7/8, 1 ----
+  # Posición del diámetro en la tabla. Las fracciones son exactas en binario: la comparación no falla.
+  ScrewUN.i:
+    # find da 0 si no hay coincidencia: se avisa con el tamaño pedido.
+    j:find([1/4; 5/16; 3/8; 7/16; 1/2; 5/8; 3/4; 7/8; 1] == self.d)
+    if j==0:
+      error(strcat("ScrewUN: no hay "; num2str(self.d); " in en la tabla (1/4, 5/16, 3/8, 7/16, 1/2, 5/8, 3/4, 7/8, 1)"))
+    j
+  # Hilos por pulgada: UNC (gruesa) o UNF (fina).
+  ScrewUN.n:
+    if self.fino==1:
+      nn:[28; 24; 24; 20; 20; 18; 16; 14; 12]_(self.i)
+    else:
+      nn:[20; 18; 16; 14; 13; 11; 10; 9; 8]_(self.i)
+    nn
+  # Paso en mm: 25.4/n.
+  ScrewUN.P:
+    25.4/self.n
+  # Ancho entre caras (F, medida de llave) y altura de cabeza (H) nominales, ASME B18.2.1, en
+  # pulgadas convertidas a mm.
+  # Fuente: una tabla de ficientdesign.com, no la norma: verifícalas antes de un uso crítico.
+  ScrewUN.s:
+    25.4*[7/16; 1/2; 9/16; 5/8; 3/4; 15/16; 9/8; 21/16; 3/2]_(self.i)
+  ScrewUN.k:
+    25.4*[5/32; 13/64; 15/64; 9/32; 5/16; 25/64; 15/32; 35/64; 39/64]_(self.i)
+
+  # ---- Derivados geométricos (mismo perfil de 60° que la rosca métrica) ----
+  # Ancho entre esquinas del hexágono: 2s/√3.
+  ScrewUN.ac:
+    2*self.s/sqrt(3)
+  # Diámetro de flancos y diámetro menor: d2 = d - 0.64952 P, d3 = d - 1.22687 P (en mm).
+  ScrewUN.d2:
+    self.dm-0.64952*self.P
+  ScrewUN.d3:
+    self.dm-1.22687*self.P
+  # Caída del chaflán de la cabeza (30°), como en Screw.
+  ScrewUN.cc:
+    (self.ac-self.s)/2/sqrt(3)
+
+  # ---- Rosca ----
+  # Longitud de rosca ASME: 2d + 1/4 in si L <= 6 in, 2d + 1/2 in si es más largo; nunca más que L.
+  # Con total=1, toda la longitud.
+  ScrewUN.b:
+    lt:2*self.d+1/4
+    if self.L>6:
+      lt:2*self.d+1/2
+    bb:min(self.Lm; 25.4*lt)
+    if self.total==1:
+      bb:self.Lm
+    bb
+  # Área de esfuerzo ASME B1.1: π/4·(d - 0.9743/n)², en in². Difiere de la fórmula métrica (ISO) de
+  # Screw.As, que daría hasta ~1.5 % más con estas mismas medidas.
+  ScrewUN.Asi:
+    pi/4*(self.d-0.9743/self.n)^2
+  # En mm², para usarla junto con el resto de los cálculos (fatiga).
+  ScrewUN.As:
+    self.Asi*645.16
+
+  # ---- Unión atornillada (Shigley, cap. 8) ----
+  # Solo si das el grado (clase, por ejemplo 5) y, para kb y km, el agarre l. Fuerzas en N, esfuerzos en MPa, rigideces en N/mm. Las propiedades
+  # son las de las tablas de Shigley: pide un tamaño que la tabla no cubre y da un error que lo dice.
+  # Sp resistencia de prueba, Sut última, Sy fluencia, Se fatiga axial del perno (rosca laminada, ya con Kf;
+  # 0 si el libro no la da para esa clase). Fp = As Sp la carga de prueba.
+  # Fi precarga: 0.75 Fp (unión desarmable, por defecto) o 0.90 Fp (permanente, perm=1).
+  # kb rigidez del perno en el agarre l, km la de las piezas (Wileman, todas del material mat) y kmc la
+  # del cono de 30°; C = kb/(kb+km) la constante de la unión. Con l=0 estas cuatro dan 0.
+  ScrewUN.Sp:
+    v:0
+    if self.clase!=0:
+      v:boltPropSAE(self.clase; self.d; 1)
+    v
+  ScrewUN.Sut:
+    v:0
+    if self.clase!=0:
+      v:boltPropSAE(self.clase; self.d; 2)
+    v
+  ScrewUN.Sy:
+    v:0
+    if self.clase!=0:
+      v:boltPropSAE(self.clase; self.d; 3)
+    v
+  ScrewUN.Se:
+    v:0
+    if self.clase!=0:
+      v:boltPropSAE(self.clase; self.d; 4)
+    v
+  ScrewUN.Fp:
+    self.As*self.Sp
+  ScrewUN.Fi:
+    self.Fp*(0.75+0.15*self.perm)
+  ScrewUN.kb:
+    v:0
+    if self.l>0:
+      v:boltKb(self.dm; self.As; self.Lm; self.b; 25.4*self.l; 207000)
+    v
+  ScrewUN.km:
+    v:0
+    if self.l>0:
+      v:boltKm(self.dm; 25.4*self.l; self.mat)
+    v
+  ScrewUN.kmc:
+    v:0
+    if self.l>0:
+      v:boltKmc(self.dm; 25.4*self.l; boltMat(self.mat; 1))
+    v
+  ScrewUN.C:
+    v:0
+    if self.l>0:
+      v:self.kb/(self.kb+self.km)
+    v
+
+  # Par de apriete T = K Fi d (Ec. 8-27). K es el factor del perno, 0.2 si no sabes otro (Tabla 8-15: 0.30 sin recubrimiento, 0.20 zincado,
+  # 0.18 lubricado, 0.16 cadmiado, 0.12 antiagarre). En N·mm.
+  ScrewUN.par(self; K):
+    self.Fi*K*self.dm
+  # Factores de seguridad con la carga externa P (N) por perno. nL: carga de sobrecarga hasta la prueba
+  # (Ec. 8-28), n0: separación de la unión (Ec. 8-29), np: fluencia, Sp contra el esfuerzo máximo del perno,
+  # nf: fatiga con Goodman (Ecs. 8-35 a 8-38) para una carga que va de Pmin a Pmax.
+  ScrewUN.nL(self; P):
+    (self.Fp-self.Fi)/(self.C*P)
+  ScrewUN.n0(self; P):
+    self.Fi/(P*(1-self.C))
+  ScrewUN.np(self; P):
+    self.Fp/(self.C*P+self.Fi)
+  ScrewUN.nf(self; Pmax; Pmin):
+    if self.Se==0:
+      error("ScrewUN.nf: Shigley no reporta Se para esa clase (solo los grados 5, 7 y 8)")
+    boltNf(self.As; self.Sut; self.Se; self.Fi; self.C; Pmax; Pmin)
+
+  # ---- Vistas ----
+  # ---- Cómo se muestra ----
+  # Sin esto, mostrar la instancia (o=) imprime todos sus campos. ScrewUN.str da una línea corta, y ScrewUN.tabla() y
+  # ScrewUN.tablaUnion() devuelven tablas (nombre y valor) que se ven con = o con «Mostrar solo el resultado».
+  ScrewUN.str(self):
+    t:strcat("ScrewUN "; self.designacion("2A"); " x "; num2str(self.L); " in")
+    if self.clase>0:
+      t:strcat(t; " SAE "; num2str(self.clase))
+    t
+  # Geometría (pulgadas las dos primeras, mm el resto).
+  ScrewUN.tabla(self):
+    [["d (in)", self.d]; ["L (in)", self.L]; ["n (hilos/in)", self.n]; ["P (mm)", self.P]; ["b (mm)", self.b]; ["s (mm)", self.s]; ["k (mm)", self.k]; ["As (mm2)", self.As]]
+  # Unión atornillada: resistencia en MPa, fuerzas en N, rigideces en N/mm (ceros si falta la clase o el agarre l). Ocho filas, el máximo que
+  # la app muestra entera (más de 8 se abrevian con «⋮»): Sy no está, se lee con .Sy.
+  ScrewUN.tablaUnion(self):
+    [["Sp (MPa)", self.Sp]; ["Sut (MPa)", self.Sut]; ["Se (MPa)", self.Se]; ["Fp (N)", self.Fp]; ["Fi (N)", self.Fi]; ["kb (N/mm)", self.kb]; ["km (N/mm)", self.km]; ["C", self.C]]
+
+  ScrewUN.frontal(self; n; x; y):
+    drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b; self.estilo)
+  ScrewUN.lateral(self; n; x; y):
+    drawScrewHead(n; x; y; self.s; self.ac)
+  ScrewUN.punta(self; n; x; y):
+    drawScrewTip(n; x; y; self.dm; self.ac; self.d3; self.estilo)
+
+  # ---- Designación de la rosca (ASME Y14.6): diámetro-hilos serie-clase, por ejemplo 1/2-13 UNC-2A ----
+  # cl es la clase de ajuste como cadena: "2A" (externa, la más usual), "3A", "1A".
+  ScrewUN.designacion(self; cl):
+    ft:["1/4"; "5/16"; "3/8"; "7/16"; "1/2"; "5/8"; "3/4"; "7/8"; "1"]_(self.i)
+    sr:"UNC"
+    if self.fino==1:
+      sr:"UNF"
+    strcat(ft; "-"; num2str(self.n); " "; sr; "-"; cl)

@@ -1,0 +1,38 @@
+%drawScrewShank(n; x; y; dm; Lm; d3; b; est):
+  # Vástago roscado, compartido por todos los tornillos (hexagonal y Allen). Mismas medidas en mm.
+  #   n prefijo, x y y centro de la cara de apoyo de la cabeza, dm diámetro mayor, Lm longitud bajo la cabeza,
+  #   d3 diámetro menor, b longitud de rosca, est estilo (0 ISO 6410, 1 ASME Y14.6 simplificada).
+  # c2: chaflán de la punta a 45° hasta el diámetro menor. yb: la punta. ye: el fin de la rosca.
+  c2:(dm-d3)/2
+  yb:y-Lm
+  ye:yb+b
+  # Vástago: contorno grueso al diámetro mayor, chaflán de punta a 45° y la punta.
+  point(n+"SL"; x-dm/2; y)
+  point(n+"SR"; x+dm/2; y)
+  point(n+"SLb"; x-dm/2; yb+c2)
+  point(n+"SRb"; x+dm/2; yb+c2)
+  point(n+"PL"; x-d3/2; yb)
+  point(n+"PR"; x+d3/2; yb)
+  line(n+"SL"; n+"SLb")
+  line(n+"SR"; n+"SRb")
+  line(n+"SLb"; n+"PL")
+  line(n+"SRb"; n+"PR")
+  line(n+"PL"; n+"PR")
+  # Diámetro menor de la rosca, desde el fin de la rosca hasta la punta. ISO 6410: continua fina.
+  # ASME Y14.6 simplificada: línea oculta (fina).
+  point(n+"RL"; x-d3/2; ye)
+  point(n+"RR"; x+d3/2; ye)
+  if est==1:
+    line(n+"RL"; n+"PL"; "oculta fino")
+    line(n+"RR"; n+"PR"; "oculta fino")
+  else:
+    line(n+"RL"; n+"PL"; "continua fino")
+    line(n+"RR"; n+"PR"; "continua fino")
+  # Fin de la rosca útil, en los dos estilos: línea visible (gruesa) sobre todo el diámetro, de donde nacen
+  # las líneas del diámetro menor. La longitud de rosca se acota desde la punta hasta ella. Con rosca total
+  # coincidiría con la cara de apoyo de la cabeza, y no se dibuja.
+  if b<Lm:
+    point(n+"EL"; x-dm/2; ye)
+    point(n+"ER"; x+dm/2; ye)
+    line(n+"EL"; n+"ER")
+  1

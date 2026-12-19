@@ -1,0 +1,52 @@
+%drawScrewFront(n; x; y; dm; Lm; k; s; ac; cc; d3; b; est):
+  # Dibujo del tornillo hexagonal, compartido por Screw (métrico) y ScrewUN (pulgadas).
+  # Todas las medidas llegan en mm, ya resueltas; las funciones no saben de normas ni de tablas.
+  #   n prefijo de los nombres, x y y origen, dm diámetro mayor, Lm longitud, k altura de cabeza,
+  #   s ancho entre caras (medida de llave), ac ancho entre esquinas, cc caída del chaflán,
+  #   d3 diámetro menor, b longitud de rosca,
+  #   est estilo de la rosca: 0 ISO 6410 (diámetro menor en continua fina), 1 ASME Y14.6 simplificada
+  #   (diámetro menor en línea oculta). En ambos, línea gruesa donde termina la rosca.
+  # Vista frontal: cabeza arriba, origen en el centro de la cara de apoyo.
+  # Cabeza vista por las esquinas: tres caras, ancho ac, aristas verticales en ±ac/4 y ±ac/2.
+  w:ac
+  h:y+k
+  hc:h-cc
+  # Radios de los arcos que aproximan las hipérbolas del chaflán (arco por tres puntos:
+  # semicuerda a, flecha cc, radio (a²+cc²)/(2cc)). r0 es la cara central, r1 las laterales.
+  r0:((w/4)^2+cc^2)/(2*cc)
+  r1:((w/8)^2+cc^2)/(2*cc)
+  # yb: la punta (el vástago lo dibuja drawScrewShank).
+  yb:y-Lm
+  # Cabeza: base y aristas (HL, HR extremos; ML, MR aristas interiores; las «t» son sus extremos superiores).
+  point(n+"HL"; x-w/2; y)
+  point(n+"HR"; x+w/2; y)
+  point(n+"ML"; x-w/4; y)
+  point(n+"MR"; x+w/4; y)
+  point(n+"HLt"; x-w/2; hc)
+  point(n+"HRt"; x+w/2; hc)
+  point(n+"MLt"; x-w/4; hc)
+  point(n+"MRt"; x+w/4; hc)
+  # TL y TR: extremos de la cara superior, de ancho s. K0, KL, KR: centros de los tres arcos del chaflán.
+  point(n+"TL"; x-s/2; h)
+  point(n+"TR"; x+s/2; h)
+  point(n+"K0"; x; h-r0)
+  point(n+"KL"; x-3*w/8; h-r1)
+  point(n+"KR"; x+3*w/8; h-r1)
+  line(n+"HL"; n+"HR")
+  line(n+"HL"; n+"HLt")
+  line(n+"HR"; n+"HRt")
+  line(n+"ML"; n+"MLt")
+  line(n+"MR"; n+"MRt")
+  line(n+"HLt"; n+"TL")
+  line(n+"HRt"; n+"TR")
+  line(n+"TL"; n+"TR")
+  # Los arcos van de derecha a izquierda: el sentido positivo (antihorario) pasa por arriba.
+  arc(n+"K0"; n+"MRt"; n+"MLt")
+  arc(n+"KL"; n+"MLt"; n+"HLt")
+  arc(n+"KR"; n+"HRt"; n+"MRt")
+  drawScrewShank(n; x; y; dm; Lm; d3; b; est)
+  # Eje de simetría: trazo y punto fino, 3 mm más largo que la figura por los dos lados.
+  point(n+"AT"; x; h+3)
+  point(n+"AB"; x; yb-3)
+  line(n+"AT"; n+"AB"; "eje fino")
+  1

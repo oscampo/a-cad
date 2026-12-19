@@ -1,0 +1,6 @@
+%boltKmc(d; l; Em):
+  # Rigidez de las piezas unidas por el método del cono de 30° con dos troncos iguales (Shigley 10.ª ed.,
+  # Ec. 8-22, con el diámetro de la cara de la arandela dw = 1.5 d):
+  #   km = 0.5774 π Em d / (2 ln(5 (0.5774 l + 0.5 d) / (0.5774 l + 2.5 d)))
+  # d diámetro nominal, l agarre y Em módulo de las piezas. En mm y MPa da N/mm.
+  0.5774*pi*Em*d/(2*ln(5*(0.5774*l+0.5*d)/(0.5774*l+2.5*d)))

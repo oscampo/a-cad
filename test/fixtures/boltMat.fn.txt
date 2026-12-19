@@ -1,0 +1,15 @@
+%boltMat(mat; k):
+  # Material de las piezas unidas, de Shigley (10.ª ed.), Tabla 8-8: módulo de elasticidad E (MPa) y las
+  # constantes A y B del ajuste de Wileman para la rigidez de las piezas, km = E d A exp(B d / l).
+  # mat: "steel", "aluminum", "copper" o "gray cast iron". k: 1 E, 2 A, 3 B.
+  nom:["steel"; "aluminum"; "copper"; "gray cast iron"]
+  j:0
+  for i in 1..4:
+    if strcmp(nom_(i); mat):
+      j:i
+  if j==0:
+    error(strcat("boltMat: no hay el material «"; mat; "» (steel, aluminum, copper, gray cast iron)"))
+  if (k<1)+(k>3)>0:
+    error("boltMat: k es 1 (E), 2 (A) o 3 (B)")
+  M:[207000, 0.78715, 0.62873; 71000, 0.79670, 0.63816; 119000, 0.79568, 0.63553; 100000, 0.77871, 0.61616]
+  M_(j; k)

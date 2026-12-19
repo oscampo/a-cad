@@ -1,0 +1,22 @@
+%drawAllenTip(n; x; y; dm; dk; d3; est):
+  # Vista desde la punta del tornillo Allen, centrada en (x; y). La cabeza asoma por detrás del vástago: su
+  # círculo de diámetro dk. Rosca como en drawScrewTip: diámetro mayor grueso y menor según est
+  # (0 ISO 6410, arco fino de 3/4; 1 ASME Y14.6 simplificada, círculo oculto completo).
+  point(n+"K"; x; y)
+  circle(n+"K"; dk/2)
+  point(n+"C"; x; y)
+  circle(n+"C"; dm/2)
+  if est==1:
+    point(n+"C2"; x; y)
+    circle(n+"C2"; d3/2; "oculta fino")
+  else:
+    point(n+"Ra"; x; y+d3/2)
+    point(n+"Rb"; x+d3/2; y)
+    arc(n+"C"; n+"Ra"; n+"Rb"; "continua fino")
+  point(n+"AL"; x-dk/2-3; y)
+  point(n+"AR"; x+dk/2+3; y)
+  point(n+"AU"; x; y+dk/2+3)
+  point(n+"AD"; x; y-dk/2-3)
+  line(n+"AL"; n+"AR"; "eje fino")
+  line(n+"AU"; n+"AD"; "eje fino")
+  1

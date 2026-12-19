@@ -1,0 +1,19 @@
+%drawScrewHead(n; x; y; s; ac):
+  # Vista de cabeza, centrada en (x; y).
+  # Hexágono con esquinas a izquierda y derecha, como lo exige la vista frontal. V0..V5 son sus vértices.
+  R:ac/2
+  for i in 0..5:
+    point(n+"V"+num2str(i); x+R*cos(i*pi/3); y+R*sin(i*pi/3))
+  for i in 0..5:
+    line(n+"V"+num2str(i); n+"V"+num2str(mod(i+1; 6)))
+  # Círculo del chaflán de la cabeza, de diámetro s (tangente a las caras): borde visible, línea gruesa.
+  point(n+"C"; x; y)
+  circle(n+"C"; s/2)
+  # Ejes: dos líneas finas que cruzan el centro y sobresalen 3 mm.
+  point(n+"AL"; x-R-3; y)
+  point(n+"AR"; x+R+3; y)
+  point(n+"AU"; x; y+R+3)
+  point(n+"AD"; x; y-R-3)
+  line(n+"AL"; n+"AR"; "eje fino")
+  line(n+"AU"; n+"AD"; "eje fino")
+  1

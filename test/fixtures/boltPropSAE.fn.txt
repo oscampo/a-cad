@@ -1,0 +1,28 @@
+%boltPropSAE(g; d; p):
+  # Propiedades de un perno SAE por grado, de Shigley (10.ª ed., cap. 8): Sp, Sut y Sy de la Tabla 8-9 y
+  # Se de la Tabla 8-17 (fatiga axial con rosca laminada, ya corregida por Kf). En MPa (Shigley las da en kpsi).
+  # g es el grado como número (1, 2, 4, 5, 5.2, 7, 8, 8.2), d el diámetro nominal en pulgadas y p la propiedad:
+  # 1 Sp (prueba), 2 Sut (última), 3 Sy (fluencia), 4 Se (fatiga).
+  # Los grados 2 y 5 cambian para los tamaños grandes (grado 2 sobre 3/4 in, grado 5 sobre 1 in). Fuera de los
+  # tamaños de la tabla da un error. Se da 0 cuando el libro no reporta Se (solo da los grados 5, 7 y 8).
+  nom:[1; 2; 4; 5; 5.2; 7; 8; 8.2]
+  j:0
+  for i in 1..8:
+    if nom_(i)==g:
+      j:i
+  if j==0:
+    error(strcat("boltPropSAE: no hay el grado "; num2str(g); " en Shigley (1, 2, 4, 5, 5.2, 7, 8, 8.2)"))
+  hi:[1.5; 1.5; 1.5; 1.5; 1; 1.5; 1.5; 1]_(j)
+  if (d<0.25)+(d>hi)>0:
+    error(strcat("boltPropSAE: Shigley da el grado "; num2str(g); " de 1/4 a "; num2str(hi); " in (Tabla 8-9), no para "; num2str(d); " in"))
+  if (p<1)+(p>4)>0:
+    error("boltPropSAE: p es 1 (Sp), 2 (Sut), 3 (Sy) o 4 (Se)")
+  M:[33, 60, 36, 0; 55, 74, 57, 0; 65, 115, 100, 0; 85, 120, 92, 18.6; 85, 120, 92, 0; 105, 133, 115, 20.6; 120, 150, 130, 23.2; 120, 150, 130, 0]
+  v:M_(j; p)
+  # grado 2, tamaños de 7/8 in en adelante
+  if (g==2)*(d>0.75):
+    v:[33, 60, 36, 0]_(p)
+  # grado 5, tamaños de 1 1/8 in en adelante
+  if (g==5)*(d>1):
+    v:[74, 105, 81, 16.3]_(p)
+  v*6.894757293168

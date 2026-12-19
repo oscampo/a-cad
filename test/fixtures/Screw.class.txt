@@ -1,117 +1,176 @@
-%class Screw(d; L; total=0):
+%class Screw(d; L; total=0; clase=""; l=0; mat="steel"; perm=0):
+  # Tornillo hexagonal métrico, ISO 4014 (rosca parcial) o ISO 4017 (rosca total).
+  # Dibuja sus vistas con las convenciones de ISO 6410 (roscas) e ISO 128 (líneas).
+  #
+  # Atributos (todo en mm):
+  #   d      diámetro nominal. Solo M5, M6, M8, M10, M12, M16 y M20 (los de la tabla).
+  #   L      longitud bajo la cabeza, hasta la punta.
+  #   total  0 (por defecto): rosca parcial, ISO 4014. 1: rosca total, ISO 4017.
+  #   clase  clase de resistencia como cadena, "4.6" a "12.9" (""  por defecto: sin datos de resistencia).
+  #   l      agarre de la unión en mm: el espesor apretado entre la cabeza y la tuerca (0: sin unión).
+  #   mat    material de las piezas unidas: "steel" (por defecto), "aluminum", "copper" o "gray cast iron".
+  #   perm   0 (por defecto): unión desarmable, Fi = 0.75 Fp. 1: permanente, Fi = 0.90 Fp.
+  #
+  # Derivados (se leen como atributos: s.As, s.d3, s.b…):
+  #   P paso, s ancho entre caras (medida de llave), k altura de cabeza, ac ancho entre esquinas,
+  #   d2 diámetro de flancos, d3 diámetro menor, b longitud de rosca, As área de esfuerzo,
+  #   cc caída del chaflán.
+  # Con la clase (y el agarre l para kb, km y C), la unión atornillada de Shigley, cap. 8: Sp, Sut, Sy, Se,
+  # Fp, Fi, kb, km, kmc y C, y los métodos par, nL, n0, np y nf. Ver «Unión atornillada» más abajo.
+  #
+  # Vistas (métodos que dibujan elementos reales; n es el prefijo de sus nombres y x, y el origen).
+  # El dibujo lo hacen las funciones drawScrew…, que comparte ScrewUN (y el vástago, ScrewAllen):
+  #   s.frontal(n; x; y)   cabeza arriba, origen en el centro de la cara de apoyo.
+  #   s.lateral(n; x; y)   vista de cabeza, centrada en (x; y).
+  #   s.punta(n; x; y)     vista desde la punta, centrada en (x; y).
+  #
+  # Mostrar: x=… muestra una línea (Screw …); x.tabla() la geometría y x.tablaUnion() la unión, como tablas de nombre y valor.
+  # Uso: s:Screw(8; 30)    f:s.frontal("F"; 100; 50)    As:s.As
+  # n debe ser distinto para cada vista dentro de un mismo texto.
+
+  # ---- Medidas en mm que usa el dibujo ----
+  # Aquí son los propios atributos; ScrewUN, en pulgadas, las convierte. Con ellas las dos clases dibujan igual.
+  Screw.dm:
+    self.d
+  Screw.Lm:
+    self.L
+
+  # ---- Tabla ISO: posición del diámetro en la tabla ----
   Screw.i:
+    # find da 0 si no hay coincidencia: se avisa con el tamaño pedido en vez de un «índice fuera de rango».
     j:find([5; 6; 8; 10; 12; 16; 20] == self.d)
     if j==0:
       error(strcat("Screw: no hay M"; num2str(self.d); " en la tabla (M5, M6, M8, M10, M12, M16, M20)"))
     j
+  # Paso de la rosca gruesa (ISO 261), un valor por diámetro de la tabla.
   Screw.P:
     [0.8; 1; 1.25; 1.5; 1.75; 2; 2.5]_(self.i)
+  # Ancho entre caras (s, medida de llave) de la cabeza. Valores de memoria: verifícalos contra la
+  # norma antes de usarlos en un cálculo real (M10 y M12 difieren de DIN 933).
   Screw.s:
     [8; 10; 13; 16; 18; 24; 30]_(self.i)
+  # Altura nominal de la cabeza.
   Screw.k:
     [3.5; 4; 5.3; 6.4; 7.5; 10; 12.5]_(self.i)
+
+  # ---- Derivados geométricos ----
+  # Ancho entre esquinas del hexágono: 2s/√3.
   Screw.ac:
     2*self.s/sqrt(3)
+  # Diámetro de flancos y diámetro menor de la rosca (ISO 724): d2 = d - 0.64952 P, d3 = d - 1.22687 P.
   Screw.d2:
-    self.d-0.64952*self.P
+    self.dm-0.64952*self.P
   Screw.d3:
-    self.d-1.22687*self.P
+    self.dm-1.22687*self.P
+  # Longitud de rosca, ISO 4014 y Shigley Tabla 8-7: 2d+6 hasta L=125, 2d+12 hasta 200 y 2d+25 más allá,
+  # y nunca más que la longitud del tornillo. Con total=1, toda la longitud.
   Screw.b:
-    bb:min(self.L; 2*self.d+6)
+    lt:2*self.d+6
+    if self.L>125:
+      lt:2*self.d+12
+    if self.L>200:
+      lt:2*self.d+25
+    bb:min(self.L; lt)
     if self.total==1:
       bb:self.L
     bb
   Screw.As:
     pi/4*((self.d2+self.d3)/2)^2
+  # Caída del chaflán de la cabeza: el chaflán de 30° corta las esquinas desde el círculo de diámetro s.
   Screw.cc:
     (self.ac-self.s)/2/sqrt(3)
+
+  # ---- Vistas: llaman a las funciones de dibujo con las medidas ya resueltas ----
+  # ---- Unión atornillada (Shigley, cap. 8) ----
+  # Solo si das la clase de resistencia (clase, por ejemplo "8.8") y, para kb y km, el agarre l en mm. Fuerzas en N, esfuerzos en MPa, rigideces en N/mm. Las propiedades
+  # son las de las tablas de Shigley: pide un tamaño que la tabla no cubre y da un error que lo dice.
+  # Sp resistencia de prueba, Sut última, Sy fluencia, Se fatiga axial del perno (rosca laminada, ya con Kf;
+  # 0 si el libro no la da para esa clase). Fp = As Sp la carga de prueba.
+  # Fi precarga: 0.75 Fp (unión desarmable, por defecto) o 0.90 Fp (permanente, perm=1).
+  # kb rigidez del perno en el agarre l, km la de las piezas (Wileman, todas del material mat) y kmc la
+  # del cono de 30°; C = kb/(kb+km) la constante de la unión. Con l=0 estas cuatro dan 0.
+  Screw.Sp:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 1)
+    v
+  Screw.Sut:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 2)
+    v
+  Screw.Sy:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 3)
+    v
+  Screw.Se:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 4)
+    v
+  Screw.Fp:
+    self.As*self.Sp
+  Screw.Fi:
+    self.Fp*(0.75+0.15*self.perm)
+  Screw.kb:
+    v:0
+    if self.l>0:
+      v:boltKb(self.d; self.As; self.L; self.b; self.l; 207000)
+    v
+  Screw.km:
+    v:0
+    if self.l>0:
+      v:boltKm(self.d; self.l; self.mat)
+    v
+  Screw.kmc:
+    v:0
+    if self.l>0:
+      v:boltKmc(self.d; self.l; boltMat(self.mat; 1))
+    v
+  Screw.C:
+    v:0
+    if self.l>0:
+      v:self.kb/(self.kb+self.km)
+    v
+
+  # Par de apriete T = K Fi d (Ec. 8-27). K es el factor del perno, 0.2 si no sabes otro (Tabla 8-15: 0.30 sin recubrimiento, 0.20 zincado,
+  # 0.18 lubricado, 0.16 cadmiado, 0.12 antiagarre). En N·mm.
+  Screw.par(self; K):
+    self.Fi*K*self.d
+  # Factores de seguridad con la carga externa P (N) por perno. nL: carga de sobrecarga hasta la prueba
+  # (Ec. 8-28), n0: separación de la unión (Ec. 8-29), np: fluencia, Sp contra el esfuerzo máximo del perno,
+  # nf: fatiga con Goodman (Ecs. 8-35 a 8-38) para una carga que va de Pmin a Pmax.
+  Screw.nL(self; P):
+    (self.Fp-self.Fi)/(self.C*P)
+  Screw.n0(self; P):
+    self.Fi/(P*(1-self.C))
+  Screw.np(self; P):
+    self.Fp/(self.C*P+self.Fi)
+  Screw.nf(self; Pmax; Pmin):
+    if self.Se==0:
+      error("Screw.nf: Shigley no reporta Se para esa clase (solo 8.8, 9.8, 10.9 y 12.9)")
+    boltNf(self.As; self.Sut; self.Se; self.Fi; self.C; Pmax; Pmin)
+
+  # ---- Cómo se muestra ----
+  # Sin esto, mostrar la instancia (o=) imprime todos sus campos. Screw.str da una línea corta, y Screw.tabla() y
+  # Screw.tablaUnion() devuelven tablas (nombre y valor) que se ven con = o con «Mostrar solo el resultado».
+  Screw.str(self):
+    t:strcat("Screw M"; num2str(self.d); "x"; num2str(self.L))
+    if strcmp(self.clase; "")==0:
+      t:strcat(t; " "; self.clase)
+    t
+  # Geometría (mm).
+  Screw.tabla(self):
+    [["d (mm)", self.d]; ["L (mm)", self.L]; ["P (mm)", self.P]; ["b (mm)", self.b]; ["s (mm)", self.s]; ["k (mm)", self.k]; ["As (mm2)", self.As]]
+  # Unión atornillada: resistencia en MPa, fuerzas en N, rigideces en N/mm (ceros si falta la clase o el agarre l). Ocho filas, el máximo que
+  # la app muestra entera (más de 8 se abrevian con «⋮»): Sy no está, se lee con .Sy.
+  Screw.tablaUnion(self):
+    [["Sp (MPa)", self.Sp]; ["Sut (MPa)", self.Sut]; ["Se (MPa)", self.Se]; ["Fp (N)", self.Fp]; ["Fi (N)", self.Fi]; ["kb (N/mm)", self.kb]; ["km (N/mm)", self.km]; ["C", self.C]]
+
   Screw.frontal(self; n; x; y):
-    w:self.ac
-    s:self.s
-    h:y+self.k
-    hc:h-self.cc
-    r0:((w/4)^2+self.cc^2)/(2*self.cc)
-    r1:((w/8)^2+self.cc^2)/(2*self.cc)
-    c2:(self.d-self.d3)/2
-    yb:y-self.L
-    ye:yb+self.b
-    point(n+"HL"; x-w/2; y)
-    point(n+"HR"; x+w/2; y)
-    point(n+"ML"; x-w/4; y)
-    point(n+"MR"; x+w/4; y)
-    point(n+"HLt"; x-w/2; hc)
-    point(n+"HRt"; x+w/2; hc)
-    point(n+"MLt"; x-w/4; hc)
-    point(n+"MRt"; x+w/4; hc)
-    point(n+"TL"; x-s/2; h)
-    point(n+"TR"; x+s/2; h)
-    point(n+"K0"; x; h-r0)
-    point(n+"KL"; x-3*w/8; h-r1)
-    point(n+"KR"; x+3*w/8; h-r1)
-    line(n+"HL"; n+"HR")
-    line(n+"HL"; n+"HLt")
-    line(n+"HR"; n+"HRt")
-    line(n+"ML"; n+"MLt")
-    line(n+"MR"; n+"MRt")
-    line(n+"HLt"; n+"TL")
-    line(n+"HRt"; n+"TR")
-    line(n+"TL"; n+"TR")
-    arc(n+"K0"; n+"MRt"; n+"MLt")
-    arc(n+"KL"; n+"MLt"; n+"HLt")
-    arc(n+"KR"; n+"HRt"; n+"MRt")
-    point(n+"SL"; x-self.d/2; y)
-    point(n+"SR"; x+self.d/2; y)
-    point(n+"SLb"; x-self.d/2; yb+c2)
-    point(n+"SRb"; x+self.d/2; yb+c2)
-    point(n+"PL"; x-self.d3/2; yb)
-    point(n+"PR"; x+self.d3/2; yb)
-    line(n+"SL"; n+"SLb")
-    line(n+"SR"; n+"SRb")
-    line(n+"SLb"; n+"PL")
-    line(n+"SRb"; n+"PR")
-    line(n+"PL"; n+"PR")
-    point(n+"RL"; x-self.d3/2; ye)
-    point(n+"RR"; x+self.d3/2; ye)
-    line(n+"RL"; n+"PL"; "continua fino")
-    line(n+"RR"; n+"PR"; "continua fino")
-    if self.b<self.L:
-      point(n+"EL"; x-self.d/2; ye)
-      point(n+"ER"; x+self.d/2; ye)
-      line(n+"EL"; n+"ER")
-    point(n+"AT"; x; h+3)
-    point(n+"AB"; x; yb-3)
-    line(n+"AT"; n+"AB"; "eje fino")
-    1
+    drawScrewFront(n; x; y; self.dm; self.Lm; self.k; self.s; self.ac; self.cc; self.d3; self.b; 0)
   Screw.lateral(self; n; x; y):
-    R:self.ac/2
-    for i in 0..5:
-      point(n+"V"+num2str(i); x+R*cos(i*pi/3); y+R*sin(i*pi/3))
-    for i in 0..5:
-      line(n+"V"+num2str(i); n+"V"+num2str(mod(i+1; 6)))
-    point(n+"C"; x; y)
-    circle(n+"C"; self.s/2)
-    point(n+"AL"; x-R-3; y)
-    point(n+"AR"; x+R+3; y)
-    point(n+"AU"; x; y+R+3)
-    point(n+"AD"; x; y-R-3)
-    line(n+"AL"; n+"AR"; "eje fino")
-    line(n+"AU"; n+"AD"; "eje fino")
-    1
+    drawScrewHead(n; x; y; self.s; self.ac)
   Screw.punta(self; n; x; y):
-    R:self.ac/2
-    for i in 0..5:
-      point(n+"V"+num2str(i); x+R*cos(i*pi/3); y+R*sin(i*pi/3))
-    for i in 0..5:
-      line(n+"V"+num2str(i); n+"V"+num2str(mod(i+1; 6)))
-    point(n+"C"; x; y)
-    circle(n+"C"; self.d/2)
-    point(n+"Ra"; x; y+self.d3/2)
-    point(n+"Rb"; x+self.d3/2; y)
-    arc(n+"C"; n+"Ra"; n+"Rb"; "continua fino")
-    point(n+"AL"; x-R-3; y)
-    point(n+"AR"; x+R+3; y)
-    point(n+"AU"; x; y+R+3)
-    point(n+"AD"; x; y-R-3)
-    line(n+"AL"; n+"AR"; "eje fino")
-    line(n+"AU"; n+"AD"; "eje fino")
-    1
+    drawScrewTip(n; x; y; self.dm; self.ac; self.d3; 0)

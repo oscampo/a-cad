@@ -1,0 +1,177 @@
+%class ScrewAllen(d; L; total=0; clase=""; l=0; mat="steel"; perm=0):
+  # Tornillo Allen de cabeza cilíndrica con hueco hexagonal, métrico, ISO 4762. Hermano de Screw: la misma rosca
+  # (el vástago lo dibuja la misma función drawScrewShank) y la misma unión atornillada de Shigley, otra cabeza.
+  #
+  # Atributos (todo en mm):
+  #   d      diámetro nominal. Solo M5, M6, M8, M10, M12, M16 y M20 (los de la tabla).
+  #   L      longitud bajo la cabeza, hasta la punta.
+  #   total  0 (por defecto): rosca parcial. 1: rosca total.
+  #   clase, l, mat, perm  los de Screw: la clase de resistencia ("8.8", "10.9"...), el agarre, el material de las
+  #          piezas y el tipo de precarga. Ver «Unión atornillada».
+  #
+  # Derivados: P paso, dk diámetro de la cabeza, kh altura de la cabeza (igual a d), sa medida de la llave Allen
+  # (ancho entre caras del hueco), ea su ancho entre esquinas, ts profundidad del hueco, d2 y d3 diámetros de
+  # flancos y menor, b longitud de rosca, As área de esfuerzo; con la clase, Sp, Sut, Sy, Se, Fp, Fi, kb, km,
+  # kmc y C y los métodos par, nL, n0, np y nf, como en Screw.
+  # OJO: la longitud de rosca de ISO 4762 (2d+12) es mayor que la de ISO 4014 (2d+6): kb usa la de este tornillo,
+  # no la regla general de Shigley (Tabla 8-7).
+  #
+  # Vistas (métodos que dibujan elementos reales; n es el prefijo de sus nombres y x, y el origen):
+  #   a.frontal(n; x; y)   cabeza arriba, hueco en línea oculta, origen en el centro de la cara de apoyo.
+  #   a.lateral(n; x; y)   vista de cabeza: círculo y hueco hexagonal, centrada en (x; y).
+  #   a.punta(n; x; y)     vista desde la punta, centrada en (x; y).
+  # No dibuja el chaflán ni el radio del borde superior de la cabeza.
+  #
+  # Mostrar: x=… muestra una línea (ScrewAllen …); x.tabla() la geometría y x.tablaUnion() la unión, como tablas de nombre y valor.
+  # Uso: a:ScrewAllen(8; 30)    f:a.frontal("F"; 100; 50)    As:a.As
+  # n debe ser distinto para cada vista dentro de un mismo texto.
+
+  # ---- Medidas en mm que usa el dibujo ----
+  # Aquí son los propios atributos; ScrewUN, en pulgadas, las convierte. Con ellas las dos clases dibujan igual.
+  ScrewAllen.dm:
+    self.d
+  ScrewAllen.Lm:
+    self.L
+
+  # ---- Tabla ISO: posición del diámetro en la tabla ----
+  ScrewAllen.i:
+    # find da 0 si no hay coincidencia: se avisa con el tamaño pedido en vez de un «índice fuera de rango».
+    j:find([5; 6; 8; 10; 12; 16; 20] == self.d)
+    if j==0:
+      error(strcat("ScrewAllen: no hay M"; num2str(self.d); " en la tabla (M5, M6, M8, M10, M12, M16, M20)"))
+    j
+  # Paso de la rosca gruesa (ISO 261), un valor por diámetro de la tabla.
+  ScrewAllen.P:
+    [0.8; 1; 1.25; 1.5; 1.75; 2; 2.5]_(self.i)
+  # Cabeza ISO 4762. Valores de la tabla de dimensiones de FreeCAD Fasteners (fuente secundaria, no la
+  # norma): verifícalos antes de un uso crítico. dk diámetro máximo de la cabeza; kh altura (= d en este rango);
+  # sa medida de la llave Allen (ancho entre caras del hueco, nominal); ts profundidad mínima del hueco.
+  ScrewAllen.dk:
+    [8.5; 10; 13; 16; 18; 24; 30]_(self.i)
+  ScrewAllen.kh:
+    self.d
+  ScrewAllen.sa:
+    [4; 5; 6; 8; 10; 14; 17]_(self.i)
+  ScrewAllen.ts:
+    [2.5; 3; 4; 5; 6; 8; 10]_(self.i)
+
+  # ---- Derivados geométricos ----
+  # Ancho entre esquinas del hueco hexagonal: 2 sa/√3.
+  ScrewAllen.ea:
+    2*self.sa/sqrt(3)
+  # Diámetro de flancos y diámetro menor de la rosca (ISO 724): d2 = d - 0.64952 P, d3 = d - 1.22687 P.
+  ScrewAllen.d2:
+    self.dm-0.64952*self.P
+  ScrewAllen.d3:
+    self.dm-1.22687*self.P
+  # Longitud de rosca de referencia, ISO 4762: 2d+12 hasta L=125, 2d+18 hasta 200 y 2d+31 más allá, y nunca más
+  # que la longitud del tornillo. Con total=1, toda la longitud. Los valores hasta L=125 coinciden con la tabla
+  # de dimensiones; los de L>125 no los verifiqué.
+  ScrewAllen.b:
+    lt:2*self.d+12
+    if self.L>125:
+      lt:2*self.d+18
+    if self.L>200:
+      lt:2*self.d+31
+    bb:min(self.L; lt)
+    if self.total==1:
+      bb:self.L
+    bb
+  ScrewAllen.As:
+    pi/4*((self.d2+self.d3)/2)^2
+
+  # ---- Unión atornillada (Shigley, cap. 8) ----
+  # Solo si das la clase de resistencia (clase, por ejemplo "8.8") y, para kb y km, el agarre l en mm.
+  # Fuerzas en N, esfuerzos en MPa, rigideces en N/mm. Las propiedades
+  # son las de las tablas de Shigley: pide un tamaño que la tabla no cubre y da un error que lo dice.
+  # Sp resistencia de prueba, Sut última, Sy fluencia, Se fatiga axial del perno (rosca laminada, ya con Kf;
+  # 0 si el libro no la da para esa clase). Fp = As Sp la carga de prueba.
+  # Fi precarga: 0.75 Fp (unión desarmable, por defecto) o 0.90 Fp (permanente, perm=1).
+  # kb rigidez del perno en el agarre l, km la de las piezas (Wileman, todas del material mat) y kmc la
+  # del cono de 30°; C = kb/(kb+km) la constante de la unión. Con l=0 estas cuatro dan 0.
+  ScrewAllen.Sp:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 1)
+    v
+  ScrewAllen.Sut:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 2)
+    v
+  ScrewAllen.Sy:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 3)
+    v
+  ScrewAllen.Se:
+    v:0
+    if strcmp(self.clase; "")==0:
+      v:boltPropISO(self.clase; self.d; 4)
+    v
+  ScrewAllen.Fp:
+    self.As*self.Sp
+  ScrewAllen.Fi:
+    self.Fp*(0.75+0.15*self.perm)
+  ScrewAllen.kb:
+    v:0
+    if self.l>0:
+      v:boltKb(self.d; self.As; self.L; self.b; self.l; 207000)
+    v
+  ScrewAllen.km:
+    v:0
+    if self.l>0:
+      v:boltKm(self.d; self.l; self.mat)
+    v
+  ScrewAllen.kmc:
+    v:0
+    if self.l>0:
+      v:boltKmc(self.d; self.l; boltMat(self.mat; 1))
+    v
+  ScrewAllen.C:
+    v:0
+    if self.l>0:
+      v:self.kb/(self.kb+self.km)
+    v
+
+  # Par de apriete T = K Fi d (Ec. 8-27). K es el factor del perno, 0.2 si no sabes otro (Tabla 8-15: 0.30 sin recubrimiento, 0.20 zincado,
+  # 0.18 lubricado, 0.16 cadmiado, 0.12 antiagarre). En N·mm.
+  ScrewAllen.par(self; K):
+    self.Fi*K*self.d
+  # Factores de seguridad con la carga externa P (N) por perno. nL: carga de sobrecarga hasta la prueba
+  # (Ec. 8-28), n0: separación de la unión (Ec. 8-29), np: fluencia, Sp contra el esfuerzo máximo del perno,
+  # nf: fatiga con Goodman (Ecs. 8-35 a 8-38) para una carga que va de Pmin a Pmax.
+  ScrewAllen.nL(self; P):
+    (self.Fp-self.Fi)/(self.C*P)
+  ScrewAllen.n0(self; P):
+    self.Fi/(P*(1-self.C))
+  ScrewAllen.np(self; P):
+    self.Fp/(self.C*P+self.Fi)
+  ScrewAllen.nf(self; Pmax; Pmin):
+    if self.Se==0:
+      error("ScrewAllen.nf: Shigley no reporta Se para esa clase (solo 8.8, 9.8, 10.9 y 12.9)")
+    boltNf(self.As; self.Sut; self.Se; self.Fi; self.C; Pmax; Pmin)
+
+  # ---- Vistas: llaman a las funciones de dibujo con las medidas ya resueltas ----
+  # ---- Cómo se muestra ----
+  # Sin esto, mostrar la instancia (o=) imprime todos sus campos. ScrewAllen.str da una línea corta, y ScrewAllen.tabla() y
+  # ScrewAllen.tablaUnion() devuelven tablas (nombre y valor) que se ven con = o con «Mostrar solo el resultado».
+  ScrewAllen.str(self):
+    t:strcat("ScrewAllen M"; num2str(self.d); "x"; num2str(self.L))
+    if strcmp(self.clase; "")==0:
+      t:strcat(t; " "; self.clase)
+    t
+  # Geometría (mm).
+  ScrewAllen.tabla(self):
+    [["d (mm)", self.d]; ["L (mm)", self.L]; ["P (mm)", self.P]; ["b (mm)", self.b]; ["dk (mm)", self.dk]; ["kh (mm)", self.kh]; ["sa (mm)", self.sa]; ["As (mm2)", self.As]]
+  # Unión atornillada: resistencia en MPa, fuerzas en N, rigideces en N/mm (ceros si falta la clase o el agarre l). Ocho filas, el máximo que
+  # la app muestra entera (más de 8 se abrevian con «⋮»): Sy no está, se lee con .Sy.
+  ScrewAllen.tablaUnion(self):
+    [["Sp (MPa)", self.Sp]; ["Sut (MPa)", self.Sut]; ["Se (MPa)", self.Se]; ["Fp (N)", self.Fp]; ["Fi (N)", self.Fi]; ["kb (N/mm)", self.kb]; ["km (N/mm)", self.km]; ["C", self.C]]
+
+  ScrewAllen.frontal(self; n; x; y):
+    drawAllenFront(n; x; y; self.dm; self.Lm; self.dk; self.kh; self.ea; self.ts; self.d3; self.b; 0)
+  ScrewAllen.lateral(self; n; x; y):
+    drawAllenTop(n; x; y; self.dk; self.ea)
+  ScrewAllen.punta(self; n; x; y):
+    drawAllenTip(n; x; y; self.dm; self.dk; self.d3; 0)
