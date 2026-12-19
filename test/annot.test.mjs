@@ -200,10 +200,12 @@ t('cota punto a recta: la línea de extensión nace en el elemento, no en el pie
   const k = addCon(d, { t: 'DISTPL', refs: [o, l], v: 30, off: -200 });
   const at = (q) => layoutDim(d, d.cons[k], view).lines.find((e) => e[2] === 205 && e[1] === 30 && e[0] > 100);
   assert.equal(at()[0], 153, 'tras el extremo más lejano (150) con 3 px de hueco, no sobre el elemento ni en el pie (0)');
-  d.cons[k].off = 20; // la línea de cota cruza antes del elemento
-  assert.ok(layoutDim(d, d.cons[k], view).lines.every((e) => !(e[0] === e[2] && e[0] > 100)));
+  d.cons[k].off = 20; // el elemento queda del lado contrario de la cota (como el eje bajo el origen con la cota arriba): la extensión lo atraviesa desde su extremo
+  assert.ok(layoutDim(d, d.cons[k], view).lines.some((e) => e[0] === 137 && e[2] === -25), 'arranca a 3 px del elemento (140), no en el pie');
   const a = addPoint(d, 150, -21.7), b = addPoint(d, 150, -63), ax = addLine(d, a, b), k2 = addCon(d, { t: 'DISTPL', refs: [o, ax], v: 150, off: 40 });
   assert.equal(layoutDim(d, d.cons[k2], view).lines.filter((e) => e[0] === 150 && e[2] === 150).length, 0, 'la cota cruza el eje: el eje hace de extensión');
+  d.cons[k2].off = -40; // cota al lado opuesto del eje (caso real: origen abajo-izquierda, cota arriba)
+  assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && Math.abs(e[1] - 18.7) < 1e-9 && e[3] === -45), 'sale del extremo del eje y llega a la cota');
   d.cons[k2].off = 100; // pasa del elemento
   assert.ok(layoutDim(d, d.cons[k2], view).lines.some((e) => e[0] === 150 && e[1] === 66 && e[3] === 105), 'sale del extremo del eje (63 + 3)');
 });

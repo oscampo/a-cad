@@ -368,8 +368,8 @@ function layoutDimBase(doc, k, view) {
         const l = doc.lines[k.refs[1]], pa = v(doc.pts[l.a]), pb = v(doc.pts[l.b]);
         const ta = ((pa.x - B.x) * n.x + (pa.y - B.y) * n.y) * sg, tb = ((pb.x - B.x) * n.x + (pb.y - B.y) * n.y) * sg;
         const near = Math.min(ta, tb), far = Math.max(ta, tb), O = Math.abs(off);
-        if (far > 3 && far < O) tB = far; // el elemento queda entre el punto y la linea de cota: sale de su extremo mas lejano
-        else if (near < O && far >= O) skipB = near > -3; // la linea de cota cruza el elemento: el propio elemento hace de extension
+        if (far < O) tB = Math.max(far, -1e9); // el elemento no llega a la linea de cota (a cualquier lado del pie): la extension nace en su extremo mas cercano a ella y la atraviesa
+        else if (near < O) skipB = true; // la linea de cota cruza el elemento: el propio elemento hace de extension
       }
       if (!skipB) out.lines.push([B.x + n.x * sg * (tB + 3), B.y + n.y * sg * (tB + 3), B2.x + n.x * sg * 5, B2.y + n.y * sg * 5]);
     }
