@@ -454,7 +454,7 @@ export function conRefs(con) {
   return con.refs || [];
 }
 
-function pointsUsed(doc) {
+export function pointsUsed(doc) {
   const used = new Set();
   for (const l of Object.values(doc.lines)) { used.add(l.a); used.add(l.b); }
   for (const c of Object.values(doc.circles)) used.add(c.c);

@@ -1,4 +1,4 @@
-<!-- es: 13199ae26d -->
+<!-- es: 070105a94d -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -131,6 +131,18 @@ Each relation is labeled with its letter and number next to the elements it invo
 **Named dimensions.** Named dimensions are not removed automatically, because they may feed formulas.
 
 **If something will not move.** If you drag something and nothing moves, because the solver finds no solution with the current relations, a notice says so. The notice names the relations whose removal unblocks it (removing one is enough). A typical case: a tangency between two pieces of the same ellipse, which are almost the same curve.
+
+## Drawing diagnostics
+
+![Diagnostics](../icons/diagnose.svg) The **Diagnostics** button (Constraints group) opens a list of things that probably should not be there or are wrong, by category:
+
+- **Repeated constraints and dimensions**: same type, same references and same value.
+- **Edges drawn twice**: the same stroke repeated.
+- **Coincident points**: two different points at the same position, which stop edges from chaining.
+- **Points nobody uses** and **zero-length lines**.
+- **Redundant constraints**: searched separately with **Find redundant**, because they use the solver and on a large drawing they can take a few seconds.
+
+**View** selects and centers each finding; **Select all** selects the ones in the category. Each category offers its repair (remove, merge), which can be undone. They are warnings: nothing is fixed on its own. Repeated dimensions are not removed by the repair, because they may have a name and feed formulas: select and delete them by hand. Of the unused points only the automatic ones are removed.
 
 ## Numbering
 

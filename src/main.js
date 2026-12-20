@@ -63,6 +63,7 @@ import { iconSvg, ICONS } from './icons.js';
 import { setIconSource } from './iconpaths.js';
 setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Linea](icon:line)
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
+import { diagnose } from './diag.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
@@ -7424,6 +7425,75 @@ function warnRedundant() { // al abrir un archivo: un solo aviso, sin preguntar
   const n = r.removable.length + r.dims.length;
   if (n) toast(`${n} restricción(es) redundante(s) hacen más lento el solver: botón «Redundantes» en Restricciones`);
 }
+// ---- Diagnóstico del dibujo (diag.js): hallazgos por categoría; «Ver» selecciona y centra, y cada categoría ofrece su reparación segura ----
+let diagRed = null; // lo que halló «Buscar redundantes» (usa el solver, así que solo corre a petición)
+function diagPoints(it) {
+  const ids = [];
+  const addRef = (r) => { if (doc.pts[r]) ids.push(r); else if (doc.lines[r]) ids.push(doc.lines[r].a, doc.lines[r].b); else if (doc.circles[r]) ids.push(doc.circles[r].c); else if (doc.arcs[r]) ids.push(doc.arcs[r].c, doc.arcs[r].a, doc.arcs[r].b); };
+  if (it.k === 'pt') addRef(it.id); else if (it.k === 'ln' || it.k === 'ci' || it.k === 'ar') addRef(it.id); else if (it.k === 'co') (doc.cons[it.id]?.refs || []).forEach(addRef);
+  return ids.map((id) => doc.pts[id]).filter(Boolean);
+}
+function diagShow(items) {
+  sel = items.filter(exists);
+  const ps = sel.flatMap(diagPoints);
+  if (ps.length) {
+    const r = cv.getBoundingClientRect(), cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+    view = { s: view.s, ox: r.width / 2 - cx * view.s, oy: r.height / 2 + cy * view.s };
+  }
+  syncPanel(); draw(); persist();
+}
+function diagRender() {
+  const box = $('diagList'), cats = diagnose(doc, diagRed || { removable: [], dims: [] });
+  if (diagRed) { const c = cats.find((x) => x.id === 'redundant'); if (c) c.fix = { label: 'Quitar las que no son cotas', run: () => quitarRedundantes() }; }
+  box.textContent = '';
+  const total = cats.reduce((a, c) => a + c.items.length, 0);
+  $('diagSum').textContent = total ? `${total} hallazgo(s) en ${cats.length} categoría(s). Son avisos: revisa antes de reparar (se puede deshacer).` : 'Sin hallazgos en lo que revisa (restricciones y cotas repetidas, aristas repetidas, puntos coincidentes, puntos sin uso, líneas de longitud cero).' + (diagRed ? '' : ' Las restricciones redundantes se buscan aparte.');
+  for (const c of cats) {
+    const h = document.createElement('div'); h.style.cssText = 'margin:10px 0 2px';
+    const b = document.createElement('b'); b.textContent = `${tr(c.title)} (${c.items.length})`; h.appendChild(b);
+    const note = document.createElement('small'); note.style.cssText = 'display:block;color:var(--muted)'; note.textContent = tr(c.note);
+    const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:4px 0';
+    const all = document.createElement('button'); all.type = 'button'; all.textContent = tr('Seleccionar todo');
+    all.onclick = () => { $('dlgDiag').close(); diagShow(c.items.flatMap((i) => i.sel)); toast(`${c.items.length} seleccionado(s)`); };
+    bar.appendChild(all);
+    if (c.fix) {
+      const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'on'; fx.textContent = tr(c.fix.label);
+      fx.onclick = () => {
+        pushUndo();
+        try {
+          const msg = c.fix.run(doc);
+          sel = sel.filter(exists);
+          if (c.id !== 'dupCons' && c.id !== 'redundant') solve(doc, []);
+          afterChange(); toast(msg);
+        } catch (e) { rollback(); afterChange(); toast(String(e.message || e)); }
+        if (c.id === 'redundant') diagRed = null;
+        diagRender();
+      };
+      bar.appendChild(fx);
+    }
+    box.append(h, note, bar);
+    for (const it of c.items.slice(0, 40)) {
+      const row = document.createElement('div'); row.className = 'gm-row';
+      const tx = document.createElement('div'); tx.style.cssText = 'flex:1 1 auto;min-width:0'; tx.textContent = it.text;
+      const go = document.createElement('button'); go.type = 'button'; go.textContent = tr('Ver');
+      go.onclick = () => { $('dlgDiag').close(); diagShow(it.sel); };
+      row.append(tx, go); box.appendChild(row);
+    }
+    if (c.items.length > 40) { const m = document.createElement('small'); m.textContent = `… y ${c.items.length - 40} más (usa «Seleccionar todo»)`; box.appendChild(m); }
+  }
+}
+function quitarRedundantes() {
+  const r = redundantReport(); let quitadas = 0;
+  for (let pasada = 0, lista = r.removable; lista.length && pasada < 6; pasada++, lista = redundantReport().removable) for (const id of lista) { delete doc.cons[id]; quitadas++; }
+  const ok = (hasReactive(doc) ? settle(doc, solve, []) : solve(doc, [])).ok;
+  if (!ok) throw new Error('No se pudo: el dibujo no resuelve sin ellas; no se quitó nada');
+  return `${quitadas} restricción(es) quitada(s)`;
+}
+$('diagBtn').onclick = () => { diagRed = null; diagRender(); $('dlgDiag').showModal(); };
+$('diagRed').onclick = () => {
+  $('diagSum').textContent = 'Buscando restricciones redundantes…';
+  setTimeout(() => { try { diagRed = redundantReport(); } catch { diagRed = null; toast('No se pudo calcular'); } diagRender(); const n = diagRed ? diagRed.removable.length + diagRed.dims.length : 0; if (diagRed && !n) toast('Sin restricciones redundantes'); }, 30);
+};
 $('redCheck').onclick = () => {
   const r = redundantReport();
   if (!r.removable.length && !r.dims.length) { toast('Sin restricciones redundantes'); return; }
