@@ -24,7 +24,7 @@ import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, appl
 import { alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
-import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, diamGeom, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
+import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
 import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './vectors.js';
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
@@ -40,6 +40,7 @@ import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
 import { attachAutoPair } from './autopair.js';
 import { createMatrixEditor } from './matrixedit.js';
 import { matrixAtPos, matrixLiterals, isMatrixOnly } from './matrixgrid.js';
+import { SYMBOLS } from './symbols.js';
 import { attachGreek } from './greek.js';
 import { migrateCalcDoc, calcStmts, textReadPos } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
@@ -1939,23 +1940,35 @@ function label(c, text, x, y, id, color, italic = false, underline = false, px =
   c.save();
   c.font = `${italic ? 'italic ' : ''}${px * dpr}px ${font ? fontCss(font) : '-apple-system, system-ui, sans-serif'}`;
   c.textBaseline = 'middle'; c.textAlign = 'center';
-  // «⌀» al principio (cota de diametro): el simbolo se dibuja como vector, con la altura de las cifras de ESTA fuente (se mide el «0»), no con el glifo
-  const dia = text.startsWith(DIAM), rest = dia ? text.slice(DIAM.length) : text;
-  let G = null;
-  if (dia) { const m0 = c.measureText('0'), A = m0.actualBoundingBoxAscent / dpr, D = m0.actualBoundingBoxDescent / dpr; G = A + D > 0 ? { ...diamGeom(A + D), cy: (D - A) / 2 } : { ...diamGeom(0.72 * px), cy: 0 }; } // cy: el centro de las cifras respecto a la linea media del texto
-  const total = (G ? G.w + G.gap : 0) + c.measureText(rest).width / dpr;
+  // simbolos (⌀ ↧ ⌴ ⌵): se dibujan como vectores, con la altura de las cifras de ESTA fuente (se mide el «0»), no con el glifo
+  const segs = hasSyms(text) ? splitSyms(text) : null;
+  let H = 0, cy0 = 0;
+  if (segs) { const m0 = c.measureText('0'), A = m0.actualBoundingBoxAscent / dpr, D = m0.actualBoundingBoxDescent / dpr; if (A + D > 0) { H = A + D; cy0 = (D - A) / 2; } else H = 0.72 * px; } // cy0: el centro de las cifras respecto a la linea media del texto
+  const gapS = 0.16 * H;
+  const items = segs ? segs.map((g, k) => g.sym ? { ...g, ...symOps(g.sym, H), g0: k > 0 && !/\s$/.test(segs[k - 1].s || '') ? gapS : 0, g1: k < segs.length - 1 && !/^\s/.test(segs[k + 1].s || '') ? gapS : 0 } : { ...g, w: c.measureText(g.s).width / dpr, g0: 0, g1: 0 }) : null;
+  const total = items ? items.reduce((a, it) => a + it.g0 + it.w + it.g1, 0) : c.measureText(text).width / dpr;
   const w = total + 8 * px / 12, h = 18 * px / 12;
   if (edge) x += edge === 'l' ? w / 2 : -w / 2; // x es el borde de la caja (el lado de la llamada), con el ancho real del texto: sin hueco entre la llamada y la etiqueta
   const bx = x - w / 2, by = y - h / 2;
   c.fillStyle = labelBg; c.globalAlpha = 0.85;
   c.beginPath(); c.roundRect(bx * dpr, by * dpr, w * dpr, h * dpr, 4 * dpr); c.fill();
   c.globalAlpha = 1; c.fillStyle = color;
-  if (G) {
-    const x0 = x - total / 2, cx = x0 + G.w / 2, cy = y + 1 + G.cy; // el texto va 1 px mas abajo (+ dpr): el simbolo, con el
-    c.textAlign = 'left'; c.fillText(rest, (x0 + G.w + G.gap) * dpr, y * dpr + dpr);
-    c.strokeStyle = color; c.lineWidth = G.lw * dpr; c.lineCap = 'butt';
-    c.beginPath(); c.arc(cx * dpr, cy * dpr, G.r * dpr, 0, 2 * Math.PI); c.stroke();
-    c.beginPath(); c.moveTo((cx - G.dx) * dpr, (cy + G.H / 2) * dpr); c.lineTo((cx + G.dx) * dpr, (cy - G.H / 2) * dpr); c.stroke();
+  if (items) {
+    let x0 = x - total / 2; c.textAlign = 'left';
+    for (const it of items) {
+      x0 += it.g0;
+      if (it.sym) {
+        const cx = x0 + it.w / 2, cy = y + 1 + cy0; // el texto va 1 px mas abajo (+ dpr): el simbolo, con el
+        c.strokeStyle = color; c.lineWidth = it.lw * dpr; c.lineCap = 'butt'; c.lineJoin = 'miter';
+        for (const op of it.ops) {
+          c.beginPath();
+          if (op.c) c.arc((cx + op.c[0]) * dpr, (cy - op.c[1]) * dpr, op.c[2] * dpr, 0, 2 * Math.PI);
+          else op.l.forEach(([px2, py2], k) => (k ? c.lineTo((cx + px2) * dpr, (cy - py2) * dpr) : c.moveTo((cx + px2) * dpr, (cy - py2) * dpr)));
+          c.stroke();
+        }
+      } else c.fillText(it.s, x0 * dpr, y * dpr + dpr);
+      x0 += it.w + it.g1;
+    }
   } else c.fillText(text, x * dpr, y * dpr + dpr);
   if (underline) { const tw = total * dpr; c.strokeStyle = color; c.lineWidth = dpr; c.beginPath(); c.moveTo(x * dpr - tw / 2, (y + 8 * px / 12) * dpr); c.lineTo(x * dpr + tw / 2, (y + 8 * px / 12) * dpr); c.stroke(); } // cota a escala: subrayada
   c.restore();
@@ -4052,11 +4065,28 @@ const LEN_UNITS = ['mm', 'cm', 'm', 'in', 'ft'];
 const KEYS = [['π', 'π'], ['√', '√('], ['sin', 'sin('], ['cos', 'cos('], ['tan', 'tan('], ['^', '^'], ['(', '('], [')', ')'], ['×', '*'], ['÷', '/']];
 // kind: 'len' (distancias, radios) o 'angle' (grados; lo que lleve π se pasa de radianes a grados)
 // sopt: false (sin escala) o { scale0: escala actual como texto, measured: medida del dibujo } (cotas de distancia, radio y diametro).
+// Barras de simbolos bajo los campos de texto: un boton por simbolo del registro (symbols.js) y ° ±; insertan en el cursor el caracter, o «\nombre » si
+// el simbolo no tiene caracter Unicode. Se dibujan con sus trazos (los glifos de los simbolos de dibujo casi no existen en las fuentes).
+for (const bar of document.querySelectorAll('.symbar')) {
+  const tgt = $(bar.dataset.for);
+  const items = [...SYMBOLS.map((e) => ({ ins: e.ch || '\\' + e.names[0] + ' ', tip: e.name, sym: e.id })), { ins: '°', tip: 'Grados' }, { ins: '±', tip: 'Más o menos' }];
+  for (const it of items) {
+    const b = document.createElement('button'); b.type = 'button'; b.title = it.tip;
+    if (it.sym) {
+      const o = symOps(it.sym, 12), W = o.w + 2, pts = (l) => l.map(([x, y]) => `${(x + W / 2).toFixed(2)},${(9 - y).toFixed(2)}`).join(' ');
+      b.innerHTML = `<svg width="${Math.round(W * 1.4)}" height="18" viewBox="0 0 ${W.toFixed(2)} 18" fill="none" stroke="currentColor" stroke-width="${o.lw.toFixed(2)}">${o.ops.map((op) => (op.c ? `<circle cx="${(op.c[0] + W / 2).toFixed(2)}" cy="${(9 - op.c[1]).toFixed(2)}" r="${op.c[2].toFixed(2)}"/>` : `<polyline points="${pts(op.l)}"/>`)).join('')}</svg>`;
+    } else b.textContent = it.ins;
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // no quita el foco del campo
+    b.addEventListener('click', () => { const a = tgt.selectionStart ?? tgt.value.length, z = tgt.selectionEnd ?? a; tgt.setRangeText(it.ins, a, z, 'end'); tgt.focus(); tgt.dispatchEvent(new Event('input', { bubbles: true })); });
+    bar.appendChild(b);
+  }
+}
 function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = 'deg', sopt = false) {
   dlgScale = null; dlgScaleExpr = null; dlgDU = null; dlgSrep = false; dlgLabel = null; dlgFs = null;
   const fsAsk = dlgFsAsk; dlgFsAsk = null; const fontAsk = dlgFontAsk; dlgFontAsk = ''; dlgFont = undefined;
   const layAsk = dlgLayAsk; dlgLayAsk = undefined; dlgLay = undefined;
   const scaleOk = !!sopt;
+  $('dlgSym').style.display = scaleOk ? 'flex' : 'none'; // la etiqueta libre [..] de una cota admite simbolos
   const raw = () => splitLabel($('dlgInput').value).body, lblTail = () => { const l = splitLabel($('dlgInput').value).lbl; return l ? `[${l}]` : ''; }; // la etiqueta libre va aparte de la escala y del valor
   return new Promise((resolve) => {
     const dlg = $('dlg'), inp = $('dlgInput'), chk = $('dlgRef'), prev = $('dlgPrev');

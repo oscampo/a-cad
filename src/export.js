@@ -3,7 +3,7 @@ import { dashFromPattern, norm, splineBezier } from './geom.js';
 import { textFrame, textCorners, textPose, shownText, textValue, runsOf, plainText, framePrims, LINE_SPACING, fontCss, TEXT_BG_PAD } from './text.js';
 import { vecArrow } from './vectors.js';
 import { centerMarks, CM_W, cmDirs } from './centers.js';
-import { layoutDim, lblIsMath, lblPlain, leadBody, leadBodies, leadLabelPlace, ARROW, ARROW_HW, DIAM, diamGeom } from './dims.js';
+import { layoutDim, lblIsMath, lblPlain, leadBody, leadBodies, leadLabelPlace, ARROW, ARROW_HW, DIAM, hasSyms, splitSyms, symOps } from './dims.js';
 
 const DIM_KINDS = new Set(['DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD', 'LEAD']); // LEAD: lineas indicativas (anotaciones)
 const approx = (ln) => 0.6 * ln.length; // ancho aproximado de texto (por altura 1)
@@ -89,11 +89,24 @@ function dimSvg(L, color, leadAttrs = null) {
     const b = labelBox(L.label);
     out.push(`<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="3" fill="#fff" fill-opacity="0.85"/>`);
     const lt = lblTxt(L.label.text), px = L.label.px || 12, ff = L.label.font ? fontCss(L.label.font).replace(/"/g, "'") : 'sans-serif';
-    if (lt.startsWith(DIAM)) { // cota de diametro: el simbolo va como vector, de la altura de las cifras (no el glifo de la fuente, que cambia de una a otra)
-      const G = diamGeom(0.72 * px), rest = lt.slice(DIAM.length), total = G.w + G.gap + approx(rest) * px, x0 = L.label.edge === 'l' ? L.label.x + 4 * px / 12 : L.label.edge === 'r' ? L.label.x - 4 * px / 12 - total : L.label.x - total / 2, cx = x0 + G.w / 2, cy = L.label.y;
-      out.push(`<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(G.r)}" fill="none" stroke="${color}" stroke-width="${n(G.lw)}"/>`);
-      out.push(`<line x1="${n(cx - G.dx)}" y1="${n(cy + G.H / 2)}" x2="${n(cx + G.dx)}" y2="${n(cy - G.H / 2)}" stroke="${color}" stroke-width="${n(G.lw)}"/>`);
-      out.push(`<text x="${n(x0 + G.w + G.gap)}" y="${n(L.label.y)}" font-family="${ff}" font-size="${n(px)}" text-anchor="start" dominant-baseline="central"${L.label.italic ? ' font-style="italic"' : ''}${L.label.underline ? ' text-decoration="underline"' : ''} fill="${color}">${esc(rest)}</text>`);
+    if (hasSyms(lt)) { // simbolos (⌀ ↧ ⌴ ⌵): van como vectores, de la altura de las cifras (no el glifo de la fuente, que cambia de una a otra o no existe)
+      const H = 0.72 * px, gapS = 0.16 * H, segs = splitSyms(lt);
+      const items = segs.map((g, k) => g.sym ? { ...g, ...symOps(g.sym, H), g0: k > 0 && !/\s$/.test(segs[k - 1].s || '') ? gapS : 0, g1: k < segs.length - 1 && !/^\s/.test(segs[k + 1].s || '') ? gapS : 0 } : { ...g, w: approx(g.s) * px, g0: 0, g1: 0 });
+      const total = items.reduce((a, it) => a + it.g0 + it.w + it.g1, 0);
+      let x0 = L.label.edge === 'l' ? L.label.x + 4 * px / 12 : L.label.edge === 'r' ? L.label.x - 4 * px / 12 - total : L.label.x - total / 2;
+      const cy = L.label.y;
+      for (const it of items) {
+        x0 += it.g0;
+        if (it.sym) {
+          const cx = x0 + it.w / 2;
+          for (const op of it.ops) {
+            if (op.c) out.push(`<circle cx="${n(cx + op.c[0])}" cy="${n(cy - op.c[1])}" r="${n(op.c[2])}" fill="none" stroke="${color}" stroke-width="${n(it.lw)}"/>`);
+            else if (op.l.length === 2) out.push(`<line x1="${n(cx + op.l[0][0])}" y1="${n(cy - op.l[0][1])}" x2="${n(cx + op.l[1][0])}" y2="${n(cy - op.l[1][1])}" stroke="${color}" stroke-width="${n(it.lw)}"/>`);
+            else out.push(`<polyline points="${op.l.map(([a, b]) => `${n(cx + a)},${n(cy - b)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${n(it.lw)}"/>`);
+          }
+        } else out.push(`<text x="${n(x0)}" y="${n(L.label.y)}" font-family="${ff}" font-size="${n(px)}" text-anchor="start" dominant-baseline="central"${L.label.italic ? ' font-style="italic"' : ''}${L.label.underline ? ' text-decoration="underline"' : ''} fill="${color}">${esc(it.s)}</text>`);
+        x0 += it.w + it.g1;
+      }
     } else out.push(`<text x="${n(L.label.edge === 'l' ? L.label.x + 4 * px / 12 : L.label.edge === 'r' ? L.label.x - 4 * px / 12 : L.label.x)}" y="${n(L.label.y)}" font-family="${ff}" font-size="${n(px)}" text-anchor="${L.label.edge === 'l' ? 'start' : L.label.edge === 'r' ? 'end' : 'middle'}" dominant-baseline="central"${L.label.italic ? ' font-style="italic"' : ''}${L.label.underline ? ' text-decoration="underline"' : ''} fill="${color}">${esc(lt)}</text>`);
   }
   return out;
