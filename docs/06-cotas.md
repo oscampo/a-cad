@@ -262,6 +262,12 @@ El color solo se ve en pantalla: los puntos no salen en las exportaciones.
 
 **Exportación.** En el SVG y el DXF una etiqueta con fórmula sale como texto plano.
 
+## Símbolos de taladro
+
+En una **etiqueta libre**, en una **línea indicativa** y en un **texto** se pueden escribir los símbolos de taladro: **⌀** diámetro, **↧** profundidad, **⌴** abocardado y **⌵** avellanado. Los campos de texto traen una barra con los botones (⌀, profundidad, abocardado, avellanado, ° y ±) que insertan el símbolo donde está el cursor. Una nota típica de taladro: `M8 ↧ 16 ⌵ 20`.
+
+Los símbolos no salen de la fuente: se dibujan con trazos, con las proporciones de **ISO 7083:2021** (tabla 6, de ISO 129-1) y de la altura de las cifras del texto. Por eso se ven igual en cualquier fuente y en cualquier dispositivo, y en el SVG y el DXF salen como líneas, no como letras. En el campo donde escribes, en cambio, el símbolo se ve con la fuente del sistema (en un iPad, un ⌴ o ⌵ puede verse como un cuadro vacío), pero el dibujo es el correcto.
+
 ## Tamaño de letra de las cotas
 
 **Tamaño de letra de las cotas**: con **Configuración → Cotas con la letra de los textos** (activada en los documentos nuevos), la letra de las cotas se mide como la de los textos.

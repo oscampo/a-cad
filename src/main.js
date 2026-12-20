@@ -24,7 +24,7 @@ import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, appl
 import { alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
-import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
+import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, DEPTH, CBORE, CSINK, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
 import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './vectors.js';
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
@@ -4064,11 +4064,26 @@ const LEN_UNITS = ['mm', 'cm', 'm', 'in', 'ft'];
 const KEYS = [['π', 'π'], ['√', '√('], ['sin', 'sin('], ['cos', 'cos('], ['tan', 'tan('], ['^', '^'], ['(', '('], [')', ')'], ['×', '*'], ['÷', '/']];
 // kind: 'len' (distancias, radios) o 'angle' (grados; lo que lleve π se pasa de radianes a grados)
 // sopt: false (sin escala) o { scale0: escala actual como texto, measured: medida del dibujo } (cotas de distancia, radio y diametro).
+// Barras de simbolos (⌀ ↧ ⌴ ⌵ ° ±) bajo los campos de texto: insertan en el cursor. Los de taladro se dibujan con sus trazos (los glifos casi no existen en las fuentes).
+for (const bar of document.querySelectorAll('.symbar')) {
+  const tgt = $(bar.dataset.for);
+  for (const [ch, tip] of [[DIAM, 'Diámetro'], [DEPTH, 'Profundidad'], [CBORE, 'Abocardado'], [CSINK, 'Avellanado'], ['°', 'Grados'], ['±', 'Más o menos']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.title = tip;
+    if (hasSyms(ch)) {
+      const o = symOps(ch, 12), W = o.w + 2, pts = (l) => l.map(([x, y]) => `${(x + W / 2).toFixed(2)},${(9 - y).toFixed(2)}`).join(' ');
+      b.innerHTML = `<svg width="${Math.round(W * 1.4)}" height="18" viewBox="0 0 ${W.toFixed(2)} 18" fill="none" stroke="currentColor" stroke-width="${o.lw.toFixed(2)}">${o.ops.map((op) => (op.c ? `<circle cx="${(op.c[0] + W / 2).toFixed(2)}" cy="${(9 - op.c[1]).toFixed(2)}" r="${op.c[2].toFixed(2)}"/>` : `<polyline points="${pts(op.l)}"/>`)).join('')}</svg>`;
+    } else b.textContent = ch;
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // no quita el foco del campo
+    b.addEventListener('click', () => { const a = tgt.selectionStart ?? tgt.value.length, z = tgt.selectionEnd ?? a; tgt.setRangeText(ch, a, z, 'end'); tgt.focus(); tgt.dispatchEvent(new Event('input', { bubbles: true })); });
+    bar.appendChild(b);
+  }
+}
 function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = 'deg', sopt = false) {
   dlgScale = null; dlgScaleExpr = null; dlgDU = null; dlgSrep = false; dlgLabel = null; dlgFs = null;
   const fsAsk = dlgFsAsk; dlgFsAsk = null; const fontAsk = dlgFontAsk; dlgFontAsk = ''; dlgFont = undefined;
   const layAsk = dlgLayAsk; dlgLayAsk = undefined; dlgLay = undefined;
   const scaleOk = !!sopt;
+  $('dlgSym').style.display = scaleOk ? 'flex' : 'none'; // la etiqueta libre [..] de una cota admite simbolos
   const raw = () => splitLabel($('dlgInput').value).body, lblTail = () => { const l = splitLabel($('dlgInput').value).lbl; return l ? `[${l}]` : ''; }; // la etiqueta libre va aparte de la escala y del valor
   return new Promise((resolve) => {
     const dlg = $('dlg'), inp = $('dlgInput'), chk = $('dlgRef'), prev = $('dlgPrev');

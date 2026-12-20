@@ -5,6 +5,7 @@ import { parse } from './asciimath.js';
 import { runsOf } from './tvars.js';
 import { hasMd, mdInline, mdBlock, H_SIZE, calloutOf, LINK_COLOR, MUTED_COLOR } from './markdown.js';
 import { iconStrokes } from './iconpaths.js';
+import { hasSyms, splitSyms, symOps, symAdvance } from './symbols.js';
 
 // Icono en un texto (![Linea](icon:line)): ocupa ICON_W de ancho (en alturas de letra), se dibuja en un cuadro de ICON_BOX centrado,
 // con su borde de arriba ICON_TOP por encima de la linea base.
@@ -324,9 +325,22 @@ export function layoutMath(src, disp, measure) {
 // opt.reflow: el texto va en una pagina (con opt.maxW, el ancho hasta el margen: una linea que no cabe se parte en los espacios).
 // Cada salto de linea es siempre un salto de linea (ver joinLines).
 const CACHE = new WeakMap();
-export function layoutText(text, measure, font, opt = {}) {
-  let m = CACHE.get(measure);
-  if (!m) { m = new Map(); CACHE.set(measure, m); }
+// Simbolos de taladro (\u2300 \u21A7 \u2334 \u2335) dentro de un texto: ocupan su ancho vectorial (por la altura de las cifras, 0,72 de la letra), no el del glifo de la fuente.
+const SYM_H = 0.72, SYM_MEAS = new WeakMap();
+const symMeasure = (m) => { let w = SYM_MEAS.get(m); if (!w) { w = (s, f, it) => (hasSyms(s) ? splitSyms(s).reduce((a, g) => a + (g.sym ? symAdvance(g.sym, SYM_H) : m(g.s, f, it)), 0) : m(s, f, it)); SYM_MEAS.set(m, w); } return w; };
+// Trazos del simbolo en el sistema del layout (y hacia abajo): centrado en cx, a la altura media de las cifras sobre la linea base
+function symPrims(sym, cx, base, sz, col) {
+  const H = SYM_H * sz, o = symOps(sym, H), lw = (sym === '\u2300' ? 0.12 : 0.1) * H, cy = base - H / 2, out = [];
+  for (const op of o.ops) {
+    const pts = op.c ? Array.from({ length: 25 }, (_, i) => [cx + op.c[0] + op.c[2] * Math.cos((i * Math.PI) / 12), cy - op.c[1] + op.c[2] * Math.sin((i * Math.PI) / 12)]) : op.l.map(([x, y]) => [cx + x, cy - y]);
+    out.push({ k: 'p', pts, lw, ...(col ? { col } : {}) });
+  }
+  return out;
+}
+export function layoutText(text, measure0, font, opt = {}) {
+  const measure = symMeasure(measure0);
+  let m = CACHE.get(measure0);
+  if (!m) { m = new Map(); CACHE.set(measure0, m); }
   const key = (font || '') + '\u0001' + (opt.reflow ? 'r' : '') + (opt.maxW > 0 ? Math.round(opt.maxW * 100) : '') + '\u0001' + (opt.grid ? JSON.stringify(opt.grid) : text);
   let r = m.get(key);
   if (!r) { if (m.size > 300) m.clear(); r = compute(text, measure, font, opt); m.set(key, r); }
@@ -639,6 +653,12 @@ function compute(text, measure, font, opt = {}) {
           if (u.icon) { // icono de la app: sus trazos de 24x24 escalados a la letra (de la altura de una mayuscula a un poco bajo la linea base)
             const z = runSz(u, sz), S = ICON_BOX * z, x0 = xx + ((ICON_W - ICON_BOX) / 2) * z, y0 = (u.sup ? base - 0.4 * sz : base) - ICON_TOP * z;
             for (const st of iconStrokes(u.icon) || []) prims.push({ k: 'p', pts: st.pts.map(([px, py]) => [x0 + (px / 24) * S, y0 + (py / 24) * S]), lw: (2 / 24) * S, ...(col ? { col } : {}), ...(st.fill ? { fill: true } : {}), ...(st.op < 1 ? { op: st.op } : {}) });
+          } else if (hasSyms(u.s)) { // con simbolos: los trozos de texto y los simbolos (vectores) uno tras otro
+            const zz = runSz(u, sz), yy = u.sup ? base - 0.4 * sz : base; let px = xx;
+            for (const g of splitSyms(u.s)) {
+              if (g.sym) { const adv = symAdvance(g.sym, SYM_H * zz); prims.push(...symPrims(g.sym, px + adv / 2, yy, zz, col)); px += adv; }
+              else { const gw = measure(g.s, runFont(u), u.it) * zz * (u.b ? 1.06 : 1); prims.push({ k: 't', s: g.s, x: px, y: yy, sz: zz, w: gw, it: u.it, font: runFont(u), ...(u.b ? { bold: true } : {}), ...(col ? { col } : {}) }); px += gw; }
+            }
           } else prims.push({ k: 't', s: u.s, x: xx, y: u.sup ? base - 0.4 * sz : base, sz: runSz(u, sz), w: uw, it: u.it, font: runFont(u), ...(u.b ? { bold: true } : {}), ...(col ? { col } : {}) });
           if (u.st) prims.push({ k: 'p', pts: [[xx, base - 0.3 * sz], [xx + uw, base - 0.3 * sz]], lw: 0.06 * sz });
           if (u.link) {

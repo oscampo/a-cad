@@ -1,4 +1,4 @@
-<!-- es: a8050a89b7 -->
+<!-- es: 53bf6d28c9 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -262,6 +262,12 @@ The color is only visible on screen: points do not appear in exports.
 **Editing and removing.** When you edit the dimension it is shown in full; to remove it, delete the bracket.
 
 **Export.** In the SVG and the DXF a label with a formula comes out as plain text.
+
+## Drilling symbols
+
+In a **free label**, a **leader line** and a **text** you can type the drilling symbols: **⌀** diameter, **↧** depth, **⌴** counterbore and **⌵** countersink. The text fields have a bar with buttons (⌀, depth, counterbore, countersink, ° and ±) that insert the symbol at the cursor. A typical drilling note: `M8 ↧ 16 ⌵ 20`.
+
+The symbols do not come from the font: they are drawn with strokes, with the proportions of **ISO 7083:2021** (table 6, from ISO 129-1) and the height of the text digits. So they look the same in any font and on any device, and in the SVG and DXF they come out as lines, not letters. In the field where you type, the symbol is shown with the system font (on an iPad, a ⌴ or ⌵ may look like an empty box), but the drawing is correct.
 
 ## Dimension font size
 
