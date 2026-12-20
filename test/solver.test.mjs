@@ -223,6 +223,25 @@ t('dividir: segmento horizontal con 2 puntos hereda H y mantiene la recta', () =
   near(d.pts[q].y, 0, 1e-6); near(d.pts[p].y, 0, 1e-6); near(d.pts[b].y, 0, 1e-6);
 });
 
+t('dividir: PERP, PAR y ANG van solo en el primer trozo (nada redundante ni cotas repetidas) y el resto sigue la recta', () => {
+  const d = newDoc();
+  const o = addPoint(d, 0, 0), a = addPoint(d, 30, 4), b = addPoint(d, -3, 30), a1 = addPoint(d, 10, 4 / 3), a2 = addPoint(d, 20, 8 / 3), b1 = addPoint(d, -1, 10), c = addPoint(d, 50, 0), e = addPoint(d, 80, 4), f = addPoint(d, 60, 4 / 3);
+  d.pts[o].fixed = true; d.pts[c].fixed = true;
+  const L1 = addLine(d, o, a, {}), L2 = addLine(d, o, b, {}), L3 = addLine(d, c, e, {});
+  addCon(d, { t: 'PERP', refs: [L1, L2] }); addCon(d, { t: 'PAR', refs: [L1, L3] });
+  addCon(d, { t: 'ANG', refs: [L1, L2], v: 90, name: 'A1' });
+  addCon(d, { t: 'PONL', refs: [a1, L1] }); addCon(d, { t: 'PONL', refs: [a2, L1] }); addCon(d, { t: 'PONL', refs: [b1, L2] }); addCon(d, { t: 'PONL', refs: [f, L3] });
+  const r1 = splitElement(d, L1, [a1, a2]), r2 = splitElement(d, L2, [b1]), r3 = splitElement(d, L3, [f]);
+  assert.ok(r1.ok && r2.ok && r3.ok);
+  const n = (ty) => Object.values(d.cons).filter((k) => k.t === ty).length;
+  assert.equal(n('PERP'), 1, 'una sola perpendicular, no una por cada par de trozos'); assert.equal(n('ANG'), 1, 'una sola cota de ángulo'); assert.equal(n('PAR'), 1, 'un solo paralelismo');
+  assert.deepEqual(redundantCons(d), [], 'sin restricciones redundantes');
+  assert.ok(solve(d, [{ id: a, x: 30, y: 12 }]).ok);
+  const dir = (l) => { const q = d.lines[l]; return Math.atan2(d.pts[q.b].y - d.pts[q.a].y, d.pts[q.b].x - d.pts[q.a].x); };
+  for (const l of r1.pieces) for (const m of r2.pieces) near(Math.abs(Math.sin(dir(l) - dir(m))), 1, 1e-6);
+  for (const l of r1.pieces) for (const m of r3.pieces) near(Math.sin(dir(l) - dir(m)), 0, 1e-6);
+});
+
 t('dividir: segmento inclinado conserva la recta y reasigna puntos', () => {
   const d = newDoc();
   const a = addPoint(d, 0, 0), b = addPoint(d, 30, 15), p = addPoint(d, 10, 5), m = addPoint(d, 25, 12.5);

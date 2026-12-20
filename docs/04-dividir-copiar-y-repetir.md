@@ -12,7 +12,7 @@ Aprende a partir un elemento en tramos y a repetir geometría con matrices linea
 
 Si no seleccionas puntos, lo divide en **n partes iguales**:
 
-- En líneas, cada parte queda con restricción de igual longitud.
+- En líneas, cada parte queda con restricción de igual longitud. El paralelismo, la perpendicularidad y la cota de ángulo de la línea original se quedan solo en el primer trozo (los trozos siguen la misma recta).
 - En arcos y círculos no queda restricción de igual ángulo.
 
 ## Fusionar y disolver puntos
