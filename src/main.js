@@ -1961,6 +1961,7 @@ function label(c, text, x, y, id, color, italic = false, underline = false, px =
         c.strokeStyle = color; c.lineWidth = it.lw * dpr; c.lineCap = 'butt'; c.lineJoin = 'miter';
         for (const op of it.ops) {
           c.beginPath();
+          if (op.p) { c.fillStyle = color; op.p.forEach(([px2, py2], k) => (k ? c.lineTo((cx + px2) * dpr, (cy - py2) * dpr) : c.moveTo((cx + px2) * dpr, (cy - py2) * dpr))); c.closePath(); c.fill(); c.lineWidth = 0.05 * H * dpr; c.lineJoin = 'round'; c.stroke(); continue; }
           if (op.c) c.arc((cx + op.c[0]) * dpr, (cy - op.c[1]) * dpr, op.c[2] * dpr, 0, 2 * Math.PI);
           else op.l.forEach(([px2, py2], k) => (k ? c.lineTo((cx + px2) * dpr, (cy - py2) * dpr) : c.moveTo((cx + px2) * dpr, (cy - py2) * dpr)));
           c.stroke();
