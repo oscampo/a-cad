@@ -1169,9 +1169,14 @@ export function redundantCons(doc) {
   const res = solveLoop(doc, null, null, F);
   const red = new Set(res.redundant || []);
   if (!red.size) return [];
+  // las igualdades de radio que crea Dividir (chain) son estructurales: sin ellas los radios de los trozos quedan fijos. El solver
+  // reparte la redundancia entre ellas y la cota de radio de esos trozos, asi que ninguna de las dos se ofrece quitar.
+  const chained = new Set();
+  for (const k of Object.values(doc.cons)) if (k.chain) for (const r of k.refs) chained.add(r);
   const out = [];
   for (const [id, k] of Object.entries(doc.cons)) {
-    if (k.ref) continue;
+    if (k.ref || k.chain) continue;
+    if ((k.t === 'RAD' || k.t === 'EQR') && k.refs.some((r) => chained.has(r))) continue;
     const ids = conPrims(doc, id, k).map((q) => q.id);
     if (ids.length && ids.every((q) => red.has(q))) out.push(id);
   }
