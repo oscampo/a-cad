@@ -291,6 +291,8 @@ No es geometría: es una propiedad del círculo o del arco. La marca sigue al el
 
 ![Línea de centro](icons/centerline.svg) Selecciona las **dos aristas** de un cilindro (el agujero o el vástago visto de lado: dos líneas casi paralelas) y toca **Línea de centro**: se crea su eje, una línea de tipo «eje» fino a media distancia entre las dos, que sobresale **3 mm** por cada extremo. Si las aristas se dibujaron en sentido contrario, da igual.
 
+**Alargar y acortar**: selecciona la línea y arrastra cualquiera de sus extremos a lo largo del eje; el extremo se queda donde lo sueltes (aunque te salgas un poco de lado, vuelve al eje) y esa longitud **se recuerda**: si luego mueves las aristas o cambias el diámetro, cada extremo conserva su distancia respecto de la arista. Se puede dejar más corta que el cilindro, pero no casi sin largo. Arrastrar el eje entero de lado lo devuelve a su sitio.
+
 Es una línea normal (se selecciona, se borra, cambia de capa o de estilo, sale en SVG y DXF) con una diferencia: **sigue a las dos aristas**. Si las mueves, las giras o cambias el diámetro, el eje se recalcula solo; no añade restricciones ni pesa en el solver. Si borras una de las aristas, queda como línea ordinaria. Una copia o matriz que incluya las dos aristas y el eje lleva un eje atado a sus copias; si solo copias una de las aristas, la copia del eje queda ordinaria.
 
 Se rechaza si las líneas se separan más de 15° entre sí (no son un cilindro) o si ya hay una línea de centro entre esas dos. Partir una arista con Dividir la suelta (el eje queda ordinario), porque la arista original deja de existir.

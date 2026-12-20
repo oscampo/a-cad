@@ -89,4 +89,32 @@ t('copiar las aristas y su eje: la copia sigue a las copias; si no se copian las
   assert.equal(sueltas.length, 1); assert.equal(sueltas[0][1].axis, undefined, 'solo una arista copiada: ordinaria');
 });
 
+t('se puede alargar y acortar arrastrando un extremo: el cambio se recuerda y sobrevive a cambios de las aristas', () => {
+  const { d, b1, b2, la, lb } = pair();
+  const r = addCenterline(d, la, lb), l = d.lines[r.id], a = d.pts[l.a], b = d.pts[l.b];
+  a.y = -10; a.x = 9; // el usuario arrastra el extremo de abajo: mas largo (y se sale del eje)
+  updateCenterlines(d);
+  near(a.y, -10, 1e-9, 'alargado'); near(a.x, 5, 1e-9, 'vuelve al eje'); near(b.y, 20 + CL_EXT, 1e-9, 'el otro extremo no cambia');
+  b.y = 18; // el de arriba se acorta, por dentro del cilindro
+  updateCenterlines(d);
+  near(b.y, 18, 1e-9, 'acortado');
+  d.pts[b1].x = 14; d.pts[b2].x = 14; // el cilindro engorda: las extensiones guardadas se mantienen
+  updateCenterlines(d);
+  near(a.y, -10, 1e-9); near(b.y, 18, 1e-9); near(a.x, 7); near(b.x, 7);
+  d.pts[d.lines[lb].b].y = 30; // la arista crece 10 hacia arriba: el extremo superior la acompana (extension -2 respecto de ella)
+  updateCenterlines(d);
+  near(b.y, 28, 1e-9, 'sigue el extremo de la arista con su extension');
+});
+
+t('arrastrar el eje de lado lo devuelve a su sitio; dejarlo casi sin largo se ignora', () => {
+  const { d, la, lb } = pair();
+  const r = addCenterline(d, la, lb), l = d.lines[r.id], a = d.pts[l.a], b = d.pts[l.b];
+  a.x += 4; b.x += 4;
+  updateCenterlines(d);
+  near(a.x, 5); near(b.x, 5); near(a.y, -CL_EXT); near(b.y, 20 + CL_EXT);
+  b.y = a.y + 0.05; // casi sin largo
+  updateCenterlines(d);
+  near(b.y, 20 + CL_EXT, 1e-9, 'se ignora');
+});
+
 console.log(`\n${passed} pruebas pasaron`);

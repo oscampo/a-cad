@@ -10,8 +10,11 @@ export const CL_MAX_DEG = 15; // mas de esto entre las dos aristas ya no es un c
 
 const dirOf = (doc, l) => { const a = doc.pts[l.a], b = doc.pts[l.b]; const d = Math.hypot(b.x - a.x, b.y - a.y); return d < 1e-9 ? null : { x: (b.x - a.x) / d, y: (b.y - a.y) / d }; };
 
-// Eje entre dos lineas casi paralelas: { a:{x,y}, b:{x,y}, deg } o null. El eje pasa a media distancia y cubre las dos aristas mas ext por cada lado.
+// Eje entre dos lineas casi paralelas: { a, b, deg, c, u, s0, s1 } o null. El eje pasa a media distancia y cubre las dos aristas mas ext por cada
+// lado (ext: un numero para los dos extremos o [e0, e1]). c = punto por el que pasa, u = su direccion unitaria, s0 y s1 = donde empiezan y acaban
+// las aristas medidos desde c a lo largo de u (sin la extension).
 export function axisBetween(doc, la, lb, ext = CL_EXT) {
+  const [e0, e1] = Array.isArray(ext) ? ext : [ext, ext];
   const A = doc.lines[la], B = doc.lines[lb];
   if (!A || !B) return null;
   const ua = dirOf(doc, A), ub = dirOf(doc, B);
@@ -24,8 +27,8 @@ export function axisBetween(doc, la, lb, ext = CL_EXT) {
   const P = [doc.pts[A.a], doc.pts[A.b], doc.pts[B.a], doc.pts[B.b]];
   const cx = (P[0].x + P[1].x + P[2].x + P[3].x) / 4, cy = (P[0].y + P[1].y + P[2].y + P[3].y) / 4; // por el centro de las cuatro puntas: a media distancia
   const s = P.map((q) => (q.x - cx) * ux + (q.y - cy) * uy);
-  const s0 = Math.min(...s) - ext, s1 = Math.max(...s) + ext;
-  return { a: { x: cx + ux * s0, y: cy + uy * s0 }, b: { x: cx + ux * s1, y: cy + uy * s1 }, deg };
+  const m0 = Math.min(...s), m1 = Math.max(...s), s0 = m0 - e0, s1 = m1 + e1;
+  return { a: { x: cx + ux * s0, y: cy + uy * s0 }, b: { x: cx + ux * s1, y: cy + uy * s1 }, deg, c: { x: cx, y: cy }, u: { x: ux, y: uy }, s0: m0, s1: m1 };
 }
 
 // Crea la linea de centro entre dos aristas. Devuelve { ok, id } o { ok:false, msg }.
@@ -36,21 +39,36 @@ export function addCenterline(doc, la, lb, ext = CL_EXT) {
   if (ax.deg > CL_MAX_DEG) return { ok: false, msg: 'Las líneas no son paralelas: no representan un cilindro' };
   for (const o of Object.values(doc.lines)) if (o.axis && o.axis.includes(la) && o.axis.includes(lb)) return { ok: false, msg: 'Ya hay una línea de centro entre esas dos líneas' };
   const pa = addPoint(doc, ax.a.x, ax.a.y, true), pb = addPoint(doc, ax.b.x, ax.b.y, true);
-  const id = addLine(doc, pa, pb, { ltype: 'eje', w: 1, axis: [la, lb], ...(ext !== CL_EXT ? { axext: ext } : {}) });
+  const id = addLine(doc, pa, pb, { ltype: 'eje', w: 1, axis: [la, lb], axe: [ext, ext], axp: [ax.a.x, ax.a.y, ax.b.x, ax.b.y] });
   return { ok: true, id };
 }
 
+const EPS = 1e-9, MIN_LEN = 0.2; // la linea no puede quedar casi sin largo
+
 // Recoloca los extremos de todas las lineas de centro segun sus aristas. Una linea de centro cuya arista ya no existe se suelta (queda ordinaria).
-// Devuelve cuantas movio.
+// Los extremos se pueden arrastrar para alargar o acortar el eje: si las aristas no cambiaron desde el ultimo calculo (axp) y un extremo se movio,
+// el movimiento se guarda como la nueva extension de ese lado (axe) y el extremo vuelve al eje; si las aristas si cambiaron, se recalcula con las
+// extensiones guardadas. Devuelve cuantas movio.
 export function updateCenterlines(doc) {
   let n = 0;
   for (const l of Object.values(doc.lines)) {
     if (!l.axis) continue;
     const [la, lb] = l.axis;
-    if (!doc.lines[la] || !doc.lines[lb]) { delete l.axis; delete l.axext; continue; }
-    const ax = axisBetween(doc, la, lb, l.axext ?? CL_EXT);
+    if (!doc.lines[la] || !doc.lines[lb]) { delete l.axis; delete l.axe; delete l.axp; delete l.axext; continue; }
     const a = doc.pts[l.a], b = doc.pts[l.b];
+    let e = l.axe || [l.axext ?? CL_EXT, l.axext ?? CL_EXT];
+    let ax = axisBetween(doc, la, lb, e);
     if (!ax || !a || !b) continue;
+    const p = l.axp;
+    const same = p && Math.abs(p[0] - ax.a.x) < 1e-7 && Math.abs(p[1] - ax.a.y) < 1e-7 && Math.abs(p[2] - ax.b.x) < 1e-7 && Math.abs(p[3] - ax.b.y) < 1e-7;
+    if (same && (Math.abs(a.x - p[0]) > EPS || Math.abs(a.y - p[1]) > EPS || Math.abs(b.x - p[2]) > EPS || Math.abs(b.y - p[3]) > EPS)) {
+      const sa = (a.x - ax.c.x) * ax.u.x + (a.y - ax.c.y) * ax.u.y, sb = (b.x - ax.c.x) * ax.u.x + (b.y - ax.c.y) * ax.u.y;
+      let e0 = ax.s0 - sa, e1 = sb - ax.s1;
+      if (ax.s1 + e1 - (ax.s0 - e0) < MIN_LEN) { e0 = e[0]; e1 = e[1]; } // arrastrados uno contra otro: se ignora
+      e = [e0, e1]; ax = axisBetween(doc, la, lb, e);
+      l.axe = e; delete l.axext;
+    }
+    l.axp = [ax.a.x, ax.a.y, ax.b.x, ax.b.y];
     if (a.x !== ax.a.x || a.y !== ax.a.y || b.x !== ax.b.x || b.y !== ax.b.y) { a.x = ax.a.x; a.y = ax.a.y; b.x = ax.b.x; b.y = ax.b.y; n++; }
   }
   return n;

@@ -1,4 +1,4 @@
-<!-- es: 1cfff78793 -->
+<!-- es: a8050a89b7 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -291,6 +291,8 @@ It is not geometry: it is a property of the circle or arc. The mark follows the 
 ## Center line
 
 ![Center line](../icons/centerline.svg) Select the **two edges** of a cylinder (a hole or a shank seen from the side: two nearly parallel lines) and tap **Center line**: its axis is created, a thin «axis» linetype line halfway between the two, sticking out **3 mm** at each end. It does not matter if the edges were drawn in opposite directions.
+
+**Lengthen and shorten**: select the line and drag either end along the axis; the end stays where you drop it (if you drift sideways it snaps back to the axis) and that length is **remembered**: if you later move the edges or change the diameter, each end keeps its distance from the edge. It can be made shorter than the cylinder, but not almost zero-length. Dragging the whole axis sideways puts it back in place.
 
 It is an ordinary line (you can select it, delete it, change its layer or style, and it goes out in SVG and DXF) with one difference: it **follows the two edges**. If you move them, rotate them or change the diameter, the axis recalculates itself; it adds no constraints and puts no load on the solver. If you delete one of the edges, it stays as an ordinary line. A copy or array that includes both edges and the axis carries an axis tied to its copies; if you only copy one of the edges, the copy of the axis stays ordinary.
 
