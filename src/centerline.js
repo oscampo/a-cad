@@ -20,7 +20,10 @@ export function axisBetween(doc, la, lb, ext = CL_EXT) {
   const ua = dirOf(doc, A), ub = dirOf(doc, B);
   if (!ua || !ub) return null;
   const sg = ua.x * ub.x + ua.y * ub.y >= 0 ? 1 : -1; // aristas dibujadas en sentido contrario
-  let ux = ua.x + sg * ub.x, uy = ua.y + sg * ub.y; const n = Math.hypot(ux, uy);
+  // direccion: la suma de los VECTORES de las aristas (no de sus unitarios): es la recta que une los puntos medios de las puntas de enfrente, la misma que
+  // el solver ata a la linea de centro (centerlinePrims), asi una restriccion con ella se cumple tambien sobre el eje dibujado. Con aristas paralelas, igual que antes.
+  const va = { x: doc.pts[A.b].x - doc.pts[A.a].x, y: doc.pts[A.b].y - doc.pts[A.a].y }, vb = { x: doc.pts[B.b].x - doc.pts[B.a].x, y: doc.pts[B.b].y - doc.pts[B.a].y };
+  let ux = va.x + sg * vb.x, uy = va.y + sg * vb.y; const n = Math.hypot(ux, uy);
   if (n < 1e-9) return null;
   ux /= n; uy /= n;
   const deg = (Math.acos(Math.max(-1, Math.min(1, Math.abs(ua.x * ub.x + ua.y * ub.y)))) * 180) / Math.PI;

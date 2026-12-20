@@ -1,4 +1,4 @@
-<!-- es: 46847cda6f -->
+<!-- es: bea57444c7 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -306,7 +306,7 @@ It is not geometry: it is a property of the circle or arc. The mark follows the 
 
 **Lengthen and shorten**: select the line and drag either end along the axis; the end stays where you drop it (if you drift sideways it snaps back to the axis) and that length is **remembered**: if you later move the edges or change the diameter, each end keeps its distance from the edge. It can be made shorter than the cylinder, but not almost zero-length. Dragging the whole axis sideways puts it back in place.
 
-It is an ordinary line (you can select it, delete it, change its layer or style, and it goes out in SVG and DXF) with one difference: it **follows the two edges**. If you move them, rotate them or change the diameter, the axis recalculates itself; it adds no constraints and puts no load on the solver. If you delete one of the edges, it stays as an ordinary line. A copy or array that includes both edges and the axis carries an axis tied to its copies; if you only copy one of the edges, the copy of the axis stays ordinary.
+It is an ordinary line (you can select it, delete it, change its layer or style, and it goes out in SVG and DXF) with one difference: it **follows the two edges**. If you move them, rotate them or change the diameter, the axis recalculates itself; it adds no constraints of its own. **It can be related** to other elements like any line (a point on the axis with **Coincident**, vertical or horizontal, parallel, perpendicular, a dimension from a point to the axis): the axis is the line joining the midpoints of the two edges, so the relation holds on the drawn axis and, if the edges are not fixed, they adjust. If you delete one of the edges, it stays as an ordinary line. A copy or array that includes both edges and the axis carries an axis tied to its copies; if you only copy one of the edges, the copy of the axis stays ordinary.
 
 It is refused if the lines differ by more than 15° (they are not a cylinder) or if there is already a center line between those two. Splitting an edge with Divide releases it (the axis stays ordinary), because the original edge no longer exists.
 
