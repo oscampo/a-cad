@@ -1,4 +1,4 @@
-<!-- es: 7e7d8ee84f -->
+<!-- es: ce89e29569 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -282,7 +282,9 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 
 ## Center mark
 
-![Center mark](../icons/centermark.svg) Select one or more **circles or arcs** and tap **Center mark** (group Dimensions, intersection, split and copies): a thin center-line cross is drawn at their center, with the crossing on a long dash and each arm extending **3 mm** past the outline. If any selected element lacks it, all get it; if all have it, it is removed from all. It is also a **Center mark** checkbox in the properties window of a circle or arc.
+![Center mark](../icons/centermark.svg) Select one or more **circles or arcs** and tap **Center mark** (group Dimensions, intersection, split and copies): a thin center-line cross is drawn at their center, with the crossing on a long dash and each arm extending **3 mm** past the outline. If any selected element lacks it, all get it; if all have it, it is removed from all.
+
+**Orientation**: it does not always have to line up with the drawing axes (a rotated part, for example). Select the circles or arcs **and a line** (the part's edge) and tap **Center mark**: the crosses align with that line and **follow it** if the line turns (by a constraint or by dragging it). A copy aligns with its own line if that is copied too; if you only copy the circle, it keeps following the original. In the mark's properties you can type a **fixed angle** in degrees, or **release it from the line** (it keeps its current angle). If you delete the line, the mark goes back to the drawing axes. It is also a **Center mark** checkbox in the properties window of a circle or arc.
 
 It is not geometry: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, cannot be selected on its own, adds no constraints and costs nothing to the solver, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
 

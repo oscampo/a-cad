@@ -595,6 +595,7 @@ function makeCopy(doc, col, tf, { mirror = false, reuse = null, axisAng = 0, hvA
     M[id] = mirror ? addArc(doc, M[c], M[b], M[a], r, st) : addArc(doc, M[c], M[a], M[b], r, st);
     made.push({ k: 'ar', id: M[id] });
   }
+  for (const id of [...Ci, ...Ar]) { const o = doc.circles[M[id]] || doc.arcs[M[id]]; if (o?.cml && M[o.cml]) o.cml = M[o.cml]; } // marca de centro alineada con una linea que tambien se copia: la copia se alinea con SU linea
   for (const id of El) { // un arco eliptico reflejado intercambia sus extremos para seguir siendo antihorario
     const { c, a, b, p1, p2, ctr, grp, name, ...st } = S.ellipses[id];
     M[id] = addEllipse(doc, M[c], M[a], M[b], st, p1 && M[mirror ? p2 : p1], p2 && M[mirror ? p1 : p2]); made.push({ k: 'el', id: M[id] });
