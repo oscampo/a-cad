@@ -117,4 +117,37 @@ t('arrastrar el eje de lado lo devuelve a su sitio; dejarlo casi sin largo se ig
   near(b.y, 20 + CL_EXT, 1e-9, 'se ignora');
 });
 
+t('restricciones con la linea de centro se cumplen de verdad: punto sobre ella, vertical y cota punto-recta', () => {
+  const axisX = (d, id) => { const l = d.lines[id]; return (d.pts[l.a].x + d.pts[l.b].x) / 2; };
+  { // punto sobre el eje: el punto y el eje coinciden despues de resolver (antes el eje volvia a su sitio y el punto quedaba fuera)
+    const { d, la, lb } = pair(), r = addCenterline(d, la, lb), p = addPoint(d, 8, 10);
+    addCon(d, { t: 'PONL', refs: [p, r.id] });
+    assert.ok(solve(d, []).ok);
+    near(d.pts[p].x, axisX(d, r.id), 1e-6, 'punto sobre el eje');
+    near(d.pts[d.lines[r.id].a].x, d.pts[d.lines[r.id].b].x, 1e-6, 'sigue siendo vertical');
+  }
+  { // con las aristas fijas (lo normal: un agujero ya acotado) el punto sale al eje, al que antes no llegaba
+    const { d, a1, a2, b1, b2, la, lb } = pair(), r = addCenterline(d, la, lb), p = addPoint(d, 8, 10);
+    for (const q of [a1, a2, b1, b2]) d.pts[q].fixed = true;
+    addCon(d, { t: 'PONL', refs: [p, r.id] });
+    assert.ok(solve(d, []).ok);
+    near(d.pts[p].x, 5, 1e-6, 'el punto va al eje'); near(d.pts[p].y, 10, 1e-6);
+    near(axisX(d, r.id), 5, 1e-9, 'el eje no se mueve');
+  }
+  { // vertical: el eje dibujado queda vertical (las aristas se acomodan)
+    const d = newDoc(), k = Math.tan(0.2);
+    const a1 = addPoint(d, 0, 0), a2 = addPoint(d, 20 * k, 20), b1 = addPoint(d, 10, 0), b2 = addPoint(d, 10 + 20 * k, 20);
+    const la = addLine(d, a1, a2, {}), lb = addLine(d, b1, b2, {}), r = addCenterline(d, la, lb);
+    addCon(d, { t: 'V', refs: [r.id] });
+    assert.ok(solve(d, []).ok);
+    near(d.pts[d.lines[r.id].a].x, d.pts[d.lines[r.id].b].x, 1e-5, 'el eje dibujado es vertical');
+  }
+  { // cota punto-recta a la linea de centro
+    const { d, la, lb } = pair(), r = addCenterline(d, la, lb), p = addPoint(d, 9, 10);
+    addCon(d, { t: 'DISTPL', refs: [p, r.id], v: 4, ref: false });
+    assert.ok(solve(d, []).ok);
+    near(Math.abs(d.pts[p].x - axisX(d, r.id)), 4, 1e-6, 'a 4 del eje');
+  }
+});
+
 console.log(`\n${passed} pruebas pasaron`);

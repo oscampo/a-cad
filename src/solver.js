@@ -512,6 +512,28 @@ function trivialFixed(doc, k, fixedOf) {
   }
 }
 
+// Linea de centro (l.axis = [aristaA, aristaB]): sus extremos los recoloca updateCenterlines despues de resolver, pero para que las restricciones
+// con ella (un punto sobre el eje, vertical, paralela, una cota...) se resuelvan de verdad, el solver ata sus dos extremos a la recta que une los
+// puntos medios de las dos aristas (cada punta con la de enfrente): para aristas paralelas es el eje exacto. Los puntos medios son auxiliares.
+function centerlinePrims(doc, P) {
+  const out = [];
+  for (const [id, l] of Object.entries(doc.lines)) {
+    if (!l.axis) continue;
+    const A = doc.lines[l.axis[0]], B = doc.lines[l.axis[1]];
+    if (!A || !B || !doc.pts[l.a] || !doc.pts[l.b]) continue;
+    const q = (i) => P(i), a0 = q(A.a), a1 = q(A.b), b0 = q(B.a), b1 = q(B.b);
+    const same = (a1.x - a0.x) * (b1.x - b0.x) + (a1.y - a0.y) * (b1.y - b0.y) >= 0; // aristas dibujadas en el mismo sentido o en el contrario
+    const [bf, bl] = same ? [B.a, B.b] : [B.b, B.a], [f, g] = same ? [b0, b1] : [b1, b0];
+    const m1 = { x: (a0.x + f.x) / 2, y: (a0.y + f.y) / 2 }, m2 = { x: (a1.x + g.x) / 2, y: (a1.y + g.y) / 2 };
+    if (Math.hypot(m2.x - m1.x, m2.y - m1.y) < 1e-9) continue;
+    const i1 = `__cm1:${id}`, i2 = `__cm2:${id}`, il = `__cl:${id}`;
+    out.push({ id: i1, type: 'point', x: m1.x, y: m1.y, fixed: false }, { id: i2, type: 'point', x: m2.x, y: m2.y, fixed: false });
+    out.push({ id: `${i1}_m`, type: 'p2p_symmetric_ppp', p1_id: A.a, p2_id: bf, p_id: i1 }, { id: `${i2}_m`, type: 'p2p_symmetric_ppp', p1_id: A.b, p2_id: bl, p_id: i2 });
+    out.push({ id: il, type: 'line', p1_id: i1, p2_id: i2 });
+    out.push({ id: `${il}_a`, type: 'point_on_line_pl', p_id: l.a, l_id: il }, { id: `${il}_b`, type: 'point_on_line_pl', p_id: l.b, l_id: il });
+  }
+  return out;
+}
 function build(doc, pos, extra, F) {
   const out = [];
   const P = (id) => pos?.pts?.[id] || doc.pts[id];
@@ -520,6 +542,7 @@ function build(doc, pos, extra, F) {
     out.push({ id, type: 'point', x: q.x, y: q.y, fixed: !!p.fixed || isMark(doc, id) || !!F?.map.has(id) || (!!F?.scope && !F.scope.has(id)) }); // la marca de referencia no la mueve el solver; el seguidor se calcula despues; lo que no esta conectado al arrastre queda fijo
   }
   for (const [id, l] of Object.entries(doc.lines)) out.push({ id, type: 'line', p1_id: l.a, p2_id: l.b });
+  out.push(...centerlinePrims(doc, P));
   for (const [id, c] of Object.entries(doc.circles)) {
     out.push({ id, type: 'circle', c_id: c.c, radius: pos?.circles?.[id] ?? c.r });
   }
