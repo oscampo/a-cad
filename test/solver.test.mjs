@@ -344,7 +344,7 @@ t('cotas: distancia con flechas, lineas de extension y etiqueta reposicionable',
   assert.ok(Math.max(...L2.lines.flatMap((l) => [l[0], l[2]])) > 105, 'linea prolongada hasta la etiqueta');
 });
 
-t('cota pequeña (flechas por fuera): el texto va en una llamada con codo; una cota grande o con texto arrastrado fuera del tramo no la lleva', () => {
+t('cota pequeña (flechas por fuera): el texto va en una llamada con codo; una cota grande no la lleva', () => {
   const d = newDoc();
   const a = addPoint(d, 0, 0), e = addPoint(d, 1, 0), f = addPoint(d, 10, 0), g = addPoint(d, 0, 1);
   const big = layoutDim(d, { t: 'DIST', refs: [a, f], v: 10 }, VIEW), sm = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1 }, VIEW);
@@ -356,7 +356,10 @@ t('cota pequeña (flechas por fuera): el texto va en una llamada con codo; una c
   const nc = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1, nocodo: true }, VIEW);
   assert.equal(nc.lines.length, big.lines.length, 'k.nocodo la quita');
   const away = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1, lt: 3 }, VIEW);
-  assert.equal(away.lines.length, big.lines.length, 'con el texto arrastrado fuera del tramo se queda como estaba');
+  assert.equal(away.lines.length, big.lines.length + 1, 'con el texto arrastrado fuera del tramo la linea ya llega al texto: solo se añade el tramo horizontal');
+  const sh2 = away.lines[away.lines.length - 1];
+  assert.equal(sh2[1], sh2[3], 'tramo horizontal'); assert.ok(away.label.y < sh2[1] - 9, 'la caja de la etiqueta (alto 1.5 letras) queda sobre el tramo, sin taparlo');
+  assert.ok(sm.label.y < shoulder[1] - 9, 'tambien en la cota pequeña normal');
   const vert = layoutDim(d, { t: 'DIST', refs: [a, g], v: 1 }, VIEW);
   assert.equal(vert.lines.length, big.lines.length + 2, 'también en una cota vertical');
   const [vext, vsh] = vert.lines.slice(-2);

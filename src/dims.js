@@ -385,13 +385,16 @@ function layoutDimBase(doc, k, view) {
       out.arrows.push({ x: A2.x, y: A2.y, dx: u.x, dy: u.y }, { x: B2.x, y: B2.y, dx: -u.x, dy: -u.y });
     }
     out.label = { x: A2.x + u.x * t * L + n.x * sg * 11 * G, y: A2.y + u.y * t * L + n.y * sg * 11 * G, text };
-    if (!inside && t >= 0 && t <= 1 && !k.nocodo) { // cota pequeña, flechas por fuera: la linea de cota se prolonga mas alla de la flecha y gira 90° a un tramo horizontal con el texto (sistema unidireccional, ISO 129)
+    if (!inside && !k.nocodo) { // cota pequeña, flechas por fuera: la linea de cota se prolonga mas alla de la flecha y gira 90° a un tramo horizontal con el texto (sistema unidireccional, ISO 129 / ASME Y14.5)
       const vert = Math.abs(u.y) > 0.7; // vertical: sale por el extremo de arriba y el tramo va a la derecha; si no, por el extremo de la derecha y sigue hacia alli
-      const sgn = vert ? (u.y < 0 ? 1 : -1) : (u.x > 0 ? 1 : -1), e = { x: u.x * sgn, y: u.y * sgn }, end = sgn > 0 ? B2 : A2;
-      const P0 = { x: end.x + e.x * tail, y: end.y + e.y * tail }, P1 = { x: P0.x + e.x * 10 * G, y: P0.y + e.y * 10 * G };
-      const hx = vert ? 1 : (e.x >= 0 ? 1 : -1), w = String(text).length * 7.2 * G + 6;
-      out.lines.push([P0.x, P0.y, P1.x, P1.y], [P1.x, P1.y, P1.x + hx * w, P1.y]);
-      out.label = { x: P1.x + hx * (w / 2), y: P1.y - 7 * G, text };
+      const sgn = t < 0 ? -1 : t > 1 ? 1 : vert ? (u.y < 0 ? 1 : -1) : (u.x > 0 ? 1 : -1); // texto arrastrado fuera del tramo: el codo va en ese extremo
+      const e = { x: u.x * sgn, y: u.y * sgn }, endT = sgn > 0 ? Math.max(1, t) : Math.min(0, t), end = { x: A2.x + u.x * endT * L, y: A2.y + u.y * endT * L };
+      const ext = t >= 0 && t <= 1 ? 10 * G : 0; // la linea ya llega hasta el texto cuando este esta fuera del tramo
+      const P0 = { x: end.x + e.x * tail, y: end.y + e.y * tail }, P1 = { x: P0.x + e.x * ext, y: P0.y + e.y * ext };
+      const hx = vert ? 1 : (e.x >= 0 ? 1 : -1), w = String(text).length * 8 * G + 8;
+      if (ext) out.lines.push([P0.x, P0.y, P1.x, P1.y]);
+      out.lines.push([P1.x, P1.y, P1.x + hx * w, P1.y]);
+      out.label = { x: P1.x + hx * (w / 2), y: P1.y - 10 * G, text }; // la caja de la etiqueta mide 1.5 veces la letra de alto y no debe tapar el tramo
     }
     return out;
   }
