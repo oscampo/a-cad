@@ -1,4 +1,4 @@
-<!-- es: ce89e29569 -->
+<!-- es: 1cfff78793 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -287,6 +287,14 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 **Orientation**: it does not always have to line up with the drawing axes (a rotated part, for example). Select the circles or arcs **and a line** (the part's edge) and tap **Center mark**: the crosses align with that line and **follow it** if the line turns (by a constraint or by dragging it). A copy aligns with its own line if that is copied too; if you only copy the circle, it keeps following the original. In the mark's properties you can type a **fixed angle** in degrees, or **release it from the line** (it keeps its current angle). If you delete the line, the mark goes back to the drawing axes. It is also a **Center mark** checkbox in the properties window of a circle or arc.
 
 It is not geometry: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, cannot be selected on its own, adds no constraints and costs nothing to the solver, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
+
+## Center line
+
+![Center line](../icons/centerline.svg) Select the **two edges** of a cylinder (a hole or a shank seen from the side: two nearly parallel lines) and tap **Center line**: its axis is created, a thin «axis» linetype line halfway between the two, sticking out **3 mm** at each end. It does not matter if the edges were drawn in opposite directions.
+
+It is an ordinary line (you can select it, delete it, change its layer or style, and it goes out in SVG and DXF) with one difference: it **follows the two edges**. If you move them, rotate them or change the diameter, the axis recalculates itself; it adds no constraints and puts no load on the solver. If you delete one of the edges, it stays as an ordinary line. A copy or array that includes both edges and the axis carries an axis tied to its copies; if you only copy one of the edges, the copy of the axis stays ordinary.
+
+It is refused if the lines differ by more than 15° (they are not a cylinder) or if there is already a center line between those two. Splitting an edge with Divide releases it (the axis stays ordinary), because the original edge no longer exists.
 
 ## Leaders
 

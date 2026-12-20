@@ -1,0 +1,92 @@
+// Linea de centro entre dos aristas de un cilindro (src/centerline.js).
+import assert from 'node:assert/strict';
+import { newDoc, addPoint, addLine, addCon } from '../src/model.js';
+import { addCenterline, axisBetween, updateCenterlines, CL_EXT } from '../src/centerline.js';
+import { initSolver, solve } from '../src/solver.js';
+import { linearArray } from '../src/edit.js';
+
+await initSolver();
+let passed = 0;
+const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
+const near = (a, b, e = 1e-9, m = '') => assert.ok(Math.abs(a - b) < e, `${m} ${a} vs ${b}`);
+const pair = () => { // dos aristas verticales de un cilindro de diametro 10 y 20 de largo
+  const d = newDoc();
+  const a1 = addPoint(d, 0, 0), a2 = addPoint(d, 0, 20), b1 = addPoint(d, 10, 0), b2 = addPoint(d, 10, 20);
+  const la = addLine(d, a1, a2, {}), lb = addLine(d, b1, b2, {});
+  return { d, a1, a2, b1, b2, la, lb };
+};
+
+t('el eje pasa a media distancia y sobresale CL_EXT de cada extremo', () => {
+  const { d, la, lb } = pair();
+  const r = addCenterline(d, la, lb);
+  assert.ok(r.ok);
+  const l = d.lines[r.id], a = d.pts[l.a], b = d.pts[l.b];
+  assert.equal(l.ltype, 'eje'); assert.deepEqual(l.axis, [la, lb]);
+  near(a.x, 5); near(b.x, 5);
+  near(Math.min(a.y, b.y), -CL_EXT); near(Math.max(a.y, b.y), 20 + CL_EXT);
+});
+
+t('aristas dibujadas en sentido contrario dan el mismo eje', () => {
+  const { d, a1, a2, b1, b2, la } = pair();
+  const lb2 = addLine(d, b2, b1, {}); // al reves
+  const ax = axisBetween(d, la, lb2);
+  near(ax.a.x, 5); near(ax.b.x, 5); near(Math.abs(ax.b.y - ax.a.y), 20 + 2 * CL_EXT);
+});
+
+t('sigue a las aristas: al moverlas, girarlas o cambiar el diametro se recalcula', () => {
+  const { d, b1, b2, la, lb } = pair();
+  const r = addCenterline(d, la, lb); const l = d.lines[r.id];
+  d.pts[b1].x = 14; d.pts[b2].x = 14; // el cilindro engorda
+  assert.equal(updateCenterlines(d), 1);
+  near(d.pts[l.a].x, 7); near(d.pts[l.b].x, 7);
+  assert.equal(updateCenterlines(d), 0, 'sin cambios no mueve nada');
+});
+
+t('con el solver: al mover una arista con restricciones el eje la sigue', () => {
+  const { d, a1, a2, b1, b2, la, lb } = pair();
+  d.pts[a1].fixed = true;
+  addCon(d, { t: 'V', refs: [la] }); addCon(d, { t: 'V', refs: [lb] }); const kd = addCon(d, { t: 'DIST', refs: [a1, b1], v: 10 }); addCon(d, { t: 'DIST', refs: [a1, a2], v: 20 });
+  const r = addCenterline(d, la, lb);
+  d.cons[kd].v = 16; // el cilindro engorda
+  assert.ok(solve(d, []).ok);
+  near(d.pts[d.lines[r.id].a].x, 8, 1e-6);
+});
+
+t('no es un cilindro: aristas que no son casi paralelas se rechazan; tampoco se duplica', () => {
+  const d = newDoc();
+  const la = addLine(d, addPoint(d, 0, 0), addPoint(d, 0, 20), {}), lb = addLine(d, addPoint(d, 10, 0), addPoint(d, 20, 20), {});
+  const r = addCenterline(d, la, lb);
+  assert.equal(r.ok, false); assert.match(r.msg, /paralelas/);
+  const { d: e, la: x, lb: y } = pair();
+  assert.ok(addCenterline(e, x, y).ok);
+  assert.equal(addCenterline(e, x, y).ok, false, 'ya existe');
+  assert.equal(addCenterline(e, x, x).ok, false, 'dos lineas distintas');
+});
+
+t('si se borra una arista, la linea de centro queda como linea ordinaria', () => {
+  const { d, la, lb } = pair();
+  const r = addCenterline(d, la, lb);
+  delete d.lines[lb];
+  updateCenterlines(d);
+  assert.equal(d.lines[r.id].axis, undefined);
+  assert.ok(d.lines[r.id]);
+});
+
+t('copiar las aristas y su eje: la copia sigue a las copias; si no se copian las dos aristas, queda ordinaria', () => {
+  const { d, la, lb } = pair();
+  const r = addCenterline(d, la, lb);
+  const res = linearArray(d, [{ k: 'ln', id: la }, { k: 'ln', id: lb }, { k: 'ln', id: r.id }], [{ u: { x: 1, y: 0 }, s: 30, n: 1 }]);
+  assert.ok(res.ok);
+  const nuevas = Object.entries(d.lines).filter(([id, l]) => l.axis && id !== r.id);
+  assert.equal(nuevas.length, 1);
+  const [, cp] = nuevas[0];
+  assert.ok(!cp.axis.includes(la) && !cp.axis.includes(lb), 'apunta a las copias, no a las originales');
+  updateCenterlines(d);
+  near(d.pts[cp.a].x, 35);
+  const e = pair(); const re = addCenterline(e.d, e.la, e.lb);
+  linearArray(e.d, [{ k: 'ln', id: e.la }, { k: 'ln', id: re.id }], [{ u: { x: 1, y: 0 }, s: 30, n: 1 }]);
+  const sueltas = Object.entries(e.d.lines).filter(([id]) => id !== re.id && id !== e.la && id !== e.lb && e.d.lines[id].ltype === 'eje');
+  assert.equal(sueltas.length, 1); assert.equal(sueltas[0][1].axis, undefined, 'solo una arista copiada: ordinaria');
+});
+
+console.log(`\n${passed} pruebas pasaron`);

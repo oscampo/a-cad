@@ -519,3 +519,11 @@ Dicen cosas incompatibles con otras (por ejemplo, paralela y perpendicular a la 
 Direcciones sobrantes	Surplus directions
 Direcciones contradictorias	Contradictory directions
 El dibujo es demasiado grande para el solver (se agotó su memoria): se deshizo la acción. Guarda el archivo y simplifica el dibujo: menos copias vinculadas, o desvincula matrices que ya no cambiarás.	The drawing is too big for the solver (it ran out of memory): the action was undone. Save the file and simplify the drawing: fewer linked copies, or unlink arrays you will no longer change.
+Línea de centro	Center line
+Línea de centro: elige las dos aristas de un cilindro (agujero o vástago en vista lateral) y crea su eje, que las sigue si se mueven	Center line: pick the two edges of a cylinder (a hole or shank in side view) and it creates its axis, which follows them if they move
+Selecciona dos líneas paralelas (las aristas del cilindro)	Select two parallel lines (the cylinder edges)
+Línea de centro creada: sigue a las dos líneas	Center line created: it follows the two lines
+Elige dos líneas distintas	Pick two different lines
+Las líneas no tienen longitud	The lines have no length
+Ya hay una línea de centro entre esas dos líneas	There is already a center line between those two lines
+Las líneas no son paralelas: no representan un cilindro	The lines are not parallel: they do not represent a cylinder
