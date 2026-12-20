@@ -385,6 +385,15 @@ function layoutDimBase(doc, k, view) {
       out.arrows.push({ x: A2.x, y: A2.y, dx: u.x, dy: u.y }, { x: B2.x, y: B2.y, dx: -u.x, dy: -u.y });
     }
     out.label = { x: A2.x + u.x * t * L + n.x * sg * 11 * G, y: A2.y + u.y * t * L + n.y * sg * 11 * G, text };
+    if (!inside && t >= 0 && t <= 1 && !k.nocodo) { // cota pequeña, flechas por fuera: el texto va al extremo de una llamada con codo (trazo inclinado y tramo horizontal, ISO 129)
+      const M = { x: A2.x + u.x * t * L, y: A2.y + u.y * t * L }, o = { x: n.x * sg, y: n.y * sg };
+      let pp = { x: -o.y, y: o.x };
+      if (Math.abs(o.y) > 0.7 ? pp.x < 0 : pp.y > 0) pp = { x: -pp.x, y: -pp.y }; // el codo sube en pantalla (o va a la derecha si la cota es horizontal)
+      const E1 = { x: M.x + (o.x + pp.x) * 14 * G, y: M.y + (o.y + pp.y) * 14 * G };
+      const hx = E1.x - M.x >= 0 ? 1 : -1, w = String(text).length * 7.2 * G + 6;
+      out.lines.push([M.x, M.y, E1.x, E1.y], [E1.x, E1.y, E1.x + hx * w, E1.y]);
+      out.label = { x: E1.x + hx * (w / 2), y: E1.y - 7 * G, text };
+    }
     return out;
   }
 
