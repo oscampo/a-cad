@@ -505,3 +505,11 @@ Marca de centro alineada con la línea: {0}	Center mark aligned with the line: {
 Soltar de la línea	Release from line
 Orientación de la marca	Mark orientation
 Ángulo de la marca (°)	Mark angle (°)
+Restricciones que no caben con el resto	Constraints that do not fit with the rest
+Con el resto del dibujo no se pueden cumplir a la vez: el solver falla y culpa a decenas de restricciones, pero la raíz son estas. Si es una cota, su valor choca con lo que imponen las demás. Al reparar se quitan y el dibujo se vuelve a resolver.	They cannot all be met together with the rest of the drawing: the solver fails and blames dozens of constraints, but these are the root. If it is a dimension, its value clashes with what the others impose. Repairing removes them and solves the drawing again.
+Quitar y resolver	Remove and solve
+{0} restricción(es) quitada(s) y dibujo resuelto	{0} constraint(s) removed and drawing solved
+Buscando restricciones redundantes y contradictorias (puede tardar si el dibujo no resuelve)…	Looking for redundant and contradictory constraints (it can take a while if the drawing does not solve)…
+Sin restricciones redundantes ni contradictorias	No redundant or contradictory constraints
+Vuelve a buscar	Search again
+No se pudo: el dibujo no resuelve sin ellas; no se quitó nada	Could not: the drawing does not solve without them; nothing was removed

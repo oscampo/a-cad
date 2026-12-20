@@ -1,6 +1,6 @@
 // Puente entre el documento y el solver de restricciones (planegcs, de FreeCAD, en WASM).
 import { init_planegcs_module, GcsWrapper } from '@salusoft89/planegcs';
-import { conRefs, addCon, ellipseOf, ellipseParam, isPartial } from './model.js';
+import { DIM_TYPES, conRefs, addCon, ellipseOf, ellipseParam, isPartial } from './model.js';
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
 import { setRatioApply } from './params.js';
 import { bsplineThrough, bsplineSamples, bsplinePoint, bsplineTangent, sampleParam, chordParams, validParams } from './bspline.js';
@@ -1116,6 +1116,60 @@ export function redundantCons(doc) {
     if (ids.length && ids.every((q) => red.has(q))) out.push(id);
   }
   return out;
+}
+
+// ¿La restriccion ya se cumple con la geometria actual? Se prueba aislada: solo sus primitivas, libres, con la restriccion sola.
+// Si ya se cumple el solver no mueve nada; si hay que mover un punto o un radio, no se cumplia. null si menciona algo que esta prueba no maneja.
+function holds(doc, id) {
+  const k = doc.cons[id];
+  const sub = { ...doc, pts: {}, lines: {}, circles: {}, arcs: {}, cons: {}, texts: {}, hatches: {}, splines: {}, ellipses: {}, traces: {}, ops: {}, subs: doc.subs };
+  const pt = (p) => { if (doc.pts[p]) sub.pts[p] = { ...doc.pts[p] }; };
+  for (const r of k.refs) {
+    if (doc.pts[r]) pt(r);
+    else if (doc.lines[r]) { sub.lines[r] = doc.lines[r]; pt(doc.lines[r].a); pt(doc.lines[r].b); }
+    else if (doc.circles[r]) { sub.circles[r] = { ...doc.circles[r] }; pt(doc.circles[r].c); }
+    else if (doc.arcs[r]) { const a = doc.arcs[r]; sub.arcs[r] = { ...a }; pt(a.c); pt(a.a); pt(a.b); }
+    else return null;
+  }
+  sub.cons[id] = { ...k };
+  if (!solve(sub, []).ok) return false;
+  const T = 1e-5;
+  for (const [p, q] of Object.entries(sub.pts)) if (Math.hypot(q.x - doc.pts[p].x, q.y - doc.pts[p].y) > T) return false;
+  for (const [c, o] of Object.entries(sub.circles)) if (Math.abs(o.r - doc.circles[c].r) > T) return false;
+  for (const [c, o] of Object.entries(sub.arcs)) if (Math.abs(o.r - doc.arcs[c].r) > T) return false;
+  return true;
+}
+
+// Restricciones que de verdad no caben con el resto, para un dibujo que no resuelve. El solver, al fallar, culpa a decenas de
+// restricciones (el fallo contagia a las que dependen de las culpables), asi que su lista no sirve para señalar. Aqui: se quitan
+// todas las señaladas, se resuelve el resto y se devuelven una a una: las que ya se cumplen con la geometria resultante se aceptan
+// (no pueden contradecir nada: la geometria las satisface); las demas se prueban con una resolucion, y la que la rompe es culpable.
+// No modifica doc. Devuelve { ids, pts, circles, arcs } (los ids culpables y la geometria que resulta sin ellos, que es la que sí resuelve:
+// desde la guardada el solver a veces no converge), ids vacio si el dibujo resuelve, o null si no se pudo determinar.
+export function contradictoryCons(doc) {
+  if (!g) return { ids: [] };
+  const work = JSON.parse(JSON.stringify(doc));
+  const r0 = solve(work, []);
+  if (r0.ok) return { ids: [] };
+  const bad = new Set((r0.conflicts || []).map((c) => String(c).replace(/_b$/, '')));
+  const cand = Object.entries(work.cons).filter(([id, k]) => !k.ref && (bad.has(id) || conPrims(work, id, k).some((q) => bad.has(q.id)))).map(([id]) => id);
+  if (!cand.length) return null;
+  const saved = Object.fromEntries(cand.map((id) => [id, work.cons[id]]));
+  for (const id of cand) delete work.cons[id];
+  if (!solve(work, []).ok) return null;
+  const rest = [];
+  for (const id of cand) { work.cons[id] = saved[id]; if (!holds(work, id)) { delete work.cons[id]; rest.push(id); } } // las que ya se cumplen vuelven sin resolver
+  if (!solve(work, []).ok) return null;
+  const isDim = (id) => DIM_TYPES.includes(saved[id].t);
+  rest.sort((x, y) => isDim(x) - isDim(y)); // las cotas al final: ante una pareja que no cabe, se culpa a la cota (el valor que se puede cambiar)
+  const out = [];
+  for (const id of rest) {
+    work.cons[id] = saved[id];
+    if (!solve(work, []).ok) { delete work.cons[id]; out.push(id); }
+  }
+  if (!solve(work, []).ok) return null;
+  const pick = (m, f) => Object.fromEntries(Object.entries(m || {}).map(([id, v]) => [id, f(v)]));
+  return { ids: out, pts: pick(work.pts, (q) => [q.x, q.y]), circles: pick(work.circles, (c) => c.r), arcs: pick(work.arcs, (a) => a.r) };
 }
 
 // Copia de lo que una resolucion puede cambiar (lo que escribe commit y lo que siguen las marcas y los engranajes) para deshacer una pasada.

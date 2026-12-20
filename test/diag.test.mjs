@@ -111,4 +111,14 @@ t('reparar por hallazgo: restricción repetida (no cotas), arista, punto y líne
   cat(r, 'zero').items[0].fix.run(d);
   assert.ok(!d.lines[lz], 'la línea de longitud cero se fue');
 });
+t('restricciones que no caben: la categoria lista las que se le pasan y no existe sin ellas', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0);
+  const k = addCon(d, { t: 'DIST', refs: [a, b], v: 10 });
+  assert.equal(cat(diagnose(d), 'clash'), undefined);
+  const c = cat(diagnose(d, { removable: [], dims: [], clash: [k] }), 'clash');
+  assert.equal(c.items.length, 1);
+  assert.deepEqual(c.items[0].sel, [{ k: 'co', id: k }]);
+  assert.equal(cat(diagnose(d, { removable: [], dims: [], clash: ['kNoExiste'] }), 'clash'), undefined, 'ignora ids que ya no existen');
+});
 console.log(`\n${passed} pruebas ok`);
