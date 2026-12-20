@@ -10,7 +10,7 @@ import {
   dist, closestOnSeg, lineLine, lineCircle, circleCircle, signedAngle, dashFromPattern, parsePattern,
   arcThrough3, inSweep, TAU, splineSamples, resamplePolyline, closestOnPolyline, polylineLine, polylineCircle, polylinePolyline,
 } from './geom.js';
-import { centerMarks, CM_W, CM_DIRS, toggleCenterMarks } from './centers.js';
+import { centerMarks, CM_W, cmDirs, toggleCenterMarks, unlinkMark } from './centers.js';
 import { startTrace, recordTraces, traceToSpline, offsetPolyline } from './curves.js';
 import { dragSnap, grabAnchor } from './dragsnap.js';
 import { splitElement } from './split.js';
@@ -1746,7 +1746,7 @@ export function render(c, W, H, v, o) {
   }
   for (const m of centerMarks(doc)) { // marcas de centro: cuatro brazos desde el centro, eje fino
     const s0 = toScreen({ x: m.cx, y: m.cy }), dsh = applyStroke(c, m.color, CM_W, 'eje', o, m.ls);
-    for (const [dx, dy] of CM_DIRS) strokeLine(c, s0.x * dpr, s0.y * dpr, (s0.x + dx * m.len * v.s) * dpr, (s0.y - dy * m.len * v.s) * dpr, dsh);
+    for (const [dx, dy] of cmDirs(m)) strokeLine(c, s0.x * dpr, s0.y * dpr, (s0.x + dx * m.len * v.s) * dpr, (s0.y - dy * m.len * v.s) * dpr, dsh);
   }
   for (const [id, l] of shownEntries(doc, 'lines')) {
     const a = toScreen(doc.pts[l.a]), b = toScreen(doc.pts[l.b]);
@@ -6795,6 +6795,17 @@ function openProps(h, extra) {
     cm.type = 'checkbox'; cm.checked = !!o.cm; cm.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
     cm.onchange = () => propSet((x) => { if (cm.checked) x.cm = true; else delete x.cm; });
     body.appendChild(propRow('Marca de centro', cm));
+    if (o.cm) { // orientacion: alineada con una linea (la sigue) o un angulo fijo
+      if (o.cml && doc.lines[o.cml]) {
+        const ul = document.createElement('button'); ul.type = 'button'; ul.textContent = tr('Soltar de la línea') + ' ' + (doc.lines[o.cml].name || o.cml);
+        ul.onclick = () => propSet((x) => unlinkMark(doc, x));
+        body.appendChild(propRow('Orientación de la marca', ul));
+      } else {
+        const an = document.createElement('input'); an.type = 'number'; an.step = '5'; an.value = String(o.cma || 0);
+        an.onchange = () => propSet((x) => { const v = Number(an.value); if (v) x.cma = v; else delete x.cma; });
+        body.appendChild(propRow('Ángulo de la marca (°)', an));
+      }
+    }
   }
   if (k === 'sp') { // forma fija: los puntos de control quedan amarrados entre si (la curva no se deforma al arrastrar)
     const cb = document.createElement('input');
@@ -7508,11 +7519,12 @@ function quitarRedundantes() {
   return `${quitadas} restricción(es) quitada(s)`;
 }
 $('cmBtn').onclick = () => {
-  const ids = sel.filter((x) => x.k === 'ci' || x.k === 'ar').map((x) => x.id);
-  if (!ids.length) { toast('Selecciona círculos o arcos'); return; }
+  const ids = sel.filter((x) => x.k === 'ci' || x.k === 'ar').map((x) => x.id), lns = sel.filter((x) => x.k === 'ln').map((x) => x.id);
+  if (!ids.length) { toast('Selecciona círculos o arcos (y, si quieres orientarlos, una línea)'); return; }
+  if (lns.length > 1) { toast('Para orientar las marcas elige una sola línea'); return; }
   pushUndo();
-  const r = toggleCenterMarks(doc, ids);
-  afterChange(); toast(r.on ? `Marca de centro: ${r.n}` : `Marca de centro quitada: ${r.n}`);
+  const r = toggleCenterMarks(doc, ids, lns[0] || null);
+  afterChange(); toast(r.linked ? `Marca de centro alineada con la línea: ${r.n}` : r.on ? `Marca de centro: ${r.n}` : `Marca de centro quitada: ${r.n}`);
 };
 $('diagBtn').onclick = () => { diagRed = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagRed').onclick = () => {
