@@ -1,0 +1,85 @@
+// Diagnóstico del dibujo (src/diag.js): qué encuentra y que cada reparación quite solo lo que dice.
+import assert from 'node:assert/strict';
+import { newDoc, addPoint, addLine, addCon, addCircle } from '../src/model.js';
+import { diagnose, dupCons, orphanPoints, zeroLines } from '../src/diag.js';
+let passed = 0;
+const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
+const cat = (r, id) => r.find((c) => c.id === id);
+
+t('un dibujo limpio no da hallazgos', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), c = addPoint(d, 10, 10);
+  const l1 = addLine(d, a, b, {}), l2 = addLine(d, b, c, {});
+  addCon(d, { t: 'PERP', refs: [l1, l2] }); addCon(d, { t: 'DIST', refs: [a, b], v: 10 });
+  assert.deepEqual(diagnose(d), []);
+});
+
+t('restricciones y cotas repetidas: mismo tipo, referencias (en cualquier orden) y valor; las cotas no se quitan solas', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), c = addPoint(d, 10, 10);
+  const l1 = addLine(d, a, b, {}), l2 = addLine(d, b, c, {});
+  addCon(d, { t: 'PERP', refs: [l1, l2] }); addCon(d, { t: 'PERP', refs: [l2, l1] });
+  addCon(d, { t: 'DIST', refs: [a, b], v: 10 }); addCon(d, { t: 'DIST', refs: [b, a], v: 10 }); addCon(d, { t: 'DIST', refs: [a, c], v: 14.142 });
+  assert.equal(dupCons(d).length, 2);
+  const c1 = cat(diagnose(d), 'dupCons');
+  assert.equal(c1.items.length, 2, 'una repetida de cada');
+  const msg = c1.fix.run(d);
+  assert.match(msg, /1 restricción/);
+  assert.equal(Object.values(d.cons).filter((k) => k.t === 'PERP').length, 1, 'quitó la perpendicular repetida');
+  assert.equal(Object.values(d.cons).filter((k) => k.t === 'DIST').length, 3, 'las cotas siguen todas');
+});
+
+t('un valor distinto no es repetida', () => {
+  const d = newDoc(); const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0);
+  addCon(d, { t: 'DIST', refs: [a, b], v: 10 }); addCon(d, { t: 'DIST', refs: [a, b], v: 11 });
+  assert.equal(dupCons(d).length, 0);
+});
+
+t('aristas repetidas y puntos coincidentes: se encuentran y se reparan', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), a2 = addPoint(d, 0, 0), b2 = addPoint(d, 10, 0);
+  addLine(d, a, b, {}); addLine(d, a2, b2, {});
+  const r = diagnose(d);
+  assert.equal(cat(r, 'dupEdges').items.length, 1);
+  assert.equal(cat(r, 'coincident').items.length, 2, 'dos pares de puntos');
+  cat(r, 'dupEdges').fix.run(d);
+  assert.equal(Object.keys(d.lines).length, 1);
+  const r2 = diagnose(d);
+  cat(r2, 'coincident')?.fix?.run(d);
+  assert.equal(Object.keys(d.pts).length, 2, 'al fusionar quedan los dos extremos');
+});
+
+t('puntos huérfanos: se avisan todos pero solo se quitan los automáticos', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0); addLine(d, a, b, {});
+  const mine = addPoint(d, 5, 5), auto = addPoint(d, 7, 7, false); d.pts[auto].auto = true;
+  assert.deepEqual(orphanPoints(d).sort(), [mine, auto].sort());
+  const c = cat(diagnose(d), 'orphans');
+  assert.equal(c.items.length, 2);
+  c.fix.run(d);
+  assert.ok(d.pts[mine] && !d.pts[auto], 'el del usuario se queda');
+});
+
+t('un punto que es centro de un círculo, de un trazado o de una restricción no es huérfano', () => {
+  const d = newDoc();
+  const c = addPoint(d, 0, 0); addCircle(d, c, 5, {});
+  const p = addPoint(d, 3, 3); d.traces[p] = { pts: [] };
+  assert.deepEqual(orphanPoints(d), []);
+});
+
+t('líneas de longitud cero', () => {
+  const d = newDoc(); const a = addPoint(d, 1, 1), b = addPoint(d, 1, 1), c = addPoint(d, 5, 5), e = addPoint(d, 9, 5);
+  const z = addLine(d, a, b, {}); addLine(d, c, e, {});
+  assert.deepEqual(zeroLines(d), [z]);
+  cat(diagnose(d), 'zero').fix.run(d);
+  assert.equal(Object.keys(d.lines).length, 1);
+});
+
+t('lo redundante que pasa el solver se lista con su etiqueta', () => {
+  const d = newDoc(); const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), c = addPoint(d, 10, 10);
+  const l1 = addLine(d, a, b, {}), l2 = addLine(d, b, c, {});
+  const k = addCon(d, { t: 'PERP', refs: [l1, l2] });
+  const c1 = cat(diagnose(d, { removable: [k], dims: [] }), 'redundant');
+  assert.equal(c1.items.length, 1); assert.deepEqual(c1.items[0].sel, [{ k: 'co', id: k }]);
+});
+console.log(`\n${passed} pruebas ok`);

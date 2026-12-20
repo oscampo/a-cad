@@ -504,6 +504,7 @@ body.nopanel #panel { display: none; }
 <button data-con="GEAR" data-icon="gear" data-hint="2 líneas, una rígida con cada engranaje" title="Engranaje: 2 líneas (una rígida con cada engranaje, por ejemplo la radial). El giro de la 2.ª es la razón por el giro de la 1.ª, desde la postura actual"><i></i><span>Engranaje</span></button>
 <button data-con="RACK" data-icon="rack" data-hint="1.º la línea radial de la rueda, 2.º la línea de la cremallera (o el suelo) y 1 punto que avanza" title="Rueda y cremallera: selecciona primero la línea radial de la rueda, luego la línea de la cremallera (o el suelo) y el punto que avanza (el centro de una rueda que rueda, o un punto de la cremallera). El avance es la razón por el giro"><i></i><span>Cremallera</span></button>
 <button id="redCheck" data-icon="redundant" title="Revisar restricciones redundantes: no agregan información y hacen más lento el solver"><i></i><span>Redundantes</span></button>
+<button id="diagBtn" data-icon="diagnose" title="Diagnóstico del dibujo: restricciones y cotas repetidas, aristas repetidas, puntos coincidentes, puntos sin uso y líneas de longitud cero"><i></i><span>Diagnóstico</span></button>
 </div></details>
 <details class="sec" data-sec="dims" open><summary data-icon="ruler"><i></i>Cotas, intersección, división y copias</summary>
 <div class="grid2">
@@ -672,6 +673,12 @@ body.nopanel #panel { display: none; }
   <div id="ovList"></div>
   <div id="ovBtns"><button type="button" id="ovAll">Todos</button><button type="button" id="ovProp" title="Abre las propiedades del elemento marcado (debe haber uno solo)">Propiedades</button><span class="sp"></span><button type="button" id="ovNo">Cancelar</button><button type="button" id="ovOk" class="on">Confirmar</button></div>
 </div>
+<dialog id="dlgDiag"><form method="dialog" style="width:min(620px,calc(100vw - 48px))">
+  <p style="margin:0 0 6px"><b>Diagnóstico del dibujo</b></p>
+  <small id="diagSum"></small>
+  <div id="diagList" style="margin:8px 0;max-height:58vh;overflow:auto"></div>
+  <div class="actions"><button type="button" id="diagRed" title="Usa el solver: en un dibujo grande puede tardar unos segundos">Buscar redundantes</button><button class="on">Cerrar</button></div>
+</form></dialog>
 <dialog id="dlgRecent"><form method="dialog" style="width:min(520px,calc(100vw - 48px))">
   <p style="margin:0 0 6px"><b>Recientes</b></p>
   <small>Copias de los dibujos que dejaste, guardadas solo en este dispositivo. No son los archivos: si cambias el original en otro lugar, aquí sigue la versión de cuando lo dejaste.</small>

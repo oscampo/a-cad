@@ -131,6 +131,18 @@ Cada relación se rotula con su letra y número junto a los elementos que involu
 
 **Si algo no se deja mover.** Si arrastras algo y no se mueve nada, porque el solver no encuentra solución con las relaciones actuales, un aviso lo dice. El aviso nombra las relaciones cuya eliminación lo destraba (con quitar una basta). Un caso típico: una tangencia entre dos piezas de una misma elipse, que son casi la misma curva.
 
+## Diagnóstico del dibujo
+
+![Diagnóstico](icons/diagnose.svg) El botón **Diagnóstico** (grupo Restricciones) abre una lista de cosas que probablemente sobran o están mal, por categoría:
+
+- **Restricciones y cotas repetidas**: mismo tipo, mismas referencias y mismo valor.
+- **Aristas dibujadas dos veces**: el mismo trazo repetido.
+- **Puntos coincidentes**: dos puntos distintos en la misma posición, que impiden que las aristas se encadenen.
+- **Puntos que nadie usa** y **líneas de longitud cero**.
+- **Restricciones redundantes**: se buscan aparte con **Buscar redundantes**, porque usan el solver y en un dibujo grande pueden tardar unos segundos.
+
+**Ver** selecciona y centra cada hallazgo; **Seleccionar todo** selecciona los de la categoría. Cada categoría ofrece su reparación (quitar, fusionar), que se puede deshacer. Son avisos: no se corrige nada solo. Las cotas repetidas no se quitan con la reparación, porque pueden tener nombre y alimentar fórmulas: se seleccionan y se borran a mano. De los puntos sin uso solo se quitan los automáticos.
+
 ## Numeración
 
 Cada restricción lleva un número por tipo (H1, H2, ⟂1, ∥1, =1, ●1, T1...).
