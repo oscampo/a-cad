@@ -268,6 +268,10 @@ En una **etiqueta libre**, en una **línea indicativa** y en un **texto** se pue
 
 Los símbolos no salen de la fuente: se dibujan con trazos, con las proporciones de **ISO 7083:2021** (tabla 6, de ISO 129-1) y de la altura de las cifras del texto. Por eso se ven igual en cualquier fuente y en cualquier dispositivo, y en el SVG y el DXF salen como líneas, no como letras. En el campo donde escribes, en cambio, el símbolo se ve con la fuente del sistema (en un iPad, un ⌴ o ⌵ puede verse como un cuadro vacío), pero el dibujo es el correcto.
 
+### Tolerancias geométricas
+
+Los 14 símbolos de característica de **ISO 1101** se escriben igual, con la barra, y se dibujan con trazos: `\straightness` ⏤ rectitud, `\flatness` ⏥ planitud, `\circularity` circularidad, `\cylindricity` ⌭ cilindricidad, `\profileline` ⌒ perfil de línea, `\profilesurface` ⌓ perfil de superficie, `\parallelism` ⫽ paralelismo, `\perpendicularity` ⟂ perpendicularidad, `\angularity` angularidad, `\position` ⌖ posición, `\concentricity` (o `\coaxiality`) ◎ concentricidad y coaxialidad, `\symmetry` ⌯ simetría, `\runout` alabeo circular y `\totalrunout` ⌰ alabeo total. Los que no tienen un carácter propio (circularidad, angularidad y alabeo circular, para no confundirlos con el círculo, el ángulo y la flecha de siempre) se quedan como `\nombre` en el texto y se ven como símbolo en el dibujo. Los botones de la barra de los campos de texto los insertan. Las proporciones salen de la tabla 1 de ISO 1101:1983; el marco de tolerancia (el recuadro con el valor y las referencias) aún no está.
+
 ## Tamaño de letra de las cotas
 
 **Tamaño de letra de las cotas**: con **Configuración → Cotas con la letra de los textos** (activada en los documentos nuevos), la letra de las cotas se mide como la de los textos.

@@ -106,4 +106,18 @@ t('exportar: SVG y DXF de un texto y de una linea indicativa con simbolos no lle
   assert.equal(/[\u21A7\u2334\u2335]/.test(dxf), false, 'DXF sin glifos de profundidad, abocardado ni avellanado');
 });
 
+t('tolerancias geometricas: los 14 simbolos de ISO 1101 (tabla 1), cada uno con trazos y su nombre', () => {
+  const g = FAMILIES.find((f) => f.id === 'gdt').syms;
+  assert.equal(g.length, 14);
+  for (const e of g) { assert.ok(e.ops.length && e.name && e.std === 'ISO 1101', e.id); assert.equal(symOps(e.id, 10).ops.length, e.ops.length); }
+  assert.equal(splitSyms('\\flatness 0,05')[0].sym, 'flatness');
+  assert.deepEqual(splitSyms('\\totalrunout'), [{ sym: 'totalrunout' }], 'la palabra mas larga gana a «runout»');
+  assert.deepEqual(splitSyms('\\runout'), [{ sym: 'runout' }]);
+  assert.equal(splitSyms('\\circularity')[0].sym, 'circularity', 'sin caracter: queda como \\nombre y el dibujo lo resuelve');
+  assert.equal(symById('\u23E5').id, 'flatness');
+  assert.equal(symById('\u25CB'), null, 'el circulo corriente no se roba como simbolo');
+  assert.equal(typeIn('\\flatness 0,05'), '\u23E5 0,05');
+  assert.equal(typeIn('\\circularity 0,05'), '\\circularity 0,05', 'sin caracter: se queda como esta');
+});
+
 console.log(`${passed} pruebas ok`);

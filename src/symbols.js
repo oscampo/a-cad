@@ -8,8 +8,9 @@
 //   ops     trazos en unidades de H, centrados en el simbolo, y hacia ARRIBA: {l:[[x,y],...]} polilinea, {c:[x,y,r]} circulo
 // Los consumidores (etiquetas de cota, textos, lineas indicativas, SVG, DXF, la barra de botones, el editor) solo usan la API de abajo.
 import { HOLE } from './symbols/hole.js';
+import { GDT } from './symbols/gdt.js';
 
-export const FAMILIES = [{ id: 'hole', name: 'Agujeros', syms: HOLE }];
+export const FAMILIES = [{ id: 'hole', name: 'Agujeros', syms: HOLE }, { id: 'gdt', name: 'Tolerancias geométricas', syms: GDT }];
 export const SYMBOLS = FAMILIES.flatMap((f) => f.syms.map((s) => ({ ...s, family: f.id })));
 const BY_ID = new Map(SYMBOLS.map((s) => [s.id, s]));
 const BY_CH = new Map(SYMBOLS.filter((s) => s.ch).map((s) => [s.ch, s]));
