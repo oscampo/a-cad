@@ -6,6 +6,7 @@ import { backslashWord, backslashGreek, TO_GREEK } from '../src/greek.js';
 import { symbolWords, GREEK, GREEK_UP, BS_LOGIC } from '../src/asciimath.js';
 import { textFrame, framePrims } from '../src/text.js';
 import { exportSVG, exportDXF } from '../src/export.js';
+import { dimText, splitLabel, splitScale } from '../src/dims.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -118,6 +119,15 @@ t('tolerancias geometricas: los 14 simbolos de ISO 1101 (tabla 1), cada uno con 
   assert.equal(symById('\u25CB'), null, 'el circulo corriente no se roba como simbolo');
   assert.equal(typeIn('\\flatness 0,05'), '\u23E5 0,05');
   assert.equal(typeIn('\\circularity 0,05'), '\\circularity 0,05', 'sin caracter: se queda como esta');
+});
+
+t('en una cota: los simbolos van en la etiqueta libre y conviven con la escala [*k], la unidad y <>', () => {
+  const src = "8'mm[*2][\"⌀<> ⌵ 16\"]", L = splitLabel(src), S = splitScale(L.body);
+  assert.equal(L.lbl, '"⌀<> ⌵ 16"'); assert.equal(S.body, "8'mm"); assert.equal(S.src, '2');
+  const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 16, 0);
+  const id = addCon(d, { t: 'DIST', refs: [a, b], v: 16, scale: 2, du: 'mm', lbl: L.lbl });
+  assert.equal(dimText(d, d.cons[id]), '⌀8 mm ⌵ 16', 'el <> lleva el valor con su unidad; los simbolos pasan tal cual');
+  assert.equal(splitLabel('⌀8').lbl, undefined, 'sin etiqueta, un simbolo suelto en el valor no es etiqueta');
 });
 
 console.log(`${passed} pruebas ok`);
