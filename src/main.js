@@ -800,7 +800,7 @@ function treeEditAct(id) {
 }
 function treeDelete(s0) {
   pushUndo(); deleteItems(doc, [s0], { orphans: true }); sel = sel.filter(exists);
-  solve(doc, []);
+  if (s0.k !== 'co') solve(doc, []); // borrar una restricción o cota no mueve nada
   afterChange();
 }
 function applyChrome() {
@@ -7256,8 +7256,9 @@ $('del').onclick = () => {
   for (const id of gs) { if (doc.graphs?.[id]) { delete doc.graphs[id]; delete graphData[id]; } else if (doc.tables?.[id]) { delete doc.tables[id]; delete tableData[id]; } else dropImage(id); }
   selGraph = null; selMulti = null;
   if (sel.length) {
+    const soloCons = sel.every((x) => x.k === 'co'); // borrar solo restricciones o cotas no mueve nada: las demas siguen cumpliéndose
     deleteItems(doc, sel, { orphans: true }); sel = [];
-    const r = solve(doc, []); if (!r.ok) { /* las restricciones restantes siguen siendo validas */ }
+    if (!soloCons) { const r = solve(doc, []); if (!r.ok) { /* las restricciones restantes siguen siendo validas */ } }
   }
   afterChange();
 };
