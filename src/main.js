@@ -1,7 +1,7 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { addCenterline, updateCenterlines } from './centerline.js';
-import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort } from './solver.js';
+import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -4630,12 +4630,23 @@ const dimFsShow = (k) => (!doc.dimText ? (k?.fs || DIM_FS) : globalDoc().page ? 
 const dimFsRead = (v) => (globalDoc().page ? v * PT : v); // de lo que se escribe (pt o unidades) a unidades del dibujo
 const dimFsLabel = (base) => base + (dimFsUnit() ? ` (${dimFsUnit()})` : '');
 
+function absorbRedundant(added) { // solver.js, absorbRedundantCons: aviso de lo que se hizo
+  let r;
+  try { r = absorbRedundantCons(doc, added); } catch { return; }
+  if (!r.dims.length && !r.rels.length) return;
+  toast(r.dims.length && r.rels.length ? 'Lo que agregaste ya estaba determinado: las cotas quedaron de referencia y las relaciones no se agregaron'
+    : r.dims.length ? 'Esa cota ya estaba determinada por otras relaciones: queda como cota de referencia (solo mide)'
+    : 'Esa relación ya se cumple por otras que hay en el dibujo: no se agregó');
+}
+
 function commitCons(list, pre) {
   pushUndo();
+  const had = new Set(Object.keys(doc.cons));
   if (pre) pre();
   const r = addConsSolved(doc, list);
   if (!r.ok) { rollback(); toast('No se pudo: entra en conflicto con otras restricciones. Si solo quieres medir, usa «Solo lectura»'); afterChange(); return; }
   if (hasReactive(doc)) { const st = settle(doc, solve, []); if (!st.ok) { rollback(); toast(st.error || 'No se pudo: entra en conflicto con otras restricciones'); afterChange(); return; } }
+  absorbRedundant(Object.keys(doc.cons).filter((id) => !had.has(id) && !doc.cons[id].hidden));
   afterChange();
 }
 

@@ -1,6 +1,6 @@
 // Puente entre el documento y el solver de restricciones (planegcs, de FreeCAD, en WASM).
 import { init_planegcs_module, GcsWrapper } from '@salusoft89/planegcs';
-import { DIM_TYPES, conRefs, addCon, ellipseOf, ellipseParam, isPartial } from './model.js';
+import { DIM_TYPES, conRefs, addCon, cleanup, ellipseOf, ellipseParam, isPartial } from './model.js';
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
 import { setRatioApply } from './params.js';
 import { updateCenterlines } from './centerline.js';
@@ -1180,6 +1180,24 @@ export function redundantCons(doc) {
     const ids = conPrims(doc, id, k).map((q) => q.id);
     if (ids.length && ids.every((q) => red.has(q))) out.push(id);
   }
+  return out;
+}
+
+// Lo que se acaba de agregar (ids de doc.cons) y el dibujo ya implicaba, porque el solver lo da por redundante: una cota pasa a ser
+// de referencia (mide, no restringe) y una relacion se quita. Asi el dibujo no acumula redundantes, que obligan a resolver dos veces
+// cada vez. Solo toca los ids dados. Devuelve { dims, rels } con lo que cambio.
+export function absorbRedundantCons(doc, added) {
+  const out = { dims: [], rels: [] };
+  if (!added.length) return out;
+  const red = new Set(redundantCons(doc));
+  for (const id of added) {
+    const k = doc.cons[id];
+    if (!red.has(id) || !k || k.ref) continue;
+    (DIM_TYPES.includes(k.t) && k.v !== undefined ? out.dims : out.rels).push(id);
+  }
+  for (const id of out.dims) { doc.cons[id].ref = true; delete doc.cons[id].expr; }
+  for (const id of out.rels) delete doc.cons[id];
+  if (out.rels.length) cleanup(doc);
   return out;
 }
 
