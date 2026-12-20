@@ -34,9 +34,25 @@ function structural(doc, key, fn, useSig) {
   return v;
 }
 
+let wasmUrlSaved, dead = false, abortHook = null;
 export async function initSolver(wasmUrl) {
+  wasmUrlSaved = wasmUrl;
   const mod = await init_planegcs_module(wasmUrl ? { locateFile: () => wasmUrl } : undefined);
   g = new GcsWrapper(new mod.GcsSystem(), mod);
+  dead = false;
+}
+// El WASM del solver tiene memoria fija: un dibujo de unos 300 puntos con copias vinculadas la agota y el modulo aborta
+// (Aborted(OOM)) y queda inutilizable. Antes cada resolucion siguiente lanzaba la excepcion; ahora el aborto se convierte en
+// una resolucion fallida (oom: true), se avisa una vez con el gancho y el modulo se vuelve a crear en segundo plano.
+export const onSolverAbort = (f) => { abortHook = f; };
+const isAbort = (e) => (typeof WebAssembly !== 'undefined' && e instanceof WebAssembly.RuntimeError) || /Aborted|out of memory|OOM|memory access/i.test(String(e?.message || e));
+const abortResult = () => ({ status: 99, conflicts: [], redundant: [], pts: {}, circles: {}, arcs: {}, params: {}, oom: true });
+function solverDied(e) {
+  if (dead) return abortResult();
+  dead = true;
+  if (abortHook) { try { abortHook(String(e?.message || e)); } catch { /* el aviso no debe romper la resolucion */ } }
+  initSolver(wasmUrlSaved).catch(() => { /* sigue marcado como muerto: el aviso ya salio */ });
+  return abortResult();
 }
 
 // 'l' linea, 'c' circulo, 'a' arco, 'p' punto
@@ -1009,6 +1025,10 @@ function prunePrims(prims) {
 // el calculo y leer el resultado.
 export const perfStats = { push: 0, solve: 0, read: 0 };
 function runSolve(prims) {
+  if (dead) return abortResult();
+  try { return runSolve0(prims); } catch (e) { if (isAbort(e)) return solverDied(e); throw e; }
+}
+function runSolve0(prims) {
   const t0 = performance.now();
   g.clear_data();
   const names = [];
@@ -1243,7 +1263,7 @@ function solveCore(doc, F0, targets, G, S, off, refine) {
   }
   const ok = (res.status === 0 || res.status === 1) && res.conflicts.length === 0 && (!hasSpl(doc) || splineResidual(doc, res) < 1e-3);
   if (ok) { commit(doc, res); projectMarks(doc); trackGears(doc); }
-  return { ok, conflicts: res.conflicts, status: res.status };
+  return { ok, conflicts: res.conflicts, status: res.status, ...(res.oom ? { oom: true } : {}) };
 }
 
 // Como solve, pero si un salto grande del punto arrastrado hace perder el hilo al solver (puntos sobre circulos con

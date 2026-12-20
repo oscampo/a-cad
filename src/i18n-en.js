@@ -520,6 +520,7 @@ export const EN = {
   "Dicen cosas incompatibles con otras (por ejemplo, paralela y perpendicular a la vez). Esto sí es un conflicto real; revisa cuál quitar.": "They say things incompatible with others (for example, parallel and perpendicular at once). This is a real conflict; check which to remove.",
   "Direcciones sobrantes": "Surplus directions",
   "Direcciones contradictorias": "Contradictory directions",
+  "El dibujo es demasiado grande para el solver (se agotó su memoria): se deshizo la acción. Guarda el archivo y simplifica el dibujo: menos copias vinculadas, o desvincula matrices que ya no cambiarás.": "The drawing is too big for the solver (it ran out of memory): the action was undone. Save the file and simplify the drawing: fewer linked copies, or unlink arrays you will no longer change.",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",

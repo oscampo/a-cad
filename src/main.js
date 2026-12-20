@@ -1,6 +1,6 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
-import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats } from './solver.js';
+import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -148,8 +148,11 @@ const same = (a, b) => a.k === b.k && a.id === b.id;
 const isSel = (k, id) => sel.some((s) => s.k === k && s.id === id);
 const fmt = (v) => localNum(Math.abs(v) >= 1000 ? v.toFixed(1) : String(Math.round(v * 1000) / 1000)); // con el indicador decimal del dibujo
 let toastTimer = 0;
+let solverAbortAt = 0; // cuando el solver agoto su memoria (solver.js, onSolverAbort)
+const OOM_MSG = 'El dibujo es demasiado grande para el solver (se agotó su memoria): se deshizo la acción. Guarda el archivo y simplifica el dibujo: menos copias vinculadas, o desvincula matrices que ya no cambiarás.';
 function toast(msg, ms = 2600) {
   const t = $('toast');
+  if (Date.now() - solverAbortAt < 3000 && /onflicto|No se pudo/.test(String(msg))) { msg = OOM_MSG; ms = 9000; } // tras el aborto, los avisos de «conflicto» de cada acción serian falsos
   t.textContent = msg;
   t.classList.add('show');
   // Con una ventana modal abierta, el aviso (dentro del lienzo) queda detras de ella y no se ve: pasa a la capa superior (popover), fija en la parte alta de la ventana.
@@ -8366,7 +8369,7 @@ async function boot() {
   hydrateIcons(); wireGroups(); wireLongPressHints(); wireSections(); applyLabels(); applyChrome(); updateEnabled();
   initLang(); // idioma guardado en este dispositivo: traduce la interfaz ya escrita
   setTool('select');
-  try { await initSolver(wasmUrl); } catch (err) { toast('No cargó el solver: ' + err.message); }
+  try { await initSolver(wasmUrl); onSolverAbort(() => { solverAbortAt = Date.now(); toast(OOM_MSG, 9000); }); } catch (err) { toast('No cargó el solver: ' + err.message); }
   syncPanel(); updateButtons(); resize();
   if (graphHold) toast(`La página se cerró al calcular una gráfica (avance ${Math.round((graphHold.p || 0) * 100)} %, ${Math.round((graphHold.ms || 0) / 100) / 10} s). Las gráficas quedan en pausa: toca una para calcularla.`);
   if (!Object.keys(doc.pts).length) fitView();
