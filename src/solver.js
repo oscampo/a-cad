@@ -4,6 +4,7 @@ import { DIM_TYPES, conRefs, addCon, ellipseOf, ellipseParam, isPartial } from '
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
 import { setRatioApply } from './params.js';
 import { updateCenterlines } from './centerline.js';
+import { updateMarkAxes, markAxisOwner } from './centers.js';
 import { bsplineThrough, bsplineSamples, bsplinePoint, bsplineTangent, sampleParam, chordParams, validParams } from './bspline.js';
 
 let g = null;
@@ -534,6 +535,20 @@ function centerlinePrims(doc, P) {
   }
   return out;
 }
+// Ejes de las marcas de centro (l.mc, centers.js): el centro del circulo o arco esta sobre el eje y su direccion es la de la marca (paralela o perpendicular
+// a la linea de referencia, o un angulo fijo). Sus extremos los recoloca updateMarkAxes despues de resolver.
+function markAxisPrims(doc) {
+  const out = [];
+  for (const [id, l] of Object.entries(doc.lines)) {
+    const o = markAxisOwner(doc, l);
+    if (!o || !doc.pts[l.a] || !doc.pts[l.b]) continue;
+    out.push({ id: `${id}_c`, type: 'point_on_line_pl', p_id: o.c, l_id: id });
+    const i = l.mc[1], ref = o.cml && doc.lines[o.cml];
+    if (ref) out.push(i === 0 ? { id: `${id}_d`, type: 'parallel', l1_id: id, l2_id: o.cml } : { id: `${id}_d`, type: 'perpendicular_ll', l1_id: id, l2_id: o.cml });
+    else out.push({ id: `${id}_d`, type: 'p2p_angle', p1_id: l.a, p2_id: l.b, angle: (((Number(o.cma) || 0) + i * 90) * Math.PI) / 180 });
+  }
+  return out;
+}
 function build(doc, pos, extra, F) {
   const out = [];
   const P = (id) => pos?.pts?.[id] || doc.pts[id];
@@ -543,6 +558,7 @@ function build(doc, pos, extra, F) {
   }
   for (const [id, l] of Object.entries(doc.lines)) out.push({ id, type: 'line', p1_id: l.a, p2_id: l.b });
   out.push(...centerlinePrims(doc, P));
+  out.push(...markAxisPrims(doc));
   for (const [id, c] of Object.entries(doc.circles)) {
     out.push({ id, type: 'circle', c_id: c.c, radius: pos?.circles?.[id] ?? c.r });
   }
@@ -1286,7 +1302,7 @@ function solveCore(doc, F0, targets, G, S, off, refine) {
     for (const id of F.idleArcs) { const a = doc.arcs[id], c = res.pts[a.c] || doc.pts[a.c], q = res.pts[a.a] || doc.pts[a.a]; res.arcs[id] = Math.hypot(q.x - c.x, q.y - c.y); }
   }
   const ok = (res.status === 0 || res.status === 1) && res.conflicts.length === 0 && (!hasSpl(doc) || splineResidual(doc, res) < 1e-3);
-  if (ok) { commit(doc, res); projectMarks(doc); updateCenterlines(doc); trackGears(doc); }
+  if (ok) { commit(doc, res); projectMarks(doc); updateCenterlines(doc); updateMarkAxes(doc); trackGears(doc); }
   return { ok, conflicts: res.conflicts, status: res.status, ...(res.oom ? { oom: true } : {}) };
 }
 

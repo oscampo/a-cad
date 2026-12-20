@@ -2,7 +2,7 @@ import { visibleDoc, hatchLoops, allLtypes, arcOf, arcSamples, splinePolyline, e
 import { dashFromPattern, norm, splineBezier } from './geom.js';
 import { textFrame, textCorners, textPose, shownText, textValue, runsOf, plainText, framePrims, LINE_SPACING, fontCss, TEXT_BG_PAD } from './text.js';
 import { vecArrow } from './vectors.js';
-import { centerMarks, CM_W, cmDirs } from './centers.js';
+import { centerMarks, CM_W, cmDirs, isMarkAxis } from './centers.js';
 import { layoutDim, lblIsMath, lblPlain, leadBody, leadBodies, leadLabelPlace, ARROW, ARROW_HW, DIAM, hasSyms, splitSyms, symOps } from './dims.js';
 
 const DIM_KINDS = new Set(['DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD', 'LEAD']); // LEAD: lineas indicativas (anotaciones)
@@ -167,6 +167,7 @@ export function exportSVG(doc, ltScale = 1, vis = {}) {
   }
   for (const m of centerMarks(doc)) for (const [dx, dy] of cmDirs(m)) out.push(`<line x1="${X(m.cx)}" y1="${Y(m.cy)}" x2="${X(m.cx + dx * m.len)}" y2="${Y(m.cy + dy * m.len)}" stroke="${col(m.color)}" stroke-width="${CM_W}"${dash('eje', m.ls)}/>`);
   for (const l of Object.values(doc.lines)) {
+    if (isMarkAxis(l)) continue; // el eje de una marca de centro no se exporta: la marca ya sale en sus brazos
     const a = doc.pts[l.a], q = doc.pts[l.b];
     out.push(`<line x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(q.x)}" y2="${Y(q.y)}" stroke="${col(l.color)}" stroke-width="${l.w}"${dash(l.ltype === 'constructiva' ? 'continua' : l.ltype, l.ls)}/>`);
     const A = l.vec && vecArrow(doc, l); // cabeza de flecha del vector
@@ -234,6 +235,7 @@ export function exportDXF(doc, viewScale = 5, vis = {}) {
   const g = (code, v) => rows.push(String(code), String(v));
   g(0, 'SECTION'); g(2, 'ENTITIES');
   for (const l of Object.values(doc.lines)) {
+    if (isMarkAxis(l)) continue;
     const a = doc.pts[l.a], b = doc.pts[l.b];
     g(0, 'LINE'); g(8, '0'); g(10, a.x); g(20, a.y); g(30, 0); g(11, b.x); g(21, b.y); g(31, 0);
     const A = l.vec && vecArrow(doc, l); // cabeza de flecha del vector: dos lineas cortas en V

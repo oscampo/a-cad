@@ -1,4 +1,4 @@
-<!-- es: bea57444c7 -->
+<!-- es: 000d8d0b27 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -298,7 +298,9 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 
 **Orientation**: it does not always have to line up with the drawing axes (a rotated part, for example). Select the circles or arcs **and a line** (the part's edge) and tap **Center mark**: the crosses align with that line and **follow it** if the line turns (by a constraint or by dragging it). A copy aligns with its own line if that is copied too; if you only copy the circle, it keeps following the original. In the mark's properties you can type a **fixed angle** in degrees, or **release it from the line** (it keeps its current angle). If you delete the line, the mark goes back to the drawing axes. It is also a **Center mark** checkbox in the properties window of a circle or arc.
 
-It is not geometry: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, cannot be selected on its own, adds no constraints and costs nothing to the solver, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
+It is not geometry of its own: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, adds no constraints of its own, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
+
+**Relations with the mark**: each mark has two **axes** (that of its first arm and the perpendicular one, or aligned with its reference line) that you can **pick by tapping them**, like a line, and use in relations: a point on the axis (**Coincident**), parallel, perpendicular, collinear, a point-to-axis dimension. The axis goes through the center and follows the mark's orientation, so the relation holds on the drawn axis. The axes are neither drawn nor exported (the mark already is); if you delete an axis it is created again, and if you remove the mark they go away with their relations.
 
 ## Center line
 

@@ -11,7 +11,7 @@ import {
   dist, closestOnSeg, lineLine, lineCircle, circleCircle, signedAngle, dashFromPattern, parsePattern,
   arcThrough3, inSweep, TAU, splineSamples, resamplePolyline, closestOnPolyline, polylineLine, polylineCircle, polylinePolyline,
 } from './geom.js';
-import { centerMarks, CM_W, cmDirs, toggleCenterMarks, unlinkMark } from './centers.js';
+import { centerMarks, CM_W, cmDirs, toggleCenterMarks, unlinkMark, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from './centers.js';
 import { startTrace, recordTraces, traceToSpline, offsetPolyline } from './curves.js';
 import { dragSnap, grabAnchor } from './dragsnap.js';
 import { splitElement } from './split.js';
@@ -489,7 +489,7 @@ function regenGen() {
 // Al terminar de cargar el motor de calculo simbolico (se descarga la primera vez que un texto usa «expr==»): las salidas que mostraban
 // «…» y las funciones definidas con «==» se recalculan. Como afterChange, pero sin tocar lo aleatorio ni guardar (el dibujo no cambio).
 onSymReady(() => { scheduleGraphs(); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } draw(); renderTree(); });
-function afterChange() { updateCenterlines(doc); updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
+function afterChange() { updateCenterlines(doc); syncMarkAxes(doc); updateMarkAxes(doc); updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
 
 // Un boton de restriccion solo se activa si la seleccion actual le sirve (mismas reglas que applyCon).
 function updateEnabled() {
@@ -1214,10 +1214,10 @@ function hiddenTextPoints() {
 
 // Puntos que se dibujan y se pueden tocar: respeta el interruptor "Puntos" y la regla anterior.
 function shownPoints() {
-  const hidden = hiddenTextPoints(), selTx = selectedTextPoints(), selSp = selectedSplinePoints();
+  const hidden = hiddenTextPoints(), selTx = selectedTextPoints(), selSp = selectedSplinePoints(), mka = markAxisPoints(doc);
   const out = new Set();
   for (const id of Object.keys(doc.pts)) {
-    if (hidden.has(id)) continue;
+    if (hidden.has(id) || mka.has(id)) continue; // los puntos de los ejes de las marcas de centro no se muestran
     if (opts.pts || selTx.has(id) || selSp.has(id) || isSel('pt', id)) out.add(id);
   }
   return out;
@@ -1756,6 +1756,7 @@ export function render(c, W, H, v, o) {
   for (const [id, l] of shownEntries(doc, 'lines')) {
     const a = toScreen(doc.pts[l.a]), b = toScreen(doc.pts[l.b]);
     if (o.ui && isSel('ln', id)) { c.setLineDash([]); c.strokeStyle = theme.sel + '88'; c.lineWidth = (l.w + 6) * dpr; c.beginPath(); c.moveTo(a.x * dpr, a.y * dpr); c.lineTo(b.x * dpr, b.y * dpr); c.stroke(); }
+    if (isMarkAxis(l)) continue; // el eje de una marca de centro no se dibuja: la marca se dibuja a si misma (solo se ve su seleccion)
     const dsh = applyStroke(c, l.color, l.w, l.ltype, o, l.ls);
     if (l.ltype === 'constructiva') strokeConstruction(c, a.x * dpr, a.y * dpr, b.x * dpr, b.y * dpr, l.w, l.ls);
     else strokeLine(c, a.x * dpr, a.y * dpr, b.x * dpr, b.y * dpr, dsh);

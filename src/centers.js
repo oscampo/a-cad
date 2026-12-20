@@ -1,6 +1,6 @@
 // Marcas de centro de circulos y arcos (ISO 128 / ASME Y14.2): una cruz de eje (trazo largo en el cruce) que sobresale del contorno.
 // No es geometria: es una propiedad del circulo o del arco (cm: true), asi sigue al elemento al moverlo o cambiar el radio y no pesa en el solver.
-import { isHidden } from './model.js';
+import { isHidden, addPoint, addLine } from './model.js';
 
 export const CM_EXT = 3; // lo que sobresale del contorno, en unidades del dibujo (mm)
 export const CM_W = 1; // grosor fino
@@ -47,4 +47,48 @@ export function unlinkMark(doc, o) {
   delete o.cml;
   o.cma = Math.round((((a * 180) / Math.PI) % 360 + 360) % 360 * 1e6) / 1e6;
   if (!o.cma) delete o.cma;
+}
+
+// ---- Ejes de la marca: rectas reales para relacionarla con otros elementos --------------------------------------------------------------------
+// Cada marca (cm) tiene dos lineas ordinarias con l.mc = [circulo, 0|1]: sus dos ejes (el 0, a lo largo del primer brazo; el 1, perpendicular). No se
+// dibujan (la marca se dibuja a si misma, con el cruce en un trazo largo), pero se pueden elegir y entrar en restricciones (punto sobre el eje,
+// paralela, perpendicular, una cota punto-eje...). El solver ata cada una al centro y a la orientacion de la marca (markAxisPrims en solver.js) y
+// updateMarkAxes recoloca sus extremos despues de resolver. Las crea y las quita syncMarkAxes; al quitar la marca se van con ella (cleanup).
+export const isMarkAxis = (l) => !!l && Array.isArray(l.mc);
+export function markAxisOwner(doc, l) { const o = isMarkAxis(l) && (doc.circles?.[l.mc[0]] || doc.arcs?.[l.mc[0]]); return o && o.cm ? o : null; }
+// Direccion (rad) del eje i de la marca del circulo o arco o.
+export const markAxisAngle = (doc, o, i) => markAngle(doc, o) + (i * Math.PI) / 2;
+// Los puntos de esas lineas: no se muestran ni se eligen (son del eje, no del dibujo).
+export function markAxisPoints(doc) {
+  const out = new Set();
+  for (const l of Object.values(doc.lines)) if (isMarkAxis(l)) { out.add(l.a); out.add(l.b); }
+  return out;
+}
+// Crea los ejes que falten. Los que sobran (marca quitada, circulo borrado) los quita cleanup. Devuelve cuantos creo.
+export function syncMarkAxes(doc) {
+  const have = new Set(Object.values(doc.lines).filter(isMarkAxis).map((l) => l.mc.join(':')));
+  let n = 0;
+  for (const key of ['circles', 'arcs']) {
+    for (const [id, o] of Object.entries(doc[key] || {})) {
+      if (!o.cm || !doc.pts[o.c]) continue;
+      for (const i of [0, 1]) {
+        if (have.has(id + ':' + i)) continue;
+        const pa = addPoint(doc, doc.pts[o.c].x, doc.pts[o.c].y, true), pb = addPoint(doc, doc.pts[o.c].x, doc.pts[o.c].y, true);
+        addLine(doc, pa, pb, { ltype: 'eje', w: 1, mc: [id, i], ...(o.layer ? { layer: o.layer } : {}) });
+        n++;
+      }
+    }
+  }
+  return n;
+}
+// Recoloca los extremos de los ejes: del centro, un brazo de largo r + CM_EXT a cada lado, en la direccion de la marca. Devuelve cuantos movio.
+export function updateMarkAxes(doc) {
+  let n = 0;
+  for (const l of Object.values(doc.lines)) {
+    const o = markAxisOwner(doc, l), a = doc.pts[l.a], b = doc.pts[l.b], c = o && doc.pts[o.c];
+    if (!o || !a || !b || !c) continue;
+    const ang = markAxisAngle(doc, o, l.mc[1]), len = o.r + CM_EXT, dx = Math.cos(ang) * len, dy = Math.sin(ang) * len;
+    if (a.x !== c.x - dx || a.y !== c.y - dy || b.x !== c.x + dx || b.y !== c.y + dy) { a.x = c.x - dx; a.y = c.y - dy; b.x = c.x + dx; b.y = c.y + dy; n++; }
+  }
+  return n;
 }
