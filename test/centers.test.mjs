@@ -1,9 +1,12 @@
 // Marcas de centro de circulos y arcos (src/centers.js): propiedad del elemento, sin geometria nueva.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addCircle, addArc, addLine, addLayer, clone } from '../src/model.js';
-import { centerMarks, toggleCenterMarks, unlinkMark, markAngle, CM_EXT, cmDirs } from '../src/centers.js';
+import { centerMarks, toggleCenterMarks, unlinkMark, markAngle, CM_EXT, cmDirs, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from '../src/centers.js';
+import { cleanup, addCon } from '../src/model.js';
+import { initSolver, solve } from '../src/solver.js';
 import { exportSVG, exportDXF } from '../src/export.js';
 import { clipOf, pasteClip } from '../src/edit.js';
+await initSolver();
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const mk = () => {
@@ -107,6 +110,65 @@ t('copia: si la linea tambien se copia, la copia se alinea con la suya; si solo 
   const newLn = Object.keys(d.lines).find((id) => id !== ln);
   const withLine = Object.values(d.circles).filter((c) => c.cml === newLn);
   assert.equal(withLine.length, 1, 'la copia con su linea apunta a la linea nueva');
+});
+
+const axesOf = (d, id) => Object.entries(d.lines).filter(([, l]) => isMarkAxis(l) && l.mc[0] === id).sort((a, b) => a[1].mc[1] - b[1].mc[1]);
+const near = (a, b, e = 1e-6, m = '') => assert.ok(Math.abs(a - b) < e, `${m} ${a} vs ${b}`);
+
+t('ejes de la marca: dos rectas por marca, sin duplicarse; al quitar la marca se van con sus restricciones', () => {
+  const { d, ci } = mk();
+  assert.equal(syncMarkAxes(d), 0, 'sin marca no hay ejes');
+  d.circles[ci].cm = true;
+  assert.equal(syncMarkAxes(d), 2); assert.equal(syncMarkAxes(d), 0, 'no se duplican');
+  const [[i0, l0], [i1]] = axesOf(d, ci);
+  assert.deepEqual([l0.mc, d.lines[i1].mc], [[ci, 0], [ci, 1]]);
+  updateMarkAxes(d);
+  const a = d.pts[l0.a], b = d.pts[l0.b];
+  near(a.x, 10 - (4 + CM_EXT)); near(b.x, 10 + (4 + CM_EXT)); near(a.y, 5); near(b.y, 5);
+  assert.equal(markAxisPoints(d).size, 4);
+  const p = addPoint(d, 20, 30), k = addCon(d, { t: 'PONL', refs: [p, i0] });
+  delete d.circles[ci].cm; cleanup(d);
+  assert.equal(axesOf(d, ci).length, 0, 'los ejes se van con la marca'); assert.ok(!d.cons[k], 'y las restricciones que los usaban');
+});
+
+t('relaciones con el eje de la marca: un punto sobre el eje se cumple de verdad (circulo fijo y marca recta)', () => {
+  const { d, ci } = mk();
+  d.circles[ci].cm = true; d.pts[d.circles[ci].c].fixed = true; syncMarkAxes(d); updateMarkAxes(d);
+  const [[i0], [i1]] = axesOf(d, ci), p = addPoint(d, 30, 17), q = addPoint(d, 31, 18);
+  addCon(d, { t: 'PONL', refs: [p, i0] }); addCon(d, { t: 'PONL', refs: [q, i1] });
+  assert.ok(solve(d, []).ok);
+  near(d.pts[p].y, 5, 1e-6, 'sobre el eje horizontal'); near(d.pts[q].x, 10, 1e-6, 'sobre el eje vertical');
+  assert.equal(d.pts[d.circles[ci].c].x, 10, 'el centro no se movio');
+});
+
+t('la marca ligada a una linea inclinada: sus ejes siguen a la linea y un punto sobre el eje se cumple', () => {
+  const { d, ci } = mk();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 20, 10); d.pts[a].fixed = true; d.pts[b].fixed = true;
+  const ref = addLine(d, a, b, {});
+  toggleCenterMarks(d, [ci], ref); d.pts[d.circles[ci].c].fixed = true; syncMarkAxes(d); updateMarkAxes(d);
+  const [[i0, l0], [i1, l1]] = axesOf(d, ci), ang = Math.atan2(10, 20);
+  near(Math.atan2(d.pts[l0.b].y - d.pts[l0.a].y, d.pts[l0.b].x - d.pts[l0.a].x), ang, 1e-9, 'eje 0 paralelo a la linea');
+  near(Math.atan2(d.pts[l1.b].y - d.pts[l1.a].y, d.pts[l1.b].x - d.pts[l1.a].x), ang + Math.PI / 2, 1e-9, 'eje 1 perpendicular');
+  const p = addPoint(d, 30, 5); addCon(d, { t: 'PONL', refs: [p, i0] });
+  assert.ok(solve(d, []).ok);
+  const c = d.pts[d.circles[ci].c];
+  near((d.pts[p].x - c.x) * Math.sin(ang) - (d.pts[p].y - c.y) * Math.cos(ang), 0, 1e-6, 'p sobre el eje inclinado');
+  assert.ok(i1);
+});
+
+t('los ejes no se dibujan ni se exportan (la marca ya lo hace); copiar el circulo crea los de la copia sin duplicar', () => {
+  const { d, ci } = mk();
+  d.circles[ci].cm = true; syncMarkAxes(d); updateMarkAxes(d);
+  assert.equal((exportSVG(d, 1).match(/<line/g) || []).length, 4, 'solo los cuatro brazos de la marca');
+  assert.equal((exportDXF(d, 1).match(/^LINE$/gm) || []).length, 4);
+  pasteClip(d, clipOf(d, [{ k: 'ci', id: ci }]), { x: 100, y: 100 });
+  syncMarkAxes(d);
+  const copy = Object.keys(d.circles).find((id) => id !== ci && d.circles[id].cm);
+  assert.equal(axesOf(d, copy).length, 2, 'la copia tiene sus dos ejes'); assert.equal(axesOf(d, ci).length, 2, 'el original conserva los suyos');
+  // si el eje va solo en lo copiado, no se copia como linea suelta
+  const n0 = Object.keys(d.lines).length;
+  pasteClip(d, clipOf(d, [{ k: 'ln', id: axesOf(d, ci)[0][0] }]), { x: 50, y: 50 });
+  assert.equal(Object.keys(d.lines).length, n0, 'un eje solo no se copia');
 });
 
 console.log(`${passed} pruebas`);

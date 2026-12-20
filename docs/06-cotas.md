@@ -297,7 +297,9 @@ Las flechas y las separaciones crecen con la letra. Las cabezas de flecha siguen
 
 **Orientación**: no siempre debe ir alineada con los ejes del dibujo (una pieza girada, por ejemplo). Elige los círculos o arcos **y una línea** (el borde de la pieza) y toca **Marca de centro**: las cruces quedan alineadas con esa línea y la **siguen** si la línea gira (por una restricción o al arrastrarla). Una copia se alinea con su propia línea si esta también se copia; si solo copias el círculo, sigue con la original. En las propiedades de la marca puedes escribir un **ángulo fijo** en grados, o **soltarla de la línea** (se queda con el ángulo que tiene). Si borras la línea, la marca vuelve a los ejes del dibujo. También está como casilla **Marca de centro** en la ventana de propiedades de un círculo o arco.
 
-No es geometría: es una propiedad del círculo o del arco. La marca sigue al elemento si lo mueves o cambias su radio, no se puede seleccionar por separado, no añade restricciones ni pesa en el solver, viaja con las copias y sale en SVG y DXF. Un círculo en una capa apagada oculta también su marca. Su color y escala de patrón son los del elemento; el grosor es siempre fino.
+No es geometría propia: es una propiedad del círculo o del arco. La marca sigue al elemento si lo mueves o cambias su radio, no añade restricciones propias, viaja con las copias y sale en SVG y DXF. Un círculo en una capa apagada oculta también su marca. Su color y escala de patrón son los del elemento; el grosor es siempre fino.
+
+**Relaciones con la marca**: cada marca tiene dos **ejes** (el de su primer brazo y el perpendicular, o alineados con su línea de referencia) que se pueden **elegir tocándolos**, como una línea, y entrar en relaciones: un punto sobre el eje (**Coincidente**), paralela, perpendicular, colineal, una cota punto-eje. El eje pasa por el centro y sigue la orientación de la marca, así que la relación se cumple sobre el eje dibujado. Los ejes no se dibujan ni se exportan (la marca ya lo hace); si borras un eje vuelve a crearse, y si quitas la marca se van con sus relaciones.
 
 ## Línea de centro
 

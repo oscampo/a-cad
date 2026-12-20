@@ -477,6 +477,7 @@ export function cleanup(doc) {
     for (const [id, k] of Object.entries(doc.cons)) {
       if (!conRefs(k).every(exists) || (k.vec && !(k.vec in doc.lines)) || (k.shape && !(k.shape in (doc.splines || {})))) { delete doc.cons[id]; changed = true; } // k.vec: magnitud de un vector que ya no existe
     }
+    for (const [id, l] of Object.entries(doc.lines)) if (Array.isArray(l.mc) && !((doc.circles[l.mc[0]] || doc.arcs?.[l.mc[0]])?.cm)) { delete doc.lines[id]; changed = true; } // eje de una marca de centro que ya no existe (centers.js)
     for (const [id, a] of Object.entries(doc.acts || {})) { // un actuador cuya linea o puntos ya no existen
       const ok = a.kind === 'MR' ? doc.lines[a.line] && (a.c === doc.lines[a.line].a || a.c === doc.lines[a.line].b) : doc.pts[a.p1] && doc.pts[a.p2];
       if (!ok) { delete doc.acts[id]; changed = true; }

@@ -516,7 +516,7 @@ function collect(doc, items) {
   const P = new Set(), L = [], Ci = [], Ar = [], Sp = [], Tx = [], El = [];
   for (const { k, id } of items) {
     if (k === 'pt' && doc.pts[id]) P.add(id);
-    else if (k === 'ln' && doc.lines[id]) { L.push(id); P.add(doc.lines[id].a); P.add(doc.lines[id].b); }
+    else if (k === 'ln' && doc.lines[id]) { if (doc.lines[id].mc && !items.some((it) => (it.k === 'ci' || it.k === 'ar') && it.id === doc.lines[id].mc[0])) continue; L.push(id); P.add(doc.lines[id].a); P.add(doc.lines[id].b); } // el eje de una marca de centro solo se copia con su circulo o arco (si no, la copia crea los suyos)
     else if (k === 'ci' && doc.circles[id]) { Ci.push(id); P.add(doc.circles[id].c); }
     else if (k === 'ar' && doc.arcs[id]) { const a = doc.arcs[id]; Ar.push(id); P.add(a.c); P.add(a.a); P.add(a.b); }
     else if (k === 'sp' && doc.splines[id]) { Sp.push(id); for (const p of doc.splines[id].pts) P.add(p); }
@@ -596,6 +596,7 @@ function makeCopy(doc, col, tf, { mirror = false, reuse = null, axisAng = 0, hvA
     made.push({ k: 'ar', id: M[id] });
   }
   for (const id of L) { const o = doc.lines[M[id]]; if (o?.axis) { const m = o.axis.map((x) => M[x]); if (m.every((x) => x && x !== undefined)) o.axis = m; else { delete o.axis; delete o.axext; } } } // linea de centro: sigue a las copias de SUS aristas; si no se copian las dos, queda ordinaria
+  for (const id of L) { const o = doc.lines[M[id]]; if (o?.mc) o.mc = [M[o.mc[0]], o.mc[1]]; } // eje de una marca de centro: pasa a ser el de la copia
   for (const id of [...Ci, ...Ar]) { const o = doc.circles[M[id]] || doc.arcs[M[id]]; if (o?.cml && M[o.cml]) o.cml = M[o.cml]; } // marca de centro alineada con una linea que tambien se copia: la copia se alinea con SU linea
   for (const id of El) { // un arco eliptico reflejado intercambia sus extremos para seguir siendo antihorario
     const { c, a, b, p1, p2, ctr, grp, name, ...st } = S.ellipses[id];
