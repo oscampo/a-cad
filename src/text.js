@@ -11,6 +11,7 @@ export { runsOf, plainText } from './tvars.js';
 import { fmtNum } from './dims.js';
 import { hasMath, layoutText, splitMath, MC0, MC1 } from './mathlayout.js';
 import { isWord } from './asciimath.js';
+import { hasSyms } from './symbols.js';
 import { hasMd } from './markdown.js';
 import { localNum, elemChar, rowChar, argText, sciFrom, sciText, decimalMode } from './locale.js';
 import { symEval } from './symbolic.js';
@@ -518,7 +519,7 @@ export const TEXT_BG_PAD = 0.15;
 export function textFrame(t, measure, anchor = t.anchor) {
   const src = String(t.text ?? '');
   const lines = src.split('\n');
-  if (hasMath(src) || hasMd(src) || t.wrap) { // con formulas ($...$, $$...$$), Markdown o pagina: las lineas tienen alturas y estilos propios
+  if (hasMath(src) || hasMd(src) || hasSyms(src) || t.wrap) { // con formulas ($...$, $$...$$), Markdown o pagina: las lineas tienen alturas y estilos propios
     const m = layoutText(src, measure, t.font, t.wrap || {});
     const w = Math.max(0.0001, m.w * t.h), hh = Math.max(LINE_SPACING * t.h, m.hh * t.h);
     const ax = { l: 0, c: 0.5, r: 1 }[anchor?.[1] ?? 'l'], ay = { t: 0, m: 0.5, b: 1 }[anchor?.[0] ?? 'b'];
