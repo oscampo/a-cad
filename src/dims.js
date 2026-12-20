@@ -391,10 +391,10 @@ function layoutDimBase(doc, k, view) {
       const e = { x: u.x * sgn, y: u.y * sgn }, endT = sgn > 0 ? Math.max(1, t) : Math.min(0, t), end = { x: A2.x + u.x * endT * L, y: A2.y + u.y * endT * L };
       const ext = t >= 0 && t <= 1 ? 10 * G : 0; // la linea ya llega hasta el texto cuando este esta fuera del tramo
       const P0 = { x: end.x + e.x * tail, y: end.y + e.y * tail }, P1 = { x: P0.x + e.x * ext, y: P0.y + e.y * ext };
-      const hx = vert ? 1 : (e.x >= 0 ? 1 : -1), w = String(text).length * 8 * G + 8;
+      const hx = vert ? 1 : (e.x >= 0 ? 1 : -1), w = 8 * G; // tramo corto: la linea llega al numero a media altura de las cifras y el texto va a continuacion (como en ISO 129 / ASME Y14.5)
       if (ext) out.lines.push([P0.x, P0.y, P1.x, P1.y]);
       out.lines.push([P1.x, P1.y, P1.x + hx * w, P1.y]);
-      out.label = { x: P1.x + hx * (w / 2), y: P1.y - 10 * G, text }; // la caja de la etiqueta mide 1.5 veces la letra de alto y no debe tapar el tramo
+      out.label = { x: P1.x + hx * w, y: P1.y, text, edge: hx > 0 ? 'l' : 'r' }; // edge: el borde de la caja de la etiqueta toca el extremo del tramo
     }
     return out;
   }

@@ -352,14 +352,13 @@ t('cota pequeña (flechas por fuera): el texto va en una llamada con codo; una c
   assert.equal(sm.lines.length, big.lines.length + 2, 'cota pequeña: prolongacion de la linea de cota y tramo horizontal');
   const [ext, shoulder] = sm.lines.slice(-2);
   assert.equal(shoulder[1], shoulder[3], 'el tramo del texto es horizontal'); assert.equal(shoulder[0], ext[2], 'y nace donde termina la prolongacion');
-  assert.ok(sm.label.y < shoulder[1] && sm.label.x > Math.min(shoulder[0], shoulder[2]) && sm.label.x < Math.max(shoulder[0], shoulder[2]), 'el texto va sobre el tramo horizontal');
+  assert.equal(sm.label.y, shoulder[1], 'el tramo llega al texto a media altura de las cifras'); assert.equal(sm.label.x, shoulder[2], 'y el texto empieza donde termina el tramo'); assert.equal(sm.label.edge, 'l');
   const nc = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1, nocodo: true }, VIEW);
   assert.equal(nc.lines.length, big.lines.length, 'k.nocodo la quita');
   const away = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1, lt: 3 }, VIEW);
   assert.equal(away.lines.length, big.lines.length + 1, 'con el texto arrastrado fuera del tramo la linea ya llega al texto: solo se añade el tramo horizontal');
   const sh2 = away.lines[away.lines.length - 1];
-  assert.equal(sh2[1], sh2[3], 'tramo horizontal'); assert.ok(away.label.y < sh2[1] - 9, 'la caja de la etiqueta (alto 1.5 letras) queda sobre el tramo, sin taparlo');
-  assert.ok(sm.label.y < shoulder[1] - 9, 'tambien en la cota pequeña normal');
+  assert.equal(sh2[1], sh2[3], 'tramo horizontal'); assert.equal(away.label.y, sh2[1], 'tramo y texto a la misma altura'); assert.equal(away.label.x, sh2[2]);
   const vert = layoutDim(d, { t: 'DIST', refs: [a, g], v: 1 }, VIEW);
   assert.equal(vert.lines.length, big.lines.length + 2, 'también en una cota vertical');
   const [vext, vsh] = vert.lines.slice(-2);
