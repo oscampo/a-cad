@@ -22,6 +22,36 @@ export function dupCons(doc) {
   return [...by.values()].filter((l) => l.length > 1).map((l) => ({ keep: l[0], dups: l.slice(1) }));
 }
 
+// Direcciones: cada linea tiene un angulo (modulo 180) y PAR, COL, PERP, H y V lo relacionan con el de otra (o con el suelo). Una de estas relaciones es
+// sobrante si las que ya se leyeron (primero las hechas a mano, luego las que salieron de una operacion: Dividir, matrices...) ya fijan esa diferencia
+// de angulo; y es contradictoria si la fija en otro valor. Exacto para estas cinco, sin solver. Devuelve { drop: [ids], clash: [ids] }.
+export function dirRedundant(doc, tol = 1e-9) {
+  const P = { G: ['G', 0] }; // id -> [padre, desfase respecto del padre]; 'G' es el suelo (angulo 0)
+  const root = (x) => { if (!P[x]) P[x] = [x, 0]; if (P[x][0] === x) return [x, 0]; const [r, o] = root(P[x][0]); P[x] = [r, (P[x][1] + o) % 180]; return [r, P[x][1]]; };
+  const rels = (k) => {
+    const r = k.refs;
+    if (k.t === 'PAR' || k.t === 'COL') return r.slice(1).map((x) => [r[0], x, 0]);
+    if (k.t === 'PERP') return [[r[0], r[1], 90]];
+    if (k.t === 'H') return r.map((x) => [x, 'G', 0]);
+    if (k.t === 'V') return r.map((x) => [x, 'G', 90]);
+    return [];
+  };
+  const drop = [], clash = [];
+  const order = Object.entries(doc.cons).sort(([, a], [, b]) => (a.op ? 1 : 0) - (b.op ? 1 : 0));
+  for (const [id, k] of order) {
+    if (!['PAR', 'COL', 'PERP', 'H', 'V'].includes(k.t) || k.ref || !k.refs.every((x) => x in doc.lines)) continue;
+    let redundant = true, any = false, bad = false;
+    for (const [a, b, c] of rels(k)) {
+      any = true;
+      const [ra, oa] = root(a), [rb, ob] = root(b);
+      if (ra === rb) { const d = (((oa - ob - c) % 180) + 180) % 180; if (!(d < tol || 180 - d < tol)) bad = true; }
+      else { redundant = false; P[ra] = [rb, (((ob + c - oa) % 180) + 180) % 180]; }
+    }
+    if (bad) clash.push(id); else if (any && redundant) drop.push(id);
+  }
+  return { drop, clash };
+}
+
 export function orphanPoints(doc) {
   const used = pointsUsed(doc);
   return Object.keys(doc.pts).filter((id) => !used.has(id) && !doc.traces?.[id] && !isGen(doc, id));
@@ -50,6 +80,20 @@ export function diagnose(doc, redundant = { removable: [], dims: [] }) {
     note: 'Otras restricciones ya implican lo mismo: no agregan información y hacen más lento el solver. Las cotas redundantes solo se avisan.',
     items: [...redundant.removable, ...redundant.dims].map((id) => conItem(doc, id)),
     fix: null, // lo pone main.js: necesita el solver
+  });
+
+  const dr = dirRedundant(doc);
+  add({
+    id: 'dirRedundant', title: 'Direcciones sobrantes',
+    note: 'Paralela, perpendicular, colineal, horizontal o vertical que ya se deduce de las otras: no cambia el dibujo, pero el solver las reporta como conflicto y se vuelve lento. Suelen venir de Dividir (antes de que repartiera bien sus relaciones) o de una matriz. Quitarlas es seguro: lo que dicen lo siguen diciendo las que quedan.',
+    items: dr.drop.map((id) => ({ ...conItem(doc, id), fix: { label: 'Quitar', run: (d) => { delete d.cons[id]; return '1 restricción quitada'; } } })),
+    fix: { label: `Quitar las sobrantes (${dr.drop.length})`, run: (d) => { let n = 0; for (const id of dr.drop) if (d.cons[id]) { delete d.cons[id]; n++; } return `${n} restricción(es) quitada(s)`; } },
+  });
+  add({
+    id: 'dirClash', title: 'Direcciones contradictorias',
+    note: 'Dicen cosas incompatibles con otras (por ejemplo, paralela y perpendicular a la vez). Esto sí es un conflicto real; revisa cuál quitar.',
+    items: dr.clash.map((id) => conItem(doc, id)),
+    fix: null,
   });
 
   const edges = Object.entries(EDGES).flatMap(([coll, k]) => Object.keys(doc[coll] || {}).filter((id) => !isGen(doc, id)).map((id) => ({ k, id })));

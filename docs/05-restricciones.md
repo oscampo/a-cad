@@ -139,6 +139,7 @@ Cada relación se rotula con su letra y número junto a los elementos que involu
 - **Aristas dibujadas dos veces**: el mismo trazo repetido.
 - **Puntos coincidentes**: dos puntos distintos en la misma posición, que impiden que las aristas se encadenen.
 - **Puntos que nadie usa** y **líneas de longitud cero**.
+- **Direcciones sobrantes**: paralela, perpendicular, colineal, horizontal o vertical que ya se deduce de las otras (por ejemplo, las cuatro perpendiculares de un rectángulo cuando ya hay dos paralelas y una perpendicular). El solver las reporta como conflicto y el dibujo se vuelve lento, y el solver no las encuentra como redundantes. Se calculan al abrir el Diagnóstico, sin solver, y quitarlas es seguro. Las **direcciones contradictorias** (paralela y perpendicular a la vez) son un conflicto real y no se reparan solas.
 - **Restricciones redundantes**: se buscan aparte con **Buscar redundantes**, porque usan el solver y en un dibujo grande pueden tardar unos segundos.
 
 **Ver** selecciona y centra cada hallazgo; **Seleccionar todo** selecciona los de la categoría. Cada hallazgo tiene su propio botón de reparación (**Fusionar**, **Quitar**) y cada categoría uno para todos a la vez (**Fusionar todos**, **Quitar todas…**); se puede deshacer. Son avisos: no se corrige nada solo. Las cotas repetidas no se quitan con la reparación, porque pueden tener nombre y alimentar fórmulas: se seleccionan y se borran a mano. De los puntos sin uso solo se quitan los automáticos.
