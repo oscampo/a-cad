@@ -279,6 +279,12 @@ El color solo se ve en pantalla: los puntos no salen en las exportaciones.
 
 Las flechas y las separaciones crecen con la letra. Las cabezas de flecha siguen la norma ASME Y14.2: su largo es la altura de las cifras y su base, un tercio del largo (3:1), rellenas. Las líneas indicativas usan la misma flecha que las cotas del documento; con un trazo más grueso que el normal (grosor 2), la flecha crece con el grosor para que no quede tapada por la línea.
 
+## Marca de centro
+
+![Marca de centro](icons/centermark.svg) Selecciona uno o varios **círculos o arcos** y toca **Marca de centro** (grupo Cotas, intersección, división y copias): se dibuja una cruz de eje fino en su centro, con el cruce en un trazo largo y cada brazo sobresaliendo **3 mm** del contorno. Si algún elemento de la selección no la tiene, la reciben todos; si todos la tienen, se quita a todos. También está como casilla **Marca de centro** en la ventana de propiedades de un círculo o arco.
+
+No es geometría: es una propiedad del círculo o del arco. La marca sigue al elemento si lo mueves o cambias su radio, no se puede seleccionar por separado, no añade restricciones ni pesa en el solver, viaja con las copias y sale en SVG y DXF. Un círculo en una capa apagada oculta también su marca. Su color y escala de patrón son los del elemento; el grosor es siempre fino.
+
 ## Líneas indicativas
 
 **Líneas indicativas** (anotaciones): con la herramienta de cota (o el botón ![Distancia](icons/dim-dist.svg) Distancia), elige **un punto y el elemento al que pertenece**; se abre su ventana. Con una línea, es el mismo gesto del vector y del actuador lineal: el extremo elegido es la **cabeza** (ver [Cabeza y cola](02-dibujar.md#cabeza-y-cola)).

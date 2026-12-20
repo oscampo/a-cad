@@ -10,6 +10,7 @@ import {
   dist, closestOnSeg, lineLine, lineCircle, circleCircle, signedAngle, dashFromPattern, parsePattern,
   arcThrough3, inSweep, TAU, splineSamples, resamplePolyline, closestOnPolyline, polylineLine, polylineCircle, polylinePolyline,
 } from './geom.js';
+import { centerMarks, CM_W, CM_DIRS, toggleCenterMarks } from './centers.js';
 import { startTrace, recordTraces, traceToSpline, offsetPolyline } from './curves.js';
 import { dragSnap, grabAnchor } from './dragsnap.js';
 import { splitElement } from './split.js';
@@ -1742,6 +1743,10 @@ export function render(c, W, H, v, o) {
     if (o.ui && isSel('ar', id)) { c.setLineDash([]); c.strokeStyle = theme.sel + '88'; c.lineWidth = (ar.w + 6) * dpr; trace(); c.stroke(); }
     const dsh = applyStroke(c, ar.color, ar.w, ar.ltype, o, ar.ls);
     strokeArc(c, sc.x * dpr, sc.y * dpr, ar.r * v.s * dpr, a0, sweep, ar.ltype === 'constructiva' ? constructionArcDash(ar.r * v.s * dpr * sweep, consDot(ar.ls), 3.5 * dpr) : dsh);
+  }
+  for (const m of centerMarks(doc)) { // marcas de centro: cuatro brazos desde el centro, eje fino
+    const s0 = toScreen({ x: m.cx, y: m.cy }), dsh = applyStroke(c, m.color, CM_W, 'eje', o, m.ls);
+    for (const [dx, dy] of CM_DIRS) strokeLine(c, s0.x * dpr, s0.y * dpr, (s0.x + dx * m.len * v.s) * dpr, (s0.y - dy * m.len * v.s) * dpr, dsh);
   }
   for (const [id, l] of shownEntries(doc, 'lines')) {
     const a = toScreen(doc.pts[l.a]), b = toScreen(doc.pts[l.b]);
@@ -6785,6 +6790,12 @@ function openProps(h, extra) {
     rg.onchange = () => propSet((x) => { x.ls = Number(rg.value); });
     body.appendChild(propRow('Escala del patrón', rg));
   }
+  if (k === 'ci' || k === 'ar') { // marca de centro: una propiedad del circulo o arco (no es geometria)
+    const cm = document.createElement('input');
+    cm.type = 'checkbox'; cm.checked = !!o.cm; cm.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
+    cm.onchange = () => propSet((x) => { if (cm.checked) x.cm = true; else delete x.cm; });
+    body.appendChild(propRow('Marca de centro', cm));
+  }
   if (k === 'sp') { // forma fija: los puntos de control quedan amarrados entre si (la curva no se deforma al arrastrar)
     const cb = document.createElement('input');
     cb.type = 'checkbox'; cb.checked = isRigid(doc, h.id); cb.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
@@ -7496,6 +7507,13 @@ function quitarRedundantes() {
   if (!ok) throw new Error('No se pudo: el dibujo no resuelve sin ellas; no se quitó nada');
   return `${quitadas} restricción(es) quitada(s)`;
 }
+$('cmBtn').onclick = () => {
+  const ids = sel.filter((x) => x.k === 'ci' || x.k === 'ar').map((x) => x.id);
+  if (!ids.length) { toast('Selecciona círculos o arcos'); return; }
+  pushUndo();
+  const r = toggleCenterMarks(doc, ids);
+  afterChange(); toast(r.on ? `Marca de centro: ${r.n}` : `Marca de centro quitada: ${r.n}`);
+};
 $('diagBtn').onclick = () => { diagRed = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagRed').onclick = () => {
   $('diagSum').textContent = 'Buscando restricciones redundantes…';

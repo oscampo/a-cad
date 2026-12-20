@@ -1,4 +1,4 @@
-<!-- es: 9a4f960a1f -->
+<!-- es: 7e7d8ee84f -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -279,6 +279,12 @@ The color is only visible on screen: points do not appear in exports.
 ### Arrows
 
 Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard: their length is the height of the digits and their base is a third of the length (3:1), filled. Leaders use the same arrow as the document's dimensions; with a line thicker than normal (weight 2), the arrow grows with the weight so the line does not hide it.
+
+## Center mark
+
+![Center mark](icons/centermark.svg) Select one or more **circles or arcs** and tap **Center mark** (group Dimensions, intersection, split and copies): a thin center-line cross is drawn at their center, with the crossing on a long dash and each arm extending **3 mm** past the outline. If any selected element lacks it, all get it; if all have it, it is removed from all. It is also a **Center mark** checkbox in the properties window of a circle or arc.
+
+It is not geometry: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, cannot be selected on its own, adds no constraints and costs nothing to the solver, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
 
 ## Leaders
 
