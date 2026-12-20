@@ -1,4 +1,4 @@
-<!-- es: e79ead56ab -->
+<!-- es: 98d0648ffb -->
 # 4. Splitting, copying and repeating
 
 Learn to split an element into sections and to repeat geometry with linear arrays, circular arrays and mirror copies, linked to the original or not.
@@ -13,7 +13,7 @@ Learn to split an element into sections and to repeat geometry with linear array
 
 If you select no points, it divides the element into **n equal parts**:
 
-- On lines, each part gets an equal-length constraint.
+- On lines, each part gets an equal-length constraint. The parallel, perpendicular and angle constraints of the original line stay only on the first piece (the pieces follow the same line).
 - On arcs and circles there is no equal-angle constraint.
 
 ## Merge and dissolve points

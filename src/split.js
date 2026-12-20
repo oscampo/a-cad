@@ -69,8 +69,10 @@ function splitLine(doc, id, ptIds) {
   for (let i = 0; i < chain.length - 1; i++) pieces.push(addLine(doc, chain[i], chain[i + 1], style));
   const dropped = transfer(doc, id, pieces, new Set(items.map((i) => i.pid)), {
     single: ['H', 'V'],
-    replicate: ['PAR', 'PERP', 'ANG', 'TANLC'],
-    first: ['COL', 'DISTPL'],
+    replicate: ['TANLC'],
+    // PAR, PERP y ANG van solo en el primer trozo: los trozos quedan en la misma recta por COL, y repetirlas en cada uno
+    // multiplica las cotas de ángulo y crea restricciones redundantes (n por m si se parten las dos líneas).
+    first: ['COL', 'DISTPL', 'PAR', 'PERP', 'ANG'],
     pointOn: 'PONL',
     pointPiece: (p) => Math.min(pieces.length - 1, lastIndexLE(ts, closestOnSeg(doc.pts[p], A, B).t)),
   });
