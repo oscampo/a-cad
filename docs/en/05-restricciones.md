@@ -1,4 +1,4 @@
-<!-- es: 5d47a0c4d3 -->
+<!-- es: 1791e09418 -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -140,6 +140,7 @@ Each relation is labeled with its letter and number next to the elements it invo
 - **Edges drawn twice**: the same stroke repeated.
 - **Coincident points**: two different points at the same position, which stop edges from chaining.
 - **Points nobody uses** and **zero-length lines**.
+- **Surplus directions**: parallel, perpendicular, collinear, horizontal or vertical that already follows from the others (for example, the four perpendiculars of a rectangle when two parallels and one perpendicular already exist). The solver reports them as a conflict and the drawing gets slow, and the solver does not find them as redundant. They are computed when you open Diagnostics, without the solver, and removing them is safe. **Contradictory directions** (parallel and perpendicular at once) are a real conflict and are not repaired automatically.
 - **Redundant constraints**: searched separately with **Find redundant**, because they use the solver and on a large drawing they can take a few seconds.
 
 **View** selects and centers each finding; **Select all** selects the ones in the category. Each finding has its own repair button (**Merge**, **Remove**) and each category one for all of them at once (**Merge all**, **Remove all…**); it can be undone. They are warnings: nothing is fixed on its own. Repeated dimensions are not removed by the repair, because they may have a name and feed formulas: select and delete them by hand. Of the unused points only the automatic ones are removed.

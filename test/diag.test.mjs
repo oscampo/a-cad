@@ -1,7 +1,7 @@
 // Diagnóstico del dibujo (src/diag.js): qué encuentra y que cada reparación quite solo lo que dice.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addCon, addCircle } from '../src/model.js';
-import { diagnose, dupCons, orphanPoints, zeroLines } from '../src/diag.js';
+import { diagnose, dupCons, orphanPoints, zeroLines, dirRedundant } from '../src/diag.js';
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const cat = (r, id) => r.find((c) => c.id === id);
@@ -110,5 +110,39 @@ t('reparar por hallazgo: restricción repetida (no cotas), arista, punto y líne
   assert.equal(Object.keys(d.lines).length, 3, 'una arista menos');
   cat(r, 'zero').items[0].fix.run(d);
   assert.ok(!d.lines[lz], 'la línea de longitud cero se fue');
+});
+
+t('direcciones sobrantes: lo que ya se deduce de PAR, COL, PERP, H y V se quita; lo independiente y las cotas se quedan', () => {
+  const d = newDoc();
+  const L = (x1, y1, x2, y2) => addLine(d, addPoint(d, x1, y1), addPoint(d, x2, y2), {});
+  const a = L(0, 0, 10, 0), b = L(0, 5, 10, 5), c = L(0, 0, 0, 5), e = L(10, 0, 10, 5);
+  const k1 = addCon(d, { t: 'PAR', refs: [a, b] }), k2 = addCon(d, { t: 'PERP', refs: [c, a] }), k3 = addCon(d, { t: 'PERP', refs: [c, b] }); // k3 se deduce
+  const k4 = addCon(d, { t: 'PAR', refs: [c, e] }), k5 = addCon(d, { t: 'PERP', refs: [e, a] }), k6 = addCon(d, { t: 'PERP', refs: [e, b] }); // k5 y k6 se deducen
+  const k7 = addCon(d, { t: 'H', refs: [a] }), k8 = addCon(d, { t: 'H', refs: [b] }), k9 = addCon(d, { t: 'V', refs: [c] }); // k8 y k9 se deducen
+  const kd = addCon(d, { t: 'DIST', refs: [d.lines[a].a, d.lines[a].b], v: 10 });
+  const r = dirRedundant(d);
+  assert.deepEqual(r.drop.sort(), [k3, k5, k6, k8, k9].sort());
+  assert.deepEqual(r.clash, []);
+  assert.ok(!r.drop.includes(kd) && !r.drop.includes(k1) && !r.drop.includes(k2) && !r.drop.includes(k4) && !r.drop.includes(k7));
+  const rep = diagnose(d), c1 = cat(rep, 'dirRedundant');
+  assert.equal(c1.items.length, 5);
+  c1.fix.run(d);
+  assert.deepEqual(Object.keys(d.cons).sort(), [k1, k2, k4, k7, kd].sort());
+  assert.deepEqual(dirRedundant(d).drop, [], 'ya no queda nada sobrante');
+});
+
+t('direcciones: de dos iguales se conserva la hecha a mano y se quita la de una operación; paralela y perpendicular a la vez es contradictoria', () => {
+  const d = newDoc();
+  const L = (x1, y1, x2, y2) => addLine(d, addPoint(d, x1, y1), addPoint(d, x2, y2), {});
+  const a = L(0, 0, 10, 0), b = L(0, 5, 10, 5), c = L(0, 9, 10, 9);
+  const kOp = addCon(d, { t: 'PAR', refs: [a, b] }), kHand = addCon(d, { t: 'PAR', refs: [b, a] });
+  d.cons[kOp].op = 'o1'; // addCon quita la operación fuera de una: se pone a mano, como llega de un archivo
+  assert.deepEqual(dirRedundant(d).drop, [kOp], 'la de la operación sobra aunque se creó antes');
+  const kc = addCon(d, { t: 'PAR', refs: [a, c] }), kx = addCon(d, { t: 'PERP', refs: [b, c] });
+  assert.deepEqual(dirRedundant(d).clash, [kx]);
+  const rep = diagnose(d);
+  assert.equal(cat(rep, 'dirClash').items.length, 1);
+  assert.equal(cat(rep, 'dirClash').fix, null, 'un conflicto real no se repara solo');
+  assert.ok(kHand && kc);
 });
 console.log(`\n${passed} pruebas ok`);
