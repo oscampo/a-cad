@@ -495,3 +495,7 @@ Quitar todas	Remove all
 1 punto quitado	1 point removed
 1 línea quitada	1 line removed
 No se pudo fusionar	Could not merge
+Marca de centro: pone o quita la cruz de eje en los círculos y arcos seleccionados	Center mark: adds or removes the center cross on the selected circles and arcs
+Selecciona círculos o arcos	Select circles or arcs
+Marca de centro quitada: {0}	Center mark removed: {0}
+Marca de centro: {0}	Center mark: {0}
