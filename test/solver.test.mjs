@@ -217,7 +217,8 @@ t('dividir: segmento horizontal con 2 puntos hereda H y mantiene la recta', () =
   assert.equal(r.pieces.length, 3);
   assert.ok(!(L in d.lines));
   assert.ok(r.pieces.every((id) => d.lines[id].color === '#dc2626' && d.lines[id].ltype === 'eje'), 'hereda estilo');
-  assert.equal(Object.values(d.cons).filter((k) => k.t === 'H').length, 3, 'H en cada trozo');
+  assert.equal(Object.values(d.cons).filter((k) => k.t === 'H').length, 1, 'H solo en el primer trozo: los demas siguen la recta por COL, repetirla seria redundante');
+  assert.deepEqual(redundantCons(d), [], 'sin restricciones redundantes');
   assert.equal(Object.values(d.cons).filter((k) => k.t === 'PONL').length, 0, 'ya son vertices');
   assert.ok(solve(d, [{ id: q, x: 22, y: 6 }]).ok);
   near(d.pts[q].y, 0, 1e-6); near(d.pts[p].y, 0, 1e-6); near(d.pts[b].y, 0, 1e-6);

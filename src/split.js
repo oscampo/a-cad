@@ -68,11 +68,12 @@ function splitLine(doc, id, ptIds) {
   const pieces = [];
   for (let i = 0; i < chain.length - 1; i++) pieces.push(addLine(doc, chain[i], chain[i + 1], style));
   const dropped = transfer(doc, id, pieces, new Set(items.map((i) => i.pid)), {
-    single: ['H', 'V'],
+    single: [],
     replicate: ['TANLC'],
+    // H y V tambien: los trozos ya quedan en la misma recta por COL, asi que repetirla en cada uno es redundante.
     // PAR, PERP y ANG van solo en el primer trozo: los trozos quedan en la misma recta por COL, y repetirlas en cada uno
     // multiplica las cotas de ángulo y crea restricciones redundantes (n por m si se parten las dos líneas).
-    first: ['COL', 'DISTPL', 'PAR', 'PERP', 'ANG'],
+    first: ['H', 'V', 'COL', 'DISTPL', 'PAR', 'PERP', 'ANG'],
     pointOn: 'PONL',
     pointPiece: (p) => Math.min(pieces.length - 1, lastIndexLE(ts, closestOnSeg(doc.pts[p], A, B).t)),
   });
