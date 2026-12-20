@@ -4067,6 +4067,21 @@ const KEYS = [['π', 'π'], ['√', '√('], ['sin', 'sin('], ['cos', 'cos('], [
 // sopt: false (sin escala) o { scale0: escala actual como texto, measured: medida del dibujo } (cotas de distancia, radio y diametro).
 // Barras de simbolos bajo los campos de texto: un boton por simbolo del registro (symbols.js) y ° ±; insertan en el cursor el caracter, o «\nombre » si
 // el simbolo no tiene caracter Unicode. Se dibujan con sus trazos (los glifos de los simbolos de dibujo casi no existen en las fuentes).
+// En el campo del valor de una cota los simbolos no van en la formula sino en la etiqueta libre («8["⌀<>"]»): el boton los pone alli. Con el cursor dentro de la
+// etiqueta inserta en el cursor; con la etiqueta y el cursor fuera, al final de su texto; sin etiqueta, la crea («valor["⌀<>"]», <> es el valor).
+// Devuelve false si no es ese campo (se inserta como siempre).
+function insertInLabel(tgt, ins) {
+  if (tgt.id !== 'dlgInput' || tgt.disabled) return false;
+  const v = tgt.value, a = tgt.selectionStart ?? v.length, z = tgt.selectionEnd ?? a, m = /\[\s*"([^"]*)"\s*\]\s*$/.exec(v);
+  const done = (val, pos) => { tgt.value = val; tgt.focus(); tgt.setSelectionRange(pos, pos); tgt.dispatchEvent(new Event('input', { bubbles: true })); return true; };
+  if (m) {
+    const c0 = m.index + m[0].indexOf('"') + 1, c1 = c0 + m[1].length, inside = a >= c0 && z <= c1, p0 = inside ? a : c1, p1 = inside ? z : c1;
+    return done(v.slice(0, p0) + ins + v.slice(p1), p0 + ins.length);
+  }
+  if (splitLabel(v).lbl) { toast('Una etiqueta con fórmula ($…$) no admite estos símbolos: usa una entre comillas'); return true; }
+  const body = v.trimEnd(), after = ins === '°', txt = after ? '<>' + ins : ins + '<>';
+  return done(`${body}["${txt}"]`, body.length + 2 + (after ? 2 + ins.length : ins.length));
+}
 for (const bar of document.querySelectorAll('.symbar')) {
   const tgt = $(bar.dataset.for);
   const items = [...SYMBOLS.map((e) => ({ ins: e.ch || '\\' + e.names[0] + ' ', tip: e.name, sym: e.id })), { ins: '°', tip: 'Grados' }, { ins: '±', tip: 'Más o menos' }];
@@ -4077,7 +4092,7 @@ for (const bar of document.querySelectorAll('.symbar')) {
       b.innerHTML = `<svg width="${Math.round(W * 1.4)}" height="18" viewBox="0 0 ${W.toFixed(2)} 18" fill="none" stroke="currentColor" stroke-width="${o.lw.toFixed(2)}">${o.ops.map((op) => (op.c ? `<circle cx="${(op.c[0] + W / 2).toFixed(2)}" cy="${(9 - op.c[1]).toFixed(2)}" r="${op.c[2].toFixed(2)}"/>` : `<polyline points="${pts(op.l)}"/>`)).join('')}</svg>`;
     } else b.textContent = it.ins;
     b.addEventListener('mousedown', (e) => e.preventDefault()); // no quita el foco del campo
-    b.addEventListener('click', () => { const a = tgt.selectionStart ?? tgt.value.length, z = tgt.selectionEnd ?? a; tgt.setRangeText(it.ins, a, z, 'end'); tgt.focus(); tgt.dispatchEvent(new Event('input', { bubbles: true })); });
+    b.addEventListener('click', () => { if (insertInLabel(tgt, it.ins)) return; const a = tgt.selectionStart ?? tgt.value.length, z = tgt.selectionEnd ?? a; tgt.setRangeText(it.ins, a, z, 'end'); tgt.focus(); tgt.dispatchEvent(new Event('input', { bubbles: true })); });
     bar.appendChild(b);
   }
 }
@@ -4158,6 +4173,7 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
     const evalNow = () => {
       const sp = splitScale(raw());
       if (sp.err) return { err: sp.err };
+      if (hasSyms(sp.body)) return { err: scaleOk ? 'Los símbolos van en la etiqueta libre: 8["⌀<>"] (<> es el valor)' : 'Aquí no se admiten símbolos' };
       if (sp.src !== undefined && !scaleOk) return { err: 'La escala [*k] solo vale en distancias, radios y diámetros' };
       let so = null, v, du = null, d;
       try {

@@ -1,4 +1,4 @@
-<!-- es: ade3c1367c -->
+<!-- es: 8d6e9780f8 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -265,7 +265,9 @@ The color is only visible on screen: points do not appear in exports.
 
 ## Drilling symbols
 
-In a **free label**, a **leader line** and a **text** you can type the drilling symbols: **⌀** diameter, **↧** depth, **⌴** counterbore and **⌵** countersink. They are typed with the backslash, like Greek letters: `\diam` becomes ⌀, `\depth` ↧, `\cbore` (or `\counterbore`) ⌴ and `\csink` (or `\countersink`) ⌵ when you type a space or any other non-letter. The text fields also have a bar with buttons (⌀, depth, counterbore, countersink, ° and ±) that insert the symbol at the cursor. A typical drilling note: `M8 \depth 16 \csink 20`. With `\\` in front (`\\cbore`) the word is not converted.
+In the **free label of a dimension**, a **leader line** and a **text** you can type the drilling symbols: **⌀** diameter, **↧** depth, **⌴** counterbore and **⌵** countersink. They are typed with the backslash, like Greek letters: `\diam` becomes ⌀, `\depth` ↧, `\cbore` (or `\counterbore`) ⌴ and `\csink` (or `\countersink`) ⌵ when you type a space or any other non-letter. The text fields also have a bar with buttons (⌀, depth, counterbore, countersink, ° and ±) that insert the symbol at the cursor. A typical drilling note: `M8 \depth 16 \csink 20`. With `\\` in front (`\\cbore`) the word is not converted.
+
+**In a dimension** the symbols do not go in the value (only formulas go there) but in its free label: `8["⌀<>"]` reads «⌀8» (`<>` is the value, with its unit). The buttons in the dimension dialog's bar do it for you: the first one you press creates the label and the next ones go inside it, wherever the cursor is. It combines with the scale and the unit: `8'mm[*2]["⌀<> ⌵ 16"]`. If you type a symbol outside the label, the dialog warns you instead of failing with «unknown character». A formula label (`$…$`) does not accept these symbols.
 
 The symbols do not come from the font: they are drawn with strokes, with the proportions of **ISO 7083:2021** (table 6, from ISO 129-1) and the height of the text digits. So they look the same in any font and on any device, and in the SVG and DXF they come out as lines, not letters. In the field where you type, the symbol is shown with the system font (on an iPad, a ⌴ or ⌵ may look like an empty box), but the drawing is correct.
 

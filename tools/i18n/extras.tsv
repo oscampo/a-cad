@@ -545,3 +545,6 @@ Alabeo circular	Circular run-out
 Alabeo total	Total run-out
 Posición	Position
 Tolerancias geométricas	Geometric tolerances
+Una etiqueta con fórmula ($…$) no admite estos símbolos: usa una entre comillas	A formula label ($…$) does not accept these symbols: use a quoted one
+Los símbolos van en la etiqueta libre: 8["⌀<>"] (<> es el valor)	Symbols go in the free label: 8["⌀<>"] (<> is the value)
+Aquí no se admiten símbolos	Symbols are not accepted here
