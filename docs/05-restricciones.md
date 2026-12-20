@@ -141,7 +141,7 @@ Cada relación se rotula con su letra y número junto a los elementos que involu
 - **Puntos que nadie usa** y **líneas de longitud cero**.
 - **Restricciones redundantes**: se buscan aparte con **Buscar redundantes**, porque usan el solver y en un dibujo grande pueden tardar unos segundos.
 
-**Ver** selecciona y centra cada hallazgo; **Seleccionar todo** selecciona los de la categoría. Cada categoría ofrece su reparación (quitar, fusionar), que se puede deshacer. Son avisos: no se corrige nada solo. Las cotas repetidas no se quitan con la reparación, porque pueden tener nombre y alimentar fórmulas: se seleccionan y se borran a mano. De los puntos sin uso solo se quitan los automáticos.
+**Ver** selecciona y centra cada hallazgo; **Seleccionar todo** selecciona los de la categoría. Cada hallazgo tiene su propio botón de reparación (**Fusionar**, **Quitar**) y cada categoría uno para todos a la vez (**Fusionar todos**, **Quitar todas…**); se puede deshacer. Son avisos: no se corrige nada solo. Las cotas repetidas no se quitan con la reparación, porque pueden tener nombre y alimentar fórmulas: se seleccionan y se borran a mano. De los puntos sin uso solo se quitan los automáticos.
 
 ## Numeración
 

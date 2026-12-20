@@ -7442,6 +7442,17 @@ function diagShow(items) {
   }
   syncPanel(); draw(); persist();
 }
+function diagFix(catId, fix) {
+  pushUndo();
+  try {
+    const msg = fix.run(doc);
+    sel = sel.filter(exists);
+    if (catId !== 'dupCons' && catId !== 'redundant') solve(doc, []);
+    afterChange(); toast(msg);
+  } catch (e) { rollback(); afterChange(); toast(String(e.message || e)); }
+  if (catId === 'redundant') diagRed = null;
+  diagRender();
+}
 function diagRender() {
   const box = $('diagList'), cats = diagnose(doc, diagRed || { removable: [], dims: [] });
   if (diagRed) { const c = cats.find((x) => x.id === 'redundant'); if (c) c.fix = { label: 'Quitar las que no son cotas', run: () => quitarRedundantes() }; }
@@ -7458,17 +7469,7 @@ function diagRender() {
     bar.appendChild(all);
     if (c.fix) {
       const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'on'; fx.textContent = tr(c.fix.label);
-      fx.onclick = () => {
-        pushUndo();
-        try {
-          const msg = c.fix.run(doc);
-          sel = sel.filter(exists);
-          if (c.id !== 'dupCons' && c.id !== 'redundant') solve(doc, []);
-          afterChange(); toast(msg);
-        } catch (e) { rollback(); afterChange(); toast(String(e.message || e)); }
-        if (c.id === 'redundant') diagRed = null;
-        diagRender();
-      };
+      fx.onclick = () => diagFix(c.id, c.fix);
       bar.appendChild(fx);
     }
     box.append(h, note, bar);
@@ -7477,7 +7478,13 @@ function diagRender() {
       const tx = document.createElement('div'); tx.style.cssText = 'flex:1 1 auto;min-width:0'; tx.textContent = it.text;
       const go = document.createElement('button'); go.type = 'button'; go.textContent = tr('Ver');
       go.onclick = () => { $('dlgDiag').close(); diagShow(it.sel); };
-      row.append(tx, go); box.appendChild(row);
+      row.append(tx, go);
+      if (it.fix) { // reparar solo este hallazgo
+        const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'on'; fx.textContent = tr(it.fix.label);
+        fx.onclick = () => diagFix(c.id, it.fix);
+        row.appendChild(fx);
+      }
+      box.appendChild(row);
     }
     if (c.items.length > 40) { const m = document.createElement('small'); m.textContent = `… y ${c.items.length - 40} más (usa «Seleccionar todo»)`; box.appendChild(m); }
   }

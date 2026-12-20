@@ -485,3 +485,13 @@ Ver	View
 Puntos {0}	Points {0}
 Punto {0}	Point {0}
 Línea {0}	Line {0}
+Quitar	Remove
+Fusionar todos	Merge all
+Quitar todas las repetidas	Remove all the repeated ones
+Quitar todas las repetidas (sin cotas)	Remove all the repeated ones (not dimensions)
+Quitar todas	Remove all
+1 restricción quitada	1 constraint removed
+1 arista quitada	1 edge removed
+1 punto quitado	1 point removed
+1 línea quitada	1 line removed
+No se pudo fusionar	Could not merge
