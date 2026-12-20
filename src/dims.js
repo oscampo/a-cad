@@ -385,6 +385,14 @@ function layoutDimBase(doc, k, view) {
       out.arrows.push({ x: A2.x, y: A2.y, dx: u.x, dy: u.y }, { x: B2.x, y: B2.y, dx: -u.x, dy: -u.y });
     }
     out.label = { x: A2.x + u.x * t * L + n.x * sg * 11 * G, y: A2.y + u.y * t * L + n.y * sg * 11 * G, text };
+    if (!inside && t >= 0 && t <= 1 && !k.nocodo) { // cota pequeña, flechas por fuera: la linea de cota se prolonga mas alla de la flecha y gira 90° a un tramo horizontal con el texto (sistema unidireccional, ISO 129)
+      const vert = Math.abs(u.y) > 0.7; // vertical: sale por el extremo de arriba y el tramo va a la derecha; si no, por el extremo de la derecha y sigue hacia alli
+      const sgn = vert ? (u.y < 0 ? 1 : -1) : (u.x > 0 ? 1 : -1), e = { x: u.x * sgn, y: u.y * sgn }, end = sgn > 0 ? B2 : A2;
+      const P0 = { x: end.x + e.x * tail, y: end.y + e.y * tail }, P1 = { x: P0.x + e.x * 10 * G, y: P0.y + e.y * 10 * G };
+      const hx = vert ? 1 : (e.x >= 0 ? 1 : -1), w = String(text).length * 7.2 * G + 6;
+      out.lines.push([P0.x, P0.y, P1.x, P1.y], [P1.x, P1.y, P1.x + hx * w, P1.y]);
+      out.label = { x: P1.x + hx * (w / 2), y: P1.y - 7 * G, text };
+    }
     return out;
   }
 

@@ -344,6 +344,26 @@ t('cotas: distancia con flechas, lineas de extension y etiqueta reposicionable',
   assert.ok(Math.max(...L2.lines.flatMap((l) => [l[0], l[2]])) > 105, 'linea prolongada hasta la etiqueta');
 });
 
+t('cota pequeña (flechas por fuera): el texto va en una llamada con codo; una cota grande o con texto arrastrado fuera del tramo no la lleva', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), e = addPoint(d, 1, 0), f = addPoint(d, 10, 0), g = addPoint(d, 0, 1);
+  const big = layoutDim(d, { t: 'DIST', refs: [a, f], v: 10 }, VIEW), sm = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1 }, VIEW);
+  assert.equal(big.lines.length, 3, 'cota grande: sin llamada');
+  assert.equal(sm.lines.length, big.lines.length + 2, 'cota pequeña: prolongacion de la linea de cota y tramo horizontal');
+  const [ext, shoulder] = sm.lines.slice(-2);
+  assert.equal(shoulder[1], shoulder[3], 'el tramo del texto es horizontal'); assert.equal(shoulder[0], ext[2], 'y nace donde termina la prolongacion');
+  assert.ok(sm.label.y < shoulder[1] && sm.label.x > Math.min(shoulder[0], shoulder[2]) && sm.label.x < Math.max(shoulder[0], shoulder[2]), 'el texto va sobre el tramo horizontal');
+  const nc = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1, nocodo: true }, VIEW);
+  assert.equal(nc.lines.length, big.lines.length, 'k.nocodo la quita');
+  const away = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1, lt: 3 }, VIEW);
+  assert.equal(away.lines.length, big.lines.length, 'con el texto arrastrado fuera del tramo se queda como estaba');
+  const vert = layoutDim(d, { t: 'DIST', refs: [a, g], v: 1 }, VIEW);
+  assert.equal(vert.lines.length, big.lines.length + 2, 'también en una cota vertical');
+  const [vext, vsh] = vert.lines.slice(-2);
+  assert.equal(vext[0], vext[2], 'vertical: la prolongacion sigue la linea de cota (vertical)'); assert.ok(vext[1] !== vext[3]);
+  assert.ok(vsh[2] > vsh[0] && vsh[1] === vsh[3] && vsh[0] === vext[2], 'y gira 90° a un tramo horizontal que parte de su extremo');
+});
+
 t('cotas: angulo con arco, flechas, lineas de extension y radio ajustable', () => {
   const d = newDoc();
   const o = addPoint(d, 0, 0), a = addPoint(d, 4, 0), b = addPoint(d, 0, 4);
