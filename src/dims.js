@@ -118,6 +118,13 @@ export function splitLabel(src) {
   const m = LBL_RE.exec(String(src ?? ''));
   return m ? { body: m[1], lbl: m[2].replace(/^“|”$/g, '"') } : { body: String(src ?? '') };
 }
+// La etiqueta libre en su campo del cuadro de la cota: sin comillas («"⌀<>"» -> «⌀<>»; una formula conserva sus $) y de vuelta. Vacio = sin etiqueta.
+export const lblToField = (lbl) => (lbl ? (lblIsMath(lbl) ? String(lbl) : lblPlain(lbl)) : '');
+export const fieldToLbl = (text) => {
+  const t = String(text ?? '').trim();
+  if (!t) return null;
+  return /^\$[\s\S]*\$$/.test(t) ? t : `"${t.replace(/"/g, '”')}"`;
+};
 export const lblIsMath = (lbl) => typeof lbl === 'string' && lbl[0] === '$';
 export const lblPlain = (lbl) => String(lbl).replace(/^"|"$/g, '').replace(/^\$\$?|\$\$?$/g, ''); // el texto de la etiqueta, sin comillas ni $
 // «valor[*k]» -> { body: 'valor', src: 'k', scale: k }: k es un numero (scale) o una formula con cotas y variables (src; quien llama la evalua).
