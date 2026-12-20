@@ -22,7 +22,7 @@ export const DIAM = '\u2300'; // simbolo de diametro (U+2300)
 // (ISO 129-1, UNE 1-039) lo quiere de la altura de las cifras de la cota. H = altura de las cifras; el trazo oblicuo ocupa exactamente H
 // (de la linea base a la altura de las cifras) y el circulo es un poco menor, de modo que el trazo lo atraviesa y sobresale.
 export const diamGeom = (H) => ({ H, w: 0.9 * H, r: 0.45 * H, dx: 0.21 * H, lw: Math.max(0.8, 0.12 * H), gap: 0.16 * H });
-export const DEPTH = '\u21A7'; // profundidad (flecha hacia abajo con barra)
+export const DEPTH = '\u21A7'; // profundidad (flecha hacia abajo con barra corta al inicio)
 export const CBORE = '\u2334'; // abocardado (U cuadrada abierta arriba)
 export const CSINK = '\u2335'; // avellanado (V de 90 grados)
 export const SYMS = DIAM + DEPTH + CBORE + CSINK;
@@ -35,11 +35,11 @@ export const hasSyms = (text) => new RegExp('[' + SYMS + ']').test(String(text))
 export function symOps(sym, H) {
   const k = (v) => v * H, lw = Math.max(0.8, 0.12 * H);
   if (sym === DIAM) { const G = diamGeom(H); return { w: G.w, lw: G.lw, ops: [{ c: [0, 0, G.r] }, { l: [[-G.dx, -H / 2], [G.dx, H / 2]] }] }; }
-  // los tres comparten trazo (0,1 H) y alto de caja de 0,8 H centrada en las cifras (el V de 90 grados mide 0,6 H de alto por 1,2 H de ancho): la misma presencia junto a las cifras
+  // Proporciones medidas de ISO 7083:2021, tabla 6, simbolos 48 a 50 (de ISO 129-1), por la altura H de la caja de la cuadricula; los tres con el mismo trazo (0,1 H)
   const lw2 = Math.max(0.8, 0.1 * H);
-  if (sym === DEPTH) return { w: k(0.8), lw: lw2, ops: [{ l: [[0, k(0.4)], [0, k(-0.25)]] }, { l: [[k(-0.28), k(0.03)], [0, k(-0.25)], [k(0.28), k(0.03)]] }, { l: [[k(-0.4), k(-0.4)], [k(0.4), k(-0.4)]] }] };
-  if (sym === CBORE) return { w: k(0.8), lw: lw2, ops: [{ l: [[k(-0.4), k(0.4)], [k(-0.4), k(-0.4)], [k(0.4), k(-0.4)], [k(0.4), k(0.4)]] }] };
-  if (sym === CSINK) return { w: k(1.2), lw: lw2, ops: [{ l: [[k(-0.6), k(0.3)], [0, k(-0.3)], [k(0.6), k(0.3)]] }] };
+  if (sym === DEPTH) return { w: k(0.71), lw: lw2, ops: [{ l: [[k(-0.355), k(0.32)], [k(0.355), k(0.32)]] }, { l: [[0, k(0.32)], [0, k(-0.34)]] }, { l: [[k(-0.25), k(0.045)], [0, k(-0.34)], [k(0.25), k(0.045)]] }] }; // barra corta al inicio de la flecha (arriba) y punta abierta abajo
+  if (sym === CBORE) return { w: k(1.4), lw: lw2, ops: [{ l: [[k(-0.7), k(0.34)], [k(-0.7), k(-0.34)], [k(0.7), k(-0.34)], [k(0.7), k(0.34)]] }] }; // U de 1,4 H por 0,68 H
+  if (sym === CSINK) return { w: k(1.3), lw: lw2, ops: [{ l: [[k(-0.65), k(0.325)], [0, k(-0.325)], [k(0.65), k(0.325)]] }] }; // V de 90 grados: 1,3 H por 0,65 H
   return null;
 }
 export const fmtNum = (v) => (Math.abs(v) >= sciFrom() && Number.isFinite(v) ? sciText(v) : localNum(Math.abs(v) >= 1000 ? String(Number(v.toFixed(1))) : String(Math.round(v * 1000) / 1000))); // con coma decimal (doc.decimal), «0,333»; sin «.0» en los miles (1000, no 1000.0); desde el umbral de Configuracion, «2.569e5»
