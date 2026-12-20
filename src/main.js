@@ -1,6 +1,6 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
-import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats } from './solver.js';
+import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -7439,6 +7439,10 @@ function redundantReport() {
   const isDim = (id) => DIM_TYPES.includes(doc.cons[id].t) && !doc.cons[id].hidden; // las cotas ocultas (automaticas) no las nombra ni las lee nadie
   return { removable: ids.filter((id) => !isDim(id)), dims: ids.filter(isDim) };
 }
+function clashReport() { // el dibujo no resuelve: que restricciones lo impiden de verdad (solver.js, contradictoryCons)
+  const r = contradictoryCons(doc);
+  return r && r.ids.length ? r : null;
+}
 const redLine = (id) => '• ' + conLabel(doc, doc.cons[id]) + ' (' + doc.cons[id].refs.join(', ') + ')';
 const redList = (ids) => ids.slice(0, 10).map(redLine).join('\n') + (ids.length > 10 ? `\n… y ${ids.length - 10} más` : '');
 function warnRedundant() { // al abrir un archivo: un solo aviso, sin preguntar
@@ -7469,14 +7473,15 @@ function diagFix(catId, fix) {
   try {
     const msg = fix.run(doc);
     sel = sel.filter(exists);
-    if (catId !== 'dupCons' && catId !== 'redundant') solve(doc, []);
+    if (catId !== 'dupCons' && catId !== 'redundant' && catId !== 'clash') solve(doc, []);
     afterChange(); toast(msg);
   } catch (e) { rollback(); afterChange(); toast(String(e.message || e)); }
-  if (catId === 'redundant') diagRed = null;
+  if (catId === 'redundant' || catId === 'clash') diagRed = null;
   diagRender();
 }
 function diagRender() {
-  const box = $('diagList'), cats = diagnose(doc, diagRed || { removable: [], dims: [] });
+  const box = $('diagList'), cats = diagnose(doc, diagRed || { removable: [], dims: [], clash: [] });
+  if (diagRed?.clash?.length) { const c = cats.find((x) => x.id === 'clash'); if (c) c.fix = { label: 'Quitar y resolver', run: () => quitarContradictorias() }; }
   if (diagRed) { const c = cats.find((x) => x.id === 'redundant'); if (c) c.fix = { label: 'Quitar las que no son cotas', run: () => quitarRedundantes() }; }
   box.textContent = '';
   const total = cats.reduce((a, c) => a + c.items.length, 0);
@@ -7511,6 +7516,17 @@ function diagRender() {
     if (c.items.length > 40) { const m = document.createElement('small'); m.textContent = `… y ${c.items.length - 40} más (usa «Seleccionar todo»)`; box.appendChild(m); }
   }
 }
+function quitarContradictorias() {
+  const r = diagRed?.clashRes;
+  if (!r) throw new Error('Vuelve a buscar');
+  for (const id of r.ids) delete doc.cons[id];
+  for (const [id, [x, y]] of Object.entries(r.pts)) if (doc.pts[id]) { doc.pts[id].x = x; doc.pts[id].y = y; }
+  for (const [id, v] of Object.entries(r.circles)) if (doc.circles[id]) doc.circles[id].r = v;
+  for (const [id, v] of Object.entries(r.arcs)) if (doc.arcs[id]) doc.arcs[id].r = v;
+  const ok = (hasReactive(doc) ? settle(doc, solve, []) : solve(doc, [])).ok;
+  if (!ok) throw new Error('No se pudo: el dibujo no resuelve sin ellas; no se quitó nada');
+  return `${r.ids.length} restricción(es) quitada(s) y dibujo resuelto`;
+}
 function quitarRedundantes() {
   const r = redundantReport(); let quitadas = 0;
   for (let pasada = 0, lista = r.removable; lista.length && pasada < 6; pasada++, lista = redundantReport().removable) for (const id of lista) { delete doc.cons[id]; quitadas++; }
@@ -7528,8 +7544,8 @@ $('cmBtn').onclick = () => {
 };
 $('diagBtn').onclick = () => { diagRed = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagRed').onclick = () => {
-  $('diagSum').textContent = 'Buscando restricciones redundantes…';
-  setTimeout(() => { try { diagRed = redundantReport(); } catch { diagRed = null; toast('No se pudo calcular'); } diagRender(); const n = diagRed ? diagRed.removable.length + diagRed.dims.length : 0; if (diagRed && !n) toast('Sin restricciones redundantes'); }, 30);
+  $('diagSum').textContent = 'Buscando restricciones redundantes y contradictorias (puede tardar si el dibujo no resuelve)…';
+  setTimeout(() => { try { diagRed = redundantReport(); const c = clashReport(); diagRed.clash = c ? c.ids : []; diagRed.clashRes = c; } catch { diagRed = null; toast('No se pudo calcular'); } diagRender(); const n = diagRed ? diagRed.removable.length + diagRed.dims.length + diagRed.clash.length : 0; if (diagRed && !n) toast('Sin restricciones redundantes ni contradictorias'); }, 30);
 };
 $('redCheck').onclick = () => {
   const r = redundantReport();

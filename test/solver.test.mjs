@@ -20,7 +20,7 @@ import { trimAt, extendEnd, cutsOf, curveCuts, linearArray, mirrorCopy, circular
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from '../src/shapes.js';
 import { FONTS, fontCss } from '../src/text.js';
 import { lineLock, lockConstraints, originsOfPoint, originsOfSnap } from '../src/lock.js';
-import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, makeGear, makeRack, checkRack, retuneRel, ratioText, beginSession, endSession, finiteInactive, dragToStops } from '../src/solver.js';
+import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, beginSession, endSession, finiteInactive, dragToStops } from '../src/solver.js';
 import { readFileSync } from 'node:fs';
 import { bsplineThrough, bsplinePoint } from '../src/bspline.js';
 import { boxSelect } from '../src/boxsel.js';
@@ -4055,5 +4055,24 @@ t('graficas: expresiones, ejes secundarios y escalas', () => {
   assert.equal(rr.series[0].pts.length, 40);
   passed++; console.log('ok  computeGraphAsync');
 }
+
+t('contradictoryCons: señala la cota que no cabe, no a las que dependen de ella; devuelve la geometria que resuelve', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), c = addPoint(d, 10, 10), e = addPoint(d, 20, 10);
+  d.pts[a].fixed = true;
+  const l1 = addLine(d, a, b, {}), l2 = addLine(d, b, c, {}), l3 = addLine(d, c, e, {});
+  addCon(d, { t: 'H', refs: [l1] }); addCon(d, { t: 'PERP', refs: [l1, l2] }); addCon(d, { t: 'H', refs: [l3] });
+  const k1 = addCon(d, { t: 'DIST', refs: [a, b], v: 10 });
+  assert.deepEqual(contradictoryCons(d).ids, [], 'un dibujo que resuelve no tiene culpables');
+  const k2 = addCon(d, { t: 'DIST', refs: [a, b], v: 12 });
+  assert.ok(!solve(JSON.parse(JSON.stringify(d)), []).ok, 'dos cotas distintas entre los mismos puntos no resuelven');
+  const r = contradictoryCons(d);
+  assert.equal(r.ids.length, 1, 'una sola culpable');
+  assert.ok([k1, k2].includes(r.ids[0]), 'es una de las dos cotas, no las líneas que dependen de ellas');
+  assert.ok(d.cons[k1] && d.cons[k2], 'no modifica el dibujo');
+  const e2 = JSON.parse(JSON.stringify(d)); delete e2.cons[r.ids[0]];
+  for (const [id, [x, y]] of Object.entries(r.pts)) { e2.pts[id].x = x; e2.pts[id].y = y; }
+  assert.ok(solve(e2, []).ok, 'sin la culpable y con la geometria devuelta el dibujo resuelve');
+});
 
 console.log(`\n${passed} pruebas pasaron`);

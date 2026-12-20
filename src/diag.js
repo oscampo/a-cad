@@ -62,7 +62,7 @@ export function zeroLines(doc, tol = 1e-6) {
 }
 
 // Lista de categorías con hallazgos. Cada una: { id, title, note, items: [{ text, sel, fix?: { label, run(doc) -> mensaje } }], fix: { label, run(doc) -> mensaje } | null }.
-export function diagnose(doc, redundant = { removable: [], dims: [] }) {
+export function diagnose(doc, redundant = { removable: [], dims: [], clash: [] }) {
   const out = [];
   const add = (c) => { if (c.items.length) out.push(c); };
 
@@ -82,6 +82,12 @@ export function diagnose(doc, redundant = { removable: [], dims: [] }) {
     fix: null, // lo pone main.js: necesita el solver
   });
 
+  add({
+    id: 'clash', title: 'Restricciones que no caben con el resto',
+    note: 'Con el resto del dibujo no se pueden cumplir a la vez: el solver falla y culpa a decenas de restricciones, pero la raíz son estas. Si es una cota, su valor choca con lo que imponen las demás. Al reparar se quitan y el dibujo se vuelve a resolver.',
+    items: (redundant.clash || []).filter((id) => doc.cons[id]).map((id) => conItem(doc, id)),
+    fix: null, // lo pone main.js: necesita el solver
+  });
   const dr = dirRedundant(doc);
   add({
     id: 'dirRedundant', title: 'Direcciones sobrantes',
