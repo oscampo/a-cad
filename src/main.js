@@ -24,7 +24,7 @@ import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, appl
 import { alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
-import { layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
+import { lblToField, fieldToLbl, layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
 import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './vectors.js';
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
@@ -40,7 +40,7 @@ import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
 import { attachAutoPair } from './autopair.js';
 import { createMatrixEditor } from './matrixedit.js';
 import { matrixAtPos, matrixLiterals, isMatrixOnly } from './matrixgrid.js';
-import { SYMBOLS } from './symbols.js';
+import { SYMBOLS, FAMILIES } from './symbols.js';
 import { attachGreek } from './greek.js';
 import { migrateCalcDoc, calcStmts, textReadPos } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
@@ -4065,44 +4065,52 @@ const LEN_UNITS = ['mm', 'cm', 'm', 'in', 'ft'];
 const KEYS = [['π', 'π'], ['√', '√('], ['sin', 'sin('], ['cos', 'cos('], ['tan', 'tan('], ['^', '^'], ['(', '('], [')', ')'], ['×', '*'], ['÷', '/']];
 // kind: 'len' (distancias, radios) o 'angle' (grados; lo que lleve π se pasa de radianes a grados)
 // sopt: false (sin escala) o { scale0: escala actual como texto, measured: medida del dibujo } (cotas de distancia, radio y diametro).
-// Barras de simbolos bajo los campos de texto: un boton por simbolo del registro (symbols.js) y ° ±; insertan en el cursor el caracter, o «\nombre » si
-// el simbolo no tiene caracter Unicode. Se dibujan con sus trazos (los glifos de los simbolos de dibujo casi no existen en las fuentes).
-// En el campo del valor de una cota los simbolos no van en la formula sino en la etiqueta libre («8["⌀<>"]»): el boton los pone alli. Con el cursor dentro de la
-// etiqueta inserta en el cursor; con la etiqueta y el cursor fuera, al final de su texto; sin etiqueta, la crea («valor["⌀<>"]», <> es el valor).
-// Devuelve false si no es ese campo (se inserta como siempre).
-function insertInLabel(tgt, ins) {
-  if (tgt.id !== 'dlgInput' || tgt.disabled) return false;
-  const v = tgt.value, a = tgt.selectionStart ?? v.length, z = tgt.selectionEnd ?? a, m = /\[\s*"([^"]*)"\s*\]\s*$/.exec(v);
-  const done = (val, pos) => { tgt.value = val; tgt.focus(); tgt.setSelectionRange(pos, pos); tgt.dispatchEvent(new Event('input', { bubbles: true })); return true; };
-  if (m) {
-    const c0 = m.index + m[0].indexOf('"') + 1, c1 = c0 + m[1].length, inside = a >= c0 && z <= c1, p0 = inside ? a : c1, p1 = inside ? z : c1;
-    return done(v.slice(0, p0) + ins + v.slice(p1), p0 + ins.length);
-  }
-  if (splitLabel(v).lbl) { toast('Una etiqueta con fórmula ($…$) no admite estos símbolos: usa una entre comillas'); return true; }
-  const body = v.trimEnd(), after = ins === '°', txt = after ? '<>' + ins : ins + '<>';
-  return done(`${body}["${txt}"]`, body.length + 2 + (after ? 2 + ins.length : ins.length));
+// Barras de simbolos bajo los campos de texto (data-for: el campo; data-fams: familias del registro que ofrece, todas si falta; data-value: boton del valor «<>»).
+// Con pocos simbolos (una familia corta, como los de taladro en una cota) se muestran todos; con muchos, la barra lleva los ultimos usados (guardados en este
+// navegador) y un boton «Símbolos» que abre un panel por familias, con el nombre de cada uno. Una familia nueva del registro aparece sola en el panel.
+// Insertan en el cursor el caracter, o «\nombre » si el simbolo no tiene caracter Unicode. Se dibujan con sus trazos (casi no hay glifos de estos simbolos en las fuentes).
+const SYM_RECENT = 'acad.symRecent';
+const symRecent = () => { try { return JSON.parse(localStorage.getItem(SYM_RECENT) || '[]'); } catch (e) { return []; } };
+const symUsed = (id) => { try { localStorage.setItem(SYM_RECENT, JSON.stringify([id, ...symRecent().filter((x) => x !== id)].slice(0, 8))); } catch (e) { /* sin almacenamiento: no se recuerdan */ } };
+function symIcon(id) {
+  const o = symOps(id, 12), W = o.w + 2, pts = (l) => l.map(([x, y]) => `${(x + W / 2).toFixed(2)},${(9 - y).toFixed(2)}`).join(' ');
+  return `<svg width="${Math.round(W * 1.4)}" height="18" viewBox="0 0 ${W.toFixed(2)} 18" fill="none" stroke="currentColor" stroke-width="${o.lw.toFixed(2)}">${o.ops.map((op) => (op.c ? `<circle cx="${(op.c[0] + W / 2).toFixed(2)}" cy="${(9 - op.c[1]).toFixed(2)}" r="${op.c[2].toFixed(2)}"/>` : `<polyline points="${pts(op.l)}"/>`)).join('')}</svg>`;
 }
-for (const bar of document.querySelectorAll('.symbar')) {
-  const tgt = $(bar.dataset.for);
-  const items = [...SYMBOLS.map((e) => ({ ins: e.ch || '\\' + e.names[0] + ' ', tip: e.name, sym: e.id })), { ins: '°', tip: 'Grados' }, { ins: '±', tip: 'Más o menos' }];
-  for (const it of items) {
-    const b = document.createElement('button'); b.type = 'button'; b.title = it.tip;
-    if (it.sym) {
-      const o = symOps(it.sym, 12), W = o.w + 2, pts = (l) => l.map(([x, y]) => `${(x + W / 2).toFixed(2)},${(9 - y).toFixed(2)}`).join(' ');
-      b.innerHTML = `<svg width="${Math.round(W * 1.4)}" height="18" viewBox="0 0 ${W.toFixed(2)} 18" fill="none" stroke="currentColor" stroke-width="${o.lw.toFixed(2)}">${o.ops.map((op) => (op.c ? `<circle cx="${(op.c[0] + W / 2).toFixed(2)}" cy="${(9 - op.c[1]).toFixed(2)}" r="${op.c[2].toFixed(2)}"/>` : `<polyline points="${pts(op.l)}"/>`)).join('')}</svg>`;
-    } else b.textContent = it.ins;
-    b.addEventListener('mousedown', (e) => e.preventDefault()); // no quita el foco del campo
-    b.addEventListener('click', () => { if (insertInLabel(tgt, it.ins)) return; const a = tgt.selectionStart ?? tgt.value.length, z = tgt.selectionEnd ?? a; tgt.setRangeText(it.ins, a, z, 'end'); tgt.focus(); tgt.dispatchEvent(new Event('input', { bubbles: true })); });
-    bar.appendChild(b);
-  }
+function mountSymBar(bar) {
+  const tgt = $(bar.dataset.for), fams = bar.dataset.fams ? bar.dataset.fams.split(',') : null;
+  const syms = SYMBOLS.filter((e) => !fams || fams.includes(e.family)), many = syms.length > 6;
+  const insert = (text) => { const a = tgt.selectionStart ?? tgt.value.length, z = tgt.selectionEnd ?? a; tgt.setRangeText(text, a, z, 'end'); tgt.focus(); tgt.dispatchEvent(new Event('input', { bubbles: true })); };
+  const mk = (cls, html, tip, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls || ''; b.innerHTML = html; if (tip) b.title = tip; b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', fn); return b; };
+  const symBtn = (e, cap) => mk(cap ? 'symcell' : '', symIcon(e.id) + (cap ? `<small>${e.name}</small>` : ''), e.name, () => { insert(e.ch || '\\' + e.names[0] + ' '); symUsed(e.id); if (cap) { panel.style.display = 'none'; more.classList.remove('on'); } fill(); });
+  const quick = document.createElement('span'), panel = document.createElement('div'), more = mk('symmore', 'Símbolos ▾', 'Todos los símbolos', () => { const open = panel.style.display === 'none'; panel.style.display = open ? 'block' : 'none'; more.classList.toggle('on', open); });
+  quick.className = 'symquick'; panel.className = 'sympanel'; panel.style.display = 'none';
+  let fam = syms[0]?.family;
+  const fill = () => {
+    quick.textContent = '';
+    const ids = many ? [...symRecent().filter((id) => syms.some((e) => e.id === id)), ...syms.map((e) => e.id)].filter((id, i, a) => a.indexOf(id) === i).slice(0, 5) : syms.map((e) => e.id);
+    for (const id of ids) quick.appendChild(symBtn(syms.find((e) => e.id === id), false));
+    if (bar.dataset.value) quick.appendChild(mk('symval', 'Valor', 'Valor de la cota (<>)', () => insert('<>')));
+    for (const [ch, tip] of [['°', 'Grados'], ['±', 'Más o menos']]) quick.appendChild(mk('', ch, tip, () => insert(ch)));
+  };
+  fill(); bar.appendChild(quick);
+  if (!many) return;
+  const chips = document.createElement('div'), grid = document.createElement('div'); chips.className = 'symchips'; grid.className = 'symgrid';
+  const show = () => {
+    chips.textContent = ''; grid.textContent = '';
+    for (const f of FAMILIES.filter((x) => syms.some((e) => e.family === x.id))) chips.appendChild(mk(f.id === fam ? 'on' : '', f.name, '', () => { fam = f.id; show(); }));
+    for (const e of syms.filter((x) => x.family === fam)) grid.appendChild(symBtn(e, true));
+  };
+  more.addEventListener('click', show); panel.append(chips, grid); bar.append(more, panel);
 }
+for (const bar of document.querySelectorAll('.symbar')) mountSymBar(bar);
+const sv0Lbl = (initial) => !!splitLabel(String(initial)).lbl;
 function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = 'deg', sopt = false) {
   dlgScale = null; dlgScaleExpr = null; dlgDU = null; dlgSrep = false; dlgLabel = null; dlgFs = null;
   const fsAsk = dlgFsAsk; dlgFsAsk = null; const fontAsk = dlgFontAsk; dlgFontAsk = ''; dlgFont = undefined;
   const layAsk = dlgLayAsk; dlgLayAsk = undefined; dlgLay = undefined;
   const scaleOk = !!sopt;
-  $('dlgSym').style.display = scaleOk ? 'flex' : 'none'; // la etiqueta libre [..] de una cota admite simbolos
-  const raw = () => splitLabel($('dlgInput').value).body, lblTail = () => { const l = splitLabel($('dlgInput').value).lbl; return l ? `[${l}]` : ''; }; // la etiqueta libre va aparte de la escala y del valor
+  const raw = () => splitLabel($('dlgInput').value).body; // el valor: sin etiqueta (va en su campo)
+  const curLbl = () => fieldToLbl($('dlgLbl').value) ?? splitLabel($('dlgInput').value).lbl ?? null; // la etiqueta libre: su campo (o, si se tecleo a mano al final del valor, esa)
   return new Promise((resolve) => {
     const dlg = $('dlg'), inp = $('dlgInput'), chk = $('dlgRef'), prev = $('dlgPrev');
     const ctx = dlgCtx || { vars: varsOf(doc), list: varsList(doc) }; dlgCtx = null; dlgName = null;
@@ -4113,7 +4121,8 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
     if (ctx && ctx.name !== undefined) nameInp.value = ctx.name;
     $('dlgLabel').textContent = labelText;
     $('dlgFsRow').style.display = fsAsk ? 'flex' : 'none'; if (fsAsk) { $('dlgFs').value = String(fsAsk); $('dlgFsLabel').textContent = dimFsLabel('Letra de la cota'); const fo = $('dlgFont'); if (!fo.options.length) for (const [fk, fn] of FONTS) { const op = document.createElement('option'); op.value = fk; op.textContent = fn; op.style.fontFamily = fontCss(fk); fo.appendChild(op); } fo.value = fontAsk; }
-    inp.value = String(initial);
+    { const sv = splitLabel(String(initial)); inp.value = sv.body; $('dlgLbl').value = lblToField(sv.lbl); } // la etiqueta libre tiene su campo, aparte del valor
+    $('dlgLblRow').style.display = scaleOk || sv0Lbl(initial) ? 'block' : 'none';
     chk.checked = refState; inp.disabled = refState;
     const unitSel = $('dlgUnit');
     $('dlgRefRow').style.display = kind === 'int' ? 'none' : 'flex';
@@ -4141,7 +4150,7 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
         const g0 = dimUnit(old)?.g ?? 1, g1 = dimUnit(nu)?.g ?? 1, n = Number(body.replace(',', '.'));
         nb = localNum(String(Number(((n * g0) / g1).toPrecision(10))));
       } else nb = body.trim();
-      inp.value = (nu ? `${nb}'${nu}` : nb) + (sp.src !== undefined ? `[*${sp.src}]` : '') + lblTail();
+      inp.value = (nu ? `${nb}'${nu}` : nb) + (sp.src !== undefined ? `[*${sp.src}]` : '');
       showPrev();
     };
     unitSel.onchange = () => { // un numero simple se convierte al cambiar de unidad
@@ -4173,7 +4182,7 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
     const evalNow = () => {
       const sp = splitScale(raw());
       if (sp.err) return { err: sp.err };
-      if (hasSyms(sp.body)) return { err: scaleOk ? 'Los símbolos van en la etiqueta libre: 8["⌀<>"] (<> es el valor)' : 'Aquí no se admiten símbolos' };
+      if (hasSyms(sp.body)) return { err: scaleOk ? 'Los símbolos van en «Texto de la cota», no en el valor' : 'Aquí no se admiten símbolos' };
       if (sp.src !== undefined && !scaleOk) return { err: 'La escala [*k] solo vale en distancias, radios y diámetros' };
       let so = null, v, du = null, d;
       try {
@@ -4209,12 +4218,12 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
     const sync = () => { inp.disabled = chk.checked; keys.style.display = chk.checked ? 'none' : 'flex'; scRow.style.display = chk.checked && scaleOk ? 'flex' : 'none'; showPrev(); };
     chk.onchange = () => { // la escala pasa de un campo al otro al marcar o desmarcar «Solo lectura»
       if (scaleOk) {
-        if (chk.checked) { const tl = lblTail(), sp = splitScale(raw()); if (sp.src !== undefined && !scInp.value.trim()) scInp.value = sp.src; inp.value = splitScale(raw()).body + tl; }
-        else if (scInp.value.trim() && splitScale(raw()).src === undefined) { const tl = lblTail(); inp.value = `${raw().trim()}[*${scInp.value.trim()}]${tl}`; }
+        if (chk.checked) { const sp = splitScale(raw()); if (sp.src !== undefined && !scInp.value.trim()) scInp.value = sp.src; inp.value = splitScale(raw()).body; }
+        else if (scInp.value.trim() && splitScale(raw()).src === undefined) inp.value = `${raw().trim()}[*${scInp.value.trim()}]`;
       }
       sync();
     };
-    inp.oninput = showPrev; scInp.oninput = showPrev; sync();
+    $('dlgLbl').oninput = showPrev; inp.oninput = showPrev; scInp.oninput = showPrev; sync();
     let done = false;
     const finish = (v) => { if (done) return; done = true; if (fsAsk && v !== null) { dlgFont = $('dlgFont').value; const f = Number(String($('dlgFs').value).replace(',', '.')); dlgFs = doc.dimText ? (f > 0 ? f : null) : f >= 6 && f <= 48 ? f : null; } dlgRef = chk.checked; if (layAsk !== undefined) dlgLay = $('dlgLay').value; dlgUnit = kind === 'angle' ? unitSel.value : null; dlg.close(); resolve(v); };
     $('dlgOk').onclick = (ev) => {
@@ -4227,12 +4236,12 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
       if (chk.checked) { // cota de referencia: no se teclea valor, pero si su escala
         const so = scaleOk ? refScale() : null;
         if (so?.err) { prev.style.color = 'var(--warn)'; prev.textContent = so.err; return; }
-        dlgExpr = null; dlgScale = so ? so.sc : null; dlgScaleExpr = so ? so.src : null; dlgDU = duOk && luSel.value ? luSel.value : null; dlgSrep = !!so?.rep; dlgLabel = splitLabel(inp.value).lbl ?? null;
+        dlgExpr = null; dlgScale = so ? so.sc : null; dlgScaleExpr = so ? so.src : null; dlgDU = duOk && luSel.value ? luSel.value : null; dlgSrep = !!so?.rep; dlgLabel = curLbl();
         finish(Number(initial)); return;
       }
       const r = evalNow();
       if (r.err) { prev.style.color = 'var(--warn)'; prev.textContent = r.err; return; } // se queda abierto para corregir
-      const sp = splitScale(raw()); dlgLabel = splitLabel(inp.value).lbl ?? null;
+      const sp = splitScale(raw()); dlgLabel = curLbl();
       dlgExpr = isPlainNumber(sp.body) && !r.scaleSrc ? null : sp.body.trim(); // con la escala como formula, el valor tambien se guarda: «30[*k]» sigue a k
       dlgScale = r.scale ?? null; dlgScaleExpr = r.scaleSrc ?? null; dlgDU = r.du ?? null; dlgSrep = !!r.rep;
       if (r.warn) toast(r.warn);

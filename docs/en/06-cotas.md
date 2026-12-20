@@ -1,4 +1,4 @@
-<!-- es: 8d6e9780f8 -->
+<!-- es: 46847cda6f -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -265,15 +265,15 @@ The color is only visible on screen: points do not appear in exports.
 
 ## Drilling symbols
 
-In the **free label of a dimension**, a **leader line** and a **text** you can type the drilling symbols: **⌀** diameter, **↧** depth, **⌴** counterbore and **⌵** countersink. They are typed with the backslash, like Greek letters: `\diam` becomes ⌀, `\depth` ↧, `\cbore` (or `\counterbore`) ⌴ and `\csink` (or `\countersink`) ⌵ when you type a space or any other non-letter. The text fields also have a bar with buttons (⌀, depth, counterbore, countersink, ° and ±) that insert the symbol at the cursor. A typical drilling note: `M8 \depth 16 \csink 20`. With `\\` in front (`\\cbore`) the word is not converted.
+In the **free label of a dimension**, a **leader line** and a **text** you can type the drilling symbols: **⌀** diameter, **↧** depth, **⌴** counterbore and **⌵** countersink. They are typed with the backslash, like Greek letters: `\diam` becomes ⌀, `\depth` ↧, `\cbore` (or `\counterbore`) ⌴ and `\csink` (or `\countersink`) ⌵ when you type a space or any other non-letter. The text fields also have a bar with the most recently used symbols and a **Symbols** button that opens a panel by families, with each one's name; they insert the symbol at the cursor. A typical drilling note: `M8 \depth 16 \csink 20`. With `\\` in front (`\\cbore`) the word is not converted.
 
-**In a dimension** the symbols do not go in the value (only formulas go there) but in its free label: `8["⌀<>"]` reads «⌀8» (`<>` is the value, with its unit). The buttons in the dimension dialog's bar do it for you: the first one you press creates the label and the next ones go inside it, wherever the cursor is. It combines with the scale and the unit: `8'mm[*2]["⌀<> ⌵ 16"]`. If you type a symbol outside the label, the dialog warns you instead of failing with «unknown character». A formula label (`$…$`) does not accept these symbols.
+**In a dimension** the symbols go in the dialog's **Dimension text** field, not in the value (which only takes a formula, unit and scale). Empty, the dimension says its value; type the text you want there and use `<>` (the **Value** button) where the value with its unit goes: `⌀<>` reads «⌀8 mm», `M<> ⌵ 16` reads «M8 ⌵ 16». Its buttons bring the drilling symbols, ° and ±. It works with the scale and the unit (`8'mm[*2]` with the text `⌀<>`). If you type a symbol in the value, the dialog tells you where it goes. A formula label (`$…$`) does not accept these symbols. Typed by hand at the end of the value, `8["⌀<>"]` still works and the dialog splits it when it opens.
 
 The symbols do not come from the font: they are drawn with strokes, with the proportions of **ISO 7083:2021** (table 6, from ISO 129-1) and the height of the text digits. So they look the same in any font and on any device, and in the SVG and DXF they come out as lines, not letters. In the field where you type, the symbol is shown with the system font (on an iPad, a ⌴ or ⌵ may look like an empty box), but the drawing is correct.
 
 ### Geometric tolerances
 
-The 14 characteristic symbols of **ISO 1101** are typed the same way, with the backslash, and drawn with strokes: `\straightness` ⏤, `\flatness` ⏥, `\circularity`, `\cylindricity` ⌭, `\profileline` ⌒, `\profilesurface` ⌓, `\parallelism` ⫽, `\perpendicularity` ⟂, `\angularity`, `\position` ⌖, `\concentricity` (or `\coaxiality`) ◎, `\symmetry` ⌯, `\runout` and `\totalrunout` ⌰. Those without a character of their own (circularity, angularity and circular run-out, so they are not mixed up with the ordinary circle, angle and arrow) stay as `\name` in the text and show as the symbol in the drawing. The buttons in the text fields' bar insert them. The proportions come from table 1 of ISO 1101:1983; the tolerance frame (the box with the value and datums) is not there yet.
+The 14 characteristic symbols of **ISO 1101** are typed the same way, with the backslash, and drawn with strokes: `\straightness` ⏤, `\flatness` ⏥, `\circularity`, `\cylindricity` ⌭, `\profileline` ⌒, `\profilesurface` ⌓, `\parallelism` ⫽, `\perpendicularity` ⟂, `\angularity`, `\position` ⌖, `\concentricity` (or `\coaxiality`) ◎, `\symmetry` ⌯, `\runout` and `\totalrunout` ⌰. Those without a character of their own (circularity, angularity and circular run-out, so they are not mixed up with the ordinary circle, angle and arrow) stay as `\name` in the text and show as the symbol in the drawing. The **Symbols** button of the text fields inserts them. The proportions come from table 1 of ISO 1101:1983; the tolerance frame (the box with the value and datums) is not there yet.
 
 ## Dimension font size
 

@@ -6,7 +6,7 @@ import { backslashWord, backslashGreek, TO_GREEK } from '../src/greek.js';
 import { symbolWords, GREEK, GREEK_UP, BS_LOGIC } from '../src/asciimath.js';
 import { textFrame, framePrims } from '../src/text.js';
 import { exportSVG, exportDXF } from '../src/export.js';
-import { dimText, splitLabel, splitScale } from '../src/dims.js';
+import { dimText, splitLabel, splitScale, lblToField, fieldToLbl } from '../src/dims.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -128,6 +128,13 @@ t('en una cota: los simbolos van en la etiqueta libre y conviven con la escala [
   const id = addCon(d, { t: 'DIST', refs: [a, b], v: 16, scale: 2, du: 'mm', lbl: L.lbl });
   assert.equal(dimText(d, d.cons[id]), '⌀8 mm ⌵ 16', 'el <> lleva el valor con su unidad; los simbolos pasan tal cual');
   assert.equal(splitLabel('⌀8').lbl, undefined, 'sin etiqueta, un simbolo suelto en el valor no es etiqueta');
+});
+
+t('el campo «Texto de la cota»: va y viene de la etiqueta guardada sin comillas', () => {
+  assert.equal(lblToField('"⌀<> ⌵ 16"'), '⌀<> ⌵ 16'); assert.equal(lblToField('$D/2$'), '$D/2$'); assert.equal(lblToField(undefined), '');
+  assert.equal(fieldToLbl('⌀<> ⌵ 16'), '"⌀<> ⌵ 16"'); assert.equal(fieldToLbl('  '), null); assert.equal(fieldToLbl('$D/2$'), '$D/2$');
+  assert.equal(fieldToLbl('di"ce'), '"di”ce"', 'una comilla dentro no rompe la etiqueta');
+  for (const l of ['"⌀<> ⌵ 16"', '$D/2$']) assert.equal(fieldToLbl(lblToField(l)), l, 'ida y vuelta');
 });
 
 console.log(`${passed} pruebas ok`);
