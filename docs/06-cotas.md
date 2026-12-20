@@ -287,6 +287,14 @@ Las flechas y las separaciones crecen con la letra. Las cabezas de flecha siguen
 
 No es geometría: es una propiedad del círculo o del arco. La marca sigue al elemento si lo mueves o cambias su radio, no se puede seleccionar por separado, no añade restricciones ni pesa en el solver, viaja con las copias y sale en SVG y DXF. Un círculo en una capa apagada oculta también su marca. Su color y escala de patrón son los del elemento; el grosor es siempre fino.
 
+## Línea de centro
+
+![Línea de centro](icons/centerline.svg) Selecciona las **dos aristas** de un cilindro (el agujero o el vástago visto de lado: dos líneas casi paralelas) y toca **Línea de centro**: se crea su eje, una línea de tipo «eje» fino a media distancia entre las dos, que sobresale **3 mm** por cada extremo. Si las aristas se dibujaron en sentido contrario, da igual.
+
+Es una línea normal (se selecciona, se borra, cambia de capa o de estilo, sale en SVG y DXF) con una diferencia: **sigue a las dos aristas**. Si las mueves, las giras o cambias el diámetro, el eje se recalcula solo; no añade restricciones ni pesa en el solver. Si borras una de las aristas, queda como línea ordinaria. Una copia o matriz que incluya las dos aristas y el eje lleva un eje atado a sus copias; si solo copias una de las aristas, la copia del eje queda ordinaria.
+
+Se rechaza si las líneas se separan más de 15° entre sí (no son un cilindro) o si ya hay una línea de centro entre esas dos. Partir una arista con Dividir la suelta (el eje queda ordinario), porque la arista original deja de existir.
+
 ## Líneas indicativas
 
 **Líneas indicativas** (anotaciones): con la herramienta de cota (o el botón ![Distancia](icons/dim-dist.svg) Distancia), elige **un punto y el elemento al que pertenece**; se abre su ventana. Con una línea, es el mismo gesto del vector y del actuador lineal: el extremo elegido es la **cabeza** (ver [Cabeza y cola](02-dibujar.md#cabeza-y-cola)).

@@ -3,6 +3,7 @@ import { init_planegcs_module, GcsWrapper } from '@salusoft89/planegcs';
 import { DIM_TYPES, conRefs, addCon, ellipseOf, ellipseParam, isPartial } from './model.js';
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
 import { setRatioApply } from './params.js';
+import { updateCenterlines } from './centerline.js';
 import { bsplineThrough, bsplineSamples, bsplinePoint, bsplineTangent, sampleParam, chordParams, validParams } from './bspline.js';
 
 let g = null;
@@ -1262,7 +1263,7 @@ function solveCore(doc, F0, targets, G, S, off, refine) {
     for (const id of F.idleArcs) { const a = doc.arcs[id], c = res.pts[a.c] || doc.pts[a.c], q = res.pts[a.a] || doc.pts[a.a]; res.arcs[id] = Math.hypot(q.x - c.x, q.y - c.y); }
   }
   const ok = (res.status === 0 || res.status === 1) && res.conflicts.length === 0 && (!hasSpl(doc) || splineResidual(doc, res) < 1e-3);
-  if (ok) { commit(doc, res); projectMarks(doc); trackGears(doc); }
+  if (ok) { commit(doc, res); projectMarks(doc); updateCenterlines(doc); trackGears(doc); }
   return { ok, conflicts: res.conflicts, status: res.status, ...(res.oom ? { oom: true } : {}) };
 }
 

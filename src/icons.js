@@ -118,6 +118,7 @@ const custom = {
   // abrir/cerrar spline: triangulo de lados curvos con uno discontinuo
   'spline-closed': S('<path d="M12 4C7 9 4.5 14 4 19c5 2.6 11 2.6 16 0"/><path d="M20 19c0-5-3-11-8-15" stroke-dasharray="2.4 3.2"/><circle cx="12" cy="4" r="1.9" fill="currentColor"/><circle cx="4" cy="19" r="1.9" fill="currentColor"/><circle cx="20" cy="19" r="1.9" fill="currentColor"/>'),
   rack: S('<circle cx="8" cy="8" r="4"/><path d="M2 16h20M4 16v3M8 16v3M12 16v3M16 16v3M20 16v3"/>'),
+  'centerline': S('<path d="M5 4v16M19 4v16"/><path d="M12 1v22" stroke-dasharray="5 2 1 2"/>'),
   'centermark': S('<circle cx="12" cy="12" r="6"/><path d="M12 2v20M2 12h20" stroke-dasharray="5 2 1 2"/>'),
   'diagnose': S('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/><path d="M8.5 11h5M11 8.5v5"/>'),
   'redundant': S('<path d="M4 6h16M4 11h16M4 16h9"/><path d="m15 18 2.5 2.5L22 15"/>'),

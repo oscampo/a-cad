@@ -1,5 +1,6 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
+import { addCenterline, updateCenterlines } from './centerline.js';
 import { initSolver, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
@@ -487,7 +488,7 @@ function regenGen() {
 // Al terminar de cargar el motor de calculo simbolico (se descarga la primera vez que un texto usa «expr==»): las salidas que mostraban
 // «…» y las funciones definidas con «==» se recalculan. Como afterChange, pero sin tocar lo aleatorio ni guardar (el dibujo no cambio).
 onSymReady(() => { scheduleGraphs(); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } draw(); renderTree(); });
-function afterChange() { updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
+function afterChange() { updateCenterlines(doc); updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
 
 // Un boton de restriccion solo se activa si la seleccion actual le sirve (mismas reglas que applyCon).
 function updateEnabled() {
@@ -7537,6 +7538,14 @@ function quitarRedundantes() {
   if (!ok) throw new Error('No se pudo: el dibujo no resuelve sin ellas; no se quitó nada');
   return `${quitadas} restricción(es) quitada(s)`;
 }
+$('clBtn').onclick = () => { // linea de centro entre dos aristas (superficie cilindrica)
+  const lns = sel.filter((x) => x.k === 'ln').map((x) => x.id);
+  if (lns.length !== 2 || sel.some((x) => x.k !== 'ln')) { toast('Selecciona dos líneas paralelas (las aristas del cilindro)'); return; }
+  pushUndo();
+  const r = addCenterline(doc, lns[0], lns[1]);
+  if (!r.ok) { rollback(); toast(r.msg); return; }
+  sel = [{ k: 'ln', id: r.id }]; afterChange(); toast('Línea de centro creada: sigue a las dos líneas');
+};
 $('cmBtn').onclick = () => {
   const ids = sel.filter((x) => x.k === 'ci' || x.k === 'ar').map((x) => x.id), lns = sel.filter((x) => x.k === 'ln').map((x) => x.id);
   if (!ids.length) { toast('Selecciona círculos o arcos (y, si quieres orientarlos, una línea)'); return; }
