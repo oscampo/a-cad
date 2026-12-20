@@ -282,7 +282,7 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 
 ## Center mark
 
-![Center mark](icons/centermark.svg) Select one or more **circles or arcs** and tap **Center mark** (group Dimensions, intersection, split and copies): a thin center-line cross is drawn at their center, with the crossing on a long dash and each arm extending **3 mm** past the outline. If any selected element lacks it, all get it; if all have it, it is removed from all. It is also a **Center mark** checkbox in the properties window of a circle or arc.
+![Center mark](../icons/centermark.svg) Select one or more **circles or arcs** and tap **Center mark** (group Dimensions, intersection, split and copies): a thin center-line cross is drawn at their center, with the crossing on a long dash and each arm extending **3 mm** past the outline. If any selected element lacks it, all get it; if all have it, it is removed from all. It is also a **Center mark** checkbox in the properties window of a circle or arc.
 
 It is not geometry: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, cannot be selected on its own, adds no constraints and costs nothing to the solver, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
 
