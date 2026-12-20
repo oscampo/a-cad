@@ -1,4 +1,4 @@
-<!-- es: 070105a94d -->
+<!-- es: 5d47a0c4d3 -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -142,7 +142,7 @@ Each relation is labeled with its letter and number next to the elements it invo
 - **Points nobody uses** and **zero-length lines**.
 - **Redundant constraints**: searched separately with **Find redundant**, because they use the solver and on a large drawing they can take a few seconds.
 
-**View** selects and centers each finding; **Select all** selects the ones in the category. Each category offers its repair (remove, merge), which can be undone. They are warnings: nothing is fixed on its own. Repeated dimensions are not removed by the repair, because they may have a name and feed formulas: select and delete them by hand. Of the unused points only the automatic ones are removed.
+**View** selects and centers each finding; **Select all** selects the ones in the category. Each finding has its own repair button (**Merge**, **Remove**) and each category one for all of them at once (**Merge all**, **Remove all…**); it can be undone. They are warnings: nothing is fixed on its own. Repeated dimensions are not removed by the repair, because they may have a name and feed formulas: select and delete them by hand. Of the unused points only the automatic ones are removed.
 
 ## Numbering
 

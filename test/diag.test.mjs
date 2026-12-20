@@ -82,4 +82,33 @@ t('lo redundante que pasa el solver se lista con su etiqueta', () => {
   const c1 = cat(diagnose(d, { removable: [k], dims: [] }), 'redundant');
   assert.equal(c1.items.length, 1); assert.deepEqual(c1.items[0].sel, [{ k: 'co', id: k }]);
 });
+t('cada hallazgo se repara por separado: fusionar un par no toca el otro', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), a2 = addPoint(d, 0, 0), b = addPoint(d, 10, 0), b2 = addPoint(d, 10, 0), c = addPoint(d, 20, 0);
+  addLine(d, a, b, {}); addLine(d, a2, c, {}); addLine(d, b2, c, {});
+  const c1 = cat(diagnose(d), 'coincident');
+  assert.equal(c1.items.length, 2);
+  const n0 = Object.keys(d.pts).length;
+  c1.items[0].fix.run(d);
+  assert.equal(Object.keys(d.pts).length, n0 - 1, 'solo se fusionó un par');
+  assert.equal(cat(diagnose(d), 'coincident').items.length, 1, 'el otro par sigue pendiente');
+});
+
+t('reparar por hallazgo: restricción repetida (no cotas), arista, punto y línea de longitud cero', () => {
+  const d = newDoc();
+  const a = addPoint(d, 0, 0), b = addPoint(d, 10, 0), c = addPoint(d, 10, 10), e = addPoint(d, 3, 3), f = addPoint(d, 3, 3);
+  const l1 = addLine(d, a, b, {}), l2 = addLine(d, b, c, {}), l3 = addLine(d, a, b, {}), lz = addLine(d, e, f, {});
+  addCon(d, { t: 'PERP', refs: [l1, l2] }); addCon(d, { t: 'PERP', refs: [l1, l2] });
+  addCon(d, { t: 'DIST', refs: [a, b], v: 10 }); addCon(d, { t: 'DIST', refs: [a, b], v: 10 });
+  const r = diagnose(d);
+  const dup = cat(r, 'dupCons').items;
+  assert.equal(dup.length, 2);
+  assert.ok(dup.some((i) => i.fix) && dup.some((i) => !i.fix), 'la cota repetida no ofrece reparar');
+  dup.find((i) => i.fix).fix.run(d);
+  assert.equal(Object.values(d.cons).filter((k) => k.t === 'PERP').length, 1);
+  cat(r, 'dupEdges').items[0].fix.run(d);
+  assert.equal(Object.keys(d.lines).length, 3, 'una arista menos');
+  cat(r, 'zero').items[0].fix.run(d);
+  assert.ok(!d.lines[lz], 'la línea de longitud cero se fue');
+});
 console.log(`\n${passed} pruebas ok`);
