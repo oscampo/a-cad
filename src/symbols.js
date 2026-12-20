@@ -1,28 +1,58 @@
-// Simbolos de taladro y de diametro (\u2300 \u21A7 \u2334 \u2335): se dibujan como vectores, sin depender de la fuente. Modulo sin dependencias.
-export const DIAM = '\u2300'; // simbolo de diametro (U+2300)
-// El simbolo \u2300 se dibuja como vector y no con el glifo de la fuente: cada fuente lo trae de otra altura (o lo pide a otra fuente), y la norma
-// (ISO 129-1, UNE 1-039) lo quiere de la altura de las cifras de la cota. H = altura de las cifras; el trazo oblicuo ocupa exactamente H
-// (de la linea base a la altura de las cifras) y el circulo es un poco menor, de modo que el trazo lo atraviesa y sobresale.
-export const diamGeom = (H) => ({ H, w: 0.9 * H, r: 0.45 * H, dx: 0.21 * H, lw: Math.max(0.8, 0.12 * H), gap: 0.16 * H });
-export const DEPTH = '\u21A7'; // profundidad (flecha hacia abajo con barra corta al inicio)
-export const CBORE = '\u2334'; // abocardado (U cuadrada abierta arriba)
-export const CSINK = '\u2335'; // avellanado (V de 90 grados)
-export const SYMS = DIAM + DEPTH + CBORE + CSINK;
-const SYM_RE = new RegExp('([' + SYMS + '])');
-// Parte un texto en trozos de texto y simbolos de taladro: [{s:'M8 '},{sym:'\u2335'},{s:' 16'}]. Sin simbolos: un solo trozo.
-export const splitSyms = (text) => String(text).split(SYM_RE).filter((t) => t !== '').map((t) => (t.length === 1 && SYMS.includes(t) ? { sym: t } : { s: t }));
-export const hasSyms = (text) => new RegExp('[' + SYMS + ']').test(String(text));
-// Trazos del simbolo por la altura H de las cifras, relativos a su centro (x a la derecha, y hacia ARRIBA).
-// Ops: {l:[[x,y],...]} polilinea, {c:[x,y,r]} circulo. Se dibujan como vectores (los glifos de estos simbolos casi no existen en las fuentes).
-export function symOps(sym, H) {
-  const k = (v) => v * H, lw = Math.max(0.8, 0.12 * H);
-  if (sym === DIAM) { const G = diamGeom(H); return { w: G.w, lw: G.lw, ops: [{ c: [0, 0, G.r] }, { l: [[-G.dx, -H / 2], [G.dx, H / 2]] }] }; }
-  // Proporciones medidas de ISO 7083:2021, tabla 6, simbolos 48 a 50 (de ISO 129-1), por la altura H de la caja de la cuadricula; los tres con el mismo trazo (0,1 H)
-  const lw2 = Math.max(0.8, 0.1 * H);
-  if (sym === DEPTH) return { w: k(0.71), lw: lw2, ops: [{ l: [[k(-0.355), k(0.32)], [k(0.355), k(0.32)]] }, { l: [[0, k(0.32)], [0, k(-0.34)]] }, { l: [[k(-0.25), k(0.045)], [0, k(-0.34)], [k(0.25), k(0.045)]] }] }; // barra corta al inicio de la flecha (arriba) y punta abierta abajo
-  if (sym === CBORE) return { w: k(1.4), lw: lw2, ops: [{ l: [[k(-0.7), k(0.34)], [k(-0.7), k(-0.34)], [k(0.7), k(-0.34)], [k(0.7), k(0.34)]] }] }; // U de 1,4 H por 0,68 H
-  if (sym === CSINK) return { w: k(1.3), lw: lw2, ops: [{ l: [[k(-0.65), k(0.325)], [0, k(-0.325)], [k(0.65), k(0.325)]] }] }; // V de 90 grados: 1,3 H por 0,65 H
+// Registro de simbolos de dibujo tecnico (agujeros, tolerancias, soldadura...), sin dependencias. Se dibujan como vectores, sin depender de la fuente.
+// Una entrada (en src/symbols/<familia>.js):
+//   id      identificador estable (nunca cambia: lo usan las pruebas y los consumidores)
+//   names   nombres con barra: «\cbore» (solo letras, en minuscula). Los de una entrada con ch se convierten al teclear, como las letras griegas
+//   ch      caracter Unicode (opcional). Sin el, el simbolo queda como «\nombre» en el texto y el dibujo lo resuelve al pintar
+//   name    nombre en español (el catalogo de i18n lo traduce); std: la norma de la que sale
+//   w       ancho por la altura H de las cifras; lwf: grosor del trazo por H
+//   ops     trazos en unidades de H, centrados en el simbolo, y hacia ARRIBA: {l:[[x,y],...]} polilinea, {c:[x,y,r]} circulo
+// Los consumidores (etiquetas de cota, textos, lineas indicativas, SVG, DXF, la barra de botones, el editor) solo usan la API de abajo.
+import { HOLE } from './symbols/hole.js';
+
+export const FAMILIES = [{ id: 'hole', name: 'Agujeros', syms: HOLE }];
+export const SYMBOLS = FAMILIES.flatMap((f) => f.syms.map((s) => ({ ...s, family: f.id })));
+const BY_ID = new Map(SYMBOLS.map((s) => [s.id, s]));
+const BY_CH = new Map(SYMBOLS.filter((s) => s.ch).map((s) => [s.ch, s]));
+const BY_NAME = new Map(SYMBOLS.flatMap((s) => s.names.map((n) => [n, s])));
+const NAMES = [...BY_NAME.keys()].sort((a, b) => b.length - a.length); // la mas larga primero
+export const symById = (id) => BY_ID.get(id) || BY_CH.get(id) || null; // por id o por caracter
+export const symNames = () => NAMES;
+export const symNamesWithChar = () => new Map(SYMBOLS.filter((s) => s.ch).flatMap((s) => s.names.map((n) => [n, s.ch])));
+export const symNamesWithoutChar = () => SYMBOLS.filter((s) => !s.ch).flatMap((s) => s.names);
+
+// Constantes de siempre (el caracter de cada simbolo de agujero)
+export const DIAM = BY_ID.get('diam').ch, DEPTH = BY_ID.get('depth').ch, CBORE = BY_ID.get('cbore').ch, CSINK = BY_ID.get('csink').ch;
+export const SYMS = [...BY_CH.keys()].join('');
+
+// «\nombre» al comienzo de s (en i): { sym, len } o null. La palabra termina donde no hay letra; «\\nombre» (barra escapada) no cuenta.
+const wordAt = (s, i) => {
+  if (s[i] !== '\\' || s[i - 1] === '\\') return null;
+  for (const n of NAMES) if (s.startsWith(n, i + 1) && !/[A-Za-z]/.test(s[i + 1 + n.length] || '')) return { sym: BY_NAME.get(n).id, len: n.length + 1 };
   return null;
+};
+// Parte un texto en trozos de texto y simbolos: [{s:'M8 '},{sym:'csink'},{s:' 16'}] (sym es el id). Sin simbolos: un solo trozo.
+export function splitSyms(text) {
+  const s = String(text), out = []; let from = 0;
+  const flush = (to) => { if (to > from) out.push({ s: s.slice(from, to) }); };
+  for (let i = 0; i < s.length; i++) {
+    const c = BY_CH.get(s[i]);
+    if (c) { flush(i); out.push({ sym: c.id }); from = i + 1; continue; }
+    if (s[i] === '\\') { const w = wordAt(s, i); if (w) { flush(i); out.push({ sym: w.sym }); i += w.len - 1; from = i + 1; } }
+  }
+  flush(s.length);
+  return out;
+}
+export const hasSyms = (text) => { const s = String(text); for (let i = 0; i < s.length; i++) if (BY_CH.has(s[i]) || (s[i] === '\\' && wordAt(s, i))) return true; return false; };
+
+// Trazos del simbolo por la altura H de las cifras, relativos a su centro (x a la derecha, y hacia ARRIBA).
+// -> { w, lw (con un minimo de 0,8 px: para pantalla), lwf (por H, sin minimo: para el motor de texto), ops }
+export function symOps(sym, H) {
+  const e = symById(sym);
+  if (!e) return null;
+  const k = (v) => v * H;
+  return { w: k(e.w), lw: Math.max(0.8, e.lwf * H), lwf: e.lwf, ops: e.ops.map((o) => (o.c ? { c: o.c.map(k) } : { l: o.l.map(([x, y]) => [k(x), k(y)]) })) };
 }
 // Avance horizontal del simbolo en el texto (por la altura H de las cifras): su ancho mas un respiro a cada lado
 export const symAdvance = (sym, H) => symOps(sym, H).w + 0.16 * H;
+// Geometria historica del diametro (por la altura H)
+export const diamGeom = (H) => ({ H, w: 0.9 * H, r: 0.45 * H, dx: 0.21 * H, lw: Math.max(0.8, 0.12 * H), gap: 0.16 * H });

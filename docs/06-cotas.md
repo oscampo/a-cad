@@ -264,7 +264,7 @@ El color solo se ve en pantalla: los puntos no salen en las exportaciones.
 
 ## Símbolos de taladro
 
-En una **etiqueta libre**, en una **línea indicativa** y en un **texto** se pueden escribir los símbolos de taladro: **⌀** diámetro, **↧** profundidad, **⌴** abocardado y **⌵** avellanado. Los campos de texto traen una barra con los botones (⌀, profundidad, abocardado, avellanado, ° y ±) que insertan el símbolo donde está el cursor. Una nota típica de taladro: `M8 ↧ 16 ⌵ 20`.
+En una **etiqueta libre**, en una **línea indicativa** y en un **texto** se pueden escribir los símbolos de taladro: **⌀** diámetro, **↧** profundidad, **⌴** abocardado y **⌵** avellanado. Se escriben con la barra, como las letras griegas: `\diam` se vuelve ⌀, `\depth` ↧, `\cbore` (o `\counterbore`) ⌴ y `\csink` (o `\countersink`) ⌵ al teclear un espacio u otro carácter que no sea letra. Los campos de texto traen además una barra con botones (⌀, profundidad, abocardado, avellanado, ° y ±) que insertan el símbolo donde está el cursor. Una nota típica de taladro: `M8 \depth 16 \csink 20`. Con `\\` delante (`\\cbore`) la palabra no se convierte.
 
 Los símbolos no salen de la fuente: se dibujan con trazos, con las proporciones de **ISO 7083:2021** (tabla 6, de ISO 129-1) y de la altura de las cifras del texto. Por eso se ven igual en cualquier fuente y en cualquier dispositivo, y en el SVG y el DXF salen como líneas, no como letras. En el campo donde escribes, en cambio, el símbolo se ve con la fuente del sistema (en un iPad, un ⌴ o ⌵ puede verse como un cuadro vacío), pero el dibujo es el correcto.
 

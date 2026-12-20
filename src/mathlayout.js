@@ -330,7 +330,7 @@ const SYM_H = 0.72, SYM_MEAS = new WeakMap();
 const symMeasure = (m) => { let w = SYM_MEAS.get(m); if (!w) { w = (s, f, it) => (hasSyms(s) ? splitSyms(s).reduce((a, g) => a + (g.sym ? symAdvance(g.sym, SYM_H) : m(g.s, f, it)), 0) : m(s, f, it)); SYM_MEAS.set(m, w); } return w; };
 // Trazos del simbolo en el sistema del layout (y hacia abajo): centrado en cx, a la altura media de las cifras sobre la linea base
 function symPrims(sym, cx, base, sz, col) {
-  const H = SYM_H * sz, o = symOps(sym, H), lw = (sym === '\u2300' ? 0.12 : 0.1) * H, cy = base - H / 2, out = [];
+  const H = SYM_H * sz, o = symOps(sym, H), lw = o.lwf * H, cy = base - H / 2, out = [];
   for (const op of o.ops) {
     const pts = op.c ? Array.from({ length: 25 }, (_, i) => [cx + op.c[0] + op.c[2] * Math.cos((i * Math.PI) / 12), cy - op.c[1] + op.c[2] * Math.sin((i * Math.PI) / 12)]) : op.l.map(([x, y]) => [cx + x, cy - y]);
     out.push({ k: 'p', pts, lw, ...(col ? { col } : {}) });

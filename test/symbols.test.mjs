@@ -1,7 +1,9 @@
 // Simbolos de taladro (⌀ ↧ ⌴ ⌵): vectores con las proporciones de ISO 7083:2021 tabla 6, en cotas, textos y lineas indicativas; sin glifos al exportar.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addText, addLine, addCon } from '../src/model.js';
-import { DIAM, DEPTH, CBORE, CSINK, splitSyms, hasSyms, symOps, symAdvance } from '../src/symbols.js';
+import { DIAM, DEPTH, CBORE, CSINK, splitSyms, hasSyms, symOps, symAdvance, SYMBOLS, FAMILIES, symById } from '../src/symbols.js';
+import { backslashWord, backslashGreek, TO_GREEK } from '../src/greek.js';
+import { symbolWords, GREEK, GREEK_UP, BS_LOGIC } from '../src/asciimath.js';
 import { textFrame, framePrims } from '../src/text.js';
 import { exportSVG, exportDXF } from '../src/export.js';
 
@@ -11,7 +13,7 @@ const measure = (s) => 0.55 * s.length;
 const box = (o) => { const xs = [], ys = []; for (const op of o.ops) for (const [x, y] of op.l) { xs.push(x); ys.push(y); } return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
 
 t('partir un texto en trozos y simbolos', () => {
-  assert.deepEqual(splitSyms('M8 ⌵ 16'), [{ s: 'M8 ' }, { sym: CSINK }, { s: ' 16' }]);
+  assert.deepEqual(splitSyms('M8 ⌵ 16'), [{ s: 'M8 ' }, { sym: 'csink' }, { s: ' 16' }]);
   assert.deepEqual(splitSyms('plano'), [{ s: 'plano' }]);
   assert.ok(hasSyms('⌀8') && hasSyms('a↧') && !hasSyms('abc'));
 });
@@ -27,6 +29,57 @@ t('proporciones de ISO 7083 (por la altura H de las cifras) y el mismo trazo en 
   const bar = d.ops[0].l, tip = d.ops[2].l[1];
   assert.ok(bar[0][1] > 0 && bar[0][1] === bar[1][1] && tip[1] < 0, 'barra corta arriba, punta abierta abajo');
   assert.ok(symAdvance(CBORE, H) > symOps(CBORE, H).w);
+});
+
+// Teclear caracter por caracter como lo hace attachGreek (ver greek.test.mjs)
+const typeIn = (keys) => {
+  let v = '', s = 0, last = null;
+  for (const ch of keys) {
+    const fresh = last === s; last = null;
+    const w = backslashWord(v, s, s, ch, fresh);
+    if (w) { v = w.v; s = w.s; continue; }
+    const r = ch === '\n' ? null : backslashGreek(v, s, s, ch);
+    if (r) { v = r.v; s = r.s; last = s; continue; }
+    v = v.slice(0, s) + ch + v.slice(s); s++;
+  }
+  return v;
+};
+
+t('el registro: ids unicos, nombres solo letras sin repetir ni chocar con AsciiMath o las griegas, trazos dentro de la caja', () => {
+  const ids = new Set(), names = new Set(), chs = new Set();
+  const taken = new Set([...symbolWords(), ...BS_LOGIC, ...Object.keys(GREEK), ...Object.keys(GREEK_UP)]);
+  for (const e of SYMBOLS) {
+    assert.ok(/^[a-z]+$/.test(e.id) && !ids.has(e.id), 'id unico: ' + e.id); ids.add(e.id);
+    assert.ok(e.names.length >= 1 && typeof e.name === 'string' && e.std && e.w > 0 && e.lwf > 0, 'campos de ' + e.id);
+    for (const n of e.names) { assert.ok(/^[a-z]{2,}$/.test(n), 'nombre solo letras: ' + n); assert.ok(!names.has(n), 'nombre repetido: ' + n); names.add(n); assert.ok(!taken.has(n), `«\\${n}» choca con una palabra de AsciiMath o una griega`); }
+    if (e.ch) { assert.equal([...e.ch].length, 1); assert.ok(!chs.has(e.ch)); chs.add(e.ch); }
+    for (const o of e.ops) for (const [x, y] of o.l || []) assert.ok(Math.abs(x) <= e.w / 2 + 1e-9 && Math.abs(y) <= 0.55, `${e.id}: un trazo se sale de su caja`);
+  }
+  assert.ok(FAMILIES.length >= 1 && SYMBOLS.length >= 4);
+  assert.equal(symById('cbore'), symById(CBORE), 'por id o por caracter');
+});
+
+t('«\\nombre» en el texto es el simbolo, igual que su caracter; «\\\\nombre» (escapada) y una palabra mas larga no lo son', () => {
+  assert.deepEqual(splitSyms('M8 \\csink 16'), [{ s: 'M8 ' }, { sym: 'csink' }, { s: ' 16' }]);
+  assert.deepEqual(splitSyms('\\counterbore20'), [{ sym: 'cbore' }, { s: '20' }], 'un digito termina la palabra');
+  assert.deepEqual(splitSyms('\\counterboreX'), [{ s: '\\counterboreX' }], 'una letra la alarga: ya no es el nombre');
+  assert.deepEqual(splitSyms('\\depth.'), [{ sym: 'depth' }, { s: '.' }]);
+  assert.deepEqual(splitSyms('a\\\\cbore b'), [{ s: 'a\\\\cbore b' }], 'la barra escapada no convierte');
+  assert.deepEqual(splitSyms('\\depths'), [{ s: '\\depths' }]);
+  assert.ok(hasSyms('x \\diam 8') && !hasSyms('x \\diamond 8'));
+});
+
+t('el editor: «\\cbore», «\\csink», «\\depth» y «\\diam» se vuelven su caracter al terminar la palabra, tecleando letra por letra', () => {
+  assert.equal(typeIn('M8 \\csink 16'), 'M8 ⌵ 16');
+  assert.equal(typeIn('\\depth 12'), '↧ 12');
+  assert.equal(typeIn('\\cbore\n'), '⌴\n'); // un salto de linea tambien termina la palabra
+  assert.equal(typeIn('\\diam8'), '⌀8'); // un digito termina la palabra: la nota de siempre
+  assert.equal(typeIn('\\diam 8'), '⌀ 8');
+  assert.equal(typeIn('\\countersink.'), '⌵.');
+  // no rompe a las vecinas: las griegas y los simbolos de AsciiMath de siempre
+  assert.equal(typeIn('\\delta 1'), 'δ 1'); assert.equal(typeIn('\\d \\c'), 'δ χ'); assert.equal(typeIn('\\diamond x'), '\\diamond x');
+  assert.equal(typeIn('\\angle ABC'), '\\angle ABC'); assert.equal(typeIn('\\apx'), 'αpx');
+  assert.equal(typeIn('\\\\cbore '), '\\\\cbore ', 'escapada: no se convierte');
 });
 
 t('un texto con simbolos se dibuja con trazos (no con el glifo) y mide el ancho del simbolo', () => {

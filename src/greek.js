@@ -10,6 +10,7 @@
 // Calculo y dibujo usan la misma letra: «α» y «alpha» son la misma variable (ver normName en expr.js).
 
 import { symbolWords, GREEK, GREEK_UP, BS_LOGIC } from './asciimath.js';
+import { symNamesWithChar, symNamesWithoutChar } from './symbols.js';
 
 export const TO_GREEK = {
   a: 'α', b: 'β', c: 'χ', d: 'δ', e: 'ε', f: 'φ', g: 'γ', h: 'η', i: 'ι', j: 'ϕ', k: 'κ', l: 'λ', m: 'μ',
@@ -31,11 +32,13 @@ export function backslashGreek(v, s, e, ch) {
 // cualquier otra cosa es la griega de la primera letra mas el resto, como antes («\apx» αpx).
 // fresh: el caracter antes del cursor es una griega recien convertida desde «\letra». Devuelve { v, s, e } o null (nada que hacer).
 let SW = null;
-const words = () => (SW ||= { sym: [...new Set([...symbolWords(), ...BS_LOGIC])].filter((w) => /^[A-Za-z]+$/.test(w)), greek: { ...GREEK, ...GREEK_UP } });
+// sym: simbolos que se quedan como «\palabra» (los de AsciiMath y los del registro de simbolos sin caracter Unicode); reg: nombres del registro de
+// simbolos (symbols.js) con caracter, que se convierten al terminar la palabra como las griegas («\cbore» ⌴); greek: las griegas por su nombre.
+const words = () => (SW ||= { sym: [...new Set([...symbolWords(), ...BS_LOGIC, ...symNamesWithoutChar()])].filter((w) => /^[A-Za-z]+$/.test(w)), reg: Object.fromEntries(symNamesWithChar()), greek: { ...GREEK, ...GREEK_UP } });
 const isLetter = (c) => /^[A-Za-z]$/.test(c);
-const canGrow = (w) => { const W = words(); return W.sym.some((x) => x.startsWith(w)) || Object.keys(W.greek).some((x) => x.startsWith(w)); };
+const canGrow = (w) => { const W = words(); return W.sym.some((x) => x.startsWith(w)) || Object.keys(W.greek).some((x) => x.startsWith(w)) || Object.keys(W.reg).some((x) => x.startsWith(w)); };
 const symHead = (w) => words().sym.some((x) => w.startsWith(x)); // AsciiMath toma el simbolo mas largo al comienzo: «\inx» es ∈x
-const settle = (w) => { const W = words(); if (W.greek[w]) return W.greek[w]; if (symHead(w)) return null; return TO_GREEK[w[0]] ? TO_GREEK[w[0]] + w.slice(1) : null; };
+const settle = (w) => { const W = words(); if (W.greek[w]) return W.greek[w]; if (W.reg[w]) return W.reg[w]; if (symHead(w)) return null; return TO_GREEK[w[0]] ? TO_GREEK[w[0]] + w.slice(1) : null; };
 export function backslashWord(v, s, e, ch, fresh = false) {
   if (s !== e) return null;
   const before = v.slice(0, s), after = v.slice(s);
