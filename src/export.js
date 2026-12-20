@@ -100,8 +100,7 @@ function dimSvg(L, color, leadAttrs = null) {
         if (it.sym) {
           const cx = x0 + it.w / 2;
           for (const op of it.ops) {
-            if (op.p) out.push(`<polygon points="${op.p.map(([a, b]) => `${n(cx + a)},${n(cy - b)}`).join(' ')}" fill="${color}" stroke="${color}" stroke-width="${n(0.05 * H)}" stroke-linejoin="round"/>`); // osifont es de trazo fino: se engrosa para igualar las cifras
-            else if (op.c) out.push(`<circle cx="${n(cx + op.c[0])}" cy="${n(cy - op.c[1])}" r="${n(op.c[2])}" fill="none" stroke="${color}" stroke-width="${n(it.lw)}"/>`);
+            if (op.c) out.push(`<circle cx="${n(cx + op.c[0])}" cy="${n(cy - op.c[1])}" r="${n(op.c[2])}" fill="none" stroke="${color}" stroke-width="${n(it.lw)}"/>`);
             else if (op.l.length === 2) out.push(`<line x1="${n(cx + op.l[0][0])}" y1="${n(cy - op.l[0][1])}" x2="${n(cx + op.l[1][0])}" y2="${n(cy - op.l[1][1])}" stroke="${color}" stroke-width="${n(it.lw)}"/>`);
             else out.push(`<polyline points="${op.l.map(([a, b]) => `${n(cx + a)},${n(cy - b)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${n(it.lw)}"/>`);
           }
