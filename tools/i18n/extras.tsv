@@ -580,9 +580,3 @@ Remate	End
 Flecha	Arrow
 Triángulo de datum (vacío)	Datum triangle (empty)
 Triángulo de datum (relleno)	Datum triangle (filled)
-Junto al arco, por fuera	Next to the arc, outside
-En un corte del arco	In a break of the arc
-Fuera, con línea de llamada	Outside, with a leader
-Dentro de las extensiones	Between the extension lines
-Fuera de las extensiones	Outside the extension lines
-Automático (fuera si no caben)	Automatic (outside if they do not fit)

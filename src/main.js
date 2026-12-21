@@ -4054,7 +4054,6 @@ function fillLayerSelect(sel, value) {
   sel.value = value && doc.layers?.[value] ? value : '';
   return ls.length > 1;
 }
-let dlgAngAsk = null, dlgAng = null; // cota angular: dlgAngAsk = {tm, ar} actuales (null: sin la fila del texto y las flechas); dlgAng, lo elegido
 let dlgUnit = null; // unidad elegida en la ultima cota angular ('deg' | 'rad')
 let dlgCtx = null, dlgName = null; // dlgCtx (lo fija quien llama): { vars, list, name?, check? } para formulas con nombres y el campo Nombre
 let dlgExpr = null; // formula tecleada en la ultima cota (null si fue un numero simple)
@@ -4194,7 +4193,6 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
     $('dlgLayRow').style.display = layAsk !== undefined && fillLayerSelect($('dlgLay'), layAsk) ? 'flex' : 'none';
     $('dlgHelp').style.display = kind === 'int' ? 'none' : 'block';
     $('dlgUnitRow').style.display = kind === 'angle' ? 'flex' : 'none';
-    { const aa = dlgAngAsk; dlgAngAsk = null; dlgAng = null; $('dlgAngRow').style.display = aa ? 'flex' : 'none'; if (aa) { $('dlgAngTm').value = aa.tm; $('dlgAngAr').value = aa.ar; } }
     unitSel.value = unit0;
     // Unidad de la cota (distancias, radios y diametros): la etiqueta dice el valor en ella y el dibujo mide lo real («126'in» mide 3200,4).
     // Cambiarla reescribe el valor: un numero se convierte («126'in» -> «3200,4'mm»); en una formula solo cambia la unidad del final.
@@ -4291,7 +4289,7 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
     };
     $('dlgLbl').oninput = showPrev; inp.oninput = showPrev; scInp.oninput = showPrev; sync();
     let done = false;
-    const finish = (v) => { if (done) return; done = true; if (fsAsk && v !== null) { dlgFont = $('dlgFont').value; const f = Number(String($('dlgFs').value).replace(',', '.')); dlgFs = doc.dimText ? (f > 0 ? f : null) : f >= 6 && f <= 48 ? f : null; } dlgRef = chk.checked; if (layAsk !== undefined) dlgLay = $('dlgLay').value; dlgUnit = kind === 'angle' ? unitSel.value : null; if (v !== null && $('dlgAngRow').style.display !== 'none') dlgAng = { tm: $('dlgAngTm').value, ar: $('dlgAngAr').value }; dlg.close(); resolve(v); };
+    const finish = (v) => { if (done) return; done = true; if (fsAsk && v !== null) { dlgFont = $('dlgFont').value; const f = Number(String($('dlgFs').value).replace(',', '.')); dlgFs = doc.dimText ? (f > 0 ? f : null) : f >= 6 && f <= 48 ? f : null; } dlgRef = chk.checked; if (layAsk !== undefined) dlgLay = $('dlgLay').value; dlgUnit = kind === 'angle' ? unitSel.value : null; dlg.close(); resolve(v); };
     $('dlgOk').onclick = (ev) => {
       ev.preventDefault();
       if (ctx && ctx.name !== undefined) {
@@ -4734,7 +4732,6 @@ async function editDimension(id) {
   if (sc0 !== 1 && !k.ref) initial = `${initial}[*${k.scaleExpr ?? sc0}]`;
   if (k.lbl) initial = `${initial}[${k.lbl}]`; // su etiqueta libre, al final
   dlgFsAsk = dimFsShow(k); dlgLayAsk = k.layer || ''; dlgFontAsk = k.font || '';
-  if (k.t === 'ANG') dlgAngAsk = { tm: k.tm || 'out', ar: k.ar || 'in' };
   dlgCtx = { vars: varsOf(doc, id), list: varsList(doc, id), except: id, ...(k.name ? { name: k.name, check: (n) => checkName(doc, n, id) } : {}) };
   const val0 = await askNumber((k.name ? k.name + ' · ' : '') + (k.t === 'ANG' ? 'Ángulo (°)' : k.t === 'RAD' ? (isC ? `Diámetro (${DIAM})` : 'Radio (R)') : 'Distancia'), initial, !!k.ref, k.t === 'ANG' ? 'angle' : 'len', u0, k.t !== 'ANG' ? { scale0: k.scale > 0 && k.scale !== 1 ? (k.scaleExpr ?? String(k.scale)) : '', measured: shown, du0: lu ? k.du : '' } : false);
   if (val0 === null || (!dlgRef && k.t !== 'ANG' && val0 <= 0)) return;
@@ -4745,7 +4742,6 @@ async function editDimension(id) {
   if (dlgFont !== undefined) { if (dlgFont) k.font = dlgFont; else delete k.font; }
   if (dlgFs && doc.dimText) { const th = dimFsRead(dlgFs); if (Math.abs(th - dimH(doc, {})) > 1e-9) k.th = th; else delete k.th; } // igual a la del documento: la sigue
   else if (dlgFs && dlgFs !== DIM_FS) k.fs = dlgFs; else if (dlgFs) delete k.fs;
-  if (k.t === 'ANG' && dlgAng) { if (dlgAng.tm !== 'out') k.tm = dlgAng.tm; else delete k.tm; if (dlgAng.ar !== 'in') k.ar = dlgAng.ar; else delete k.ar; }
   if (k.t === 'ANG') { if (dlgUnit === 'rad') k.unit = 'rad'; else delete k.unit; opts.angUnit = dlgUnit; persist(); }
   else if (dlgDU) k.du = dlgDU; else delete k.du;
   if (dlgRef) { // es (o pasa a ser) cota de referencia: no toca el solver; su escala si cuenta (la cota dice medida ÷ escala)

@@ -1,52 +1,68 @@
-// Cota angular: texto fuera con llamada, en un corte del arco y flechas fuera de las extensiones.
+// Cota angular como las lineales: el texto se desplaza a lo largo del arco (dentro o fuera de las lineas de extension) y con
+// arco corto las flechas van fuera con un tramo horizontal para el texto.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addCon } from '../src/model.js';
 import { layoutDim, dragDim } from '../src/dims.js';
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const view = { s: 1, ox: 0, oy: 0, h: 600 };
+const D = Math.PI / 180;
 const mk = (v, extra = {}) => {
   const d = newDoc();
-  const o = addPoint(d, 0, 0), a = addPoint(d, 200, 0), b = addPoint(d, 200 * Math.cos((v * Math.PI) / 180), 200 * Math.sin((v * Math.PI) / 180));
+  const o = addPoint(d, 0, 0), a = addPoint(d, 200, 0), b = addPoint(d, 200 * Math.cos(v * D), 200 * Math.sin(v * D));
   const l1 = addLine(d, o, a), l2 = addLine(d, o, b);
   const id = addCon(d, { t: 'ANG', refs: [l1, l2], v, cur: v, sg: 1, s1: 1, s2: 1, off: 80, ...extra });
   return { d, k: d.cons[id] };
 };
-const arcLen = (L) => L.arcs.reduce((s, a) => s + Math.abs(a.a1 - a.a0), 0);
-t('por omision: un arco, flechas hacia fuera, texto pegado al arco', () => {
+const span = (L) => { const a = L.arcs[0]; return Math.abs(a.a1 - a.a0); };
+// pantalla: y hacia abajo; el punto a `deg` grados (modelo) a radio r
+const scr = (deg, r) => ({ x: r * Math.cos(deg * D), y: -r * Math.sin(deg * D) });
+
+t('por omision: un arco entre las rectas, flechas hacia fuera y texto en el centro (como antes)', () => {
   const { d, k } = mk(60); const L = layoutDim(d, k, view);
-  assert.equal(L.arcs.length, 1); assert.equal(L.arrows.length, 2); assert.equal(L.label.edge, undefined);
+  assert.equal(L.arcs.length, 1); assert.ok(Math.abs(span(L) - 60 * D) < 1e-9);
+  const M = scr(30, 93); assert.ok(Math.hypot(L.label.x - M.x, L.label.y - M.y) < 1e-6); assert.equal(L.label.edge, undefined);
 });
-t('texto en corte: dos arcos, mas cortos que el entero, y el texto al centro del corte', () => {
-  const { d, k } = mk(60), whole = arcLen(layoutDim(d, k, view));
-  k.tm = 'in'; const L = layoutDim(d, k, view);
-  assert.equal(L.arcs.length, 2); assert.ok(arcLen(L) < whole);
-  const M = { x: 80 * Math.cos(Math.PI / 6), y: -80 * Math.sin(Math.PI / 6) };
-  assert.ok(Math.hypot(L.label.x - M.x, L.label.y - M.y) < 1e-6 + 40, 'el texto cae sobre el arco');
+t('texto entre las extensiones: sigue a lt y el arco no cambia', () => {
+  const { d, k } = mk(60, { lt: 0.2 }); const L = layoutDim(d, k, view);
+  assert.ok(Math.abs(span(L) - 60 * D) < 1e-9);
+  const M = scr(12, 93); assert.ok(Math.hypot(L.label.x - M.x, L.label.y - M.y) < 1e-6);
 });
-t('texto en corte que no cabe en un angulo chico pasa a llamada', () => {
-  const { d, k } = mk(8, { tm: 'in', off: 60 }); const L = layoutDim(d, k, view);
-  assert.equal(L.arcs.length, 1); assert.ok(L.label.edge === 'l' || L.label.edge === 'r');
+t('texto fuera de las extensiones: el arco se prolonga hasta el', () => {
+  const { d, k } = mk(60, { lt: 1.5 }); const L = layoutDim(d, k, view);
+  assert.ok(Math.abs(span(L) - 90 * D) < 1e-9, 'prolongado a 90 grados');
+  const M = scr(90, 93); assert.ok(Math.hypot(L.label.x - M.x, L.label.y - M.y) < 1e-6);
+  assert.equal(L.arrows.length, 2);
 });
-t('llamada: linea del arco al texto y tramo horizontal; el arco queda entero', () => {
-  const { d, k } = mk(60, { tm: 'lead', lx: -150, ly: 90 }); const L = layoutDim(d, k, view);
-  assert.equal(L.arcs.length, 1); assert.equal(L.lines.filter((l) => l[1] === l[3]).length >= 1, true);
-  assert.equal(L.label.edge, 'r'); // el texto queda a la izquierda del tramo
+t('arco corto: flechas por fuera hacia dentro, arco prolongado y tramo horizontal con el texto', () => {
+  const dir = (L, i, j) => (L.arrows[j].x - L.arrows[i].x) * L.arrows[i].dx + (L.arrows[j].y - L.arrows[i].y) * L.arrows[i].dy;
+  const big = mk(60), B = layoutDim(big.d, big.k, view);
+  assert.ok(dir(B, 0, 1) < 0 && dir(B, 1, 0) < 0, 'arco largo: flechas hacia fuera');
+  const { d, k } = mk(6, { off: 60 }); const L = layoutDim(d, k, view);
+  assert.ok(span(L) > 6 * D + 0.1, 'el arco sigue mas alla de las flechas');
+  assert.ok(L.label.edge === 'l' || L.label.edge === 'r');
+  assert.ok(L.lines.some((l) => l[1] === l[3]), 'tramo horizontal');
+  assert.ok(dir(L, 0, 1) > 0 && dir(L, 1, 0) > 0, 'arco corto: flechas hacia dentro');
 });
-t('arrastrar con llamada mueve el texto libre y no cambia el sector', () => {
-  const { d, k } = mk(60, { tm: 'lead' }); const s1 = k.s1, s2 = k.s2;
-  assert.ok(dragDim(d, k, view, { x: -150, y: -90 }));
-  assert.equal(k.s1, s1); assert.equal(k.s2, s2); assert.ok(Math.abs(k.lx + 150) < 1e-9 && Math.abs(k.ly - 90) < 1e-9);
+t('arco corto con nocodo: sin tramo horizontal', () => {
+  const { d, k } = mk(6, { off: 60, nocodo: true }); const L = layoutDim(d, k, view);
+  assert.equal(L.label.edge, undefined);
 });
-t('flechas fuera: apuntan hacia dentro y el arco se prolonga mas alla de los extremos', () => {
-  const { d, k } = mk(60), In = layoutDim(d, k, view);
-  k.ar = 'out'; const L = layoutDim(d, k, view);
-  assert.equal(L.arcs.length, 3); assert.ok(arcLen(L) > arcLen(In));
-  assert.ok(Math.abs(L.arrows[0].dx + In.arrows[0].dx) < 1e-9 && Math.abs(L.arrows[1].dy + In.arrows[1].dy) < 1e-9);
+t('arrastrar dentro del angulo mueve el texto a lo largo del arco y su radio, sin cambiar de sector', () => {
+  const { d, k } = mk(60); const s1 = k.s1, s2 = k.s2;
+  const p = scr(15, 120); assert.ok(dragDim(d, k, view, p));
+  assert.ok(Math.abs(k.lt - 0.25) < 1e-6); assert.ok(Math.abs(k.off - (120 - 13)) < 1e-6); assert.equal(k.s1, s1); assert.equal(k.s2, s2);
 });
-t('flechas automaticas: fuera solo si el arco es corto', () => {
-  const big = mk(90, { ar: 'auto' }), small = mk(5, { ar: 'auto', off: 40 });
-  assert.equal(layoutDim(big.d, big.k, view).arcs.length, 1);
-  assert.equal(layoutDim(small.d, small.k, view).arcs.length, 3);
+t('arrastrar un poco fuera de la recta deja el texto fuera de las extensiones, sin cambiar de sector', () => {
+  const { d, k } = mk(60); const s1 = k.s1, s2 = k.s2;
+  dragDim(d, k, view, scr(75, 120)); // 15 grados mas alla de la 2.a recta (margen 30)
+  assert.ok(k.lt > 1 && k.lt <= 1.5); assert.equal(k.s1, s1); assert.equal(k.s2, s2);
+  dragDim(d, k, view, scr(-20, 120));
+  assert.ok(k.lt < 0); assert.equal(k.s1, s1);
+});
+t('arrastrar lejos, a otro sector, cambia el angulo acotado y el texto vuelve al centro', () => {
+  const { d, k } = mk(60, { lt: 1.3 });
+  dragDim(d, k, view, scr(150, 120));
+  assert.equal(k.lt, undefined); assert.ok(k.s1 !== 1 || k.s2 !== 1);
 });
 console.log(`${passed} pruebas`);
