@@ -91,7 +91,7 @@ Siguen la norma ANSI:
 
 **Solo lectura.** En una cota de **solo lectura**, la unidad solo cambia la etiqueta (una medida de 254 mm, con la unidad in, dice «10 in»).
 
-**Fracciones y números mixtos.** En pulgadas se pueden teclear `5/8` o `1_5/8` (1 + 5/8; vale en cualquier fórmula). La cota los muestra tal como los tecleaste mientras sigan valiendo lo que mide, y `.875` tecleado sin cero inicial se muestra `.875`. Un valor calculado se muestra en decimal: no se redondea a fracciones.
+**Fracciones.** En pulgadas se puede teclear `5/8` o, con entero, `1+5/8`. La cota los dibuja como en AsciiMath (el entero y la fracción apilada) mientras sigan valiendo lo que mide la cota, y `.875` tecleado sin cero inicial se muestra `.875`. Un valor calculado se muestra en decimal: no se redondea a fracciones. Las cotas de referencia y las de escala siempre van en decimal. En SVG y DXF la fracción sale como texto plano (`1 5/8`).
 
 ### Escala con unidades
 
