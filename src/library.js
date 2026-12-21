@@ -97,6 +97,8 @@ export function checkLibrary(doc) {
   return out;
 }
 
+// Unidad de la biblioteca (mm por unidad): la que declara (doc.lib.unit: 'mm' | 'in'); si no declara ninguna, la del sistema de su documento
+export const libMmu = (doc) => (doc.lib?.unit === 'in' ? 25.4 : doc.lib?.unit === 'mm' ? 1 : doc.mmu > 0 ? doc.mmu : 1);
 // Lo que se guarda en el documento al insertar la biblioteca (fase 3): su ficha y lo que viaja, en orden de lectura
 export function libPayload(doc, alias = doc.lib?.alias) {
   const L = doc.lib || {}, c = libClosure(doc, Array.isArray(L.exports) ? L.exports : []);
@@ -106,5 +108,5 @@ export function libPayload(doc, alias = doc.lib?.alias) {
     if (!out.params) delete out.params;
     return out;
   });
-  return { name: L.name || '', alias, version: L.version || 0, exports: [...(L.exports || [])], decimal: L.decimal ?? doc.decimal ?? null, angles: L.angles ?? (doc.angles === 'rad' ? 'rad' : 'deg'), mmu: doc.mmu > 0 ? doc.mmu : 1, defs };
+  return { name: L.name || '', alias, version: L.version || 0, exports: [...(L.exports || [])], decimal: L.decimal ?? doc.decimal ?? null, angles: L.angles ?? (doc.angles === 'rad' ? 'rad' : 'deg'), mmu: libMmu(doc), defs };
 }

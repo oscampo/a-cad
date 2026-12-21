@@ -73,7 +73,7 @@ import { diagnose } from './diag.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
-import { LIB_DIR, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
+import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepAspect, IMG_MAX, imgRect, syncImages, ensureImagePoints, anchorPoint } from './images.js';
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
@@ -7861,6 +7861,7 @@ function renderLibCfg() {
   const L = doc.lib, on = !!L?.on;
   $('libOn').checked = on; $('libBox').hidden = !on;
   if (!on) return;
+  $('libUnit').value = libMmu(doc) === 25.4 ? 'in' : 'mm';
   $('libName').value = L.name || ''; $('libAlias').value = L.alias || ''; $('libAuthor').value = L.author || ''; $('libDesc').value = L.desc || '';
   $('libVer').textContent = (L.version ? `Versión guardada: v${L.version}.` : 'Todavía no se ha guardado como biblioteca.') + ' ' + `Al guardarla en GitHub queda en ${LIB_DIR}/${libFileName(L)} como v${(L.version || 0) + 1}.`;
   const box = $('libEx'), ex = new Set(L.exports || []), c = libClosure(doc, [...ex]);
@@ -7877,6 +7878,7 @@ function renderLibCfg() {
   }
   if (!c.defs.size) box.textContent = 'El documento no tiene definiciones todavía.';
   const pr = checkLibrary(doc), chk = $('libChk');
+  if (libMmu(doc) !== mmuOf(doc)) pr.push(`la unidad declarada (${libMmu(doc) === 25.4 ? 'in' : 'mm'}) no es la de este documento (${mmuOf(doc) === 25.4 ? 'in' : 'mm'}): los números de sus ejemplos se leen en la del documento`);
   chk.style.color = pr.length ? 'var(--warn)' : 'var(--muted)';
   chk.textContent = pr.length ? '⚠ ' + pr.join(' · ') : `✓ Lista: ${ex.size} públicos y ${c.names.size - ex.size} privados.`;
 }
@@ -7885,10 +7887,12 @@ $('libOn').onchange = (e) => {
   if (e.target.checked) {
     const name = doc.lib?.name || opts.fileBase || 'Biblioteca';
     doc.lib = { name, alias: libInitials(name), author: '', desc: '', version: 0, ...(doc.lib || {}), on: true };
+    if (!doc.lib.unit) doc.lib.unit = mmuOf(doc) === 25.4 ? 'in' : 'mm'; // declarada, no supuesta
     if (!Array.isArray(doc.lib.exports)) doc.lib.exports = defaultExports(libDefs(doc).defs);
   } else if (doc.lib) doc.lib.on = false; // la ficha se conserva por si se vuelve a marcar
   afterChange(); renderLibCfg();
 };
+$('libUnit').onchange = (e) => { if (!doc.lib) return; pushUndo(); doc.lib.unit = e.target.value === 'in' ? 'in' : 'mm'; afterChange(); renderLibCfg(); };
 for (const [id, k] of [['libName', 'name'], ['libAlias', 'alias'], ['libAuthor', 'author'], ['libDesc', 'desc']]) {
   $(id).onchange = (e) => { if (!doc.lib) return; pushUndo(); doc.lib[k] = String(e.target.value).trim(); afterChange(); renderLibCfg(); };
 }
