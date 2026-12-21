@@ -4,7 +4,7 @@
 import { lineLine, signedAngle, norm, TAU, inSweep, closestOnPolyline } from './geom.js';
 import { arcOf, arcSamples, splinePolyline, ellipsePolyline } from './model.js';
 import { localNum, sciFrom, sciText } from './locale.js';
-import { parseUnit, unitsVersion } from './units.js';
+import { parseUnit, unitsVersion, unitsPerM, drawUnit } from './units.js';
 
 // Cabeza de flecha segun ASME Y14.2: largo = altura de las cifras de cota (12 px por 12 px de letra) y base = largo / 3 (3:1),
 // recta y rellena. ARROW_W: la mitad de la base.
@@ -159,10 +159,10 @@ export const isLenDim = (d) => !!d && d[0] === 1 && d.slice(1).every((x) => x ==
 const UCACHE = new Map();
 export function dimUnit(du) {
   if (!du) return null;
-  if (UCACHE.ver !== unitsVersion()) { UCACHE.clear(); UCACHE.ver = unitsVersion(); } // cambiaron las unidades de usuario
+  const ver = unitsVersion() + '/' + drawUnit(); if (UCACHE.ver !== ver) { UCACHE.clear(); UCACHE.ver = ver; } // cambiaron las unidades de usuario o la unidad del dibujo // cambiaron las unidades de usuario
   if (!UCACHE.has(du)) {
     let u = null;
-    try { const p = parseUnit(du); u = { f: p.f, d: p.d, g: p.f * (isLenDim(p.d) ? 1000 : 1) }; } catch (e) { /* unidad que no se entiende: sin unidad */ }
+    try { const p = parseUnit(du); u = { f: p.f, d: p.d, g: p.f * (isLenDim(p.d) ? unitsPerM() : 1) }; } catch (e) { /* unidad que no se entiende: sin unidad */ }
     UCACHE.set(du, u);
   }
   return UCACHE.get(du);

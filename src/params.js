@@ -9,7 +9,7 @@ import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, renameV
 import { isScript, parseScript } from './script.js';
 import { convertCalcText, textVarState, clearCall, calcStmts, calcParse, calcSrc, evalDef, syncUserUnits, UDEF_ERR, GOAL_TOL } from './tvars.js';
 import { eqResiduals, lmRoots } from './nsolve.js';
-import { parseUnit, sameDim, autoUnit, mulDim, unitMsg, dimName } from './units.js';
+import { parseUnit, sameDim, autoUnit, mulDim, unitMsg, dimName, unitsPerM } from './units.js';
 import { geoVars, isGeoName, geoPoints, propOf, elementNames } from './geo.js';
 import { isValidElName, ID_LIKE, NAMED, renameWord } from './names.js';
 import { setTopo } from './expr.js';
@@ -49,7 +49,7 @@ export function dimEval(src, vars) {
   const r = t ? evalDef(t.body, t.unit, vars) : evalExpr(src, { vars });
   if (r.mat) throw new Error('El resultado es una matriz, no un número');
   if (!Number.isFinite(r.value)) throw new Error('El resultado no es un número');
-  const v = Number((r.value * (isLenDim(r.dim) ? 1000 : 1)).toPrecision(12));
+  const v = Number((r.value * (isLenDim(r.dim) ? unitsPerM() : 1)).toPrecision(12));
   if (!r.dim) return { v, du: r.pu || null, d: undefined }; // «50'%»
   let du = r.pu || null;
   if (!du) for (const n of exprRefs(src)) { const x = vars?.[n]; if (x?.pu && sameDim(x.d, r.dim)) { du = x.pu; break; } }
@@ -67,7 +67,7 @@ export function scaleEval(src, vars, qd) {
   if (!r.dim) return { sc: r.value, rep: false };
   const pd = mulDim(qd, r.dim);
   if (!isLenDim(pd)) throw new Error(`La escala (${unitMsg(r.dim)}) por la magnitud de la cota (${unitMsg(qd)}) da ${unitMsg(pd)}, no una longitud: para una fuerza en kN, p. ej. 1'mm/kN`);
-  return { sc: Number(((r.value * 1000) / (isLenDim(qd) ? 1000 : 1)).toPrecision(12)), rep: true };
+  return { sc: Number(((r.value * unitsPerM()) / (isLenDim(qd) ? unitsPerM() : 1)).toPrecision(12)), rep: true };
 }
 // Aviso para una cota conductora de otra magnitud (kN, V) sin escala de representacion: mide su valor en el SI (30 kN, 30000). null si no aplica.
 export function noScaleWarn(d, du, v, rep) {
