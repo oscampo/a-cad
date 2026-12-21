@@ -49,6 +49,8 @@ En Configuración → Página eliges el formato (Carta, A4 o medidas propias), e
 
 **Ajustar la página a lo dibujado** mueve la primera hoja. Su borde superior queda un margen por encima de lo más alto. Su borde izquierdo se mueve solo si lo dibujado se sale por los lados. No toca lo dibujado, cuenta solo lo visible (una capa apagada no) y se puede deshacer. Si lo dibujado no cabe en una hoja, el aviso dice cuántas ocupa.
 
+Con el sistema **anglosajón** (Configuración → Unidades) **1 unidad del dibujo es 1 in**: una cota «1» sin unidad mide 1 in (con SI, 1 mm), y la página, los márgenes, la separación de «Acomodar textos» y la escala y el grosor del SVG para corte láser se muestran y se teclean en pulgadas. Al cambiar de sistema con un dibujo con contenido se pide confirmación: lo dibujado **conserva sus números** (una línea de 100 pasa de 100 mm a 100 in), mientras la página y el tamaño de letra de cotas y textos con página conservan su tamaño físico. Las bibliotecas y clases guardadas en mm (p. ej. tornillos) se interpretan en la unidad del dibujo: en pulgadas, «8» sería 8 in.
+
 ## Capas
 
 ![Capas](icons/layers.svg) **Capas** (esquina superior izquierda del dibujo) abre la lista de capas.

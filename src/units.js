@@ -136,6 +136,11 @@ const AUTO_PRE = ['G', 'M', 'k', '', 'm', 'µ', 'n'];
 // pedida, los calculos van siempre en el SI. Unidades habituales por magnitud, de la menor a la mayor: se usa la menor en la que el numero
 // queda por debajo de 1000, si en la siguiente es al menos 1 (3200 mm -> 3,2 m; 126 in sigue en in; 1963,5 mm² sigue en mm²). El momento y la energia tienen la misma dimension: se muestran como momento.
 let SYS = 'SI';
+// Unidad del dibujo (doc.mmu: mm por unidad, 1 por omision): una longitud con unidades («2'cm», «126'in») va al dibujo dividida por ella.
+let MMU = 1;
+export const setDrawUnit = (m) => { MMU = m > 0 ? m : 1; };
+export const drawUnit = () => MMU;
+export const unitsPerM = () => 1000 / MMU; // unidades del dibujo por metro
 export const setUnitSystem = (s) => { SYS = s === 'US' ? 'US' : 'SI'; };
 export const unitSystem = () => SYS;
 const HABIT = {

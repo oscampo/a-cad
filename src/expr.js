@@ -4,7 +4,7 @@
 // Variables: las cotas con nombre (D1, A1, R2, O3 o el que les des) se pueden usar en las formulas: vars = { nombre: { v, r } }.
 // Un angulo vale su medida en radianes (r = true), igual que π: sin(A1) funciona y R*A1 es la longitud de arco.
 
-import { parseUnit, sameDim, mulDim, powDim, unitMsg, setUnitSystem, docUnitsHook, autoUnit, userUnitNames, unitsVersion } from './units.js';
+import { parseUnit, sameDim, mulDim, powDim, unitMsg, setUnitSystem, setDrawUnit, unitsPerM, docUnitsHook, autoUnit, userUnitNames, unitsVersion } from './units.js';
 import { solveEqs } from './nsolve.js';
 import { dataRead, dataWrite, dataName, valueText, isEntered, isSimEnding, soundPlay, exportVar } from './datastore.js';
 import { GREEK, GREEK_UP, addCalcFns } from './asciimath.js';
@@ -1660,7 +1660,7 @@ export const approxTol = () => TOL;
 // 0 por defecto, para que se pueda calcular; "" si el dibujo lo pide (doc.emptyCells === 'str', la casilla del editor de matrices).
 let EMPTY_STR = false;
 export const emptyIsStr = () => EMPTY_STR;
-export const setAngleMode = (doc) => { EMPTY_STR = doc?.emptyCells === 'str'; DEF_RAD = doc?.angles === 'rad'; TOL = Number(doc?.approxTol) > 0 ? Number(doc.approxTol) : APPROX_TOL; setSci(doc?.sciAt); setDecimal(doc?.decimal); setUnitSystem(doc?.units); docUnitsHook(doc); }; // el indicador decimal del dibujo va con la opcion de angulos: se activan juntos
+export const setAngleMode = (doc) => { EMPTY_STR = doc?.emptyCells === 'str'; DEF_RAD = doc?.angles === 'rad'; TOL = Number(doc?.approxTol) > 0 ? Number(doc.approxTol) : APPROX_TOL; setSci(doc?.sciAt); setDecimal(doc?.decimal); setUnitSystem(doc?.units); setDrawUnit(doc?.mmu); docUnitsHook(doc); }; // el indicador decimal del dibujo va con la opcion de angulos: se activan juntos
 export const angleRad = () => DEF_RAD;
 
 // Dibujos anteriores (sin indicador decimal) leen «0,0» como un decimal: «f(0.7,0,0)» daba error. Si la lectura de siempre falla y la expresion
@@ -3727,6 +3727,6 @@ export const isPlainNumber = (s) => /^\s*[-+]?(\d+([.,]\d+)?|[.,]\d+)\s*$/.test(
 // radians: la cota angular se escribe en radianes (los numeros y sin/cos/tan van en radianes); si no, en grados.
 export function parseValue(src, { angle = false, radians = false, vars = null } = {}) {
   let { value, rad, dim } = evalExpr(src, { radians: angle && radians, vars });
-  if (dim && dim[0] === 1 && dim.slice(1).every((x) => x === 0)) value *= 1000; // una longitud con unidades («2'cm») va al dibujo en mm; otras magnitudes, en el SI
+  if (dim && dim[0] === 1 && dim.slice(1).every((x) => x === 0)) value *= unitsPerM(); // una longitud con unidades («2'cm») va al dibujo en sus unidades (mm, o in con el sistema anglosajon); otras magnitudes, en el SI
   return Number((angle && (rad || radians) ? value * TAU_DEG : value).toPrecision(12));
 }

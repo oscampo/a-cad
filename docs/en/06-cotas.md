@@ -1,4 +1,4 @@
-<!-- es: 184c4e76b1 -->
+<!-- es: ce93279aed -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -91,6 +91,8 @@ They follow the ANSI standard:
 **Seeing it smaller or larger.** Use the scale: `126'in[*0.1]` draws 320.04 and the dimension still says "126 in", underlined.
 
 **Read-only.** In a **read-only** dimension, the unit only changes the label (a measurement of 254 mm, with the unit in, says "10 in").
+
+**Fractions.** In inches you can type `5/8` or, with a whole part, `1+5/8`. The dimension draws them as in AsciiMath (the whole part and the stacked fraction) while they still equal what the dimension measures, and `.875` typed without a leading zero is shown as `.875`. A computed value is shown in decimal: it is never rounded to fractions. Reference and scaled dimensions are always in decimal. In SVG and DXF the fraction is written as plain text (`1 5/8`).
 
 ### Scale with units
 

@@ -58,6 +58,7 @@ import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
+import { lenUnit, toUi, fromUi, mmToUi, mmToUnits, mmuOf, pageLabel } from './lenui.js';
 import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
@@ -97,13 +98,14 @@ const ctx = cv.getContext('2d');
 // ---------------------------------------------------------------- estado
 // Un dibujo nuevo calcula en radianes (los anteriores, sin «angles», siguen en grados) y trae pagina carta con margenes de 25 mm
 // (los anteriores, sin «page», siguen «Sin limites»).
+let arGapUnit = ''; // unidad en que se muestra la separacion de «Acomodar textos» (para convertirla al cambiar de sistema)
 const PAGES = { letter: { w: 215.9, h: 279.4 }, a4: { w: 210, h: 297 } };
 // El indicador decimal de un dibujo nuevo es el ultimo que se eligio en este dispositivo (sin eleccion: como los dibujos anteriores, se leen los dos).
 const decPref = () => { try { const v = localStorage.getItem('a-cad-decimal'); return v === ',' || v === '.' ? v : null; } catch (e) { return null; } };
 const freshDoc = () => ({ ...newDoc(), dimText: true, dimH: (12 * 25.4) / 72, angles: 'rad', ...(decPref() ? { decimal: decPref() } : {}), page: { w: PAGES.letter.w, h: PAGES.letter.h, m: 25, x0: 0, y0: 0 } });
-const pageKind = (pg) => Object.keys(PAGES).find((k) => Math.abs(PAGES[k].w - pg.w) < 1e-6 && (pg.h == null || Math.abs(PAGES[k].h - pg.h) < 1e-6));
+const pageKind = (pg) => Object.keys(PAGES).find((k) => Math.abs(mmToUnits(PAGES[k].w, doc) - pg.w) < 1e-4 && (pg.h == null || Math.abs(mmToUnits(PAGES[k].h, doc) - pg.h) < 1e-4)); // las medidas de las hojas son mm; la pagina va en unidades del dibujo
 // Alto de la pagina: una pagina guardada antes de que existiera toma el de su formato, o la proporcion de A4 si el ancho es otro.
-const pageH = (pg) => pg.h ?? PAGES[pageKind(pg)]?.h ?? +((pg.w * 297) / 210).toFixed(1);
+const pageH = (pg) => pg.h ?? (PAGES[pageKind(pg)] ? mmToUnits(PAGES[pageKind(pg)].h, doc) : +((pg.w * 297) / 210).toFixed(1));
 // Borde superior (y del modelo) de la primera pagina: si falta (pagina de antes), queda un margen por encima de lo mas alto
 // del dibujo y se guarda, para que no se mueva al editar.
 function pageTop(pg) {
@@ -3514,10 +3516,10 @@ function finishSpline(closed) {
 
 // Con pagina, la altura de un texto se da en puntos, como en un editor de texto (1 pt = 1/72 in; en el modelo sigue en mm,
 // que es la altura de la letra completa, el tamaño de la fuente): un texto nuevo va en 12 pt. Sin pagina, en unidades del dibujo.
-const PT = 25.4 / 72;
-const ptOf = (h) => Math.round((h / PT) * 100) / 100;
+const ptU = () => 25.4 / 72 / mmuOf(globalDoc()); // un punto en unidades del dibujo
+const ptOf = (h) => Math.round((h / ptU()) * 100) / 100;
 function niceHeight() {
-  if (globalDoc().page) return 12 * PT;
+  if (globalDoc().page) return 12 * ptU();
   // altura "redonda" mas cercana a ~16 px en pantalla
   const raw = 16 / view.s, pw = Math.pow(10, Math.floor(Math.log10(raw)));
   const cand = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((m) => m * pw);
@@ -4056,6 +4058,7 @@ function fillLayerSelect(sel, value) {
 }
 let dlgUnit = null; // unidad elegida en la ultima cota angular ('deg' | 'rad')
 let dlgCtx = null, dlgName = null; // dlgCtx (lo fija quien llama): { vars, list, name?, check? } para formulas con nombres y el campo Nombre
+let dlgNz = false; // el numero se tecleo sin cero inicial (.875): la etiqueta lo respeta
 let dlgExpr = null; // formula tecleada en la ultima cota (null si fue un numero simple)
 let dlgScale = null; // escala de «valor[*k]» en la ultima cota (null si no la llevaba)
 let dlgScaleExpr = null; // la escala como formula («k», «2*D1»), null si era un numero
@@ -4300,12 +4303,13 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
       if (chk.checked) { // cota de referencia: no se teclea valor, pero si su escala
         const so = scaleOk ? refScale() : null;
         if (so?.err) { prev.style.color = 'var(--warn)'; prev.textContent = so.err; return; }
-        dlgExpr = null; dlgScale = so ? so.sc : null; dlgScaleExpr = so ? so.src : null; dlgDU = duOk && luSel.value ? luSel.value : null; dlgSrep = !!so?.rep; dlgLabel = curLbl();
+        dlgExpr = null; dlgNz = false; dlgScale = so ? so.sc : null; dlgScaleExpr = so ? so.src : null; dlgDU = duOk && luSel.value ? luSel.value : null; dlgSrep = !!so?.rep; dlgLabel = curLbl();
         finish(Number(initial)); return;
       }
       const r = evalNow();
       if (r.err) { prev.style.color = 'var(--warn)'; prev.textContent = r.err; return; } // se queda abierto para corregir
       const sp = splitScale(raw()); dlgLabel = curLbl();
+      dlgNz = /^\s*[-+]?[.,]\d+\s*$/.test(sp.body);
       dlgExpr = isPlainNumber(sp.body) && !r.scaleSrc ? null : sp.body.trim(); // con la escala como formula, el valor tambien se guarda: «30[*k]» sigue a k
       dlgScale = r.scale ?? null; dlgScaleExpr = r.scaleSrc ?? null; dlgDU = r.du ?? null; dlgSrep = !!r.rep;
       if (r.warn) toast(r.warn);
@@ -4677,7 +4681,7 @@ function askLeader(k, isNew) {
       ev.preventDefault();
       const hv = Number(String(hIn.value).replace(',', '.'));
       if (!(hv > 0)) { toast('La altura debe ser un número mayor que cero'); return; }
-      const h = inPt ? hv * PT : hv;
+      const h = inPt ? hv * ptU() : hv;
       finish({ lbl: leadLabel(inp.value) ?? undefined, h, font: fSel.value || undefined, valOnly: $('leadValOnly').checked || undefined, ...(k.on ? {} : { end: $('leadEnd').value || undefined }), anchor, layer: $('leadLay').value || undefined, ...(k.on ? { at: posSel.value } : {}) });
     };
     $('leadCancel').onclick = () => finish(null);
@@ -4691,7 +4695,7 @@ const newFs = () => (!doc.dimText && cur.dimFs && cur.dimFs !== DIM_FS ? { fs: c
 // Letra de las cotas como la de los textos (doc.dimText): se muestra en pt con página y en unidades del dibujo sin ella; sin el ajuste, en px
 const dimFsUnit = () => (doc.dimText ? (globalDoc().page ? 'pt' : '') : 'px');
 const dimFsShow = (k) => (!doc.dimText ? (k?.fs || DIM_FS) : globalDoc().page ? ptOf(dimH(doc, k)) : Math.round(dimH(doc, k) * 1000) / 1000);
-const dimFsRead = (v) => (globalDoc().page ? v * PT : v); // de lo que se escribe (pt o unidades) a unidades del dibujo
+const dimFsRead = (v) => (globalDoc().page ? v * ptU() : v); // de lo que se escribe (pt o unidades) a unidades del dibujo
 const dimFsLabel = (base) => base + (dimFsUnit() ? ` (${dimFsUnit()})` : '');
 
 function absorbRedundant(added) { // solver.js, absorbRedundantCons: aviso de lo que se hizo
@@ -4755,6 +4759,7 @@ async function editDimension(id) {
   k.v = val; delete k.ref;
   if (k.t === 'ANG') k.cur = val0;
   if (dlgExpr) k.expr = dlgExpr; else delete k.expr;
+  if (dlgNz && k.t !== 'ANG') k.nz = true; else delete k.nz;
   if (dlgScale && k.t !== 'ANG') { k.scale = dlgScale; if (dlgScaleExpr) k.scaleExpr = dlgScaleExpr; else delete k.scaleExpr; } else { delete k.scale; delete k.scaleExpr; }
   if (k.scale && dlgSrep) k.srep = true; else delete k.srep;
   const r = settle(doc, solve, []); // las cotas definidas con formulas se actualizan con el nuevo valor (y se repite si leen medidas)
@@ -4838,7 +4843,14 @@ function syncPanel() {
   $('docTol').value = String(Number(doc.approxTol) > 0 ? Number(doc.approxTol) : APPROX_TOL);
   const pg = doc.page;
   $('docPage').value = !pg ? 'none' : pageKind(pg) || 'custom';
-  $('docPageW').value = pg ? +pg.w.toFixed(1) : ''; $('docPageH').value = pg ? +pageH(pg).toFixed(1) : ''; $('docMargin').value = pg ? pg.m : '';
+  { const u = lenUnit(doc), us = u.n === 'in'; // la pagina y sus margenes en la unidad del documento (mm, o pulgadas con el sistema anglosajon)
+    const lab = (id, es) => { const e = document.querySelector(`label[for=${id}]`); if (e) e.textContent = `${es} (${u.n})`; };
+    lab('docPageW', 'Ancho'); lab('docPageH', 'Alto'); lab('docMargin', 'Márgenes');
+    for (const [id, mn, st] of [['docPageW', 20, 0.1], ['docPageH', 20, 0.1], ['docMargin', 0, 1]]) { const e = $(id); e.min = String(mmToUi(mn, doc, 3)); e.step = String(us ? (id === 'docMargin' ? 0.05 : 0.01) : st); }
+    for (const o of $('docPage').options) if (PAGES[o.value]) o.textContent = pageLabel(o.value === 'a4' ? 'A4' : 'Carta', PAGES[o.value].w, PAGES[o.value].h, doc);
+    $('docPageW').value = pg ? toUi(pg.w, doc) : ''; $('docPageH').value = pg ? toUi(pageH(pg), doc) : ''; $('docMargin').value = pg ? toUi(pg.m, doc, us ? 3 : 4) : '';
+    const gl = $('arGapLabel'), pgg = globalDoc().page; gl.textContent = pgg ? `Separación (${u.n})` : 'Separación';
+    if (arGapUnit !== u.n) { const g = Number(String($('arGap').value).replace(',', '.')); if (arGapUnit && Number.isFinite(g)) $('arGap').value = String(+((g * (arGapUnit === 'in' ? 25.4 : 1)) / u.f).toFixed(us ? 3 : 2)); arGapUnit = u.n; } }
   $('docPageW').disabled = $('docPageH').disabled = $('docMargin').disabled = $('docPageFit').disabled = !pg;
   const first = sel.map((s) => (s.k === 'ln' ? doc.lines[s.id] : s.k === 'ci' ? doc.circles[s.id] : s.k === 'ar' ? doc.arcs[s.id] : s.k === 'sp' ? doc.splines[s.id] : s.k === 'el' ? doc.ellipses[s.id] : null)).find(Boolean);
   const hat = sel.map((s) => (s.k === 'ha' ? doc.hatches[s.id] : null)).find(Boolean);
@@ -4872,7 +4884,7 @@ function syncPanel() {
     if (!stL.mixed) sl.value = stL.value;
   }
   $('stFontRow').hidden = !stF.n; $('stHRow').hidden = !stH.n;
-  { const nT = sel.filter((s) => s.k === 'tx').length; $('arSec').hidden = !nT; $('arGapLabel').textContent = globalDoc().page ? 'Separación (mm)' : 'Separación'; for (const k of ['arPgUp', 'arPgDn']) $(k).hidden = !globalDoc().page; } // acomodar textos: con textos seleccionados
+  { const nT = sel.filter((s) => s.k === 'tx').length; $('arSec').hidden = !nT; for (const k of ['arPgUp', 'arPgDn']) $(k).hidden = !globalDoc().page; } // acomodar textos: con textos seleccionados
   { const stA = styleState(doc, sel, 'anchor'); $('stAnchorRow').hidden = !stA.n; for (const b of $('stAnchor').children) b.setAttribute('aria-pressed', String(!stA.mixed && b.dataset.a === stA.value)); } // varios anclajes: ninguno marcado
   if (stF.n && !stF.mixed) $('stFont').value = stF.value || '';
   if (stH.n) { $('stHLabel').textContent = doc.page ? 'Altura (pt)' : 'Altura'; $('stH').value = stH.mixed ? '' : String(doc.page ? ptOf(stH.value) : Math.round(stH.value * 1000) / 1000); $('stH').placeholder = stH.mixed ? '(varios)' : ''; }
@@ -5195,7 +5207,7 @@ async function exportPNG() {
 // cotas y graficas (que en pantalla van en px) quedan en el papel como se ven a tamaño real. Sin pagina: una hoja del tamaño de lo dibujado.
 const PDF_S = 96 / 25.4; // px por mm
 function pdfSheets() {
-  const pg = globalDoc().page, s = PDF_S;
+  const pg = globalDoc().page, mu = mmuOf(globalDoc()), s = PDF_S * mu; // s: px por unidad del dibujo
   const o = { fg: '#000000', bg: '#ffffff', grid: false, cons: false, dims: opts.dims, texts: opts.texts, ui: false };
   const mc = document.createElement('canvas').getContext('2d');
   const saveDpr = dpr, saveHits = labelHits, saveSel = sel;
@@ -5209,12 +5221,12 @@ function pdfSheets() {
       for (let k = 0; k < N; k++) {
         const c = new SvgCtx(W, H, mc, `acad-h${k + 1}-c`);
         render(c, W, H, { s, ox: -x0 * s, oy: (top - k * ph) * s }, o);
-        pages.push({ ctx: c.close(), wmm: pg.w, hmm: ph });
+        pages.push({ ctx: c.close(), wmm: pg.w * mu, hmm: ph * mu });
       }
     } else {
       const b = contentBounds(true);
       if (!b) return null;
-      const pad = 5;
+      const pad = 5 / mu; // 5 mm de margen
       let v = { s, ox: (pad - b.x0) * s, oy: (b.y1 + pad) * s }, W = (b.x1 - b.x0 + 2 * pad) * s, H = (b.y1 - b.y0 + 2 * pad) * s;
       const ex = extraExtents(doc, v, { dims: opts.dims, texts: opts.texts }), m = pad * s; // cotas y textos que sobresalen
       if (ex) {
@@ -5224,7 +5236,7 @@ function pdfSheets() {
       }
       const c = new SvgCtx(W, H, mc, 'acad-h1-c');
       render(c, W, H, v, o);
-      pages.push({ ctx: c.close(), wmm: W / s, hmm: H / s });
+      pages.push({ ctx: c.close(), wmm: W / PDF_S, hmm: H / PDF_S });
     }
   } finally { dpr = saveDpr; labelHits = saveHits; sel = saveSel; }
   return pages;
@@ -7108,7 +7120,7 @@ function openProps(h, extra) {
     if (isScript(o.text)) body.appendChild(propRow('Mostrar el código en el dibujo', shc));
     else if (o.lib) body.appendChild(propRow('Mostrar sus nombres públicos en el dibujo', shc));
     body.appendChild(propRow('Fuente', propSelect(FONTS.map((f) => [f[0], f[1]]), o.font || '', (v) => txSet('font', v))));
-    if (globalDoc().page) body.appendChild(propRow('Altura (pt)', propNumber(ptOf(o.h), (v, i) => { const n = Number(v); if (n > 0) txSet('h', n * PT); else i.value = String(ptOf(propObj().h)); }, { min: '1', step: '0.5' })));
+    if (globalDoc().page) body.appendChild(propRow('Altura (pt)', propNumber(ptOf(o.h), (v, i) => { const n = Number(v); if (n > 0) txSet('h', n * ptU()); else i.value = String(ptOf(propObj().h)); }, { min: '1', step: '0.5' })));
     else body.appendChild(propRow('Altura', propNumber(o.h, (v, i) => { const n = Number(v); if (n > 0) txSet('h', n); else i.value = String(propObj().h); }, { min: '0.01' })));
     body.appendChild(propRow(o.ref ? 'Desfase °' : 'Ángulo °', propNumber(o.ang, (v) => txSet('ang', Number(v) || 0))));
     // alinear con una linea (el angulo pasa a ser un desfase); «Ninguna» la suelta conservando la orientacion actual
@@ -7439,7 +7451,7 @@ function arrangeTexts(kind) {
   const txBox = (id) => boxOfPts('tx:' + id, textCorners(doc, doc.texts[id], measureRel));
   const ids = sel.filter((s) => s.k === 'tx' && doc.texts[s.id]).map((s) => s.id), mine = ids.filter((id) => freePt(doc.texts[id].pt)), skipped = ids.length - mine.length;
   if (!mine.length) { toast(ids.length ? 'Los textos seleccionados están atados a restricciones o a la geometría: no se mueven' : 'Selecciona textos'); return; }
-  const boxes = mine.map(txBox), gap = Math.max(0, Number(String($('arGap').value).replace(',', '.')) || 0), pg = globalDoc().page;
+  const boxes = mine.map(txBox), gap = Math.max(0, Number(String($('arGap').value).replace(',', '.')) || 0) * (globalDoc().page ? fromUi(1, doc) : 1), pg = globalDoc().page;
   let mv;
   if (['left', 'right', 'center', 'top', 'middle', 'bottom'].includes(kind)) mv = alignBoxes(boxes, kind);
   else if (kind === 'stack') mv = stackBoxes(boxes, gap);
@@ -7475,7 +7487,7 @@ for (const a of ANCHORS) {
   $('stAnchor').appendChild(b);
 }
 $('stFont').onchange = (e) => { if (e.target.value !== '__mixed__') applyStyle('font', e.target.value); };
-$('stH').onchange = (e) => { const n = Number(String(e.target.value).replace(',', '.')); if (n > 0) applyStyle('h', doc.page ? n * PT : n); else syncPanel(); };
+$('stH').onchange = (e) => { const n = Number(String(e.target.value).replace(',', '.')); if (n > 0) applyStyle('h', doc.page ? n * ptU() : n); else syncPanel(); };
 $('dimFs').onchange = (e) => {
   const f = Number(String(e.target.value).replace(',', '.'));
   if (doc.dimText) { // con la letra de los textos: sin selección de cotas cambia la del documento (todas las que no tienen una propia)
@@ -7517,10 +7529,15 @@ $('spOffset').onclick = async () => {
 };
 
 // ---- SVG para corte laser ----
+let lsShown = null; // lo que mostro el cuadro del SVG de corte (para no tocar lo guardado si el usuario no lo cambio)
 const WLAB = { 1: 'Fino', 2: 'Normal', 3.5: 'Grueso' };
 $('fLaser').onclick = () => {
   const v = { unit: 1, stroke: 0.1, cutColor: '#ff0000', markColor: '#0000ff', modes: {}, ...(opts.laser || {}) };
-  $('lsUnit').value = String(v.unit); $('lsStroke').value = String(v.stroke); $('lsColor').value = v.cutColor; $('lsMarkColor').value = v.markColor;
+  if (mmuOf(doc) !== 1) v.unit = mmuOf(doc); // la escala sale de la unidad del dibujo (1 unidad = 1 in en el sistema anglosajon)
+  { const u = lenUnit(doc); // escala y grosor en mm, o en pulgadas con el sistema anglosajon (se guarda en mm: solo se reescribe lo que el usuario cambie)
+    $('lsUnit').value = String(+(v.unit / u.f).toPrecision(6)); $('lsStroke').value = String(+(v.stroke / u.f).toPrecision(6)); lsShown = { unit: $('lsUnit').value, stroke: $('lsStroke').value, v };
+    $('lsUnit').nextElementSibling.textContent = u.n; document.querySelector('label[for=lsStroke]').textContent = `Grosor de línea (${u.n})`; }
+  $('lsColor').value = v.cutColor; $('lsMarkColor').value = v.markColor;
   const box = $('lsClasses'), lts = allLtypes(doc);
   box.textContent = '';
   const cls = laserClasses(doc);
@@ -7551,13 +7568,14 @@ $('lsOk').onclick = (ev) => {
   ev.preventDefault();
   const modes = {};
   document.querySelectorAll('#lsClasses select').forEach((s) => { modes[s.dataset.key] = s.value; });
-  const o = { unit: Number(String($('lsUnit').value).replace(',', '.')), stroke: Number(String($('lsStroke').value).replace(',', '.')), cutColor: $('lsColor').value, markColor: $('lsMarkColor').value, modes };
+  const mm = (id, key) => { const raw = $(id).value; return lsShown && raw === lsShown[key] ? lsShown.v[key] : Number(String(raw).replace(',', '.')) * lenUnit(doc).f; };
+  const o = { unit: mm('lsUnit', 'unit'), stroke: mm('lsStroke', 'stroke'), cutColor: $('lsColor').value, markColor: $('lsMarkColor').value, modes };
   if (!(o.unit > 0) || !(o.stroke > 0)) { toast('La escala y el grosor deben ser positivos'); return; }
   const r = exportSVGLaser(doc, o);
   if (!r) { toast('No hay nada marcado como Corte o Marcado'); return; }
   opts.laser = { ...(opts.laser || {}), ...o, modes: { ...(opts.laser?.modes || {}), ...modes } }; persist();
   $('dlgL').close();
-  saveFile('svg', '-laser', () => new Blob([r.svg], { type: 'image/svg+xml' })).then(() => toast(`SVG de ${r.width.toFixed(1)} × ${r.height.toFixed(1)} mm: ${r.cut} de corte y ${r.mark} de marcado`));
+  saveFile('svg', '-laser', () => new Blob([r.svg], { type: 'image/svg+xml' })).then(() => toast(`SVG de ${mmToUi(r.width, doc)} × ${mmToUi(r.height, doc)} ${lenUnit(doc).n}: ${r.cut} de corte y ${r.mark} de marcado`));
 };
 $('trTrace').onclick = () => {
   const pts = sel.filter((x) => x.k === 'pt').map((x) => x.id);
@@ -7770,19 +7788,19 @@ $('docPage').onchange = (e) => {
   pushUndo();
   if (v === 'none') delete doc.page;
   else {
-    const b = doc.page ? null : contentBounds(true), m = doc.page?.m ?? 25, P = PAGES[v];
+    const b = doc.page ? null : contentBounds(true), m = doc.page?.m ?? mmToUnits(doc.units === 'US' ? 25.4 : 25, doc), P = PAGES[v] && { w: mmToUnits(PAGES[v].w, doc), h: mmToUnits(PAGES[v].h, doc) };
     const t = doc.page ? null : contentTop();
     doc.page = {
-      w: P?.w ?? doc.page?.w ?? PAGES.letter.w, h: P?.h ?? (doc.page ? pageH(doc.page) : PAGES.letter.h), m,
+      w: P?.w ?? doc.page?.w ?? mmToUnits(PAGES.letter.w, doc), h: P?.h ?? (doc.page ? pageH(doc.page) : mmToUnits(PAGES.letter.h, doc)), m,
       x0: doc.page?.x0 ?? (b ? b.x0 - m : 0), y0: doc.page ? pageTop(doc.page) : isFinite(t) ? +(t + m).toFixed(3) : 0,
     };
   }
   afterChange(); syncPanel(); fitView();
-  toast(v === 'none' ? 'Sin límites: lienzo infinito, los textos respetan cada salto de línea' : 'Página de ' + +doc.page.w.toFixed(1) + ' × ' + +doc.page.h.toFixed(1) + ' mm: los textos se ajustan a los márgenes');
+  toast(v === 'none' ? 'Sin límites: lienzo infinito, los textos respetan cada salto de línea' : 'Página de ' + toUi(doc.page.w, doc) + ' × ' + toUi(doc.page.h, doc) + ' ' + lenUnit(doc).n + ': los textos se ajustan a los márgenes');
 };
 const pageNum = (key, min) => (e) => {
-  const x = parseFloat(e.target.value), pg = doc.page;
-  const ok = pg && x >= min && (key === 'm' ? 2 * x < pg.w && 2 * x < pageH(pg) : 2 * pg.m < x);
+  const x = fromUi(parseFloat(e.target.value), doc), pg = doc.page; // lo tecleado va en mm o en pulgadas; se guarda en mm
+  const ok = pg && x >= mmToUnits(min, doc) && (key === 'm' ? 2 * x < pg.w && 2 * x < pageH(pg) : 2 * pg.m < x);
   if (!ok) { syncPanel(); toast('Valor no válido'); return; }
   pushUndo(); doc.page = { ...pg, h: pageH(pg), y0: pageTop(pg), [key]: x }; afterChange(); syncPanel();
 };
@@ -7878,10 +7896,23 @@ $('docTol').onchange = (e) => { // tolerancia de «≈»
   pushUndo(); if (v === APPROX_TOL) delete doc.approxTol; else doc.approxTol = v;
   setAngleMode(doc); afterChange(); toast(`Tolerancia de comparación: ${v}`);
 };
-$('docUnits').onchange = (e) => { // sistema de unidades del documento: en que unidades se muestran los resultados sin unidad pedida
-  pushUndo(); if (e.target.value === 'US') doc.units = 'US'; else delete doc.units;
-  setAngleMode(doc); fillDimUnits(doc, true); afterChange();
-  toast(e.target.value === 'US' ? 'Resultados en unidades anglosajonas: in, ft, kip, kip·in, ksi' : 'Resultados en unidades del SI: mm, m, kN, kN·m, MPa');
+$('docUnits').onchange = (e) => { // sistema de unidades del documento: unidad del dibujo (1 mm, o 1 in en el anglosajon) y unidades de los resultados
+  const us = e.target.value === 'US', oldM = mmuOf(doc), newM = us ? 25.4 : 1;
+  const content = Object.keys(doc.pts || {}).length + Object.keys(doc.texts || {}).length > 0;
+  if (oldM !== newM && content && !confirm(us ? 'Con el sistema anglosajón 1 unidad del dibujo pasa de 1 mm a 1 in: lo dibujado conserva sus números (una línea de 100 pasa de 100 mm a 100 in). La página y las letras conservan su tamaño en el papel. ¿Continuar?' : 'Con el SI 1 unidad del dibujo pasa de 1 in a 1 mm: lo dibujado conserva sus números (una línea de 100 pasa de 100 in a 100 mm). La página y las letras conservan su tamaño en el papel. ¿Continuar?')) { e.target.value = doc.units === 'US' ? 'US' : 'SI'; return; }
+  pushUndo(); if (us) doc.units = 'US'; else delete doc.units;
+  if (oldM !== newM) {
+    const r = oldM / newM; // lo que esta referido al papel (pagina, letra de las cotas y de los textos con pagina) conserva su tamaño fisico
+    if (newM !== 1) doc.mmu = newM; else delete doc.mmu;
+    const snapR = (v) => { const s = Math.round(v * 1e3) / 1e3; return Math.abs(v - s) < 1e-5 ? s : +v.toFixed(9); }; // evita la deriva de redondeo al ir y volver
+    if (doc.page) { const pg = doc.page; for (const f of ['w', 'h', 'm', 'x0', 'y0']) if (pg[f] != null) pg[f] = snapR(pg[f] * r); for (const t of Object.values(doc.texts || {})) if (t.h > 0) t.h = snapR(t.h * r); }
+    if (doc.dimH > 0) doc.dimH = snapR(doc.dimH * r);
+    for (const k of Object.values(doc.cons || {})) if (k.th > 0) k.th = snapR(k.th * r);
+    if (cur.tx.h) delete cur.tx.h; // la altura de los textos nuevos de antes estaba en las otras unidades
+  }
+  setAngleMode(doc); fillDimUnits(doc, true); afterChange(); if (oldM !== newM) fitView();
+  const ch = oldM !== newM;
+  toast(us ? (ch ? '1 unidad del dibujo = 1 in. Resultados en unidades anglosajonas: in, ft, kip, kip·in, ksi' : 'Resultados en unidades anglosajonas: in, ft, kip, kip·in, ksi') : (ch ? '1 unidad del dibujo = 1 mm. Resultados en unidades del SI: mm, m, kN, kN·m, MPa' : 'Resultados en unidades del SI: mm, m, kN, kN·m, MPa'));
 };
 $('docAngles').onchange = (e) => { pushUndo(); if (e.target.value === 'rad') doc.angles = 'rad'; else delete doc.angles; afterChange(); toast(e.target.value === 'rad' ? 'Textos de cálculo en radianes: sin(π/2)=1' : 'Textos de cálculo en grados: sin(90)=1'); };
 $('ltScale').oninput = (e) => { opts.ltScale = Number(e.target.value); draw(); syncPanel(); persist(); };
@@ -8279,7 +8310,11 @@ function libPayloadFor(libDoc, alias, path, sha) {
   if (from && to && from !== to) for (const d of P.defs) { d.expr = convertExpr(d.expr, from, to); for (const x of Object.values(d.lib || {})) x.fn.body = convertExpr(x.fn.body, from, to); }
   return { ...P, decimal: to ?? from, path, sha };
 }
-const libAngleWarn = (P) => (P.angles && (P.angles === 'rad') !== (doc.angles === 'rad') ? `Ojo: la biblioteca usa ángulos en ${P.angles === 'rad' ? 'radianes' : 'grados'} y este documento en ${doc.angles === 'rad' ? 'radianes' : 'grados'}: sus funciones con sin, cos… darían otro resultado` : '');
+const libAngleWarn0 = (P) => (P.angles && (P.angles === 'rad') !== (doc.angles === 'rad') ? `Ojo: la biblioteca usa ángulos en ${P.angles === 'rad' ? 'radianes' : 'grados'} y este documento en ${doc.angles === 'rad' ? 'radianes' : 'grados'}: sus funciones con sin, cos… darían otro resultado` : '');
+// Los numeros sin unidad de una biblioteca se leen en la unidad de su dibujo (1 = mm, 25,4 = in): en un dibujo con otra unidad, 8 son otros 8
+const mmuName = (m) => (m === 1 ? 'mm' : m === 25.4 ? 'in' : m + ' mm');
+const libUnitWarn = (P) => { const lm = P.mmu > 0 ? P.mmu : 1, dm = mmuOf(doc); return lm !== dm ? `Ojo: la biblioteca trabaja con 1 unidad = ${mmuName(lm)} y este dibujo con 1 unidad = ${mmuName(dm)}: los números sin unidad de sus funciones (p. ej. 8) se leen en ${mmuName(dm)}. Escribe las longitudes con unidad (8'mm)` : ''; };
+const libAngleWarn = (P) => [libAngleWarn0(P), libUnitWarn(P)].filter(Boolean).join('. ');
 async function insertLibraryCmd() {
   const c = gh.loadCfg();
   if (!gh.isReady(c)) { toast('Primero configura GitHub: las bibliotecas se leen de la carpeta MyLibrary/ de tu repositorio'); openGhCfg(); return; }

@@ -4,7 +4,7 @@
 import { lineLine, signedAngle, norm, TAU, inSweep, closestOnPolyline } from './geom.js';
 import { arcOf, arcSamples, splinePolyline, ellipsePolyline } from './model.js';
 import { localNum, sciFrom, sciText } from './locale.js';
-import { parseUnit, unitsVersion } from './units.js';
+import { parseUnit, unitsVersion, unitsPerM, drawUnit } from './units.js';
 
 // Cabeza de flecha segun ASME Y14.2: largo = altura de las cifras de cota (12 px por 12 px de letra) y base = largo / 3 (3:1),
 // recta y rellena. ARROW_W: la mitad de la base.
@@ -159,10 +159,10 @@ export const isLenDim = (d) => !!d && d[0] === 1 && d.slice(1).every((x) => x ==
 const UCACHE = new Map();
 export function dimUnit(du) {
   if (!du) return null;
-  if (UCACHE.ver !== unitsVersion()) { UCACHE.clear(); UCACHE.ver = unitsVersion(); } // cambiaron las unidades de usuario
+  const ver = unitsVersion() + '/' + drawUnit(); if (UCACHE.ver !== ver) { UCACHE.clear(); UCACHE.ver = ver; } // cambiaron las unidades de usuario o la unidad del dibujo // cambiaron las unidades de usuario
   if (!UCACHE.has(du)) {
     let u = null;
-    try { const p = parseUnit(du); u = { f: p.f, d: p.d, g: p.f * (isLenDim(p.d) ? 1000 : 1) }; } catch (e) { /* unidad que no se entiende: sin unidad */ }
+    try { const p = parseUnit(du); u = { f: p.f, d: p.d, g: p.f * (isLenDim(p.d) ? unitsPerM() : 1) }; } catch (e) { /* unidad que no se entiende: sin unidad */ }
     UCACHE.set(du, u);
   }
   return UCACHE.get(du);
@@ -182,26 +182,39 @@ export function dimUnreadable(k) {
   return !!(u && u.d && !isLenDim(u.d) && !k.srep);
 }
 
+// Fraccion o numero mixto tecleado («5/8», «1+5/8»): la etiqueta lo dibuja como AsciiMath (el entero y la fraccion apilada) mientras aun valga lo
+// que mide la cota; «.875» tecleado sin cero inicial se muestra «.875». Un valor calculado va en decimal, sin redondear a fracciones.
+const FRAC = /^\s*(?:(\d+)\s*\+\s*)?(\d+)\s*\/\s*(\d+)\s*(?:'\s*[^\s]+)?\s*$/;
+function typedNum(k, shown) {
+  const m = !k.ref && !k.scale && typeof k.expr === 'string' ? FRAC.exec(k.expr) : null;
+  if (m && Number(m[3]) > 0) { const v = Number(m[1] || 0) + Number(m[2]) / Number(m[3]); if (Math.abs(v - shown) <= 1e-9 * Math.max(1, Math.abs(v))) return { t: (m[1] ? m[1] + ' ' : '') + m[2] + '/' + m[3], fr: true }; }
+  const t = fmtNum(shown);
+  return { t: k.nz && !k.expr ? t.replace(/^(-?)0(?=[.,])/, '$1') : t };
+}
 // El valor de la cota como lo dice su etiqueta: { sym: el simbolo (⌀ o R, vacio si no lo lleva), q: el numero con su unidad }.
 function dimBody(doc, k) {
   if (k.t === 'ANG4') { const x = v4(doc, k); return dimBody(x.d, x.k); }
   const v = dimValue(doc, k);
   if (k.t === 'ANG') return { sym: '', q: k.unit === 'rad' ? fmtNum((v * Math.PI) / 180) + ' rad' : fmtNum(v) + '°' };
-  const tail = dimUnit(k.du) ? ' ' + k.du : '', q = (dimUnreadable(k) ? '⚠' : fmtNum(dimShown(doc, k))) + tail;
-  return { sym: k.t === 'RAD' ? (k.refs[0] in doc.circles ? DIAM : 'R') : '', q };
+  const tail = dimUnit(k.du) ? ' ' + k.du : '', n = dimUnreadable(k) ? { t: '⚠' } : typedNum(k, dimShown(doc, k)), q = n.t + tail;
+  return { sym: k.t === 'RAD' ? (k.refs[0] in doc.circles ? DIAM : 'R') : '', q, ...(n.fr ? { fr: n.t, tail } : {}) };
 }
 // En una etiqueta libre entre comillas, «<>» es el valor de la cota (el numero con su unidad, sin el simbolo ⌀ o R): ["Diametro del acetabulo : <>"].
 export const LBL_VALUE = '<>';
-export function dimText(doc, k) {
+// { text: lo que se dibuja (con una fraccion tecleada, una formula «$…$» de AsciiMath), plain: el mismo texto plano para SVG/DXF (solo si difiere) }
+export function dimTextBoth(doc, k) {
   if (k.lbl) {
-    if (lblIsMath(k.lbl)) return k.lbl; // una formula no sustituye el valor
+    if (lblIsMath(k.lbl)) return { text: k.lbl }; // una formula no sustituye el valor
     const t = lblPlain(k.lbl);
-    return k.t !== 'LEAD' && t.includes(LBL_VALUE) ? t.split(LBL_VALUE).join(dimBody(doc, k).q) : t;
+    return { text: k.t !== 'LEAD' && t.includes(LBL_VALUE) ? t.split(LBL_VALUE).join(dimBody(doc, k).q) : t };
   }
-  if (k.t === 'LEAD') return '…'; // sin etiqueta: se ve (y se puede tocar) // etiqueta libre: «D» o una formula ($…$, la dibuja quien llama)
-  const { sym, q } = dimBody(doc, k);
-  return sym + q;
+  if (k.t === 'LEAD') return { text: '…' }; // sin etiqueta: se ve (y se puede tocar) // etiqueta libre: «D» o una formula ($…$, la dibuja quien llama)
+  const { sym, q, fr, tail } = dimBody(doc, k);
+  if (!fr) return { text: sym + q };
+  const qt = (x) => '"' + x.replace(/"/g, '\u201D') + '"';
+  return { text: '$' + (sym ? qt(sym) : '') + fr + (tail ? qt(tail) : '') + '$', plain: sym + q };
 }
+export const dimText = (doc, k) => dimTextBoth(doc, k).text;
 
 // ---- Lineas indicativas (anotaciones): { t: 'LEAD', refs: [punto, elemento], lbl, ox, oy, fs, color, ltype, w }
 // La punta va en el punto; la etiqueta, a (ox, oy) de el (unidades del dibujo), asi sigue a la geometria. El solver no la ve.
@@ -337,7 +350,7 @@ function featureNormal(doc, el, P) {
 function layoutDimBase(doc, k, view) {
   const s = view.s, v = V(view), G = dimGainV(doc, k, view), ARROW = ARROW0 * G; // G: tamaño de la letra de la cota respecto de 12 px (flechas y separaciones con ella)
   const out = { lines: [], arcs: [], arrows: [], label: null };
-  const text = dimText(doc, k);
+  const { text, plain } = dimTextBoth(doc, k);
 
   if (k.t === 'LEAD') { // la etiqueta, un texto en unidades del dibujo; la flecha, con la altura del texto
     const Lp = leadLabelPlace(doc, k, DIM_FS / s); if (!Lp) return out;
@@ -541,6 +554,7 @@ export function layoutDim(doc, k, view) {
   if (k.t === 'ANG4') { const x = v4(doc, k); return layoutDim(x.d, x.k, view); }
   const L = layoutDimBase(doc, k, view);
   L.size = dimGainV(doc, k, view); // flechas y letra con el tamaño de la cota
+  if (L.label && k.t !== 'LEAD') { const { plain } = dimTextBoth(doc, k); if (plain) L.label.plain = plain; }
   if (L.label) L.label.px = DIM_FS * L.size;
   if (L.label && k.font && !L.label.font) L.label.font = k.font; // la fuente propia de la cota (la línea indicativa ya la lleva)
   if (L.label) { L.label.italic = !!k.ref; L.label.underline = isScaledDim(k); } // a escala: subrayada
