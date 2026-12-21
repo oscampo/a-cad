@@ -1,4 +1,4 @@
-<!-- es: 10e7a88b09 -->
+<!-- es: 682dca8407 -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -131,6 +131,10 @@ Each relation is labeled with its letter and number next to the elements it invo
 **Named dimensions.** Named dimensions are not removed automatically, because they may feed formulas.
 
 **If something will not move.** If you drag something and nothing moves, because the solver finds no solution with the current relations, a notice says so. The notice names the relations whose removal unblocks it (removing one is enough). A typical case: a tangency between two pieces of the same ellipse, which are almost the same curve.
+
+## Lines that would collapse to zero
+
+If applying a dimension or constraint (or dragging) would leave a **line with zero length**, or a **circle or arc with zero radius**, the action is **undone** and the message says which element it would be: a line with no length loses its direction, and the constraints that read it (parallel, perpendicular, angle, point on it…) silently stop making sense. A line whose endpoints you explicitly ask to coincide (Coincident constraint or a 0 dimension) does not count. A line that was already zero when the drawing was opened is not fixed automatically: separate its endpoints.
 
 ## Drawing diagnostics
 
