@@ -49,6 +49,8 @@ En Configuración → Página eliges el formato (Carta, A4 o medidas propias), e
 
 **Ajustar la página a lo dibujado** mueve la primera hoja. Su borde superior queda un margen por encima de lo más alto. Su borde izquierdo se mueve solo si lo dibujado se sale por los lados. No toca lo dibujado, cuenta solo lo visible (una capa apagada no) y se puede deshacer. Si lo dibujado no cabe en una hoja, el aviso dice cuántas ocupa.
 
+Con el sistema **anglosajón** (Configuración → Unidades) el ancho, el alto y los márgenes se muestran y se teclean en **pulgadas** (en mm con el SI); lo mismo vale para la separación de «Acomodar textos» y la escala y el grosor del SVG para corte láser. Lo guardado sigue en mm: cambiar de sistema no mueve ni escala el dibujo.
+
 ## Capas
 
 ![Capas](icons/layers.svg) **Capas** (esquina superior izquierda del dibujo) abre la lista de capas.

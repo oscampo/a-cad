@@ -58,6 +58,7 @@ import { soundName, suggestName, reduceSound, dataUrlBytes } from './sounds.js';
 import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad, embedBlobs, takeEmbedded, restoreEmbedded } from './blobs.js';
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
+import { lenUnit, toUi, fromUi, pageLabel } from './lenui.js';
 import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
@@ -97,6 +98,7 @@ const ctx = cv.getContext('2d');
 // ---------------------------------------------------------------- estado
 // Un dibujo nuevo calcula en radianes (los anteriores, sin «angles», siguen en grados) y trae pagina carta con margenes de 25 mm
 // (los anteriores, sin «page», siguen «Sin limites»).
+let arGapUnit = ''; // unidad en que se muestra la separacion de «Acomodar textos» (para convertirla al cambiar de sistema)
 const PAGES = { letter: { w: 215.9, h: 279.4 }, a4: { w: 210, h: 297 } };
 // El indicador decimal de un dibujo nuevo es el ultimo que se eligio en este dispositivo (sin eleccion: como los dibujos anteriores, se leen los dos).
 const decPref = () => { try { const v = localStorage.getItem('a-cad-decimal'); return v === ',' || v === '.' ? v : null; } catch (e) { return null; } };
@@ -4838,7 +4840,14 @@ function syncPanel() {
   $('docTol').value = String(Number(doc.approxTol) > 0 ? Number(doc.approxTol) : APPROX_TOL);
   const pg = doc.page;
   $('docPage').value = !pg ? 'none' : pageKind(pg) || 'custom';
-  $('docPageW').value = pg ? +pg.w.toFixed(1) : ''; $('docPageH').value = pg ? +pageH(pg).toFixed(1) : ''; $('docMargin').value = pg ? pg.m : '';
+  { const u = lenUnit(doc), us = u.n === 'in'; // la pagina y sus margenes en la unidad del documento (mm, o pulgadas con el sistema anglosajon)
+    const lab = (id, es) => { const e = document.querySelector(`label[for=${id}]`); if (e) e.textContent = `${es} (${u.n})`; };
+    lab('docPageW', 'Ancho'); lab('docPageH', 'Alto'); lab('docMargin', 'Márgenes');
+    for (const [id, mn, st] of [['docPageW', 20, 0.1], ['docPageH', 20, 0.1], ['docMargin', 0, 1]]) { const e = $(id); e.min = String(toUi(mn, doc, 3)); e.step = String(us ? (id === 'docMargin' ? 0.05 : 0.01) : st); }
+    for (const o of $('docPage').options) if (PAGES[o.value]) o.textContent = pageLabel(o.value === 'a4' ? 'A4' : 'Carta', PAGES[o.value].w, PAGES[o.value].h, doc);
+    $('docPageW').value = pg ? toUi(pg.w, doc) : ''; $('docPageH').value = pg ? toUi(pageH(pg), doc) : ''; $('docMargin').value = pg ? toUi(pg.m, doc, us ? 3 : 4) : '';
+    const gl = $('arGapLabel'), pgg = globalDoc().page; gl.textContent = pgg ? `Separación (${u.n})` : 'Separación';
+    if (arGapUnit !== u.n) { const g = Number(String($('arGap').value).replace(',', '.')); if (arGapUnit && Number.isFinite(g)) $('arGap').value = String(+((g * (arGapUnit === 'in' ? 25.4 : 1)) / u.f).toFixed(us ? 3 : 2)); arGapUnit = u.n; } }
   $('docPageW').disabled = $('docPageH').disabled = $('docMargin').disabled = $('docPageFit').disabled = !pg;
   const first = sel.map((s) => (s.k === 'ln' ? doc.lines[s.id] : s.k === 'ci' ? doc.circles[s.id] : s.k === 'ar' ? doc.arcs[s.id] : s.k === 'sp' ? doc.splines[s.id] : s.k === 'el' ? doc.ellipses[s.id] : null)).find(Boolean);
   const hat = sel.map((s) => (s.k === 'ha' ? doc.hatches[s.id] : null)).find(Boolean);
@@ -4872,7 +4881,7 @@ function syncPanel() {
     if (!stL.mixed) sl.value = stL.value;
   }
   $('stFontRow').hidden = !stF.n; $('stHRow').hidden = !stH.n;
-  { const nT = sel.filter((s) => s.k === 'tx').length; $('arSec').hidden = !nT; $('arGapLabel').textContent = globalDoc().page ? 'Separación (mm)' : 'Separación'; for (const k of ['arPgUp', 'arPgDn']) $(k).hidden = !globalDoc().page; } // acomodar textos: con textos seleccionados
+  { const nT = sel.filter((s) => s.k === 'tx').length; $('arSec').hidden = !nT; for (const k of ['arPgUp', 'arPgDn']) $(k).hidden = !globalDoc().page; } // acomodar textos: con textos seleccionados
   { const stA = styleState(doc, sel, 'anchor'); $('stAnchorRow').hidden = !stA.n; for (const b of $('stAnchor').children) b.setAttribute('aria-pressed', String(!stA.mixed && b.dataset.a === stA.value)); } // varios anclajes: ninguno marcado
   if (stF.n && !stF.mixed) $('stFont').value = stF.value || '';
   if (stH.n) { $('stHLabel').textContent = doc.page ? 'Altura (pt)' : 'Altura'; $('stH').value = stH.mixed ? '' : String(doc.page ? ptOf(stH.value) : Math.round(stH.value * 1000) / 1000); $('stH').placeholder = stH.mixed ? '(varios)' : ''; }
@@ -7439,7 +7448,7 @@ function arrangeTexts(kind) {
   const txBox = (id) => boxOfPts('tx:' + id, textCorners(doc, doc.texts[id], measureRel));
   const ids = sel.filter((s) => s.k === 'tx' && doc.texts[s.id]).map((s) => s.id), mine = ids.filter((id) => freePt(doc.texts[id].pt)), skipped = ids.length - mine.length;
   if (!mine.length) { toast(ids.length ? 'Los textos seleccionados están atados a restricciones o a la geometría: no se mueven' : 'Selecciona textos'); return; }
-  const boxes = mine.map(txBox), gap = Math.max(0, Number(String($('arGap').value).replace(',', '.')) || 0), pg = globalDoc().page;
+  const boxes = mine.map(txBox), gap = Math.max(0, Number(String($('arGap').value).replace(',', '.')) || 0) * (globalDoc().page ? lenUnit(doc).f : 1), pg = globalDoc().page;
   let mv;
   if (['left', 'right', 'center', 'top', 'middle', 'bottom'].includes(kind)) mv = alignBoxes(boxes, kind);
   else if (kind === 'stack') mv = stackBoxes(boxes, gap);
@@ -7517,10 +7526,14 @@ $('spOffset').onclick = async () => {
 };
 
 // ---- SVG para corte laser ----
+let lsShown = null; // lo que mostro el cuadro del SVG de corte (para no tocar lo guardado si el usuario no lo cambio)
 const WLAB = { 1: 'Fino', 2: 'Normal', 3.5: 'Grueso' };
 $('fLaser').onclick = () => {
   const v = { unit: 1, stroke: 0.1, cutColor: '#ff0000', markColor: '#0000ff', modes: {}, ...(opts.laser || {}) };
-  $('lsUnit').value = String(v.unit); $('lsStroke').value = String(v.stroke); $('lsColor').value = v.cutColor; $('lsMarkColor').value = v.markColor;
+  { const u = lenUnit(doc); // escala y grosor en mm, o en pulgadas con el sistema anglosajon (se guarda en mm: solo se reescribe lo que el usuario cambie)
+    $('lsUnit').value = String(+(v.unit / u.f).toPrecision(6)); $('lsStroke').value = String(+(v.stroke / u.f).toPrecision(6)); lsShown = { unit: $('lsUnit').value, stroke: $('lsStroke').value, v };
+    $('lsUnit').nextElementSibling.textContent = u.n; document.querySelector('label[for=lsStroke]').textContent = `Grosor de línea (${u.n})`; }
+  $('lsColor').value = v.cutColor; $('lsMarkColor').value = v.markColor;
   const box = $('lsClasses'), lts = allLtypes(doc);
   box.textContent = '';
   const cls = laserClasses(doc);
@@ -7551,13 +7564,14 @@ $('lsOk').onclick = (ev) => {
   ev.preventDefault();
   const modes = {};
   document.querySelectorAll('#lsClasses select').forEach((s) => { modes[s.dataset.key] = s.value; });
-  const o = { unit: Number(String($('lsUnit').value).replace(',', '.')), stroke: Number(String($('lsStroke').value).replace(',', '.')), cutColor: $('lsColor').value, markColor: $('lsMarkColor').value, modes };
+  const mm = (id, key) => { const raw = $(id).value; return lsShown && raw === lsShown[key] ? lsShown.v[key] : Number(String(raw).replace(',', '.')) * lenUnit(doc).f; };
+  const o = { unit: mm('lsUnit', 'unit'), stroke: mm('lsStroke', 'stroke'), cutColor: $('lsColor').value, markColor: $('lsMarkColor').value, modes };
   if (!(o.unit > 0) || !(o.stroke > 0)) { toast('La escala y el grosor deben ser positivos'); return; }
   const r = exportSVGLaser(doc, o);
   if (!r) { toast('No hay nada marcado como Corte o Marcado'); return; }
   opts.laser = { ...(opts.laser || {}), ...o, modes: { ...(opts.laser?.modes || {}), ...modes } }; persist();
   $('dlgL').close();
-  saveFile('svg', '-laser', () => new Blob([r.svg], { type: 'image/svg+xml' })).then(() => toast(`SVG de ${r.width.toFixed(1)} × ${r.height.toFixed(1)} mm: ${r.cut} de corte y ${r.mark} de marcado`));
+  saveFile('svg', '-laser', () => new Blob([r.svg], { type: 'image/svg+xml' })).then(() => toast(`SVG de ${toUi(r.width, doc)} × ${toUi(r.height, doc)} ${lenUnit(doc).n}: ${r.cut} de corte y ${r.mark} de marcado`));
 };
 $('trTrace').onclick = () => {
   const pts = sel.filter((x) => x.k === 'pt').map((x) => x.id);
@@ -7778,10 +7792,10 @@ $('docPage').onchange = (e) => {
     };
   }
   afterChange(); syncPanel(); fitView();
-  toast(v === 'none' ? 'Sin límites: lienzo infinito, los textos respetan cada salto de línea' : 'Página de ' + +doc.page.w.toFixed(1) + ' × ' + +doc.page.h.toFixed(1) + ' mm: los textos se ajustan a los márgenes');
+  toast(v === 'none' ? 'Sin límites: lienzo infinito, los textos respetan cada salto de línea' : 'Página de ' + toUi(doc.page.w, doc) + ' × ' + toUi(doc.page.h, doc) + ' ' + lenUnit(doc).n + ': los textos se ajustan a los márgenes');
 };
 const pageNum = (key, min) => (e) => {
-  const x = parseFloat(e.target.value), pg = doc.page;
+  const x = fromUi(parseFloat(e.target.value), doc), pg = doc.page; // lo tecleado va en mm o en pulgadas; se guarda en mm
   const ok = pg && x >= min && (key === 'm' ? 2 * x < pg.w && 2 * x < pageH(pg) : 2 * pg.m < x);
   if (!ok) { syncPanel(); toast('Valor no válido'); return; }
   pushUndo(); doc.page = { ...pg, h: pageH(pg), y0: pageTop(pg), [key]: x }; afterChange(); syncPanel();

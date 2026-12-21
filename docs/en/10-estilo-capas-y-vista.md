@@ -1,4 +1,4 @@
-<!-- es: bf0c58df1e -->
+<!-- es: d3b2365ca7 -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -49,6 +49,8 @@ It can be hatching, cross-hatching or solid, with angle, spacing and opacity.
 In Settings → Page you choose the format (Letter, A4 or custom sizes), the width, the height and the margins. Sheets repeat **downward** from the top edge of the first one. Whatever is drawn **above** that edge falls outside the page (for example, a script that draws upward from the origin).
 
 **Fit the page to what is drawn** moves the first sheet. Its top edge ends up a margin above the highest thing. Its left edge moves only if what is drawn goes past the sides. It does not touch what is drawn, counts only what is visible (a hidden layer does not) and can be undone. If what is drawn does not fit on one sheet, the notice says how many it takes.
+
+With the **imperial** system (Settings → Units) the width, height and margins are shown and typed in **inches** (in mm with SI); the same goes for the spacing of "Arrange texts" and the scale and line width of the laser-cut SVG. What is stored stays in mm: switching systems does not move or scale the drawing.
 
 ## Layers
 
