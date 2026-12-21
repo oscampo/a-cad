@@ -1148,6 +1148,26 @@ export function resetMarks(doc, ids) {
   return n;
 }
 
+// Colapso a longitud (o radio) cero: una linea que tenia longitud y la resolucion deja en nada pierde su direccion, y las restricciones
+// que la leen (paralela, perpendicular, angulo, punto sobre ella…) quedan mal condicionadas sin avisar. Se rechaza la resolucion entera.
+const COLLAPSE_EPS = 1e-4; // unidades del dibujo: por debajo es cero
+let lastCollapse = null; // { ids, at } de la ultima resolucion rechazada por colapso
+export const collapseRecent = (ms = 1500) => (lastCollapse && Date.now() - lastCollapse.at < ms ? lastCollapse.ids : null);
+// ¿Alguna restriccion quiere que la linea mida cero (sus extremos coincidentes, o la distancia entre ellos 0)?
+const wantsZero = (doc, a, b) => Object.values(doc.cons).some((k) => (k.t === 'COI' || (k.t === 'DIST' && !(Math.abs(k.v) > 0))) && k.refs.length === 2 && k.refs.includes(a) && k.refs.includes(b));
+function collapsedOf(doc, res) {
+  const out = [], P = (id) => res.pts[id] || doc.pts[id];
+  for (const [id, l] of Object.entries(doc.lines)) {
+    const a0 = doc.pts[l.a], b0 = doc.pts[l.b], a1 = P(l.a), b1 = P(l.b);
+    if (!a0 || !b0 || !a1 || !b1) continue;
+    const before = Math.hypot(b0.x - a0.x, b0.y - a0.y), after = Math.hypot(b1.x - a1.x, b1.y - a1.y);
+    if (before > 10 * COLLAPSE_EPS && after < COLLAPSE_EPS && !wantsZero(doc, l.a, l.b)) out.push(id);
+  }
+  for (const [kind, set, rs] of [['circle', doc.circles, res.circles], ['arc', doc.arcs, res.arcs]]) {
+    for (const [id, o] of Object.entries(set)) if (id in (rs || {}) && o.r > 10 * COLLAPSE_EPS && Math.abs(rs[id]) < COLLAPSE_EPS) out.push(id);
+  }
+  return out;
+}
 function commit(doc, res) {
   for (const [id, q] of Object.entries(res.pts)) {
     if (doc.pts[id] && !id.startsWith('__')) { doc.pts[id].x = q.x; doc.pts[id].y = q.y; }
@@ -1272,6 +1292,7 @@ function restoreSnap(doc, s) {
 // resultado sea siempre factible. No modifica doc si falla.
 export function solve(doc, targets = []) {
   if (!g) return { ok: true, conflicts: [] };
+  lastCollapse = null;
   touchSession(doc);
   const F0 = prepare(doc);
   const tg0 = retarget(doc, F0, targets);
@@ -1325,6 +1346,8 @@ function solveCore(doc, F0, targets, G, S, off, refine) {
     for (const id of F.idleArcs) { const a = doc.arcs[id], c = res.pts[a.c] || doc.pts[a.c], q = res.pts[a.a] || doc.pts[a.a]; res.arcs[id] = Math.hypot(q.x - c.x, q.y - c.y); }
   }
   const ok = (res.status === 0 || res.status === 1) && res.conflicts.length === 0 && (!hasSpl(doc) || splineResidual(doc, res) < 1e-3);
+  const bad = ok ? collapsedOf(doc, res) : [];
+  if (bad.length) { lastCollapse = { ids: bad, at: Date.now() }; return { ok: false, conflicts: res.conflicts, status: res.status, collapse: bad }; } // se rechaza: el dibujo queda como estaba
   if (ok) { commit(doc, res); projectMarks(doc); updateCenterlines(doc); updateMarkAxes(doc); trackGears(doc); }
   return { ok, conflicts: res.conflicts, status: res.status, ...(res.oom ? { oom: true } : {}) };
 }

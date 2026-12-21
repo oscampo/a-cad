@@ -598,6 +598,8 @@ export const EN = {
   "1 unidad del dibujo = 1 in. Resultados en unidades anglosajonas: in, ft, kip, kip·in, ksi": "1 drawing unit = 1 in. Results in imperial units: in, ft, kip, kip·in, ksi",
   "1 unidad del dibujo = 1 mm. Resultados en unidades del SI: mm, m, kN, kN·m, MPa": "1 drawing unit = 1 mm. Results in SI units: mm, m, kN, kN·m, MPa",
   "Ojo: la biblioteca trabaja con 1 unidad = {0} y este dibujo con 1 unidad = {1}: los números sin unidad de sus funciones (p. ej. 8) se leen en {2}. Escribe las longitudes con unidad (8'mm)": "Careful: the library works with 1 unit = {0} and this drawing with 1 unit = {1}: the unitless numbers in its functions (e.g. 8) are read in {2}. Write lengths with a unit (8'mm)",
+  "Se deshizo la acción: {0} quedarían con longitud o radio cero. Alguna restricción de dirección (paralela, perpendicular, ángulo…) las obliga a colapsar": "Action undone: {0} would end up with zero length or radius. A direction constraint (parallel, perpendicular, angle…) forces them to collapse",
+  "Se deshizo la acción: {0} quedaría con longitud o radio cero. Alguna restricción de dirección (paralela, perpendicular, ángulo…) la obliga a colapsar": "Action undone: {0} would end up with zero length or radius. A direction constraint (parallel, perpendicular, angle…) forces it to collapse",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",

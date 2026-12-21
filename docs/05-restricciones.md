@@ -131,6 +131,10 @@ Cada relación se rotula con su letra y número junto a los elementos que involu
 
 **Si algo no se deja mover.** Si arrastras algo y no se mueve nada, porque el solver no encuentra solución con las relaciones actuales, un aviso lo dice. El aviso nombra las relaciones cuya eliminación lo destraba (con quitar una basta). Un caso típico: una tangencia entre dos piezas de una misma elipse, que son casi la misma curva.
 
+## Líneas que quedarían en cero
+
+Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedaría con longitud cero**, o un **círculo o arco con radio cero**, la acción **se deshace** y el aviso dice qué elemento sería: una línea sin longitud pierde su dirección y las restricciones que la leen (paralela, perpendicular, ángulo, punto sobre ella…) dejan de tener sentido, sin que se note. Una línea cuyos extremos pides expresamente que coincidan (restricción Coincidente o cota 0) no cuenta. Una línea que ya estaba en cero al abrir el dibujo no se corrige sola: sepárale los extremos.
+
 ## Diagnóstico del dibujo
 
 ![Diagnóstico](icons/diagnose.svg) El botón **Diagnóstico** (grupo Restricciones) abre una lista de cosas que probablemente sobran o están mal, por categoría:
