@@ -231,6 +231,17 @@ Una cota angular ya no se queda entre 0° y 180°.
 
 **Dibujos viejos.** Conservan su valor de 0° a 180° hasta que editas esa cota (tocándola dos veces) o la arrastras a otro sector, y de ahí en adelante es continua.
 
+## Texto y flechas de la cota angular
+
+Toca dos veces la cota angular: además del valor, la ventana tiene **Texto** y **Flechas**.
+
+- **Texto, junto al arco, por fuera** (el de siempre): horizontal, pegado al arco en la mitad del ángulo.
+- **Texto, en un corte del arco**: el arco se interrumpe y el texto horizontal ocupa el corte (sistema unidireccional). Si el ángulo es tan chico que no cabe, el texto sale con línea de llamada.
+- **Texto, fuera con línea de llamada**: una línea sale del arco hasta el texto y termina en un tramo horizontal. **El texto se arrastra libre** y no cambia el ángulo que se acota (con las otras opciones, arrastrar a otro sector sí cambia el ángulo, 20° o 160°). La línea sale del arco en la dirección del texto y, si cae fuera del ángulo, se agarra del extremo más cercano.
+- **Flechas, dentro de las extensiones** (el de siempre), **fuera** (apuntan hacia dentro y el arco se prolonga un poco más allá de las líneas de extensión) o **automático** (fuera si el arco es corto, de menos de unas dos flechas).
+
+El ancho del corte se calcula con una medida aproximada del texto: una etiqueta con fracciones o tolerancias puede rozar el arco.
+
 **En fórmulas.** Un ángulo entra en radianes, también más allá de 2π.
 
 ## Grados o radianes
