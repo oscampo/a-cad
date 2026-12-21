@@ -278,6 +278,8 @@ Los 14 símbolos de característica de **ISO 1101** se escriben igual, con la ba
 
 `\frame{celda | celda | ...}` dibuja un **marco de tolerancia** (ISO 1101) en una **etiqueta de cota**, una **línea indicativa** o un **texto**: un rectángulo de alto 2H (H es la altura de las cifras) dividido en celdas por las barras `|`. Cada celda lleva texto y símbolos (`\nombre` o su carácter): `\frame{\position | ⌀0,1 \mmc | A | B}` es una tolerancia de posición de ⌀0,1 en máximo material respecto a los datums A y B. Una celda sola, `\frame{25}`, es una cota teóricamente exacta y `\frame{A}`, un datum. El marco es una caja en línea: puede ir entre texto (`Posición \frame{...} en 4 agujeros`), en una etiqueta de cota junto a `<>`, y se dibuja con trazos igual en pantalla, SVG y DXF. Un `\frame{` sin su `}` queda como texto.
 
+El botón **Tolerancia** de la barra de símbolos (en el campo de texto de una cota, de una línea indicativa y de un texto) abre un cuadro que arma el marco: elige la característica, activa **⌀** si la zona es cilíndrica, escribe el valor, el modificador (Ⓜ, Ⓛ o Ⓟ) y hasta tres datums con el suyo. Una vista previa lo dibuja, y **Insertar** lo escribe en el cursor. Con el cursor dentro de un marco ya escrito, el mismo botón lo abre para **cambiarlo**. También hay **Datum (letra)** y **Cota teóricamente exacta** para los marcos de una celda.
+
 Los modificadores de **ISO 2692** son símbolos más: `\mmc` Ⓜ máximo material, `\lmc` Ⓛ mínimo material y `\proj` Ⓟ zona proyectada.
 
 ## Tamaño de letra de las cotas

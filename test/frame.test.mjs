@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { frameSpans, frameCells, hasFrame, layoutText } from '../src/mathlayout.js';
 import { newDoc, addPoint, addLine, addCon, addText } from '../src/model.js';
 import { exportSVG, exportDXF } from '../src/export.js';
+import { tolBuild, tolParse } from '../src/tolframe.js';
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const measure = (s) => s.length * 0.5;
@@ -69,6 +70,20 @@ t('cota con marco en su etiqueta: SVG y DXF lo llevan como lineas, no como texto
   assert.equal(dxf.includes('\\frame'), false, 'DXF sin el codigo del marco');
   assert.ok((svg.match(/<path /g) || []).length >= 3, 'cuadro, separador y simbolo como rutas');
   assert.ok(svg.includes('0,05'));
+});
+
+t('dialogo Tolerancia: tolBuild y tolParse son inversas, y lo que arma lo dibuja el motor de texto', () => {
+  const ms = [
+    { kind: 'char', sym: 'position', dia: true, val: '0,1', mod: 'mmc', datums: [{ t: 'A', mod: '' }, { t: 'B', mod: 'lmc' }] },
+    { kind: 'char', sym: 'flatness', dia: false, val: '0,05', mod: '', datums: [] },
+    { kind: 'datum', t: 'A' }, { kind: 'exact', val: '25' },
+  ];
+  for (const m of ms) { const s = tolBuild(m); assert.ok(s.startsWith('\\frame{')); assert.deepEqual(tolParse(tolBuild(m, true)), m); assert.equal(rects(layoutText(s, measure, '')).length >= 1, true); }
+  assert.equal(tolBuild(ms[0]), '\\frame{\\position | ⌀0,1 \\mmc | A | B \\lmc}');
+  assert.equal(tolBuild({ kind: 'char', sym: 'flatness', val: '' }), null, 'sin valor no hay marco');
+  assert.equal(tolBuild({ kind: 'exact', val: 'a|b' }), null, 'una barra partiria la celda');
+  assert.equal(tolParse('\\flatness | 0,1 | A \\proj'), null, 'un datum no lleva el modificador de proyectada');
+  assert.deepEqual(tolParse('\\position | ⌀0,1 Ⓜ | A'), { kind: 'char', sym: 'position', dia: true, val: '0,1', mod: 'mmc', datums: [{ t: 'A', mod: '' }] }, 'tambien con los caracteres');
 });
 
 console.log(`\n${passed} pruebas OK`);
