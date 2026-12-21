@@ -1,4 +1,4 @@
-<!-- es: f1a7da74a4 -->
+<!-- es: 184c4e76b1 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -232,18 +232,13 @@ An angular dimension no longer stays between 0° and 180°.
 
 **Old drawings.** They keep their 0° to 180° value until you edit that dimension (by tapping it twice) or drag it to another sector, and from then on it is continuous.
 
-## Text and arrows of the angular dimension
+## Position of the angular dimension text
 
-Double-tap the angular dimension: besides the value, the window has **Text** and **Arrows**.
+The angular dimension moves like a linear one: drag its text.
 
-- **Text, next to the arc, outside** (the usual one): horizontal, next to the arc at the middle of the angle.
-- **Text, in a break of the arc**: the arc is interrupted and the horizontal text takes the gap (unidirectional system). If the angle is so small that it does not fit, the text goes out with a leader.
-- **Text, outside with a leader**: a line goes from the arc to the text and ends in a horizontal stub. **The text can be dragged freely** and does not change the angle being dimensioned (with the other options, dragging to another sector does change the angle, 20° or 160°). The line leaves the arc in the direction of the text and, if that falls outside the angle, it attaches to the nearest end.
-- **Arrows, between the extension lines** (the usual one), **outside** (they point inwards and the arc is extended a little beyond the extension lines) or **automatic** (outside if the arc is short, less than about two arrows).
-
-The width of the break is computed from an approximate size of the text: a label with fractions or tolerances may touch the arc.
-
-**In formulas.** An angle enters in radians, also beyond 2π.
+- **Between the lines.** The text slides along the arc and its distance to the vertex follows your finger.
+- **Outside the extension lines.** Drop it a little beyond one of the lines and the text stays outside the angle, with the arc extended up to it. The margin is up to 30° (less if the angle is small, or a quarter of the neighbouring sector if that one is narrow); farther, in another sector, it changes the dimensioned angle (20° or 160°) and the text goes back to the middle of the arc.
+- **Short arc.** If the arc leaves no room for two arrows, they go outside pointing inwards, the arc continues beyond them and turns into a horizontal stub with the text (unidirectional system), like a small linear dimension.
 
 ## Degrees or radians
 

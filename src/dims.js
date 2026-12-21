@@ -437,27 +437,28 @@ function layoutDimBase(doc, k, view) {
     const R = Math.max(14 * G, (k.off ?? (50 * G) / s) * s);
     const C = v(V0);
     const at = (th) => ({ x: C.x + R * Math.cos(th), y: C.y - R * Math.sin(th) });
-    const thm = th1 + psi / 2;
-    // Texto (k.tm): 'out' (por omision) horizontal pegado al arco por fuera; 'in' en un corte del arco (ANSI unidireccional);
-    // 'lead' fuera, con linea de llamada y tramo horizontal. Flechas (k.ar): 'in' entre las lineas de extension (por omision),
-    // 'out' fuera de ellas apuntando hacia dentro con el arco prolongado, 'auto' fuera si el arco es corto.
-    const tw = 0.6 * DIM_FS * G * text.length + 8, th_ = DIM_FS * G + 4; // caja aproximada del texto (px)
-    let tm = k.tm === 'in' || k.tm === 'lead' ? k.tm : 'out';
-    let outArrows = k.ar === 'out' || (k.ar === 'auto' && Math.abs(psi) * R < 2 * ARROW + 6);
-    const ext = (2 * ARROW) / R; // prolongacion del arco con las flechas fuera
-    let gap = 0;
-    if (tm === 'in') {
-      gap = Math.asin(Math.min(1, Math.hypot(tw / 2, th_ / 2) / R)); // semiancho angular del corte
-      const room = Math.abs(psi) / 2 - gap - (outArrows ? 0 : (ARROW + 2) / R); // arco que sobra a cada lado del corte
-      if (room < 0) tm = 'lead'; // no cabe: el texto sale con linea de llamada
-    }
-    const arcFrom = (a, b) => out.arcs.push({ cx: C.x, cy: C.y, r: R, a0: -a, a1: -b, ccw: psi > 0 });
-    if (tm === 'in') { arcFrom(th1, thm - sgn * gap); arcFrom(thm + sgn * gap, th1 + psi); } else arcFrom(th1, th1 + psi);
-    // flechas en los extremos del arco: hacia fuera del arco (entre las extensiones) o, fuera, hacia dentro
-    const tan = (th) => ({ x: -Math.sin(th), y: -Math.cos(th) }); // tangente en pantalla (th creciente en el modelo)
-    const e1 = at(th1), e2 = at(th1 + psi), t1 = tan(th1), t2 = tan(th1 + psi), fl = outArrows ? -1 : 1;
+    // Como las cotas lineales: k.lt es la posicion del texto a lo largo del arco (0 = 1.a recta, 1 = 2.a; fuera de 0..1, fuera de las
+    // lineas de extension, y el arco se prolonga hasta el), k.off el radio. Si el arco es corto (cabe menos de dos flechas) las flechas van
+    // por fuera apuntando hacia dentro y el arco sigue mas alla de ellas hasta un tramo horizontal con el texto (sistema unidireccional).
+    const t = k.lt ?? 0.5, lo = Math.min(0, t), hi = Math.max(1, t);
+    const inside = Math.abs(psi) * R >= 2 * ARROW + 4;
+    const tail = inside ? 0 : Math.min((ARROW + 7) / R, 0.9); // prolongacion (rad) del arco mas alla de cada flecha (con radio muy chico no da la vuelta)
+    const thAt = (f) => th1 + f * psi;
+    const e1 = at(th1), e2 = at(th1 + psi), tan = (th) => ({ x: -Math.sin(th), y: -Math.cos(th) }); // tangente en pantalla (th creciente en el modelo)
+    const t1 = tan(th1), t2 = tan(th1 + psi), fl = inside ? 1 : -1;
     out.arrows.push({ x: e1.x, y: e1.y, dx: -fl * sgn * t1.x, dy: -fl * sgn * t1.y }, { x: e2.x, y: e2.y, dx: fl * sgn * t2.x, dy: fl * sgn * t2.y });
-    if (outArrows) { arcFrom(th1 - sgn * ext, th1); arcFrom(th1 + psi, th1 + psi + sgn * ext); }
+    let q0 = thAt(lo) - sgn * tail, q1 = thAt(hi) + sgn * tail;
+    out.label = { x: C.x + (R + 13 * G) * Math.cos(thAt(t)), y: C.y - (R + 13 * G) * Math.sin(thAt(t)), text };
+    if (!inside && !k.nocodo) { // arco corto: sale por un extremo, gira a un tramo horizontal y el texto va a continuacion (ISO 129 / ASME Y14.5)
+      const endPt = (sg2) => at(sg2 > 0 ? q1 : q0);
+      const sg2 = t < 0 ? -1 : t > 1 ? 1 : endPt(1).x >= endPt(-1).x ? 1 : -1; // texto arrastrado fuera: el codo va en ese extremo; si no, en el de la derecha
+      const ext = t >= 0 && t <= 1 ? Math.min((10 * G) / R, 0.5) : 0; // el arco ya llega hasta el texto cuando este esta fuera del tramo
+      if (sg2 > 0) q1 += sgn * ext; else q0 -= sgn * ext;
+      const P1 = endPt(sg2), hx = P1.x >= C.x ? 1 : -1, w = 8 * G;
+      out.lines.push([P1.x, P1.y, P1.x + hx * w, P1.y]);
+      out.label = { x: P1.x + hx * w, y: P1.y, text, edge: hx > 0 ? 'l' : 'r' };
+    }
+    out.arcs.push({ cx: C.x, cy: C.y, r: R, a0: -q0, a1: -q1, ccw: psi > 0 });
     // lineas de extension: prolongan cada recta hasta pasar el arco si no llega
     [[th1, a1, b1], [th1 + psi, a2, b2]].forEach(([th, pa_, pb_]) => {
       const ux = Math.cos(th), uy = Math.sin(th);
@@ -468,18 +469,6 @@ function layoutDimBase(doc, k, view) {
       if (far < R) { const from = Math.max(far, 0) + 3, to = R + 6; if (from < to) out.lines.push([C.x + ux * from, C.y - uy * from, C.x + ux * to, C.y - uy * to]); }
       else if (near > R) { const from = near - 3, to = Math.max(R - 6, 0); if (from > to) out.lines.push([C.x + ux * from, C.y - uy * from, C.x + ux * to, C.y - uy * to]); }
     });
-    if (tm === 'out') out.label = { x: C.x + (R + 13 * G) * Math.cos(thm), y: C.y - (R + 13 * G) * Math.sin(thm), text };
-    else if (tm === 'in') { const M = at(thm); out.label = { x: M.x, y: M.y, text }; }
-    else {
-      // texto fuera con llamada: la linea sale del arco (en la direccion del texto, sin pasar de sus extremos) y termina en un tramo horizontal
-      const T = k.lx !== undefined ? { x: C.x + k.lx * s, y: C.y - k.ly * s } : { x: C.x + (R + 34 * G) * Math.cos(thm), y: C.y - (R + 34 * G) * Math.sin(thm) };
-      const dirT = Math.atan2(-(T.y - C.y), T.x - C.x), rel = normA(dirT - th1), lim = psi;
-      const inSw = psi >= 0 ? rel >= 0 && rel <= lim : rel <= 0 && rel >= lim;
-      const thP = inSw ? dirT : (Math.abs(normA(dirT - th1)) <= Math.abs(normA(dirT - (th1 + psi))) ? th1 : th1 + psi);
-      const P = at(thP), side = T.x >= P.x ? 1 : -1, E2 = { x: T.x + side * 10 * G, y: T.y };
-      out.lines.push([P.x, P.y, T.x, T.y], [T.x, T.y, E2.x, E2.y]);
-      out.label = { x: E2.x + side, y: E2.y, text, edge: side > 0 ? 'l' : 'r' };
-    }
     return out;
   }
 
@@ -560,7 +549,7 @@ export function layoutDim(doc, k, view) {
 export function dragDim(doc, k, view, p) {
   if (k.t === 'ANG4') {
     const x = v4(doc, k), ok = dragDim(x.d, x.k, view, p);
-    for (const f of ['off', 'lt', 'ang', 'lp', 's1', 's2', 'lx', 'ly']) if (x.k[f] !== undefined) k[f] = x.k[f];
+    for (const f of ['off', 'lt', 'ang', 'lp', 's1', 's2']) if (x.k[f] !== undefined) k[f] = x.k[f];
     return ok;
   }
   const s = view.s, v = V(view);
@@ -586,11 +575,18 @@ export function dragDim(doc, k, view, p) {
     const V0 = lineLine(doc.pts[l1.a], doc.pts[l1.b], doc.pts[l2.a], doc.pts[l2.b]);
     if (!V0) return false;
     const C = v(V0);
-    if (k.tm === 'lead') { k.lx = (p.x - C.x) / s; k.ly = (C.y - p.y) / s; return true; } // texto fuera con llamada: se mueve libre, sin cambiar de sector
     k.off = Math.max(14, Math.hypot(p.x - C.x, p.y - C.y) - 13) / s;
-    // el sector donde cae la cota decide que angulo se acota (20 o 160, por ejemplo)
-    const S = angSector(doc, k);
-    const beta = Math.atan2(-(p.y - C.y), p.x - C.x), g1 = Math.atan2(S.d1.y, S.d1.x), g2 = Math.atan2(S.d2.y, S.d2.x);
+    // Como en las lineas: soltar el texto entre las lineas de extension lo deja ahi (k.lt = posicion a lo largo del arco, 0 a 1) y un poco
+    // mas alla, fuera de ellas, lo deja fuera con el arco prolongado. Mas lejos, en otro sector, cambia el angulo acotado (20 o 160, por ejemplo).
+    const S = angSector(doc, k), psi = S.psi;
+    const beta = Math.atan2(-(p.y - C.y), p.x - C.x), th1 = Math.atan2(S.d1.y * S.s1, S.d1.x * S.s1);
+    const sgn = psi >= 0 ? 1 : -1, rel = normA(beta - th1) * sgn; // 0 en la 1.a recta, |psi| en la 2.a (en el sentido de la cota)
+    const rel2 = rel < 0 ? rel + TAU : rel; // 0 a 2π: de la 1.a recta dando la vuelta
+    const ap = Math.abs(psi), M = Math.max(0.035, Math.min(Math.PI / 6, ap / 2, (Math.PI - ap) / 4)); // margen fuera de las extensiones antes de cambiar de sector
+    const relS = rel2 > TAU - M ? rel2 - TAU : rel2; // -M a 2π-M
+    if (ap > 1e-6 && relS >= -M && relS <= ap + M) { k.lt = Math.max(-1.5, Math.min(2.5, relS / ap)); return true; }
+    delete k.lt; // otro sector: el texto vuelve al centro del arco
+    const g1 = Math.atan2(S.d1.y, S.d1.x), g2 = Math.atan2(S.d2.y, S.d2.x);
     for (const s1 of [1, -1]) for (const s2 of [1, -1]) {
       const R1 = g1 + (s1 < 0 ? Math.PI : 0), R2 = g2 + (s2 < 0 ? Math.PI : 0);
       const phi = normA(R2 - R1), tb = normA(beta - R1);
