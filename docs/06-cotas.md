@@ -280,6 +280,8 @@ Los 14 símbolos de característica de **ISO 1101** se escriben igual, con la ba
 
 El botón **Tolerancia** de la barra de símbolos (en el campo de texto de una cota, de una línea indicativa y de un texto) abre un cuadro que arma el marco: elige la característica, activa **⌀** si la zona es cilíndrica, escribe el valor, el modificador (Ⓜ, Ⓛ o Ⓟ) y hasta tres datums con el suyo. Una vista previa lo dibuja, y **Insertar** lo escribe en el cursor. Con el cursor dentro de un marco ya escrito, el mismo botón lo abre para **cambiarlo**. También hay **Datum (letra)** y **Cota teóricamente exacta** para los marcos de una celda.
 
+**Datum con triángulo.** En una **línea indicativa** (sin cuerpo), el campo **Remate** cambia la flecha por el **triángulo de datum** (ISO 5459), vacío o relleno: su base queda sobre el elemento (en una recta o un círculo, perpendicular a él) y su punta hacia la etiqueta, de donde sale la línea. Con la etiqueta `\frame{A}` es el datum A. El triángulo sale también en el SVG y el DXF. Su lado es de 16 px de la letra de las cotas (proporción mía, no de la norma).
+
 Los modificadores de **ISO 2692** son símbolos más: `\mmc` Ⓜ máximo material, `\lmc` Ⓛ mínimo material y `\proj` Ⓟ zona proyectada.
 
 ## Tamaño de letra de las cotas

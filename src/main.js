@@ -4656,6 +4656,7 @@ function askLeader(k, isNew) {
     const fSel = $('leadFont'); if (!fSel.options.length) for (const [fk, fn] of FONTS) { const op = document.createElement('option'); op.value = fk; op.textContent = fn; op.style.fontFamily = fontCss(fk); fSel.appendChild(op); }
     fSel.value = k.font || '';
     $('leadValOnly').checked = !!k.valOnly;
+    $('leadEndRow').style.display = k.on ? 'none' : 'flex'; $('leadEnd').value = k.end || '';
     $('leadLayRow').style.display = fillLayerSelect($('leadLay'), isNew ? doc.curLayer : k.layer) ? 'flex' : 'none';
     let anchor = k.anchor || leadAnchorDefault(doc, k);
     const paint = () => {
@@ -4677,7 +4678,7 @@ function askLeader(k, isNew) {
       const hv = Number(String(hIn.value).replace(',', '.'));
       if (!(hv > 0)) { toast('La altura debe ser un número mayor que cero'); return; }
       const h = inPt ? hv * PT : hv;
-      finish({ lbl: leadLabel(inp.value) ?? undefined, h, font: fSel.value || undefined, valOnly: $('leadValOnly').checked || undefined, anchor, layer: $('leadLay').value || undefined, ...(k.on ? { at: posSel.value } : {}) });
+      finish({ lbl: leadLabel(inp.value) ?? undefined, h, font: fSel.value || undefined, valOnly: $('leadValOnly').checked || undefined, ...(k.on ? {} : { end: $('leadEnd').value || undefined }), anchor, layer: $('leadLay').value || undefined, ...(k.on ? { at: posSel.value } : {}) });
     };
     $('leadCancel').onclick = () => finish(null);
     dlg.oncancel = () => finish(null);

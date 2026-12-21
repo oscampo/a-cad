@@ -1,4 +1,4 @@
-<!-- es: 1cca88f4e3 -->
+<!-- es: 3a100a364d -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -280,6 +280,8 @@ The 14 characteristic symbols of **ISO 1101** are typed the same way, with the b
 `\frame{cell | cell | ...}` draws a **tolerance frame** (ISO 1101) in a **dimension label**, a **leader line** or a **text**: a rectangle 2H high (H is the digit height) divided into cells by the `|` bars. Each cell holds text and symbols (`\name` or its character): `\frame{\position | ⌀0,1 \mmc | A | B}` is a position tolerance of ⌀0.1 at maximum material with respect to datums A and B. A single cell, `\frame{25}`, is a theoretically exact dimension and `\frame{A}` a datum. The frame is an inline box: it can sit among text (`Position \frame{...} on 4 holes`), in a dimension label next to `<>`, and it is drawn with strokes the same on screen, in SVG and in DXF. A `\frame{` without its `}` stays as text.
 
 The **Tolerance** button on the symbol bar (in the text field of a dimension, a leader line and a text) opens a box that builds the frame: pick the characteristic, turn on **⌀** if the zone is cylindrical, type the value, the modifier (Ⓜ, Ⓛ or Ⓟ) and up to three datums, each with its own. A preview draws it and **Insert** writes it at the cursor. With the cursor inside a frame already written, the same button opens it to **change** it. There are also **Datum (letter)** and **Theoretically exact dimension** for the single-cell frames.
+
+**Datum triangle.** On a **leader line** (without a body), the **End** field swaps the arrow for the **datum triangle** (ISO 5459), empty or filled: its base sits on the element (on a line or a circle, perpendicular to it) and its apex points to the label, where the line starts. With the label `\frame{A}` it is datum A. The triangle also comes out in the SVG and the DXF. Its side is 16 px of the dimension font (my proportion, not the standard's).
 
 The **ISO 2692** modifiers are more symbols: `\mmc` Ⓜ maximum material, `\lmc` Ⓛ least material and `\proj` Ⓟ projected zone.
 

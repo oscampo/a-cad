@@ -576,3 +576,7 @@ Escribe el valor	Type the value
 El valor no puede llevar | { }	The value cannot contain | { }
 Marco de tolerancia (ISO 1101)	Tolerance frame (ISO 1101)
 Zona de tolerancia cilíndrica (⌀)	Cylindrical tolerance zone (⌀)
+Remate	End
+Flecha	Arrow
+Triángulo de datum (vacío)	Datum triangle (empty)
+Triángulo de datum (relleno)	Datum triangle (filled)
