@@ -444,9 +444,11 @@ function layoutDimBase(doc, k, view) {
     const inside = Math.abs(psi) * R >= 2 * ARROW + 4;
     const tail = inside ? 0 : Math.min((ARROW + 7) / R, 0.9); // prolongacion (rad) del arco mas alla de cada flecha (con radio muy chico no da la vuelta)
     const thAt = (f) => th1 + f * psi;
-    const e1 = at(th1), e2 = at(th1 + psi), tan = (th) => ({ x: -Math.sin(th), y: -Math.cos(th) }); // tangente en pantalla (th creciente en el modelo)
-    const t1 = tan(th1), t2 = tan(th1 + psi), fl = inside ? 1 : -1;
-    out.arrows.push({ x: e1.x, y: e1.y, dx: -fl * sgn * t1.x, dy: -fl * sgn * t1.y }, { x: e2.x, y: e2.y, dx: fl * sgn * t2.x, dy: fl * sgn * t2.y });
+    // Cada flecha apunta segun la cuerda del arco que cubre su cuerpo (no la tangente en la punta): asi la cabeza queda sobre la curva aunque el radio sea chico.
+    const dlt = 2 * Math.asin(Math.min(1, ARROW / (2 * R))); // angulo que abarca el cuerpo de la flecha
+    const arrowAt = (th, bodySide) => { const tip = at(th), base = at(th + bodySide * dlt), L = Math.hypot(tip.x - base.x, tip.y - base.y) || 1; return { x: tip.x, y: tip.y, dx: (tip.x - base.x) / L, dy: (tip.y - base.y) / L }; };
+    const fl = inside ? 1 : -1; // dentro de las extensiones el cuerpo va hacia el interior del angulo; fuera, hacia el otro lado
+    out.arrows.push(arrowAt(th1, fl * sgn), arrowAt(th1 + psi, -fl * sgn));
     let q0 = thAt(lo) - sgn * tail, q1 = thAt(hi) + sgn * tail;
     out.label = { x: C.x + (R + 13 * G) * Math.cos(thAt(t)), y: C.y - (R + 13 * G) * Math.sin(thAt(t)), text };
     if (!inside && !k.nocodo) { // arco corto: sale por un extremo, gira a un tramo horizontal y el texto va a continuacion (ISO 129 / ASME Y14.5)

@@ -65,4 +65,14 @@ t('arrastrar lejos, a otro sector, cambia el angulo acotado y el texto vuelve al
   dragDim(d, k, view, scr(150, 120));
   assert.equal(k.lt, undefined); assert.ok(k.s1 !== 1 || k.s2 !== 1);
 });
+t('la cabeza de cada flecha queda sobre el arco (base a la misma distancia del vertice que la punta), dentro o fuera y en los dos sentidos', () => {
+  for (const [v, off, sg] of [[60, 80, 1], [6, 20, 1], [60, 20, -1], [6, 20, -1]]) {
+    const { d, k } = mk(v, { off, sg, s1: 1, s2: 1 }); if (sg < 0) { k.s1 = -1; k.s2 = -1; }
+    const L = layoutDim(d, k, view);
+    for (const a of L.arrows) {
+      const R = Math.hypot(a.x, a.y), bx = a.x - a.dx * 12, by = a.y - a.dy * 12, Rb = Math.hypot(bx, by);
+      assert.ok(Math.abs(Rb - R) < 0.05 * R + 1e-9, `v=${v} off=${off} base a ${Rb} y punta a ${R}`);
+    }
+  }
+});
 console.log(`${passed} pruebas`);
