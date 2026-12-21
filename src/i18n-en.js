@@ -597,6 +597,8 @@ export const EN = {
   "Con el SI 1 unidad del dibujo pasa de 1 in a 1 mm: lo dibujado conserva sus números (una línea de 100 pasa de 100 in a 100 mm). La página y las letras conservan su tamaño en el papel. ¿Continuar?": "With SI 1 drawing unit goes from 1 in to 1 mm: what is drawn keeps its numbers (a line of 100 goes from 100 in to 100 mm). The page and the letters keep their size on paper. Continue?",
   "1 unidad del dibujo = 1 in. Resultados en unidades anglosajonas: in, ft, kip, kip·in, ksi": "1 drawing unit = 1 in. Results in imperial units: in, ft, kip, kip·in, ksi",
   "1 unidad del dibujo = 1 mm. Resultados en unidades del SI: mm, m, kN, kN·m, MPa": "1 drawing unit = 1 mm. Results in SI units: mm, m, kN, kN·m, MPa",
+  "Ojo: la biblioteca trabaja con 1 unidad = {0} y este dibujo con 1 unidad = {1}: los números sin unidad de sus funciones (p. ej. 8) se leen en {2}. Escribe las longitudes con unidad (8'mm)": "Careful: the library works with 1 unit = {0} and this drawing with 1 unit = {1}: the unitless numbers in its functions (e.g. 8) are read in {2}. Write lengths with a unit (8'mm)",
+  "«{0}»: el denominador no puede ser cero": "«{0}»: the denominator cannot be zero",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",

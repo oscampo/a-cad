@@ -182,12 +182,20 @@ export function dimUnreadable(k) {
   return !!(u && u.d && !isLenDim(u.d) && !k.srep);
 }
 
+// Fraccion o numero mixto tecleado («5/8», «1_5/8»): se muestra como se tecleo (si aun vale lo que mide la cota); «.875» tecleado sin cero inicial, tambien.
+const FRAC = /^\s*(?:(\d+)_)?(\d+)\s*\/\s*(\d+)\s*(?:'\s*[^\s]+)?\s*$/;
+function typedNum(k, shown) {
+  const m = !k.ref && typeof k.expr === 'string' ? FRAC.exec(k.expr) : null;
+  if (m && Number(m[3]) > 0) { const v = Number(m[1] || 0) + Number(m[2]) / Number(m[3]); if (Math.abs(v - shown) <= 1e-9 * Math.max(1, Math.abs(v))) return (shown < 0 ? '-' : '') + (m[1] ? m[1] + '_' : '') + m[2] + '/' + m[3]; }
+  const t = fmtNum(shown);
+  return k.nz && !k.expr ? t.replace(/^(-?)0(?=[.,])/, '$1') : t;
+}
 // El valor de la cota como lo dice su etiqueta: { sym: el simbolo (⌀ o R, vacio si no lo lleva), q: el numero con su unidad }.
 function dimBody(doc, k) {
   if (k.t === 'ANG4') { const x = v4(doc, k); return dimBody(x.d, x.k); }
   const v = dimValue(doc, k);
   if (k.t === 'ANG') return { sym: '', q: k.unit === 'rad' ? fmtNum((v * Math.PI) / 180) + ' rad' : fmtNum(v) + '°' };
-  const tail = dimUnit(k.du) ? ' ' + k.du : '', q = (dimUnreadable(k) ? '⚠' : fmtNum(dimShown(doc, k))) + tail;
+  const tail = dimUnit(k.du) ? ' ' + k.du : '', q = (dimUnreadable(k) ? '⚠' : typedNum(k, dimShown(doc, k))) + tail;
   return { sym: k.t === 'RAD' ? (k.refs[0] in doc.circles ? DIAM : 'R') : '', q };
 }
 // En una etiqueta libre entre comillas, «<>» es el valor de la cota (el numero con su unidad, sin el simbolo ⌀ o R): ["Diametro del acetabulo : <>"].

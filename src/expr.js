@@ -221,6 +221,10 @@ function tokenize(src, vars = null, loose = false) {
     if (cm) { toks.push({ t: 'cmp', v: { '≤': '<=', '≥': '>=', '≠': '!=', '~~': '≈' }[cm[0]] || cm[0], i, j: i + cm[0].length }); i += cm[0].length; continue; } // ≈ (o ~~): casi igual
     // Notacion cientifica: 2.5e6, 3e-4, 1E3 («e» y «E» no pueden ser nombres de variable: son la constante e). «2E3» es 2000 aunque
     // exista una variable E3: para multiplicar, «2*E3».
+    { const mx = /^(\d+)_(\d+)\/(\d+)(?![\w.,])/.exec(src.slice(i)); // «1_5/8»: numero mixto (pulgadas), 1 + 5/8; un solo valor, asi «2*1_5/8» es 2*1.625
+      if (mx && !(last && (last.t === 'num' || last.t === 'var' || last.t === 'id'))) {
+        if (Number(mx[3]) === 0) throw new Error(`«${mx[0]}»: el denominador no puede ser cero`);
+        toks.push({ t: 'num', v: Number(mx[1]) + Number(mx[2]) / Number(mx[3]), i, j: i + mx[0].length }); i += mx[0].length; continue; } }
     let m = numRe(depth).exec(src.slice(i));
     if (m) {
       const L = m[0].length, sx = src[i + L];

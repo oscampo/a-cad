@@ -1,4 +1,4 @@
-<!-- es: 184c4e76b1 -->
+<!-- es: 291f9a3aa3 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -91,6 +91,8 @@ They follow the ANSI standard:
 **Seeing it smaller or larger.** Use the scale: `126'in[*0.1]` draws 320.04 and the dimension still says "126 in", underlined.
 
 **Read-only.** In a **read-only** dimension, the unit only changes the label (a measurement of 254 mm, with the unit in, says "10 in").
+
+**Fractions and mixed numbers.** In inches you can type `5/8` or `1_5/8` (1 + 5/8; valid in any formula). The dimension shows them as typed while they still equal what it measures, and `.875` typed without a leading zero is shown as `.875`. A computed value is shown in decimal: it is never rounded to fractions.
 
 ### Scale with units
 

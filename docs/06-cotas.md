@@ -91,6 +91,8 @@ Siguen la norma ANSI:
 
 **Solo lectura.** En una cota de **solo lectura**, la unidad solo cambia la etiqueta (una medida de 254 mm, con la unidad in, dice «10 in»).
 
+**Fracciones y números mixtos.** En pulgadas se pueden teclear `5/8` o `1_5/8` (1 + 5/8; vale en cualquier fórmula). La cota los muestra tal como los tecleaste mientras sigan valiendo lo que mide, y `.875` tecleado sin cero inicial se muestra `.875`. Un valor calculado se muestra en decimal: no se redondea a fracciones.
+
 ### Escala con unidades
 
 **Escala con unidades** (escala de representación): para una magnitud que no es una longitud, la escala lleva unidades y la magnitud por la escala da la longitud del dibujo.

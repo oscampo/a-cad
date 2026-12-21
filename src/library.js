@@ -106,5 +106,5 @@ export function libPayload(doc, alias = doc.lib?.alias) {
     if (!out.params) delete out.params;
     return out;
   });
-  return { name: L.name || '', alias, version: L.version || 0, exports: [...(L.exports || [])], decimal: L.decimal ?? doc.decimal ?? null, angles: L.angles ?? (doc.angles === 'rad' ? 'rad' : 'deg'), defs };
+  return { name: L.name || '', alias, version: L.version || 0, exports: [...(L.exports || [])], decimal: L.decimal ?? doc.decimal ?? null, angles: L.angles ?? (doc.angles === 'rad' ? 'rad' : 'deg'), mmu: doc.mmu > 0 ? doc.mmu : 1, defs };
 }

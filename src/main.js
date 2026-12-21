@@ -4058,6 +4058,7 @@ function fillLayerSelect(sel, value) {
 }
 let dlgUnit = null; // unidad elegida en la ultima cota angular ('deg' | 'rad')
 let dlgCtx = null, dlgName = null; // dlgCtx (lo fija quien llama): { vars, list, name?, check? } para formulas con nombres y el campo Nombre
+let dlgNz = false; // el numero se tecleo sin cero inicial (.875): la etiqueta lo respeta
 let dlgExpr = null; // formula tecleada en la ultima cota (null si fue un numero simple)
 let dlgScale = null; // escala de «valor[*k]» en la ultima cota (null si no la llevaba)
 let dlgScaleExpr = null; // la escala como formula («k», «2*D1»), null si era un numero
@@ -4302,12 +4303,13 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
       if (chk.checked) { // cota de referencia: no se teclea valor, pero si su escala
         const so = scaleOk ? refScale() : null;
         if (so?.err) { prev.style.color = 'var(--warn)'; prev.textContent = so.err; return; }
-        dlgExpr = null; dlgScale = so ? so.sc : null; dlgScaleExpr = so ? so.src : null; dlgDU = duOk && luSel.value ? luSel.value : null; dlgSrep = !!so?.rep; dlgLabel = curLbl();
+        dlgExpr = null; dlgNz = false; dlgScale = so ? so.sc : null; dlgScaleExpr = so ? so.src : null; dlgDU = duOk && luSel.value ? luSel.value : null; dlgSrep = !!so?.rep; dlgLabel = curLbl();
         finish(Number(initial)); return;
       }
       const r = evalNow();
       if (r.err) { prev.style.color = 'var(--warn)'; prev.textContent = r.err; return; } // se queda abierto para corregir
       const sp = splitScale(raw()); dlgLabel = curLbl();
+      dlgNz = /^\s*[-+]?[.,]\d+\s*$/.test(sp.body);
       dlgExpr = isPlainNumber(sp.body) && !r.scaleSrc ? null : sp.body.trim(); // con la escala como formula, el valor tambien se guarda: «30[*k]» sigue a k
       dlgScale = r.scale ?? null; dlgScaleExpr = r.scaleSrc ?? null; dlgDU = r.du ?? null; dlgSrep = !!r.rep;
       if (r.warn) toast(r.warn);
@@ -4757,6 +4759,7 @@ async function editDimension(id) {
   k.v = val; delete k.ref;
   if (k.t === 'ANG') k.cur = val0;
   if (dlgExpr) k.expr = dlgExpr; else delete k.expr;
+  if (dlgNz && k.t !== 'ANG') k.nz = true; else delete k.nz;
   if (dlgScale && k.t !== 'ANG') { k.scale = dlgScale; if (dlgScaleExpr) k.scaleExpr = dlgScaleExpr; else delete k.scaleExpr; } else { delete k.scale; delete k.scaleExpr; }
   if (k.scale && dlgSrep) k.srep = true; else delete k.srep;
   const r = settle(doc, solve, []); // las cotas definidas con formulas se actualizan con el nuevo valor (y se repite si leen medidas)
@@ -8307,7 +8310,11 @@ function libPayloadFor(libDoc, alias, path, sha) {
   if (from && to && from !== to) for (const d of P.defs) { d.expr = convertExpr(d.expr, from, to); for (const x of Object.values(d.lib || {})) x.fn.body = convertExpr(x.fn.body, from, to); }
   return { ...P, decimal: to ?? from, path, sha };
 }
-const libAngleWarn = (P) => (P.angles && (P.angles === 'rad') !== (doc.angles === 'rad') ? `Ojo: la biblioteca usa ángulos en ${P.angles === 'rad' ? 'radianes' : 'grados'} y este documento en ${doc.angles === 'rad' ? 'radianes' : 'grados'}: sus funciones con sin, cos… darían otro resultado` : '');
+const libAngleWarn0 = (P) => (P.angles && (P.angles === 'rad') !== (doc.angles === 'rad') ? `Ojo: la biblioteca usa ángulos en ${P.angles === 'rad' ? 'radianes' : 'grados'} y este documento en ${doc.angles === 'rad' ? 'radianes' : 'grados'}: sus funciones con sin, cos… darían otro resultado` : '');
+// Los numeros sin unidad de una biblioteca se leen en la unidad de su dibujo (1 = mm, 25,4 = in): en un dibujo con otra unidad, 8 son otros 8
+const mmuName = (m) => (m === 1 ? 'mm' : m === 25.4 ? 'in' : m + ' mm');
+const libUnitWarn = (P) => { const lm = P.mmu > 0 ? P.mmu : 1, dm = mmuOf(doc); return lm !== dm ? `Ojo: la biblioteca trabaja con 1 unidad = ${mmuName(lm)} y este dibujo con 1 unidad = ${mmuName(dm)}: los números sin unidad de sus funciones (p. ej. 8) se leen en ${mmuName(dm)}. Escribe las longitudes con unidad (8'mm)` : ''; };
+const libAngleWarn = (P) => [libAngleWarn0(P), libUnitWarn(P)].filter(Boolean).join('. ');
 async function insertLibraryCmd() {
   const c = gh.loadCfg();
   if (!gh.isReady(c)) { toast('Primero configura GitHub: las bibliotecas se leen de la carpeta MyLibrary/ de tu repositorio'); openGhCfg(); return; }
