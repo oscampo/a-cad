@@ -2,7 +2,8 @@
 // No es geometria: es una propiedad del circulo o del arco (cm: true), asi sigue al elemento al moverlo o cambiar el radio y no pesa en el solver.
 import { isHidden, addPoint, addLine } from './model.js';
 
-export const CM_EXT = 3; // lo que sobresale del contorno, en unidades del dibujo (mm)
+export const CM_EXT = 3; // lo que sobresale del contorno, en mm (en unidades del dibujo: cmExt)
+export const cmExt = (doc) => CM_EXT / (doc?.mmu > 0 ? doc.mmu : 1); // con 1 unidad = 1 in (mmu 25,4), 3 sin convertir serian 3 in
 export const CM_W = 1; // grosor fino
 
 // Orientacion: cml = una linea (la marca se alinea con ella y la sigue si gira) o, si no, cma = angulo fijo en grados (0 = ejes del dibujo).
@@ -21,7 +22,7 @@ export function centerMarks(doc) {
     for (const [id, o] of Object.entries(doc[key] || {})) {
       if (!o.cm || isHidden(doc, o)) continue;
       const p = doc.pts[o.c];
-      if (p) out.push({ id, cx: p.x, cy: p.y, len: o.r + CM_EXT, ang: markAngle(doc, o), color: o.color, ls: o.ls });
+      if (p) out.push({ id, cx: p.x, cy: p.y, len: o.r + cmExt(doc), ang: markAngle(doc, o), color: o.color, ls: o.ls });
     }
   }
   return out;
@@ -81,13 +82,13 @@ export function syncMarkAxes(doc) {
   }
   return n;
 }
-// Recoloca los extremos de los ejes: del centro, un brazo de largo r + CM_EXT a cada lado, en la direccion de la marca. Devuelve cuantos movio.
+// Recoloca los extremos de los ejes: del centro, un brazo de largo r + cmExt a cada lado, en la direccion de la marca. Devuelve cuantos movio.
 export function updateMarkAxes(doc) {
   let n = 0;
   for (const l of Object.values(doc.lines)) {
     const o = markAxisOwner(doc, l), a = doc.pts[l.a], b = doc.pts[l.b], c = o && doc.pts[o.c];
     if (!o || !a || !b || !c) continue;
-    const ang = markAxisAngle(doc, o, l.mc[1]), len = o.r + CM_EXT, dx = Math.cos(ang) * len, dy = Math.sin(ang) * len;
+    const ang = markAxisAngle(doc, o, l.mc[1]), len = o.r + cmExt(doc), dx = Math.cos(ang) * len, dy = Math.sin(ang) * len;
     if (a.x !== c.x - dx || a.y !== c.y - dy || b.x !== c.x + dx || b.y !== c.y + dy) { a.x = c.x - dx; a.y = c.y - dy; b.x = c.x + dx; b.y = c.y + dy; n++; }
   }
   return n;

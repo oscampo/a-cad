@@ -171,4 +171,9 @@ t('los ejes no se dibujan ni se exportan (la marca ya lo hace); copiar el circul
   assert.equal(Object.keys(d.lines).length, n0, 'un eje solo no se copia');
 });
 
+t('en pulgadas (mmu 25,4) la marca sobresale 3 mm, no 3 in', () => {
+  const d = newDoc(); d.mmu = 25.4; const c = addPoint(d, 0, 0), ci = addCircle(d, c, 0.5); d.circles[ci].cm = true;
+  const [m] = centerMarks(d); assert.ok(Math.abs(m.len - (0.5 + 3 / 25.4)) < 1e-12, String(m.len));
+});
+
 console.log(`${passed} pruebas`);

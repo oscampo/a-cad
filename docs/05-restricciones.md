@@ -142,7 +142,7 @@ Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedarí
 - **Restricciones y cotas repetidas**: mismo tipo, mismas referencias y mismo valor.
 - **Aristas dibujadas dos veces**: el mismo trazo repetido.
 - **Puntos coincidentes**: dos puntos distintos en la misma posición, que impiden que las aristas se encadenen.
-- **Puntos que nadie usa** y **líneas de longitud cero**.
+- **Puntos que nadie usa** y **líneas de longitud cero** (de cada una se listan las restricciones que dependen de ella; quitarla se las lleva).
 - **Direcciones sobrantes**: paralela, perpendicular, colineal, horizontal o vertical que ya se deduce de las otras (por ejemplo, las cuatro perpendiculares de un rectángulo cuando ya hay dos paralelas y una perpendicular). El solver las reporta como conflicto y el dibujo se vuelve lento, y el solver no las encuentra como redundantes. Se calculan al abrir el Diagnóstico, sin solver, y quitarlas es seguro. Las **direcciones contradictorias** (paralela y perpendicular a la vez) son un conflicto real y no se reparan solas.
 - **Restricciones redundantes** y **Restricciones que no caben con el resto**: se buscan aparte con **Buscar redundantes**, porque usan el solver y en un dibujo grande pueden tardar unos segundos (más si el dibujo no resuelve). Las segundas son la causa real de un «hay conflicto»: cuando el dibujo no resuelve, el solver culpa a decenas de restricciones, pero casi todas solo dependen de unas pocas. Se detectan quitando las señaladas, resolviendo el resto y devolviéndolas una a una; la que rompe el dibujo es la culpable. **Quitar y resolver** las quita y deja el dibujo en la geometría que sí resuelve (quitarlas a mano no basta si la geometría guardada ya quedó desajustada).
 

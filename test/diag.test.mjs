@@ -155,4 +155,10 @@ t('direcciones: de dos iguales se conserva la hecha a mano y se quita la de una 
   assert.equal(cat(rep, 'dirClash').fix, null, 'un conflicto real no se repara solo');
   assert.ok(kHand && kc);
 });
+t('líneas en cero: el hallazgo nombra las restricciones que dependen de ellas', () => {
+  const d = newDoc(); const a = addPoint(d, 1, 1), b = addPoint(d, 1, 1), c = addPoint(d, 5, 5), e = addPoint(d, 9, 5);
+  const z = addLine(d, a, b, {}), l = addLine(d, c, e, {});
+  const k = addCon(d, { t: 'PERP', refs: [z, l] });
+  assert.equal(cat(diagnose(d), 'zero').items[0].text, `Línea ${z}: de ella dependen ${k}`);
+});
 console.log(`\n${passed} pruebas ok`);

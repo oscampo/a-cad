@@ -1,4 +1,4 @@
-<!-- es: 682dca8407 -->
+<!-- es: f7556d3978 -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -143,7 +143,7 @@ If applying a dimension or constraint (or dragging) would leave a **line with ze
 - **Repeated constraints and dimensions**: same type, same references and same value.
 - **Edges drawn twice**: the same stroke repeated.
 - **Coincident points**: two different points at the same position, which stop edges from chaining.
-- **Points nobody uses** and **zero-length lines**.
+- **Points nobody uses** and **zero-length lines** (each one lists the constraints that depend on it; removing it removes them too).
 - **Surplus directions**: parallel, perpendicular, collinear, horizontal or vertical that already follows from the others (for example, the four perpendiculars of a rectangle when two parallels and one perpendicular already exist). The solver reports them as a conflict and the drawing gets slow, and the solver does not find them as redundant. They are computed when you open Diagnostics, without the solver, and removing them is safe. **Contradictory directions** (parallel and perpendicular at once) are a real conflict and are not repaired automatically.
 - **Redundant constraints** and **Constraints that do not fit with the rest**: searched separately with **Find redundant**, because they use the solver and on a large drawing they can take a few seconds (more if the drawing does not solve). The second ones are the real cause of a "there is a conflict" message: when the drawing does not solve, the solver blames dozens of constraints, but almost all of them only depend on a few. They are found by removing the blamed ones, solving the rest and putting them back one by one; the one that breaks the drawing is the culprit. **Remove and solve** removes them and leaves the drawing in the geometry that does solve (removing them by hand is not enough if the saved geometry is already out of adjustment).
 

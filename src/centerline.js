@@ -5,7 +5,10 @@
 // como linea ordinaria.
 import { addPoint, addLine } from './model.js';
 
-export const CL_EXT = 3; // lo que sobresale de las aristas en cada extremo, en unidades del dibujo (mm)
+export const CL_EXT = 3; // lo que sobresale de las aristas en cada extremo, en mm (en unidades del dibujo: clExt)
+// mm a unidades del dibujo: con el sistema anglosajon 1 unidad es 1 in (doc.mmu = 25,4) y 3 sin convertir serian 3 in
+const fromMm = (doc, v) => v / (doc?.mmu > 0 ? doc.mmu : 1);
+export const clExt = (doc) => fromMm(doc, CL_EXT);
 export const CL_MAX_DEG = 15; // mas de esto entre las dos aristas ya no es un cilindro (se permite poco: conos suaves)
 
 const dirOf = (doc, l) => { const a = doc.pts[l.a], b = doc.pts[l.b]; const d = Math.hypot(b.x - a.x, b.y - a.y); return d < 1e-9 ? null : { x: (b.x - a.x) / d, y: (b.y - a.y) / d }; };
@@ -13,7 +16,7 @@ const dirOf = (doc, l) => { const a = doc.pts[l.a], b = doc.pts[l.b]; const d = 
 // Eje entre dos lineas casi paralelas: { a, b, deg, c, u, s0, s1 } o null. El eje pasa a media distancia y cubre las dos aristas mas ext por cada
 // lado (ext: un numero para los dos extremos o [e0, e1]). c = punto por el que pasa, u = su direccion unitaria, s0 y s1 = donde empiezan y acaban
 // las aristas medidos desde c a lo largo de u (sin la extension).
-export function axisBetween(doc, la, lb, ext = CL_EXT) {
+export function axisBetween(doc, la, lb, ext = clExt(doc)) {
   const [e0, e1] = Array.isArray(ext) ? ext : [ext, ext];
   const A = doc.lines[la], B = doc.lines[lb];
   if (!A || !B) return null;
@@ -35,7 +38,7 @@ export function axisBetween(doc, la, lb, ext = CL_EXT) {
 }
 
 // Crea la linea de centro entre dos aristas. Devuelve { ok, id } o { ok:false, msg }.
-export function addCenterline(doc, la, lb, ext = CL_EXT) {
+export function addCenterline(doc, la, lb, ext = clExt(doc)) {
   if (la === lb) return { ok: false, msg: 'Elige dos líneas distintas' };
   const ax = axisBetween(doc, la, lb, ext);
   if (!ax) return { ok: false, msg: 'Las líneas no tienen longitud' };
@@ -46,7 +49,7 @@ export function addCenterline(doc, la, lb, ext = CL_EXT) {
   return { ok: true, id };
 }
 
-const EPS = 1e-9, MIN_LEN = 0.2; // la linea no puede quedar casi sin largo
+const EPS = 1e-9, MIN_LEN = 0.2; // mm // la linea no puede quedar casi sin largo
 
 // Recoloca los extremos de todas las lineas de centro segun sus aristas. Una linea de centro cuya arista ya no existe se suelta (queda ordinaria).
 // Los extremos se pueden arrastrar para alargar o acortar el eje: si las aristas no cambiaron desde el ultimo calculo (axp) y un extremo se movio,
@@ -59,7 +62,7 @@ export function updateCenterlines(doc) {
     const [la, lb] = l.axis;
     if (!doc.lines[la] || !doc.lines[lb]) { delete l.axis; delete l.axe; delete l.axp; delete l.axext; continue; }
     const a = doc.pts[l.a], b = doc.pts[l.b];
-    let e = l.axe || [l.axext ?? CL_EXT, l.axext ?? CL_EXT];
+    let e = l.axe || [l.axext ?? clExt(doc), l.axext ?? clExt(doc)];
     let ax = axisBetween(doc, la, lb, e);
     if (!ax || !a || !b) continue;
     const p = l.axp;
@@ -67,7 +70,7 @@ export function updateCenterlines(doc) {
     if (same && (Math.abs(a.x - p[0]) > EPS || Math.abs(a.y - p[1]) > EPS || Math.abs(b.x - p[2]) > EPS || Math.abs(b.y - p[3]) > EPS)) {
       const sa = (a.x - ax.c.x) * ax.u.x + (a.y - ax.c.y) * ax.u.y, sb = (b.x - ax.c.x) * ax.u.x + (b.y - ax.c.y) * ax.u.y;
       let e0 = ax.s0 - sa, e1 = sb - ax.s1;
-      if (ax.s1 + e1 - (ax.s0 - e0) < MIN_LEN) { e0 = e[0]; e1 = e[1]; } // arrastrados uno contra otro: se ignora
+      if (ax.s1 + e1 - (ax.s0 - e0) < fromMm(doc, MIN_LEN)) { e0 = e[0]; e1 = e[1]; } // arrastrados uno contra otro: se ignora
       e = [e0, e1]; ax = axisBetween(doc, la, lb, e);
       l.axe = e; delete l.axext;
     }

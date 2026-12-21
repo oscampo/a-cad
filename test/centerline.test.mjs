@@ -150,4 +150,12 @@ t('restricciones con la linea de centro se cumplen de verdad: punto sobre ella, 
   }
 });
 
+t('en pulgadas (mmu 25,4) la linea de centro sobresale 3 mm, no 3 in', () => {
+  const d = newDoc(); d.mmu = 25.4;
+  const line = (x) => addLine(d, addPoint(d, x, 0), addPoint(d, x, 2));
+  const r = addCenterline(d, line(0), line(1)); assert.ok(r.ok);
+  const a = d.pts[d.lines[r.id].a], b = d.pts[d.lines[r.id].b];
+  assert.ok(Math.abs(Math.abs(b.y - a.y) - (2 + 6 / 25.4)) < 1e-9, String(Math.abs(b.y - a.y)));
+});
+
 console.log(`\n${passed} pruebas pasaron`);

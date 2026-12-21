@@ -61,6 +61,9 @@ export function zeroLines(doc, tol = 1e-6) {
   return Object.entries(doc.lines).filter(([id, l]) => doc.pts[l.a] && doc.pts[l.b] && Math.hypot(doc.pts[l.a].x - doc.pts[l.b].x, doc.pts[l.a].y - doc.pts[l.b].y) < tol && !isGen(doc, id)).map(([id]) => id);
 }
 
+// Las lineas en cero y las restricciones que leen cada una (su direccion no existe: paralela, perpendicular, angulo, punto sobre ella… quedan sin sentido)
+export const zeroLineDeps = (doc) => zeroLines(doc).map((id) => ({ id, cons: Object.entries(doc.cons).filter(([, k]) => !k.ref && k.refs.includes(id)).map(([c]) => c) }));
+
 // Lista de categorías con hallazgos. Cada una: { id, title, note, items: [{ text, sel, fix?: { label, run(doc) -> mensaje } }], fix: { label, run(doc) -> mensaje } | null }.
 export function diagnose(doc, redundant = { removable: [], dims: [], clash: [] }) {
   const out = [];
@@ -127,11 +130,11 @@ export function diagnose(doc, redundant = { removable: [], dims: [], clash: [] }
     fix: orphAuto.length ? { label: `Quitar los automáticos (${orphAuto.length})`, run: (d) => { deleteItems(d, orphAuto.filter((id) => d.pts[id]).map((id) => ({ k: 'pt', id }))); return `${orphAuto.length} punto(s) quitado(s)`; } } : null,
   });
 
-  const zl = zeroLines(doc);
+  const zd = zeroLineDeps(doc), zl = zd.map((z) => z.id);
   add({
     id: 'zero', title: 'Líneas de longitud cero',
-    note: 'Sus dos extremos están en el mismo lugar: no se ven y confunden al solver.',
-    items: zl.map((id) => ({ text: `Línea ${id}`, sel: [{ k: 'ln', id }], fix: { label: 'Quitar', run: (d) => { deleteItems(d, [{ k: 'ln', id }]); return '1 línea quitada'; } } })),
+    note: 'Sus dos extremos están en el mismo lugar: no se ven y no tienen dirección. Si de una dependen restricciones, pueden impedir poner cotas; quitarla se lleva esas restricciones, así que si las quieres conservar separa antes sus extremos.',
+    items: zd.map(({ id, cons }) => ({ text: cons.length ? `Línea ${id}: de ella dependen ${cons.join(', ')}` : `Línea ${id}`, sel: [{ k: 'ln', id }], fix: { label: 'Quitar', run: (d) => { deleteItems(d, [{ k: 'ln', id }]); return '1 línea quitada'; } } })),
     fix: { label: 'Quitar todas', run: (d) => { deleteItems(d, zl.filter((id) => d.lines[id]).map((id) => ({ k: 'ln', id }))); return `${zl.length} línea(s) quitada(s)`; } },
   });
   return out;

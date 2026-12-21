@@ -14,8 +14,8 @@ export const DIM_FS = 12;
 export const dimGain = (k) => (k?.fs > 0 ? k.fs / DIM_FS : 1);
 // Cotas con la letra de los textos (doc.dimText, en Configuracion): la altura va en unidades del dibujo, como la de un texto
 // (k.th, o la del documento, doc.dimH) y todo escala con el zoom. Sin el ajuste, k.fs en px de pantalla (como antes).
-export const DIM_H0 = 3.5; // altura por defecto (unidades del dibujo) si el documento no tiene una
-export const dimH = (doc, k) => (k?.th > 0 ? k.th : doc?.dimH > 0 ? doc.dimH : DIM_H0);
+export const DIM_H0 = 3.5; // altura por defecto (mm) si el documento no tiene una
+export const dimH = (doc, k) => (k?.th > 0 ? k.th : doc?.dimH > 0 ? doc.dimH : DIM_H0 / (doc?.mmu > 0 ? doc.mmu : 1));
 export const dimGainV = (doc, k, view) => (doc?.dimText ? (dimH(doc, k) * view.s) / DIM_FS : dimGain(k));
 import { DIAM, DEPTH, CBORE, CSINK, SYMS, diamGeom, splitSyms, hasSyms, symOps, symAdvance } from './symbols.js';
 export { DIAM, DEPTH, CBORE, CSINK, SYMS, diamGeom, splitSyms, hasSyms, symOps, symAdvance };
