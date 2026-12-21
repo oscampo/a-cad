@@ -1,0 +1,74 @@
+// Marco de tolerancia \frame{celda | celda | ...} en el motor de texto (mathlayout.js): cajas en linea, sin glifos, tambien en SVG y DXF.
+import assert from 'node:assert/strict';
+import { frameSpans, frameCells, hasFrame, layoutText } from '../src/mathlayout.js';
+import { newDoc, addPoint, addLine, addCon, addText } from '../src/model.js';
+import { exportSVG, exportDXF } from '../src/export.js';
+let passed = 0;
+const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
+const measure = (s) => s.length * 0.5;
+const rects = (m) => m.prims.filter((p) => p.k === 'p' && p.pts.length === 5 && p.pts[0][0] === p.pts[4][0] && p.pts[0][1] === p.pts[4][1]);
+
+t('frameSpans: encuentra los marcos, empareja llaves de adentro y deja sin cierre como texto', () => {
+  assert.deepEqual(frameSpans('a \\frame{x | y} b').map((f) => f.src), ['x | y']);
+  assert.deepEqual(frameSpans('\\frame{A}\\frame{B}').map((f) => f.src), ['A', 'B']);
+  assert.deepEqual(frameSpans('\\frame{a {b} c}').map((f) => f.src), ['a {b} c']);
+  assert.deepEqual(frameSpans('\\frame{sin cierre'), []);
+  assert.deepEqual(frameSpans('\\\\frame{no}'), [], 'barra escapada');
+  assert.equal(hasFrame('x \\frame{A}'), true); assert.equal(hasFrame('frame'), false);
+});
+
+t('frameCells: celdas por barras de primer nivel, recortadas', () => {
+  assert.deepEqual(frameCells(' \\position | ⌀0,1 \\mmc | A '), ['\\position', '⌀0,1 \\mmc', 'A']);
+  assert.deepEqual(frameCells('25'), ['25'], 'una celda sola');
+  assert.deepEqual(frameCells('a {x|y} | b'), ['a {x|y}', 'b'], 'la barra dentro de llaves no parte');
+});
+
+t('un marco es una caja en linea: un cuadro, un separador por celda de mas y el texto fuera intacto', () => {
+  const m = layoutText('Pos \\frame{\\position | ⌀0,1 | A} fin', measure, '');
+  assert.equal(rects(m).length, 1);
+  const seps = m.prims.filter((p) => p.k === 'p' && p.pts.length === 2 && p.pts[0][0] === p.pts[1][0] && Math.abs(p.pts[1][1] - p.pts[0][1] - 1.44) < 1e-9);
+  assert.equal(seps.length, 2, 'tres celdas, dos separadores');
+  const txt = m.prims.filter((p) => p.k === 't').map((p) => p.s).join('');
+  assert.ok(txt.includes('Pos ') && txt.includes('fin') && txt.includes('0,1') && txt.includes('A'));
+  assert.ok(!txt.includes('\\'), 'sin barras en lo dibujado');
+});
+
+t('el alto del marco es 2H y crece la linea; sin marco la linea conserva su altura', () => {
+  const con = layoutText('\\frame{A}', measure, ''), sin = layoutText('A', measure, '');
+  assert.ok(con.hh > sin.hh);
+  const r = rects(con)[0], ys = r.pts.map((p) => p[1]);
+  assert.ok(Math.abs(Math.max(...ys) - Math.min(...ys) - 1.44) < 1e-9, 'H = 0,72 em, alto 2H');
+});
+
+t('una celda con simbolos de modificador se dibuja con trazos (circulo + letra)', () => {
+  const a = layoutText('\\frame{A}', measure, ''), b = layoutText('\\frame{A \\mmc}', measure, '');
+  assert.ok(b.prims.length > a.prims.length + 1);
+  assert.ok(b.w > a.w);
+});
+
+t('marco sin cerrar queda como texto', () => {
+  const m = layoutText('Sin cierre \\frame{\\flatness | 0,1', measure, '');
+  assert.ok(m.prims.filter((p) => p.k === 't').map((p) => p.s).join('').includes('\\frame{'));
+});
+
+t('SVG y DXF: el marco sale como lineas, sin glifos de simbolos', () => {
+  const d = newDoc();
+  addText(d, addPoint(d, 0, 0), 'Pos \\frame{\\position | ⌀0,1 \\mmc | A}', { h: 6 });
+  const svg = exportSVG(d, 1), dxf = exportDXF(d, 1);
+  assert.ok(/<polyline|<path/.test(svg));
+  assert.equal(/[\u2316\u24C2\u2300]/.test(svg), false, 'SVG sin glifos');
+  assert.equal(/[\u2316\u24C2\u2300]/.test(dxf), false, 'DXF sin glifos');
+  assert.ok((dxf.match(/LWPOLYLINE|POLYLINE|LINE/g) || []).length >= 4, 'el marco como lineas en el DXF');
+});
+
+t('cota con marco en su etiqueta: SVG y DXF lo llevan como lineas, no como texto con barras', () => {
+  const d = newDoc(), a = addPoint(d, 0, 0), b = addPoint(d, 20, 0);
+  addCon(d, { t: 'DIST', refs: [a, b], v: 20, lbl: '"<> \\frame{\\flatness | 0,05}"' });
+  const svg = exportSVG(d, 1), dxf = exportDXF(d, 1);
+  assert.equal(svg.includes('\\frame'), false, 'SVG sin el codigo del marco');
+  assert.equal(dxf.includes('\\frame'), false, 'DXF sin el codigo del marco');
+  assert.ok((svg.match(/<path /g) || []).length >= 3, 'cuadro, separador y simbolo como rutas');
+  assert.ok(svg.includes('0,05'));
+});
+
+console.log(`\n${passed} pruebas OK`);

@@ -274,6 +274,12 @@ Los símbolos no salen de la fuente: se dibujan con trazos, con las proporciones
 
 Los 14 símbolos de característica de **ISO 1101** se escriben igual, con la barra, y se dibujan con trazos: `\straightness` ⏤ rectitud, `\flatness` ⏥ planitud, `\circularity` circularidad, `\cylindricity` ⌭ cilindricidad, `\profileline` ⌒ perfil de línea, `\profilesurface` ⌓ perfil de superficie, `\parallelism` ⫽ paralelismo, `\perpendicularity` ⟂ perpendicularidad, `\angularity` angularidad, `\position` ⌖ posición, `\concentricity` (o `\coaxiality`) ◎ concentricidad y coaxialidad, `\symmetry` ⌯ simetría, `\runout` alabeo circular y `\totalrunout` ⌰ alabeo total. Los que no tienen un carácter propio (circularidad, angularidad y alabeo circular, para no confundirlos con el círculo, el ángulo y la flecha de siempre) se quedan como `\nombre` en el texto y se ven como símbolo en el dibujo. El botón **Símbolos** de los campos de texto los inserta. Las proporciones salen de la tabla 1 de ISO 1101:1983; el marco de tolerancia (el recuadro con el valor y las referencias) aún no está.
 
+### Marco de tolerancia
+
+`\frame{celda | celda | ...}` dibuja un **marco de tolerancia** (ISO 1101) en una **etiqueta de cota**, una **línea indicativa** o un **texto**: un rectángulo de alto 2H (H es la altura de las cifras) dividido en celdas por las barras `|`. Cada celda lleva texto y símbolos (`\nombre` o su carácter): `\frame{\position | ⌀0,1 \mmc | A | B}` es una tolerancia de posición de ⌀0,1 en máximo material respecto a los datums A y B. Una celda sola, `\frame{25}`, es una cota teóricamente exacta y `\frame{A}`, un datum. El marco es una caja en línea: puede ir entre texto (`Posición \frame{...} en 4 agujeros`), en una etiqueta de cota junto a `<>`, y se dibuja con trazos igual en pantalla, SVG y DXF. Un `\frame{` sin su `}` queda como texto.
+
+Los modificadores de **ISO 2692** son símbolos más: `\mmc` Ⓜ máximo material, `\lmc` Ⓛ mínimo material y `\proj` Ⓟ zona proyectada.
+
 ## Tamaño de letra de las cotas
 
 **Tamaño de letra de las cotas**: con **Configuración → Cotas con la letra de los textos** (activada en los documentos nuevos), la letra de las cotas se mide como la de los textos.

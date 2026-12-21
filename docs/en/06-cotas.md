@@ -1,4 +1,4 @@
-<!-- es: 000d8d0b27 -->
+<!-- es: 20354558d7 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -274,6 +274,12 @@ The symbols do not come from the font: they are drawn with strokes, with the pro
 ### Geometric tolerances
 
 The 14 characteristic symbols of **ISO 1101** are typed the same way, with the backslash, and drawn with strokes: `\straightness` ⏤, `\flatness` ⏥, `\circularity`, `\cylindricity` ⌭, `\profileline` ⌒, `\profilesurface` ⌓, `\parallelism` ⫽, `\perpendicularity` ⟂, `\angularity`, `\position` ⌖, `\concentricity` (or `\coaxiality`) ◎, `\symmetry` ⌯, `\runout` and `\totalrunout` ⌰. Those without a character of their own (circularity, angularity and circular run-out, so they are not mixed up with the ordinary circle, angle and arrow) stay as `\name` in the text and show as the symbol in the drawing. The **Symbols** button of the text fields inserts them. The proportions come from table 1 of ISO 1101:1983; the tolerance frame (the box with the value and datums) is not there yet.
+
+### Tolerance frame
+
+`\frame{cell | cell | ...}` draws a **tolerance frame** (ISO 1101) in a **dimension label**, a **leader line** or a **text**: a rectangle 2H high (H is the digit height) divided into cells by the `|` bars. Each cell holds text and symbols (`\name` or its character): `\frame{\position | ⌀0,1 \mmc | A | B}` is a position tolerance of ⌀0.1 at maximum material with respect to datums A and B. A single cell, `\frame{25}`, is a theoretically exact dimension and `\frame{A}` a datum. The frame is an inline box: it can sit among text (`Position \frame{...} on 4 holes`), in a dimension label next to `<>`, and it is drawn with strokes the same on screen, in SVG and in DXF. A `\frame{` without its `}` stays as text.
+
+The **ISO 2692** modifiers are more symbols: `\mmc` Ⓜ maximum material, `\lmc` Ⓛ least material and `\proj` Ⓟ projected zone.
 
 ## Dimension font size
 

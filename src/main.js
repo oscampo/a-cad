@@ -33,7 +33,7 @@ import { layoutTable, evalAt, ZONES, zoneStyle, frameStyle } from './tables.js';
 import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarGroups, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
-import { textValue, hasMath } from './text.js';
+import { textValue, hasMath, hasFrame } from './text.js';
 import { migrateSubscripts } from './migrate.js'; // «nombre_(texto)» -> «nombre_{texto}» al abrir un dibujo anterior
 import { shownAs } from './copytext.js'; // Copiar los resultados de los textos (legible, LaTeX, A-CAD)
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
@@ -1937,7 +1937,7 @@ function mathLabel(c, src, x, y, id, color, px = 12, edge = null, font = '') {
   if (id) labelHits.push({ x: bx, y: by, w, h, id });
 }
 function label(c, text, x, y, id, color, italic = false, underline = false, px = 12, edge = null, font = '') {
-  if (lblIsMath(text)) { mathLabel(c, text, x, y, id, color, px, edge, font); return; }
+  if (lblIsMath(text) || hasFrame(text)) { mathLabel(c, text, x, y, id, color, px, edge, font); return; }
   c.save();
   c.font = `${italic ? 'italic ' : ''}${px * dpr}px ${font ? fontCss(font) : '-apple-system, system-ui, sans-serif'}`;
   c.textBaseline = 'middle'; c.textAlign = 'center';

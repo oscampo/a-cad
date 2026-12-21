@@ -1,6 +1,6 @@
 import { visibleDoc, hatchLoops, allLtypes, arcOf, arcSamples, splinePolyline, ellipsePolyline } from './model.js';
 import { dashFromPattern, norm, splineBezier } from './geom.js';
-import { textFrame, textCorners, textPose, shownText, textValue, runsOf, plainText, framePrims, LINE_SPACING, fontCss, TEXT_BG_PAD } from './text.js';
+import { textFrame, textCorners, textPose, shownText, textValue, runsOf, plainText, framePrims, hasFrame, LINE_SPACING, fontCss, TEXT_BG_PAD } from './text.js';
 import { vecArrow } from './vectors.js';
 import { centerMarks, CM_W, cmDirs, isMarkAxis } from './centers.js';
 import { layoutDim, lblIsMath, lblPlain, leadBody, leadBodies, leadLabelPlace, ARROW, ARROW_HW, DIAM, hasSyms, splitSyms, symOps } from './dims.js';
@@ -48,7 +48,15 @@ function withLeadTexts(doc) {
   return { doc: { ...doc, pts }, extra };
 }
 const lblTxt = (t) => (lblIsMath(t) ? lblPlain(t) : t); // una etiqueta con formula va como texto plano en el SVG
+// Etiqueta de cota con marco \frame{...}: sale del motor de texto, como los textos y las lineas indicativas. Primitivas en px del layout
+// (y hacia abajo) con su origen en el centro de la caja; cx: ese centro (el borde cercano a la llamada manda, como en pantalla)
+function frameLabel(l) {
+  const px = l.px || 12, t = { text: lblTxt(l.text), h: px, anchor: 'mc', ...(l.font ? { font: l.font } : {}) }, f = textFrame(t, approx, 'mc');
+  const cx = l.edge === 'l' ? l.x + 4 * px / 12 + f.w / 2 : l.edge === 'r' ? l.x - 4 * px / 12 - f.w / 2 : l.x;
+  return { cx, cy: l.y, prims: framePrims(f, t), w: f.w, h: f.hh };
+}
 const labelBox = (l) => {
+  if (hasFrame(lblTxt(l.text))) { const F = frameLabel(l), g = (l.px || 12) / 12; return { x: F.cx - F.w / 2 - 4 * g, y: F.cy - F.h / 2 - 2 * g, w: F.w + 8 * g, h: F.h + 4 * g }; }
   const g = (l.px || 12) / 12, w = 0.6 * 12 * g * lblTxt(l.text).length + 8 * g, h = 18 * g;
   return { x: l.edge === 'l' ? l.x : l.edge === 'r' ? l.x - w : l.x - w / 2, y: l.y - h / 2, w, h };
 };
@@ -89,7 +97,12 @@ function dimSvg(L, color, leadAttrs = null) {
     const b = labelBox(L.label);
     out.push(`<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="3" fill="#fff" fill-opacity="0.85"/>`);
     const lt = lblTxt(L.label.text), px = L.label.px || 12, ff = L.label.font ? fontCss(L.label.font).replace(/"/g, "'") : 'sans-serif';
-    if (hasSyms(lt)) { // simbolos (⌀ ↧ ⌴ ⌵): van como vectores, de la altura de las cifras (no el glifo de la fuente, que cambia de una a otra o no existe)
+    if (hasFrame(lt)) { // marco de tolerancia: textos en su linea base y trazos como rutas, con el motor de texto
+      const F = frameLabel(L.label);
+      out.push(`<g transform="translate(${n(F.cx)} ${n(F.cy)})" fill="${color}">${F.prims.map((p) => (p.k === 't'
+        ? `<text x="${n(p.x)}" y="${n(-p.y)}" font-size="${n(p.size)}" font-family="${fontCss(p.font).replace(/"/g, "'")}"${p.it ? ' font-style="italic"' : ''}${p.bold ? ' font-weight="bold"' : ''}>${esc(p.s)}</text>`
+        : `<path d="M${p.pts.map(([x, y]) => `${n(x)} ${n(-y)}`).join(' L')}" fill="none" stroke="${color}" stroke-width="${n(Math.max(p.lw, 0.5))}" stroke-linecap="round" stroke-linejoin="round"/>`)).join('')}</g>`);
+    } else if (hasSyms(lt)) { // simbolos (⌀ ↧ ⌴ ⌵): van como vectores, de la altura de las cifras (no el glifo de la fuente, que cambia de una a otra o no existe)
       const H = 0.72 * px, gapS = 0.16 * H, segs = splitSyms(lt);
       const items = segs.map((g, k) => g.sym ? { ...g, ...symOps(g.sym, H), g0: k > 0 && !/\s$/.test(segs[k - 1].s || '') ? gapS : 0, g1: k < segs.length - 1 && !/^\s/.test(segs[k + 1].s || '') ? gapS : 0 } : { ...g, w: approx(g.s) * px, g0: 0, g1: 0 });
       const total = items.reduce((a, it) => a + it.g0 + it.w + it.g1, 0);
@@ -308,7 +321,13 @@ export function exportDXF(doc, viewScale = 5, vis = {}) {
       g(0, 'SOLID'); g(8, '0');
       P.forEach(([px, py], i) => { g(10 + i, mx(px)); g(20 + i, my(py)); g(30 + i, 0); });
     }
-    if (L.label && !L.label.model) {
+    if (L.label && !L.label.model && hasFrame(lblTxt(L.label.text))) { // marco de tolerancia: textos y lineas, con el motor de texto
+      const F = frameLabel(L.label);
+      for (const p of F.prims) {
+        if (p.k === 't') { g(0, 'TEXT'); g(8, '0'); g(10, mx(F.cx + p.x)); g(20, my(F.cy - p.y)); g(30, 0); g(40, p.size / S); g(1, p.s.replace(/\s+/g, ' ')); }
+        else poly(p.pts.map(([x, y]) => ({ x: mx(F.cx + x), y: my(F.cy - y) })), false);
+      }
+    } else if (L.label && !L.label.model) {
       g(0, 'TEXT'); g(8, '0'); g(10, mx(L.label.x)); g(20, my(L.label.y)); g(30, 0); g(40, (11 * (L.label.px || 12)) / 12 / S); g(1, (L.label.underline ? '%%u' : '') + lblTxt(L.label.text).replace(/\u2300/g, '%%c'));
       if (L.label.italic) g(51, 15); // cota de referencia: oblicuo
       const ex = L.label.edge === 'l' ? L.label.x + 4 * (L.label.px || 12) / 12 : L.label.edge === 'r' ? L.label.x - 4 * (L.label.px || 12) / 12 : L.label.x; // el borde cercano a la llamada: alineado a la izquierda o a la derecha

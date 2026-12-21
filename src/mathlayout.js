@@ -337,6 +337,51 @@ function symPrims(sym, cx, base, sz, col) {
   }
   return out;
 }
+// ---- marco de tolerancia: «\frame{celda | celda | ...}» ----
+// Cada celda lleva texto y simbolos (\nombre o su caracter); una celda sola es una cota teoricamente exacta o un datum. Alto del marco 2H
+// y celdas con H/2 de margen a cada lado, con H la altura de las cifras (ISO 1101). El cuadro es una caja en linea, como una formula.
+const FRAME_TAG = '\\frame{';
+export const hasFrame = (s) => typeof s === 'string' && s.includes(FRAME_TAG);
+// Los «\frame{...}» de una linea: [{ a, b, src }] (a..b es todo el cierre incluido). Las llaves de adentro se emparejan; «\\frame» (barra escapada) no cuenta.
+export function frameSpans(s) {
+  const out = [];
+  for (let i = s.indexOf(FRAME_TAG); i >= 0; i = s.indexOf(FRAME_TAG, i + 1)) {
+    if (s[i - 1] === '\\') continue;
+    let d = 1, j = i + FRAME_TAG.length;
+    for (; j < s.length && d; j++) { if (s[j] === '{') d++; else if (s[j] === '}') d--; }
+    if (d) break; // sin cierre: queda como texto
+    out.push({ a: i, b: j, src: s.slice(i + FRAME_TAG.length, j - 1) });
+    i = j - 1;
+  }
+  return out;
+}
+// Las celdas de un marco: se parten en las barras «|» de primer nivel
+export function frameCells(src) {
+  const out = []; let d = 0, from = 0;
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] === '{') d++; else if (src[i] === '}') d--; else if (src[i] === '|' && !d) { out.push(src.slice(from, i)); from = i + 1; }
+  }
+  out.push(src.slice(from));
+  return out.map((c) => c.trim());
+}
+function layoutFrame(src, measure, font) {
+  const H = SYM_H, pad = H / 2, lw = 0.07, cy = -H / 2, top = cy - H, bot = cy + H, ops = [];
+  let x = 0;
+  const cells = frameCells(src);
+  cells.forEach((c, k) => {
+    let px = x + pad;
+    for (const g of c ? splitSyms(c) : []) {
+      if (g.sym) { const adv = symAdvance(g.sym, H); ops.push(...symPrims(g.sym, px + adv / 2, 0, 1)); px += adv; }
+      else { const w = measure(g.s, font, false); ops.push({ k: 't', s: g.s, x: px, y: 0, sz: 1, w, it: false, font }); px += w; }
+    }
+    x = px + pad;
+    if (k < cells.length - 1) ops.push({ k: 'p', pts: [[x, top], [x, bot]], lw });
+  });
+  ops.push({ k: 'p', pts: [[0, top], [x, top], [x, bot], [0, bot], [0, top]], lw });
+  return pad_(shiftOps(ops, 0.08), x, 0.16);
+}
+const shiftOps = (ops, dx) => ops.map((o) => (o.k === 't' ? { ...o, x: o.x + dx } : { ...o, pts: o.pts.map(([x, y]) => [x + dx, y]) }));
+const pad_ = (ops, w, gap) => ({ w: w + gap, a: 1.5 * SYM_H, d: 0.5 * SYM_H, ops });
 export function layoutText(text, measure0, font, opt = {}) {
   const measure = symMeasure(measure0);
   let m = CACHE.get(measure0);
@@ -509,8 +554,16 @@ function compute(text, measure, font, opt = {}) {
   const fnNum = new Map();
   const ictx = { refs: new Map(), fn: (id) => { if (!fnNum.has(id)) fnNum.set(id, fnNum.size + 1); return fnNum.get(id); } };
   const txtItem = (p) => ({ k: 't', runs: md ? mdInline(p, ictx).flatMap((r) => runsOf(r.s).map((u) => ({ ...r, s: u.s, it: r.it || u.it }))) : runsOf(p).map((u) => ({ s: u.s, it: u.it })) });
+  // un trozo de texto de una linea: lo que va fuera de un marco \frame{...} es texto, y cada marco una caja en linea
+  const txtItems = (p) => {
+    if (!hasFrame(p)) return p ? [txtItem(p)] : [];
+    const out = []; let at = 0;
+    for (const f of frameSpans(p)) { if (f.a > at) out.push(txtItem(p.slice(at, f.a))); out.push({ k: 'm', box: layoutFrame(f.src, measure, font) }); at = f.b; }
+    if (at < p.length) out.push(txtItem(p.slice(at)));
+    return out;
+  };
   // los tramos de una sola linea (celdas, notas): texto y formulas en linea
-  const itemsOf = (str) => splitMath(str).flatMap((tk) => (tk.t === 'txt' ? (tk.s ? [txtItem(tk.s)] : []) : [{ k: 'm', box: layoutMath(noIT(tk.src), false, measure) }]));
+  const itemsOf = (str) => splitMath(str).flatMap((tk) => (tk.t === 'txt' ? txtItems(tk.s) : [{ k: 'm', box: layoutMath(noIT(tk.src), false, measure) }]));
 
   // un bloque de texto: parrafos, listas, citas y formulas
   const mdRows = (src) => {
@@ -518,7 +571,7 @@ function compute(text, measure, font, opt = {}) {
     // un trozo de texto plano; al comienzo de una linea, su forma de bloque (titulo, lista, cita, raya)
     const addTxt = (p) => {
       if (md && !cur.length && !blk) { blk = mdBlock(p); p = blk.callout ? blk.rest || calloutOf(blk.callout).label : blk.rest ?? ''; }
-      if (p) cur.push(txtItem(p));
+      if (p) cur.push(...txtItems(p));
     };
     const endRow = (o = {}) => { rows.push({ items: cur, blk, ...o }); cur = []; blk = null; };
     for (const tk of splitMath(src)) {

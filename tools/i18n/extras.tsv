@@ -556,3 +556,6 @@ Los símbolos van en «Texto de la cota», no en el valor	Symbols go in «Dimens
 Lo que agregaste ya estaba determinado: las cotas quedaron de referencia y las relaciones no se agregaron	What you added was already determined: the dimensions became reference dimensions and the relations were not added
 Esa cota ya estaba determinada por otras relaciones: queda como cota de referencia (solo mide)	That dimension was already determined by other relations: it stays as a reference dimension (measure only)
 Esa relación ya se cumple por otras que hay en el dibujo: no se agregó	That relation already holds because of others in the drawing: it was not added
+Condición de máximo material (M)	Maximum material condition (M)
+Condición de mínimo material (L)	Least material condition (L)
+Zona de tolerancia proyectada (P)	Projected tolerance zone (P)
