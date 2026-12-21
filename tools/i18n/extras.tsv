@@ -580,3 +580,5 @@ Remate	End
 Flecha	Arrow
 Triángulo de datum (vacío)	Datum triangle (empty)
 Triángulo de datum (relleno)	Datum triangle (filled)
+«{0}» no es una instancia de una clase, no tiene «{1}»	«{0}» is not an instance of a class, it has no «{1}»
+«{0}_({1})» no admite «.{2}» aquí: guarda el elemento en una variable (o:{3}_({4})) y lee o.{5}	«{0}_({1})» does not accept «.{2}» here: store the element in a variable (o:{3}_({4})) and read o.{5}

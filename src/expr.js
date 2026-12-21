@@ -321,6 +321,15 @@ function tokenize(src, vars = null, loose = false) {
       const pm = /^\.(x|y|L|len|ang|r|d)(?![A-Za-z0-9_])/.exec(src.slice(i)), nm = last.t === 'idx' ? last.base + '_' + last.src : last.v;
       if (pm && String(nm).includes('_')) throw new Error(`«${nm}${pm[0]}»: un nombre con guion bajo es un elemento (un índice), no lleva «${pm[0]}». Guarda el punto en un nombre sin guion bajo (q) y lee q${pm[0]}`);
     }
+    if (c === '.' && last && last.t === 'var' && vars && !vars[last.v]?.fn) { // «o.q» con o un numero, un vector u otra cosa que no es una instancia, o «a.p.z» con a.p una instancia sin «z»
+      const mq = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)/.exec(src.slice(i));
+      if (mq && vars[last.v]?.gen?.k === 'ob') throw new Error(`«${last.v}» es ${vars[last.v].gen.cls} y no tiene «${normName(mq[1])}» (atributos: ${Object.keys(vars[last.v].gen.f).join(', ')})`);
+      if (mq && Object.prototype.hasOwnProperty.call(vars, last.v)) throw new Error(`«${last.v}» no es una instancia de una clase, no tiene «${normName(mq[1])}»`);
+    }
+    if (c === '.' && last && last.t === 'idx' && vars) { // «L_(i).p» donde no se puede leer el atributo de un elemento (dentro de una funcion): se guarda el elemento en una variable
+      const mq = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)/.exec(src.slice(i));
+      if (mq) throw new Error(`«${last.base}_(${last.src})» no admite «.${normName(mq[1])}» aquí: guarda el elemento en una variable (o:${last.base}_(${last.src})) y lee o.${normName(mq[1])}`);
+    }
     throw new Error(`Carácter no válido «${c}»`);
   }
   return toks;
