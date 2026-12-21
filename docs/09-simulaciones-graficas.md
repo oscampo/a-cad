@@ -361,6 +361,7 @@ En **Configuración → Biblioteca** marca «Es una biblioteca» y llena su fich
 
 - Nombre.
 - **Alias** (un prefijo corto, p. ej. `UF`).
+- **Unidad**: **mm** o **in**, la unidad en que están escritos los números sin unidad de la biblioteca (8 son 8 mm o 8 in). Se declara de forma explícita al marcar «Es una biblioteca». Al insertarla en un dibujo con otra unidad se avisa y no se cambia ningún número: para que funcione en cualquiera, escribe las longitudes con unidad (`8'mm`).
 - Autor.
 - Descripción.
 - Lo **público**: por defecto, sus funciones y scripts. Lo que esos necesitan viaja también, como privado, y los ejemplos no viajan.

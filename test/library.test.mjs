@@ -1,7 +1,7 @@
 // Bibliotecas (fase 1): definiciones del documento, lo que viaja (publico + dependencias), revision antes de guardar y alias.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addText, addLine } from '../src/model.js';
-import { libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, refsOf, LIB_DIR, libPayload, libPathVariants, oldLibPaths } from '../src/library.js';
+import { libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, refsOf, LIB_DIR, libPayload, libPathVariants, oldLibPaths, libMmu } from '../src/library.js';
 import { qualify, qualifyDef } from '../src/qualify.js';
 import { evalExpr } from '../src/expr.js';
 import { shownText } from '../src/text.js';
@@ -148,6 +148,13 @@ t('la memoria de cálculo distingue una biblioteca de otra (aunque se serialice 
   assert.equal(val(), '$$PR.h(5)=10$$');
   d.texts[bid].lib = mkLib('x*3'); assert.equal(val(), '$$PR.h(5)=15$$', 'otra biblioteca con el mismo alias y la misma versión: otro resultado');
   d.texts[bid].lib = P1; assert.equal(val(), '$$PR.h(5)=10$$', 'volver a la anterior (un deshacer) da el de antes');
+});
+
+t('unidad de la biblioteca: la declarada manda; sin declarar, la del sistema de su documento; las antiguas son mm', () => {
+  assert.equal(libMmu({ lib: { unit: 'in' } }), 25.4); assert.equal(libMmu({ lib: { unit: 'mm' }, mmu: 25.4 }), 1);
+  assert.equal(libMmu({ lib: {}, mmu: 25.4 }), 25.4); assert.equal(libMmu({ lib: {} }), 1); assert.equal(libMmu({}), 1);
+  const d = newDoc(); d.lib = { on: true, name: 'U', alias: 'U', exports: [], unit: 'in' };
+  assert.equal(libPayload(d).mmu, 25.4); d.lib.unit = 'mm'; d.mmu = 25.4; assert.equal(libPayload(d).mmu, 1);
 });
 
 console.log(`\n${passed} pruebas de bibliotecas pasaron`);
