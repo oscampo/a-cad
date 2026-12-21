@@ -223,5 +223,15 @@ t('un parámetro que se llama como una instancia del dibujo: no se cuelan sus at
   assert.deepEqual(textProblems(d, ok), []);
   assert.match(textProblems(d, a)[0], /Droid recibe como máximo 0 atributo/);
   assert.match(textProblems(d, b)[0], /^R2D2\.hi\(\): «R2D2» no se pudo calcular \(.*Droid recibe/);
-  console.log('textProblems ok');
+  const CAB = '%class A(p; v):\n  A.id(self):\n    self', CBB = '%class B(q; w):\n  B.id(self):\n    self';
+t('leer un atributo de otra clase o de algo que no es una instancia da un mensaje claro, también en una función', () => {
+  const err = (...ls) => [...run(CAB, CBB, ...ls).errs.values()].join(' | ');
+  assert.match(err('a:A(1; 2)', '%f(o):\n  o.q', 'r:f(a)'), /En «f»: «o» es A y no tiene «q» \(atributos: p, v\)/);
+  assert.match(err('%f(o):\n  o.q', 'r:f(3)'), /En «f»: «o» no es una instancia de una clase, no tiene «q»/);
+  assert.match(err('a:A(B(1;2); 2)', 'r:a.p.z'), /«a\.p» es B y no tiene «z» \(atributos: q, w\)/);
+  assert.match(err('a:A(B(1;2); 2)', '%f(o):\n  o.p.z', 'r:f(a)'), /En «f»: «o\.p» es B y no tiene «z»/);
+  assert.match(err('a:A(1; 2)', '%f(n):\n  L:list(a)\n  push(L; B(1;2))\n  L_(2).p', 'r:f(1)'), /«L_\(2\)» no admite «\.p» aquí: guarda el elemento en una variable \(o:L_\(2\)\) y lee o\.p/);
+  assert.equal(err('a:A(B(1;2); 2)', '%f(o):\n  o.p.q+o.v', 'r:f(a)'), ''); // lo valido sigue igual
+});
+console.log('textProblems ok');
 }
