@@ -29,4 +29,11 @@ export const GDT = [
   { id: 'runout', names: ['runout'], name: 'Alabeo circular', std: 'ISO 1101', w: 0.95, lwf: 0.1, ops: arrow(-0.475, -0.48) },
   { id: 'totalrunout', names: ['totalrunout'], ch: '\u2330', name: 'Alabeo total', std: 'ISO 1101', w: 1.9, lwf: 0.1,
     ops: [...arrow(-0.95, -0.48), ...arrow(0, -0.48), { l: [[-0.95, -0.48], [0, -0.48]] }] },
+  // Modificadores (ISO 2692): letra dentro de un circulo, que van tras el valor de la tolerancia o de un datum. Sin proporciones normalizadas a mano: circulo de 0,96 de la altura y letra de 0,5
+  { id: 'mmc', names: ['mmc'], ch: '\u24C2', name: 'Condición de máximo material (M)', std: 'ISO 2692', w: 0.96, lwf: 0.08,
+    ops: [{ c: [0, 0, 0.48] }, { l: [[-0.2, -0.22], [-0.2, 0.22], [0, -0.04], [0.2, 0.22], [0.2, -0.22]] }] },
+  { id: 'lmc', names: ['lmc'], ch: '\u24C1', name: 'Condición de mínimo material (L)', std: 'ISO 2692', w: 0.96, lwf: 0.08,
+    ops: [{ c: [0, 0, 0.48] }, { l: [[-0.12, 0.23], [-0.12, -0.22], [0.2, -0.22]] }] },
+  { id: 'proj', names: ['proj', 'projected'], ch: '\u24C5', name: 'Zona de tolerancia proyectada (P)', std: 'ISO 2692', w: 0.96, lwf: 0.08,
+    ops: [{ c: [0, 0, 0.48] }, { l: [[-0.14, -0.24], [-0.14, 0.24], [0.08, 0.24], [0.18, 0.15], [0.18, 0.03], [0.08, -0.06], [-0.14, -0.06]] }] },
 ];

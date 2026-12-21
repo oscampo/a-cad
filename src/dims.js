@@ -325,6 +325,15 @@ export function leadLabel(src) {
 export const leadOffset0 = (view, g = 1) => ({ ox: (40 * g) / view.s, oy: (32 * g) / view.s }); // g: crece con la letra
 const lblLen = (t) => String(lblIsMath(t) ? lblPlain(t) : t).length;
 
+const DATUM_TRI = 16; // lado del triangulo de datum en px de la letra de las cotas (suposicion: ISO 5459 lo da en funcion de la altura h del texto)
+// Normal (unitaria, en unidades del dibujo) del elemento en un punto: recta, circulo y arco. null si no se sabe (spline, elipse).
+function featureNormal(doc, el, P) {
+  const l = doc.lines[el];
+  if (l) { const A = doc.pts[l.a], B = doc.pts[l.b], L = Math.hypot(B.x - A.x, B.y - A.y); return L > 0 ? { x: -(B.y - A.y) / L, y: (B.x - A.x) / L } : null; }
+  const o = doc.circles[el] || doc.arcs[el];
+  if (o) { const C = doc.pts[o.c], r = Math.hypot(P.x - C.x, P.y - C.y); return r > 0 ? { x: (P.x - C.x) / r, y: (P.y - C.y) / r } : null; }
+  return null;
+}
 function layoutDimBase(doc, k, view) {
   const s = view.s, v = V(view), G = dimGainV(doc, k, view), ARROW = ARROW0 * G; // G: tamaño de la letra de la cota respecto de 12 px (flechas y separaciones con ella)
   const out = { lines: [], arcs: [], arrows: [], label: null };
@@ -345,8 +354,20 @@ function layoutDimBase(doc, k, view) {
       out.arrows.push({ x: B.T.x, y: B.T.y, dx: B.u.x, dy: B.u.y, len, hw }); // la punta toca el punto (ASME), sin adelantarla
       return out;
     }
-    const T = v(doc.pts[k.refs[0]]), dx = T.x - C.x, dy = T.y - C.y, d = Math.hypot(dx, dy); // sin cuerpo: recta desde el borde de la caja
+    let T = v(doc.pts[k.refs[0]]);
     const bw = (Lp.w * s) / 2 + 2, bh = (Lp.hh * s) / 2 + 2;
+    if (k.end === 'tri' || k.end === 'trif') { // triangulo de datum (ISO 5459): la base sobre el elemento y la punta hacia la etiqueta, de donde sale la linea
+      const P = doc.pts[k.refs[0]], n0 = featureNormal(doc, k.refs[1], P), Q = n0 ? v({ x: P.x + n0.x, y: P.y + n0.y }) : null;
+      const w0 = Math.hypot(C.x - T.x, C.y - T.y) || 1; let nx = (C.x - T.x) / w0, ny = (C.y - T.y) / w0; // hacia la etiqueta
+      if (Q && Math.hypot(Q.x - T.x, Q.y - T.y) > 1e-9) { const m = Math.hypot(Q.x - T.x, Q.y - T.y); let ax = (Q.x - T.x) / m, ay = (Q.y - T.y) / m; if (ax * nx + ay * ny < 0) { ax = -ax; ay = -ay; } nx = ax; ny = ay; }
+      const S = DATUM_TRI * dimGainV(doc, {}, view), Ht = S * 0.866, apex = { x: T.x + nx * Ht, y: T.y + ny * Ht };
+      if (k.end === 'trif') out.arrows.push({ x: apex.x, y: apex.y, dx: nx, dy: ny, len: Ht, hw: S / 2 });
+      else { const b1 = { x: T.x - ny * S / 2, y: T.y + nx * S / 2 }, b2 = { x: T.x + ny * S / 2, y: T.y - nx * S / 2 }; out.lines.push([b1.x, b1.y, b2.x, b2.y], [b1.x, b1.y, apex.x, apex.y], [b2.x, b2.y, apex.x, apex.y]); }
+      const ex = apex.x - C.x, ey = apex.y - C.y, de = Math.hypot(ex, ey), cutE = Math.min(ex ? bw / Math.abs(ex) : Infinity, ey ? bh / Math.abs(ey) : Infinity) * de;
+      if (de > cutE + 1) out.lines.push([C.x + ex / de * cutE, C.y + ey / de * cutE, apex.x, apex.y]);
+      return out;
+    }
+    const dx = T.x - C.x, dy = T.y - C.y, d = Math.hypot(dx, dy); // sin cuerpo: recta desde el borde de la caja
     const cut = Math.min(dx ? bw / Math.abs(dx) : Infinity, dy ? bh / Math.abs(dy) : Infinity) * d;
     if (d > cut + len) {
       const u = { x: dx / d, y: dy / d };

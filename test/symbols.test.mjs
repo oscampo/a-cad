@@ -108,9 +108,11 @@ t('exportar: SVG y DXF de un texto y de una linea indicativa con simbolos no lle
 });
 
 t('tolerancias geometricas: los 14 simbolos de ISO 1101 (tabla 1), cada uno con trazos y su nombre', () => {
-  const g = FAMILIES.find((f) => f.id === 'gdt').syms;
+  const all = FAMILIES.find((f) => f.id === 'gdt').syms, g = all.filter((e) => e.std === 'ISO 1101');
   assert.equal(g.length, 14);
-  for (const e of g) { assert.ok(e.ops.length && e.name && e.std === 'ISO 1101', e.id); assert.equal(symOps(e.id, 10).ops.length, e.ops.length); }
+  assert.deepEqual(all.filter((e) => e.std === 'ISO 2692').map((e) => e.id), ['mmc', 'lmc', 'proj'], 'los modificadores M, L y P');
+  assert.equal(typeIn('\\mmc A'), '\u24C2 A');
+  for (const e of all) { assert.ok(e.ops.length && e.name && e.std.startsWith('ISO'), e.id); assert.equal(symOps(e.id, 10).ops.length, e.ops.length); }
   assert.equal(splitSyms('\\flatness 0,05')[0].sym, 'flatness');
   assert.deepEqual(splitSyms('\\totalrunout'), [{ sym: 'totalrunout' }], 'la palabra mas larga gana a «runout»');
   assert.deepEqual(splitSyms('\\runout'), [{ sym: 'runout' }]);

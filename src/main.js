@@ -33,7 +33,7 @@ import { layoutTable, evalAt, ZONES, zoneStyle, frameStyle } from './tables.js';
 import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarGroups, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
-import { textValue, hasMath } from './text.js';
+import { textValue, hasMath, hasFrame } from './text.js';
 import { migrateSubscripts } from './migrate.js'; // «nombre_(texto)» -> «nombre_{texto}» al abrir un dibujo anterior
 import { shownAs } from './copytext.js'; // Copiar los resultados de los textos (legible, LaTeX, A-CAD)
 import { linkTarget, resolveRepoPath, findAnchor } from './links.js';
@@ -41,6 +41,8 @@ import { attachAutoPair } from './autopair.js';
 import { createMatrixEditor } from './matrixedit.js';
 import { matrixAtPos, matrixLiterals, isMatrixOnly } from './matrixgrid.js';
 import { SYMBOLS, FAMILIES } from './symbols.js';
+import { tolBuild, tolParse, tolChars } from './tolframe.js';
+import { frameSpans } from './mathlayout.js';
 import { attachGreek } from './greek.js';
 import { migrateCalcDoc, calcStmts, textReadPos } from './tvars.js';
 import { codeKeyEvent } from './codeedit.js';
@@ -1937,7 +1939,7 @@ function mathLabel(c, src, x, y, id, color, px = 12, edge = null, font = '') {
   if (id) labelHits.push({ x: bx, y: by, w, h, id });
 }
 function label(c, text, x, y, id, color, italic = false, underline = false, px = 12, edge = null, font = '') {
-  if (lblIsMath(text)) { mathLabel(c, text, x, y, id, color, px, edge, font); return; }
+  if (lblIsMath(text) || hasFrame(text)) { mathLabel(c, text, x, y, id, color, px, edge, font); return; }
   c.save();
   c.font = `${italic ? 'italic ' : ''}${px * dpr}px ${font ? fontCss(font) : '-apple-system, system-ui, sans-serif'}`;
   c.textBaseline = 'middle'; c.textAlign = 'center';
@@ -4092,6 +4094,7 @@ function mountSymBar(bar) {
     for (const id of ids) quick.appendChild(symBtn(syms.find((e) => e.id === id), false));
     if (bar.dataset.value) quick.appendChild(mk('symval', 'Valor', 'Valor de la cota (<>)', () => insert('<>')));
     for (const [ch, tip] of [['°', 'Grados'], ['±', 'Más o menos']]) quick.appendChild(mk('', ch, tip, () => insert(ch)));
+    quick.appendChild(mk('symtol', 'Tolerancia', 'Marco de tolerancia (ISO 1101)', () => openTolDialog(tgt)));
   };
   fill(); bar.appendChild(quick);
   if (!many) return;
@@ -4102,6 +4105,66 @@ function mountSymBar(bar) {
     for (const e of syms.filter((x) => x.family === fam)) grid.appendChild(symBtn(e, true));
   };
   more.addEventListener('click', show); panel.append(chips, grid); bar.append(more, panel);
+}
+// Dialogo «Tolerancia»: arma un \frame{...} (tolframe.js) y lo inserta en el campo, o, si el cursor esta dentro de uno que sabe leer, lo cambia.
+const TOL_KINDS = () => [...tolChars(SYMBOLS).map((e) => ({ v: e.id, t: e.name })), { v: 'datum', t: 'Datum (letra)' }, { v: 'exact', t: 'Cota teóricamente exacta' }];
+function openTolDialog(tgt) {
+  const dlg = $('dlgTol'), kind = $('tolKind'), val = $('tolVal'), diaB = $('tolDia'), mod = $('tolMod'), box = $('tolDatums'), err = $('tolErr'), prev = $('tolPrev');
+  const opt = (sel, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+  kind.textContent = ''; for (const k of TOL_KINDS()) opt(kind, k.v, k.t);
+  const MODN = { mmc: 'Ⓜ máximo material', lmc: 'Ⓛ mínimo material', proj: 'Ⓟ proyectada' };
+  const fillMods = (sel, ids) => { sel.textContent = ''; opt(sel, '', 'sin modificador'); for (const id of ids) opt(sel, id, MODN[id]); };
+  fillMods(mod, ['mmc', 'lmc', 'proj']);
+  box.textContent = ''; const rows = [];
+  for (let i = 0; i < 3; i++) {
+    const r = document.createElement('div'); r.className = 'row'; const l = document.createElement('label'); l.textContent = i ? '' : 'Datums';
+    const t = document.createElement('input'); t.type = 'text'; t.maxLength = 3; t.autocomplete = 'off'; t.autocapitalize = 'characters'; t.placeholder = 'ABC'[i];
+    const m = document.createElement('select'); fillMods(m, ['mmc', 'lmc']);
+    r.append(l, t, m); box.appendChild(r); rows.push({ r, t, m });
+  }
+  const dia = { get checked() { return diaB.classList.contains('on'); }, set checked(v) { diaB.classList.toggle('on', !!v); diaB.setAttribute('aria-pressed', String(!!v)); } };
+  diaB.onclick = () => { dia.checked = !dia.checked; show(); };
+  // el marco donde esta el cursor (si el marco es de la forma del dialogo)
+  const a = tgt.selectionStart ?? tgt.value.length, z = tgt.selectionEnd ?? a;
+  const span = frameSpans(tgt.value).find((f) => a >= f.a && z <= f.b), old = span ? tolParse(span.src) : null;
+  if (old) {
+    kind.value = old.kind === 'char' ? old.sym : old.kind;
+    if (old.kind === 'char') { val.value = old.val; dia.checked = old.dia; mod.value = old.mod; old.datums.slice(0, 3).forEach((d, i) => { rows[i].t.value = d.t; rows[i].m.value = d.mod; }); }
+    else if (old.kind === 'datum') rows[0].t.value = old.t; else val.value = old.val;
+  } else { kind.value = 'position'; val.value = ''; dia.checked = false; mod.value = ''; }
+  $('tolOk').textContent = old ? 'Cambiar' : 'Insertar';
+  const model = () => {
+    const k = kind.value;
+    if (k === 'datum') return { kind: 'datum', t: rows[0].t.value };
+    if (k === 'exact') return { kind: 'exact', val: val.value };
+    return { kind: 'char', sym: k, dia: dia.checked, val: val.value, mod: mod.value, datums: rows.map((x) => ({ t: x.t.value.toUpperCase(), mod: x.m.value })) };
+  };
+  const show = () => {
+    const k = kind.value, ch = k !== 'datum' && k !== 'exact';
+    $('tolValRow').style.display = k === 'datum' ? 'none' : 'flex'; $('tolValLabel').textContent = ch ? 'Tolerancia' : 'Valor';
+    diaB.style.display = mod.style.display = ch ? '' : 'none';
+    box.style.display = k === 'exact' ? 'none' : 'block';
+    rows.forEach((x, i) => { x.r.style.display = ch || i === 0 ? 'flex' : 'none'; x.m.style.display = ch ? '' : 'none'; });
+    rows[0].r.firstChild.textContent = k === 'datum' ? 'Letra' : 'Datums';
+    const src = tolBuild(model());
+    err.textContent = src ? '' : k === 'datum' ? 'Escribe la letra del datum' : /[|{}]/.test(val.value) ? 'El valor no puede llevar | { }' : 'Escribe el valor';
+    $('tolOk').disabled = !src;
+    prev.textContent = '';
+    if (src) { try { prev.appendChild(textCanvas({ text: src, h: 22, anchor: 'tl' }, 6)); } catch { /* sin vista previa */ } }
+  };
+  for (const el of [kind, val, mod, ...rows.flatMap((x) => [x.t, x.m])]) { el.oninput = show; el.onchange = show; }
+  show();
+  const done = (ok) => {
+    const src = ok && tolBuild(model());
+    dlg.close();
+    if (!src) { tgt.focus(); return; }
+    if (span) tgt.setRangeText(src, span.a, span.b, 'end'); else tgt.setRangeText(src, a, z, 'end');
+    tgt.focus(); tgt.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  $('tolCancel').onclick = () => done(false);
+  dlg.oncancel = () => done(false);
+  $('tolOk').onclick = (e) => { e.preventDefault(); done(true); };
+  dlg.showModal(); (kind.value === 'datum' ? rows[0].t : val).focus();
 }
 for (const bar of document.querySelectorAll('.symbar')) mountSymBar(bar);
 const sv0Lbl = (initial) => !!splitLabel(String(initial)).lbl;
@@ -4593,6 +4656,7 @@ function askLeader(k, isNew) {
     const fSel = $('leadFont'); if (!fSel.options.length) for (const [fk, fn] of FONTS) { const op = document.createElement('option'); op.value = fk; op.textContent = fn; op.style.fontFamily = fontCss(fk); fSel.appendChild(op); }
     fSel.value = k.font || '';
     $('leadValOnly').checked = !!k.valOnly;
+    $('leadEndRow').style.display = k.on ? 'none' : 'flex'; $('leadEnd').value = k.end || '';
     $('leadLayRow').style.display = fillLayerSelect($('leadLay'), isNew ? doc.curLayer : k.layer) ? 'flex' : 'none';
     let anchor = k.anchor || leadAnchorDefault(doc, k);
     const paint = () => {
@@ -4614,7 +4678,7 @@ function askLeader(k, isNew) {
       const hv = Number(String(hIn.value).replace(',', '.'));
       if (!(hv > 0)) { toast('La altura debe ser un número mayor que cero'); return; }
       const h = inPt ? hv * PT : hv;
-      finish({ lbl: leadLabel(inp.value) ?? undefined, h, font: fSel.value || undefined, valOnly: $('leadValOnly').checked || undefined, anchor, layer: $('leadLay').value || undefined, ...(k.on ? { at: posSel.value } : {}) });
+      finish({ lbl: leadLabel(inp.value) ?? undefined, h, font: fSel.value || undefined, valOnly: $('leadValOnly').checked || undefined, ...(k.on ? {} : { end: $('leadEnd').value || undefined }), anchor, layer: $('leadLay').value || undefined, ...(k.on ? { at: posSel.value } : {}) });
     };
     $('leadCancel').onclick = () => finish(null);
     dlg.oncancel = () => finish(null);
