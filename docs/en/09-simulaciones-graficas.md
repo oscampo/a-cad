@@ -1,4 +1,4 @@
-<!-- es: 241fc174bf -->
+<!-- es: 2e303ac8cd -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -362,6 +362,7 @@ In **Settings → Library** check "It is a library" and fill in its card:
 
 - Name.
 - **Alias** (a short prefix, e.g. `UF`).
+- **Unit**: **mm** or **in**, the unit the library's unitless numbers are written in (8 is 8 mm or 8 in). It is declared explicitly when you tick "Es una biblioteca". Inserting it into a drawing with another unit gives a warning and changes no number: to make it work in any, write lengths with a unit (`8'mm`).
 - Author.
 - Description.
 - What is **public**: by default, its functions and scripts. What those need travels too, as private, and the examples do not travel.

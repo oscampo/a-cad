@@ -795,6 +795,7 @@ body.nopanel #panel { display: none; }
   <div id="libBox" hidden>
     <div class="row"><label for="libName">Nombre</label><input id="libName" autocomplete="off" placeholder="UtilidadesFatiga"></div>
     <div class="row"><label for="libAlias">Alias</label><input id="libAlias" autocomplete="off" placeholder="UF" title="Prefijo corto con que se usarán sus nombres en otros documentos: UF.C_(surf)(…). Letras y números, hasta 12."></div>
+    <div class="row"><label for="libUnit">Unidad</label><select id="libUnit" title="La unidad en que están escritos los números sin unidad de la biblioteca (8 son 8 mm o 8 in). Al insertarla en un dibujo con otra unidad se avisa; para que funcione en cualquiera, escribe las longitudes con unidad (8'mm)."><option value="mm">mm</option><option value="in">in</option></select></div>
     <div class="row"><label for="libAuthor">Autor</label><input id="libAuthor" autocomplete="off"></div>
     <div class="row" style="align-items:flex-start"><label for="libDesc">Descripción</label><textarea id="libDesc" rows="2" style="flex:1"></textarea></div>
     <div id="libVer" style="font-size:12px;color:var(--muted);margin:4px 0"></div>
