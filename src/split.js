@@ -1,5 +1,6 @@
 // Dividir un segmento, arco o circulo por puntos que estan sobre el. Sin DOM (se prueba en Node).
 // Muta doc; quien llama hace undo/solve y revierte si el solver falla.
+import { offsetTransfer } from './offset.js';
 import { addLine, addArc, addCon, withOp, addPoint, cleanup } from './model.js';
 import { closestOnSeg, dist, arcSweepOf, angleFrom, norm, TAU } from './geom.js';
 
@@ -21,7 +22,7 @@ function lastIndexLE(arr, v) {
 // Traslada las restricciones del elemento original a los trozos.
 //  rules: { replicate:[tipos], first:[tipos], pointOn:tipo, pointPiece:(pid)=>indice }
 function transfer(doc, elId, pieces, splitSet, rules) {
-  const dropped = [];
+  const dropped = [], moved = new Map(); // id de la relacion recreada sobre el primer trozo
   const related = Object.entries(doc.cons).filter(([, k]) => k.refs.includes(elId));
   for (const [kid, k] of related) {
     delete doc.cons[kid];
@@ -30,13 +31,14 @@ function transfer(doc, elId, pieces, splitSet, rules) {
     } else if (rules.replicate.includes(k.t)) {
       for (const pc of pieces) addCon(doc, { ...k, refs: replaceRef(k.refs, elId, pc) });
     } else if (rules.first.includes(k.t)) {
-      addCon(doc, { ...k, refs: replaceRef(k.refs, elId, pieces[0]) });
+      moved.set(kid, addCon(doc, { ...k, refs: replaceRef(k.refs, elId, pieces[0]) }));
     } else if (k.t === rules.pointOn) {
       const p = k.refs[0];
       if (splitSet.has(p)) continue; // ahora es un vertice
       addCon(doc, { ...k, refs: [p, pieces[rules.pointPiece(p)]] });
     } else dropped.push(k.t);
   }
+  offsetTransfer(doc, elId, pieces[0], moved);
   return dropped;
 }
 
@@ -77,6 +79,7 @@ function splitLine(doc, id, ptIds) {
     pointOn: 'PONL',
     pointPiece: (p) => Math.min(pieces.length - 1, lastIndexLE(ts, closestOnSeg(doc.pts[p], A, B).t)),
   });
+  if (l.eqOf) for (const pc of pieces) Object.assign(doc.lines[pc], { eqOf: l.eqOf, eqM: l.eqM }); // tramos de una equidistante
   for (let i = 0; i < pieces.length - 1; i++) addCon(doc, { t: 'COL', refs: [pieces[i], pieces[i + 1]], hidden: true });
   retargetHatches(doc, id, pieces);
   for (const t of Object.values(doc.texts || {})) if (t.ref === id) t.ref = pieces[0];

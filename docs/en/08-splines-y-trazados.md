@@ -1,4 +1,4 @@
-<!-- es: f36df12d41 -->
+<!-- es: 26c09dd5a9 -->
 # 8. Splines and paths (cams and trajectories)
 
 Free curves that pass through points of the drawing, the path of a moving point and offset curves, the basis of cams and trajectories.
@@ -58,6 +58,8 @@ Drag a point of the spline, or a point attached to it. The curve deforms and the
 **Lines, arcs and circles.** The copy stays **tied to the original** with **a single dimension**: change it and everything updates. Delete it and the curves become free.
 
 **Contours.** If you select several lines and arcs joined at their ends, corners are trimmed or extended. At tangent joints (a fillet, a slot) the original needs its **Tangent** relation; without it the distance stops being exact when you deform it, and the app warns you.
+
+**Split and trim.** The resulting pieces stay tied to the dimension. The exception: trimming the original where it was tangent to an arc breaks that joint, and the app warns you.
 
 **Ellipses, elliptical arcs and splines.** Their parallel curve is not an ellipse: you get a **free spline** that approximates it. It does not follow the original.
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addArc, addCircle, addEllipse, addCon, deleteItems, clone } from '../src/model.js';
 import { initSolver, solve } from '../src/solver.js';
 import { offsetElements } from '../src/offset.js';
-import { mirrorCopy } from '../src/edit.js';
+import { mirrorCopy, trimAt } from '../src/edit.js';
+import { splitElement } from '../src/split.js';
 await initSolver();
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -63,5 +64,32 @@ t('elipse y arco elíptico dan un spline a la distancia pedida', () => {
     const pts = d.splines[r.made[0].id].pts.map((i) => d.pts[i]);
     assert.ok(Math.abs(Math.max(...pts.map((p) => p.x)) - 35) < 0.05 && Math.abs(Math.max(...pts.map((p) => p.y)) - 20) < 0.05, 'hacia afuera');
   }
+});
+// dividir o recortar un tramo (de la copia o del original) conserva la distancia al cambiar la cota
+for (const act of ['dividir', 'recortar inicio', 'recortar final', 'recortar medio']) for (const side of ['copia', 'original']) {
+  t(`${act} un tramo (${side}) conserva la equidistancia`, () => {
+    for (let i = 0; i < 4; i++) {
+      const d = newDoc(), items = rect(d), made = offsetElements(d, items, 5).made;
+      const mine = new Set((side === 'copia' ? made : items).map((x) => x.id)), other = new Set((side === 'copia' ? items : made).map((x) => x.id));
+      const id = (side === 'copia' ? made : items)[i].id, l = d.lines[id], A = { ...d.pts[l.a] }, B = { ...d.pts[l.b] };
+      const at = (f) => ({ x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f }), L = Math.hypot(B.x - A.x, B.y - A.y), n = { x: (A.y - B.y) / L, y: (B.x - A.x) / L }, cutters = [];
+      const cutter = (f) => { const m = at(f); cutters.push(addLine(d, addPoint(d, m.x + n.x * 2, m.y + n.y * 2), addPoint(d, m.x - n.x * 2, m.y - n.y * 2))); };
+      if (act === 'dividir') assert.ok(splitElement(d, id, [addPoint(d, at(0.5).x, at(0.5).y, true)]).ok);
+      else {
+        for (const f of act === 'recortar medio' ? [0.3, 0.7] : [0.5]) cutter(f);
+        assert.ok(trimAt(d, 'ln', id, at(act === 'recortar inicio' ? 0.25 : act === 'recortar final' ? 0.75 : 0.5)).ok);
+      }
+      for (const x of Object.keys(d.lines)) if (!mine.has(x) && !other.has(x) && !cutters.includes(x)) mine.add(x);
+      master(d)[0][1].v = 9; assert.equal(solve(d, []).ok, true);
+      const originals = [...(side === 'copia' ? other : mine)].map((x) => d.lines[x]).filter(Boolean), copies = [...(side === 'copia' ? mine : other)].map((x) => d.lines[x]).filter(Boolean);
+      for (const c of copies) assert.ok(originals.some((o) => Math.abs(lineD(d, c.a, o) - 9) < 1e-6 && Math.abs(lineD(d, c.b, o) - 9) < 1e-6), `tramo ${i}: un trozo de la copia no quedó a 9`);
+    }
+  });
+}
+t('recortar el original en una unión tangente avisa', () => {
+  const d = newDoc(), items = slot(d); offsetElements(d, items, 5);
+  const l = d.lines[items[0].id], mx = (d.pts[l.a].x + d.pts[l.b].x) / 2;
+  addLine(d, addPoint(d, mx, -2), addPoint(d, mx, 2));
+  const r = trimAt(d, 'ln', items[0].id, { x: mx + 10, y: 0 }); assert.ok(r.ok); assert.equal(r.eqBroken, true);
 });
 console.log(`offset: ${passed} ok`);
