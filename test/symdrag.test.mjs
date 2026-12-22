@@ -1,9 +1,9 @@
 // Arcos copiados por simetria que comparten un extremo con el original (sobre el eje): el dibujo se tiene que poder trasladar.
 // Los puntos copiados se calculan aparte (seguidores) y entraban al solver como fijos: la regla del arco anclaba todo.
 import assert from 'node:assert/strict';
-import { newDoc, addPoint, addLine, addArc, addCon, clone } from '../src/model.js';
+import { newDoc, addPoint, addLine, addArc, addEllipse, addCon, clone } from '../src/model.js';
 import { initSolver, solve } from '../src/solver.js';
-import { mirrorCopy } from '../src/edit.js';
+import { mirrorCopy, circularArray } from '../src/edit.js';
 await initSolver();
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -29,5 +29,17 @@ t('la copia sigue siendo simetrica al cambiar la distancia al eje', () => {
   assert.equal(solve(d, []).ok, true);
   const xs = Object.values(d.arcs).map((a) => d.pts[a.c].x).sort((a, b) => a - b); const ax = d.pts[p].x; assert.ok(Math.abs(xs[0] + xs[1] - 2 * ax) < 1e-6, 'centros simétricos respecto del eje'); assert.ok(Math.abs(Math.abs(d.pts[c].x - ax) - 12) < 1e-6, 'el original queda a 12');
   for (const a of Object.values(d.arcs)) for (const q of [a.a, a.b]) assert.ok(Math.abs(Math.hypot(d.pts[q].x - d.pts[a.c].x, d.pts[q].y - d.pts[a.c].y) - a.r) < 1e-6);
+});
+t('matriz circular de arcos elípticos: el centro se deja arrastrar y los extremos siguen sobre la curva', () => {
+  const d = newDoc(), c = addPoint(d, 0, 0), at = (x) => addPoint(d, 20 * Math.cos(x), 8 * Math.sin(x));
+  const el = addEllipse(d, c, addPoint(d, 20, 0), addPoint(d, 0, 8), {}, at(0.4), at(1.2));
+  assert.ok(circularArray(d, [{ k: 'el', id: el }], { c: { x: 0, y: 0 }, cid: c, step: Math.PI / 2, n: 4, link: true }).ok);
+  assert.equal(solve(d, []).ok, true);
+  for (let i = 1; i <= 10; i++) assert.equal(solve(d, [{ id: c, x: 0.7 * i, y: -0.4 * i }]).ok, true, 'paso ' + i);
+  assert.ok(Math.hypot(d.pts[c].x - 7, d.pts[c].y + 4) < 0.05, 'el centro llega: ' + d.pts[c].x + ',' + d.pts[c].y);
+  for (const e of Object.values(d.ellipses)) {
+    const C = d.pts[e.c], A = d.pts[e.a], B = d.pts[e.b], ra = Math.hypot(A.x - C.x, A.y - C.y), rb = Math.hypot(B.x - C.x, B.y - C.y), ux = (A.x - C.x) / ra, uy = (A.y - C.y) / ra;
+    for (const i of [e.p1, e.p2]) { const P = d.pts[i], x = (P.x - C.x) * ux + (P.y - C.y) * uy, y = -(P.x - C.x) * uy + (P.y - C.y) * ux; assert.ok(Math.abs(Math.hypot(x / ra, y / rb) - 1) < 1e-6); }
+  }
 });
 console.log(`symdrag: ${passed} ok`);

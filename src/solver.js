@@ -432,25 +432,28 @@ function findFollowers(doc) {
   // Los arcos y las elipses tienen una regla propia (extremos sobre la curva) que no es una restriccion del dibujo: un seguidor entra al
   // solver como fijo, y una curva que lo une a un punto libre (el que la copia comparte con el original) lo dejaria anclado. Solo se
   // permite si es un arco copia fiel de otro y lo compartido no lo mueve la transformacion (el centro del giro, o un punto sobre el eje):
-  // entonces la regla sobra y el arco se ignora. En cualquier otro caso esos puntos vuelven a ser incognitas. Si la transformacion no
+  // entonces la regla sobra y el arco se ignora (lo mismo un arco eliptico o una elipse: idleEll). En cualquier otro caso esos puntos vuelven a ser incognitas. Si la transformacion no
   // puede moverse (centro del giro o eje fijos) no hay nada que anclar y se deja como esta (los engranajes: cientos de puntos menos).
-  const copyArcs = new Set();
+  const copyArcs = new Set(), copyElls = new Set();
   const movable = (d) => (d.kind === 'rot' ? !doc.pts[d.c]?.fixed : !(doc.pts[doc.lines[d.l].a]?.fixed && doc.pts[doc.lines[d.l].b]?.fixed));
   const fixedInPlace = (q, d) => (d.kind === 'rot' ? q === d.c : q === doc.lines[d.l].a || q === doc.lines[d.l].b || cons.some(([, k]) => k.t === 'PONL' && k.refs[0] === q && k.refs[1] === d.l));
   const sameMove = (x, y) => x.kind === y.kind && (x.kind === 'rot' ? x.c === y.c && x.v === y.v : x.l === y.l);
-  const faithful = (id, P) => {
+  const faithful = (id, P, isArc) => {
     const d = cand.get(P.find((q) => cand.has(q)));
     if (!P.every((q) => (cand.has(q) ? sameMove(cand.get(q), d) : fixedInPlace(q, d)))) return false;
-    const [c, a, b] = P.map((q) => (cand.has(q) ? cand.get(q).s : q));
-    return Object.entries(doc.arcs).some(([other, o]) => other !== id && o.c === c && ((o.a === a && o.b === b) || (o.a === b && o.b === a)));
+    const src = (q) => (q && cand.has(q) ? cand.get(q).s : q); // el punto del original del que sale q
+    const same = (x, y, u, v) => (x === u && y === v) || (x === v && y === u); // la simetria intercambia los extremos
+    const o0 = (isArc ? doc.arcs : doc.ellipses)[id];
+    return Object.entries(isArc ? doc.arcs : doc.ellipses).some(([other, o]) => other !== id && o.c === src(o0.c)
+      && (isArc ? same(o.a, o.b, src(o0.a), src(o0.b)) : o.a === src(o0.a) && o.b === src(o0.b) && same(o.p1, o.p2, src(o0.p1), src(o0.p2))));
   };
   const curves = [...Object.entries(doc.arcs).map(([id, a]) => [id, [a.c, a.a, a.b], true]),
     ...Object.entries(doc.ellipses || {}).map(([id, e]) => [id, [e.c, e.a, e.b, e.p1, e.p2].filter(Boolean), false])];
   for (let changed = true; changed;) {
-    changed = false; copyArcs.clear();
+    changed = false; copyArcs.clear(); copyElls.clear();
     for (const [id, P, isArc] of curves) {
       if (!P.some((q) => cand.has(q) && movable(cand.get(q))) || P.every((q) => cand.has(q))) continue;
-      if (isArc && faithful(id, P)) { copyArcs.add(id); continue; }
+      if (faithful(id, P, isArc)) { (isArc ? copyArcs : copyElls).add(id); continue; }
       for (const q of P) if (cand.delete(q)) changed = true;
     }
   }
@@ -467,7 +470,7 @@ function findFollowers(doc) {
   if (!order.length) return null;
   const skip = new Set();
   for (const [, d] of order) for (const i of d.ids) skip.add(i);
-  return { order, skip, map: new Map(order), idleArcs: copyArcs };
+  return { order, skip, map: new Map(order), idleArcs: copyArcs, idleEll: copyElls };
 }
 // Arcos que el solver puede ignorar: ninguna restriccion los menciona y su centro y sus dos extremos no se pueden mover
 // (fijos, marcas o seguidores). Su regla (extremos sobre la circunferencia) solo queda como restriccion redundante, y con
@@ -595,7 +598,8 @@ function build(doc, pos, extra, F) {
     out.push({ id, type: 'arc', c_id: a.c, start_id: a.a, end_id: a.b, radius: pos?.arcs?.[id] ?? a.r, start_angle: a0, end_angle: a0 + sweep });
     out.push({ id: `${id}_rules`, type: 'arc_rules', a_id: id });
   }
-  const ell = nativeEllipses(doc);
+  let ell = nativeEllipses(doc);
+  if (F?.idleEll?.size) ell = new Set([...ell].filter((id) => !F.idleEll.has(id))); // copias fieles: sus puntos son seguidores
   if (ell.size) out.push(...nativeEllipsePrims(doc, pos, ell));
   const fixedOf = (i) => !!doc.pts[i]?.fixed || isMark(doc, i) || !!F?.map.has(i);
   for (const [id, k] of Object.entries(doc.cons)) if (!F?.skip.has(id) && !(F?.scope && !k.ref && !F.scope.conIn(id)) && !(!k.ref && trivialFixed(doc, k, fixedOf))) out.push(...conPrims(doc, id, k));
