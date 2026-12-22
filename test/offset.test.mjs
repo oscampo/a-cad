@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addArc, addCircle, addEllipse, addCon, deleteItems, clone } from '../src/model.js';
 import { initSolver, solve } from '../src/solver.js';
-import { offsetElements } from '../src/offset.js';
+import { offsetElements, splitPair } from '../src/offset.js';
 import { mirrorCopy, trimAt } from '../src/edit.js';
 import { splitElement } from '../src/split.js';
 await initSolver();
@@ -91,5 +91,20 @@ t('recortar el original en una unión tangente avisa', () => {
   const l = d.lines[items[0].id], mx = (d.pts[l.a].x + d.pts[l.b].x) / 2;
   addLine(d, addPoint(d, mx, -2), addPoint(d, mx, 2));
   const r = trimAt(d, 'ln', items[0].id, { x: mx + 10, y: 0 }); assert.ok(r.ok); assert.equal(r.eqBroken, true);
+});
+t('par de valores: separa el separador de argumentos del dibujo', () => {
+  assert.deepEqual(splitPair('3,-2', '.'), ['3', '-2']); assert.equal(splitPair('3;-2', '.'), null);
+  assert.deepEqual(splitPair('2,5;-1', ','), ['2,5', '-1']); assert.equal(splitPair('2,5', ','), null); assert.equal(splitPair('3,-2', ','), null);
+  assert.equal(splitPair('max(3,-2)', '.'), null);
+});
+t('dos distancias: una copia a cada lado, cada una con su cota; si una no cabe no se crea nada', () => {
+  const d = newDoc(), items = rect(d), r = offsetElements(d, items, [5, -3]);
+  assert.ok(r.ok, r.msg); assert.equal(r.made.length, 8); assert.equal(solve(d, []).ok, true);
+  assert.deepEqual(master(d).map(([, k]) => k.v).sort(), [3, 5]);
+  master(d).find(([, k]) => k.v === 3)[1].v = 7; assert.equal(solve(d, []).ok, true);
+  exact(d, items, r.made.slice(0, 4), 5); exact(d, items, r.made.slice(4), 7);
+  const e = newDoc(), its = rect(e), before = JSON.stringify(e.lines);
+  assert.equal(offsetElements(e, its, [5, -25]).ok, false); assert.equal(JSON.stringify(e.lines), before);
+  const c = newDoc(), ci = addCircle(c, addPoint(c, 0, 0), 10); assert.equal(offsetElements(c, [{ k: 'ci', id: ci }], [2, -2]).made.length, 2);
 });
 console.log(`offset: ${passed} ok`);

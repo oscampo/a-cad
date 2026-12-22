@@ -6,6 +6,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 
 ### Nuevo
 - **Equidistante** ya no es solo para splines: líneas, arcos, círculos y contornos quedan atados al original con una sola cota; elipses y arcos elípticos dan un spline.
+- **Equidistante** a los dos lados con un par de valores (`3,-2`, o `3;-2` con coma decimal), y con icono propio.
 - Una equidistante sigue atada a su original al dividir o recortar sus tramos.
 - **Marca de simetría**: el eje de una simetría muestra dos rayitas. Al tocarlas se resaltan los originales y las copias; borrarlas quita la simetría completa (una por eje).
 - **«¿Qué lo impide?»**: cuando una cota o restricción no cabe, se puede pedir la lista de restricciones que estorban (marca las ocultas) y quitarlas para aplicar la cota.

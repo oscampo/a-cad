@@ -74,7 +74,7 @@ Si no encuentras un botón, toca su ícono en la ayuda. La ayuda se cierra, el d
 - ![Reiniciar marcas](icons/mark-reset.svg) **Reiniciar marcas**: ver [Reiniciar marcas](05-restricciones.md#reiniciar-marcas).
 - ![Trazado a spline](icons/spline.svg) **Trazado a spline…**: convierte una trayectoria en un spline. Ver [Trazar punto](08-splines-y-trazados.md#trazar-punto).
 - ![Cerrar o abrir el spline](icons/spline-closed.svg) **Cerrar o abrir el spline**: ver [Cerrar / abrir](08-splines-y-trazados.md#cerrar--abrir).
-- ![Equidistante](icons/spline.svg) **Equidistante…**: ver [Equidistante](08-splines-y-trazados.md#equidistante).
+- ![Equidistante](icons/offset.svg) **Equidistante…**: ver [Equidistante](08-splines-y-trazados.md#equidistante).
 
 ## Redondeo y chaflán
 

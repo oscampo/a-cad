@@ -71,7 +71,7 @@ setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Line
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
 import { findBlockers } from './blockers.js';
-import { offsetElements, OFFSET_KINDS } from './offset.js';
+import { offsetElements, OFFSET_KINDS, splitPair } from './offset.js';
 import { symGroups, symGroupOf, symExpand } from './symmark.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
@@ -81,7 +81,7 @@ import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepA
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
 import { parseValue, isPlainNumber, setAngleMode, APPROX_TOL, convertExpr, setShuffleSeed, rngMix, normName, evalExpr } from './expr.js';
-import { localNum, SCI_DEFAULT, sciFrom, decimalMode, rowChar, elemChar } from './locale.js';
+import { argChar, localNum, SCI_DEFAULT, sciFrom, decimalMode, rowChar, elemChar } from './locale.js';
 import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
@@ -4220,11 +4220,13 @@ function openTolDialog(tgt) {
 }
 for (const bar of document.querySelectorAll('.symbar')) mountSymBar(bar);
 const sv0Lbl = (initial) => !!splitLabel(String(initial)).lbl;
+let dlgPairAsk = false;
 function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = 'deg', sopt = false) {
   dlgScale = null; dlgScaleExpr = null; dlgDU = null; dlgSrep = false; dlgLabel = null; dlgFs = null;
   const fsAsk = dlgFsAsk; dlgFsAsk = null; const fontAsk = dlgFontAsk; dlgFontAsk = ''; dlgFont = undefined;
   const layAsk = dlgLayAsk; dlgLayAsk = undefined; dlgLay = undefined;
   const scaleOk = !!sopt;
+  const pairAsk = dlgPairAsk; dlgPairAsk = false; // la entrada admite un par positivo/negativo
   const raw = () => splitLabel($('dlgInput').value).body; // el valor: sin etiqueta (va en su campo)
   const curLbl = () => fieldToLbl($('dlgLbl').value) ?? splitLabel($('dlgInput').value).lbl ?? null; // la etiqueta libre: su campo (o, si se tecleo a mano al final del valor, esa)
   return new Promise((resolve) => {
@@ -4301,6 +4303,12 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
       if (hasSyms(sp.body)) return { err: scaleOk ? 'Los símbolos van en «Texto de la cota», no en el valor' : 'Aquí no se admiten símbolos' };
       if (sp.src !== undefined && !scaleOk) return { err: 'La escala [*k] solo vale en distancias, radios y diámetros' };
       let so = null, v, du = null, d;
+      const pair = pairAsk && sp.src === undefined ? splitPair(sp.body, decimalMode()) : null;
+      if (pair) { // dos distancias, una a cada lado
+        try { v = pair.map((x) => parseValue(x, { vars: ctx?.vars })); } catch (e) { return { err: e.message }; }
+        if (v.length !== 2 || !(v[0] * v[1] < 0)) return { err: 'El par debe tener un valor positivo y otro negativo' };
+        return { v };
+      }
       try {
         if (duOk) ({ v, du, d } = dimEval(sp.body, ctx?.vars)); // con su unidad: la etiqueta la dice y el dibujo mide lo real
         else v = parseValue(sp.body, { angle: kind === 'angle', radians: kind === 'angle' && unitSel.value === 'rad', vars: ctx?.vars });
@@ -4329,7 +4337,7 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
       const rd6 = (x) => Math.round(x * 1e6) / 1e6;
       if (duOk && !r.err) { luPrev = r.du || ''; if (r.du && ![...luSel.options].some((o) => o.value === r.du)) setLU(r.du); else luSel.value = r.du || ''; } // el selector sigue a lo escrito
       const g = dimUnit(r.du)?.g, tl = g ? ' ' + r.du : '';
-      prev.textContent = r.err ? r.err : (r.scale !== undefined ? `Cota «${rd6(g ? r.shown / g : r.shown)}${tl}»${r.rep ? '' : ' (subrayada)'} · dibujo = ${rd6(r.v)}` : kind === 'angle' ? `= ${rd6(r.v)}° = ${rd6((r.v * Math.PI) / 180)} rad` : g ? `Cota «${rd6(r.v / g)}${tl}» · dibujo = ${rd6(r.v)}` : '= ' + rd6(r.v)) + (r.warn ? ' · ⚠ ' + r.warn : '');
+      prev.textContent = r.err ? r.err : Array.isArray(r.v) ? `Dos copias: ${rd6(r.v[0])} y ${rd6(r.v[1])}` : (r.scale !== undefined ? `Cota «${rd6(g ? r.shown / g : r.shown)}${tl}»${r.rep ? '' : ' (subrayada)'} · dibujo = ${rd6(r.v)}` : kind === 'angle' ? `= ${rd6(r.v)}° = ${rd6((r.v * Math.PI) / 180)} rad` : g ? `Cota «${rd6(r.v / g)}${tl}» · dibujo = ${rd6(r.v)}` : '= ' + rd6(r.v)) + (r.warn ? ' · ⚠ ' + r.warn : '');
     };
     const sync = () => { inp.disabled = chk.checked; keys.style.display = chk.checked ? 'none' : 'flex'; scRow.style.display = chk.checked && scaleOk ? 'flex' : 'none'; showPrev(); };
     chk.onchange = () => { // la escala pasa de un campo al otro al marcar o desmarcar «Solo lectura»
@@ -5450,7 +5458,7 @@ const GROUPS = {
     ['-', null, 'GitHub'], ['ghOpen', 'gh-open', 'Abrir de GitHub…'], ['ghSave', 'gh-save', 'Guardar en GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'],
     ['-', null, 'Insertar'], ['fImg', 'image-plus', 'Insertar imagen…'], ['libIns', 'library', 'Insertar biblioteca…'],
     ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ['fExport', 'export', 'Exportar…']],
-  spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'spline', 'Equidistante…']],
+  spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'offset', 'Equidistante…']],
   sel: [['select', 'select', 'Seleccionar y arrastrar (V)'], ['filter', 'filter', 'Filtrar la selección…']],
   line: [['line', 'line', 'Línea (L)'], ['vector', 'vector', 'Vector: línea con flecha y magnitud (W). Con una línea seleccionada, la convierte en vector'], ['mline', 'mline', 'Línea de punto medio (M)'], ['cline', 'cline', 'Línea constructiva (K)']],
   circle: [['circle', 'circle', 'Círculo (C)'], ['circle3', 'circle3', 'Círculo perimetral (3 puntos)'], ['ccircle', 'ccircle', 'Círculo constructivo']],
@@ -7633,9 +7641,11 @@ $('mkhatch').onclick = createHatch;
 $('spOffset').onclick = async () => {
   const items = sel.filter((x) => OFFSET_KINDS.has(x.k)).map((x) => ({ k: x.k, id: x.id }));
   if (!items.length) { toast('Selecciona líneas, arcos, círculos, elipses o splines'); return; }
-  const d = await askNumber('Equidistante: distancia (positiva = hacia afuera; en líneas abiertas, a la izquierda)', opts.spOffD ?? 3, false, 'int');
+  dlgPairAsk = true;
+  const last = [].concat(opts.spOffD ?? 3).map(localNum).join(argChar()); // se vuelve a escribir con los separadores de este dibujo
+  const d = await askNumber(`Equidistante: distancia (positiva = hacia afuera; en líneas abiertas, a la izquierda). Dos lados: ${['3', '-2'].join(argChar())}`, last, false, 'int');
   if (d === null) return;
-  if (!Number.isFinite(d) || d === 0) { toast('Escribe la distancia (negativa = hacia el otro lado)'); return; }
+  if (![].concat(d).every((x) => Number.isFinite(x) && x !== 0)) { toast('Escribe la distancia (negativa = hacia el otro lado)'); return; }
   opts.spOffD = d;
   pushUndo();
   const r = offsetElements(doc, items, d);

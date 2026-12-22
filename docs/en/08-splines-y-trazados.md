@@ -1,3 +1,4 @@
+<!-- es: f81ee58823 -->
 <!-- es: 26c09dd5a9 -->
 # 8. Splines and paths (cams and trajectories)
 
@@ -51,9 +52,11 @@ Drag a point of the spline, or a point attached to it. The curve deforms and the
 
 ## Offset
 
-![Offset](../icons/spline.svg) **Offset** creates a parallel copy at a given distance (for example, the roller radius of a cam). It works with lines, arcs, circles, ellipses, elliptical arcs and splines. Select the elements and pick it in the Spline dropdown.
+![Offset](../icons/offset.svg) **Offset** creates a parallel copy at a given distance (for example, the roller radius of a cam). It works with lines, arcs, circles, ellipses, elliptical arcs and splines. Select the elements and pick it in the Spline dropdown.
 
 **Direction.** For circles, arcs and closed contours, a positive distance goes outward. For a line or an open contour it goes to the left of the path (which starts at the oldest element). A negative value goes to the other side.
+
+**Both sides at once.** Enter a positive and a negative value, separated by the drawing's argument separator: `3,-2` if the decimal mark is a point, and `3;-2` if it is a comma. Both copies are created, each with its own dimension.
 
 **Lines, arcs and circles.** The copy stays **tied to the original** with **a single dimension**: change it and everything updates. Delete it and the curves become free.
 
