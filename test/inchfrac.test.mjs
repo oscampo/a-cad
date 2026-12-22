@@ -38,4 +38,9 @@ t('SVG: la fraccion sale como texto plano «1 5/8», sin «$» ni comillas', () 
   const svg = exportSVG(d, 1);
   assert.ok(svg.includes('>1 5/8<'), svg.match(/<text[^>]*>[^<]*</g)?.join('|')); assert.equal(svg.includes('$'), false);
 });
+t('etiqueta propia con <>: la fraccion sigue apilada, con su simbolo y su texto', () => {
+  assert.deepEqual(both(1.875, { expr: '1+7/8', lbl: '"⌀<>"' }), { text: '$"⌀"1 7/8$', plain: '⌀1 7/8' });
+  assert.deepEqual(both(0.625, { expr: '5/8', lbl: '"4x ⌀<> PASANTE"' }), { text: '$"4x ⌀"5/8" PASANTE"$', plain: '4x ⌀5/8 PASANTE' });
+  assert.deepEqual(both(1.875, { expr: '1.875', lbl: '"⌀<>"' }), { text: '⌀1.875' }); // sin fraccion tecleada, como antes
+});
 console.log(`inchfrac: ${passed} ok`);
