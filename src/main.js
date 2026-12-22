@@ -7279,14 +7279,16 @@ function openProps(h, extra) {
   if (k === 'pt') {
     body.appendChild(propRow('Color', propColors(o, 'color')));
     body.appendChild(nameRow(h.id)); // el nombre con que se llama en las formulas (p_(ini).x, ini.y, f(ini)): ver names.js
-    const fill = () => { xi.value = String(Math.round(propObj().x * 1000) / 1000); yi.value = String(Math.round(propObj().y * 1000) / 1000); };
+    const shown = (v) => String(Math.round(v * 1000) / 1000);
+    const fill = () => { xi.value = shown(propObj().x); yi.value = shown(propObj().y); };
     const move = () => {
-      const x = Number(xi.value), y = Number(yi.value);
+      const o0 = doc.pts[h.id], val = (t, v) => (t === shown(v) ? v : Number(t)); // el campo sin tocar conserva su valor exacto, no el redondeado
+      const x = val(xi.value, o0.x), y = val(yi.value, o0.y);
       if (xi.value === '' || yi.value === '' || !Number.isFinite(x) || !Number.isFinite(y)) { fill(); return; }
       pushUndo();
-      const p = doc.pts[h.id];
-      p.x = x; p.y = y;
-      const r = solve(doc, p.fixed ? [] : [{ id: h.id, x, y }]);
+      const p = doc.pts[h.id], direct = p.fixed || !!p.mark; // a estos no los mueve el solver
+      if (direct) { p.x = x; p.y = y; } // a los demas no se les escribe antes: arrancar de una posicion incoherente hace fallar la resolucion
+      const r = solve(doc, direct ? [] : [{ id: h.id, x, y }]);
       if (!r.ok) { rollback(); toast('Esa posición contradice las restricciones'); fill(); draw(); return; }
       afterChange(); fill();
     };
