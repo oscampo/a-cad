@@ -80,6 +80,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- Cambiar X o Y de un punto en sus propiedades podía rechazarse con «Esa posición contradice las restricciones» siendo posible, y redondeaba la otra coordenada.
 - Un arco reflejado que comparte un extremo con su original dejaba **anclado todo el dibujo**: no se podía arrastrar ni cambiar las coordenadas de sus puntos.
 - La barra de estado ya no dice «undefined» al acotar o dibujar sobre un arco, una elipse, un spline, un punto medio o una intersección.
 - **Fracciones en una cota con texto propio**: con `⌀<>`, `↧<>` u otro texto alrededor del valor, `1+7/8` se mostraba en una línea como «1 7/8»; ahora la fracción se apila igual que sin texto. Excepto en etiquetas con un marco de tolerancia o con `$` propios.
