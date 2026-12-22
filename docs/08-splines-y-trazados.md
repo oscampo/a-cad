@@ -50,9 +50,11 @@ Arrastra un punto del spline, o un punto ligado a él. La curva se deforma y el 
 
 ## Equidistante
 
-![Equidistante](icons/spline.svg) **Equidistante** crea una copia paralela a una distancia dada (por ejemplo, el radio del rodillo de una leva). Sirve para líneas, arcos, círculos, elipses, arcos elípticos y splines. Selecciona los elementos y elígela en el desplegable de Spline.
+![Equidistante](icons/offset.svg) **Equidistante** crea una copia paralela a una distancia dada (por ejemplo, el radio del rodillo de una leva). Sirve para líneas, arcos, círculos, elipses, arcos elípticos y splines. Selecciona los elementos y elígela en el desplegable de Spline.
 
 **Sentido.** En círculos, arcos y contornos cerrados, una distancia positiva va hacia afuera. En una línea o un contorno abierto, va a la izquierda del recorrido (que empieza en el elemento más antiguo). Con signo negativo va al otro lado.
+
+**A los dos lados a la vez.** Escribe un valor positivo y otro negativo, separados por el separador de argumentos del dibujo: `3,-2` si el indicador decimal es el punto, y `3;-2` si es la coma. Se crean las dos copias, cada una con su propia cota.
 
 **Líneas, arcos y círculos.** La copia queda **atada al original** con **una sola cota**: cámbiala y se actualiza todo. Si la borras, las curvas quedan libres.
 

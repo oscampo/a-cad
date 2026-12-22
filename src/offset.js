@@ -7,6 +7,7 @@
 import { addPoint, addLine, addArc, addCircle, addSpline, addCon, withOp, ellipsePolyline, splinePolyline, arcOf } from './model.js';
 import { offsetPolyline } from './curves.js';
 import { resamplePolyline } from './geom.js';
+import { argChar } from './locale.js';
 
 const TAU = 2 * Math.PI, DEG = 180 / Math.PI;
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
@@ -20,6 +21,19 @@ const degOf = (u, v) => { const a = Math.atan2(cross(u, v), dot(u, v)) * DEG; re
 const coll = { ln: 'lines', ar: 'arcs', ci: 'circles', el: 'ellipses', sp: 'splines' };
 const styleOf = (e) => ({ color: e.color, ltype: e.ltype, w: e.w, ls: e.ls, ...(e.layer ? { layer: e.layer } : {}) });
 export const OFFSET_KINDS = new Set(Object.keys(coll));
+
+// Dos distancias, una a cada lado, separadas por el separador de argumentos del dibujo: «3,-2» con punto decimal y «3;-2» con
+// coma decimal (locale.js). null: es un solo valor.
+export function splitPair(text, mode) {
+  const sep = argChar(mode), parts = [];
+  let depth = 0, cur = '';
+  for (const ch of String(text ?? '')) {
+    if ('(['.includes(ch)) depth++; else if (')]'.includes(ch)) depth--;
+    if (!depth && ch === sep) { parts.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  parts.push(cur.trim());
+  return parts.length > 1 ? parts : null;
+}
 
 // Las distancias ocultas de una equidistante valen lo que su cota visible.
 export function syncFollowers(doc) {
@@ -237,24 +251,25 @@ function build(doc, { S, verts, off, closed }, master) {
   return made;
 }
 
-// items: [{ k, id }] con k en ln, ar, ci, el, sp. Devuelve { ok, made, msg, undercut, minRadius }.
+// items: [{ k, id }] con k en ln, ar, ci, el, sp. d: una distancia o varias (cada una con su cota). Devuelve { ok, made, msg, undercut, minRadius }.
 export const offsetElements = (doc, items, d) => withOp(doc, 'OFFS', () => {
-  if (!Number.isFinite(d) || d === 0) return { ok: false, msg: 'La distancia no puede ser cero' };
+  const ds = [].concat(d);
+  if (!ds.every((x) => Number.isFinite(x) && x !== 0)) return { ok: false, msg: 'La distancia no puede ser cero' };
   const its = items.filter((x) => OFFSET_KINDS.has(x.k) && doc[coll[x.k]]?.[x.id]);
   if (!its.length) return { ok: false, msg: 'Selecciona líneas, arcos, círculos, elipses o splines' };
   const segs = its.filter((x) => x.k === 'ln' || x.k === 'ar');
   const ch = segs.length ? chains(doc, segs) : { out: [] };
   if (ch.msg) return { ok: false, msg: ch.msg };
-  const plans = ch.out.map((c) => plan(doc, c, d)), badPlan = plans.find((p) => p.msg);
+  const plans = ds.flatMap((x) => ch.out.map((c) => plan(doc, c, x))), badPlan = plans.find((p) => p.msg);
   if (badPlan) return { ok: false, msg: badPlan.msg }; // nada se crea si algo no se puede
-  for (const x of its) if (x.k === 'ci' && !(doc.circles[x.id].r + d > 1e-9)) return { ok: false, msg: 'La distancia es mayor que el radio del círculo' };
+  for (const x of its) if (x.k === 'ci' && !(doc.circles[x.id].r + Math.min(...ds) > 1e-9)) return { ok: false, msg: 'La distancia es mayor que el radio del círculo' };
   // union tangente (solo por geometria) sin relacion de tangencia en el original: si se deforma, la distancia en los tramos rectos ya no es exacta
   const related = (x, y) => Object.values(doc.cons).some((k) => /^TAN/.test(k.t) && !k.ref && k.refs.includes(x) && k.refs.includes(y));
   const loose = plans.some((p) => p.verts.some((v) => v.tan && (v.tan[0].k === 'ar' || v.tan[1].k === 'ar') && !related(v.tan[0].id, v.tan[1].id)));
   const made = [];
   let undercut = 0, minRadius = Infinity;
   for (const p of plans) made.push(...build(doc, p, {}));
-  for (const x of its) {
+  for (const d of ds) for (const x of its) {
     if (x.k === 'ci') {
       const o = doc.circles[x.id], id = addCircle(doc, o.c, o.r + d, styleOf(o));
       addCon(doc, { t: 'DRAD', refs: d > 0 ? [x.id, id] : [id, x.id], v: Math.abs(d), eq: true });

@@ -322,7 +322,7 @@ Each line of an equation is a statement. The value updates by itself when the dr
   - **Point** (`1.5`): the arguments of a function go with a comma, `max(2.5, 3)`. In a matrix, the elements go with a comma and the rows with `;`: `[1, 2; 3, 4]`.
   - **Comma** (`1,5`): the arguments go with `;`, `max(2,5; 3)`. In a matrix, the elements go with `;` and the rows with `|`: `[1; 2 | 3; 4]`. The indices too, `A_(1;2)`, and the ranges, `x:0,5..2;10` (with a point: `x:0.5..2,10`).
 
-  When you change it, the formulas the drawing already has are rewritten. Older drawings, without the option, accept both forms.
+  When you change it, the formulas the drawing already has are rewritten. Every drawing has a separator; the default is the point. An older drawing without one switches to the point when opened, and its formulas are rewritten (the app tells you).
 
 - **`...`**: **Continues on the next line**, as in Python: `...` at the end of a line and, if you want, at the start of the next one. The two lines are a single statement and are drawn like that, split. Useful for an equation that runs past the page margin.
 

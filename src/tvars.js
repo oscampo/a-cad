@@ -251,10 +251,15 @@ const convRange = (expr, from, to) => {
   if (p.length === 2) { const q = splitRangeN(p[1], from); return q.length === 2 ? cv(p[0]) + '..' + cv(q[0]) + rangeSep(to) + cv(q[1]) : expr; }
   return p.map(cv).join('..');
 };
+// Lineas de programa que no son enunciados («if c:», «elif c:», «while c:», «for i in a..b:», «return x», una expresion suelta).
+const convCode = (s, from, to) => {
+  const m = /^(\s*(?:(?:if|elif|while|return)\s+|for\s+[^\s:]+\s+in\s+)?)(.*?)(:?\s*)$/s.exec(s);
+  return m && !s.includes('`') ? m[1] + convRange(m[2], from, to) + m[3] : s;
+};
 export function convertCalcText(s, from, to) {
   if (!hasCalc(s) || from === to) return s;
   const piece = (p) => (p.k === 'def' ? { ...p, expr: convRange(p.expr, from, to), ...(p.params !== undefined ? { params: p.params.split(from === ',' ? /;/ : /[;,]/).map((q) => q.trim()).join(argChar(to) + ' ') } : {}) }
-    : p.k === 'out' ? { ...p, expr: convRange(p.expr, from, to) } : p);
+    : p.k === 'out' ? { ...p, expr: convRange(p.expr, from, to) } : p.k === 'code' ? { ...p, s: convCode(p.s, from, to) } : p);
   return calcSrc(calcParse(s).map((tk) => (tk.t === 'math' ? { ...tk, lines: tk.lines.map((l) => l.map(piece)) } : tk)));
 }
 

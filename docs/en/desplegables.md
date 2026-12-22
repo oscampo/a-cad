@@ -1,4 +1,4 @@
-<!-- es: eca2ea80af -->
+<!-- es: 23a04a5bd2 -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -75,7 +75,7 @@ If you cannot find a button, tap its icon in the help. The help closes, the drop
 - ![Reset marks](../icons/mark-reset.svg) **Reset marks**: see [Reset marks](05-restricciones.md#reset-marks).
 - ![Trace to spline](../icons/spline.svg) **Trace to spline…**: turns a trace into a spline. See [Trace point](08-splines-y-trazados.md#trace-point).
 - ![Close or open the spline](../icons/spline-closed.svg) **Close or open the spline**: see [Close / open](08-splines-y-trazados.md#close--open).
-- ![Offset](../icons/spline.svg) **Offset…**: see [Offset](08-splines-y-trazados.md#offset).
+- ![Offset](../icons/offset.svg) **Offset…**: see [Offset](08-splines-y-trazados.md#offset).
 
 ## Fillet and chamfer
 

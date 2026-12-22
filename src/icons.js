@@ -115,6 +115,8 @@ const custom = {
   ellipse: S('<ellipse cx="12" cy="12" rx="10" ry="5.5" transform="rotate(-30 12 12)"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>'),
   // spline: una "S" girada 90 grados (onda) con puntos en los extremos y en cada seno
   spline: S('<path d="M3 16C3 9 5 6 8 6c5 0 3 12 8 12 3 0 5-6 5-10"/><circle cx="3" cy="16" r="1.6" fill="currentColor"/><circle cx="8" cy="6" r="1.6" fill="currentColor"/><circle cx="16" cy="18" r="1.6" fill="currentColor"/><circle cx="21" cy="8" r="1.6" fill="currentColor"/>'),
+  // equidistante: un tramo recto y su arco, y su copia paralela en gris
+  offset: S('<path d="M3 9h8a10 10 0 0 1 10 10v2"/><path d="M3 15h8a4 4 0 0 1 4 4v2" opacity=".5"/>'),
   // abrir/cerrar spline: triangulo de lados curvos con uno discontinuo
   'spline-closed': S('<path d="M12 4C7 9 4.5 14 4 19c5 2.6 11 2.6 16 0"/><path d="M20 19c0-5-3-11-8-15" stroke-dasharray="2.4 3.2"/><circle cx="12" cy="4" r="1.9" fill="currentColor"/><circle cx="4" cy="19" r="1.9" fill="currentColor"/><circle cx="20" cy="19" r="1.9" fill="currentColor"/>'),
   rack: S('<circle cx="8" cy="8" r="4"/><path d="M2 16h20M4 16v3M8 16v3M12 16v3M16 16v3M20 16v3"/>'),

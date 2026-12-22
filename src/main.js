@@ -59,7 +59,7 @@ import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad,
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
 import { lenUnit, toUi, fromUi, mmToUi, mmToUnits, mmuOf, pageLabel } from './lenui.js';
-import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, requireDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -71,7 +71,7 @@ setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Line
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
 import { findBlockers } from './blockers.js';
-import { offsetElements, OFFSET_KINDS } from './offset.js';
+import { offsetElements, OFFSET_KINDS, splitPair } from './offset.js';
 import { symGroups, symGroupOf, symExpand } from './symmark.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
@@ -81,7 +81,7 @@ import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepA
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
 import { parseValue, isPlainNumber, setAngleMode, APPROX_TOL, convertExpr, setShuffleSeed, rngMix, normName, evalExpr } from './expr.js';
-import { localNum, SCI_DEFAULT, sciFrom, decimalMode, rowChar, elemChar } from './locale.js';
+import { argChar, localNum, SCI_DEFAULT, sciFrom, decimalMode, rowChar, elemChar } from './locale.js';
 import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
@@ -103,9 +103,9 @@ const ctx = cv.getContext('2d');
 // (los anteriores, sin «page», siguen «Sin limites»).
 let arGapUnit = ''; // unidad en que se muestra la separacion de «Acomodar textos» (para convertirla al cambiar de sistema)
 const PAGES = { letter: { w: 215.9, h: 279.4 }, a4: { w: 210, h: 297 } };
-// El indicador decimal de un dibujo nuevo es el ultimo que se eligio en este dispositivo (sin eleccion: como los dibujos anteriores, se leen los dos).
+// El indicador decimal de un dibujo nuevo es el ultimo que se eligio en este dispositivo (sin eleccion: punto).
 const decPref = () => { try { const v = localStorage.getItem('a-cad-decimal'); return v === ',' || v === '.' ? v : null; } catch (e) { return null; } };
-const freshDoc = () => ({ ...newDoc(), dimText: true, dimH: (12 * 25.4) / 72, angles: 'rad', ...(decPref() ? { decimal: decPref() } : {}), page: { w: PAGES.letter.w, h: PAGES.letter.h, m: 25, x0: 0, y0: 0 } });
+const freshDoc = () => ({ ...newDoc(), dimText: true, dimH: (12 * 25.4) / 72, angles: 'rad', decimal: decPref() || '.', page: { w: PAGES.letter.w, h: PAGES.letter.h, m: 25, x0: 0, y0: 0 } });
 const pageKind = (pg) => Object.keys(PAGES).find((k) => Math.abs(mmToUnits(PAGES[k].w, doc) - pg.w) < 1e-4 && (pg.h == null || Math.abs(mmToUnits(PAGES[k].h, doc) - pg.h) < 1e-4)); // las medidas de las hojas son mm; la pagina va en unidades del dibujo
 // Alto de la pagina: una pagina guardada antes de que existiera toma el de su formato, o la proporcion de A4 si el ancho es otro.
 const pageH = (pg) => pg.h ?? (PAGES[pageKind(pg)] ? mmToUnits(PAGES[pageKind(pg)].h, doc) : +((pg.w * 297) / 210).toFixed(1));
@@ -4220,11 +4220,13 @@ function openTolDialog(tgt) {
 }
 for (const bar of document.querySelectorAll('.symbar')) mountSymBar(bar);
 const sv0Lbl = (initial) => !!splitLabel(String(initial)).lbl;
+let dlgPairAsk = false;
 function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = 'deg', sopt = false) {
   dlgScale = null; dlgScaleExpr = null; dlgDU = null; dlgSrep = false; dlgLabel = null; dlgFs = null;
   const fsAsk = dlgFsAsk; dlgFsAsk = null; const fontAsk = dlgFontAsk; dlgFontAsk = ''; dlgFont = undefined;
   const layAsk = dlgLayAsk; dlgLayAsk = undefined; dlgLay = undefined;
   const scaleOk = !!sopt;
+  const pairAsk = dlgPairAsk; dlgPairAsk = false; // la entrada admite un par positivo/negativo
   const raw = () => splitLabel($('dlgInput').value).body; // el valor: sin etiqueta (va en su campo)
   const curLbl = () => fieldToLbl($('dlgLbl').value) ?? splitLabel($('dlgInput').value).lbl ?? null; // la etiqueta libre: su campo (o, si se tecleo a mano al final del valor, esa)
   return new Promise((resolve) => {
@@ -4301,6 +4303,12 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
       if (hasSyms(sp.body)) return { err: scaleOk ? 'Los símbolos van en «Texto de la cota», no en el valor' : 'Aquí no se admiten símbolos' };
       if (sp.src !== undefined && !scaleOk) return { err: 'La escala [*k] solo vale en distancias, radios y diámetros' };
       let so = null, v, du = null, d;
+      const pair = pairAsk && sp.src === undefined ? splitPair(sp.body, decimalMode()) : null;
+      if (pair) { // dos distancias, una a cada lado
+        try { v = pair.map((x) => parseValue(x, { vars: ctx?.vars })); } catch (e) { return { err: e.message }; }
+        if (v.length !== 2 || !(v[0] * v[1] < 0)) return { err: 'El par debe tener un valor positivo y otro negativo' };
+        return { v };
+      }
       try {
         if (duOk) ({ v, du, d } = dimEval(sp.body, ctx?.vars)); // con su unidad: la etiqueta la dice y el dibujo mide lo real
         else v = parseValue(sp.body, { angle: kind === 'angle', radians: kind === 'angle' && unitSel.value === 'rad', vars: ctx?.vars });
@@ -4329,7 +4337,7 @@ function askNumber(labelText, initial, refState = false, kind = 'len', unit0 = '
       const rd6 = (x) => Math.round(x * 1e6) / 1e6;
       if (duOk && !r.err) { luPrev = r.du || ''; if (r.du && ![...luSel.options].some((o) => o.value === r.du)) setLU(r.du); else luSel.value = r.du || ''; } // el selector sigue a lo escrito
       const g = dimUnit(r.du)?.g, tl = g ? ' ' + r.du : '';
-      prev.textContent = r.err ? r.err : (r.scale !== undefined ? `Cota «${rd6(g ? r.shown / g : r.shown)}${tl}»${r.rep ? '' : ' (subrayada)'} · dibujo = ${rd6(r.v)}` : kind === 'angle' ? `= ${rd6(r.v)}° = ${rd6((r.v * Math.PI) / 180)} rad` : g ? `Cota «${rd6(r.v / g)}${tl}» · dibujo = ${rd6(r.v)}` : '= ' + rd6(r.v)) + (r.warn ? ' · ⚠ ' + r.warn : '');
+      prev.textContent = r.err ? r.err : Array.isArray(r.v) ? `Dos copias: ${rd6(r.v[0])} y ${rd6(r.v[1])}` : (r.scale !== undefined ? `Cota «${rd6(g ? r.shown / g : r.shown)}${tl}»${r.rep ? '' : ' (subrayada)'} · dibujo = ${rd6(r.v)}` : kind === 'angle' ? `= ${rd6(r.v)}° = ${rd6((r.v * Math.PI) / 180)} rad` : g ? `Cota «${rd6(r.v / g)}${tl}» · dibujo = ${rd6(r.v)}` : '= ' + rd6(r.v)) + (r.warn ? ' · ⚠ ' + r.warn : '');
     };
     const sync = () => { inp.disabled = chk.checked; keys.style.display = chk.checked ? 'none' : 'flex'; scRow.style.display = chk.checked && scaleOk ? 'flex' : 'none'; showPrev(); };
     chk.onchange = () => { // la escala pasa de un campo al otro al marcar o desmarcar «Solo lectura»
@@ -4957,7 +4965,7 @@ function drawSample(canvas, pattern, color) {
 
 function syncPanel() {
   $('cfgCc').value = ccMode();
-  $('cfgTheme').value = getThemeMode(); $('cfgLang').value = getLang(); $('cfgDec').value = doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : ''; // sin elegir: dibujos anteriores
+  $('cfgTheme').value = getThemeMode(); $('cfgLang').value = getLang(); $('cfgDec').value = doc.decimal === ',' ? ',' : '.';
   $('docAngles').value = doc.angles === 'rad' ? 'rad' : 'deg';
   $('docUnits').value = doc.units === 'US' ? 'US' : 'SI';
   $('docSci').value = String(doc.sciAt ?? SCI_DEFAULT);
@@ -5286,6 +5294,8 @@ function loadDoc(d) {
   if (nMig) setTimeout(() => toast(`Sintaxis de cálculo actualizada en ${nMig} texto${nMig > 1 ? 's' : ''}: x:valor asigna, expr= muestra el valor`), 1200);
   const nSub = migrateSubscripts(doc); // var_(texto) es siempre una posicion: los nombres con texto pasan a var_{texto}
   if (nSub) setTimeout(() => toast(`Subíndices actualizados en ${nSub} texto${nSub > 1 ? 's' : ''}: nombre_(texto) pasó a nombre_{texto} (el paréntesis es la posición en un vector)`), 2600);
+  const nDec = requireDecimal(doc); // dibujos sin indicador decimal: pasan a punto
+  if (nDec) setTimeout(() => toast(`El dibujo no tenía indicador decimal: queda en punto (${nDec} fórmula${nDec > 1 ? 's' : ''} reescrita${nDec > 1 ? 's' : ''})`), 3200);
   if (!(doc.tEnd > 0)) { const m = Math.max(0, ...Object.values(doc.graphs || {}).map((g) => Number(g.t1) || 0)); if (m > 0) doc.tEnd = m; } // dibujos anteriores: el tiempo final de sus graficas
   for (const g of Object.values(doc.graphs || {})) delete g.t1; // una grafica ya no tiene tiempo final propio: lo define el reproductor
   undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null; refreshTabs(); opts.tabOrd = Date.now(); // un dibujo abierto, nuevo o de un ejemplo ocupa una pestaña nueva, al final
@@ -5450,7 +5460,7 @@ const GROUPS = {
     ['-', null, 'GitHub'], ['ghOpen', 'gh-open', 'Abrir de GitHub…'], ['ghSave', 'gh-save', 'Guardar en GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'],
     ['-', null, 'Insertar'], ['fImg', 'image-plus', 'Insertar imagen…'], ['libIns', 'library', 'Insertar biblioteca…'],
     ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ['fExport', 'export', 'Exportar…']],
-  spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'spline', 'Equidistante…']],
+  spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'offset', 'Equidistante…']],
   sel: [['select', 'select', 'Seleccionar y arrastrar (V)'], ['filter', 'filter', 'Filtrar la selección…']],
   line: [['line', 'line', 'Línea (L)'], ['vector', 'vector', 'Vector: línea con flecha y magnitud (W). Con una línea seleccionada, la convierte en vector'], ['mline', 'mline', 'Línea de punto medio (M)'], ['cline', 'cline', 'Línea constructiva (K)']],
   circle: [['circle', 'circle', 'Círculo (C)'], ['circle3', 'circle3', 'Círculo perimetral (3 puntos)'], ['ccircle', 'ccircle', 'Círculo constructivo']],
@@ -7633,9 +7643,11 @@ $('mkhatch').onclick = createHatch;
 $('spOffset').onclick = async () => {
   const items = sel.filter((x) => OFFSET_KINDS.has(x.k)).map((x) => ({ k: x.k, id: x.id }));
   if (!items.length) { toast('Selecciona líneas, arcos, círculos, elipses o splines'); return; }
-  const d = await askNumber('Equidistante: distancia (positiva = hacia afuera; en líneas abiertas, a la izquierda)', opts.spOffD ?? 3, false, 'int');
+  dlgPairAsk = true;
+  const last = [].concat(opts.spOffD ?? 3).map(localNum).join(argChar()); // se vuelve a escribir con los separadores de este dibujo
+  const d = await askNumber(`Equidistante: distancia (positiva = hacia afuera; en líneas abiertas, a la izquierda). Dos lados: ${['3', '-2'].join(argChar())}`, last, false, 'int');
   if (d === null) return;
-  if (!Number.isFinite(d) || d === 0) { toast('Escribe la distancia (negativa = hacia el otro lado)'); return; }
+  if (![].concat(d).every((x) => Number.isFinite(x) && x !== 0)) { toast('Escribe la distancia (negativa = hacia el otro lado)'); return; }
   opts.spOffD = d;
   pushUndo();
   const r = offsetElements(doc, items, d);
@@ -7958,14 +7970,14 @@ function applyThemeMode(m) {
 $('cfgTheme').onchange = (e) => { const m = e.target.value; try { if (m) localStorage.setItem('a-cad-theme', m); else localStorage.removeItem('a-cad-theme'); } catch (err) { /* sin almacenamiento: vale esta sesión */ } applyThemeMode(m); };
 $('cfgCc').onchange = (e) => { try { localStorage.setItem(CC_KEY, e.target.value); } catch { /* sin almacenamiento */ } ccClose(); };
 $('cfgDec').onchange = (e) => {
-  const to = e.target.value || null;
-  if (to === (doc.decimal ?? null)) return;
+  const to = e.target.value === ',' ? ',' : '.';
+  if (to === doc.decimal) return;
   const probe = structuredClone(doc), n = setDocDecimal(probe, to);
-  if (n && !confirm(to ? `Se reescribirán ${n} fórmula${n > 1 ? 's' : ''} del dibujo con el indicador decimal «${to}» (argumentos con «${to === ',' ? ';' : ','}»). ¿Continuar?` : `Se reescribirán ${n} fórmula${n > 1 ? 's' : ''} del dibujo sin indicador decimal elegido (como los dibujos anteriores). ¿Continuar?`)) { syncPanel(); return; }
+  if (n && !confirm(`Se reescribirán ${n} fórmula${n > 1 ? 's' : ''} del dibujo con el indicador decimal «${to}» (argumentos con «${to === ',' ? ';' : ','}»). ¿Continuar?`)) { syncPanel(); return; }
   pushUndo(); setDocDecimal(doc, to); setAngleMode(doc);
-  try { if (to) localStorage.setItem('a-cad-decimal', to); else localStorage.removeItem('a-cad-decimal'); } catch (err) { /* sin almacenamiento */ }
+  try { localStorage.setItem('a-cad-decimal', to); } catch (err) { /* sin almacenamiento */ }
   afterChange(); syncPanel(); draw();
-  toast(`Indicador decimal: ${to === ',' ? 'coma (1,5), argumentos con «;»' : to === '.' ? 'punto (1.5), argumentos con «,»' : 'sin elegir (se aceptan las dos formas)'}` + (n ? ` · ${n} fórmula${n > 1 ? 's' : ''} reescrita${n > 1 ? 's' : ''}` : ''));
+  toast(`Indicador decimal: ${to === ',' ? 'coma (1,5), argumentos con «;»' : 'punto (1.5), argumentos con «,»'}` + (n ? ` · ${n} fórmula${n > 1 ? 's' : ''} reescrita${n > 1 ? 's' : ''}` : ''));
 };
 // ---- biblioteca (library.js): la ficha del documento, lo publico y la revision antes de guardar en MyLibrary/
 const libInitials = (name) => (String(name).match(/[A-Z]/g) || []).join('').slice(0, 4) || String(name).replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'LIB';
@@ -8429,6 +8441,7 @@ async function ghOpenCmd() {
 const libTexts = () => Object.entries(doc.texts || {}).filter(([, t]) => t.lib);
 // Lo que se guarda en el documento: la ficha y lo que viaja; si la biblioteca usa otro indicador decimal, sus formulas se convierten
 function libPayloadFor(libDoc, alias, path, sha) {
+  requireDecimal(libDoc); // una biblioteca sin indicador se convierte antes de leerla
   const P = libPayload(libDoc, alias), from = P.decimal, to = doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : null;
   if (from && to && from !== to) for (const d of P.defs) { d.expr = convertExpr(d.expr, from, to); for (const x of Object.values(d.lib || {})) x.fn.body = convertExpr(x.fn.body, from, to); }
   return { ...P, decimal: to ?? from, path, sha };
