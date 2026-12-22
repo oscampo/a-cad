@@ -43,7 +43,7 @@ function withLeadTexts(doc) {
     if (k.t !== 'LEAD' || k.hidden) continue;
     const Lp = leadLabelPlace(doc, k, 3); if (!Lp) continue;
     const id = '__lead' + i++; pts[id] = Lp.P;
-    extra.push({ pt: id, text: Lp.text, h: Lp.h, anchor: Lp.anchor, color: (leadBody(doc, k) || k).color, ...(k.font ? { font: k.font } : {}), ...(k.valOnly ? { valOnly: true } : {}), lead: true });
+    extra.push({ pt: id, text: Lp.text, h: Lp.h, anchor: Lp.anchor, dimFont: true, color: (leadBody(doc, k) || k).color, ...(k.font ? { font: k.font } : {}), ...(k.valOnly ? { valOnly: true } : {}), lead: true });
   }
   return { doc: { ...doc, pts }, extra };
 }
@@ -52,7 +52,7 @@ const lblOf = (l) => l.plain ?? lblTxt(l.text); // la fraccion tecleada se dibuj
 // Etiqueta de cota con marco \frame{...}: sale del motor de texto, como los textos y las lineas indicativas. Primitivas en px del layout
 // (y hacia abajo) con su origen en el centro de la caja; cx: ese centro (el borde cercano a la llamada manda, como en pantalla)
 function frameLabel(l) {
-  const px = l.px || 12, t = { text: lblOf(l), h: px, anchor: 'mc', ...(l.font ? { font: l.font } : {}) }, f = textFrame(t, approx, 'mc');
+  const px = l.px || 12, t = { text: lblOf(l), h: px, anchor: 'mc', dimFont: true, ...(l.font ? { font: l.font } : {}) }, f = textFrame(t, approx, 'mc');
   const cx = l.edge === 'l' ? l.x + 4 * px / 12 + f.w / 2 : l.edge === 'r' ? l.x - 4 * px / 12 - f.w / 2 : l.x;
   return { cx, cy: l.y, prims: framePrims(f, t), w: f.w, h: f.hh };
 }

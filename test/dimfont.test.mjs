@@ -24,3 +24,14 @@ for (const dimText of [false, true]) {
   });
 }
 console.log(`${passed} pruebas de la fuente de las cotas`);
+
+// las formulas de una cota usan su fuente; las de un texto, la de las ecuaciones
+{
+  const { textFrame } = await import('../src/text.js');
+  const m = (t) => t.length * 0.5;
+  const fonts = (t) => textFrame({ text: '$1/2$', h: 1, anchor: 'mc', ...t }, m, 'mc').math.prims.filter((q) => q.k === 't').map((q) => q.font);
+  assert.deepEqual(fonts({ dimFont: true, font: 'verdana' }), ['verdana', 'verdana']);
+  assert.deepEqual(fonts({ dimFont: true }), ['', '']);
+  assert.deepEqual(fonts({ font: 'verdana' }), ['serif', 'serif']);
+  console.log('ok  fórmulas de cota con la fuente de la cota');
+}
