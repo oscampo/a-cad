@@ -515,7 +515,7 @@ function measuredPoints(doc) {
     if (k.t === 'DIST') k.refs.forEach((p) => pts.add(p));
     else if (k.t === 'DISTPL') { pts.add(k.refs[0]); endsOf(k.refs[1]); }
     else if (k.t === 'ANG') k.refs.forEach(endsOf);
-    else if (k.t === 'RAD') { const o = doc.circles[k.refs[0]] || doc.arcs[k.refs[0]]; if (o) pts.add(o.c); }
+    else if (k.t === 'RAD' || k.t === 'DRAD') for (const r of k.refs) { const o = doc.circles[r] || doc.arcs[r]; if (o) pts.add(o.c); }
   }
   return pts;
 }

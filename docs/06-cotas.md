@@ -36,6 +36,7 @@ Toca los elementos y la cota se crea sola cuando la selección está completa:
 - Punto + línea.
 - **Arco o círculo + otro elemento**: distancia desde ese elemento hasta el centro.
 - **2 líneas paralelas**: distancia perpendicular entre ellas.
+- **2 arcos o círculos concéntricos**: distancia entre ellos, sobre un radio. Cambiar su valor cambia la diferencia de radios. Arrastra la etiqueta para girar la línea de cota. Si los centros coincidían sin ninguna restricción, se agrega [Concéntrica](05-restricciones.md). Si no son concéntricos, se acota la distancia entre centros.
 
 **Líneas paralelas.** Si no tenían la restricción [Paralela](05-restricciones.md#paralela--perpendicular), se agrega, salvo que la cota sea de referencia. Se pide que estén paralelas con menos de 1° de diferencia.
 

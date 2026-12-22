@@ -5,6 +5,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **«¿Qué lo impide?»**: cuando una cota o restricción no cabe, se puede pedir la lista de restricciones que estorban (marca las ocultas) y quitarlas para aplicar la cota.
+- **Cota entre arcos o círculos concéntricos**: mide la distancia entre ellos sobre un radio. Antes acotaba entre centros y daba cero.
 
 - **Unidad de las bibliotecas, declarada**: en Configuración → Biblioteca hay un selector **Unidad (mm / in)**. Al insertar una biblioteca cuya unidad difiere de la del dibujo se avisa (no se cambia ningún número); las antiguas sin unidad se tratan como mm.- **Unidad del dibujo según el sistema**: con **Configuración → Unidades → Anglosajón**, **1 unidad del dibujo es 1 in** (con SI, 1 mm): una cota «1» sin unidad mide 1 in, y la página, los márgenes, la separación de «Acomodar textos» y el SVG para corte láser se muestran y se teclean en pulgadas. Al cambiar de sistema con contenido se pide confirmación: lo dibujado conserva sus números y la página y las letras de cotas y textos con página conservan su tamaño físico. Las bibliotecas en mm se interpretan en la unidad del dibujo.
 - **Fracciones en las cotas (pulgadas)**: una cota tecleada como `5/8` o `1+5/8` se dibuja como en AsciiMath (el entero y la fracción apilada, `1` y `5` sobre `8`) mientras siga valiendo lo que mide, y `.875` tecleado sin cero inicial se muestra `.875`. En SVG/DXF sale como texto plano (`1 5/8`). Los valores calculados se muestran en decimal, sin redondear a fracciones. Un entero con fracción se teclea `1+5/8`.
@@ -77,6 +79,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- La barra de estado ya no dice «undefined» al acotar o dibujar sobre un arco, una elipse, un spline, un punto medio o una intersección.
 - **Fracciones en una cota con texto propio**: con `⌀<>`, `↧<>` u otro texto alrededor del valor, `1+7/8` se mostraba en una línea como «1 7/8»; ahora la fracción se apila igual que sin texto. Excepto en etiquetas con un marco de tolerancia o con `$` propios.
 - **Sistema anglosajón: líneas y marcas de centro demasiado grandes**: sobresalían 3 unidades, es decir 3 pulgadas; ahora sobresalen 3 mm. Las marcas se corrigen solas. Las líneas de centro creadas antes conservan su extensión (bórralas y créalas de nuevo, o arrastra sus extremos). También la altura de cota por defecto en archivos sin una definida.
 - **Mensaje claro al leer un atributo que no existe**: `o.q` con `o` un número o un vector (no una instancia), `a.p.z` con `a.p` una instancia sin `z`, y `L_(i).p` donde no se admite (dentro de una función), ya no dicen «Carácter no válido «.»»: nombran la variable, su clase y los atributos que sí tiene, o cómo guardar el elemento en una variable.

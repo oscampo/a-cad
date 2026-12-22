@@ -86,7 +86,7 @@ function splitLine(doc, id, ptIds) {
 }
 
 function curveRules(pieceFn) {
-  return { single: [], replicate: ['TANLC', 'TANCC'], first: ['RAD', 'EQR'], pointOn: 'PONC', pointPiece: pieceFn };
+  return { single: [], replicate: ['TANLC', 'TANCC'], first: ['RAD', 'DRAD', 'EQR'], pointOn: 'PONC', pointPiece: pieceFn };
 }
 
 // El radio de un arco es un numero fijo para el solver mientras ninguna restriccion lo libera: la igualdad entre trozos es lo que

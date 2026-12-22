@@ -5,7 +5,7 @@ import { vecArrow } from './vectors.js';
 import { centerMarks, CM_W, cmDirs, isMarkAxis } from './centers.js';
 import { layoutDim, lblIsMath, lblPlain, leadBody, leadBodies, leadLabelPlace, ARROW, ARROW_HW, DIAM, hasSyms, splitSyms, symOps } from './dims.js';
 
-const DIM_KINDS = new Set(['DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD', 'LEAD']); // LEAD: lineas indicativas (anotaciones)
+const DIM_KINDS = new Set(['DRAD', 'DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD', 'LEAD']); // LEAD: lineas indicativas (anotaciones)
 const approx = (ln) => 0.6 * ln.length; // ancho aproximado de texto (por altura 1)
 
 function bounds(doc) {

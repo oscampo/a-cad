@@ -140,6 +140,8 @@ function conPrims(doc, id, k) {
     case 'SYM': return [{ ...base, type: 'p2p_symmetric_ppl', p1_id: r[0], p2_id: r[1], l_id: r[2] }];
     case 'DISTPL': return [{ ...base, type: 'p2l_distance', p_id: r[0], l_id: r[1], distance: k.v }];
     case 'ANG': return [{ ...base, type: 'l2l_angle_ll', l1_id: r[0], l2_id: r[1], angle: (k.v * Math.PI) / 180 }];
+    // distancia radial entre dos circulos o arcos concentricos (refs: el menor, el mayor): r2 - r1 = v
+    case 'DRAD': return [{ ...base, type: 'difference', param1: { o_id: r[0], prop: 'radius' }, param2: { o_id: r[1], prop: 'radius' }, difference: k.v }];
     case 'RAD': return kd[0] === 'a'
       ? [{ ...base, type: 'arc_radius', a_id: r[0], radius: k.v }]
       : [{ ...base, type: 'circle_radius', c_id: r[0], radius: k.v }];

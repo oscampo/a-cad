@@ -135,6 +135,10 @@ Cada relación se rotula con su letra y número junto a los elementos que involu
 
 Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedaría con longitud cero**, o un **círculo o arco con radio cero**, la acción **se deshace** y el aviso dice qué elemento sería: una línea sin longitud pierde su dirección y las restricciones que la leen (paralela, perpendicular, ángulo, punto sobre ella…) dejan de tener sentido, sin que se note. Una línea cuyos extremos pides expresamente que coincidan (restricción Coincidente o cota 0) no cuenta. Una línea que ya estaba en cero al abrir el dibujo no se corrige sola: sepárale los extremos.
 
+## ¿Qué lo impide?
+
+Cuando una cota o una restricción **no cabe**, aparece la ventana **No cabe**. **¿Qué lo impide?** busca un conjunto pequeño de restricciones que, quitadas, la dejan caber, y marca las **ocultas** (las que crea el imán al enganchar, que no se dibujan). Toca un renglón para ver sus elementos. No se quita nada hasta que tocas **Quitar estas y aplicar**, y se puede deshacer. El conjunto no es único y puede incluir cotas tuyas: revísalo antes.
+
 ## Diagnóstico del dibujo
 
 ![Diagnóstico](icons/diagnose.svg) El botón **Diagnóstico** (grupo Restricciones) abre una lista de cosas que probablemente sobran o están mal, por categoría:
