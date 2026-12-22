@@ -621,3 +621,15 @@ Quitando estas cabe. Puede haber otras combinaciones. Toca una para verla.	Remov
 {0} · {1} ({2}) · oculta	{0} · {1} ({2}) · hidden
 El dibujo cambió: vuelve a intentar la cota	The drawing changed: try the dimension again
 Simetría respecto de {0}: {1} elementos relacionados. Borrar la quita entera (los elementos se quedan)	Symmetry about {0}: {1} related elements. Deleting removes it entirely (the elements stay)
+Equidistante creada. Hay uniones tangentes sin relación de tangencia: añádela al original o, al deformarlo, la distancia no será exacta	Offset created. Some tangent joints have no Tangent relation: add it to the original, or the distance will not stay exact when you deform it
+El contorno se bifurca: en cada unión solo pueden juntarse dos elementos	The contour branches: only two elements may meet at each joint
+La distancia es mayor que el radio de un arco	The distance is larger than the radius of an arc
+El contorno se dobla sobre sí mismo en una unión	The contour folds back on itself at a joint
+Las equidistantes de dos tramos vecinos no se cortan: usa una distancia menor	The offsets of two neighbouring segments do not meet: use a smaller distance
+La distancia es demasiado grande: un tramo se invierte	The distance is too large: a segment flips
+La distancia no puede ser cero	The distance cannot be zero
+La distancia es mayor que el radio del círculo	The distance is larger than the radius of the circle
+No se pudo crear la equidistante con las restricciones actuales	The offset could not be created with the current constraints
+Selecciona líneas, arcos, círculos, elipses o splines	Select lines, arcs, circles, ellipses or splines
+Equidistante: distancia (positiva = hacia afuera; en líneas abiertas, a la izquierda)	Offset: distance (positive = outward; for open lines, to the left)
+Escribe la distancia (negativa = hacia el otro lado)	Enter the distance (negative = the other side)

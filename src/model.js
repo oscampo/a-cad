@@ -556,6 +556,8 @@ function deleteItemsRaw(doc, items) {
     else if (k === 'ha') delete doc.hatches[id];
     else if (k === 'co') delete doc.cons[id];
   }
+  // sin su cota visible, las distancias de una equidistante sobran: las curvas quedan libres
+  for (const [id, k] of Object.entries(doc.cons)) if (k.of && !doc.cons[k.of]) delete doc.cons[id];
   cleanup(doc);
 }
 

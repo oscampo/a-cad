@@ -38,7 +38,7 @@ const KIND_NAME = { pt: 'Punto', ln: 'Línea', ci: 'Círculo', ar: 'Arco', sp: '
 // Tipos de relacion por grupo dentro de «Relaciones y cotas» (las ocultas van a «Automáticas»).
 const DIM_T = new Set(['DRAD', 'DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD', 'LEAD']);
 const MECH_T = new Set(['GEAR', 'RACK']);
-export const OP_NAMES = { MATL: 'Matriz lineal', MATC: 'Matriz circular', ESP: 'Copia espejo', RED: 'Redondeo', CHA: 'Chaflán', DIV: 'División', POL: 'Polígono' };
+export const OP_NAMES = { MATL: 'Matriz lineal', MATC: 'Matriz circular', ESP: 'Copia espejo', RED: 'Redondeo', CHA: 'Chaflán', DIV: 'División', POL: 'Polígono', OFFS: 'Equidistante' };
 // origen de una relacion automatica: { key, label, ord? } (ord: orden en que se hizo la operacion)
 export function autoOrigin(doc, k) {
   const op = k.op && doc.ops?.[k.op];

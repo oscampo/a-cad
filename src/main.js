@@ -71,6 +71,7 @@ setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Line
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
 import { findBlockers } from './blockers.js';
+import { offsetElements, OFFSET_KINDS } from './offset.js';
 import { symGroups, symGroupOf, symExpand } from './symmark.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
@@ -545,7 +546,7 @@ function updateEnabled() {
   $('trClear').disabled = !selPts.some((id) => doc.traces[id]?.pts.length > 1);
   $('trSpline').disabled = !(selPts.length === 1 && doc.traces[selPts[0]]?.pts.length >= 3);
   $('spClose').disabled = !n.sp;
-  $('spOffset').disabled = !n.sp;
+  $('spOffset').disabled = !(n.sp || n.ln || n.ar || n.ci || n.el);
   $('del').disabled = !sel.length && !multiGraphs().size;
 }
 
@@ -7627,28 +7628,21 @@ $('ltype').onchange = (e) => applyStyle('ltype', e.target.value);
 $('hAlpha').oninput = updateHatchFromPanel;
 $('mkhatch').onclick = createHatch;
 
-// ---- equidistante de un spline (p. ej. radio del rodillo de una leva) ----
-function newControlPoints(P, closed, N, c = { x: 0, y: 0 }) {
-  const R = closed ? resamplePolyline([...P, P[0]], N + 1).slice(0, -1) : resamplePolyline(P, N);
-  return R.map((q) => { const id = addPoint(doc, c.x + q.x, c.y + q.y, true); doc.pts[id].splOnly = true; return id; });
-}
+// ---- equidistante (lineas, arcos, circulos, elipses y splines; tambien contornos) ----
 $('spOffset').onclick = async () => {
-  const spId = sel.find((x) => x.k === 'sp')?.id;
-  if (!spId) { toast('Selecciona un spline'); return; }
-  const d = await askNumber('Equidistante: distancia (positiva = hacia afuera en curvas cerradas)', opts.spOffD ?? 3, false, 'int');
+  const items = sel.filter((x) => OFFSET_KINDS.has(x.k)).map((x) => ({ k: x.k, id: x.id }));
+  if (!items.length) { toast('Selecciona líneas, arcos, círculos, elipses o splines'); return; }
+  const d = await askNumber('Equidistante: distancia (positiva = hacia afuera; en líneas abiertas, a la izquierda)', opts.spOffD ?? 3, false, 'int');
   if (d === null) return;
-  if (!Number.isFinite(d) || d === 0) { toast('Escribe la distancia (positiva = hacia afuera en curvas cerradas)'); return; }
+  if (!Number.isFinite(d) || d === 0) { toast('Escribe la distancia (negativa = hacia el otro lado)'); return; }
   opts.spOffD = d;
-  const sp = doc.splines[spId];
-  const dense = splinePolyline(doc, sp, 24);
-  const o = offsetPolyline(sp.closed ? dense.slice(0, -1) : dense, d, sp.closed);
-  if (!o) { toast('El spline necesita al menos 3 puntos'); return; }
   pushUndo();
-  const ids = newControlPoints(o.pts, sp.closed, Math.max(48, sp.pts.length * 3));
-  const nid = addSpline(doc, ids, { color: sp.color, ltype: sp.ltype, w: sp.w, ls: sp.ls }, sp.closed);
-  sel = [{ k: 'sp', id: nid }];
+  const r = offsetElements(doc, items, d);
+  if (!r.ok || !solve(doc, []).ok) { rollback(); toast(r.msg || 'No se pudo crear la equidistante con las restricciones actuales'); draw(); return; }
+  sel = r.made.map((m) => ({ k: m.k, id: m.id }));
   afterChange();
-  if (o.undercut > 0) toast(`La equidistante se socava en ${o.undercut} tramos: la distancia supera el radio de curvatura (mínimo ${fmt(o.minRadius)}). Revisa la curva.`);
+  if (r.undercut > 0) toast(`La equidistante se socava en ${r.undercut} tramos: la distancia supera el radio de curvatura (mínimo ${fmt(r.minRadius)}). Revisa la curva.`);
+  else if (r.loose) toast('Equidistante creada. Hay uniones tangentes sin relación de tangencia: añádela al original o, al deformarlo, la distancia no será exacta');
   else toast('Equidistante creada');
 };
 
