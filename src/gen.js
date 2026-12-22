@@ -10,7 +10,7 @@ import { calcStmts, calcParse, withManualRun } from './tvars.js';
 import { addPoint, addLine, addCircle, addArc, addEllipse, addSpline, allLtypes, deleteItems, nextId, dissolveCtr, addGrp } from './model.js';
 
 const EPS = 1e-9;
-const DIM = new Set(['DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD']);
+const DIM = new Set(['DRAD', 'DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD']);
 const fmt = (x) => String(Math.round(x * 1000) / 1000);
 
 // ¿Algun texto llama a las funciones de dibujo? (barato: se mira antes de gastar una evaluacion)

@@ -36,6 +36,20 @@ function distEnds(doc, k) {
   return [p, footOnLine(p, doc.pts[l.a], doc.pts[l.b])];
 }
 
+// Cota radial entre dos circulos o arcos concentricos (DRAD, refs: el menor, el mayor): va sobre un radio, de uno al otro.
+const curveObj = (doc, id) => doc.circles[id] || doc.arcs[id];
+function radAng(doc, k) {
+  if (k.ang !== undefined) return k.ang;
+  const o = curveObj(doc, k.refs[0]);
+  if (!doc.arcs[k.refs[0]]) return Math.PI / 4;
+  const g = arcOf(doc, o);
+  return g.a0 + g.sweep / 2; // por el medio del arco menor
+}
+function radEnds(doc, k) {
+  const a = curveObj(doc, k.refs[0]), b = curveObj(doc, k.refs[1]), C = doc.pts[a.c], t = radAng(doc, k);
+  return [a.r, b.r].map((r) => ({ x: C.x + r * Math.cos(t), y: C.y + r * Math.sin(t) }));
+}
+
 // ---- cota angular ----
 // Dos rectas forman 4 sectores (a, 180-a, a, 180-a). k.v es el angulo "verdadero" que ve el solver (con
 // signo, de la direccion de la 1.a recta a la de la 2.a); k.s1 y k.s2 (+1/-1) eligen con que semirrecta de
@@ -103,6 +117,7 @@ export function dimValue(doc, k) {
   if (!k.ref) return k.v;
   if (k.t === 'DIST' || k.t === 'DISTPL') { const [p1, p2] = distEnds(doc, k); return Math.hypot(p2.x - p1.x, p2.y - p1.y); }
   if (k.t === 'RAD') { const o = doc.circles[k.refs[0]] || doc.arcs[k.refs[0]]; return o ? o.r : k.v; }
+  if (k.t === 'DRAD') { const a = curveObj(doc, k.refs[0]), b = curveObj(doc, k.refs[1]); return a && b ? Math.abs(b.r - a.r) : k.v; }
   return k.v;
 }
 
@@ -394,12 +409,21 @@ function layoutDimBase(doc, k, view) {
     return out;
   }
 
-  if (k.t === 'DIST' || k.t === 'DISTPL') {
-    const [p1, p2] = distEnds(doc, k);
+  if (k.t === 'DIST' || k.t === 'DISTPL' || k.t === 'DRAD') {
+    const rad = k.t === 'DRAD';
+    const [p1, p2] = rad ? radEnds(doc, k) : distEnds(doc, k);
     const A = v(p1), B = v(p2), L = Math.hypot(B.x - A.x, B.y - A.y);
+    if (rad) for (const id of k.refs) { // si la cota cae fuera del tramo de un arco, se prolonga con trazos hasta ella
+      if (!doc.arcs[id]) continue;
+      const g = arcOf(doc, doc.arcs[id]), Cm = doc.pts[doc.arcs[id].c], ang = radAng(doc, k);
+      if (inSweep(Cm, g.a0, g.sweep, { x: Cm.x + Math.cos(ang), y: Cm.y + Math.sin(ang) }, 1e-6)) continue;
+      const C = v(Cm), dd = norm(ang - g.a0), toEnd = dd - g.sweep, toStart = TAU - dd, rs = doc.arcs[id].r * s;
+      if (toEnd <= toStart) out.arcs.push({ cx: C.x, cy: C.y, r: rs, a0: -(g.a0 + g.sweep), a1: -ang, ccw: true, dashed: true });
+      else out.arcs.push({ cx: C.x, cy: C.y, r: rs, a0: -ang, a1: -(g.a0 + TAU), ccw: true, dashed: true });
+    }
     if (L < 1e-6) { out.label = { x: A.x + 16 * G, y: A.y - 16 * G, text }; return out; }
     const u = { x: (B.x - A.x) / L, y: (B.y - A.y) / L }, n = { x: -u.y, y: u.x };
-    const off = (k.off ?? (16 * G) / s) * s, sg = off < 0 ? -1 : 1;
+    const off = rad ? 0 : (k.off ?? (16 * G) / s) * s, sg = off < 0 ? -1 : 1;
     const A2 = { x: A.x + n.x * off, y: A.y + n.y * off }, B2 = { x: B.x + n.x * off, y: B.y + n.y * off };
     if (Math.abs(off) > 7) {
       out.lines.push([A.x + n.x * sg * 3, A.y + n.y * sg * 3, A2.x + n.x * sg * 5, A2.y + n.y * sg * 5]);
@@ -580,6 +604,13 @@ export function dragDim(doc, k, view, p) {
     k.at = best.key; return true;
   }
   if (k.t === 'LEAD') { const P = doc.pts[k.refs[0]]; if (!P) return false; const T = v(P); k.ox = (p.x - T.x) / s; k.oy = (T.y - p.y) / s; return true; }
+  if (k.t === 'DRAD') { // la linea de cota gira alrededor del centro y la etiqueta corre por ella
+    const a = curveObj(doc, k.refs[0]), b = curveObj(doc, k.refs[1]), C = v(doc.pts[a.c]), dx = p.x - C.x, dy = p.y - C.y, d = Math.hypot(dx, dy);
+    if (d < 1e-6 || Math.abs(b.r - a.r) * s < 1e-6) return false;
+    k.ang = Math.atan2(-dy, dx);
+    k.lt = Math.max(-1.5, Math.min(2.5, (d - a.r * s) / ((b.r - a.r) * s)));
+    return true;
+  }
   if (k.t === 'DIST' || k.t === 'DISTPL') {
     const [p1, p2] = distEnds(doc, k);
     const A = v(p1), B = v(p2), L = Math.hypot(B.x - A.x, B.y - A.y);

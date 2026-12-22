@@ -380,7 +380,7 @@ export const CON_GLYPH = { H: 'H', V: 'V', DSH: '↔', DSV: '↕', PAR: '∥', P
 export const conTag = (k) => (CON_GROUP[k.t] ? CON_GLYPH[CON_GROUP[k.t]] + (k.n ?? '') : '');
 // Cotas con nombre: D (distancia), A (angulo), R (radio de arco), O (diametro de circulo), numeradas por letra
 // y sin reutilizar numeros. El nombre se puede cambiar; las formulas de otras cotas lo usan como variable.
-export const DIM_TYPES = ['DIST', 'DISTPL', 'ANG', 'RAD'];
+export const DIM_TYPES = ['DIST', 'DISTPL', 'ANG', 'RAD', 'DRAD'];
 export const DIM_KIND = { D: 'Distancia', A: 'Ángulo', R: 'Radio', O: 'Diámetro' };
 export const isNamedDim = (k) => DIM_TYPES.includes(k.t) && k.v !== undefined && (!k.hidden || !!k.vec); // la magnitud de un vector es oculta pero con nombre
 export const dimLetter = (doc, k) => (k.t === 'ANG' ? 'A' : k.t === 'RAD' ? (k.refs[0] in doc.circles ? 'O' : 'R') : 'D');

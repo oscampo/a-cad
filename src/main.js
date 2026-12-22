@@ -70,6 +70,7 @@ import { setIconSource } from './iconpaths.js';
 setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Linea](icon:line)
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
+import { findBlockers } from './blockers.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
@@ -593,7 +594,7 @@ function renderTree() {
     if (n.lock !== undefined) act(iconSvg(n.lock ? 'lock' : 'unlock'), n.lock ? 'Soltar punto' : 'Fijar punto', () => treeToggleFix(n.sel.id));
     if (n.con) {
       const k = doc.cons[n.con];
-      if (k && ['DIST', 'DISTPL', 'ANG', 'RAD'].includes(k.t) && !k.ref) act(iconSvg('ruler'), 'Editar valor', () => editDimension(n.con));
+      if (k && ['DIST', 'DISTPL', 'DRAD', 'ANG', 'RAD'].includes(k.t) && !k.ref) act(iconSvg('ruler'), 'Editar valor', () => editDimension(n.con));
       if (k?.t === 'LEAD') act(iconSvg('ruler'), 'Editar etiqueta', () => editLeader(n.con));
     }
     if (n.act) { act(iconSvg('props'), 'Editar', () => treeEditAct(n.act)); act(iconSvg('trash'), 'Borrar', () => { pushUndo(); delete doc.acts?.[n.act]; delete doc.sims?.[n.act]; delete doc.graphs?.[n.act]; delete graphData[n.act]; afterChange(); }); }
@@ -2126,7 +2127,7 @@ function drawConstraints(c, o) {
     // al exportar (sin interfaz) las cotas van en el color del dibujo y no se pintan los simbolos de relaciones
     const col = !o.ui ? o.fg : isSel('co', id) ? theme.sel : theme.accent;
     if (k.t === 'LEAD') { if (!(k.h > 0)) k.h = cur.tx.h ?? niceHeight(); /* una de antes, sin altura: la de los textos nuevos */ const lc = (leadBody(doc, k) || k).color ?? 'auto'; if (o.dims) drawDim(c, id, k, !o.ui ? colorOf(lc, o) : isSel('co', id) ? theme.sel : colorOf(lc, o), o); continue; } // línea indicativa: con su color, tipo y grosor
-    if (k.t === 'DIST' || k.t === 'DISTPL' || k.t === 'ANG' || k.t === 'ANG4' || k.t === 'RAD') { if (o.dims) drawDim(c, id, k, col); continue; }
+    if (k.t === 'DIST' || k.t === 'DISTPL' || k.t === 'DRAD' || k.t === 'ANG' || k.t === 'ANG4' || k.t === 'RAD') { if (o.dims) drawDim(c, id, k, col); continue; }
     if (!o.cons) continue;
     const text = conTag(k);
     if (!text) continue;
@@ -4474,13 +4475,24 @@ async function applyCon(kind) {
         const els1 = [...lns, ...crv, ...sps, ...els];
         if (pts.length === 1 && els1.length === 1 && pointOnElement(doc, pts[0], els1[0])) { await addLeader(pts[0], els1[0]); return; }
       }
-      let refs, t, v, parallelPair = null;
+      let refs, t, v, parallelPair = null, dradAng;
       if (crv.length) {
         // un arco o circulo con otro elemento: distancia desde ese elemento hasta el centro del arco o circulo
         if (crv.length + pts.length + lns.length + els.length + sps.length !== 2) return bad('Con un arco o círculo, selecciona un solo elemento más');
         if (sps.length) return bad('Un spline no tiene centro: no se puede acotar contra un arco o círculo');
         const c0 = curveOf(crv[0]).c;
-        if (pts.length) { refs = [pts[0], c0]; t = 'DIST'; v = dist(doc.pts[pts[0]], doc.pts[c0]); }
+        const pair = crv.length === 2 ? [...crv].sort((x, y) => curveOf(x).r - curveOf(y).r) : null;
+        const sameCtr = pair && (() => { const [a, b] = pair.map(curveOf); return a.c === b.c || dist(doc.pts[a.c], doc.pts[b.c]) <= 1e-6 * (1 + b.r) || Object.values(doc.cons).some((k) => k.t === 'CONC' && pair.every((x) => k.refs.includes(x))); })();
+        if (sameCtr) { // concentricos: la distancia entre ellos, medida sobre un radio
+          const [a, b] = pair.map(curveOf);
+          refs = pair; t = 'DRAD'; v = b.r - a.r;
+          // otra cota entre radios de este centro: la nueva sale girada para no quedar encima
+          const n = Object.values(doc.cons).filter((k) => k.t === 'DRAD' && k.refs.some((r) => pair.includes(r))).length;
+          if (n) { const o = curveOf(pair[0]), g = o.a ? arcOf(doc, o) : null; dradAng = (g ? g.a0 + g.sweep / 2 : Math.PI / 4) + 0.2 * n; }
+          if (v < 1e-9) return bad('Los dos tienen el mismo radio: no hay distancia que acotar');
+          // para que sigan concentricos al cambiar el dibujo
+          if (a.c !== b.c && !Object.values(doc.cons).some((k) => k.t === 'CONC' && pair.every((x) => k.refs.includes(x)))) { list.push({ t: 'CONC', refs: pair }); toast('Se agregó también la restricción Concéntrica entre los dos'); }
+        } else if (pts.length) { refs = [pts[0], c0]; t = 'DIST'; v = dist(doc.pts[pts[0]], doc.pts[c0]); }
         else if (lns.length) {
           const [a, b] = lineEnds(lns[0]).map((i) => doc.pts[i]), q = doc.pts[c0];
           refs = [c0, lns[0]]; t = 'DISTPL'; v = Math.abs((b.x - a.x) * (a.y - q.y) - (a.x - q.x) * (b.y - a.y)) / (dist(a, b) || 1);
@@ -4515,7 +4527,7 @@ async function applyCon(kind) {
         list.push({ t: 'PAR', refs: parallelPair });
         toast('Se agregó también la restricción Paralela entre las dos líneas');
       }
-      list.push({ t, refs, v: val, ...(dlgExpr ? { expr: dlgExpr } : {}), ...(dlgScale ? { scale: dlgScale, ...(dlgScaleExpr ? { scaleExpr: dlgScaleExpr } : {}) } : {}), ...(dlgDU ? { du: dlgDU } : {}), ...(dlgScale && dlgSrep ? { srep: true } : {}), ...(dlgRef ? { ref: true } : {}), ...(dlgLabel ? { lbl: dlgLabel } : {}), ...newFs() });
+      list.push({ t, refs, v: val, ...(dradAng !== undefined ? { ang: dradAng } : {}), ...(dlgExpr ? { expr: dlgExpr } : {}), ...(dlgScale ? { scale: dlgScale, ...(dlgScaleExpr ? { scaleExpr: dlgScaleExpr } : {}) } : {}), ...(dlgDU ? { du: dlgDU } : {}), ...(dlgScale && dlgSrep ? { srep: true } : {}), ...(dlgRef ? { ref: true } : {}), ...(dlgLabel ? { lbl: dlgLabel } : {}), ...newFs() });
       break;
     }
     case 'ANG': {
@@ -4718,12 +4730,69 @@ function commitCons(list, pre) {
   pushUndo();
   const had = new Set(Object.keys(doc.cons));
   if (pre) pre();
+  const base = blockBase();
   const r = addConsSolved(doc, list);
-  if (!r.ok) { rollback(); toast('No se pudo: entra en conflicto con otras restricciones. Si solo quieres medir, usa «Solo lectura»'); afterChange(); return; }
+  if (!r.ok) {
+    rollback(); toast('No se pudo: entra en conflicto con otras restricciones. Si solo quieres medir, usa «Solo lectura»'); afterChange();
+    if (!pre) offerBlockers({ doc: base, apply: (d) => addConsSolved(d, structuredClone(list)).ok, redo: () => addConsSolved(doc, structuredClone(list)).ok && (!hasReactive(doc) || settle(doc, solve, []).ok) });
+    return;
+  }
+  closeBlockers();
   if (hasReactive(doc)) { const st = settle(doc, solve, []); if (!st.ok) { rollback(); toast(st.error || 'No se pudo: entra en conflicto con otras restricciones'); afterChange(); return; } }
   absorbRedundant(Object.keys(doc.cons).filter((id) => !had.has(id) && !doc.cons[id].hidden));
   afterChange();
 }
+
+// «¿Qué lo impide?»: tras un fallo, el usuario puede pedir las restricciones que estorban y decidir si quitarlas. La ventana no es modal:
+// el dibujo sigue visible y al tocar un renglon se seleccionan sus elementos.
+let blockJob = null; // { apply(copia) -> ok, redo() en el dibujo real, doc: el dibujo antes del intento, ids }
+function offerBlockers(job) {
+  blockJob = job;
+  $('blockSum').textContent = 'Entra en conflicto con otras restricciones. El dibujo quedó como estaba.';
+  $('blockList').textContent = '';
+  $('blockFind').hidden = false; $('blockFind').disabled = false; $('blockFix').hidden = true;
+  if (!$('dlgBlock').open) $('dlgBlock').show();
+}
+function closeBlockers() { blockJob = null; if ($('dlgBlock').open) $('dlgBlock').close(); }
+const BLOCK_KIND = [['lines', 'ln'], ['circles', 'ci'], ['arcs', 'ar'], ['ellipses', 'el'], ['splines', 'sp'], ['pts', 'pt']];
+function blockShow(id) {
+  const k = doc.cons[id]; if (!k) return;
+  sel = k.refs.map((r) => ({ k: BLOCK_KIND.find(([c]) => doc[c]?.[r])?.[1], id: r })).filter((x) => x.k);
+  updateButtons(); draw();
+}
+$('blockFind').onclick = () => {
+  if (!blockJob) return;
+  $('blockFind').disabled = true; $('blockSum').textContent = 'Buscando (puede tardar unos segundos)…';
+  setTimeout(() => { // deja pintar el aviso antes de ocupar el hilo
+    const job = blockJob; if (!job) return;
+    const r = findBlockers(job.doc, job.apply);
+    setAngleMode(doc); // las copias comparten el estado global de unidades
+    $('blockFind').hidden = true;
+    if (!r.ids?.length) { $('blockSum').textContent = 'Ni quitando restricciones cabe: revisa los puntos fijos o el valor.'; return; }
+    job.ids = r.ids;
+    $('blockSum').textContent = r.partial ? 'Se agotó el tiempo: quitando estas cabe, aunque quizá sobre alguna. Toca una para verla.' : 'Quitando estas cabe. Puede haber otras combinaciones. Toca una para verla.';
+    for (const id of r.ids) {
+      const k = job.doc.cons[id], b = document.createElement('button');
+      b.type = 'button'; b.style.cssText = 'display:block;width:100%;text-align:left';
+      b.textContent = `${id} · ${conLabel(job.doc, k)} (${k.refs.join(', ')})` + (k.hidden ? ' · oculta' : '');
+      b.onclick = () => blockShow(id);
+      $('blockList').appendChild(b);
+    }
+    $('blockFix').hidden = false;
+  }, 30);
+};
+$('blockFix').onclick = () => {
+  const job = blockJob; if (!job?.ids) return;
+  if (job.ids.some((id) => !doc.cons[id])) { closeBlockers(); toast('El dibujo cambió: vuelve a intentar la cota'); return; }
+  pushUndo();
+  for (const id of job.ids) delete doc.cons[id];
+  const ok = job.redo();
+  closeBlockers();
+  if (!ok) { rollback(); toast('El dibujo cambió: vuelve a intentar la cota'); }
+  afterChange();
+};
+$('blockClose').onclick = closeBlockers;
+const blockBase = () => { const { assets, ...rest } = doc; return structuredClone(rest); };
 
 async function editDimension(id) {
   const k = doc.cons[id];
@@ -4747,6 +4816,7 @@ async function editDimension(id) {
   const val0 = await askNumber((k.name ? k.name + ' · ' : '') + (k.t === 'ANG' ? 'Ángulo (°)' : k.t === 'RAD' ? (isC ? `Diámetro (${DIAM})` : 'Radio (R)') : 'Distancia'), initial, !!k.ref, k.t === 'ANG' ? 'angle' : 'len', u0, k.t !== 'ANG' ? { scale0: k.scale > 0 && k.scale !== 1 ? (k.scaleExpr ?? String(k.scale)) : '', measured: shown, du0: lu ? k.du : '' } : false);
   if (val0 === null || (!dlgRef && k.t !== 'ANG' && val0 <= 0)) return;
   pushUndo();
+  const base = blockBase(); // el dibujo antes del cambio, por si el valor no cabe
   if (dlgLay !== undefined) { if (dlgLay) k.layer = dlgLay; else delete k.layer; if (isHidden(doc, k)) toast('La cota quedó en una capa apagada: no se ve, pero sigue midiendo o mandando'); }
   if (dlgName && dlgName !== k.name) renameDim(doc, id, dlgName);
   if (dlgLabel) k.lbl = dlgLabel; else delete k.lbl;
@@ -4769,7 +4839,12 @@ async function editDimension(id) {
   if (dlgNz && k.t !== 'ANG') k.nz = true; else delete k.nz;
   if (dlgScale && k.t !== 'ANG') { k.scale = dlgScale; if (dlgScaleExpr) k.scaleExpr = dlgScaleExpr; else delete k.scaleExpr; } else { delete k.scale; delete k.scaleExpr; }
   if (k.scale && dlgSrep) k.srep = true; else delete k.srep;
+  const want = structuredClone(k), dimId = id;
   const r = settle(doc, solve, []); // las cotas definidas con formulas se actualizan con el nuevo valor (y se repite si leen medidas)
+  if (!r.ok) {
+    const put = (d) => { d.cons[dimId] = structuredClone(want); return d; };
+    offerBlockers({ doc: base, apply: (d) => { delete put(d).cons[dimId].expr; return !!d.cons[dimId] && solve(d, []).ok; }, redo: () => settle(put(doc), solve, []).ok });
+  } else closeBlockers();
   if (!r.ok) { rollback(); toast(r.error || (r.count ? 'Imposible con las restricciones actuales (con las cotas que dependen de esta). Usa «Solo lectura» para solo medirla' : 'Valor imposible con las restricciones actuales. Usa «Solo lectura» para solo medirla')); }
   afterChange();
 }
@@ -4942,7 +5017,7 @@ const HINTS = {
   rectc: 'Rectángulo de centro: toca el centro y luego una esquina (o arrastra del centro a la esquina).',
   polygon: 'Polígono: toca el centro y el radio (el ángulo del radio da la orientación; hay bloqueo suave); luego eliges el número de lados.',
   paste: 'Pegar: toca el punto donde va el centro del cuadro de lo copiado. Esc o Seleccionar termina.',
-  dim: 'Acotar: toca 2 puntos (distancia), punto y línea (distancia), un punto y el elemento al que pertenece (línea indicativa con etiqueta), 2 líneas (paralelas: distancia; si no, ángulo), un arco (radio), un círculo (diámetro), o un arco/círculo y otro elemento (distancia al centro). Si ya había algo seleccionado, acota eso.',
+  dim: 'Acotar: toca 2 puntos (distancia), punto y línea (distancia), un punto y el elemento al que pertenece (línea indicativa con etiqueta), 2 líneas (paralelas: distancia; si no, ángulo), un arco (radio), un círculo (diámetro), 2 arcos o círculos concéntricos (distancia entre ellos), o un arco/círculo y otro elemento (distancia al centro). Si ya había algo seleccionado, acota eso.',
   intersect: 'Toca dos elementos (línea, arco o círculo) para crear su punto de intersección.',
   text: 'Toca donde va el punto de insercion del texto (puede ser un punto existente).',
   spline: 'Spline por puntos: toca los puntos por donde pasa la curva. Tocar de nuevo el último (o Esc) termina; tocar el primero la cierra.',
@@ -4985,7 +5060,7 @@ function updateStatus(p) {
   }
   const gn = selMulti && selMulti.owner === sel ? multiGraphs().size : 0;
   if (gn && (sel.length || gn > 1)) txt = `${sel.length + gn} objetos seleccionados (${gn} gráfica${gn === 1 ? '' : 's'})`;
-  if (p && tool !== 'select') { const m = snapAt(p.x, p.y); txt += `   (${fmt(m.x)}, ${fmt(m.y)})${m.type !== 'free' ? ' ' + { pt: 'punto', ln: 'sobre línea', ci: 'sobre círculo' }[m.type] : ''}`; }
+  if (p && tool !== 'select') { const m = snapAt(p.x, p.y); txt += `   (${fmt(m.x)}, ${fmt(m.y)})${m.type !== 'free' ? ' ' + { pt: 'punto', ln: 'sobre línea', ci: 'sobre círculo', ar: 'sobre arco', el: 'sobre elipse', sp: 'sobre spline', mid: 'punto medio', int: 'intersección' }[m.type] ?? '' : ''}`; }
   statusOwner = null;
   { const ow = genOwners(doc, sel); if (ow.length) { statusOwner = ow[0]; txt += ` · generado por el texto ${ow.join(', ')} (toca aquí para verlo)`; } } // lo generado por un script: de que texto viene
   $('status').style.cursor = statusOwner ? 'pointer' : '';
