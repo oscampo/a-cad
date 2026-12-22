@@ -1,4 +1,4 @@
-<!-- es: ac1fc9c0a8 -->
+<!-- es: 3cef4181a4 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -281,6 +281,23 @@ In the **free label of a dimension**, a **leader line** and a **text** you can t
 **In a dimension** the symbols go in the dialog's **Dimension text** field, not in the value (which only takes a formula, unit and scale). Empty, the dimension says its value; type the text you want there and use `<>` (the **Value** button) where the value with its unit goes: `⌀<>` reads «⌀8 mm», `M<> ⌵ 16` reads «M8 ⌵ 16». Its buttons bring the drilling symbols, ° and ±. It works with the scale and the unit (`8'mm[*2]` with the text `⌀<>`). If you type a symbol in the value, the dialog tells you where it goes. A formula label (`$…$`) does not accept these symbols. Typed by hand at the end of the value, `8["⌀<>"]` still works and the dialog splits it when it opens.
 
 The symbols do not come from the font: they are drawn with strokes, with the proportions of **ISO 7083:2021** (table 6, from ISO 129-1) and the height of the text digits. So they look the same in any font and on any device, and in the SVG and DXF they come out as lines, not letters. In the field where you type, the symbol is shown with the system font (on an iPad, a ⌴ or ⌵ may look like an empty box), but the drawing is correct.
+
+### Stacked limits and deviations
+
+There are no tolerance fields: they are written as a formula in **Dimension text**.
+
+| For | With a decimal point | With a decimal comma |
+|---|---|---|
+| Limits | `$${:(1.257),(1.250):}$$` | `$${:(1,257),(1,250):}$$` |
+| Nominal and deviations | `$1.250 {:(+0.007),(-0.000):}$` | `$1,250 {:(+0,007),(-0,000):}$` |
+| With count and diameter | `$"2x ⌀" {:(0.6257),(0.6250):}$` | `$"2x ⌀" {:(0,6257),(0,6250):}$` |
+
+- The field must **start with `$`**. With text in front of it, you see exactly what you typed.
+- Accompanying text goes in **straight quotes** (`"2x ⌀"`). Curly quotes (`“ ”`) do not work: on the iPad, turn off **Settings → General → Keyboard → Smart Punctuation**.
+- A **comma** goes between the two parentheses. The first one is on top.
+- Type the trailing zeros (`0.6250`): they are shown as typed.
+- The numbers are fixed text: **they do not follow the measurement**, and `<>` does not work inside a formula.
+- The formula uses the equation typeface (Times), not the font chosen for the dimension.
 
 ### Geometric tolerances
 

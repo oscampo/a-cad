@@ -281,6 +281,23 @@ En la **etiqueta libre de una cota**, en una **línea indicativa** y en un **tex
 
 Los símbolos no salen de la fuente: se dibujan con trazos, con las proporciones de **ISO 7083:2021** (tabla 6, de ISO 129-1) y de la altura de las cifras del texto. Por eso se ven igual en cualquier fuente y en cualquier dispositivo, y en el SVG y el DXF salen como líneas, no como letras. En el campo donde escribes, en cambio, el símbolo se ve con la fuente del sistema (en un iPad, un ⌴ o ⌵ puede verse como un cuadro vacío), pero el dibujo es el correcto.
 
+### Límites y desviaciones apilados
+
+No hay campos de tolerancia: se escriben como fórmula en **Texto de la cota**.
+
+| Para | Con punto decimal | Con coma decimal |
+|---|---|---|
+| Límites | `$${:(1.257),(1.250):}$$` | `$${:(1,257),(1,250):}$$` |
+| Nominal y desviaciones | `$1.250 {:(+0.007),(-0.000):}$` | `$1,250 {:(+0,007),(-0,000):}$` |
+| Con cantidad y diámetro | `$"2x ⌀" {:(0.6257),(0.6250):}$` | `$"2x ⌀" {:(0,6257),(0,6250):}$` |
+
+- El campo debe **empezar con `$`**. Si hay texto delante, se ve tal cual lo escribiste.
+- El texto que acompaña va entre **comillas rectas** (`"2x ⌀"`). Las tipográficas (`“ ”`) no sirven: en el iPad se evitan desactivando **Ajustes → General → Teclado → Puntuación inteligente**.
+- Entre los dos paréntesis va una **coma**. El primero queda arriba.
+- Escribe los ceros finales (`0.6250`): se muestran tal como los escribes.
+- Los números son texto fijo: **no cambian con la medida**, y `<>` no vale dentro de una fórmula.
+- La fórmula sale con la letra de las ecuaciones (Times), no con la fuente elegida para la cota.
+
 ### Tolerancias geométricas
 
 Los 14 símbolos de característica de **ISO 1101** se escriben igual, con la barra, y se dibujan con trazos: `\straightness` ⏤ rectitud, `\flatness` ⏥ planitud, `\circularity` circularidad, `\cylindricity` ⌭ cilindricidad, `\profileline` ⌒ perfil de línea, `\profilesurface` ⌓ perfil de superficie, `\parallelism` ⫽ paralelismo, `\perpendicularity` ⟂ perpendicularidad, `\angularity` angularidad, `\position` ⌖ posición, `\concentricity` (o `\coaxiality`) ◎ concentricidad y coaxialidad, `\symmetry` ⌯ simetría, `\runout` alabeo circular y `\totalrunout` ⌰ alabeo total. Los que no tienen un carácter propio (circularidad, angularidad y alabeo circular, para no confundirlos con el círculo, el ángulo y la flecha de siempre) se quedan como `\nombre` en el texto y se ven como símbolo en el dibujo. El botón **Símbolos** de los campos de texto los inserta. Las proporciones salen de la tabla 1 de ISO 1101:1983; el marco de tolerancia (el recuadro con el valor y las referencias) aún no está.
