@@ -77,6 +77,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Fracciones en una cota con texto propio**: con `⌀<>`, `↧<>` u otro texto alrededor del valor, `1+7/8` se mostraba en una línea como «1 7/8»; ahora la fracción se apila igual que sin texto. Excepto en etiquetas con un marco de tolerancia o con `$` propios.
 - **Sistema anglosajón: líneas y marcas de centro demasiado grandes**: sobresalían 3 unidades, es decir 3 pulgadas; ahora sobresalen 3 mm. Las marcas se corrigen solas. Las líneas de centro creadas antes conservan su extensión (bórralas y créalas de nuevo, o arrastra sus extremos). También la altura de cota por defecto en archivos sin una definida.
 - **Mensaje claro al leer un atributo que no existe**: `o.q` con `o` un número o un vector (no una instancia), `a.p.z` con `a.p` una instancia sin `z`, y `L_(i).p` donde no se admite (dentro de una función), ya no dicen «Carácter no válido «.»»: nombran la variable, su clase y los atributos que sí tiene, o cómo guardar el elemento en una variable.
 - Cota angular: las cabezas de flecha siguen la cuerda del arco que cubren (no la tangente en la punta), así que quedan sobre la curva también con radio chico, dentro o fuera de las líneas de extensión.

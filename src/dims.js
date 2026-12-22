@@ -201,17 +201,21 @@ function dimBody(doc, k) {
 }
 // En una etiqueta libre entre comillas, «<>» es el valor de la cota (el numero con su unidad, sin el simbolo ⌀ o R): ["Diametro del acetabulo : <>"].
 export const LBL_VALUE = '<>';
+const qt = (x) => (x ? '"' + x.replace(/"/g, '\u201D') + '"' : ''); // texto literal dentro de una formula de AsciiMath
 // { text: lo que se dibuja (con una fraccion tecleada, una formula «$…$» de AsciiMath), plain: el mismo texto plano para SVG/DXF (solo si difiere) }
 export function dimTextBoth(doc, k) {
   if (k.lbl) {
     if (lblIsMath(k.lbl)) return { text: k.lbl }; // una formula no sustituye el valor
     const t = lblPlain(k.lbl);
-    return { text: k.t !== 'LEAD' && t.includes(LBL_VALUE) ? t.split(LBL_VALUE).join(dimBody(doc, k).q) : t };
+    if (k.t === 'LEAD' || !t.includes(LBL_VALUE)) return { text: t };
+    const { q, fr, tail } = dimBody(doc, k), parts = t.split(LBL_VALUE), flat = parts.join(q);
+    // con una fraccion tecleada, toda la etiqueta va como formula (su texto, entre comillas) para apilarla; un marco «\frame{…}» o un «$» propio se dejan como estan
+    if (!fr || /\\frame\{|[$\n]/.test(t)) return { text: flat };
+    return { text: '$' + parts.map(qt).join(fr + qt(tail)) + '$', plain: flat };
   }
   if (k.t === 'LEAD') return { text: '…' }; // sin etiqueta: se ve (y se puede tocar) // etiqueta libre: «D» o una formula ($…$, la dibuja quien llama)
   const { sym, q, fr, tail } = dimBody(doc, k);
   if (!fr) return { text: sym + q };
-  const qt = (x) => '"' + x.replace(/"/g, '\u201D') + '"';
   return { text: '$' + (sym ? qt(sym) : '') + fr + (tail ? qt(tail) : '') + '$', plain: sym + q };
 }
 export const dimText = (doc, k) => dimTextBoth(doc, k).text;
