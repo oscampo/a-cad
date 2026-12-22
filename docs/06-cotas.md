@@ -296,7 +296,8 @@ No hay campos de tolerancia: se escriben como fórmula en **Texto de la cota**.
 - Entre los dos paréntesis va una **coma**. El primero queda arriba.
 - Escribe los ceros finales (`0.6250`): se muestran tal como los escribes.
 - Los números son texto fijo: **no cambian con la medida**, y `<>` no vale dentro de una fórmula.
-- La fórmula sale con la letra de las ecuaciones (Times), no con la fuente elegida para la cota.
+- La fórmula sale con la fuente de la cota.
+- En la exportación a **SVG y DXF** la fórmula sale como texto sin apilar; en pantalla, PNG y PDF sale apilada.
 
 ### Tolerancias geométricas
 

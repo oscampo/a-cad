@@ -1,4 +1,4 @@
-<!-- es: 3cef4181a4 -->
+<!-- es: c44a31d453 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -297,7 +297,8 @@ There are no tolerance fields: they are written as a formula in **Dimension text
 - A **comma** goes between the two parentheses. The first one is on top.
 - Type the trailing zeros (`0.6250`): they are shown as typed.
 - The numbers are fixed text: **they do not follow the measurement**, and `<>` does not work inside a formula.
-- The formula uses the equation typeface (Times), not the font chosen for the dimension.
+- The formula uses the dimension's font.
+- **SVG and DXF** exports write the formula as unstacked text; on screen, PNG and PDF it is stacked.
 
 ### Geometric tolerances
 

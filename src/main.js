@@ -1935,7 +1935,7 @@ function drawHatch(c, id, h, o) {
 let labelBg = '#fff';
 // Etiqueta de cota con formula («$D/2$», ver splitLabel): se dibuja con el motor de los textos, centrada en (x, y), de px de alto
 function mathLabel(c, src, x, y, id, color, px = 12, edge = null, font = '') {
-  const t = { text: src, h: px / view.s, anchor: 'mc', ...(font ? { font } : {}) }, f = textFrame(t, measureRel, 'mc'), sc = view.s;
+  const t = { text: src, h: px / view.s, anchor: 'mc', dimFont: true, ...(font ? { font } : {}) }, f = textFrame(t, measureRel, 'mc'), sc = view.s;
   const w = f.w * sc + 8 * px / 12, h = Math.max(f.hh * sc + 4, 18 * px / 12);
   if (edge) x += edge === 'l' ? w / 2 : -w / 2; // x es el borde de la caja (el lado de la llamada), no su centro
   const bx = x - w / 2, by = y - h / 2;
@@ -2116,7 +2116,7 @@ function drawDim(c, id, k, col, o = null) {
 
 // Etiqueta de una linea indicativa: un texto con altura en unidades del dibujo y su anclaje en (x, y) de pantalla
 function drawLeadLabel(c, lab, id, color) {
-  const t0 = { text: lab.text, h: lab.h, anchor: lab.anchor, ...(lab.font ? { font: lab.font } : {}), ...(lab.valOnly ? { valOnly: true } : {}) }, t = { ...t0, text: textValue(doc, t0) } /* «$$x=$$»: con el valor de las variables, como un texto */, f = textFrame(t, measureRel, lab.anchor), sc = view.s;
+  const t0 = { text: lab.text, h: lab.h, anchor: lab.anchor, dimFont: true, ...(lab.font ? { font: lab.font } : {}), ...(lab.valOnly ? { valOnly: true } : {}) }, t = { ...t0, text: textValue(doc, t0) } /* «$$x=$$»: con el valor de las variables, como un texto */, f = textFrame(t, measureRel, lab.anchor), sc = view.s;
   c.save(); c.translate(lab.x * dpr, lab.y * dpr); paintFrame(c, f, t, color); c.restore();
   const bx = lab.x + f.xmin * sc, by = lab.y - f.ymax * sc, bw = f.w * sc, bh = f.hh * sc, px = Math.max(0, (24 - bw) / 2), py = Math.max(0, (24 - bh) / 2); // se puede tocar aunque se vea chica
   if (id) labelHits.push({ x: bx - px, y: by - py, w: bw + 2 * px, h: bh + 2 * py, id });

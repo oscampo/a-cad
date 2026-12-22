@@ -80,7 +80,7 @@ function alphaMap(s, k) {
 function glyph(ctx, s, it = false, sz = ctx.sz) {
   if (ctx.alpha) s = alphaMap(s, ctx.alpha);
   if (ctx.upright) it = false;
-  const font = ctx.fam || MF, br = BR.test(s);
+  const font = ctx.fam ?? MF, br = BR.test(s); // fam '' es la fuente de la interfaz (una cota sin fuente propia)
   const a = XH.test(s) ? 0.46 : br ? 0.75 : 0.7;
   const d = br ? 0.25 : DESC.test(s) ? 0.22 : 0;
   const w = ctx.measure(s, font, it) * sz * (ctx.bold ? 1.06 : 1);
@@ -313,8 +313,10 @@ function lay(n, ctx, prev = 'start') {
 }
 
 // Una formula AsciiMath -> caja { w, a, d, ops }. disp: en bloque (fracciones y sumatorias a tamano pleno).
-export function layoutMath(src, disp, measure) {
-  try { return layRow(parse(src), { measure, sz: 1, disp }); } catch (e) { return layRow({ c: [{ t: 'txt', s: String(src) + ' ⚠' }] }, { measure, sz: 1, disp }); }
+// fam: la fuente de la formula (las cotas usan la suya); sin ella, la de las ecuaciones (MF).
+export function layoutMath(src, disp, measure, fam) {
+  const ctx = { measure, sz: 1, disp, ...(fam !== undefined ? { fam } : {}) };
+  try { return layRow(parse(src), ctx); } catch (e) { return layRow({ c: [{ t: 'txt', s: String(src) + ' ⚠' }] }, ctx); }
 }
 
 
@@ -386,7 +388,7 @@ export function layoutText(text, measure0, font, opt = {}) {
   const measure = symMeasure(measure0);
   let m = CACHE.get(measure0);
   if (!m) { m = new Map(); CACHE.set(measure0, m); }
-  const key = (font || '') + '\u0001' + (opt.reflow ? 'r' : '') + (opt.maxW > 0 ? Math.round(opt.maxW * 100) : '') + '\u0001' + (opt.grid ? JSON.stringify(opt.grid) : text);
+  const key = (font || '') + '\u0001' + (opt.mathFont !== undefined ? 'f' + opt.mathFont : '') + '\u0001' + (opt.reflow ? 'r' : '') + (opt.maxW > 0 ? Math.round(opt.maxW * 100) : '') + '\u0001' + (opt.grid ? JSON.stringify(opt.grid) : text);
   let r = m.get(key);
   if (!r) { if (m.size > 300) m.clear(); r = compute(text, measure, font, opt); m.set(key, r); }
   return r;
@@ -563,7 +565,7 @@ function compute(text, measure, font, opt = {}) {
     return out;
   };
   // los tramos de una sola linea (celdas, notas): texto y formulas en linea
-  const itemsOf = (str) => splitMath(str).flatMap((tk) => (tk.t === 'txt' ? txtItems(tk.s) : [{ k: 'm', box: layoutMath(noIT(tk.src), false, measure) }]));
+  const itemsOf = (str) => splitMath(str).flatMap((tk) => (tk.t === 'txt' ? txtItems(tk.s) : [{ k: 'm', box: layoutMath(noIT(tk.src), false, measure, opt.mathFont) }]));
 
   // un bloque de texto: parrafos, listas, citas y formulas
   const mdRows = (src) => {
@@ -582,7 +584,7 @@ function compute(text, measure, font, opt = {}) {
         s.split('\n').forEach((p, i) => { if (i > 0) endRow(); addTxt(p); });
       } else if (!tk.disp) {
         if (!cur.length && !blk) blk = { kind: 'p' };
-        cur.push({ k: 'm', box: layoutMath(noIT(tk.src), false, measure) }); skipNL = false;
+        cur.push({ k: 'm', box: layoutMath(noIT(tk.src), false, measure, opt.mathFont) }); skipNL = false;
       } else {
         if (cur.length || blk) endRow();
         const ms = noIT(tk.src).replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, '');
@@ -590,7 +592,7 @@ function compute(text, measure, font, opt = {}) {
         const lns = ms.split('\n'), ind = lns.length > 1 && lns.some((ln) => /^[ \t]+\S/.test(ln));
         for (const ln of lns) {
           const pad = ind ? /^[ \t]*/.exec(ln)[0].replace(/\t/g, '    ').length : 0;
-          rows.push({ items: ln.trim() ? [...(pad ? [txtItem('\u00a0'.repeat(pad * 2))] : []), { k: 'm', box: layoutMath(ln, true, measure) }] : [], center: !ind });
+          rows.push({ items: ln.trim() ? [...(pad ? [txtItem('\u00a0'.repeat(pad * 2))] : []), { k: 'm', box: layoutMath(ln, true, measure, opt.mathFont) }] : [], center: !ind });
         }
         skipNL = true;
       }
@@ -608,7 +610,7 @@ function compute(text, measure, font, opt = {}) {
       else if (c.t === 'code') {
         const ls = c.lines.length ? c.lines : [''];
         // un script abierto (scriptShown en text.js) marca sus expresiones entre MC0 y MC1: se dibujan como formula dentro del cuadro de codigo
-        const codeItems = (ln) => ln.split(MC_RE).map((p, k) => (k % 2 ? { k: 'm', box: layoutMath(noIT(p), false, measure) } : p ? { k: 't', runs: [{ s: noIT(p).replace(/\t/g, '    '), code: true, blk: true }] } : null)).filter(Boolean);
+        const codeItems = (ln) => ln.split(MC_RE).map((p, k) => (k % 2 ? { k: 'm', box: layoutMath(noIT(p), false, measure, opt.mathFont) } : p ? { k: 't', runs: [{ s: noIT(p).replace(/\t/g, '    '), code: true, blk: true }] } : null)).filter(Boolean);
         ls.forEach((ln, i) => rows.push({ items: ln ? codeItems(ln) : [], code: { first: i === 0, last: i === ls.length - 1 } }));
       } else if (c.t === 'html') { rows.push({ html: parseHtmlTable(c.src), items: [] });
       } else {
