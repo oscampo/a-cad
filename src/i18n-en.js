@@ -622,6 +622,7 @@ export const EN = {
   "Quitando estas cabe. Puede haber otras combinaciones. Toca una para verla.": "Removing these makes it fit. There may be other combinations. Tap one to see it.",
   "{0} · {1} ({2}) · oculta": "{0} · {1} ({2}) · hidden",
   "El dibujo cambió: vuelve a intentar la cota": "The drawing changed: try the dimension again",
+  "Simetría respecto de {0}: {1} elementos relacionados. Borrar la quita entera (los elementos se quedan)": "Symmetry about {0}: {1} related elements. Deleting removes it entirely (the elements stay)",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",

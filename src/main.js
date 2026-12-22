@@ -4,7 +4,7 @@ import { addCenterline, updateCenterlines } from './centerline.js';
 import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
-  allLtypes, arcOf, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
+  allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
   withOp, addCtr, dissolveCtr, deleteCtrAndMembers, ctrEligible, ctrMembers, addGrp, dissolveGrp, deleteGrpAndMembers, grpPlan, grpName, grpMembers, grpLeaves,
 } from './model.js';
 import {
@@ -71,6 +71,7 @@ setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Line
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
 import { findBlockers } from './blockers.js';
+import { symGroups, symGroupOf, symExpand } from './symmark.js';
 import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, separatePoint } from './repair.js';
 import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
@@ -2120,7 +2121,45 @@ function drawLeadLabel(c, lab, id, color) {
   if (id) labelHits.push({ x: bx - px, y: by - py, w: bw + 2 * px, h: bh + 2 * py, id });
 }
 
+// Marca de simetria: dos rayitas paralelas cruzando el eje, una por eje. Representa a todas las restricciones (ocultas) de sus simetrias:
+// al tocarla se resaltan originales y copias, y borrarla las quita todas.
+function drawSymMarks(c, o) {
+  if (!o.ui || !o.cons) return;
+  const off = Object.values(doc.layers || {}).some((l) => !l.on) ? layerHiddenPoints(doc) : null;
+  for (const g of symGroups(doc)) {
+    const l = doc.lines[g.axis];
+    if (isHidden(doc, l) || (off && consHidden(doc, doc.cons[g.rep], off))) continue;
+    const on = sel.some((s) => s.k === 'co' && g.sym.includes(s.id));
+    if (on) for (const it of g.items) { // lo que la simetria relaciona
+      const e = doc[{ ln: 'lines', ci: 'circles', ar: 'arcs', el: 'ellipses', sp: 'splines' }[it.k]][it.id];
+      let P;
+      if (it.k === 'ln') P = [doc.pts[e.a], doc.pts[e.b]];
+      else if (it.k === 'ar') P = arcSamples(doc, e);
+      else if (it.k === 'ci') P = Array.from({ length: 73 }, (_, i) => ({ x: doc.pts[e.c].x + e.r * Math.cos((i * Math.PI) / 36), y: doc.pts[e.c].y + e.r * Math.sin((i * Math.PI) / 36) }));
+      else if (it.k === 'el') P = ellipsePolyline(doc, e, 72);
+      else P = splinePolyline(doc, e, 16);
+      c.save(); c.strokeStyle = theme.sel; c.lineWidth = 3 * dpr; c.setLineDash([]); c.beginPath();
+      P.map(toScreen).forEach((q, i) => (i ? c.lineTo(q.x * dpr, q.y * dpr) : c.moveTo(q.x * dpr, q.y * dpr)));
+      c.stroke(); c.restore();
+    }
+    let A = toScreen(doc.pts[l.a]), B = toScreen(doc.pts[l.b]);
+    if (B.y < A.y || (B.y === A.y && B.x < A.x)) [A, B] = [B, A]; // A: el extremo de arriba
+    const L = Math.hypot(B.x - A.x, B.y - A.y);
+    if (L < 1) continue;
+    const u = { x: (B.x - A.x) / L, y: (B.y - A.y) / L }, n = { x: -u.y, y: u.x }, at = L > 48 ? 22 : L / 2;
+    const m = { x: A.x + u.x * at, y: A.y + u.y * at };
+    c.save(); c.strokeStyle = on ? theme.sel : theme.accent; c.lineWidth = 2 * dpr; c.setLineDash([]); c.beginPath();
+    for (const d of [-3, 3]) {
+      c.moveTo((m.x + u.x * d - n.x * 8) * dpr, (m.y + u.y * d - n.y * 8) * dpr);
+      c.lineTo((m.x + u.x * d + n.x * 8) * dpr, (m.y + u.y * d + n.y * 8) * dpr);
+    }
+    c.stroke(); c.restore();
+    labelHits.push({ x: m.x - 12, y: m.y - 12, w: 24, h: 24, id: g.rep });
+  }
+}
+
 function drawConstraints(c, o) {
+  drawSymMarks(c, o);
   const used = {}, hp = Object.values(doc.layers || {}).some((l) => !l.on) ? layerHiddenPoints(doc) : null;
   for (const [id, k] of Object.entries(doc.cons)) {
     if (k.hidden || (hp && consHidden(doc, k, hp))) continue;
@@ -5052,7 +5091,7 @@ function updateStatus(p) {
     else if (s.k === 'el') { const g = ellipseOf(doc, doc.ellipses[s.id]); txt = `${isPartial(doc.ellipses[s.id]) ? `Arco elíptico ${s.id} de ${fmt((ellipseRange(doc, doc.ellipses[s.id], g).sweep * 180) / Math.PI)}°` : 'Elipse ' + s.id}: semiejes ${fmt(g.ra)} y ${fmt(g.rb)}, ${ltLabel(doc.ellipses[s.id])}`; }
     else if (s.k === 'ar') { const g = arcOf(doc, doc.arcs[s.id]); txt = `Arco ${s.id}: radio ${fmt(doc.arcs[s.id].r)}, ${fmt((g.sweep * 180) / Math.PI)}°, ${ltLabel(doc.arcs[s.id])}`; }
     else if (s.k === 'ha') txt = `Relleno ${s.id} seleccionado`;
-    else if (s.k === 'co') txt = `Restricción/cota ${doc.cons[s.id]?.name || s.id} seleccionada`;
+    else if (s.k === 'co') { const g = symGroupOf(doc, s.id); txt = g ? `Simetría respecto de ${g.axis}: ${g.items.length} elementos relacionados. Borrar la quita entera (los elementos se quedan)` : `Restricción/cota ${doc.cons[s.id]?.name || s.id} seleccionada`; }
   } else if (sel.length > 1) txt = `${sel.length} objetos seleccionados: ${sel.slice(0, 6).map((q) => q.id).join(', ')}${sel.length > 6 ? '…' : ''}`; // sus nombres, para poder referenciarlos
   { // editando un texto en el lugar (un toque sobre el): el motivo de sus ⚠ en la barra, como con el texto seleccionado
     const ed = txState?.edit && doc.texts[txState.edit] ? txState.edit : null, pr = ed ? textProblems(doc, ed) : [];
@@ -7509,6 +7548,7 @@ $('del').onclick = () => {
   selGraph = null; selMulti = null;
   if (sel.length) {
     const soloCons = sel.every((x) => x.k === 'co'); // borrar solo restricciones o cotas no mueve nada: las demas siguen cumpliéndose
+    if (soloCons) sel = symExpand(doc, sel.map((x) => x.id)).map((id) => ({ k: 'co', id })); // borrar la marca de simetria la quita entera
     deleteItems(doc, sel, { orphans: true }); sel = [];
     if (!soloCons) { const r = solve(doc, []); if (!r.ok) { /* las restricciones restantes siguen siendo validas */ } }
   }
