@@ -429,6 +429,31 @@ function findFollowers(doc) {
     const p = doc.pts[t];
     if (!d.bad && p && !p.fixed && !p.mark && !mention.has(t) && !blocked.has(t)) cand.set(t, d);
   }
+  // Los arcos y las elipses tienen una regla propia (extremos sobre la curva) que no es una restriccion del dibujo: un seguidor entra al
+  // solver como fijo, y una curva que lo une a un punto libre (el que la copia comparte con el original) lo dejaria anclado. Solo se
+  // permite si es un arco copia fiel de otro y lo compartido no lo mueve la transformacion (el centro del giro, o un punto sobre el eje):
+  // entonces la regla sobra y el arco se ignora. En cualquier otro caso esos puntos vuelven a ser incognitas. Si la transformacion no
+  // puede moverse (centro del giro o eje fijos) no hay nada que anclar y se deja como esta (los engranajes: cientos de puntos menos).
+  const copyArcs = new Set();
+  const movable = (d) => (d.kind === 'rot' ? !doc.pts[d.c]?.fixed : !(doc.pts[doc.lines[d.l].a]?.fixed && doc.pts[doc.lines[d.l].b]?.fixed));
+  const fixedInPlace = (q, d) => (d.kind === 'rot' ? q === d.c : q === doc.lines[d.l].a || q === doc.lines[d.l].b || cons.some(([, k]) => k.t === 'PONL' && k.refs[0] === q && k.refs[1] === d.l));
+  const sameMove = (x, y) => x.kind === y.kind && (x.kind === 'rot' ? x.c === y.c && x.v === y.v : x.l === y.l);
+  const faithful = (id, P) => {
+    const d = cand.get(P.find((q) => cand.has(q)));
+    if (!P.every((q) => (cand.has(q) ? sameMove(cand.get(q), d) : fixedInPlace(q, d)))) return false;
+    const [c, a, b] = P.map((q) => (cand.has(q) ? cand.get(q).s : q));
+    return Object.entries(doc.arcs).some(([other, o]) => other !== id && o.c === c && ((o.a === a && o.b === b) || (o.a === b && o.b === a)));
+  };
+  const curves = [...Object.entries(doc.arcs).map(([id, a]) => [id, [a.c, a.a, a.b], true]),
+    ...Object.entries(doc.ellipses || {}).map(([id, e]) => [id, [e.c, e.a, e.b, e.p1, e.p2].filter(Boolean), false])];
+  for (let changed = true; changed;) {
+    changed = false; copyArcs.clear();
+    for (const [id, P, isArc] of curves) {
+      if (!P.some((q) => cand.has(q) && movable(cand.get(q))) || P.every((q) => cand.has(q))) continue;
+      if (isArc && faithful(id, P)) { copyArcs.add(id); continue; }
+      for (const q of P) if (cand.delete(q)) changed = true;
+    }
+  }
   // orden de calculo: una fuente que tambien es seguidora se resuelve antes; los ciclos vuelven a ser incognitas
   const order = [], done = new Set();
   const inputs = (d) => (d.kind === 'rot' ? [d.c, d.s] : [d.s, doc.lines[d.l].a, doc.lines[d.l].b]);
@@ -442,7 +467,7 @@ function findFollowers(doc) {
   if (!order.length) return null;
   const skip = new Set();
   for (const [, d] of order) for (const i of d.ids) skip.add(i);
-  return { order, skip, map: new Map(order), idleArcs: new Set() };
+  return { order, skip, map: new Map(order), idleArcs: copyArcs };
 }
 // Arcos que el solver puede ignorar: ninguna restriccion los menciona y su centro y sus dos extremos no se pueden mover
 // (fijos, marcas o seguidores). Su regla (extremos sobre la circunferencia) solo queda como restriccion redundante, y con
@@ -454,7 +479,7 @@ function prepare(doc) {
 function prepareRaw(doc) {
   const F = findFollowers(doc);
   const fixedOf = (i) => !!doc.pts[i]?.fixed || isMark(doc, i) || !!F?.map.has(i);
-  const idle = new Set(), arcs = Object.entries(doc.arcs);
+  const idle = new Set(F?.idleArcs), arcs = Object.entries(doc.arcs);
   if (arcs.length) {
     const mentioned = new Set();
     for (const k of Object.values(doc.cons)) if (!k.ref) for (const r of k.refs) mentioned.add(r);
