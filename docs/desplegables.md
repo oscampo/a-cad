@@ -14,6 +14,8 @@ Toca la esquina, vuelve a tocar el botón cuando ya está activo, o mantenlo pre
 
 Algunos elementos de un desplegable no son herramientas sino **acciones**: se ejecutan al tocarlos y no quedan activos (por ejemplo, Filtrar, Guardar o Cerrar / abrir el spline).
 
+En el grupo **Spline**, la última acción usada también queda en el botón: al tocarlo se ejecuta de nuevo, y si en ese momento no aplica, se abre la lista.
+
 Si no encuentras un botón, toca su ícono en la ayuda. La ayuda se cierra, el desplegable se abre y el botón se resalta (ver [Ayuda y búsqueda](01-empezar.md#ayuda-y-búsqueda)).
 
 ## Los grupos de un vistazo
