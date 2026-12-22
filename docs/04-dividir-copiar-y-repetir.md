@@ -104,6 +104,8 @@ Los puntos sobre el eje se comparten.
 - **Matriz circular**: igual distancia al centro y el ángulo en el centro.
 - **Copia espejo**: simetría respecto del eje y, en los círculos, igual radio.
 
+El eje de una simetría lleva una **marca de dos rayitas** (se ve cuando se ven las relaciones). Al tocarla se resaltan los originales y las copias; borrarla quita la simetría completa de ese eje, sin borrar elementos. Hay una sola marca por eje, aunque hayas hecho varias copias espejo sobre él.
+
 ### Cotas de la matriz
 
 **Las cotas de la matriz son opcionales** ("Mostrar las cotas"):

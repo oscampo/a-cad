@@ -1,4 +1,4 @@
-<!-- es: 98d0648ffb -->
+<!-- es: 6a1c792b10 -->
 # 4. Splitting, copying and repeating
 
 Learn to split an element into sections and to repeat geometry with linear arrays, circular arrays and mirror copies, linked to the original or not.
@@ -104,6 +104,8 @@ Points on the axis are shared.
 - **Linear array**: the distance and the direction (the angle relative to the chosen line, or absolute if there is no line).
 - **Circular array**: equal distance to the center and the angle at the center.
 - **Mirror copy**: symmetry about the axis and, for circles, equal radius.
+
+The axis of a symmetry carries a **mark of two short strokes** (visible when relations are shown). Tap it to highlight the originals and copies; deleting it removes the whole symmetry of that axis without deleting elements. There is a single mark per axis, even if you made several mirror copies about it.
 
 ### Array dimensions
 

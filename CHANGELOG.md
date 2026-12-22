@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Marca de simetría**: el eje de una simetría muestra dos rayitas. Al tocarlas se resaltan los originales y las copias; borrarlas quita la simetría completa (una por eje).
 - **«¿Qué lo impide?»**: cuando una cota o restricción no cabe, se puede pedir la lista de restricciones que estorban (marca las ocultas) y quitarlas para aplicar la cota.
 - **Cota entre arcos o círculos concéntricos**: mide la distancia entre ellos sobre un radio. Antes acotaba entre centros y daba cero.
 
