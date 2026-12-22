@@ -3020,6 +3020,7 @@ function trimStep(p, d) {
   d.trimmed = true;
   sel = [];
   if (r.dropped?.length) toast('Se perdieron restricciones sobre el tramo recortado: ' + [...new Set(r.dropped)].join(', '));
+  if (r.eqBroken) toast('El recorte rompió una unión tangente del original: la equidistante ya no lo seguirá con exactitud');
   draw();
 }
 

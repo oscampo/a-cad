@@ -1,5 +1,6 @@
 // Recortar, extender y matriz lineal. Sin DOM (se prueba en Node). Mutan doc; quien llama hace undo/solve
 // y revierte si el solver falla.
+import { offsetCut, offsetSweep } from './offset.js';
 import { makeVector } from './vectors.js';
 import { GRP_COLL, grpMembers, grpLeaves, ctrMembers, shownEntries, addPoint, addLine, addArc, addCircle, addEllipse, addSpline, addText, addCon, withOp, nextId, arcOf, splinePolyline, deleteItems, arcSamples, ellipsePolyline, ellipseOf, ellipseRange, ellipsePoint, ellipseParam, isPartial, cleanup } from './model.js';
 import { dist, closestOnSeg, lineLine, lineCircle, circleCircle, polylineLine, polylineCircle, polylinePolyline, closestOnPolyline, splineSamples, inSweep, angleFrom, norm, TAU } from './geom.js';
@@ -360,6 +361,7 @@ export function trimAt(doc, kind, id, m) {
   if (kind === 'ci') { lo = lo || cuts[cuts.length - 1]; hi = hi || cuts[0]; }
   const sub = (kind === 'ci' ? [lo, hi].sort((u, v) => u.s - v.s) : [lo, hi].filter(Boolean));
   const ptIds = sub.map((c) => pointAt(doc, c));
+  const copyOf = kind === 'ln' && !!doc.lines[id].eqOf;
   const res = splitElement(doc, id, ptIds);
   if (!res.ok) return res;
   let idx;
@@ -367,8 +369,11 @@ export function trimAt(doc, kind, id, m) {
   else idx = lastLE([0, ...sub.map((c) => c.s), total], s);
   idx = Math.min(idx, res.pieces.length - 1);
   const gone = res.pieces[idx];
+  const rest = res.pieces.filter((p) => p !== gone);
+  const eqBroken = offsetCut(doc, gone, rest, copyOf);
   deleteItems(doc, [{ k: kind === 'ln' ? 'ln' : 'ar', id: gone }]);
-  return { ok: true, pieces: res.pieces.filter((p) => p !== gone), dropped: res.dropped };
+  offsetSweep(doc);
+  return { ok: true, pieces: rest, dropped: res.dropped, eqBroken };
 }
 
 // ---------------------------------------------------------------- extender
@@ -596,6 +601,7 @@ function makeCopy(doc, col, tf, { mirror = false, reuse = null, axisAng = 0, hvA
     made.push({ k: 'ar', id: M[id] });
   }
   for (const id of L) { const o = doc.lines[M[id]]; if (o?.axis) { const m = o.axis.map((x) => M[x]); if (m.every((x) => x && x !== undefined)) o.axis = m; else { delete o.axis; delete o.axext; } } } // linea de centro: sigue a las copias de SUS aristas; si no se copian las dos, queda ordinaria
+  for (const id of L) { const o = doc.lines[M[id]]; if (o?.eqOf) { if (M[o.eqOf]) o.eqOf = M[o.eqOf]; else { delete o.eqOf; delete o.eqM; } } } // equidistante: la copia se ata a la copia del original
   for (const id of L) { const o = doc.lines[M[id]]; if (o?.mc) o.mc = [M[o.mc[0]], o.mc[1]]; } // eje de una marca de centro: pasa a ser el de la copia
   for (const id of [...Ci, ...Ar]) { const o = doc.circles[M[id]] || doc.arcs[M[id]]; if (o?.cml && M[o.cml]) o.cml = M[o.cml]; } // marca de centro alineada con una linea que tambien se copia: la copia se alinea con SU linea
   for (const id of El) { // un arco eliptico reflejado intercambia sus extremos para seguir siendo antihorario
@@ -627,6 +633,7 @@ function makeCopy(doc, col, tf, { mirror = false, reuse = null, axisAng = 0, hvA
     const was = conId?.get(k) || Object.keys(S.cons).find((i) => S.cons[i] === k);
     if (was) copied.set(was, ncid);
   }
+  for (const i of L) { const o = doc.lines[M[i]]; if (o?.eqM) { if (copied.has(o.eqM)) o.eqM = copied.get(o.eqM); else { delete o.eqOf; delete o.eqM; } } }
   for (const id of copied.values()) { const n = doc.cons[id]; if (n.of) { if (copied.has(n.of)) n.of = copied.get(n.of); else delete n.of; } }
   for (const h of hatches) { const nh = { ...jclone(h), ids: h.ids.map((x) => M[x]) }; delete nh.grp; const nhid = nextId(doc, 'h'); doc.hatches[nhid] = nh; if (hatId?.get(h)) maps.hat.set(hatId.get(h), nhid); }
   for (const cid of ctrs) {

@@ -635,6 +635,7 @@ export const EN = {
   "Selecciona líneas, arcos, círculos, elipses o splines": "Select lines, arcs, circles, ellipses or splines",
   "Equidistante: distancia (positiva = hacia afuera; en líneas abiertas, a la izquierda)": "Offset: distance (positive = outward; for open lines, to the left)",
   "Escribe la distancia (negativa = hacia el otro lado)": "Enter the distance (negative = the other side)",
+  "El recorte rompió una unión tangente del original: la equidistante ya no lo seguirá con exactitud": "The trim broke a tangent joint of the original: the offset will no longer follow it exactly",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",

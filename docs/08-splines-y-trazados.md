@@ -58,6 +58,8 @@ Arrastra un punto del spline, o un punto ligado a él. La curva se deforma y el 
 
 **Contornos.** Si eliges varias líneas y arcos unidos por sus extremos, las esquinas se cortan o se prolongan solas. En las uniones tangentes (un redondeo, una ranura) el original necesita su relación **Tangente**; sin ella, al deformarlo la distancia deja de ser exacta y la app te avisa.
 
+**Dividir y recortar.** Los tramos resultantes siguen atados a la cota. La excepción: recortar el original justo donde era tangente a un arco rompe esa unión y la app te avisa.
+
 **Elipses, arcos elípticos y splines.** Su curva paralela no es una elipse: sale un **spline suelto** que la aproxima. No sigue al original.
 
 La app avisa si la distancia supera el radio de curvatura, y no crea nada si algún tramo se invierte.

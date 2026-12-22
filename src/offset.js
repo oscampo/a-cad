@@ -26,6 +26,61 @@ export function syncFollowers(doc) {
   for (const k of Object.values(doc.cons)) if (k.of) { const m = doc.cons[k.of]; if (m && Number.isFinite(m.v)) k.v = m.v; }
 }
 
+// ---- la equidistante frente a dividir y recortar
+// Al dividir, las relaciones del elemento se recrean sobre el primer trozo (split.js): lo que apuntaba a la cota o al original sigue a las nuevas.
+export function offsetTransfer(doc, elId, first, ids) {
+  for (const k of Object.values(doc.cons)) if (k.of && ids.has(k.of)) k.of = ids.get(k.of);
+  for (const l of Object.values(doc.lines)) {
+    if (l.eqOf === elId) l.eqOf = first;
+    if (ids.has(l.eqM)) l.eqM = ids.get(l.eqM);
+  }
+}
+const used = (doc, p) => [...Object.values(doc.lines), ...Object.values(doc.arcs), ...Object.values(doc.circles), ...Object.values(doc.ellipses || {})].some((e) => [e.a, e.b, e.c, e.p1, e.p2].includes(p))
+  || Object.values(doc.splines || {}).some((sp) => sp.pts.includes(p));
+// Recorte: «gone» (un trozo ya dividido) va a borrarse y quedan «rest». Sus relaciones pasan al que queda, y cada tramo recto de la
+// copia afectado (el trozo recortado, o la copia de un original recortado) vuelve a quedar paralelo y a la distancia de su original.
+// Devuelve true si el recorte del original rompio una union tangente: ahi la equidistante ya no puede seguirlo con exactitud.
+export function offsetCut(doc, gone, rest, copyOf) {
+  if (!rest.length) return false;
+  const first = rest[0], isLine = first in doc.lines;
+  for (const k of Object.values(doc.cons)) if (k.eq && k.refs.includes(gone)) k.refs = k.refs.map((r) => (r === gone ? first : r));
+  for (const l of Object.values(doc.lines)) if (l.eqOf === gone) l.eqOf = first;
+  if (!isLine) { // arcos: la diferencia de radios se repite en los demas trozos
+    for (const [id, k] of Object.entries(doc.cons)) if (k.eq && k.t === 'DRAD' && k.refs.includes(first)) {
+      for (const s of rest.slice(1)) addCon(doc, { ...k, refs: k.refs.map((r) => (r === first ? s : r)), of: k.of || id, hidden: true });
+    }
+    return false;
+  }
+  const reaches = (p) => rest.some((i) => doc.lines[i].a === p || doc.lines[i].b === p);
+  let broken = false;
+  const affected = copyOf ? rest : Object.entries(doc.lines).filter(([, l]) => l.eqOf && rest.includes(l.eqOf)).map(([i]) => i);
+  for (const i of affected) {
+    const l = doc.lines[i], O = l.eqOf, m = doc.cons[l.eqM];
+    if (!doc.lines[O] || !m) continue;
+    if (!copyOf && Object.values(doc.cons).some((k) => k.eq && k.t === 'ANG4' && k.refs[0] === k.refs[2] && (k.refs[3] === l.a || k.refs[3] === l.b) && !reaches(k.refs[1]))) broken = true;
+    const has = (t, f) => Object.values(doc.cons).some((k) => k.eq && k.t === t && f(k.refs));
+    // igual que al crearla: un extremo tangente a un arco ya esta fijado por el radio; con los dos, el tramo no necesita nada
+    const held = (p) => Object.values(doc.cons).some((k) => k.eq && k.t === 'ANG4' && k.refs[0] === k.refs[2] && k.refs[3] === p);
+    const ends = (held(l.a) ? 1 : 0) + (held(l.b) ? 1 : 0);
+    if (ends < 2 && !has('PAR', (r) => r.includes(i))) addCon(doc, { t: 'PAR', refs: [O, i], hidden: true, eq: true });
+    if (!ends && !has('DISTPL', (r) => r[1] === O && (r[0] === l.a || r[0] === l.b))) addCon(doc, { t: 'DISTPL', refs: [l.a, O], v: m.v, of: l.eqM, hidden: true, eq: true });
+  }
+  return broken;
+}
+// Tras borrar el trozo: la cota que quedo en un punto suelto pasa a un extremo vivo, y se quitan las alineaciones que colgaban de el.
+export function offsetSweep(doc) {
+  for (const [id, k] of Object.entries(doc.cons)) {
+    if (!k.eq) continue;
+    if (k.t === 'ANG4' && k.refs.some((p) => !used(doc, p))) delete doc.cons[id];
+    else if (k.t === 'DISTPL' && !used(doc, k.refs[0])) {
+      const l = Object.values(doc.lines).find((x) => x.eqOf === k.refs[1] && x.eqM === (k.of || id));
+      if (!l || k.of) { delete doc.cons[id]; continue; }
+      for (const [j, f] of Object.entries(doc.cons)) if (f.of === id && f.t === 'DISTPL' && f.refs[1] === k.refs[1] && (f.refs[0] === l.a || f.refs[0] === l.b)) delete doc.cons[j];
+      k.refs = [l.a, k.refs[1]];
+    }
+  }
+}
+
 function sampled(doc, kind, e, d) {
   if (kind === 'sp') {
     const dense = splinePolyline(doc, e, 24);
@@ -146,18 +201,19 @@ function build(doc, { S, verts, off, closed }, master) {
     s.na = a;
     made.push({ k: s.k, id: s.nid });
   });
-  // la primera distancia es la cota visible; el resto la sigue
+  // la primera distancia es la cota visible; el resto la sigue. eq marca las relaciones de una equidistante
+  const rel = (con) => addCon(doc, { ...con, eq: true });
   const dist = (con) => {
-    if (master.id) return addCon(doc, { ...con, v: D, hidden: true, of: master.id });
-    master.id = addCon(doc, { ...con, v: D });
+    if (master.id) return rel({ ...con, v: D, hidden: true, of: master.id });
+    master.id = rel({ ...con, v: D });
     return master.id;
   };
   for (const s of S) if (s.k === 'ar') dist({ t: 'DRAD', refs: s.off.r > s.r ? [s.id, s.nid] : [s.nid, s.id] });
   verts.forEach((v, i) => {
     const s = v.tan ? v.tan.find((x) => x.k === 'ar') || v.tan[0] : v.end;
     if (!s) return;
-    if (s.k === 'ar') addCon(doc, { t: 'ANG4', refs: [s.e.c, v.P, s.e.c, ids[i]], v: 0, hidden: true });
-    else addCon(doc, { t: 'ANG4', refs: [s.e.a, s.e.b, v.P, ids[i]], v: degOf(sub(doc.pts[s.e.b], doc.pts[s.e.a]), sub(v.at, doc.pts[v.P])), hidden: true });
+    if (s.k === 'ar') rel({ t: 'ANG4', refs: [s.e.c, v.P, s.e.c, ids[i]], v: 0, hidden: true });
+    else rel({ t: 'ANG4', refs: [s.e.a, s.e.b, v.P, ids[i]], v: degOf(sub(doc.pts[s.e.b], doc.pts[s.e.a]), sub(v.at, doc.pts[v.P])), hidden: true });
   });
   // tramos rectos unidos por tangencia: comparten la distancia; si alguno toca un arco, la fija el radio de ese arco
   const group = S.map((_, i) => i), root = (i) => { while (group[i] !== i) i = group[i]; return i; };
@@ -172,10 +228,12 @@ function build(doc, { S, verts, off, closed }, master) {
   const arced = new Set(S.map((_, i) => i).filter((i) => tanArc[i]).map(root)), dimmed = new Set();
   S.forEach((s, i) => {
     if (s.k !== 'ln') return;
-    if (tanArc[i] < 2) addCon(doc, { t: 'PAR', refs: [s.id, s.nid], hidden: true });
+    if (tanArc[i] < 2) rel({ t: 'PAR', refs: [s.id, s.nid], hidden: true });
     const g = root(i);
     if (!arced.has(g) && !dimmed.has(g)) { dimmed.add(g); dist({ t: 'DISTPL', refs: [s.na, s.id] }); }
   });
+  // cada tramo recto recuerda su original y su cota: al recortarlo o dividirlo se vuelve a atar (offsetCut)
+  for (const s of S) if (s.k === 'ln') Object.assign(doc.lines[s.nid], { eqOf: s.id, eqM: master.id });
   return made;
 }
 
@@ -199,7 +257,7 @@ export const offsetElements = (doc, items, d) => withOp(doc, 'OFFS', () => {
   for (const x of its) {
     if (x.k === 'ci') {
       const o = doc.circles[x.id], id = addCircle(doc, o.c, o.r + d, styleOf(o));
-      addCon(doc, { t: 'DRAD', refs: d > 0 ? [x.id, id] : [id, x.id], v: Math.abs(d) });
+      addCon(doc, { t: 'DRAD', refs: d > 0 ? [x.id, id] : [id, x.id], v: Math.abs(d), eq: true });
       made.push({ k: 'ci', id });
     } else if (x.k === 'el' || x.k === 'sp') {
       const r = offsetCurve(doc, x.k, x.id, d);
