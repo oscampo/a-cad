@@ -24,6 +24,19 @@ Color, tipo de línea, grosor y rellenos; capas; lo que muestra la vista; y el �
 
 Las filas que no sirven a lo seleccionado se ven atenuadas. Si los elementos tienen valores distintos, el control dice «(varios)» y solo cambia lo que tú elijas.
 
+### Fuente y altura predeterminadas del archivo
+
+En **Configuración → Documento**:
+
+- **Fuente predeterminada:** la de los textos, líneas indicativas y cotas nuevos.
+- **Altura de texto:** la de los textos y líneas indicativas nuevos. En puntos con página; si no, en unidades del dibujo.
+
+Se guardan en el archivo y **no cambian lo ya dibujado**. Con «La última usada» y la altura vacía, lo nuevo toma lo último que elegiste.
+
+Con un predeterminado, cambiar la fuente o la altura de un elemento seleccionado solo cambia ese elemento. Si la cambias en el panel Estilo **sin nada seleccionado**, lo nuevo usa esa hasta que abras el archivo de nuevo o cambies el predeterminado.
+
+La **letra de las cotas** se ajusta aparte: ver [Tamaño de letra de las cotas](06-cotas.md#tamaño-de-letra-de-las-cotas).
+
 ## Acomodar textos
 
 Con textos seleccionados aparece **Acomodar textos**: acciones que mueven los textos **una sola vez**, sin crear restricciones entre ellos (a diferencia de Alinear y Distribuir de Restricciones). Sirven para ir armando un documento: escribir encima, correr hacia abajo, reorganizar ecuaciones o pasarlas a otra hoja. Todo se puede deshacer.

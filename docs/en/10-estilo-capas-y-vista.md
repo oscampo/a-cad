@@ -1,4 +1,4 @@
-<!-- es: b67196a12b -->
+<!-- es: a55c15b6e2 -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -24,6 +24,19 @@ Color, line type, width and fills; layers; what the view shows; and the element 
 - **Insertion point:** it is the nine-point grid, as in the properties window. It also appears with texts selected and changes it for all of them at once. The point stays and each text arranges itself around it.
 
 Rows that do not apply to the selection are dimmed. If the elements have different values, the control says "(various)" and only changes what you choose.
+
+### Default font and height of the file
+
+In **Settings → Document**:
+
+- **Default font:** for new texts, leader lines and dimensions.
+- **Text height:** for new texts and leader lines. In points with a page; otherwise in drawing units.
+
+Both are saved in the file and **do not change what is already drawn**. With “Last used” and an empty height, new items take the last thing you chose.
+
+With a default set, changing the font or height of a selected item only changes that item. If you change it in the Style panel **with nothing selected**, new items use it until you reopen the file or change the default.
+
+The **dimension font size** is set separately: see [Dimension font size](06-cotas.md#dimension-font-size).
 
 ## Arrange texts
 
