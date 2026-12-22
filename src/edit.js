@@ -611,6 +611,7 @@ function makeCopy(doc, col, tf, { mirror = false, reuse = null, axisAng = 0, hvA
     if (t.ref && M[t.ref]) doc.texts[M[id]].ref = M[t.ref];
     made.push({ k: 'tx', id: M[id] });
   }
+  const copied = new Map(); // id original -> id nuevo, para las distancias que siguen a una cota (equidistantes)
   for (const k of linked ? [] : cons.filter((k) => !k.vec && !k.refs.some((r) => vecMids.has(r)))) { // vinculadas: las restricciones internas las hereda la copia por estar atada al original
     const n = { ...jclone(k), refs: k.refs.map((r) => M[r]) };
     delete n.grp; // una cota copiada no entra al grupo de la original
@@ -623,7 +624,10 @@ function makeCopy(doc, col, tf, { mirror = false, reuse = null, axisAng = 0, hvA
     if (mirror && (n.t === 'ANG' || n.t === 'ANG4') && typeof n.v === 'number') { n.v = -n.v; if (n.sg) n.sg = -n.sg; }
     const ncid = addCon(doc, n);
     if (conId?.get(k)) maps.con.set(conId.get(k), ncid);
+    const was = conId?.get(k) || Object.keys(S.cons).find((i) => S.cons[i] === k);
+    if (was) copied.set(was, ncid);
   }
+  for (const id of copied.values()) { const n = doc.cons[id]; if (n.of) { if (copied.has(n.of)) n.of = copied.get(n.of); else delete n.of; } }
   for (const h of hatches) { const nh = { ...jclone(h), ids: h.ids.map((x) => M[x]) }; delete nh.grp; const nhid = nextId(doc, 'h'); doc.hatches[nhid] = nh; if (hatId?.get(h)) maps.hat.set(hatId.get(h), nhid); }
   for (const cid of ctrs) {
     const mem = ctrMembers(S, cid).filter((it) => M[it.id]);

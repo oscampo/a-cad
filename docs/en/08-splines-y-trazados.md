@@ -1,4 +1,4 @@
-<!-- es: 4ccc0b6df2 -->
+<!-- es: f36df12d41 -->
 # 8. Splines and paths (cams and trajectories)
 
 Free curves that pass through points of the drawing, the path of a moving point and offset curves, the basis of cams and trajectories.
@@ -51,9 +51,17 @@ Drag a point of the spline, or a point attached to it. The curve deforms and the
 
 ## Offset
 
-![Offset](../icons/spline.svg) **Offset** is a curve parallel to a spline, at a given distance (for example, the roller radius of a cam).
+![Offset](../icons/spline.svg) **Offset** creates a parallel copy at a given distance (for example, the roller radius of a cam). It works with lines, arcs, circles, ellipses, elliptical arcs and splines. Select the elements and pick it in the Spline dropdown.
 
-The app warns you if the distance exceeds the radius of curvature.
+**Direction.** For circles, arcs and closed contours, a positive distance goes outward. For a line or an open contour it goes to the left of the path (which starts at the oldest element). A negative value goes to the other side.
+
+**Lines, arcs and circles.** The copy stays **tied to the original** with **a single dimension**: change it and everything updates. Delete it and the curves become free.
+
+**Contours.** If you select several lines and arcs joined at their ends, corners are trimmed or extended. At tangent joints (a fillet, a slot) the original needs its **Tangent** relation; without it the distance stops being exact when you deform it, and the app warns you.
+
+**Ellipses, elliptical arcs and splines.** Their parallel curve is not an ellipse: you get a **free spline** that approximates it. It does not follow the original.
+
+The app warns if the distance exceeds the curvature radius, and creates nothing if a segment would flip.
 
 ## Close / open
 

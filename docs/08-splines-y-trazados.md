@@ -50,9 +50,17 @@ Arrastra un punto del spline, o un punto ligado a él. La curva se deforma y el 
 
 ## Equidistante
 
-![Equidistante](icons/spline.svg) **Equidistante** es una curva paralela a un spline, a una distancia dada (por ejemplo, el radio del rodillo de una leva).
+![Equidistante](icons/spline.svg) **Equidistante** crea una copia paralela a una distancia dada (por ejemplo, el radio del rodillo de una leva). Sirve para líneas, arcos, círculos, elipses, arcos elípticos y splines. Selecciona los elementos y elígela en el desplegable de Spline.
 
-La app avisa si la distancia supera el radio de curvatura.
+**Sentido.** En círculos, arcos y contornos cerrados, una distancia positiva va hacia afuera. En una línea o un contorno abierto, va a la izquierda del recorrido (que empieza en el elemento más antiguo). Con signo negativo va al otro lado.
+
+**Líneas, arcos y círculos.** La copia queda **atada al original** con **una sola cota**: cámbiala y se actualiza todo. Si la borras, las curvas quedan libres.
+
+**Contornos.** Si eliges varias líneas y arcos unidos por sus extremos, las esquinas se cortan o se prolongan solas. En las uniones tangentes (un redondeo, una ranura) el original necesita su relación **Tangente**; sin ella, al deformarlo la distancia deja de ser exacta y la app te avisa.
+
+**Elipses, arcos elípticos y splines.** Su curva paralela no es una elipse: sale un **spline suelto** que la aproxima. No sigue al original.
+
+La app avisa si la distancia supera el radio de curvatura, y no crea nada si algún tramo se invierte.
 
 ## Cerrar / abrir
 

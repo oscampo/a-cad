@@ -1,4 +1,5 @@
 // Puente entre el documento y el solver de restricciones (planegcs, de FreeCAD, en WASM).
+import { syncFollowers } from './offset.js';
 import { init_planegcs_module, GcsWrapper } from '@salusoft89/planegcs';
 import { DIM_TYPES, conRefs, addCon, cleanup, ellipseOf, ellipseParam, isPartial } from './model.js';
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
@@ -1324,6 +1325,7 @@ function restoreSnap(doc, s) {
 export function solve(doc, targets = []) {
   if (!g) return { ok: true, conflicts: [] };
   lastCollapse = null;
+  syncFollowers(doc);
   touchSession(doc);
   const F0 = prepare(doc);
   const tg0 = retarget(doc, F0, targets);
