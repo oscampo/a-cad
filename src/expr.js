@@ -396,11 +396,32 @@ function tokenizeC(src, vars = null, loose = false) {
   return e.toks;
 }
 
+// Sin indicador, «f(a,0,0)» y «f(0.7,0,0)» leian la coma como separador (al fallar la lectura decimal). En un parentesis donde alguna coma
+// separa sin espacio, o hay un decimal con punto, todas separan: se abre «0,0» a «0, 0» antes de convertir.
+function splitTightArgs(src) {
+  const groups = [], cut = [];
+  let quote = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '"') quote = !quote;
+    if (quote) continue;
+    if (c === '(') groups.push({ commas: [], sep: false });
+    else if (c === ')') { const g = groups.pop(); if (g?.sep) cut.push(...g.commas); }
+    else if (groups.length) {
+      const g = groups[groups.length - 1];
+      if (c === ',') { if (/\d/.test(src[i - 1] ?? '') && /\d/.test(src[i + 1] ?? '')) g.commas.push(i); else if (!/\s/.test(src[i + 1] ?? '')) g.sep = true; }
+      else if (c === '.' && /\d/.test(src[i - 1] ?? '') && /\d/.test(src[i + 1] ?? '')) g.sep = true;
+    }
+  }
+  return cut.sort((x, y) => y - x).reduce((out, i) => out.slice(0, i + 1) + ' ' + out.slice(i + 1), src);
+}
+
 // Reescribe una expresion de un indicador decimal a otro (null: dibujos anteriores): decimales, separadores de argumentos y, dentro de corchetes,
 // de elementos y de filas. Devuelve la misma cadena si no se puede leer.
 export function convertExpr(src, from, to) {
   src = String(src ?? '');
   if (from === to) return src;
+  if (from === null) src = splitTightArgs(src); // sin indicador se leian las dos formas
   const prev = decimalMode();
   let toks;
   setDecimal(from);

@@ -1,3 +1,4 @@
+import { setDecimal } from '../src/locale.js';
 import assert from 'node:assert/strict';
 import { addLayer, deleteLayer, layerCount, isHidden, shownEntries, layerHiddenPoints, consHidden, visibleDoc, newDoc, addPoint, addLine, addCircle, addArc, addCon, addText, addSpline, deleteItems, hatchLoops, arcOf, cleanup, splinePolyline, conTag, ensureNumbers, addEllipse, ellipseOf, ellipsePolyline, ellipsePoint, ellipseParam, ellipseRange, isPartial } from '../src/model.js';
 import { startTrace, recordTraces, traceToSpline, offsetPolyline, firstLap, unfoldPath } from '../src/curves.js';
@@ -1047,7 +1048,7 @@ t('expresiones en cotas: formulas, constantes, funciones y errores', () => {
   near(v('3π/4', { angle: true }), 135, 1e-9, 'en angulo pasa a grados');
   near(v('2π*5', { angle: true }), 1800, 1e-6);
   near(v('45', { angle: true }), 45, 1e-12, 'un numero simple no se convierte');
-  near(v('2(3+1)'), 8); near(v('√2'), Math.SQRT2, 1e-9); near(v('2^-1'), 0.5); near(v('2**3'), 8); near(v('1,5*2'), 3);
+  near(v('2(3+1)'), 8); near(v('√2'), Math.SQRT2, 1e-9); near(v('2^-1'), 0.5); near(v('2**3'), 8); setDecimal(','); near(v('1,5*2'), 3); setDecimal('.');
   near(v('-3+10'), 7); near(v('atan(1)'), 45, 1e-9); near(v('log(1000)'), 3); near(v('ln(e)'), 1);
   near(v('sqrt(16)+abs(-4)'), 8);
   for (const bad of ['', '1/0', '(1+2', '3+', 'foo(2)', 'sin 30', '2 $ 3', 'sqrt(-4)', '1)']) assert.throws(() => evalExpr(bad), undefined, 'debe fallar: ' + bad);

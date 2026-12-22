@@ -50,11 +50,11 @@ t('fzero: errores claros', () => {
 
 t('solve: las incognitas valen la solucion desde ahi, con la unidad de su valor inicial', () => {
   const a = page("x:1'm\ny:1'm", "solve(x^2+y^2==25'm^2, y==x+1'm, x, y)=", 'x=\ny=\nx*y=');
-  assert.equal(a.show[1], '$$solve(x^2+y^2==25 " m"^2, y==x+1 " m", x, y)=x=3 " m"; y=4 " m"$$');
+  assert.equal(a.show[1], '$$solve(x^2+y^2==25 " m"^2, y==x+1 " m", x, y)=x=3 " m", y=4 " m"$$');
   assert.equal(a.show[2], '$$x=3 " m"\ny=4 " m"\nx*y=12 " m²"$$');
   assert.deepEqual(a.errs, []);
   const b = page("F:1'kN\nL:1'm", "solve(F*L==30'kN*'m, F==10'kN*L/'m, F, L)=");
-  assert.equal(b.show[1], '$$solve(F*L==30 " kN"* " m", F==10 " kN"*L/ " m", F, L)=F=17.321 " kN"; L=1.732 " m"$$');
+  assert.equal(b.show[1], '$$solve(F*L==30 " kN"* " m", F==10 " kN"*L/ " m", F, L)=F=17.321 " kN", L=1.732 " m"$$');
   const c = page('x:5', 'x=', 'solve(x^2==4, x)=', 'x='); // antes del solve, el valor inicial
   assert.equal(c.show[1], '$$x=5$$'); assert.equal(c.show[3], '$$x=2$$');
 });

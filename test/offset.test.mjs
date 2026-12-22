@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addArc, addCircle, addEllipse, addCon, deleteItems, clone } from '../src/model.js';
 import { initSolver, solve } from '../src/solver.js';
 import { offsetElements, splitPair } from '../src/offset.js';
+import { convertExpr } from '../src/expr.js';
+import { requireDecimal } from '../src/params.js';
 import { mirrorCopy, trimAt } from '../src/edit.js';
 import { splitElement } from '../src/split.js';
 await initSolver();
@@ -106,5 +108,11 @@ t('dos distancias: una copia a cada lado, cada una con su cota; si una no cabe n
   const e = newDoc(), its = rect(e), before = JSON.stringify(e.lines);
   assert.equal(offsetElements(e, its, [5, -25]).ok, false); assert.equal(JSON.stringify(e.lines), before);
   const c = newDoc(), ci = addCircle(c, addPoint(c, 0, 0), 10); assert.equal(offsetElements(c, [{ k: 'ci', id: ci }], [2, -2]).made.length, 2);
+});
+t('un dibujo sin indicador decimal pasa a punto sin cambiar lo que calculaban sus fórmulas', () => {
+  const cv = (s) => convertExpr(s, null, '.');
+  assert.equal(cv('0,5*2'), '0.5*2'); assert.equal(cv('max(1,5; 2)'), 'max(1.5, 2)'); assert.equal(cv('max(a, 0,5)'), 'max(a, 0.5)');
+  assert.equal(cv('f("L",g9,0,0)'), 'f("L",g9, 0, 0)'); assert.equal(cv('f(0.7,0,0)'), 'f(0.7, 0, 0)');
+  const d = newDoc(); assert.equal(d.decimal, '.'); delete d.decimal; requireDecimal(d); assert.equal(d.decimal, '.');
 });
 console.log(`offset: ${passed} ok`);

@@ -59,7 +59,7 @@ import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad,
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
 import { lenUnit, toUi, fromUi, mmToUi, mmToUnits, mmuOf, pageLabel } from './lenui.js';
-import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, requireDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -103,9 +103,9 @@ const ctx = cv.getContext('2d');
 // (los anteriores, sin «page», siguen «Sin limites»).
 let arGapUnit = ''; // unidad en que se muestra la separacion de «Acomodar textos» (para convertirla al cambiar de sistema)
 const PAGES = { letter: { w: 215.9, h: 279.4 }, a4: { w: 210, h: 297 } };
-// El indicador decimal de un dibujo nuevo es el ultimo que se eligio en este dispositivo (sin eleccion: como los dibujos anteriores, se leen los dos).
+// El indicador decimal de un dibujo nuevo es el ultimo que se eligio en este dispositivo (sin eleccion: punto).
 const decPref = () => { try { const v = localStorage.getItem('a-cad-decimal'); return v === ',' || v === '.' ? v : null; } catch (e) { return null; } };
-const freshDoc = () => ({ ...newDoc(), dimText: true, dimH: (12 * 25.4) / 72, angles: 'rad', ...(decPref() ? { decimal: decPref() } : {}), page: { w: PAGES.letter.w, h: PAGES.letter.h, m: 25, x0: 0, y0: 0 } });
+const freshDoc = () => ({ ...newDoc(), dimText: true, dimH: (12 * 25.4) / 72, angles: 'rad', decimal: decPref() || '.', page: { w: PAGES.letter.w, h: PAGES.letter.h, m: 25, x0: 0, y0: 0 } });
 const pageKind = (pg) => Object.keys(PAGES).find((k) => Math.abs(mmToUnits(PAGES[k].w, doc) - pg.w) < 1e-4 && (pg.h == null || Math.abs(mmToUnits(PAGES[k].h, doc) - pg.h) < 1e-4)); // las medidas de las hojas son mm; la pagina va en unidades del dibujo
 // Alto de la pagina: una pagina guardada antes de que existiera toma el de su formato, o la proporcion de A4 si el ancho es otro.
 const pageH = (pg) => pg.h ?? (PAGES[pageKind(pg)] ? mmToUnits(PAGES[pageKind(pg)].h, doc) : +((pg.w * 297) / 210).toFixed(1));
@@ -4965,7 +4965,7 @@ function drawSample(canvas, pattern, color) {
 
 function syncPanel() {
   $('cfgCc').value = ccMode();
-  $('cfgTheme').value = getThemeMode(); $('cfgLang').value = getLang(); $('cfgDec').value = doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : ''; // sin elegir: dibujos anteriores
+  $('cfgTheme').value = getThemeMode(); $('cfgLang').value = getLang(); $('cfgDec').value = doc.decimal === ',' ? ',' : '.';
   $('docAngles').value = doc.angles === 'rad' ? 'rad' : 'deg';
   $('docUnits').value = doc.units === 'US' ? 'US' : 'SI';
   $('docSci').value = String(doc.sciAt ?? SCI_DEFAULT);
@@ -5294,6 +5294,8 @@ function loadDoc(d) {
   if (nMig) setTimeout(() => toast(`Sintaxis de cálculo actualizada en ${nMig} texto${nMig > 1 ? 's' : ''}: x:valor asigna, expr= muestra el valor`), 1200);
   const nSub = migrateSubscripts(doc); // var_(texto) es siempre una posicion: los nombres con texto pasan a var_{texto}
   if (nSub) setTimeout(() => toast(`Subíndices actualizados en ${nSub} texto${nSub > 1 ? 's' : ''}: nombre_(texto) pasó a nombre_{texto} (el paréntesis es la posición en un vector)`), 2600);
+  const nDec = requireDecimal(doc); // dibujos sin indicador decimal: pasan a punto
+  if (nDec) setTimeout(() => toast(`El dibujo no tenía indicador decimal: queda en punto (${nDec} fórmula${nDec > 1 ? 's' : ''} reescrita${nDec > 1 ? 's' : ''})`), 3200);
   if (!(doc.tEnd > 0)) { const m = Math.max(0, ...Object.values(doc.graphs || {}).map((g) => Number(g.t1) || 0)); if (m > 0) doc.tEnd = m; } // dibujos anteriores: el tiempo final de sus graficas
   for (const g of Object.values(doc.graphs || {})) delete g.t1; // una grafica ya no tiene tiempo final propio: lo define el reproductor
   undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null; refreshTabs(); opts.tabOrd = Date.now(); // un dibujo abierto, nuevo o de un ejemplo ocupa una pestaña nueva, al final
@@ -7968,14 +7970,14 @@ function applyThemeMode(m) {
 $('cfgTheme').onchange = (e) => { const m = e.target.value; try { if (m) localStorage.setItem('a-cad-theme', m); else localStorage.removeItem('a-cad-theme'); } catch (err) { /* sin almacenamiento: vale esta sesión */ } applyThemeMode(m); };
 $('cfgCc').onchange = (e) => { try { localStorage.setItem(CC_KEY, e.target.value); } catch { /* sin almacenamiento */ } ccClose(); };
 $('cfgDec').onchange = (e) => {
-  const to = e.target.value || null;
-  if (to === (doc.decimal ?? null)) return;
+  const to = e.target.value === ',' ? ',' : '.';
+  if (to === doc.decimal) return;
   const probe = structuredClone(doc), n = setDocDecimal(probe, to);
-  if (n && !confirm(to ? `Se reescribirán ${n} fórmula${n > 1 ? 's' : ''} del dibujo con el indicador decimal «${to}» (argumentos con «${to === ',' ? ';' : ','}»). ¿Continuar?` : `Se reescribirán ${n} fórmula${n > 1 ? 's' : ''} del dibujo sin indicador decimal elegido (como los dibujos anteriores). ¿Continuar?`)) { syncPanel(); return; }
+  if (n && !confirm(`Se reescribirán ${n} fórmula${n > 1 ? 's' : ''} del dibujo con el indicador decimal «${to}» (argumentos con «${to === ',' ? ';' : ','}»). ¿Continuar?`)) { syncPanel(); return; }
   pushUndo(); setDocDecimal(doc, to); setAngleMode(doc);
-  try { if (to) localStorage.setItem('a-cad-decimal', to); else localStorage.removeItem('a-cad-decimal'); } catch (err) { /* sin almacenamiento */ }
+  try { localStorage.setItem('a-cad-decimal', to); } catch (err) { /* sin almacenamiento */ }
   afterChange(); syncPanel(); draw();
-  toast(`Indicador decimal: ${to === ',' ? 'coma (1,5), argumentos con «;»' : to === '.' ? 'punto (1.5), argumentos con «,»' : 'sin elegir (se aceptan las dos formas)'}` + (n ? ` · ${n} fórmula${n > 1 ? 's' : ''} reescrita${n > 1 ? 's' : ''}` : ''));
+  toast(`Indicador decimal: ${to === ',' ? 'coma (1,5), argumentos con «;»' : 'punto (1.5), argumentos con «,»'}` + (n ? ` · ${n} fórmula${n > 1 ? 's' : ''} reescrita${n > 1 ? 's' : ''}` : ''));
 };
 // ---- biblioteca (library.js): la ficha del documento, lo publico y la revision antes de guardar en MyLibrary/
 const libInitials = (name) => (String(name).match(/[A-Z]/g) || []).join('').slice(0, 4) || String(name).replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'LIB';
@@ -8439,6 +8441,7 @@ async function ghOpenCmd() {
 const libTexts = () => Object.entries(doc.texts || {}).filter(([, t]) => t.lib);
 // Lo que se guarda en el documento: la ficha y lo que viaja; si la biblioteca usa otro indicador decimal, sus formulas se convierten
 function libPayloadFor(libDoc, alias, path, sha) {
+  requireDecimal(libDoc); // una biblioteca sin indicador se convierte antes de leerla
   const P = libPayload(libDoc, alias), from = P.decimal, to = doc.decimal === ',' || doc.decimal === '.' ? doc.decimal : null;
   if (from && to && from !== to) for (const d of P.defs) { d.expr = convertExpr(d.expr, from, to); for (const x of Object.values(d.lib || {})) x.fn.body = convertExpr(x.fn.body, from, to); }
   return { ...P, decimal: to ?? from, path, sha };

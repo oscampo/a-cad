@@ -322,7 +322,7 @@ Cada línea de una ecuación es un enunciado. El valor se actualiza solo cuando 
   - **Punto** (`1.5`): los argumentos de una función van con coma, `max(2.5, 3)`. En una matriz, los elementos van con coma y las filas con `;`: `[1, 2; 3, 4]`.
   - **Coma** (`1,5`): los argumentos van con `;`, `max(2,5; 3)`. En una matriz, los elementos van con `;` y las filas con `|`: `[1; 2 | 3; 4]`. Los índices también, `A_(1;2)`, y los rangos, `x:0,5..2;10` (con punto: `x:0.5..2,10`).
 
-  Al cambiarlo se reescriben las fórmulas que ya tiene el dibujo. Los dibujos anteriores, sin la opción, aceptan las dos formas.
+  Al cambiarlo se reescriben las fórmulas que ya tiene el dibujo. Todo dibujo tiene un indicador; por defecto es el punto. Un dibujo anterior que no lo tenía pasa a punto al abrirlo y sus fórmulas se reescriben (la app lo avisa).
 
 - **`...`**: **Sigue en la línea siguiente**, como en Python: `...` al final de una línea y, si quieres, al comienzo de la siguiente. Las dos líneas son un solo enunciado y se ven así, partidas. Sirve para una ecuación que se sale del margen de la página.
 

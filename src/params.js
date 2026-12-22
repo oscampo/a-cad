@@ -192,6 +192,10 @@ export function setDocDecimal(doc, to, convert = true) {
   if (to) doc.decimal = to; else delete doc.decimal;
   return n;
 }
+// Todo dibujo tiene indicador decimal. Los guardados sin elegir (se leian las dos formas) pasan a punto, con sus formulas reescritas.
+export function requireDecimal(doc) {
+  return doc.decimal === '.' || doc.decimal === ',' ? 0 : setDocDecimal(doc, '.');
+}
 export const textVarNames = (doc) => (hasDefs(doc) ? textVars(doc).names : new Set());
 // Fuente de las formulas de una cota (el valor y, si la lleva, la escala): de ahi salen sus dependencias.
 // (sin la unidad del final: en «1'mm/kN» el «kN» no es una variable)
