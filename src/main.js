@@ -2166,7 +2166,7 @@ function drawConstraints(c, o) {
     if (k.hidden || (hp && consHidden(doc, k, hp))) continue;
     // al exportar (sin interfaz) las cotas van en el color del dibujo y no se pintan los simbolos de relaciones
     const col = !o.ui ? o.fg : isSel('co', id) ? theme.sel : theme.accent;
-    if (k.t === 'LEAD') { if (!(k.h > 0)) k.h = cur.tx.h ?? niceHeight(); /* una de antes, sin altura: la de los textos nuevos */ const lc = (leadBody(doc, k) || k).color ?? 'auto'; if (o.dims) drawDim(c, id, k, !o.ui ? colorOf(lc, o) : isSel('co', id) ? theme.sel : colorOf(lc, o), o); continue; } // línea indicativa: con su color, tipo y grosor
+    if (k.t === 'LEAD') { if (!(k.h > 0)) k.h = newTxH(); /* una de antes, sin altura: la de los textos nuevos */ const lc = (leadBody(doc, k) || k).color ?? 'auto'; if (o.dims) drawDim(c, id, k, !o.ui ? colorOf(lc, o) : isSel('co', id) ? theme.sel : colorOf(lc, o), o); continue; } // línea indicativa: con su color, tipo y grosor
     if (k.t === 'DIST' || k.t === 'DISTPL' || k.t === 'DRAD' || k.t === 'ANG' || k.t === 'ANG4' || k.t === 'RAD') { if (o.dims) drawDim(c, id, k, col); continue; }
     if (!o.cons) continue;
     const text = conTag(k);
@@ -3657,9 +3657,9 @@ function txLayoutBox() {
   if (txState.edit) { txEditLayout(); return; }
   const P = txState.sUp.type === 'pt' ? doc.pts[txState.sUp.id] : txState.sUp;
   if (!P) return;
-  const S = toScreen(P), h = cur.tx.h ?? niceHeight(), px = Math.max(13, Math.min(56, h * view.s));
+  const S = toScreen(P), h = newTxH(), px = Math.max(13, Math.min(56, h * view.s));
   txLive.style.fontSize = px + 'px';
-  txLive.style.fontFamily = txIsText() ? fontCss(cur.tx.font) : fontCss('mono');
+  txLive.style.fontFamily = txIsText() ? fontCss(newTxFont()) : fontCss('mono');
   const lines = txLive.value.split('\n'), mx = Math.max(8, ...lines.map((l) => l.length));
   const W = Math.min(cv.clientWidth * 0.92, Math.max(170, mx * px * 0.62 + 26)), Hh = lines.length * px * 1.25 + 6;
   txLive.rows = lines.length; txLive.style.height = Hh - 2 + 'px';
@@ -3798,7 +3798,7 @@ function commitTextLive(enter = false) {
   const before = textVarErrors(doc), sUp = txState.sUp, reuse = sUp.type === 'pt';
   const pid = pointFrom(sUp); // el punto de insercion es un punto real: admite restricciones
   if (!reuse) doc.pts[pid].txOnly = true; // punto propio del texto: solo se ve al seleccionarlo
-  const id = addText(doc, pid, text, { h: cur.tx.h ?? niceHeight(), ang: cur.tx.ang, anchor: text[0] === '%' ? 'tl' : cur.tx.anchor, color: cur.color, readable: cur.tx.readable, font: cur.tx.font }); // un script cuelga de su esquina superior: al expandirlo crece hacia abajo
+  const id = addText(doc, pid, text, { h: newTxH(), ang: cur.tx.ang, anchor: text[0] === '%' ? 'tl' : cur.tx.anchor, color: cur.color, readable: cur.tx.readable, font: newTxFont() }); // un script cuelga de su esquina superior: al expandirlo crece hacia abajo
   { const L = textMarginX(doc, pid); if (L != null && doc.pts[pid].x < L) doc.pts[pid].x = L; } // el texto nuevo no empieza a la izquierda del margen
   if (!textEditOk(before, false, true)) return false;
   // La siguiente entrada va justo debajo de este texto (sea cual sea su altura): las entradas siguientes cuelgan de un cursor, y su texto se
@@ -4694,7 +4694,7 @@ function splitSelected() {
 // La etiqueta es un texto en unidades del dibujo (altura y punto de inserción como los textos); con cuerpo va en un extremo,
 // el medio o un punto del spline. Al crearla y con doble toque se abre su ventana.
 async function addLeader(pt, el) {
-  const k = { t: 'LEAD', refs: [pt, el], h: cur.tx.h ?? niceHeight(), ...(cur.tx.font ? { font: cur.tx.font } : {}) }; // la altura y la fuente de los textos nuevos
+  const k = { t: 'LEAD', refs: [pt, el], h: newTxH(), ...(newTxFont() ? { font: newTxFont() } : {}) }; // la altura y la fuente de los textos nuevos
   if (endOfElement(doc, pt, el)) { k.on = 1; if (leadSpots(doc, k).some((x) => x.key === 'm')) k.at = 'm'; } // la etiqueta, por defecto, en el punto medio (como la magnitud del vector y el nombre del actuador)
   else { const st = style(); Object.assign(k, { color: st.color ?? 'auto', ltype: st.ltype || 'continua', w: st.w ?? 2, ...(st.ls && st.ls !== 1 ? { ls: st.ls } : {}) }); }
   const r = await askLeader(k, true);
@@ -4722,7 +4722,7 @@ function askLeader(k, isNew) {
     posSel.textContent = '';
     if (k.on) for (const x of leadSpots(doc, k)) { const op = document.createElement('option'); op.value = x.key; op.textContent = x.name[0].toUpperCase() + x.name.slice(1); posSel.appendChild(op); }
     posSel.value = k.at ?? leadAtDefault(doc, k);
-    const inPt = !!globalDoc().page, h0 = k.h || cur.tx.h || niceHeight(); // con hoja, en puntos, como los textos
+    const inPt = !!globalDoc().page, h0 = k.h || newTxH(); // con hoja, en puntos, como los textos
     $('leadHLabel').textContent = inPt ? 'Altura (pt)' : 'Altura';
     hIn.value = String(inPt ? ptOf(h0) : Math.round(h0 * 1000) / 1000);
     const fSel = $('leadFont'); if (!fSel.options.length) for (const [fk, fn] of FONTS) { const op = document.createElement('option'); op.value = fk; op.textContent = fn; op.style.fontFamily = fontCss(fk); fSel.appendChild(op); }
@@ -4759,7 +4759,10 @@ function askLeader(k, isNew) {
 }
 
 // Tamaño de letra de una cota nueva: el del menú de estilo (12 px no se guarda)
-const newFs = () => (!doc.dimText && cur.dimFs && cur.dimFs !== DIM_FS ? { fs: cur.dimFs } : {}); // con la letra de los textos, la nueva toma la del documento
+const newFs = () => ({ ...(!doc.dimText && cur.dimFs && cur.dimFs !== DIM_FS ? { fs: cur.dimFs } : {}), ...(newTxFont() ? { font: newTxFont() } : {}) }); // lo de una cota nueva: tamaño (con la letra de los textos, el del documento) y fuente
+// Fuente y altura de lo nuevo: lo elegido sin seleccion en el panel de estilo, o lo predeterminado del archivo (doc.txtFont, doc.txtH), o lo ultimo usado
+const newTxFont = () => cur.tx.font ?? globalDoc().txtFont;
+const newTxH = () => cur.tx.h ?? (globalDoc().txtH > 0 ? globalDoc().txtH : niceHeight());
 // Letra de las cotas como la de los textos (doc.dimText): se muestra en pt con página y en unidades del dibujo sin ella; sin el ajuste, en px
 const dimFsUnit = () => (doc.dimText ? (globalDoc().page ? 'pt' : '') : 'px');
 const dimFsShow = (k) => (!doc.dimText ? (k?.fs || DIM_FS) : globalDoc().page ? ptOf(dimH(doc, k)) : Math.round(dimH(doc, k) * 1000) / 1000);
@@ -4927,8 +4930,9 @@ async function editMech(id) {
 // ---------------------------------------------------------------- estilo, tipos de linea, rellenos
 // SmartStyle: cada propiedad se escribe solo en los elementos de la seleccion a los que aplica (ver smartstyle.js): el color llega a lineas,
 // textos y rellenos; el tipo de linea y el grosor, a los gráficos; la fuente y la altura, solo al texto. La letra de las cotas es aparte.
+const hasTxDefault = (prop) => (prop === 'font' && doc.txtFont !== undefined) || (prop === 'h' && doc.txtH > 0);
 function applyStyle(prop, value) {
-  if (prop === 'font' || prop === 'h' || prop === 'anchor') cur.tx[prop] = value; else cur[prop] = value; // y queda como lo de lo nuevo
+  if (!(sel.length && hasTxDefault(prop))) { if (prop === 'font' || prop === 'h' || prop === 'anchor') cur.tx[prop] = value; else cur[prop] = value; } // y queda como lo de lo nuevo
   let touched = false;
   if (sel.length) pushUndo();
   if (prop in STYLE_PROPS) touched = applyStyleProp(doc, sel, prop, value) > 0;
@@ -4971,6 +4975,9 @@ function syncPanel() {
   $('docSci').value = String(doc.sciAt ?? SCI_DEFAULT);
   renderLibCfg();
   $('docDimText').checked = !!doc.dimText;
+  $('docFont').value = doc.txtFont ?? '*';
+  $('docTxtHLabel').textContent = doc.page ? 'Altura de texto (pt)' : 'Altura de texto';
+  $('docTxtH').value = doc.txtH > 0 ? String(doc.page ? ptOf(doc.txtH) : Math.round(doc.txtH * 1000) / 1000) : '';
   $('docTol').value = String(Number(doc.approxTol) > 0 ? Number(doc.approxTol) : APPROX_TOL);
   const pg = doc.page;
   $('docPage').value = !pg ? 'none' : pageKind(pg) || 'custom';
@@ -5287,6 +5294,8 @@ function loadDoc(d) {
   if (!d || typeof d !== 'object' || !d.pts || !d.lines || !d.circles) throw new Error('Archivo no válido');
   hideGhNew();
   if (txState) endTextLive(); // una edicion abierta no pasa al dibujo nuevo
+  if (d.txtFont !== undefined) delete cur.tx.font;
+  if (d.txtH > 0) delete cur.tx.h;
   doc = { n: 0, cons: {}, hatches: {}, ltypes: {}, arcs: {}, ellipses: {}, texts: {}, splines: {}, traces: {}, cn: {}, layers: {}, curLayer: null, ...d };
   ensureNumbers(doc); ensureMarkRefs(doc);
   dropSimCons(doc); // archivos guardados con la simulacion en curso traen las restricciones conductoras
@@ -6818,7 +6827,7 @@ function txTargets() {
 function txSet(prop, value) {
   const ts = txTargets();
   if (!ts.length) return;
-  if (['h', 'ang', 'anchor', 'readable', 'font'].includes(prop) && !(prop === 'ang' && ts.some((t) => t.ref))) cur.tx[prop] = value;
+  if (['h', 'ang', 'anchor', 'readable', 'font'].includes(prop) && !(prop === 'ang' && ts.some((t) => t.ref)) && !hasTxDefault(prop)) cur.tx[prop] = value;
   pushUndo();
   ts.forEach((t) => { if (value === undefined) delete t[prop]; else t[prop] = value; });
   afterChange();
@@ -7578,6 +7587,10 @@ $('del').onclick = () => {
 };
 $('weight').onchange = (e) => applyStyle('w', Number(e.target.value));
 for (const f of FONTS) $('stFont').add(new Option(f[1], f[0]));
+$('docFont').add(new Option('La última usada', '*'));
+for (const f of FONTS) $('docFont').add(new Option(f[1], f[0]));
+$('docFont').onchange = (e) => { pushUndo(); if (e.target.value === '*') delete doc.txtFont; else doc.txtFont = e.target.value; delete cur.tx.font; afterChange(); };
+$('docTxtH').onchange = (e) => { const n = Number(String(e.target.value).replace(',', '.')); pushUndo(); if (n > 0) doc.txtH = doc.page ? n * ptU() : n; else delete doc.txtH; delete cur.tx.h; afterChange(); };
 // Asignar capa a la seleccion: si la capa esta apagada, lo asignado se oculta y sale de la seleccion (como al cambiarla en las propiedades)
 $('stLayer').onchange = (e) => {
   if (e.target.value === '__mixed__' || !sel.length) return;
@@ -7641,7 +7654,7 @@ $('dimFs').onchange = (e) => {
   }
   const r = Math.round(f); if (r >= 6 && r <= 48) applyStyle('dimFs', r); else e.target.value = String(cur.dimFs || DIM_FS);
 };
-$('docDimText').onchange = (e) => { pushUndo(); if (e.target.checked) { doc.dimText = true; if (!(doc.dimH > 0)) doc.dimH = cur.tx.h ?? niceHeight(); } else delete doc.dimText; afterChange(); };
+$('docDimText').onchange = (e) => { pushUndo(); if (e.target.checked) { doc.dimText = true; if (!(doc.dimH > 0)) doc.dimH = newTxH(); } else delete doc.dimText; afterChange(); };
 $('ltype').onchange = (e) => applyStyle('ltype', e.target.value);
 ['hKind', 'hAngle', 'hSpace', 'hAlpha'].forEach((id) => { $(id).onchange = updateHatchFromPanel; });
 $('hAlpha').oninput = updateHatchFromPanel;
@@ -8050,6 +8063,7 @@ $('docUnits').onchange = (e) => { // sistema de unidades del documento: unidad d
     const snapR = (v) => { const s = Math.round(v * 1e3) / 1e3; return Math.abs(v - s) < 1e-5 ? s : +v.toFixed(9); }; // evita la deriva de redondeo al ir y volver
     if (doc.page) { const pg = doc.page; for (const f of ['w', 'h', 'm', 'x0', 'y0']) if (pg[f] != null) pg[f] = snapR(pg[f] * r); for (const t of Object.values(doc.texts || {})) if (t.h > 0) t.h = snapR(t.h * r); }
     if (doc.dimH > 0) doc.dimH = snapR(doc.dimH * r);
+    if (doc.txtH > 0) doc.txtH = snapR(doc.txtH * r);
     for (const k of Object.values(doc.cons || {})) if (k.th > 0) k.th = snapR(k.th * r);
     if (cur.tx.h) delete cur.tx.h; // la altura de los textos nuevos de antes estaba en las otras unidades
   }
@@ -8498,7 +8512,7 @@ function placeLibrary(it, alias) {
   const P = libPayloadFor(it.d, alias, LIB_DIR + '/' + it.f.name, it.f.sha);
   const q = toModel(40, 40); // arriba a la izquierda de lo que se ve: una biblioteca va antes de donde se usa
   pushUndo();
-  const id = addText(doc, addPoint(doc, q.x, q.y), '▸ ' + P.name, { h: cur.tx.h ?? niceHeight(), anchor: 'tl', font: cur.tx.font });
+  const id = addText(doc, addPoint(doc, q.x, q.y), '▸ ' + P.name, { h: newTxH(), anchor: 'tl', font: newTxFont() });
   doc.texts[id].lib = P;
   setTool('select'); sel = [{ k: 'tx', id }]; afterChange();
   toast(`${P.name} v${P.version} insertada como ${alias}: ${P.exports.length} nombres públicos (${alias}.${P.exports[0] || '…'}…). Va antes de donde se usa, en el orden de lectura.`);

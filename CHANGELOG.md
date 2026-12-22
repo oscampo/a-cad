@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Fuente y altura de texto predeterminadas** por archivo, en Configuración. Valen para lo nuevo.
 - **Equidistante** ya no es solo para splines: líneas, arcos, círculos y contornos quedan atados al original con una sola cota; elipses y arcos elípticos dan un spline.
 - El **indicador decimal** ya no puede quedar sin elegir: por defecto es el punto, y los dibujos anteriores se convierten al abrirlos.
 - **Equidistante** a los dos lados con un par de valores (`3,-2`, o `3;-2` con coma decimal), y con icono propio.
