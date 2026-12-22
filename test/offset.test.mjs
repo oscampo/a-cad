@@ -4,6 +4,7 @@ import { newDoc, addPoint, addLine, addArc, addCircle, addEllipse, addCon, delet
 import { initSolver, solve } from '../src/solver.js';
 import { offsetElements, splitPair } from '../src/offset.js';
 import { convertExpr } from '../src/expr.js';
+import { convertCalcText } from '../src/tvars.js';
 import { requireDecimal } from '../src/params.js';
 import { mirrorCopy, trimAt } from '../src/edit.js';
 import { splitElement } from '../src/split.js';
@@ -113,6 +114,7 @@ t('un dibujo sin indicador decimal pasa a punto sin cambiar lo que calculaban su
   const cv = (s) => convertExpr(s, null, '.');
   assert.equal(cv('0,5*2'), '0.5*2'); assert.equal(cv('max(1,5; 2)'), 'max(1.5, 2)'); assert.equal(cv('max(a, 0,5)'), 'max(a, 0.5)');
   assert.equal(cv('f("L",g9,0,0)'), 'f("L",g9, 0, 0)'); assert.equal(cv('f(0.7,0,0)'), 'f(0.7, 0, 0)');
+  assert.equal(convertCalcText('$$f(x):\n  if x>1,5:\n    y:x\n  while y<9,5:\n    y:y+0,5\n  for i in 1..3:\n    y:y+i\n  return y*0,5$$', null, '.'), '$$f(x):\n  if x>1.5:\n    y:x\n  while y<9.5:\n    y:y+0.5\n  for i in 1..3:\n    y:y+i\n  return y*0.5$$');
   const d = newDoc(); assert.equal(d.decimal, '.'); delete d.decimal; requireDecimal(d); assert.equal(d.decimal, '.');
 });
 console.log(`offset: ${passed} ok`);
