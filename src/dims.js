@@ -451,7 +451,12 @@ function layoutDimBase(doc, k, view) {
       out.arrows.push({ x: A2.x, y: A2.y, dx: u.x, dy: u.y }, { x: B2.x, y: B2.y, dx: -u.x, dy: -u.y });
     }
     out.label = { x: A2.x + u.x * t * L + n.x * sg * 11 * G, y: A2.y + u.y * t * L + n.y * sg * 11 * G, text };
-    if (!inside && !k.nocodo) { // cota pequeña, flechas por fuera: la linea de cota se prolonga mas alla de la flecha y gira 90° a un tramo horizontal con el texto (sistema unidireccional, ISO 129 / ASME Y14.5)
+    const dropped = k.lt !== undefined && t >= 0 && t <= 1; // el texto se solto entre las extensiones: se queda ahi, aunque las flechas vayan por fuera
+    if (!inside && dropped && Math.abs(u.y) > 0.7) { // vertical: el numero ancho no debe tapar la linea, su caja empieza al lado
+      const side = n.x * sg >= 0 ? 1 : -1;
+      out.label = { x: A2.x + u.x * t * L + side * G, y: A2.y + u.y * t * L, text, edge: side > 0 ? 'l' : 'r' };
+    }
+    if (!inside && !k.nocodo && !dropped) { // cota pequeña, flechas por fuera: la linea de cota se prolonga mas alla de la flecha y gira 90° a un tramo horizontal con el texto (sistema unidireccional, ISO 129 / ASME Y14.5)
       const vert = Math.abs(u.y) > 0.7; // vertical: sale por el extremo de arriba y el tramo va a la derecha; si no, por el extremo de la derecha y sigue hacia alli
       const sgn = t < 0 ? -1 : t > 1 ? 1 : vert ? (u.y < 0 ? 1 : -1) : (u.x > 0 ? 1 : -1); // texto arrastrado fuera del tramo: el codo va en ese extremo
       const e = { x: u.x * sgn, y: u.y * sgn }, endT = sgn > 0 ? Math.max(1, t) : Math.min(0, t), end = { x: A2.x + u.x * endT * L, y: A2.y + u.y * endT * L };
