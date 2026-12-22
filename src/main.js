@@ -6585,7 +6585,11 @@ $('simTmax').onchange = () => { const v = Number($('simTmax').value.replace(',',
 function runGroupItem(id) {
   if (id === 'vector' && convertToVector()) return;
   if (id === 'line' && convertToLine()) return;
-  if (ACT_IDS.has(id)) { if (!$(id).disabled) $(id).click(); }
+  if (ACT_IDS.has(id)) {
+    if ($(id).disabled) return;
+    for (const g of FACE_ACTS) if (GROUPS[g].some((x) => x[0] === id)) { (opts.grp = opts.grp || {})[g] = id; refreshGroups(); persist(); }
+    $(id).click();
+  }
   else if (id === 'sim') toggleSim();
   else if (id === 'filter') openFilter();
   else if (id === 'copy') copySel();
@@ -6593,7 +6597,9 @@ function runGroupItem(id) {
   else if (id in COPY_FMT) copyResults(COPY_FMT[id]);
   else setTool(id);
 }
-const grpTool = (g) => { const c = (opts.grp || {})[g]; return GROUPS[g].some((x) => x[0] === c && !isAct(x[0])) ? c : GROUPS[g][0][0]; };
+const FACE_ACTS = new Set(['spl']); // en estos grupos tambien las acciones quedan en el boton como lo ultimo usado
+const facing = (g, id) => !isAct(id) || FACE_ACTS.has(g);
+const grpTool = (g) => { const c = (opts.grp || {})[g]; return GROUPS[g].some((x) => x[0] === c && facing(g, c)) ? c : GROUPS[g][0][0]; };
 function refreshGroups() {
   const filtered = (opts.filtKinds || []).length > 0 || (opts.filtLt || []).length > 0;
   document.querySelectorAll('.grp[data-group]').forEach((b) => {
@@ -6621,7 +6627,7 @@ function openFly(b) {
     const label = short || tip, x = document.createElement('button');
     x.title = tip; x.dataset.ico = icon;
     x.innerHTML = `<i>${iconSvg(icon)}</i><span>${label}</span>`;
-    if (id === grpTool(g) && !isAct(id)) x.classList.add('on');
+    if (id === grpTool(g) && facing(g, id)) x.classList.add('on');
     if (ACT_IDS.has(id) && $(id).disabled) x.disabled = true;
     x.onclick = () => { closeFly(); runGroupItem(id); };
     el.appendChild(x);
@@ -6641,7 +6647,9 @@ function wireGroups() {
       if (long) { long = false; return; }
       if (fly?.btn === b) { closeFly(); return; }
       if (MENU_ONLY.has(b.dataset.group) || e.target.closest('.chev') || b.classList.contains('on')) { openFly(b); return; }
-      runGroupItem(grpTool(b.dataset.group));
+      const id = grpTool(b.dataset.group);
+      if (ACT_IDS.has(id) && $(id).disabled) { openFly(b); return; } // la accion que muestra el boton no aplica ahora: se abre la lista
+      runGroupItem(id);
     });
   });
   document.addEventListener('pointerdown', (e) => { if (fly && !e.target.closest('#fly') && !e.target.closest('.grp[data-group]')) closeFly(); }, true);

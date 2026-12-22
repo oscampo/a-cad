@@ -1,4 +1,4 @@
-<!-- es: 23a04a5bd2 -->
+<!-- es: 047ad829cd -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -14,6 +14,8 @@ Buttons with a marked corner are **dropdowns**: they show the last tool used fro
 Tap the corner, tap the button again when it is already active, or press and hold it to see the others.
 
 Some items in a dropdown are not tools but **actions**: they run when you tap them and do not stay active (for example, Filter, Save or Close / open the spline).
+
+In the **Spline** group, the last action used also stays on the button: tapping it runs it again, and if it does not apply right now, the list opens.
 
 If you cannot find a button, tap its icon in the help. The help closes, the dropdown opens and the button is highlighted (see [Help and search](01-empezar.md#help-and-search)).
 
