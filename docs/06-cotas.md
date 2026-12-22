@@ -40,6 +40,8 @@ Toca los elementos y la cota se crea sola cuando la selección está completa:
 
 **Líneas paralelas.** Si no tenían la restricción [Paralela](05-restricciones.md#paralela--perpendicular), se agrega, salvo que la cota sea de referencia. Se pide que estén paralelas con menos de 1° de diferencia.
 
+- **Cota pequeña.** Si no caben dos flechas, estas van por fuera y el valor sale a un tramo horizontal. Puedes arrastrar el valor entre las líneas de extensión y se queda ahí; arrástralo fuera para volver al tramo horizontal.
+
 ## Ángulo
 
 ![Ángulo](icons/dim-ang.svg) **Ángulo** acota 2 líneas.

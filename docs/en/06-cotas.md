@@ -1,4 +1,4 @@
-<!-- es: a2cbbf9f5d -->
+<!-- es: ac1fc9c0a8 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -40,6 +40,8 @@ Tap the elements and the dimension is created automatically once the selection i
 - **2 concentric arcs or circles**: the distance between them, along a radius. Changing its value changes the difference of radii. Drag the label to rotate the dimension line. If the centers coincided without any constraint, [Concentric](05-restricciones.md) is added. If they are not concentric, the distance between centers is dimensioned.
 
 **Parallel lines.** If they did not have the [Parallel](05-restricciones.md#parallel--perpendicular) constraint, it is added, unless the dimension is a reference one. The lines must be parallel within 1°.
+
+- **Small dimension.** If two arrows do not fit, they go outside and the value moves to a horizontal leg. You can drag the value between the extension lines and it stays there; drag it outside to get the leg back.
 
 ## Angle
 

@@ -361,6 +361,11 @@ t('cota pequeña (flechas por fuera): el texto va en una llamada con codo; una c
   assert.equal(away.lines.length, big.lines.length + 1, 'con el texto arrastrado fuera del tramo la linea ya llega al texto: solo se añade el tramo horizontal');
   const sh2 = away.lines[away.lines.length - 1];
   assert.equal(sh2[1], sh2[3], 'tramo horizontal'); assert.equal(away.label.y, sh2[1], 'tramo y texto a la misma altura'); assert.equal(away.label.x, sh2[2]);
+  const mid = layoutDim(d, { t: 'DIST', refs: [a, e], v: 1, lt: 0.5 }, VIEW);
+  assert.equal(mid.lines.length, big.lines.length, 'texto soltado entre las extensiones: sin llamada'); assert.equal(mid.label.edge, undefined);
+  assert.deepEqual(mid.arrows.map((q) => q.dx), sm.arrows.map((q) => q.dx), 'las flechas siguen por fuera');
+  const vmid = layoutDim(d, { t: 'DIST', refs: [a, g], v: 1, lt: 0.5 }, VIEW);
+  assert.ok(vmid.label.edge === 'l' || vmid.label.edge === 'r', 'vertical: la caja del texto queda al lado de la linea');
   const vert = layoutDim(d, { t: 'DIST', refs: [a, g], v: 1 }, VIEW);
   assert.equal(vert.lines.length, big.lines.length + 2, 'también en una cota vertical');
   const [vext, vsh] = vert.lines.slice(-2);
