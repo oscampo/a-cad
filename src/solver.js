@@ -568,11 +568,23 @@ function centerlinePrims(doc, P) {
 }
 // Ejes de las marcas de centro (l.mc, centers.js): el centro del circulo o arco esta sobre el eje y su direccion es la de la marca (paralela o perpendicular
 // a la linea de referencia, o un angulo fijo). Sus extremos los recoloca updateMarkAxes despues de resolver.
+// La marca es solo grafica: un eje entra al solver UNICAMENTE si alguna restriccion lo usa (o es la referencia de otro eje que si entra).
+function usedMarkAxes(doc) {
+  const refs = new Set();
+  for (const k of Object.values(doc.cons)) if (!k.ref) for (const r of k.refs) refs.add(r);
+  const used = new Map(), add = (id) => {
+    const l = doc.lines[id], o = !used.has(id) && markAxisOwner(doc, l);
+    if (!o || !doc.pts[l.a] || !doc.pts[l.b]) return;
+    used.set(id, o);
+    add(o.cml);
+  };
+  for (const [id, l] of Object.entries(doc.lines)) if (l.mc && (refs.has(id) || refs.has(l.a) || refs.has(l.b))) add(id);
+  return used;
+}
 function markAxisPrims(doc) {
   const out = [];
-  for (const [id, l] of Object.entries(doc.lines)) {
-    const o = markAxisOwner(doc, l);
-    if (!o || !doc.pts[l.a] || !doc.pts[l.b]) continue;
+  for (const [id, o] of usedMarkAxes(doc)) {
+    const l = doc.lines[id];
     out.push({ id: `${id}_c`, type: 'point_on_line_pl', p_id: o.c, l_id: id });
     const i = l.mc[1], ref = o.cml && doc.lines[o.cml];
     if (ref) out.push(i === 0 ? { id: `${id}_d`, type: 'parallel', l1_id: id, l2_id: o.cml } : { id: `${id}_d`, type: 'perpendicular_ll', l1_id: id, l2_id: o.cml });
@@ -1034,6 +1046,7 @@ function componentsRaw(doc) {
   for (const l of Object.values(doc.lines)) join([l.a, l.b]);
   for (const [id, a] of Object.entries(doc.arcs)) join([id, a.c, a.a, a.b]);
   for (const [id, c] of Object.entries(doc.circles)) join([id, c.c]);
+  for (const [id, o] of usedMarkAxes(doc)) { const l = doc.lines[id], ref = doc.lines[o.cml]; join([l.a, l.b, o.c, l.mc[0], ...(ref ? [ref.a, ref.b] : [])]); } // el eje se mueve con su centro: sin esto quedaria fijo y lo bloquearia
   for (const sp of Object.values(doc.splines || {})) join(sp.pts);
   for (const e of Object.values(doc.ellipses || {})) join([e.c, e.a, e.b, e.p1, e.p2].filter(Boolean));
   const conRoot = new Map();
