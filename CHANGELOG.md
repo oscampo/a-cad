@@ -85,7 +85,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
-- **Marca de centro**: ya no bloquea el centro de su círculo o arco al arrastrarlo. La marca es solo gráfica: sus ejes entran al solver únicamente cuando una relación los usa, y entonces se mueven con el centro.
+- **Marca de centro y línea de centro**: ya no bloquean al arrastrar el centro del círculo o arco, ni las aristas del cilindro. Son solo gráficas: sus ejes entran al solver únicamente cuando algo los usa (una relación o geometría apoyada en ellos), y entonces se mueven con su geometría.
 - Borrar un eje de una **marca de centro** quita la marca; antes volvía a aparecer.
 - El botón **Marca de centro** solo pone la marca: se quita borrándola. Las propiedades de círculos y arcos ya no tienen su casilla.
 - Las fracciones y fórmulas de cotas y líneas indicativas usan la fuente de la etiqueta.
