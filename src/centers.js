@@ -30,16 +30,15 @@ export function centerMarks(doc) {
 // Los cuatro brazos de una marca como vectores unitarios (antihorario desde su orientacion).
 export const cmDirs = (m) => [0, 1, 2, 3].map((i) => [Math.cos(m.ang + (i * Math.PI) / 2), Math.sin(m.ang + (i * Math.PI) / 2)]);
 
-// Pone o quita la marca a la vez: si algun elemento de ids no la tiene, todos la reciben; si todos la tienen, se quita a todos (con su orientacion).
-// Con lineId (una linea del dibujo) no alterna: todos reciben la marca alineada con esa linea.
-// Devuelve { n, on, linked } (cuantos cambiaron, si quedaron con marca y si quedaron alineados), o null si no hay circulos ni arcos entre ids.
-export function toggleCenterMarks(doc, ids, lineId = null) {
+// Pone la marca en los circulos y arcos de ids (no la quita: para eso se borra). Con lineId (una linea del dibujo) quedan alineados con ella,
+// tambien los que ya la tenian. Devuelve { n, linked } (cuantos cambiaron: sin linea, solo los que no la tenian), o null si no hay circulos ni arcos.
+export function addCenterMarks(doc, ids, lineId = null) {
   const objs = ids.map((id) => doc.circles[id] || doc.arcs?.[id]).filter(Boolean);
   if (!objs.length) return null;
-  if (lineId && doc.lines?.[lineId]) { for (const o of objs) { o.cm = true; o.cml = lineId; delete o.cma; } return { n: objs.length, on: true, linked: true }; }
-  const on = objs.some((o) => !o.cm);
-  for (const o of objs) { if (on) o.cm = true; else { delete o.cm; delete o.cml; delete o.cma; } }
-  return { n: objs.length, on, linked: false };
+  if (lineId && doc.lines?.[lineId]) { for (const o of objs) { o.cm = true; o.cml = lineId; delete o.cma; } return { n: objs.length, linked: true }; }
+  const add = objs.filter((o) => !o.cm);
+  for (const o of add) o.cm = true;
+  return { n: add.length, linked: false };
 }
 
 // Suelta la alineacion con la linea: la marca se queda con el angulo que tiene ahora (grados, 0 a 360).

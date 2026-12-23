@@ -532,7 +532,17 @@ const ownPoints = (doc, k, id) => {
 // cuadro de seleccion toma tambien los puntos, con «Puntos» apagado no, y los puntos quedaban sueltos.
 export function deleteItems(doc, items, opts = {}) {
   const cand = opts.orphans ? [...new Set(items.flatMap(({ k, id }) => ownPoints(doc, k, id)).filter(Boolean))] : [];
+  // Borrado a mano de un eje de marca de centro (o de una punta suya): se quita la marca entera; si no, syncMarkAxes la vuelve a crear.
+  let marks = 0;
+  if (opts.orphans) for (const { k, id } of items) {
+    const ls = k === 'ln' ? [doc.lines[id]] : k === 'pt' ? Object.values(doc.lines).filter((l) => l.a === id || l.b === id) : [];
+    for (const l of ls) {
+      const o = Array.isArray(l?.mc) && (doc.circles[l.mc[0]] || doc.arcs?.[l.mc[0]]);
+      if (o && o.cm) { delete o.cm; delete o.cml; delete o.cma; marks++; }
+    }
+  }
   deleteItemsRaw(doc, items);
+  if (marks) cleanup(doc); // tambien el otro eje
   if (!cand.length) return;
   const used = pointsUsed(doc), gen = new Set(Object.values(doc.gen?.map || {}));
   let any = false;
