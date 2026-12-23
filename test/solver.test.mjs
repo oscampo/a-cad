@@ -2696,9 +2696,14 @@ t('extender hasta elipses y splines: la linea y el arco llegan a la curva y qued
 t('coincidente entre dos puntos lejanos con arcos tangentes: se resuelve acercandolos por pasos (caso del iPad)', () => {
   const d = JSON.parse(readFileSync(new URL('./fixtures/arcos-tangentes-coincidente.json', import.meta.url), 'utf8'));
   assert.ok(solve(d, []).ok);
-  // directo, de golpe, el solver pierde el hilo aunque el caso tiene solucion
+  // directo, de golpe, el solver perdia el hilo mientras la tangencia en un extremo comun era singular (contactPrims); ahora llega a una solucion valida
   const directo = JSON.parse(JSON.stringify(d)); addCon(directo, { t: 'COI', refs: ['p3', 'p8'] });
-  assert.equal(solve(directo, []).ok, false);
+  assert.ok(solve(directo, []).ok);
+  near(directo.pts.p3.x, directo.pts.p8.x, 1e-6); near(directo.pts.p3.y, directo.pts.p8.y, 1e-6);
+  for (const k of Object.values(directo.cons).filter((q) => q.t === 'TANCC')) {
+    const [o, w] = k.refs.map((r) => directo.arcs[r] || directo.circles[r]), D = Math.hypot(directo.pts[o.c].x - directo.pts[w.c].x, directo.pts[o.c].y - directo.pts[w.c].y);
+    near(Math.min(Math.abs(D - o.r - w.r), Math.abs(D - Math.abs(o.r - w.r))), 0, 1e-6);
+  }
   const r = addConsSolved(d, [{ t: 'COI', refs: ['p3', 'p8'] }]);
   assert.ok(r.ok);
   near(d.pts.p3.x, d.pts.p8.x, 1e-6); near(d.pts.p3.y, d.pts.p8.y, 1e-6);
