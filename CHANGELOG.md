@@ -85,6 +85,10 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- Al poner o cambiar una cota, si el valor no entra de una vez se llega a él **por pasos**: menos rechazos por conflictos que no existen.
+- Las **marcas de centro** y **líneas de centro** a las que nada está atado ya no hacen rechazar cotas que sí caben.
+- «Buscar redundantes» del Diagnóstico encuentra la culpable también cuando el solver solo señala arcos, y avisa si no puede determinarla.
+- Si el **guardado automático** falla, la app avisa siempre; antes solo si el dibujo tenía imágenes.
 - Borrar un eje de una **marca de centro** quita la marca; antes volvía a aparecer.
 - El botón **Marca de centro** solo pone la marca: se quita borrándola. Las propiedades de círculos y arcos ya no tienen su casilla.
 - Las fracciones y fórmulas de cotas y líneas indicativas usan la fuente de la etiqueta.
