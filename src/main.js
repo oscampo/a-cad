@@ -11,7 +11,7 @@ import {
   dist, closestOnSeg, lineLine, lineCircle, circleCircle, signedAngle, dashFromPattern, parsePattern,
   arcThrough3, inSweep, TAU, splineSamples, resamplePolyline, closestOnPolyline, polylineLine, polylineCircle, polylinePolyline,
 } from './geom.js';
-import { centerMarks, CM_W, cmDirs, toggleCenterMarks, unlinkMark, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from './centers.js';
+import { centerMarks, CM_W, cmDirs, addCenterMarks, unlinkMark, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from './centers.js';
 import { startTrace, recordTraces, traceToSpline, offsetPolyline } from './curves.js';
 import { dragSnap, grabAnchor } from './dragsnap.js';
 import { splitElement } from './split.js';
@@ -7087,11 +7087,7 @@ function openProps(h, extra) {
     rg.onchange = () => propSet((x) => { x.ls = Number(rg.value); });
     body.appendChild(propRow('Escala del patrón', rg));
   }
-  if (k === 'ci' || k === 'ar') { // marca de centro: una propiedad del circulo o arco (no es geometria)
-    const cm = document.createElement('input');
-    cm.type = 'checkbox'; cm.checked = !!o.cm; cm.style.cssText = 'width:22px;height:22px;min-height:22px;margin:0;flex:none';
-    cm.onchange = () => propSet((x) => { if (cm.checked) x.cm = true; else delete x.cm; });
-    body.appendChild(propRow('Marca de centro', cm));
+  if (k === 'ci' || k === 'ar') { // orientacion de la marca de centro (se pone y se quita con su boton)
     if (o.cm) { // orientacion: alineada con una linea (la sigue) o un angulo fijo
       if (o.cml && doc.lines[o.cml]) {
         const ul = document.createElement('button'); ul.type = 'button'; ul.textContent = tr('Soltar de la línea') + ' ' + (doc.lines[o.cml].name || o.cml);
@@ -7851,9 +7847,10 @@ $('cmBtn').onclick = () => {
   const ids = sel.filter((x) => x.k === 'ci' || x.k === 'ar').map((x) => x.id), lns = sel.filter((x) => x.k === 'ln').map((x) => x.id);
   if (!ids.length) { toast('Selecciona círculos o arcos (y, si quieres orientarlos, una línea)'); return; }
   if (lns.length > 1) { toast('Para orientar las marcas elige una sola línea'); return; }
+  if (!lns.length && ids.every((id) => (doc.circles[id] || doc.arcs[id])?.cm)) { toast('Ya tienen marca de centro. Para quitarla, selecciónala y bórrala'); return; }
   pushUndo();
-  const r = toggleCenterMarks(doc, ids, lns[0] || null);
-  afterChange(); toast(r.linked ? `Marca de centro alineada con la línea: ${r.n}` : r.on ? `Marca de centro: ${r.n}` : `Marca de centro quitada: ${r.n}`);
+  const r = addCenterMarks(doc, ids, lns[0] || null);
+  afterChange(); toast(r.linked ? `Marca de centro alineada con la línea: ${r.n}` : `Marca de centro: ${r.n}`);
 };
 $('diagBtn').onclick = () => { diagRed = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagRed').onclick = () => {

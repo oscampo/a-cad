@@ -1,4 +1,4 @@
-<!-- es: cf57444fd8 -->
+<!-- es: 71e70b7d60 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -333,13 +333,13 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 
 ## Center mark
 
-![Center mark](../icons/centermark.svg) Select one or more **circles or arcs** and tap **Center mark** (group Dimensions, intersection, split and copies): a thin center-line cross is drawn at their center, with the crossing on a long dash and each arm extending **3 mm** past the outline. If any selected element lacks it, all get it; if all have it, it is removed from all.
+![Center mark](../icons/centermark.svg) Select one or more **circles or arcs** and tap **Center mark** (group Dimensions, intersection, split and copies): a thin center-line cross is drawn at their center, with the crossing on a long dash and each arm extending **3 mm** past the outline. The button only adds the mark. To remove it, tap the cross and delete it: the whole mark goes and the circle or arc stays.
 
-**Orientation**: it does not always have to line up with the drawing axes (a rotated part, for example). Select the circles or arcs **and a line** (the part's edge) and tap **Center mark**: the crosses align with that line and **follow it** if the line turns (by a constraint or by dragging it). A copy aligns with its own line if that is copied too; if you only copy the circle, it keeps following the original. In the mark's properties you can type a **fixed angle** in degrees, or **release it from the line** (it keeps its current angle). If you delete the line, the mark goes back to the drawing axes. It is also a **Center mark** checkbox in the properties window of a circle or arc.
+**Orientation**: it does not always have to line up with the drawing axes (a rotated part, for example). Select the circles or arcs **and a line** (the part's edge) and tap **Center mark**: the crosses align with that line and **follow it** if the line turns (by a constraint or by dragging it). A copy aligns with its own line if that is copied too; if you only copy the circle, it keeps following the original. In the properties of the circle or arc you can type a **fixed angle** in degrees, or **release it from the line** (it keeps its current angle). If you delete the line, the mark goes back to the drawing axes.
 
 It is not geometry of its own: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, adds no constraints of its own, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
 
-**Relations with the mark**: each mark has two **axes** (that of its first arm and the perpendicular one, or aligned with its reference line) that you can **pick by tapping them**, like a line, and use in relations: a point on the axis (**Coincident**), parallel, perpendicular, collinear, a point-to-axis dimension. The axis goes through the center and follows the mark's orientation, so the relation holds on the drawn axis. The axes are neither drawn nor exported (the mark already is); if you delete an axis it is created again, and if you remove the mark they go away with their relations. If you delete one of the two axes of the cross, the whole mark is removed.
+**Relations with the mark**: each mark has two **axes** (that of its first arm and the perpendicular one, or aligned with its reference line) that you can **pick by tapping them**, like a line, and use in relations: a point on the axis (**Coincident**), parallel, perpendicular, collinear, a point-to-axis dimension. The axis goes through the center and follows the mark's orientation, so the relation holds on the drawn axis. The axes are neither drawn nor exported (the mark already is); if you delete an axis it is created again, and if you remove the mark they go away with their relations.
 
 ## Center line
 

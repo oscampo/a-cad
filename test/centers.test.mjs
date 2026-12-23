@@ -1,7 +1,7 @@
 // Marcas de centro de circulos y arcos (src/centers.js): propiedad del elemento, sin geometria nueva.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addCircle, addArc, addLine, addLayer, clone } from '../src/model.js';
-import { centerMarks, toggleCenterMarks, unlinkMark, markAngle, CM_EXT, cmDirs, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from '../src/centers.js';
+import { centerMarks, addCenterMarks, unlinkMark, markAngle, CM_EXT, cmDirs, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from '../src/centers.js';
 import { cleanup, addCon } from '../src/model.js';
 import { initSolver, solve } from '../src/solver.js';
 import { exportSVG, exportDXF } from '../src/export.js';
@@ -45,14 +45,13 @@ t('una capa apagada oculta la marca con su circulo', () => {
   assert.equal(centerMarks(d).length, 0);
 });
 
-t('toggleCenterMarks: si falta alguna la pone en todas; si todas la tienen, la quita; sin circulos devuelve null', () => {
+t('addCenterMarks: la pone donde falte, nunca la quita; sin circulos devuelve null', () => {
   const { d, ci, ar } = mk();
   d.circles[ci].cm = true;
-  assert.deepEqual(toggleCenterMarks(d, [ci, ar]), { n: 2, on: true, linked: false });
+  assert.deepEqual(addCenterMarks(d, [ci, ar]), { n: 1, linked: false });
+  assert.deepEqual(addCenterMarks(d, [ci, ar]), { n: 0, linked: false });
   assert.ok(d.circles[ci].cm && d.arcs[ar].cm);
-  assert.deepEqual(toggleCenterMarks(d, [ci, ar]), { n: 2, on: false, linked: false });
-  assert.ok(!('cm' in d.circles[ci]) && !('cm' in d.arcs[ar]), 'se quita la propiedad, no queda en false');
-  assert.equal(toggleCenterMarks(d, ['p1']), null);
+  assert.equal(addCenterMarks(d, ['p1']), null);
 });
 
 t('se guarda y se recupera con el archivo, y viaja con la copia', () => {
@@ -83,7 +82,7 @@ t('orientacion: angulo fijo cma (grados) o alineada con una linea (cml), que pre
   d.circles[ci].cm = true; d.circles[ci].cma = 30;
   assert.ok(Math.abs(markAngle(d, d.circles[ci]) - Math.PI / 6) < 1e-12);
   assert.ok(Math.abs(cmDirs(centerMarks(d)[0])[0][1] - 0.5) < 1e-12, 'el primer brazo a 30 grados');
-  assert.deepEqual(toggleCenterMarks(d, [ci], ln), { n: 1, on: true, linked: true });
+  assert.deepEqual(addCenterMarks(d, [ci], ln), { n: 1, linked: true });
   assert.ok(!('cma' in d.circles[ci]) && d.circles[ci].cml === ln);
   assert.ok(Math.abs(markAngle(d, d.circles[ci]) - Math.PI / 4) < 1e-12, 'alineada con la diagonal');
   d.pts[q].x = 0; d.pts[q].y = 10; // la linea gira: la marca la sigue
@@ -92,8 +91,6 @@ t('orientacion: angulo fijo cma (grados) o alineada con una linea (cml), que pre
   assert.ok(!('cml' in d.circles[ci]) && Math.abs(d.circles[ci].cma - 90) < 1e-9, 'soltar la deja con el angulo de ahora');
   d.circles[ci].cml = ln; delete d.lines[ln];
   assert.ok(Math.abs(markAngle(d, d.circles[ci]) - Math.PI / 2) < 1e-12, 'linea borrada: se ignora y queda el angulo');
-  assert.deepEqual(toggleCenterMarks(d, [ci]), { n: 1, on: false, linked: false });
-  assert.ok(!('cm' in d.circles[ci]) && !('cma' in d.circles[ci]) && !('cml' in d.circles[ci]), 'al quitarla se va su orientacion');
 });
 
 t('copia: si la linea tambien se copia, la copia se alinea con la suya; si solo se copia el circulo, sigue con la original', () => {
@@ -145,7 +142,7 @@ t('la marca ligada a una linea inclinada: sus ejes siguen a la linea y un punto 
   const { d, ci } = mk();
   const a = addPoint(d, 0, 0), b = addPoint(d, 20, 10); d.pts[a].fixed = true; d.pts[b].fixed = true;
   const ref = addLine(d, a, b, {});
-  toggleCenterMarks(d, [ci], ref); d.pts[d.circles[ci].c].fixed = true; syncMarkAxes(d); updateMarkAxes(d);
+  addCenterMarks(d, [ci], ref); d.pts[d.circles[ci].c].fixed = true; syncMarkAxes(d); updateMarkAxes(d);
   const [[i0, l0], [i1, l1]] = axesOf(d, ci), ang = Math.atan2(10, 20);
   near(Math.atan2(d.pts[l0.b].y - d.pts[l0.a].y, d.pts[l0.b].x - d.pts[l0.a].x), ang, 1e-9, 'eje 0 paralelo a la linea');
   near(Math.atan2(d.pts[l1.b].y - d.pts[l1.a].y, d.pts[l1.b].x - d.pts[l1.a].x), ang + Math.PI / 2, 1e-9, 'eje 1 perpendicular');

@@ -86,6 +86,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 
 ### Corregido
 - Borrar un eje de una **marca de centro** quita la marca; antes volvía a aparecer.
+- El botón **Marca de centro** solo pone la marca: se quita borrándola. Las propiedades de círculos y arcos ya no tienen su casilla.
 - Las fracciones y fórmulas de cotas y líneas indicativas usan la fuente de la etiqueta.
 - El botón de Spline muestra también la última acción usada (por ejemplo, Equidistante).
 - El valor de una cota pequeña se puede dejar entre las líneas de extensión.
