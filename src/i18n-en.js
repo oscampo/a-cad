@@ -1679,6 +1679,8 @@ export const EN = {
   "«{0}» está vacío: la función no recibió valores de más (revisa nargin)": "«{0}» is empty: the function received no extra values (check nargin)",
   "«{0}» es la lista de los valores de más: usa {1}_1, {2}_(k) y nargin": "«{0}» is the list of extra values: use {1}_1, {2}_(k) and nargin",
   "«{0}(…)»: «varargin» va al final de los parámetros (recibe los valores que sobran)": "«{0}(…)»: «varargin» goes last among the parameters (it takes the extra values)",
+  "El guardado automático no funciona (almacenamiento del navegador lleno o bloqueado): guarda el archivo (.acad) para no perder cambios": "Autosave is not working (browser storage full or blocked): save the file (.acad) so you do not lose changes",
+  "El dibujo no resuelve, pero no se pudo determinar qué restricciones lo impiden. Deshaz los últimos cambios": "The drawing does not solve, but it was not possible to determine which constraints prevent it. Undo the last changes",
   "Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios": "The images do not fit in the browser's autosave: save the file (.acad) so you don't lose changes",
   "⚠ Imagen sin datos": "⚠ Image without data",
   "Elige una imagen (PNG, JPG, WebP…)": "Choose an image (PNG, JPG, WebP…)",

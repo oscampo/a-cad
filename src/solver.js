@@ -4,6 +4,7 @@ import { init_planegcs_module, GcsWrapper } from '@salusoft89/planegcs';
 import { DIM_TYPES, conRefs, addCon, cleanup, ellipseOf, ellipseParam, isPartial } from './model.js';
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
 import { setRatioApply } from './params.js';
+import { dimValue, angSector } from './dims.js';
 import { updateCenterlines } from './centerline.js';
 import { updateMarkAxes, markAxisOwner } from './centers.js';
 import { bsplineThrough, bsplineSamples, bsplinePoint, bsplineTangent, sampleParam, chordParams, validParams } from './bspline.js';
@@ -1312,11 +1313,19 @@ export function contradictoryCons(doc) {
   const r0 = solve(work, []);
   if (r0.ok) return { ids: [] };
   const bad = new Set((r0.conflicts || []).map((c) => String(c).replace(/_b$/, '')));
-  const cand = Object.entries(work.cons).filter(([id, k]) => !k.ref && (bad.has(id) || conPrims(work, id, k).some((q) => bad.has(q.id)))).map(([id]) => id);
-  if (!cand.length) return null;
-  const saved = Object.fromEntries(cand.map((id) => [id, work.cons[id]]));
-  for (const id of cand) delete work.cons[id];
-  if (!solve(work, []).ok) return null;
+  const all = Object.entries(work.cons).filter(([, k]) => !k.ref);
+  // Primero solo las señaladas. A veces el solver culpa solo a las reglas internas de los arcos (a12_rules), que no son de nadie: entonces, o si
+  // sin las señaladas tampoco resuelve, se prueban todas (las que ya se cumplen vuelven sin resolver, asi que quedan pocas por probar).
+  const sets = [all.filter(([id, k]) => bad.has(id) || conPrims(work, id, k).some((q) => bad.has(q.id))), all].map((l) => l.map(([id]) => id));
+  const saved = { ...work.cons };
+  const cand = sets.find((ids) => {
+    if (!ids.length) return false;
+    for (const id of ids) delete work.cons[id];
+    if (solve(work, []).ok) return true;
+    for (const id of ids) work.cons[id] = saved[id];
+    return false;
+  });
+  if (!cand) return null;
   const rest = [];
   for (const id of cand) { work.cons[id] = saved[id]; if (!holds(work, id)) { delete work.cons[id]; rest.push(id); } } // las que ya se cumplen vuelven sin resolver
   if (!solve(work, []).ok) return null;
@@ -1431,15 +1440,59 @@ export function solveSteps(doc, targets = []) {
   return r;
 }
 
+// Lo que mide ahora en el dibujo una cota conductora (en las unidades de k.v), o null si no se puede medir.
+function measuredV(doc, k) {
+  try {
+    if (k.t === 'ANG') { const d = k.v - (angSector(doc, { ...k, ref: true }).A * 180) / Math.PI; return k.v - (d - 360 * Math.round(d / 360)); } // el equivalente mas cercano al valor pedido
+    return ['DIST', 'DISTPL', 'RAD', 'DRAD'].includes(k.t) ? dimValue(doc, { ...k, ref: true }) : null;
+  } catch { return null; }
+}
+// Resuelve con las cotas como estan y, si no se puede, las lleva por pasos desde lo que miden ahora hasta su valor: un salto grande de
+// golpe hace que el solver pierda el hilo y culpe a restricciones que si caben. El ultimo paso usa los valores exactos, asi que un
+// resultado ok cumple lo mismo que el directo. Si no llega, doc queda como estaba y se devuelve el fallo del intento directo.
+// ms: tiempo tras el cual un tropiezo ya no se reintenta con pasos mas cortos (un valor imposible no debe congelar la app).
+export function solveDims(doc, ms = 1500) {
+  const r = solve(doc, []);
+  if (r.ok || r.oom) return r;
+  const mov = Object.entries(doc.cons).filter(([, k]) => !k.ref && k.v !== undefined).map(([id, k]) => ({ id, a: measuredV(doc, k), b: k.v }))
+    .filter((m) => m.a !== null && Number.isFinite(m.a) && Math.abs(m.a - m.b) > 1e-6 * Math.max(1, Math.abs(m.b)));
+  if (!mov.length) return r;
+  const fallo = lastCollapse, before = JSON.stringify(doc), t0 = Date.now();
+  let f = 0, h = 0.25;
+  while (f < 1) {
+    const g1 = Math.min(1, f + h);
+    for (const m of mov) doc.cons[m.id].v = g1 === 1 ? m.b : m.a + (m.b - m.a) * g1;
+    const q = solve(doc, []);
+    if (q.ok) { f = g1; if (Date.now() - t0 > 4 * ms && f < 1) break; continue; }
+    h /= 4;
+    if (q.oom || h < 1e-3 || Date.now() - t0 > ms) break;
+  }
+  if (f >= 1) return { ok: true, conflicts: [], status: 0, steps: true };
+  const d = JSON.parse(before); for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, d);
+  lastCollapse = fallo; // el aviso habla del intento directo
+  return r;
+}
+// solveDims para settle, que resuelve varias veces: el tiempo de los pasos se reparte entre todas.
+export function dimSolver(ms = 1500) {
+  let left = ms;
+  return (doc, targets = []) => {
+    if (targets.length || left <= 0) return solve(doc, targets);
+    const t = Date.now(), r = solveDims(doc, left);
+    if (!r.ok) left -= Date.now() - t;
+    return r;
+  };
+}
+
 // Agrega restricciones y resuelve. Si falla y hay coincidencias entre puntos, reintenta acercando los puntos poco a
 // poco y poniendo las restricciones al final: un salto grande de golpe puede hacer que el solver pierda el hilo (por
 // ejemplo con arcos tangentes, que cambian de rama) aunque el caso tenga solucion. Si no hay solucion, doc queda
 // como estaba antes de agregarlas.
-export function addConsSolved(doc, list, steps = 16) {
+// Las cotas nuevas tambien se llevan por pasos (solveDims); dimSteps = false lo evita (quien prueba muchas combinaciones).
+export function addConsSolved(doc, list, steps = 16, dimSteps = true) {
   const before = JSON.stringify(doc);
   const restore = () => { const d = JSON.parse(before); for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, d); };
   list.forEach((k) => addCon(doc, k));
-  let r = solve(doc, []);
+  let r = dimSteps && !list.some((k) => k.t === 'COI') ? solveDims(doc) : solve(doc, []);
   if (r.ok || !list.some((k) => k.t === 'COI')) { if (!r.ok) restore(); return r; }
   restore();
   const goals = list.filter((k) => k.t === 'COI').map((k) => {

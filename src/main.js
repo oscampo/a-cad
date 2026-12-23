@@ -1,7 +1,7 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { addCenterline, updateCenterlines } from './centerline.js';
-import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort } from './solver.js';
+import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -471,7 +471,7 @@ function persist() {
   if (sim) return; // no se guarda el dibujo movido por la simulacion
   saveTimer = setTimeout(() => {
     autosaveAt = Date.now();
-    try { const dj = JSON.stringify(docOut(doc)); sigNow = sigOf(dj); updateFileTag(); localStorage.setItem(STORE, '{"doc":' + dj + ',"view":' + JSON.stringify(view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}'); quotaWarned = false; } catch { if (doc.images && Object.keys(doc.images).length && !quotaWarned) { quotaWarned = true; toast('Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios'); } }
+    try { const dj = JSON.stringify(docOut(doc)); sigNow = sigOf(dj); updateFileTag(); localStorage.setItem(STORE, '{"doc":' + dj + ',"view":' + JSON.stringify(view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}'); quotaWarned = false; } catch { if (!quotaWarned) { quotaWarned = true; toast(doc.images && Object.keys(doc.images).length ? 'Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios' : 'El guardado automático no funciona (almacenamiento del navegador lleno o bloqueado): guarda el archivo (.acad) para no perder cambios', 9000); } }
   }, 300);
 }
 // afterChange tambien mantiene al dia las cotas que leen medidas (si no se estabilizan, se deja como estaba)
@@ -3600,7 +3600,7 @@ function textEditOk(before, quiet = false, keep = false) {
   if (bad && keep) txEditErr = bad.msg; // el motivo se ve al tocar el texto que muestra ⚠ (barra de estado)
   else if (bad) { txEditErr = bad.msg; rollback(); if (!quiet) toast(bad.msg); afterChange(); return false; }
   if (usesTextVars(doc)) {
-    const st = settle(doc, solve, []);
+    const st = settle(doc, dimSolver(), []);
     if (!st.ok) { txEditErr = st.error || 'No se pudo: entra en conflicto con otras restricciones'; rollback(); if (!quiet) toast(txEditErr); afterChange(); return false; }
   }
   return true;
@@ -4786,7 +4786,7 @@ function commitCons(list, pre) {
   const r = addConsSolved(doc, list);
   if (!r.ok) {
     rollback(); toast('No se pudo: entra en conflicto con otras restricciones. Si solo quieres medir, usa «Solo lectura»'); afterChange();
-    if (!pre) offerBlockers({ doc: base, apply: (d) => addConsSolved(d, structuredClone(list)).ok, redo: () => addConsSolved(doc, structuredClone(list)).ok && (!hasReactive(doc) || settle(doc, solve, []).ok) });
+    if (!pre) offerBlockers({ doc: base, apply: (d) => addConsSolved(d, structuredClone(list), 16, false).ok, redo: () => addConsSolved(doc, structuredClone(list)).ok && (!hasReactive(doc) || settle(doc, solve, []).ok) });
     return;
   }
   closeBlockers();
@@ -4892,10 +4892,10 @@ async function editDimension(id) {
   if (dlgScale && k.t !== 'ANG') { k.scale = dlgScale; if (dlgScaleExpr) k.scaleExpr = dlgScaleExpr; else delete k.scaleExpr; } else { delete k.scale; delete k.scaleExpr; }
   if (k.scale && dlgSrep) k.srep = true; else delete k.srep;
   const want = structuredClone(k), dimId = id;
-  const r = settle(doc, solve, []); // las cotas definidas con formulas se actualizan con el nuevo valor (y se repite si leen medidas)
+  const r = settle(doc, dimSolver(), []); // las cotas definidas con formulas se actualizan con el nuevo valor (y se repite si leen medidas)
   if (!r.ok) {
     const put = (d) => { d.cons[dimId] = structuredClone(want); return d; };
-    offerBlockers({ doc: base, apply: (d) => { delete put(d).cons[dimId].expr; return !!d.cons[dimId] && solve(d, []).ok; }, redo: () => settle(put(doc), solve, []).ok });
+    offerBlockers({ doc: base, apply: (d) => { delete put(d).cons[dimId].expr; return !!d.cons[dimId] && solve(d, []).ok; }, redo: () => settle(put(doc), dimSolver(), []).ok });
   } else closeBlockers();
   if (!r.ok) { rollback(); toast(r.error || (r.count ? 'Imposible con las restricciones actuales (con las cotas que dependen de esta). Usa «Solo lectura» para solo medirla' : 'Valor imposible con las restricciones actuales. Usa «Solo lectura» para solo medirla')); }
   afterChange();
@@ -7030,7 +7030,7 @@ function openProps(h, extra) {
     showVal();
     const apply = (mutate) => { // cambia la cota con deshacer; si el solver no la acepta, se deshace
       pushUndo(); mutate(K());
-      const r = settle(doc, solve, []);
+      const r = settle(doc, dimSolver(), []);
       if (!r.ok) { rollback(); toast(r.error || 'Valor imposible con las restricciones actuales'); afterChange(); showVal(); fix.checked = !K().ref; return false; }
       afterChange(); showVal(); fix.checked = !K().ref; return true;
     };
@@ -7742,7 +7742,7 @@ function redundantReport() {
 }
 function clashReport() { // el dibujo no resuelve: que restricciones lo impiden de verdad (solver.js, contradictoryCons)
   const r = contradictoryCons(doc);
-  return r && r.ids.length ? r : null;
+  return !r ? { ids: [], unknown: true } : r.ids.length ? r : null; // unknown: no resuelve y no se pudo saber por que
 }
 const redLine = (id) => '• ' + conLabel(doc, doc.cons[id]) + ' (' + doc.cons[id].refs.join(', ') + ')';
 const redList = (ids) => ids.slice(0, 10).map(redLine).join('\n') + (ids.length > 10 ? `\n… y ${ids.length - 10} más` : '');
@@ -7855,7 +7855,7 @@ $('cmBtn').onclick = () => {
 $('diagBtn').onclick = () => { diagRed = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagRed').onclick = () => {
   $('diagSum').textContent = 'Buscando restricciones redundantes y contradictorias (puede tardar si el dibujo no resuelve)…';
-  setTimeout(() => { try { diagRed = redundantReport(); const c = clashReport(); diagRed.clash = c ? c.ids : []; diagRed.clashRes = c; } catch { diagRed = null; toast('No se pudo calcular'); } diagRender(); const n = diagRed ? diagRed.removable.length + diagRed.dims.length + diagRed.clash.length : 0; if (diagRed && !n) toast('Sin restricciones redundantes ni contradictorias'); }, 30);
+  setTimeout(() => { try { diagRed = redundantReport(); const c = clashReport(); diagRed.clash = c ? c.ids : []; diagRed.clashRes = c; } catch { diagRed = null; toast('No se pudo calcular'); } diagRender(); const n = diagRed ? diagRed.removable.length + diagRed.dims.length + diagRed.clash.length : 0; if (diagRed?.clashRes?.unknown) toast('El dibujo no resuelve, pero no se pudo determinar qué restricciones lo impiden. Deshaz los últimos cambios'); else if (diagRed && !n) toast('Sin restricciones redundantes ni contradictorias'); }, 30);
 };
 $('redCheck').onclick = () => {
   const r = redundantReport();
