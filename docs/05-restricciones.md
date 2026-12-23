@@ -133,11 +133,17 @@ Cada relación se rotula con su letra y número junto a los elementos que involu
 
 ## Líneas que quedarían en cero
 
-Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedaría con longitud cero**, o un **círculo o arco con radio cero**, la acción **se deshace** y el aviso dice qué elemento sería: una línea sin longitud pierde su dirección y las restricciones que la leen (paralela, perpendicular, ángulo, punto sobre ella…) dejan de tener sentido, sin que se note. Una línea cuyos extremos pides expresamente que coincidan (restricción Coincidente o cota 0) no cuenta. Una línea que ya estaba en cero al abrir el dibujo no se corrige sola: sepárale los extremos.
+Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedaría con longitud cero**, o un **círculo o arco con radio cero**, la acción **se deshace** y el aviso dice qué elemento sería: una línea sin longitud pierde su dirección y las restricciones que la leen (paralela, perpendicular, ángulo, punto sobre ella…) dejan de tener sentido, sin que se note. Una línea cuyos extremos pides expresamente que coincidan (restricción Coincidente o cota 0) no cuenta. Si pides una dirección (horizontal, vertical, paralela o perpendicular) a una línea que apunta en la dirección contraria, la app la **gira** y busca la posición que menos mueva el dibujo; solo se deshace si sus otras relaciones no la dejan girar. Una línea que ya estaba en cero al abrir el dibujo no se corrige sola: sepárale los extremos.
 
 ## ¿Qué lo impide?
 
 Cuando una cota o una restricción **no cabe**, aparece la ventana **No cabe**. **¿Qué lo impide?** busca un conjunto pequeño de restricciones que, quitadas, la dejan caber, y marca las **ocultas** (las que crea el imán al enganchar, que no se dibujan). Toca un renglón para ver sus elementos. No se quita nada hasta que tocas **Quitar estas y aplicar**, y se puede deshacer. El conjunto no es único y puede incluir cotas tuyas: revísalo antes.
+
+### Guardar un fallo
+
+Si crees que el rechazo no tiene sentido, **Guardar fallo** crea un archivo `.json` con el dibujo de antes, lo que intentaste y el motivo que dio el solver. Sirve para repetir el caso y encontrar el error. En **Diagnóstico**, **Guardar fallos** reúne los 10 rechazos más recientes, incluidos los de arrastre.
+
+El registro solo existe mientras la app está abierta: si la cierras o la recargas, se pierde. El archivo contiene tu dibujo completo (sin las imágenes) y no se envía a ninguna parte.
 
 ## Diagnóstico del dibujo
 

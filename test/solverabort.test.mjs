@@ -1,6 +1,7 @@
 // El solver (WASM de memoria fija) se aborta con un dibujo demasiado grande: no debe lanzar, debe avisar una vez y volver a servir.
 import assert from 'node:assert/strict';
-import { initSolver, solve, onSolverAbort } from '../src/solver.js';
+import { readFileSync } from 'node:fs';
+import { initSolver, solve, onSolverAbort, solverMemory } from '../src/solver.js';
 import { newDoc, addPoint, addLine, addCircle, addCon } from '../src/model.js';
 import { linearArray, circularArray } from '../src/edit.js';
 import { splitElement } from '../src/split.js';
@@ -35,6 +36,12 @@ await t('aborto por memoria: la resolucion falla con oom, no lanza, avisa una ve
   let ok = false;
   for (let i = 0; i < 100 && !ok; i++) { await new Promise((r) => setTimeout(r, 50)); ok = solve(small(), []).ok; }
   assert.ok(ok, 'tras reiniciarse, un dibujo chico resuelve');
+});
+
+await t('con la memoria ampliada, como en la app, ese mismo dibujo resuelve', async () => {
+  await initSolver(new Uint8Array(readFileSync(new URL('../node_modules/@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm', import.meta.url))));
+  assert.equal(solverMemory(), 128);
+  const r = solve(big(), []); assert.equal(r.oom, undefined); assert.equal(r.ok, true);
 });
 
 console.log(`\n${passed} pruebas pasaron`);

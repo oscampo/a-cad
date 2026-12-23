@@ -5,6 +5,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Guardar fallo**: cuando el solver rechaza algo, se puede guardar un archivo con el dibujo de antes, el intento y el motivo. Diagnóstico reúne los 10 más recientes.
+- El solver usa hasta **128 MB de memoria** (antes 21): los dibujos grandes ya no la agotan tan pronto.
 - **Fuente y altura de texto predeterminadas** por archivo, en Configuración. Valen para lo nuevo.
 - **Equidistante** ya no es solo para splines: líneas, arcos, círculos y contornos quedan atados al original con una sola cota; elipses y arcos elípticos dan un spline.
 - El **indicador decimal** ya no puede quedar sin elegir: por defecto es el punto, y los dibujos anteriores se convierten al abrirlos.
@@ -85,6 +87,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- Horizontal, Vertical, Paralela y Perpendicular **giran la línea** cuando hace falta. Antes se rechazaban en una línea perpendicular a lo pedido, aunque pudiera girar.
 - Al poner o cambiar una cota, si el valor no entra de una vez se llega a él **por pasos**: menos rechazos por conflictos que no existen.
 - «Buscar redundantes» del Diagnóstico encuentra la culpable también cuando el solver solo señala arcos, y avisa si no puede determinarla.
 - Si el **guardado automático** falla, la app avisa siempre; antes solo si el dibujo tenía imágenes.

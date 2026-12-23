@@ -5,6 +5,7 @@ import { DIM_TYPES, conRefs, addCon, cleanup, ellipseOf, ellipseParam, isPartial
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
 import { setRatioApply } from './params.js';
 import { dimValue, angSector } from './dims.js';
+import { withMemory, MEM_MB } from './wasmmem.js';
 import { updateCenterlines } from './centerline.js';
 import { updateMarkAxes, markAxisOwner } from './centers.js';
 import { bsplineThrough, bsplineSamples, bsplinePoint, bsplineTangent, sampleParam, chordParams, validParams } from './bspline.js';
@@ -38,14 +39,42 @@ function structural(doc, key, fn, useSig) {
   return v;
 }
 
-let wasmUrlSaved, dead = false, abortHook = null;
-export async function initSolver(wasmUrl) {
-  wasmUrlSaved = wasmUrl;
-  const mod = await init_planegcs_module(wasmUrl ? { locateFile: () => wasmUrl } : undefined);
+let wasmSaved, dead = false, abortHook = null, memMB = 0;
+export const solverMemory = () => memMB; // MB que se pudieron reservar (0: los del binario original)
+// Crea el modulo con mas memoria que la que trae (wasmmem.js); si el dispositivo no puede reservarla, prueba con menos y al final con la original.
+function loadModule(bytes) {
+  return new Promise((resolve, reject) => {
+    const instantiateWasm = (imports, done) => {
+      (async () => {
+        let err;
+        for (const mb of [...MEM_MB, 0]) {
+          const b = mb ? withMemory(bytes, mb) : bytes;
+          if (!b) continue;
+          let inst;
+          try { inst = (await WebAssembly.instantiate(b, imports)).instance; } catch (e) { err = e; continue; }
+          memMB = mb; done(inst); return;
+        }
+        throw err;
+      })().catch(reject);
+      return {};
+    };
+    init_planegcs_module({ instantiateWasm }).then(resolve, reject);
+  });
+}
+// wasm: la direccion del binario o sus bytes; sin nada (pruebas en Node), el modulo tal como viene, con su memoria original.
+export async function initSolver(wasm) {
+  wasmSaved = wasm;
+  let mod;
+  if (!wasm) { mod = await init_planegcs_module(); memMB = 0; }
+  else {
+    let bytes = wasm;
+    if (typeof wasm === 'string') { const r = await fetch(wasm); if (!r.ok) throw new Error(`${r.status} ${wasm}`); bytes = new Uint8Array(await r.arrayBuffer()); }
+    mod = await loadModule(bytes);
+  }
   g = new GcsWrapper(new mod.GcsSystem(), mod);
   dead = false;
 }
-// El WASM del solver tiene memoria fija: un dibujo de unos 300 puntos con copias vinculadas la agota y el modulo aborta
+// Aun asi la memoria del solver es fija: un dibujo muy grande la agota y el modulo aborta
 // (Aborted(OOM)) y queda inutilizable. Antes cada resolucion siguiente lanzaba la excepcion; ahora el aborto se convierte en
 // una resolucion fallida (oom: true), se avisa una vez con el gancho y el modulo se vuelve a crear en segundo plano.
 export const onSolverAbort = (f) => { abortHook = f; };
@@ -53,9 +82,9 @@ const isAbort = (e) => (typeof WebAssembly !== 'undefined' && e instanceof WebAs
 const abortResult = () => ({ status: 99, conflicts: [], redundant: [], pts: {}, circles: {}, arcs: {}, params: {}, oom: true });
 function solverDied(e) {
   if (dead) return abortResult();
-  dead = true;
+  dead = true; g = null; // suelta el modulo agotado antes de reservar otro
   if (abortHook) { try { abortHook(String(e?.message || e)); } catch { /* el aviso no debe romper la resolucion */ } }
-  initSolver(wasmUrlSaved).catch(() => { /* sigue marcado como muerto: el aviso ya salio */ });
+  initSolver(wasmSaved).catch(() => { /* sigue marcado como muerto: el aviso ya salio */ });
   return abortResult();
 }
 
@@ -1308,7 +1337,7 @@ function holds(doc, id) {
 // No modifica doc. Devuelve { ids, pts, circles, arcs } (los ids culpables y la geometria que resulta sin ellos, que es la que sí resuelve:
 // desde la guardada el solver a veces no converge), ids vacio si el dibujo resuelve, o null si no se pudo determinar.
 export function contradictoryCons(doc) {
-  if (!g) return { ids: [] };
+  if (!g) return dead ? null : { ids: [] };
   const work = JSON.parse(JSON.stringify(doc));
   const r0 = solve(work, []);
   if (r0.ok) return { ids: [] };
@@ -1356,8 +1385,15 @@ function restoreSnap(doc, s) {
 // Resuelve el documento. targets (opcional): [{id,x,y}] puntos que el usuario arrastra;
 // se atraen con una restriccion debil y luego se resuelve sin ella para que el
 // resultado sea siempre factible. No modifica doc si falla.
+let lastFail = null; // { at, status, conflicts, oom, collapse } de la ultima resolucion fallida, para el registro de fallos (faillog.js)
+export const takeLastFail = (ms = 3000) => { const f = lastFail && Date.now() - lastFail.at < ms ? lastFail : null; lastFail = null; return f; };
 export function solve(doc, targets = []) {
-  if (!g) return { ok: true, conflicts: [] };
+  const r = solveAll(doc, targets);
+  if (!r.ok) lastFail = { at: Date.now(), status: r.status, conflicts: r.conflicts, oom: r.oom, collapse: r.collapse };
+  return r;
+}
+function solveAll(doc, targets) {
+  if (!g) return dead ? { ok: false, conflicts: [], status: 99, oom: true } : { ok: true, conflicts: [] };
   lastCollapse = null;
   syncFollowers(doc);
   touchSession(doc);
@@ -1483,6 +1519,45 @@ export function dimSolver(ms = 1500) {
   };
 }
 
+// Direccion (rad) que una restriccion nueva le pide a la linea id, o null.
+function wantedDir(doc, k, id) {
+  if (k.t === 'H' && k.refs.length === 1) return 0;
+  if (k.t === 'V' && k.refs.length === 1) return Math.PI / 2;
+  if (k.t !== 'PAR' && k.t !== 'PERP') return null;
+  const o = doc.lines[k.refs[0] === id ? k.refs[1] : k.refs[0]]; if (!o) return null;
+  return Math.atan2(doc.pts[o.b].y - doc.pts[o.a].y, doc.pts[o.b].x - doc.pts[o.a].x) + (k.t === 'PERP' ? Math.PI / 2 : 0);
+}
+// El solver no gira una linea para darle una direccion: acerca sus extremos por el camino corto, y si estaba perpendicular a lo pedido los junta
+// (longitud cero, se rechaza) aunque pueda girar. Aqui se gira antes, sobre cada extremo o el centro y en los dos sentidos, y se resuelve desde
+// ahi; queda la solucion que menos mueve el dibujo y menos cambia el largo. put(doc) agrega las restricciones. -> resultado, null si ningun giro
+// sirve, o undefined si no habia nada que girar.
+function solveTurning(doc, list, collapsed, put, ms = 1500) {
+  const before = JSON.stringify(doc), base = JSON.parse(before), t0 = Date.now();
+  const load = (s) => { const d = JSON.parse(s); for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, d); };
+  const jobs = [];
+  for (const k of list) for (const id of k.refs) if (doc.lines[id] && collapsed.includes(id)) { const w = wantedDir(doc, k, id); if (w !== null) jobs.push([id, w]); }
+  if (!jobs.length) return undefined;
+  const span = (d, id) => { const l = d.lines[id], a = d.pts[l.a], b = d.pts[l.b]; return { a, b, x: b.x - a.x, y: b.y - a.y, len: Math.hypot(b.x - a.x, b.y - a.y) }; };
+  let best = null;
+  for (const [id, w] of jobs) {
+    const s0 = span(base, id), now = Math.atan2(s0.y, s0.x), near = w - now - Math.PI * Math.round((w - now) / Math.PI); // el giro corto
+    for (const turn of [near, near - Math.PI * (Math.sign(near) || 1)]) for (const f of [0, 1, 0.5]) { // y el del otro sentido; sobre a, b o el centro
+      if (Date.now() - t0 > ms) break;
+      load(before);
+      const { a, b, x, y } = span(doc, id), cx = a.x + f * x, cy = a.y + f * y, c = Math.cos(turn), s = Math.sin(turn);
+      if ((a.fixed && f !== 0) || (b.fixed && f !== 1)) continue; // un extremo fijo solo puede ser el centro del giro
+      for (const q of [a, b]) { const dx = q.x - cx, dy = q.y - cy; q.x = cx + c * dx - s * dy; q.y = cy + s * dx + c * dy; }
+      put(doc);
+      const r = solve(doc, []); if (!r.ok) continue;
+      let cost = Math.abs(span(doc, id).len - s0.len);
+      for (const p of Object.keys(base.pts)) if (doc.pts[p]) cost += Math.hypot(doc.pts[p].x - base.pts[p].x, doc.pts[p].y - base.pts[p].y);
+      if (!best || cost < best.cost - 1e-9) best = { cost, r, doc: JSON.stringify(doc) };
+    }
+  }
+  load(best ? best.doc : before);
+  return best ? best.r : null;
+}
+
 // Agrega restricciones y resuelve. Si falla y hay coincidencias entre puntos, reintenta acercando los puntos poco a
 // poco y poniendo las restricciones al final: un salto grande de golpe puede hacer que el solver pierda el hilo (por
 // ejemplo con arcos tangentes, que cambian de rama) aunque el caso tenga solucion. Si no hay solucion, doc queda
@@ -1493,6 +1568,15 @@ export function addConsSolved(doc, list, steps = 16, dimSteps = true) {
   const restore = () => { const d = JSON.parse(before); for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, d); };
   list.forEach((k) => addCon(doc, k));
   let r = dimSteps && !list.some((k) => k.t === 'COI') ? solveDims(doc) : solve(doc, []);
+  if (!r.ok && r.collapse && !list.some((k) => k.t === 'COI')) {
+    restore();
+    const ids = [...r.collapse], q = solveTurning(doc, list, r.collapse, (d) => list.forEach((k) => addCon(d, structuredClone(k))));
+    if (q) { lastFail = null; lastCollapse = null; return q; }
+    if (q === null) ids.turn = true; // main.js: el aviso dice que no puede girar
+    lastCollapse = { ids, at: Date.now() };
+    lastFail = { at: Date.now(), status: r.status, conflicts: r.conflicts, collapse: r.collapse };
+    return r;
+  }
   if (r.ok || !list.some((k) => k.t === 'COI')) { if (!r.ok) restore(); return r; }
   restore();
   const goals = list.filter((k) => k.t === 'COI').map((k) => {
