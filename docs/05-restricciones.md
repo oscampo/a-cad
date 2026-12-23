@@ -133,7 +133,7 @@ Cada relación se rotula con su letra y número junto a los elementos que involu
 
 ## Líneas que quedarían en cero
 
-Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedaría con longitud cero**, o un **círculo o arco con radio cero**, la acción **se deshace** y el aviso dice qué elemento sería: una línea sin longitud pierde su dirección y las restricciones que la leen (paralela, perpendicular, ángulo, punto sobre ella…) dejan de tener sentido, sin que se note. Una línea cuyos extremos pides expresamente que coincidan (restricción Coincidente o cota 0) no cuenta. Una línea que ya estaba en cero al abrir el dibujo no se corrige sola: sepárale los extremos.
+Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedaría con longitud cero**, o un **círculo o arco con radio cero**, la acción **se deshace** y el aviso dice qué elemento sería: una línea sin longitud pierde su dirección y las restricciones que la leen (paralela, perpendicular, ángulo, punto sobre ella…) dejan de tener sentido, sin que se note. Una línea cuyos extremos pides expresamente que coincidan (restricción Coincidente o cota 0) no cuenta. Si pides una dirección (horizontal, vertical, paralela o perpendicular) a una línea que apunta en la dirección contraria, la app la **gira** y busca la posición que menos mueva el dibujo; solo se deshace si sus otras relaciones no la dejan girar. Una línea que ya estaba en cero al abrir el dibujo no se corrige sola: sepárale los extremos.
 
 ## ¿Qué lo impide?
 

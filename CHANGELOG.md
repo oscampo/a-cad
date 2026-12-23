@@ -87,6 +87,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- Horizontal, Vertical, Paralela y Perpendicular **giran la línea** cuando hace falta. Antes se rechazaban en una línea perpendicular a lo pedido, aunque pudiera girar.
 - Al poner o cambiar una cota, si el valor no entra de una vez se llega a él **por pasos**: menos rechazos por conflictos que no existen.
 - «Buscar redundantes» del Diagnóstico encuentra la culpable también cuando el solver solo señala arcos, y avisa si no puede determinarla.
 - Si el **guardado automático** falla, la app avisa siempre; antes solo si el dibujo tenía imágenes.

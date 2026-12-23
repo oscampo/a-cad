@@ -177,6 +177,7 @@ const OOM_MSG = 'El dibujo es demasiado grande para el solver (se agotó su memo
 // Lo que se ve de un rechazo por colapso: los nombres de lo que quedaria en cero (hasta 3) y por que
 function collapseMsg(ids) {
   const first = ids.slice(0, 3).join(', ') + (ids.length > 3 ? '…' : '');
+  if (ids.turn) return `Se deshizo la acción: ${first} no puede girar hasta esa dirección por sus otras relaciones (quedaría con longitud cero)`;
   return ids.length > 1 ? `Se deshizo la acción: ${first} quedarían con longitud o radio cero. Alguna restricción de dirección (paralela, perpendicular, ángulo…) las obliga a colapsar` : `Se deshizo la acción: ${first} quedaría con longitud o radio cero. Alguna restricción de dirección (paralela, perpendicular, ángulo…) la obliga a colapsar`;
 }
 function toast(msg, ms = 2600) {

@@ -1519,6 +1519,45 @@ export function dimSolver(ms = 1500) {
   };
 }
 
+// Direccion (rad) que una restriccion nueva le pide a la linea id, o null.
+function wantedDir(doc, k, id) {
+  if (k.t === 'H' && k.refs.length === 1) return 0;
+  if (k.t === 'V' && k.refs.length === 1) return Math.PI / 2;
+  if (k.t !== 'PAR' && k.t !== 'PERP') return null;
+  const o = doc.lines[k.refs[0] === id ? k.refs[1] : k.refs[0]]; if (!o) return null;
+  return Math.atan2(doc.pts[o.b].y - doc.pts[o.a].y, doc.pts[o.b].x - doc.pts[o.a].x) + (k.t === 'PERP' ? Math.PI / 2 : 0);
+}
+// El solver no gira una linea para darle una direccion: acerca sus extremos por el camino corto, y si estaba perpendicular a lo pedido los junta
+// (longitud cero, se rechaza) aunque pueda girar. Aqui se gira antes, sobre cada extremo o el centro y en los dos sentidos, y se resuelve desde
+// ahi; queda la solucion que menos mueve el dibujo y menos cambia el largo. put(doc) agrega las restricciones. -> resultado, null si ningun giro
+// sirve, o undefined si no habia nada que girar.
+function solveTurning(doc, list, collapsed, put, ms = 1500) {
+  const before = JSON.stringify(doc), base = JSON.parse(before), t0 = Date.now();
+  const load = (s) => { const d = JSON.parse(s); for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, d); };
+  const jobs = [];
+  for (const k of list) for (const id of k.refs) if (doc.lines[id] && collapsed.includes(id)) { const w = wantedDir(doc, k, id); if (w !== null) jobs.push([id, w]); }
+  if (!jobs.length) return undefined;
+  const span = (d, id) => { const l = d.lines[id], a = d.pts[l.a], b = d.pts[l.b]; return { a, b, x: b.x - a.x, y: b.y - a.y, len: Math.hypot(b.x - a.x, b.y - a.y) }; };
+  let best = null;
+  for (const [id, w] of jobs) {
+    const s0 = span(base, id), now = Math.atan2(s0.y, s0.x), near = w - now - Math.PI * Math.round((w - now) / Math.PI); // el giro corto
+    for (const turn of [near, near - Math.PI * (Math.sign(near) || 1)]) for (const f of [0, 1, 0.5]) { // y el del otro sentido; sobre a, b o el centro
+      if (Date.now() - t0 > ms) break;
+      load(before);
+      const { a, b, x, y } = span(doc, id), cx = a.x + f * x, cy = a.y + f * y, c = Math.cos(turn), s = Math.sin(turn);
+      if ((a.fixed && f !== 0) || (b.fixed && f !== 1)) continue; // un extremo fijo solo puede ser el centro del giro
+      for (const q of [a, b]) { const dx = q.x - cx, dy = q.y - cy; q.x = cx + c * dx - s * dy; q.y = cy + s * dx + c * dy; }
+      put(doc);
+      const r = solve(doc, []); if (!r.ok) continue;
+      let cost = Math.abs(span(doc, id).len - s0.len);
+      for (const p of Object.keys(base.pts)) if (doc.pts[p]) cost += Math.hypot(doc.pts[p].x - base.pts[p].x, doc.pts[p].y - base.pts[p].y);
+      if (!best || cost < best.cost - 1e-9) best = { cost, r, doc: JSON.stringify(doc) };
+    }
+  }
+  load(best ? best.doc : before);
+  return best ? best.r : null;
+}
+
 // Agrega restricciones y resuelve. Si falla y hay coincidencias entre puntos, reintenta acercando los puntos poco a
 // poco y poniendo las restricciones al final: un salto grande de golpe puede hacer que el solver pierda el hilo (por
 // ejemplo con arcos tangentes, que cambian de rama) aunque el caso tenga solucion. Si no hay solucion, doc queda
@@ -1529,6 +1568,15 @@ export function addConsSolved(doc, list, steps = 16, dimSteps = true) {
   const restore = () => { const d = JSON.parse(before); for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, d); };
   list.forEach((k) => addCon(doc, k));
   let r = dimSteps && !list.some((k) => k.t === 'COI') ? solveDims(doc) : solve(doc, []);
+  if (!r.ok && r.collapse && !list.some((k) => k.t === 'COI')) {
+    restore();
+    const ids = [...r.collapse], q = solveTurning(doc, list, r.collapse, (d) => list.forEach((k) => addCon(d, structuredClone(k))));
+    if (q) { lastFail = null; lastCollapse = null; return q; }
+    if (q === null) ids.turn = true; // main.js: el aviso dice que no puede girar
+    lastCollapse = { ids, at: Date.now() };
+    lastFail = { at: Date.now(), status: r.status, conflicts: r.conflicts, collapse: r.collapse };
+    return r;
+  }
   if (r.ok || !list.some((k) => k.t === 'COI')) { if (!r.ok) restore(); return r; }
   restore();
   const goals = list.filter((k) => k.t === 'COI').map((k) => {
