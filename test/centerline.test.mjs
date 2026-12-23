@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addCon } from '../src/model.js';
 import { addCenterline, axisBetween, updateCenterlines, CL_EXT } from '../src/centerline.js';
-import { initSolver, solve } from '../src/solver.js';
+import { initSolver, solve, beginSession, endSession } from '../src/solver.js';
 import { linearArray } from '../src/edit.js';
 
 await initSolver();
@@ -147,6 +147,37 @@ t('restricciones con la linea de centro se cumplen de verdad: punto sobre ella, 
     addCon(d, { t: 'DISTPL', refs: [p, r.id], v: 4, ref: false });
     assert.ok(solve(d, []).ok);
     near(Math.abs(d.pts[p].x - axisX(d, r.id)), 4, 1e-6, 'a 4 del eje');
+  }
+});
+
+const dragTo = (d, id, x, y) => { beginSession(d, true); const r = solve(d, [{ id, x, y }]); endSession(); assert.ok(r.ok); }; // como la app: sesion con alcance
+t('la linea de centro no bloquea sus aristas al arrastrar, y las sigue', () => {
+  const { d, b1, b2, la, lb } = pair(), r = addCenterline(d, la, lb), l = d.lines[r.id];
+  addCon(d, { t: 'V', refs: [lb] });
+  dragTo(d, b1, 16, 0);
+  near(d.pts[b1].x, 16, 1e-4); near(d.pts[b2].x, 16, 1e-4); near(d.pts[l.a].x, 8, 1e-4, 'el eje sigue'); near(d.pts[l.b].x, 8, 1e-4);
+});
+
+t('arrastrar un extremo del eje solo cambia su largo: no mueve las aristas', () => {
+  const { d, a1, b1, la, lb } = pair(), r = addCenterline(d, la, lb), l = d.lines[r.id];
+  const top = d.pts[l.a].y > d.pts[l.b].y ? l.a : l.b;
+  dragTo(d, top, 9, 35);
+  near(d.pts[top].y, 35, 1e-4, 'alargado'); near(d.pts[top].x, 5, 1e-6, 'sobre el eje'); near(d.pts[a1].x, 0); near(d.pts[b1].x, 10);
+});
+
+t('con algo apoyado en el eje, las aristas siguen libres y la relacion se cumple al arrastrar', () => {
+  const mid = (d, id) => (d.pts[d.lines[id].a].x + d.pts[d.lines[id].b].x) / 2;
+  { // un punto sobre el eje
+    const { d, b1, la, lb } = pair(), r = addCenterline(d, la, lb), p = addPoint(d, 5, 10);
+    addCon(d, { t: 'V', refs: [la] }); addCon(d, { t: 'V', refs: [lb] }); addCon(d, { t: 'PONL', refs: [p, r.id] });
+    dragTo(d, b1, 16, 0);
+    near(d.pts[b1].x, 16, 1e-4); near(d.pts[p].x, mid(d, r.id), 1e-6, 'p sobre el eje');
+  }
+  { // una linea vertical que sale del extremo del eje: la restriccion no nombra al eje
+    const { d, b1, la, lb } = pair(), r = addCenterline(d, la, lb), e = d.lines[r.id].a, q = addPoint(d, 5, -30), v = addLine(d, e, q, {});
+    addCon(d, { t: 'V', refs: [la] }); addCon(d, { t: 'V', refs: [lb] }); addCon(d, { t: 'V', refs: [v] });
+    dragTo(d, b1, 16, 0);
+    near(d.pts[b1].x, 16, 1e-4); near(d.pts[e].x, mid(d, r.id), 1e-6); near(d.pts[q].x, d.pts[e].x, 1e-6, 'sigue vertical');
   }
 });
 
