@@ -177,3 +177,22 @@ t('en pulgadas (mmu 25,4) la marca sobresale 3 mm, no 3 in', () => {
 });
 
 console.log(`${passed} pruebas`);
+
+// borrar a mano un eje (o una punta suya) quita la marca: no reaparece
+{
+  const M = await import('../src/model.js');
+  const C = await import('../src/centers.js');
+  for (const by of ['ln', 'pt']) {
+    const d = M.newDoc();
+    const c = M.addCircle(d, M.addPoint(d, 0, 0), 5);
+    d.circles[c].cm = true;
+    C.syncMarkAxes(d);
+    const [id, l] = Object.entries(d.lines)[0];
+    M.deleteItems(d, [{ k: by, id: by === 'ln' ? id : l.a }], { orphans: true });
+    C.syncMarkAxes(d);
+    assert.equal(Object.keys(d.lines).length, 0);
+    assert.equal(d.circles[c].cm, undefined);
+    assert.ok(d.circles[c]);
+  }
+  console.log('ok  marca de centro: borrar un eje quita la marca');
+}

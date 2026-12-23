@@ -1,4 +1,4 @@
-<!-- es: c44a31d453 -->
+<!-- es: cf57444fd8 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -339,7 +339,7 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 
 It is not geometry of its own: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, adds no constraints of its own, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
 
-**Relations with the mark**: each mark has two **axes** (that of its first arm and the perpendicular one, or aligned with its reference line) that you can **pick by tapping them**, like a line, and use in relations: a point on the axis (**Coincident**), parallel, perpendicular, collinear, a point-to-axis dimension. The axis goes through the center and follows the mark's orientation, so the relation holds on the drawn axis. The axes are neither drawn nor exported (the mark already is); if you delete an axis it is created again, and if you remove the mark they go away with their relations.
+**Relations with the mark**: each mark has two **axes** (that of its first arm and the perpendicular one, or aligned with its reference line) that you can **pick by tapping them**, like a line, and use in relations: a point on the axis (**Coincident**), parallel, perpendicular, collinear, a point-to-axis dimension. The axis goes through the center and follows the mark's orientation, so the relation holds on the drawn axis. The axes are neither drawn nor exported (the mark already is); if you delete an axis it is created again, and if you remove the mark they go away with their relations. If you delete one of the two axes of the cross, the whole mark is removed.
 
 ## Center line
 

@@ -85,6 +85,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- Borrar un eje de una **marca de centro** quita la marca; antes volvía a aparecer.
 - Las fracciones y fórmulas de cotas y líneas indicativas usan la fuente de la etiqueta.
 - El botón de Spline muestra también la última acción usada (por ejemplo, Equidistante).
 - El valor de una cota pequeña se puede dejar entre las líneas de extensión.
