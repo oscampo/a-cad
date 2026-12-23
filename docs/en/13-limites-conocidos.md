@@ -1,4 +1,4 @@
-<!-- es: ed7df7be73 -->
+<!-- es: 54e2711d66 -->
 # 13. Known limits
 
 Here is what the app does not do yet, or does only under certain conditions. Read it before a big job.
@@ -21,7 +21,7 @@ A trimmed spline keeps its number of points. It spaces them at equal distances o
 
 ## Solver and constraints
 
-- **Copies**: copies in a circular array and symmetries do not load the solver. A point that is only a copy of another is computed from its source after solving. The solver has fixed memory and ran out at about 220 copied points. If you add another constraint to a copy point, or use it in a curve with relationships (point on spline, tangency), it becomes an unknown again and counts against that limit.
+- **Copies**: copies in a circular array and symmetries do not load the solver. A point that is only a copy of another is computed from its source after solving. The solver has fixed memory: 128 MB, or less if the device cannot reserve that much. A very large drawing can exhaust it, and before that each solve can take several seconds. If you add another constraint to a copy point, or use it in a curve with relationships (point on spline, tangency), it becomes an unknown again and counts against that limit.
 - **No solution**: if the solver does not converge or there are conflicting constraints, the app undoes the action and shows a warning.
 
 ## Drawing, dimensioning and copies

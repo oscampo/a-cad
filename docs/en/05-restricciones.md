@@ -1,4 +1,4 @@
-<!-- es: 6031f69215 -->
+<!-- es: 51bc454500 -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -139,6 +139,12 @@ If applying a dimension or constraint (or dragging) would leave a **line with ze
 ## What is blocking it?
 
 When a dimension or constraint **does not fit**, the **It does not fit** window appears. **What is blocking it?** searches for a small set of constraints that, once removed, let it fit, and marks the **hidden** ones (created by snapping and not drawn). Tap a row to see its elements. Nothing is removed until you tap **Remove these and apply**, and it can be undone. The set is not unique and may include dimensions of yours: check it first.
+
+### Saving a failure
+
+If you think a rejection makes no sense, **Save failure** creates a `.json` file with the drawing before the attempt, what you attempted and the reason the solver gave. It makes it possible to repeat the case and find the error. In **Diagnostics**, **Save failures** gathers the 10 most recent rejections, including those from dragging.
+
+The record only exists while the app is open: if you close or reload it, it is lost. The file contains your whole drawing (without the images) and is not sent anywhere.
 
 ## Drawing diagnostics
 

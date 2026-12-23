@@ -685,13 +685,13 @@ body.nopanel #panel { display: none; }
   <p style="margin:0 0 6px"><b>No cabe</b></p>
   <small id="blockSum"></small>
   <div id="blockList" style="margin:8px 0;max-height:40vh;overflow:auto"></div>
-  <div class="actions"><button type="button" id="blockFind" class="on">¿Qué lo impide?</button><button type="button" id="blockFix" class="on">Quitar estas y aplicar</button><button type="button" id="blockClose">Cerrar</button></div>
+  <div class="actions"><button type="button" id="blockFind" class="on">¿Qué lo impide?</button><button type="button" id="blockFix" class="on">Quitar estas y aplicar</button><button type="button" id="blockSave" title="Guarda en un archivo el dibujo de antes, lo que se intentó y el motivo del rechazo">Guardar fallo</button><button type="button" id="blockClose">Cerrar</button></div>
 </dialog>
 <dialog id="dlgDiag"><form method="dialog" style="width:min(620px,calc(100vw - 48px))">
   <p style="margin:0 0 6px"><b>Diagnóstico del dibujo</b></p>
   <small id="diagSum"></small>
   <div id="diagList" style="margin:8px 0;max-height:58vh;overflow:auto"></div>
-  <div class="actions"><button type="button" id="diagRed" title="Usa el solver: en un dibujo grande puede tardar unos segundos">Buscar redundantes</button><button class="on">Cerrar</button></div>
+  <div class="actions"><button type="button" id="diagRed" title="Usa el solver: en un dibujo grande puede tardar unos segundos">Buscar redundantes</button><button type="button" id="failSave" hidden title="Guarda en un archivo las últimas acciones que el solver rechazó desde que abriste la app: el dibujo de antes, lo que se intentó y el motivo"><span>Guardar fallos</span> (<span id="failCount">0</span>)</button><button class="on">Cerrar</button></div>
 </form></dialog>
 <dialog id="dlgRecent"><form method="dialog" style="width:min(520px,calc(100vw - 48px))">
   <p style="margin:0 0 6px"><b>Recientes</b></p>

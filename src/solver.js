@@ -5,6 +5,7 @@ import { DIM_TYPES, conRefs, addCon, cleanup, ellipseOf, ellipseParam, isPartial
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
 import { setRatioApply } from './params.js';
 import { dimValue, angSector } from './dims.js';
+import { withMemory, MEM_MB } from './wasmmem.js';
 import { updateCenterlines } from './centerline.js';
 import { updateMarkAxes, markAxisOwner } from './centers.js';
 import { bsplineThrough, bsplineSamples, bsplinePoint, bsplineTangent, sampleParam, chordParams, validParams } from './bspline.js';
@@ -38,14 +39,42 @@ function structural(doc, key, fn, useSig) {
   return v;
 }
 
-let wasmUrlSaved, dead = false, abortHook = null;
-export async function initSolver(wasmUrl) {
-  wasmUrlSaved = wasmUrl;
-  const mod = await init_planegcs_module(wasmUrl ? { locateFile: () => wasmUrl } : undefined);
+let wasmSaved, dead = false, abortHook = null, memMB = 0;
+export const solverMemory = () => memMB; // MB que se pudieron reservar (0: los del binario original)
+// Crea el modulo con mas memoria que la que trae (wasmmem.js); si el dispositivo no puede reservarla, prueba con menos y al final con la original.
+function loadModule(bytes) {
+  return new Promise((resolve, reject) => {
+    const instantiateWasm = (imports, done) => {
+      (async () => {
+        let err;
+        for (const mb of [...MEM_MB, 0]) {
+          const b = mb ? withMemory(bytes, mb) : bytes;
+          if (!b) continue;
+          let inst;
+          try { inst = (await WebAssembly.instantiate(b, imports)).instance; } catch (e) { err = e; continue; }
+          memMB = mb; done(inst); return;
+        }
+        throw err;
+      })().catch(reject);
+      return {};
+    };
+    init_planegcs_module({ instantiateWasm }).then(resolve, reject);
+  });
+}
+// wasm: la direccion del binario o sus bytes; sin nada (pruebas en Node), el modulo tal como viene, con su memoria original.
+export async function initSolver(wasm) {
+  wasmSaved = wasm;
+  let mod;
+  if (!wasm) { mod = await init_planegcs_module(); memMB = 0; }
+  else {
+    let bytes = wasm;
+    if (typeof wasm === 'string') { const r = await fetch(wasm); if (!r.ok) throw new Error(`${r.status} ${wasm}`); bytes = new Uint8Array(await r.arrayBuffer()); }
+    mod = await loadModule(bytes);
+  }
   g = new GcsWrapper(new mod.GcsSystem(), mod);
   dead = false;
 }
-// El WASM del solver tiene memoria fija: un dibujo de unos 300 puntos con copias vinculadas la agota y el modulo aborta
+// Aun asi la memoria del solver es fija: un dibujo muy grande la agota y el modulo aborta
 // (Aborted(OOM)) y queda inutilizable. Antes cada resolucion siguiente lanzaba la excepcion; ahora el aborto se convierte en
 // una resolucion fallida (oom: true), se avisa una vez con el gancho y el modulo se vuelve a crear en segundo plano.
 export const onSolverAbort = (f) => { abortHook = f; };
@@ -53,9 +82,9 @@ const isAbort = (e) => (typeof WebAssembly !== 'undefined' && e instanceof WebAs
 const abortResult = () => ({ status: 99, conflicts: [], redundant: [], pts: {}, circles: {}, arcs: {}, params: {}, oom: true });
 function solverDied(e) {
   if (dead) return abortResult();
-  dead = true;
+  dead = true; g = null; // suelta el modulo agotado antes de reservar otro
   if (abortHook) { try { abortHook(String(e?.message || e)); } catch { /* el aviso no debe romper la resolucion */ } }
-  initSolver(wasmUrlSaved).catch(() => { /* sigue marcado como muerto: el aviso ya salio */ });
+  initSolver(wasmSaved).catch(() => { /* sigue marcado como muerto: el aviso ya salio */ });
   return abortResult();
 }
 
@@ -1308,7 +1337,7 @@ function holds(doc, id) {
 // No modifica doc. Devuelve { ids, pts, circles, arcs } (los ids culpables y la geometria que resulta sin ellos, que es la que sí resuelve:
 // desde la guardada el solver a veces no converge), ids vacio si el dibujo resuelve, o null si no se pudo determinar.
 export function contradictoryCons(doc) {
-  if (!g) return { ids: [] };
+  if (!g) return dead ? null : { ids: [] };
   const work = JSON.parse(JSON.stringify(doc));
   const r0 = solve(work, []);
   if (r0.ok) return { ids: [] };
@@ -1356,8 +1385,15 @@ function restoreSnap(doc, s) {
 // Resuelve el documento. targets (opcional): [{id,x,y}] puntos que el usuario arrastra;
 // se atraen con una restriccion debil y luego se resuelve sin ella para que el
 // resultado sea siempre factible. No modifica doc si falla.
+let lastFail = null; // { at, status, conflicts, oom, collapse } de la ultima resolucion fallida, para el registro de fallos (faillog.js)
+export const takeLastFail = (ms = 3000) => { const f = lastFail && Date.now() - lastFail.at < ms ? lastFail : null; lastFail = null; return f; };
 export function solve(doc, targets = []) {
-  if (!g) return { ok: true, conflicts: [] };
+  const r = solveAll(doc, targets);
+  if (!r.ok) lastFail = { at: Date.now(), status: r.status, conflicts: r.conflicts, oom: r.oom, collapse: r.collapse };
+  return r;
+}
+function solveAll(doc, targets) {
+  if (!g) return dead ? { ok: false, conflicts: [], status: 99, oom: true } : { ok: true, conflicts: [] };
   lastCollapse = null;
   syncFollowers(doc);
   touchSession(doc);

@@ -139,6 +139,12 @@ Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedarí
 
 Cuando una cota o una restricción **no cabe**, aparece la ventana **No cabe**. **¿Qué lo impide?** busca un conjunto pequeño de restricciones que, quitadas, la dejan caber, y marca las **ocultas** (las que crea el imán al enganchar, que no se dibujan). Toca un renglón para ver sus elementos. No se quita nada hasta que tocas **Quitar estas y aplicar**, y se puede deshacer. El conjunto no es único y puede incluir cotas tuyas: revísalo antes.
 
+### Guardar un fallo
+
+Si crees que el rechazo no tiene sentido, **Guardar fallo** crea un archivo `.json` con el dibujo de antes, lo que intentaste y el motivo que dio el solver. Sirve para repetir el caso y encontrar el error. En **Diagnóstico**, **Guardar fallos** reúne los 10 rechazos más recientes, incluidos los de arrastre.
+
+El registro solo existe mientras la app está abierta: si la cierras o la recargas, se pierde. El archivo contiene tu dibujo completo (sin las imágenes) y no se envía a ninguna parte.
+
 ## Diagnóstico del dibujo
 
 ![Diagnóstico](icons/diagnose.svg) El botón **Diagnóstico** (grupo Restricciones) abre una lista de cosas que probablemente sobran o están mal, por categoría:

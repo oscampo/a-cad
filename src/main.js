@@ -1,7 +1,7 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { addCenterline, updateCenterlines } from './centerline.js';
-import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort } from './solver.js';
+import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -77,6 +77,7 @@ import { ctrIssues, removeDupEdges, mergeCoincident, mergeGroup, dissolvePoint, 
 import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
+import { addFail, failFile, isFailMsg } from './faillog.js';
 import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepAspect, IMG_MAX, imgRect, syncImages, ensureImagePoints, anchorPoint } from './images.js';
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
@@ -157,6 +158,20 @@ const same = (a, b) => a.k === b.k && a.id === b.id;
 const isSel = (k, id) => sel.some((s) => s.k === k && s.id === id);
 const fmt = (v) => localNum(Math.abs(v) >= 1000 ? v.toFixed(1) : String(Math.round(v * 1000) / 1000)); // con el indicador decimal del dibujo
 let toastTimer = 0;
+// Registro de fallos (faillog.js): cada rechazo del solver guarda el dibujo de antes y el intento. Se anota al salir el aviso (toast).
+const failList = [];
+let lastTry = null, failMute = false; // lo que se intentaba: { at, antes, intento, agregar, arrastre }
+function noteFail(msg) {
+  if (failMute || !isFailMsg(msg)) return;
+  const f = takeLastFail(); if (!f) return;
+  const { at, ...solver } = f, t = lastTry && Date.now() - lastTry.at < 3000 ? lastTry : null; lastTry = null;
+  try { addFail(failList, { mensaje: String(msg), solver, antes: t?.antes || snapshot(), intento: t?.intento, agregar: t?.agregar, arrastre: t?.arrastre }); } catch { /* el registro no debe romper el aviso */ }
+}
+function saveFails(list) {
+  if (!list.length) { toast('No hay fallos registrados en esta sesión'); return; }
+  const info = { version: VERSION, compilacion: BUILD, memoriaMB: solverMemory(), navegador: navigator.userAgent };
+  saveFile('json', '-fallos', () => new Blob([failFile(list, info)], { type: 'application/json' }));
+}
 let solverAbortAt = 0; // cuando el solver agoto su memoria (solver.js, onSolverAbort)
 const OOM_MSG = 'El dibujo es demasiado grande para el solver (se agotó su memoria): se deshizo la acción. Guarda el archivo y simplifica el dibujo: menos copias vinculadas, o desvincula matrices que ya no cambiarás.';
 // Lo que se ve de un rechazo por colapso: los nombres de lo que quedaria en cero (hasta 3) y por que
@@ -169,6 +184,7 @@ function toast(msg, ms = 2600) {
   const col = /onflicto|No se pudo|ontradice|mposible/.test(String(msg)) ? collapseRecent() : null; // la resolucion se rechazo porque una linea o un circulo quedaba en cero
   if (col) { msg = collapseMsg(col); ms = 7000; }
   else if (Date.now() - solverAbortAt < 3000 && /onflicto|No se pudo/.test(String(msg))) { msg = OOM_MSG; ms = 9000; } // tras el aborto, los avisos de «conflicto» de cada acción serian falsos
+  noteFail(msg);
   t.textContent = msg;
   t.classList.add('show');
   // Con una ventana modal abierta, el aviso (dentro del lienzo) queda detras de ella y no se ve: pasa a la capa superior (popover), fija en la parte alta de la ventana.
@@ -191,7 +207,7 @@ const colorOf = (c, o) => (!c || c === 'auto' ? o.fg : c);
 
 function snapshot() { return sim ? sim.snap : JSON.stringify(withoutAssets(doc)); } // durante la simulacion el dibujo es el guardado, sin las restricciones conductoras
 function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 150) undoStack.shift(); redoStack = []; updateButtons(); }
-function rollback() { if (undoStack.length) { doc = unsnap(undoStack.pop(), doc.assets); } updateButtons(); }
+function rollback() { if (undoStack.length) { lastTry = { at: Date.now(), antes: undoStack[undoStack.length - 1], intento: snapshot() }; doc = unsnap(undoStack.pop(), doc.assets); } updateButtons(); }
 // la capa actual no se deshace: sigue siendo la que elegiste (si todavia existe y esta encendida)
 function keepLayer(cl) { doc.curLayer = cl && doc.layers?.[cl]?.on ? cl : null; }
 function undo() {
@@ -3032,6 +3048,7 @@ function dragRejected(tg, r) {
   drag.warned = true;
   let ids = [];
   try { ids = failCulprits(doc, tg); } catch { ids = []; }
+  lastTry = { at: Date.now(), antes: snapshot(), arrastre: tg };
   if (!ids.length) { toast('No se puede mover: el solver no encuentra una solución con las relaciones actuales', 5000); return; }
   const line = (id) => '• ' + conLabel(doc, doc.cons[id]) + ((doc.cons[id].refs || []).length ? ' (' + doc.cons[id].refs.join(', ') + ')' : '');
   const list = ids.slice(0, 6).map(line).join('\n') + (ids.length > 6 ? `\n… y ${ids.length - 6} más` : '');
@@ -4785,7 +4802,7 @@ function commitCons(list, pre) {
   const base = blockBase();
   const r = addConsSolved(doc, list);
   if (!r.ok) {
-    rollback(); toast('No se pudo: entra en conflicto con otras restricciones. Si solo quieres medir, usa «Solo lectura»'); afterChange();
+    rollback(); if (lastTry) lastTry.agregar = structuredClone(list); toast('No se pudo: entra en conflicto con otras restricciones. Si solo quieres medir, usa «Solo lectura»'); afterChange();
     if (!pre) offerBlockers({ doc: base, apply: (d) => addConsSolved(d, structuredClone(list), 16, false).ok, redo: () => addConsSolved(doc, structuredClone(list)).ok && (!hasReactive(doc) || settle(doc, solve, []).ok) });
     return;
   }
@@ -4844,6 +4861,7 @@ $('blockFix').onclick = () => {
   afterChange();
 };
 $('blockClose').onclick = closeBlockers;
+$('blockSave').onclick = () => saveFails(failList.slice(-1));
 const blockBase = () => { const { assets, ...rest } = doc; return structuredClone(rest); };
 
 async function editDimension(id) {
@@ -7852,7 +7870,8 @@ $('cmBtn').onclick = () => {
   const r = addCenterMarks(doc, ids, lns[0] || null);
   afterChange(); toast(r.linked ? `Marca de centro alineada con la línea: ${r.n}` : `Marca de centro: ${r.n}`);
 };
-$('diagBtn').onclick = () => { diagRed = null; diagRender(); $('dlgDiag').showModal(); };
+$('failSave').onclick = () => saveFails(failList);
+$('diagBtn').onclick = () => { $('failSave').hidden = !failList.length; $('failCount').textContent = failList.length; diagRed = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagRed').onclick = () => {
   $('diagSum').textContent = 'Buscando restricciones redundantes y contradictorias (puede tardar si el dibujo no resuelve)…';
   setTimeout(() => { try { diagRed = redundantReport(); const c = clashReport(); diagRed.clash = c ? c.ids : []; diagRed.clashRes = c; } catch { diagRed = null; toast('No se pudo calcular'); } diagRender(); const n = diagRed ? diagRed.removable.length + diagRed.dims.length + diagRed.clash.length : 0; if (diagRed?.clashRes?.unknown) toast('El dibujo no resuelve, pero no se pudo determinar qué restricciones lo impiden. Deshaz los últimos cambios'); else if (diagRed && !n) toast('Sin restricciones redundantes ni contradictorias'); }, 30);
@@ -8699,7 +8718,11 @@ async function boot() {
   hydrateIcons(); wireGroups(); wireLongPressHints(); wireSections(); applyLabels(); applyChrome(); updateEnabled();
   initLang(); // idioma guardado en este dispositivo: traduce la interfaz ya escrita
   setTool('select');
-  try { await initSolver(wasmUrl); onSolverAbort(() => { solverAbortAt = Date.now(); toast(OOM_MSG, 9000); }); } catch (err) { toast('No cargó el solver: ' + err.message); }
+  try { await initSolver(wasmUrl); onSolverAbort(() => {
+    solverAbortAt = Date.now(); failMute = true; toast(OOM_MSG, 9000); failMute = false;
+    const n = failList.at(-1), intento = snapshot(), antes = undoStack.at(-1) || intento;
+    setTimeout(() => { if (failList.at(-1) === n) { lastTry = { at: Date.now(), antes, intento }; noteFail(OOM_MSG); } }, 0); // si la accion no dio su propio aviso
+  }); } catch (err) { toast('No cargó el solver: ' + err.message); }
   syncPanel(); updateButtons(); resize();
   if (graphHold) toast(`La página se cerró al calcular una gráfica (avance ${Math.round((graphHold.p || 0) * 100)} %, ${Math.round((graphHold.ms || 0) / 100) / 10} s). Las gráficas quedan en pausa: toca una para calcularla.`);
   if (!Object.keys(doc.pts).length) fitView();

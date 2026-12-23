@@ -20,7 +20,7 @@ Un spline recortado conserva su número de puntos. Los reparte a distancias igua
 
 ## Solver y restricciones
 
-- **Copias**: las copias de una matriz circular y las simetrías no cargan al solver. Un punto que solo es copia de otro se calcula de su fuente después de resolver. El solver tiene memoria fija y se agotaba con unos 220 puntos copiados. Si le pones otra restricción a un punto copia, o lo usas en una curva con relaciones (punto sobre spline, tangencia), vuelve a ser incógnita y cuenta contra ese tope.
+- **Copias**: las copias de una matriz circular y las simetrías no cargan al solver. Un punto que solo es copia de otro se calcula de su fuente después de resolver. El solver tiene memoria fija: 128 MB, o menos si el dispositivo no puede reservarlos. Un dibujo muy grande puede agotarla, y antes de llegar a eso cada resolución puede tardar varios segundos. Si le pones otra restricción a un punto copia, o lo usas en una curva con relaciones (punto sobre spline, tangencia), vuelve a ser incógnita y cuenta contra ese tope.
 - **Sin solución**: si el solver no converge o hay restricciones en conflicto, la app deshace la acción y muestra un aviso.
 
 ## Dibujo, acotar y copias
