@@ -545,32 +545,46 @@ function trivialFixed(doc, k, fixedOf) {
   }
 }
 
-// Ejes (lineas de centro y marcas de centro) de los que nada depende: ninguna restriccion menciona la linea ni sus puntas, ninguna otra figura
-// usa esas puntas y no se estan arrastrando. updateCenterlines y updateMarkAxes los recolocan despues de resolver, asi que no se mandan al solver:
-// sus restricciones de sobra le hacian dar por contradictorias cotas que si cabian.
-let dragPts = new Set(); // los puntos que arrastra la resolucion en curso
-const axisDeps = (doc) => structural(doc, 'axdeps', () => {
-  const uses = new Map(), use = (id) => uses.set(id, (uses.get(id) || 0) + 1);
-  for (const k of Object.values(doc.cons)) { k.refs.forEach(use); if (k.vec) use(k.vec); } // tambien las de solo lectura: una formula puede leerlas
-  for (const l of Object.values(doc.lines)) { use(l.a); use(l.b); if (l.axis) l.axis.forEach(use); }
-  for (const o of [...Object.values(doc.circles), ...Object.values(doc.arcs)]) { [o.c, o.a, o.b].forEach(use); if (o.cml) use(o.cml); }
-  for (const e of Object.values(doc.ellipses || {})) [e.c, e.a, e.b, e.p1, e.p2].forEach(use);
-  for (const s of Object.values(doc.splines || {})) s.pts.forEach(use);
-  for (const t of Object.values(doc.texts || {})) use(t.pt);
-  for (const q of Object.values(doc.pts)) if (q.mark) use(q.mark);
-  return uses;
-});
-const idleAxis = (doc, id, l) => { const u = axisDeps(doc); return !u.has(id) && u.get(l.a) === 1 && u.get(l.b) === 1 && !dragPts.has(l.a) && !dragPts.has(l.b); };
-
+// Puntos (y la curva misma, si tiene radio) de un elemento del dibujo.
+function nodesOfRef(doc, r) {
+  if (r in doc.pts) return [r];
+  if (r in doc.lines) return [doc.lines[r].a, doc.lines[r].b];
+  if (r in doc.circles) return [r, doc.circles[r].c];
+  if (r in doc.arcs) { const a = doc.arcs[r]; return [r, a.c, a.a, a.b]; }
+  if (doc.splines?.[r]) return doc.splines[r].pts;
+  if (doc.ellipses?.[r]) { const e = doc.ellipses[r]; return [e.c, e.a, e.b, e.p1, e.p2].filter(Boolean); }
+  return [];
+}
+// Ejes que calcula el programa: la linea de centro (l.axis) y los ejes de una marca de centro (l.mc). Por si solos son graficos: siguen a su geometria
+// (updateCenterlines, updateMarkAxes) y no la condicionan. Entran al solver UNICAMENTE si algo los usa: una restriccion con el eje o con lo que comparte
+// sus puntos, otra geometria apoyada en ellos, u otro eje que si entra y depende de el. Devuelve Map eje -> elementos de los que depende.
+function usedAxes(doc) {
+  const used = new Map(), axes = Object.entries(doc.lines).filter(([, l]) => l.axis || l.mc);
+  if (!axes.length) return used;
+  const own = new Set(axes.map(([id]) => id)), touched = new Set();
+  for (const k of Object.values(doc.cons)) if (!k.ref) for (const r of k.refs) { touched.add(r); for (const q of nodesOfRef(doc, r)) touched.add(q); }
+  for (const key of ['lines', 'circles', 'arcs', 'splines', 'ellipses']) for (const id of Object.keys(doc[key] || {})) if (!own.has(id)) for (const q of nodesOfRef(doc, id)) touched.add(q);
+  const add = (id) => {
+    const l = doc.lines[id];
+    if (!l || used.has(id) || !doc.pts[l.a] || !doc.pts[l.b]) return;
+    let deps;
+    if (l.axis) { if (!l.axis.every((x) => doc.lines[x])) return; deps = l.axis; }
+    else { const o = markAxisOwner(doc, l); if (!o) return; deps = doc.lines[o.cml] ? [l.mc[0], o.cml] : [l.mc[0]]; }
+    used.set(id, deps);
+    deps.forEach((x) => { if (own.has(x)) add(x); });
+  };
+  for (const [id, l] of axes) if (touched.has(id) || touched.has(l.a) || touched.has(l.b)) add(id);
+  return used;
+}
 // Linea de centro (l.axis = [aristaA, aristaB]): sus extremos los recoloca updateCenterlines despues de resolver, pero para que las restricciones
 // con ella (un punto sobre el eje, vertical, paralela, una cota...) se resuelvan de verdad, el solver ata sus dos extremos a la recta que une los
 // puntos medios de las dos aristas (cada punta con la de enfrente): para aristas paralelas es el eje exacto. Los puntos medios son auxiliares.
-function centerlinePrims(doc, P) {
+function centerlinePrims(doc, P, ids) {
   const out = [];
-  for (const [id, l] of Object.entries(doc.lines)) {
-    if (!l.axis || idleAxis(doc, id, l)) continue;
+  for (const id of ids) {
+    const l = doc.lines[id];
+    if (!l.axis) continue;
     const A = doc.lines[l.axis[0]], B = doc.lines[l.axis[1]];
-    if (!A || !B || !doc.pts[l.a] || !doc.pts[l.b]) continue;
     const q = (i) => P(i), a0 = q(A.a), a1 = q(A.b), b0 = q(B.a), b1 = q(B.b);
     const same = (a1.x - a0.x) * (b1.x - b0.x) + (a1.y - a0.y) * (b1.y - b0.y) >= 0; // aristas dibujadas en el mismo sentido o en el contrario
     const [bf, bl] = same ? [B.a, B.b] : [B.b, B.a], [f, g] = same ? [b0, b1] : [b1, b0];
@@ -586,11 +600,11 @@ function centerlinePrims(doc, P) {
 }
 // Ejes de las marcas de centro (l.mc, centers.js): el centro del circulo o arco esta sobre el eje y su direccion es la de la marca (paralela o perpendicular
 // a la linea de referencia, o un angulo fijo). Sus extremos los recoloca updateMarkAxes despues de resolver.
-function markAxisPrims(doc) {
+function markAxisPrims(doc, ids) {
   const out = [];
-  for (const [id, l] of Object.entries(doc.lines)) {
-    const o = markAxisOwner(doc, l);
-    if (!o || !doc.pts[l.a] || !doc.pts[l.b] || idleAxis(doc, id, l)) continue;
+  for (const id of ids) {
+    const l = doc.lines[id], o = markAxisOwner(doc, l);
+    if (l.axis || !o) continue;
     out.push({ id: `${id}_c`, type: 'point_on_line_pl', p_id: o.c, l_id: id });
     const i = l.mc[1], ref = o.cml && doc.lines[o.cml];
     if (ref) out.push(i === 0 ? { id: `${id}_d`, type: 'parallel', l1_id: id, l2_id: o.cml } : { id: `${id}_d`, type: 'perpendicular_ll', l1_id: id, l2_id: o.cml });
@@ -606,8 +620,9 @@ function build(doc, pos, extra, F) {
     out.push({ id, type: 'point', x: q.x, y: q.y, fixed: !!p.fixed || isMark(doc, id) || !!F?.map.has(id) || (!!F?.scope && !F.scope.has(id)) }); // la marca de referencia no la mueve el solver; el seguidor se calcula despues; lo que no esta conectado al arrastre queda fijo
   }
   for (const [id, l] of Object.entries(doc.lines)) out.push({ id, type: 'line', p1_id: l.a, p2_id: l.b });
-  out.push(...centerlinePrims(doc, P));
-  out.push(...markAxisPrims(doc));
+  const axes = [...usedAxes(doc)].filter(([id, deps]) => !F?.scope || [id, ...deps].some((x) => nodesOfRef(doc, x).some((q) => F.scope.has(q)))).map(([id]) => id); // con alcance, solo los del componente que se mueve
+  out.push(...centerlinePrims(doc, P, axes));
+  out.push(...markAxisPrims(doc, axes));
   for (const [id, c] of Object.entries(doc.circles)) {
     out.push({ id, type: 'circle', c_id: c.c, radius: pos?.circles?.[id] ?? c.r });
   }
@@ -1030,15 +1045,7 @@ function componentsRaw(doc) {
   const par = new Map();
   const find = (x) => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
   const node = (id) => (id in doc.pts ? (doc.pts[id].fixed || isMark(doc, id) ? null : id) : id); // los fijos no conectan; las curvas si (su radio es una incognita)
-  const nodesOf = (r) => {
-    if (r in doc.pts) return [r];
-    if (r in doc.lines) return [doc.lines[r].a, doc.lines[r].b];
-    if (r in doc.circles) return [r, doc.circles[r].c];
-    if (r in doc.arcs) { const a = doc.arcs[r]; return [r, a.c, a.a, a.b]; }
-    if (doc.splines?.[r]) return doc.splines[r].pts;
-    if (doc.ellipses?.[r]) { const e = doc.ellipses[r]; return [e.c, e.a, e.b, e.p1, e.p2].filter(Boolean); }
-    return [];
-  };
+  const nodesOf = (r) => nodesOfRef(doc, r);
   const join = (ids) => {
     let first = null;
     for (const raw of ids) {
@@ -1052,6 +1059,7 @@ function componentsRaw(doc) {
   for (const l of Object.values(doc.lines)) join([l.a, l.b]);
   for (const [id, a] of Object.entries(doc.arcs)) join([id, a.c, a.a, a.b]);
   for (const [id, c] of Object.entries(doc.circles)) join([id, c.c]);
+  for (const [id, deps] of usedAxes(doc)) join([id, ...deps].flatMap(nodesOf)); // el eje se mueve con su geometria: sin esto quedaria fijo y la bloquearia
   for (const sp of Object.values(doc.splines || {})) join(sp.pts);
   for (const e of Object.values(doc.ellipses || {})) join([e.c, e.a, e.b, e.p1, e.p2].filter(Boolean));
   const conRoot = new Map();
@@ -1350,10 +1358,6 @@ function restoreSnap(doc, s) {
 // resultado sea siempre factible. No modifica doc si falla.
 export function solve(doc, targets = []) {
   if (!g) return { ok: true, conflicts: [] };
-  dragPts = new Set(targets.map((t) => t.id));
-  try { return solveAll(doc, targets); } finally { dragPts = new Set(); }
-}
-function solveAll(doc, targets) {
   lastCollapse = null;
   syncFollowers(doc);
   touchSession(doc);

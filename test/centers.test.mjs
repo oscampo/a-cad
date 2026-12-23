@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newDoc, addPoint, addCircle, addArc, addLine, addLayer, clone } from '../src/model.js';
 import { centerMarks, addCenterMarks, unlinkMark, markAngle, CM_EXT, cmDirs, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from '../src/centers.js';
 import { cleanup, addCon } from '../src/model.js';
-import { initSolver, solve } from '../src/solver.js';
+import { initSolver, solve, beginSession, endSession } from '../src/solver.js';
 import { exportSVG, exportDXF } from '../src/export.js';
 import { clipOf, pasteClip } from '../src/edit.js';
 await initSolver();
@@ -166,6 +166,33 @@ t('los ejes no se dibujan ni se exportan (la marca ya lo hace); copiar el circul
   const n0 = Object.keys(d.lines).length;
   pasteClip(d, clipOf(d, [{ k: 'ln', id: axesOf(d, ci)[0][0] }]), { x: 50, y: 50 });
   assert.equal(Object.keys(d.lines).length, n0, 'un eje solo no se copia');
+});
+
+t('la marca no bloquea: el centro se arrastra (en sesion con alcance, como en la app), sola o alineada con una linea', () => {
+  for (const linked of [false, true]) {
+    const { d, ci, ar } = mk();
+    const ref = linked ? addLine(d, addPoint(d, 0, 0), addPoint(d, 20, 10), {}) : null;
+    addCenterMarks(d, [ci, ar], ref); syncMarkAxes(d); updateMarkAxes(d);
+    for (const o of [d.circles[ci], d.arcs[ar]]) {
+      beginSession(d, true);
+      const r = solve(d, [{ id: o.c, x: 60, y: 30 }]);
+      endSession();
+      assert.ok(r.ok);
+      near(d.pts[o.c].x, 60, 1e-4, 'x'); near(d.pts[o.c].y, 30, 1e-4, 'y');
+    }
+  }
+});
+
+t('con un punto relacionado al eje, el centro sigue libre y la relacion se cumple al arrastrar', () => {
+  const { d, ci } = mk();
+  d.circles[ci].cm = true; syncMarkAxes(d); updateMarkAxes(d);
+  const [[i0]] = axesOf(d, ci), p = addPoint(d, 30, 5), c = d.circles[ci].c;
+  addCon(d, { t: 'PONL', refs: [p, i0] });
+  beginSession(d, true);
+  const r = solve(d, [{ id: c, x: 60, y: 30 }]);
+  endSession();
+  assert.ok(r.ok);
+  near(d.pts[c].x, 60, 1e-4, 'x'); near(d.pts[c].y, 30, 1e-4, 'y'); near(d.pts[p].y, d.pts[c].y, 1e-6, 'p sigue sobre el eje');
 });
 
 t('en pulgadas (mmu 25,4) la marca sobresale 3 mm, no 3 in', () => {
