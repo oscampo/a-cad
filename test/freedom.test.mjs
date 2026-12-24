@@ -1,0 +1,65 @@
+// Puntos libres del contorno (freedom.js)
+import assert from 'node:assert/strict';
+import { newDoc, addPoint, addLine, addCircle, addArc, addCon } from '../src/model.js';
+import { initSolver, solve, finiteInactive, heldPoints } from '../src/solver.js';
+import { freeContour, freeCategories, freeSummary } from '../src/freedom.js';
+await initSolver();
+let passed = 0;
+const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
+const run = (d) => { const b = JSON.stringify(d), r = freeContour(d, { solve, finiteInactive, heldPoints }); assert.equal(JSON.stringify(d), b, 'no modifica el dibujo'); return r; };
+const ids = (r) => r.points.map((p) => p.id).sort();
+function rect(fix = true) {
+  const d = newDoc(), p = [[0, 0], [40, 0], [40, 20], [0, 20]].map(([x, y]) => addPoint(d, x, y)), l = p.map((a, i) => addLine(d, a, p[(i + 1) % 4], {}));
+  addCon(d, { t: 'PERP', refs: [l[0], l[1]] }); addCon(d, { t: 'PAR', refs: [l[0], l[2]] }); addCon(d, { t: 'PAR', refs: [l[1], l[3]] });
+  if (fix) { d.pts[p[0]].fixed = true; addCon(d, { t: 'H', refs: [l[0]] }); }
+  const w = addCon(d, { t: 'DIST', refs: [p[0], p[1]], v: 40 }), h = addCon(d, { t: 'DIST', refs: [p[1], p[2]], v: 20 });
+  return { d, p, l, w, h };
+}
+t('rectángulo definido: nada libre; sin la cota de alto, dos esquinas libres solo en vertical', () => {
+  const { d, p, h } = rect(); let r = run(d);
+  assert.ok(r.ok); assert.deepEqual([r.points, r.radii, r.loose, r.unknown], [[], [], [], []]); assert.equal(r.total, 4);
+  assert.match(freeSummary(r), /^Contorno definido/); assert.deepEqual(freeCategories(r), []);
+  delete d.cons[h]; r = run(d);
+  assert.deepEqual(ids(r), [p[2], p[3]].sort()); assert.ok(r.points.every((q) => q.dir === 'y'));
+  assert.match(freeCategories(r)[0].items[0].text, /línea .*solo en vertical/); assert.match(freeSummary(r), /2 de 4 puntos libres/);
+});
+t('una cota de solo lectura no sujeta', () => { const { d, w } = rect(); d.cons[w].ref = true; assert.equal(run(d).points.length, 2); });
+t('sin nada fijo se mueve entero: es una parte sin fijar, no puntos libres; y si además le falta una cota, solo esa se cuenta', () => {
+  const { d } = rect(false); const r = run(d);
+  assert.deepEqual(r.points, []); assert.equal(r.loose.length, 1); assert.equal(r.loose[0].length, 4); assert.equal(freeCategories(r)[0].id, 'loose');
+});
+t('los auxiliares no cuentan como contorno', () => {
+  const { d, l } = rect(), a = addPoint(d, 10, 10), b = addPoint(d, 30, 12); addLine(d, a, b, { ltype: 'eje' });
+  const c = addPoint(d, 5, 0); addCon(d, { t: 'PONL', refs: [c, l[0]] });
+  const r = run(d); assert.deepEqual(r.points, []); assert.equal(r.total, 4); assert.equal(r.aux, 3);
+});
+t('círculo: centro y radio', () => {
+  const { d, p } = rect(), c = addPoint(d, 20, 10), ci = addCircle(d, c, 5, {});
+  let r = run(d); assert.deepEqual(ids(r), [c]); assert.deepEqual(r.radii, [ci]);
+  addCon(d, { t: 'RAD', refs: [ci], v: 5 }); addCon(d, { t: 'DIST', refs: [p[0], c], v: Math.hypot(20, 10) }); addCon(d, { t: 'DIST', refs: [p[1], c], v: Math.hypot(20, 10) });
+  r = run(d); assert.deepEqual([r.points, r.radii], [[], []]);
+});
+t('cota que llega a un punto apoyado en lo alto de un arco, sin tangencia: el centro cede y se detecta; con tangencia queda sujeto', () => {
+  const d = newDoc(), c = addPoint(d, 0, 10), a = addPoint(d, 5, 10), b = addPoint(d, -5, 10), ar = addArc(d, c, a, b, 5, {}), o = addPoint(d, 0, 0), o2 = addPoint(d, 10, 0);
+  d.pts[o].fixed = d.pts[o2].fixed = true;
+  const base = addLine(d, o, o2, {}), q = addPoint(d, 0, 15), e = addPoint(d, 8, 15), l = addLine(d, q, e, { ltype: 'constructiva' });
+  addCon(d, { t: 'RAD', refs: [ar], v: 5 }); addCon(d, { t: 'V', refs: [o, c] }); addCon(d, { t: 'H', refs: [c, a] }); addCon(d, { t: 'H', refs: [b, c] });
+  addCon(d, { t: 'PONC', refs: [q, ar] }); addCon(d, { t: 'H', refs: [l] }); addCon(d, { t: 'DISTPL', refs: [q, base], v: 15 });
+  assert.ok(ids(run(d)).includes(c));
+  addCon(d, { t: 'TANLC', refs: [l, ar] });
+  assert.deepEqual(run(d).points, []);
+});
+t('círculo dividido en dos y en tres arcos, y copias de una matriz: se comprueban igual', () => {
+  for (const n of [2, 3]) for (const radio of [true, false]) {
+    const d = newDoc(), c = addPoint(d, 0, 0), ps = [...Array(n)].map((_, i) => addPoint(d, 10 * Math.cos(2 * Math.PI * i / n), 10 * Math.sin(2 * Math.PI * i / n)));
+    const ar = ps.map((p, i) => addArc(d, c, p, ps[(i + 1) % n], 10, {})); d.pts[c].fixed = true;
+    if (radio) addCon(d, { t: 'RAD', refs: [ar[n - 1]], v: 10 }); // la cota está en el arco que cierra
+    ps.forEach((p, i) => { const e = addPoint(d, 20 * Math.cos(2 * Math.PI * i / n), 20 * Math.sin(2 * Math.PI * i / n)); d.pts[e].fixed = true; addCon(d, { t: 'PONL', refs: [p, addLine(d, c, e, { ltype: 'eje' })] }); });
+    const r = run(d); assert.deepEqual(r.unknown, []); assert.equal(r.points.length, radio ? 0 : n, `${n} arcos, radio ${radio}`);
+  }
+});
+t('un dibujo que no resuelve no da un resultado falso', () => {
+  const { d, p } = rect(); addCon(d, { t: 'DIST', refs: [p[3], p[2]], v: 55 });
+  const r = run(d); assert.equal(r.ok, false); assert.match(freeSummary(r), /no resuelve/);
+});
+console.log(`\n${passed} pruebas pasaron`);

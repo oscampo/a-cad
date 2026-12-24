@@ -1,7 +1,7 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { addCenterline, updateCenterlines } from './centerline.js';
-import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
+import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, heldPoints, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -70,6 +70,7 @@ import { setIconSource } from './iconpaths.js';
 setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Linea](icon:line)
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
+import { freeContour, freeCategories, freeSummary } from './freedom.js';
 import { findBlockers } from './blockers.js';
 import { offsetElements, OFFSET_KINDS, splitPair } from './offset.js';
 import { symGroups, symGroupOf, symExpand } from './symmark.js';
@@ -7772,6 +7773,7 @@ function warnRedundant() { // al abrir un archivo: un solo aviso, sin preguntar
   if (n) toast(`${n} restricción(es) redundante(s) hacen más lento el solver: botón «Redundantes» en Restricciones`);
 }
 // ---- Diagnóstico del dibujo (diag.js): hallazgos por categoría; «Ver» selecciona y centra, y cada categoría ofrece su reparación segura ----
+let diagFree = null; // lo que halló «Buscar puntos libres» (freedom.js); también a petición
 let diagRed = null; // lo que halló «Buscar redundantes» (usa el solver, así que solo corre a petición)
 function diagPoints(it) {
   const ids = [];
@@ -7790,6 +7792,7 @@ function diagShow(items) {
 }
 function diagFix(catId, fix) {
   pushUndo();
+  diagFree = null; // la reparación cambia el dibujo
   try {
     const msg = fix.run(doc);
     sel = sel.filter(exists);
@@ -7803,9 +7806,11 @@ function diagRender() {
   const box = $('diagList'), cats = diagnose(doc, diagRed || { removable: [], dims: [], clash: [] });
   if (diagRed?.clash?.length) { const c = cats.find((x) => x.id === 'clash'); if (c) c.fix = { label: 'Quitar y resolver', run: () => quitarContradictorias() }; }
   if (diagRed) { const c = cats.find((x) => x.id === 'redundant'); if (c) c.fix = { label: 'Quitar las que no son cotas', run: () => quitarRedundantes() }; }
+  if (diagFree?.ok) cats.unshift(...freeCategories(diagFree));
   box.textContent = '';
   const total = cats.reduce((a, c) => a + c.items.length, 0);
   $('diagSum').textContent = total ? `${total} hallazgo(s) en ${cats.length} categoría(s). Son avisos: revisa antes de reparar (se puede deshacer).` : 'Sin hallazgos en lo que revisa (restricciones y cotas repetidas, aristas repetidas, puntos coincidentes, puntos sin uso, líneas de longitud cero).' + (diagRed ? '' : ' Las restricciones redundantes se buscan aparte.');
+  if (diagFree) $('diagSum').textContent = freeSummary(diagFree);
   for (const c of cats) {
     const h = document.createElement('div'); h.style.cssText = 'margin:10px 0 2px';
     const b = document.createElement('b'); b.textContent = `${tr(c.title)} (${c.items.length})`; h.appendChild(b);
@@ -7872,7 +7877,11 @@ $('cmBtn').onclick = () => {
   afterChange(); toast(r.linked ? `Marca de centro alineada con la línea: ${r.n}` : `Marca de centro: ${r.n}`);
 };
 $('failSave').onclick = () => saveFails(failList);
-$('diagBtn').onclick = () => { $('failSave').hidden = !failList.length; $('failCount').textContent = failList.length; diagRed = null; diagRender(); $('dlgDiag').showModal(); };
+$('diagBtn').onclick = () => { $('failSave').hidden = !failList.length; $('failCount').textContent = failList.length; diagRed = null; diagFree = null; diagRender(); $('dlgDiag').showModal(); };
+$('diagFree').onclick = () => {
+  $('diagSum').textContent = 'Buscando puntos libres (puede tardar unos segundos en un dibujo grande)…';
+  setTimeout(() => { try { diagFree = freeContour(doc, { solve, finiteInactive, heldPoints }); } catch { diagFree = null; toast('No se pudo calcular'); } diagRender(); }, 30); // deja pintar el aviso
+};
 $('diagRed').onclick = () => {
   $('diagSum').textContent = 'Buscando restricciones redundantes y contradictorias (puede tardar si el dibujo no resuelve)…';
   setTimeout(() => { try { diagRed = redundantReport(); const c = clashReport(); diagRed.clash = c ? c.ids : []; diagRed.clashRes = c; } catch { diagRed = null; toast('No se pudo calcular'); } diagRender(); const n = diagRed ? diagRed.removable.length + diagRed.dims.length + diagRed.clash.length : 0; if (diagRed?.clashRes?.unknown) toast('El dibujo no resuelve, pero no se pudo determinar qué restricciones lo impiden. Deshaz los últimos cambios'); else if (diagRed && !n) toast('Sin restricciones redundantes ni contradictorias'); }, 30);

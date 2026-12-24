@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Buscar puntos libres** en Diagnóstico: dice qué puntos del contorno no están sujetos por ninguna relación ni cota (los que se deforman al cambiar una variable) y en qué dirección se mueven. Textos, ejes, marcas de centro y constructivas no cuentan; las partes que se mueven enteras se listan aparte.
 - **Guardar fallo**: cuando el solver rechaza algo, se puede guardar un archivo con el dibujo de antes, el intento y el motivo. Diagnóstico reúne los 10 más recientes.
 - El solver usa hasta **128 MB de memoria** (antes 21): los dibujos grandes ya no la agotan tan pronto.
 - **Fuente y altura de texto predeterminadas** por archivo, en Configuración. Valen para lo nuevo.
