@@ -2,7 +2,8 @@
 // de tamaño que si caben (solver.js, contactPrims).
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addCircle, addArc, addCon } from '../src/model.js';
-import { initSolver, solve, dimSolver, addConsSolved, redundantCons } from '../src/solver.js';
+import { initSolver, solve, dimSolver, addConsSolved, redundantCons, absorbRedundantCons, finiteInactive, heldPoints } from '../src/solver.js';
+import { freeContour } from '../src/freedom.js';
 await initSolver();
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -57,5 +58,28 @@ t('sin punto comun, la tangencia de siempre', () => {
   const d = newDoc(), a = addCircle(d, addPoint(d, 0, 0), 10, {}), b = addCircle(d, addPoint(d, 17, 0), 5, {});
   addCon(d, { t: 'RAD', refs: [a], v: 10 }); addCon(d, { t: 'RAD', refs: [b], v: 5 }); addCon(d, { t: 'TANCC', refs: [a, b] });
   assert.ok(solve(d, []).ok); near(dist(d, d.circles[a].c, d.circles[b].c), 15, 'exterior');
+});
+// Los centros ya estan a la suma de los radios por otras relaciones: la ecuacion de la coincidencia sobra, pero es la que dice donde se tocan
+const apoyado = (extra) => {
+  const d = newDoc(), c = addPoint(d, 0, 0), a = addCircle(d, c, 32, {}), C = addPoint(d, 38, 0), q = addPoint(d, 32, 0), e = addPoint(d, 38, 6), b = addArc(d, C, e, q, 6, {});
+  for (const p of [c, C]) P(d, p).fixed = true;
+  addCon(d, { t: 'RAD', refs: [a], v: 32 }); addCon(d, { t: 'V', refs: [C, e] }); addCon(d, { t: 'RAD', refs: [b], v: 6 }); extra?.(d, q, a);
+  const tan = addCon(d, { t: 'TANCC', refs: [b, a] });
+  return { d, a, q, tan };
+};
+const libres = (d) => freeContour(d, { solve, finiteInactive, heldPoints }).points.map((p) => p.id);
+t('la coincidencia que ubica el contacto no es redundante: sin ella el punto queda libre', () => {
+  const { d, a, q } = apoyado(); assert.deepEqual(libres(d), [q]);
+  const k = addCon(d, { t: 'PONC', refs: [q, a] });
+  assert.ok(!redundantCons(d).includes(k)); assert.deepEqual(libres(d), []);
+  absorbRedundantCons(d, [k]); assert.ok(d.cons[k], 'al agregarla no se descarta');
+  const k2 = addCon(d, { t: 'PONC', refs: [q, a] }); // repetida: una de las dos si sobra, y al quitarla nada queda libre
+  const r = redundantCons(d).filter((id) => id === k || id === k2); assert.equal(r.length, 1); delete d.cons[r[0]]; assert.deepEqual(libres(d), []);
+});
+t('si otra relacion ya sujeta el punto de contacto, la coincidencia si es redundante', () => {
+  const { d, a, q } = apoyado((e, p) => { const h = addPoint(e, 32, -50); P(e, h).fixed = true; addCon(e, { t: 'V', refs: [h, p] }); addCon(e, { t: 'H', refs: [Object.keys(e.pts)[0], p] }); });
+  const k = addCon(d, { t: 'PONC', refs: [q, a] }); assert.deepEqual(libres(d), []);
+  const red = redundantCons(d); for (const id of red) { const e = structuredClone(d); delete e.cons[id]; assert.deepEqual(libres(e), [], id + ' ' + d.cons[id].t); }
+  assert.ok(red.length > 0, k);
 });
 console.log(`\n${passed} pruebas pasaron`);
