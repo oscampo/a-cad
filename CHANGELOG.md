@@ -87,6 +87,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Tangencia entre elementos que ya comparten el punto de contacto** (arcos encadenados por sus extremos, línea y arco con extremo común, extremo apoyado sobre el otro elemento o unido por una coincidencia): cambiar una cota o una variable se rechazaba con «entra en conflicto con otras restricciones» aunque el cambio cabía, y la tangencia podía darse por redundante sin serlo. Vale también para los dibujos que ya la tenían, sin editarlos. Como esas tangencias ocultaban redundancias reales, **Buscar redundantes** puede encontrar ahora algunas que antes no salían.
 - Horizontal, Vertical, Paralela y Perpendicular **giran la línea** cuando hace falta. Antes se rechazaban en una línea perpendicular a lo pedido, aunque pudiera girar.
 - Al poner o cambiar una cota, si el valor no entra de una vez se llega a él **por pasos**: menos rechazos por conflictos que no existen.
 - «Buscar redundantes» del Diagnóstico encuentra la culpable también cuando el solver solo señala arcos, y avisa si no puede determinarla.

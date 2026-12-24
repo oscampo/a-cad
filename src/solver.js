@@ -91,12 +91,49 @@ function solverDied(e) {
 // 'l' linea, 'c' circulo, 'a' arco, 'p' punto
 const kindOf = (doc, id) => (id in doc.lines ? 'l' : id in doc.circles ? 'c' : id in doc.arcs ? 'a' : 'p');
 
+// Punto que las dos curvas de una tangencia ya tienen en comun: extremo compartido, extremo o punto apoyado sobre la otra, o dos puntos
+// unidos por una coincidencia. Dos curvas tangentes solo se tocan en un punto, asi que ese es el de contacto. La tangencia comun (distancia
+// entre centros = suma o diferencia de radios, distancia a la recta = radio) es singular ahi: su derivada ya la dan las reglas del arco, y al
+// cambiar una cota el solver la da por conflicto. En ese punto basta con pedir que las dos curvas lleven la misma direccion (contactPrims).
+// Devuelve el id del punto, o null.
+function contactPoint(doc, k) {
+  const idx = structural(doc, 'contact', () => {
+    const on = new Map(), par = new Map(), put = (c, p) => (on.get(c) || on.set(c, new Set()).get(c)).add(p);
+    const find = (p) => { while (par.has(p)) p = par.get(p); return p; };
+    for (const [l, o] of Object.entries(doc.lines)) { put(l, o.a); put(l, o.b); }
+    for (const [a, o] of Object.entries(doc.arcs)) { put(a, o.a); put(a, o.b); }
+    for (const c of Object.values(doc.cons)) {
+      if (c.ref || c.finite) continue;
+      if (c.t === 'PONL' || c.t === 'PONC') put(c.refs[1], c.refs[0]);
+      else if (c.t === 'COI') { const a = find(c.refs[0]), b = find(c.refs[1]); if (a !== b) par.set(a, b); }
+    }
+    return { on, find };
+  });
+  const A = idx.on.get(k.refs[0]), B = idx.on.get(k.refs[1]);
+  if (!A || !B) return null;
+  const roots = new Set([...B].map(idx.find)), hits = [];
+  for (const p of A) if (roots.has(idx.find(p))) hits.push(p);
+  return new Set(hits.map(idx.find)).size === 1 ? hits[0] : null; // con dos puntos comunes no se sabe cual es el contacto
+}
+function contactPrims(doc, id, k) {
+  const q = k.finite ? null : contactPoint(doc, k);
+  if (!q) return null;
+  const [r0, r1] = k.refs, l = doc.lines[r0], c2 = (doc.arcs[r1] || doc.circles[r1]).c;
+  if (l) return [{ id, type: 'perpendicular_pppp', l1p1_id: l.a === q ? l.b : l.a, l1p2_id: l.a === q ? q : l.b, l2p1_id: c2, l2p2_id: q }];
+  const c1 = (doc.arcs[r0] || doc.circles[r0]).c;
+  if (c1 === c2) return null;
+  // angulo entre las tangentes en el contacto: 0 si es interior y 180 si es exterior, segun este el dibujo, para que no cambie de lado
+  const Q = doc.pts[q], A = doc.pts[c1], B = doc.pts[c2];
+  return [{ id, type: 'angle_via_point', crv1_id: r0, crv2_id: r1, p_id: q, angle: (Q.x - A.x) * (Q.x - B.x) + (Q.y - A.y) * (Q.y - B.y) >= 0 ? 0 : Math.PI }];
+}
+
 // Traduce una restriccion del documento a primitivas del solver.
 function conPrims(doc, id, k) {
   if (k.ref) return []; // cota de referencia: solo mide, no restringe
   const r = k.refs;
   const base = { id };
   const kd = r.map((x) => kindOf(doc, x));
+  if (k.t === 'TANLC' || k.t === 'TANCC') { const c = contactPrims(doc, id, k); if (c) return c; }
   switch (k.t) {
     case 'H': return r.length === 1 ? [{ ...base, type: 'horizontal_l', l_id: r[0] }] : [{ ...base, type: 'horizontal_pp', p1_id: r[0], p2_id: r[1] }];
     case 'V': return r.length === 1 ? [{ ...base, type: 'vertical_l', l_id: r[0] }] : [{ ...base, type: 'vertical_pp', p1_id: r[0], p2_id: r[1] }];
