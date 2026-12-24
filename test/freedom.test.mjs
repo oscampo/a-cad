@@ -62,4 +62,22 @@ t('un dibujo que no resuelve no da un resultado falso', () => {
   const { d, p } = rect(); addCon(d, { t: 'DIST', refs: [p[3], p[2]], v: 55 });
   const r = run(d); assert.equal(r.ok, false); assert.match(freeSummary(r), /no resuelve/);
 });
+// Solver que imita un dibujo dificil: no converge si se empujan mas de max puntos, salvo con un empujon tan chico que lo libre casi no se mueve
+const terco = (d, max) => { let n = 0; return { finiteInactive, heldPoints, veces: () => n, solve: (e, x) => {
+  n++; const m = Object.keys(d.pts).map((p) => Math.hypot(e.pts[p].x - d.pts[p].x, e.pts[p].y - d.pts[p].y)).filter((v) => v > 0);
+  if (m.length <= max) return solve(e, x);
+  if (Math.max(...m) > 1e-3) return { ok: false, conflicts: [] };
+  for (const p of Object.keys(d.pts)) Object.assign(e.pts[p], { x: d.pts[p].x, y: d.pts[p].y });
+  return { ok: true, conflicts: [] };
+} }; };
+t('si solo resuelve con empujones chicos, lo que parece sujeto se confirma por tandas', () => {
+  const { d, p, h } = rect(); delete d.cons[h];
+  for (const max of [1, 2]) { const r = freeContour(d, terco(d, max)); assert.deepEqual(ids(r), [p[2], p[3]].sort(), `max ${max}`); assert.deepEqual(r.unknown, []); }
+  const def = rect(), r = freeContour(def.d, terco(def.d, 1)); assert.deepEqual([r.points, r.unknown], [[], []]);
+});
+t('lo que no se pudo probar sale como sin comprobar, no como sujeto', () => {
+  const { d, h } = rect(); delete d.cons[h]; const s = terco(d, 0), r = freeContour(d, { ...s, solve: (e, x) => (s.solve(e, x), { ok: Object.keys(d.pts).every((q) => e.pts[q].x === d.pts[q].x && e.pts[q].y === d.pts[q].y), conflicts: [] }) });
+  assert.equal(r.points.length + r.unknown.length, 3); assert.ok(s.veces() < 100);
+  assert.ok(!/^Contorno definido/.test(freeSummary(r)), freeSummary(r));
+});
 console.log(`\n${passed} pruebas pasaron`);

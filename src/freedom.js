@@ -49,6 +49,7 @@ function dropClosingArcs(d) {
 
 const PUSH = 1e-3, TOL = 5e-8; // empujón y tolerancia, relativos al tamaño del grupo. Lo determinado vuelve con error de ~1e-14; un punto que solo cede en
 // segundo orden (el centro de un arco cuya cota llega a un punto apoyado en lo alto, sin tangencia) se aparta ~PUSH²: por eso la tolerancia es tan chica.
+const STRONG = PUSH / 3, BATCH = 12, MAX_CONFIRM = 80; // empujón mínimo para dar por sujeto un punto; tanda y tope de resoluciones al confirmar
 const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 // Movimiento de cuerpo rígido (giro th y traslación) que explica más puntos de ids, de A a B; null si ninguno explica al menos la mitad (y tres), o si
@@ -94,42 +95,83 @@ export function* freeSteps(doc, { solve, finiteInactive, heldPoints }, trials = 
   });
   const held = heldPoints(work); // empujar una copia (se calcula de su fuente) sería contradecirla
   const sizeOf = new Map(gs.flatMap((g, i) => g.map((p) => [p, size[i]])));
-  // Empuja los grupos idx y anota lo que no vuelve. false si ningún empujón se pudo resolver.
+  const hit = (m, k) => m.set(k, (m.get(k) || 0) + 1), newSeen = () => ({ moves: new Map(), radii: new Map(), loose: new Map() });
+  // Copia con los puntos de push (y los radios de sus círculos) empujados en direcciones al azar; f: tamaño relativo del empujón
+  const pushed = (push, f, R) => {
+    const d = structuredClone(work);
+    for (const [id, p] of Object.entries(d.pts)) if (!held.has(id) && push.has(id)) { const s = f * sizeOf.get(id), a = 2 * Math.PI * R(), m = s * (0.5 + 0.5 * R()); p.x += m * Math.cos(a); p.y += m * Math.sin(a); }
+    for (const c of Object.values(d.circles)) if (push.has(c.c)) c.r *= 1 + f * (0.5 + 0.5 * R());
+    return d;
+  };
+  // Anota en seen lo que no volvió a su sitio en los grupos idx
+  const look = (d, idx, R, seen) => {
+    const inIdx = new Set(idx.flatMap((i) => gs[i]));
+    for (const i of idx) {
+      const g = gs[i], tol = TOL * size[i], ids = g.filter((p) => contour.has(p)), m = rigid(ids, g.filter((p) => A[p].fixed), A, d.pts, tol, R);
+      if (m) hit(seen.loose, i);
+      for (const p of g) {
+        const e = m ? m.at(p) : A[p], dx = d.pts[p].x - e.x, dy = d.pts[p].y - e.y;
+        if (Math.hypot(dx, dy) <= tol) continue;
+        const o = seen.moves.get(p) || { x: false, y: false, n: 0 }; o.n++;
+        if (Math.abs(dx) > tol) o.x = true;
+        if (Math.abs(dy) > tol) o.y = true;
+        seen.moves.set(p, o);
+      }
+    }
+    for (const [id, c] of Object.entries(d.circles)) if (!isAux(c) && inIdx.has(c.c) && Math.abs(c.r - rA[id]) > TOL * rA[id]) hit(seen.radii, id);
+  };
+  // Empuja los grupos idx a la vez y anota lo que no vuelve. false si ningún empujón se pudo resolver.
+  const looseIn = new Set(), addLoose = (i) => { if (!looseIn.has(i)) { looseIn.add(i); loose.push(gs[i].filter((p) => contour.has(p))); } };
+  const weak = []; // grupos que solo se pudieron resolver con empujones chicos: ahí «volvió a su sitio» no prueba nada (confirm)
   const probe = function* (idx) {
     const push = new Set(idx.flatMap((i) => gs[i]));
-    let done = 0;
-    const seen = { moves: new Map(), radii: new Map(), loose: new Map() }, hit = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    let done = 0, strong = 0;
+    const seen = newSeen();
     for (let t = 0, f = PUSH; t < trials * 3 && done < trials; t++) {
       if (!done && t >= trials * 2) break;
-      const R = rng(1000 + 7919 * t), d = structuredClone(work);
-      for (const [id, p] of Object.entries(d.pts)) if (!held.has(id) && push.has(id)) { const s = f * sizeOf.get(id), a = 2 * Math.PI * R(), m = s * (0.5 + 0.5 * R()); p.x += m * Math.cos(a); p.y += m * Math.sin(a); }
-      for (const c of Object.values(d.circles)) if (push.has(c.c)) c.r *= 1 + f * (0.5 + 0.5 * R());
-      const ok = solve(d, []).ok; yield;
+      const R = rng(1000 + 7919 * t), d = pushed(push, f, R), ok = solve(d, []).ok; yield;
       if (!ok) { f /= 3; continue; } // un empujón menor
       done++;
-      for (const i of idx) {
-        const g = gs[i], tol = TOL * size[i], ids = g.filter((p) => contour.has(p)), m = rigid(ids, g.filter((p) => A[p].fixed), A, d.pts, tol, R);
-        if (m) hit(seen.loose, i);
-        for (const p of g) {
-          const e = m ? m.at(p) : A[p], dx = d.pts[p].x - e.x, dy = d.pts[p].y - e.y;
-          if (Math.hypot(dx, dy) <= tol) continue;
-          const o = seen.moves.get(p) || { x: false, y: false, n: 0 }; o.n++;
-          if (Math.abs(dx) > tol) o.x = true;
-          if (Math.abs(dy) > tol) o.y = true;
-          seen.moves.set(p, o);
-        }
-      }
-      for (const [id, c] of Object.entries(d.circles)) if (!isAux(c) && push.has(c.c) && Math.abs(c.r - rA[id]) > TOL * rA[id]) hit(seen.radii, id);
+      if (f >= STRONG) strong++;
+      look(d, idx, R, seen);
     }
     if (!done) return false;
     const twice = (n) => n >= Math.min(2, done); // lo que solo pasa en un intento es un salto de rama, no una libertad
     for (const [p, o] of seen.moves) if (twice(o.n)) moves.set(p, o);
     for (const [id, n] of seen.radii) if (twice(n)) radii.push(id);
-    for (const [i, n] of seen.loose) if (twice(n)) loose.push(gs[i].filter((p) => contour.has(p)));
+    for (const [i, n] of seen.loose) if (twice(n)) addLoose(i);
+    if (strong < Math.min(2, trials)) weak.push(...idx);
     return true;
   };
+  // Un empujón chico no distingue lo sujeto de lo que cede muy poco, y uno grande a todo el grupo no converge en un dibujo difícil. Aquí se empujan
+  // con fuerza solo los puntos que parecen sujetos: por tandas, y la que no se resuelve se parte en dos. Devuelve los que ni así se pudieron probar.
+  let budget = MAX_CONFIRM;
+  const confirm = function* (i) {
+    const todo = gs[i].filter((p) => contour.has(p) && !A[p].fixed && !held.has(p) && !moves.has(p)), left = [], queue = [];
+    for (let k = 0; k < todo.length; k += BATCH) queue.push(todo.slice(k, k + BATCH));
+    let seed = 0;
+    while (queue.length) {
+      const ps = queue.shift().filter((p) => !moves.has(p));
+      if (!ps.length) continue;
+      if (budget <= 0) { left.push(...ps); continue; }
+      const seen = newSeen(), push = new Set(ps);
+      let done = 0;
+      for (let t = 0, f = PUSH; t < 3 && done < 2; t++) {
+        const R = rng(5000 + 7919 * ++seed), d = pushed(push, f, R), ok = solve(d, []).ok; budget--; yield;
+        if (!ok) { if (ps.length > 1) break; f = STRONG; continue; }
+        done++; look(d, [i], R, seen);
+        if (done === 1 && !seen.moves.size && !seen.radii.size && (!seen.loose.size || looseIn.has(i))) { done = 2; break; } // todo volvió: esta tanda está sujeta
+      }
+      if (done < 2) { if (ps.length > 1) queue.push(ps.slice(0, ps.length >> 1), ps.slice(ps.length >> 1)); else left.push(...ps); continue; }
+      for (const [p, o] of seen.moves) if (o.n > 1 && !moves.has(p)) moves.set(p, o);
+      for (const [id, n] of seen.radii) if (n > 1 && !radii.includes(id)) radii.push(id);
+      if (seen.loose.get(i) > 1) addLoose(i);
+    }
+    return left.filter((p) => !moves.has(p));
+  };
   const all = gs.map((g, i) => i), unknown = [];
-  if (!(yield* probe(all))) for (const i of all) if (gs[i].some((p) => contour.has(p)) && !(yield* probe([i]))) unknown.push(...gs[i].filter((p) => contour.has(p)));
+  if (!(yield* probe(all))) for (const i of all) if (gs[i].some((p) => contour.has(p)) && !(yield* probe([i]))) weak.push(i);
+  for (const i of weak) unknown.push(...(yield* confirm(i)));
   const points = [...moves].filter(([p]) => contour.has(p)).map(([id, o]) => ({ id, dir: o.x && o.y ? 'xy' : o.x ? 'x' : 'y', of: contour.get(id) }));
   return { ok: true, total: contour.size, points, radii, loose, unknown, aux: moves.size - points.length };
 }
