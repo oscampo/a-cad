@@ -1,0 +1,136 @@
+// Puntos libres del contorno: lo que puede moverse sin romper ninguna relación ni cota, y por tanto se deforma al cambiar una variable. Se mueve un
+// poco cada punto de una copia y se resuelve: lo que está determinado vuelve a su sitio; lo libre se queda en otro. Son unas pocas resoluciones para
+// todo el dibujo, en vez de una o dos por punto. Es una prueba local: que nada esté libre no asegura que otro valor de una cota tenga solución.
+// Sin DOM: el solver entra por parámetro (solve, finiteInactive). Lo prueba test/freedom.test.mjs.
+const AUX = new Set(['eje', 'constructiva']);
+const isAux = (o) => !!(o.mc || o.cl || AUX.has(o.ltype));
+
+// Elementos del contorno que usan cada punto: Map(punto -> [{ k, id }]). Fuera quedan ejes, líneas constructivas, marcas de centro y textos.
+export function contourPoints(doc) {
+  const out = new Map(), put = (p, k, id) => { if (doc.pts[p]) (out.get(p) || out.set(p, []).get(p)).push({ k, id }); };
+  for (const [id, o] of Object.entries(doc.lines)) if (!isAux(o)) for (const p of [o.a, o.b]) put(p, 'ln', id);
+  for (const [id, o] of Object.entries(doc.arcs)) if (!isAux(o)) for (const p of [o.c, o.a, o.b]) put(p, 'ar', id);
+  for (const [id, o] of Object.entries(doc.circles)) if (!isAux(o)) put(o.c, 'ci', id);
+  for (const [id, o] of Object.entries(doc.ellipses || {})) if (!isAux(o)) for (const p of [o.c, o.a, o.b, o.p1, o.p2]) if (p) put(p, 'el', id);
+  for (const [id, o] of Object.entries(doc.splines || {})) if (!isAux(o)) for (const p of o.pts) put(p, 'sp', id);
+  return out;
+}
+
+// Grupos de puntos unidos por elementos o relaciones: cada uno se mueve por su cuenta
+function groups(doc) {
+  const par = new Map(), find = (p) => { while (par.has(p)) p = par.get(p); return p; };
+  const join = (ps) => { const l = ps.filter((p) => doc.pts[p]); for (const p of l.slice(1)) { const a = find(l[0]), b = find(p); if (a !== b) par.set(b, a); } };
+  const of = (r) => {
+    const o = doc.lines[r] || doc.arcs[r] || doc.circles[r] || doc.ellipses?.[r];
+    return doc.pts[r] ? [r] : o ? [o.a, o.b, o.c, o.p1, o.p2].filter(Boolean) : doc.splines?.[r] ? doc.splines[r].pts : [];
+  };
+  for (const c of ['lines', 'arcs', 'circles', 'ellipses', 'splines']) for (const id of Object.keys(doc[c] || {})) join(of(id));
+  for (const k of Object.values(doc.cons)) if (!k.ref) join(k.refs.flatMap(of));
+  const m = new Map();
+  for (const p of Object.keys(doc.pts)) { const r = find(p); (m.get(r) || m.set(r, []).get(r)).push(p); }
+  return [...m.values()];
+}
+
+const PUSH = 1e-3, TOL = 5e-8; // empujón y tolerancia, relativos al tamaño del grupo. Lo determinado vuelve con error de ~1e-14; un punto que solo cede en
+// segundo orden (el centro de un arco cuya cota llega a un punto apoyado en lo alto, sin tangencia) se aparta ~PUSH²: por eso la tolerancia es tan chica.
+const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+
+// Movimiento de cuerpo rígido (giro th y traslación) que explica más puntos de ids, de A a B; null si ninguno explica al menos la mitad (y tres), o si
+// mueve un punto fijo. Un grupo sin nada fijo se mueve entero: eso no lo deforma y se cuenta aparte.
+function rigid(ids, fixed, A, B, tol, R) {
+  if (ids.length < 3) return null;
+  let best = null;
+  const at = (m, p) => { const x = A[p].x - m.o.x, y = A[p].y - m.o.y; return { x: m.q.x + m.c * x - m.s * y, y: m.q.y + m.s * x + m.c * y }; };
+  const off = (m, p) => { const e = at(m, p); return Math.hypot(e.x - B[p].x, e.y - B[p].y); };
+  for (let i = 0; i < 60; i++) {
+    const p = ids[Math.floor(R() * ids.length)], q = ids[Math.floor(R() * ids.length)];
+    const ux = A[q].x - A[p].x, uy = A[q].y - A[p].y, vx = B[q].x - B[p].x, vy = B[q].y - B[p].y, L = Math.hypot(ux, uy);
+    if (L < 1e3 * tol || Math.abs(Math.hypot(vx, vy) - L) > tol) continue;
+    const th = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy), m = { o: A[p], q: B[p], c: Math.cos(th), s: Math.sin(th) };
+    if (fixed.some((f) => off(m, f) > tol)) continue;
+    const n = ids.filter((x) => off(m, x) <= tol).length;
+    if (!best || n > best.n) best = { n, at: (x) => at(m, x), moved: ids.some((x) => { const e = at(m, x); return Math.hypot(e.x - A[x].x, e.y - A[x].y) > tol; }) };
+  }
+  return best && best.moved && best.n >= 3 && best.n * 2 >= ids.length ? best : null;
+}
+
+// -> { ok: false } si el dibujo no resuelve, o { ok, total, points: [{ id, dir: 'x' | 'y' | 'xy', of }], radii: [círculos], loose: [grupos sin fijar], unknown, aux }
+//    total: puntos del contorno; unknown: los de grupos que no se pudieron probar; aux: puntos libres que no son del contorno (ejes, constructivas, marcas, textos)
+export function freeContour(doc, { solve, finiteInactive }, trials = 3) {
+  const work = structuredClone(doc), off = finiteInactive ? finiteInactive(work) : new Set();
+  for (const id of Object.keys(work.cons)) { // «solo dentro de los límites»: vale lo que vale ahora; al mover los puntos no se suelta ni se engancha
+    if (off.has(id)) delete work.cons[id]; else if (work.cons[id].finite) { delete work.cons[id].finite; delete work.cons[id].stop; }
+  }
+  if (!solve(work, []).ok) return { ok: false };
+  const A = structuredClone(work.pts), rA = Object.fromEntries(Object.entries(work.circles).map(([id, c]) => [id, c.r]));
+  const contour = contourPoints(work), gs = groups(work), moves = new Map(), radii = [], loose = [];
+  const size = gs.map((g) => {
+    const xs = g.map((p) => A[p].x), ys = g.map((p) => A[p].y);
+    return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || Math.max(1, ...Object.entries(work.circles).filter(([, c]) => g.includes(c.c)).map(([, c]) => c.r));
+  });
+  const sizeOf = new Map(gs.flatMap((g, i) => g.map((p) => [p, size[i]])));
+  // Empuja los grupos idx y anota lo que no vuelve. false si ningún empujón se pudo resolver.
+  const probe = (idx) => {
+    const push = new Set(idx.flatMap((i) => gs[i]));
+    let done = 0;
+    const seen = { moves: new Map(), radii: new Map(), loose: new Map() }, hit = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    for (let t = 0, f = PUSH; t < trials * 3 && done < trials; t++) {
+      if (!done && t >= trials * 2) break;
+      const R = rng(1000 + 7919 * t), d = structuredClone(work);
+      for (const [id, p] of Object.entries(d.pts)) if (!p.fixed && push.has(id)) { const s = f * sizeOf.get(id), a = 2 * Math.PI * R(), m = s * (0.5 + 0.5 * R()); p.x += m * Math.cos(a); p.y += m * Math.sin(a); }
+      for (const c of Object.values(d.circles)) if (push.has(c.c)) c.r *= 1 + f * (0.5 + 0.5 * R());
+      if (!solve(d, []).ok) { f /= 3; continue; } // un empujón menor
+      done++;
+      for (const i of idx) {
+        const g = gs[i], tol = TOL * size[i], ids = g.filter((p) => contour.has(p)), m = rigid(ids, g.filter((p) => A[p].fixed), A, d.pts, tol, R);
+        if (m) hit(seen.loose, i);
+        for (const p of g) {
+          const e = m ? m.at(p) : A[p], dx = d.pts[p].x - e.x, dy = d.pts[p].y - e.y;
+          if (Math.hypot(dx, dy) <= tol) continue;
+          const o = seen.moves.get(p) || { x: false, y: false, n: 0 }; o.n++;
+          if (Math.abs(dx) > tol) o.x = true;
+          if (Math.abs(dy) > tol) o.y = true;
+          seen.moves.set(p, o);
+        }
+      }
+      for (const [id, c] of Object.entries(d.circles)) if (!isAux(c) && push.has(c.c) && Math.abs(c.r - rA[id]) > TOL * rA[id]) hit(seen.radii, id);
+    }
+    if (!done) return false;
+    const twice = (n) => n >= Math.min(2, done); // lo que solo pasa en un intento es un salto de rama, no una libertad
+    for (const [p, o] of seen.moves) if (twice(o.n)) moves.set(p, o);
+    for (const [id, n] of seen.radii) if (twice(n)) radii.push(id);
+    for (const [i, n] of seen.loose) if (twice(n)) loose.push(gs[i].filter((p) => contour.has(p)));
+    return true;
+  };
+  const all = gs.map((g, i) => i), unknown = [];
+  if (!probe(all)) for (const i of all) if (gs[i].some((p) => contour.has(p)) && !probe([i])) unknown.push(...gs[i].filter((p) => contour.has(p)));
+  const points = [...moves].filter(([p]) => contour.has(p)).map(([id, o]) => ({ id, dir: o.x && o.y ? 'xy' : o.x ? 'x' : 'y', of: contour.get(id) }));
+  return { ok: true, total: contour.size, points, radii, loose, unknown, aux: moves.size - points.length };
+}
+
+const NAME = { ln: 'línea', ar: 'arco', ci: 'círculo', el: 'elipse', sp: 'spline' };
+const DIR = { x: ': solo en horizontal', y: ': solo en vertical', xy: '' };
+// El resultado como categorías del Diagnóstico (misma forma que diagnose): { id, title, note, items: [{ text, sel }], fix: null }
+export function freeCategories(r) {
+  const out = [];
+  const add = (id, title, note, items) => { if (items.length) out.push({ id, title, note, items, fix: null }); };
+  add('free', 'Puntos libres del contorno',
+    'Ninguna relación ni cota los sujeta del todo: el dibujo puede deformarse ahí al arrastrar o al cambiar una variable. En un mecanismo es normal. Para sujetarlos faltan relaciones (tangencia, coincidencia…) o cotas.',
+    [...r.points.map((p) => ({ text: `Punto ${p.id} (${p.of.slice(0, 3).map((o) => `${NAME[o.k]} ${o.id}`).join(', ')})${DIR[p.dir]}`, sel: [{ k: 'pt', id: p.id }] })),
+      ...r.radii.map((id) => ({ text: `Radio del círculo ${id}`, sel: [{ k: 'ci', id }] }))]);
+  add('loose', 'Partes sin fijar',
+    'Conservan su forma, pero pueden trasladarse o girar enteras porque nada las sujeta al plano. No las deforma: basta con fijar un punto y dar una dirección.',
+    r.loose.map((g) => ({ text: `Parte con ${g.length} puntos (${g.slice(0, 4).join(', ')}${g.length > 4 ? '…' : ''})`, sel: g.map((id) => ({ k: 'pt', id })) })));
+  add('unknown', 'Puntos sin comprobar',
+    'El solver no logró recolocar esta parte tras moverla un poco (pasa con algunas elipses), así que no se sabe si está libre.',
+    r.unknown.length ? [{ text: `${r.unknown.length} puntos`, sel: r.unknown.map((id) => ({ k: 'pt', id })) }] : []);
+  return out;
+}
+export function freeSummary(r) {
+  if (!r.ok) return 'No se pudo comprobar: el dibujo no resuelve. Corrige primero los conflictos.';
+  const n = r.points.length, rest = r.aux ? ` Además hay ${r.aux} puntos auxiliares libres (textos, ejes, marcas de centro, constructivas), que no cuentan.` : '';
+  if (!r.total) return 'No hay contorno que comprobar.';
+  if (n || r.radii.length) return `Contorno: ${n} de ${r.total} puntos libres${r.radii.length ? ` y ${r.radii.length} radios libres` : ''}.${rest}`;
+  if (r.unknown.length) return `Contorno: sin puntos libres en lo que se pudo comprobar; ${r.unknown.length} de ${r.total} quedaron sin comprobar.${rest}`;
+  return `Contorno definido: ninguno de sus ${r.total} puntos está libre.${rest} Esto no asegura que otro valor de una variable tenga solución.`;
+}

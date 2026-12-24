@@ -635,3 +635,38 @@ El par debe tener un valor positivo y otro negativo	The pair needs one positive 
 Equidistante: distancia (positiva = hacia afuera; en líneas abiertas, a la izquierda). Dos lados: {0}	Offset: distance (positive = outward; for open lines, to the left). Both sides: {0}
 Dos copias: {0} y {1}	Two copies: {0} and {1}
 El dibujo no tenía indicador decimal: queda en punto ({0} fórmula{1} reescrita{2})	The drawing had no decimal separator: it is now a point ({0} formula{1} rewritten)
+Buscar puntos libres	Find free points
+Dice qué puntos del contorno puede mover el solver sin romper ninguna relación ni cota: los que se deforman al cambiar una variable	Tells which outline points the solver can move without breaking any relation or dimension: the ones that get distorted when a variable changes
+círculo	circle
+: solo en horizontal	: horizontally only
+: solo en vertical	: vertically only
+Puntos libres del contorno	Free outline points
+Ninguna relación ni cota los sujeta del todo: el dibujo puede deformarse ahí al arrastrar o al cambiar una variable. En un mecanismo es normal. Para sujetarlos faltan relaciones (tangencia, coincidencia…) o cotas.	No relation or dimension fully holds them: the drawing can distort there when you drag or change a variable. In a mechanism this is normal. To hold them, relations (tangency, coincidence…) or dimensions are missing.
+Radio del círculo {0}	Radius of circle {0}
+Partes sin fijar	Unanchored parts
+Conservan su forma, pero pueden trasladarse o girar enteras porque nada las sujeta al plano. No las deforma: basta con fijar un punto y dar una dirección.	They keep their shape, but they can shift or rotate as a whole because nothing holds them to the plane. This does not distort them: fixing one point and giving one direction is enough.
+Parte con {0} puntos ({1}{2})	Part with {0} points ({1}{2})
+Puntos sin comprobar	Unchecked points
+El solver no logró recolocar esta parte tras moverla un poco (pasa con algunas elipses), así que no se sabe si está libre.	The solver could not settle this part after moving it slightly (it happens with some ellipses), so it is not known whether it is free.
+No se pudo comprobar: el dibujo no resuelve. Corrige primero los conflictos.	Could not check: the drawing does not solve. Fix the conflicts first.
+~ Además hay {0} puntos auxiliares libres (textos, ejes, marcas de centro, constructivas), que no cuentan.	 There are also {0} free auxiliary points (texts, axes, center marks, construction lines), which do not count.
+No hay contorno que comprobar.	There is no outline to check.
+Contorno: {0} de {1} puntos libres{2}.{3}	Outline: {0} of {1} points free{2}.{3}
+~ y {0} radios libres	 and {0} free radii
+Contorno: sin puntos libres en lo que se pudo comprobar; {0} de {1} quedaron sin comprobar.{2}	Outline: no free points in what could be checked; {0} of {1} were left unchecked.{2}
+Contorno definido: ninguno de sus {0} puntos está libre.{1} Esto no asegura que otro valor de una variable tenga solución.	Outline defined: none of its {0} points is free.{1} This does not guarantee that another value of a variable has a solution.
+Buscando puntos libres (puede tardar unos segundos en un dibujo grande)…	Finding free points (it can take a few seconds in a large drawing)…
+Marca de centro: pone la cruz de eje en los círculos y arcos seleccionados; si eliges también una línea, las alinea con ella. Para quitarla, bórrala	Center mark: adds the center cross to the selected circles and arcs; if you also pick a line, it aligns them with it. To remove it, delete it
+Ya tienen marca de centro. Para quitarla, selecciónala y bórrala	They already have a center mark. To remove it, select it and delete it
+Se deshizo la acción: {0} no puede girar hasta esa dirección por sus otras relaciones (quedaría con longitud cero)	Action undone: {0} cannot turn to that direction because of its other constraints (it would end up with zero length)
+Guardar fallo	Save failure
+Guardar fallos	Save failures
+Guarda en un archivo el dibujo de antes, lo que se intentó y el motivo del rechazo	Saves to a file the drawing before the attempt, what was attempted and why it was rejected
+Guarda en un archivo las últimas acciones que el solver rechazó desde que abriste la app: el dibujo de antes, lo que se intentó y el motivo	Saves to a file the last actions the solver rejected since you opened the app: the drawing before, what was attempted and why
+No hay fallos registrados en esta sesión	No failures recorded in this session
+Fuente predeterminada	Default font
+La fuente de los textos, líneas indicativas y cotas nuevos de este archivo. No cambia lo ya dibujado.	The font of the new texts, leader lines and dimensions of this file. It does not change what is already drawn.
+La última usada	Last used
+La altura de los textos y líneas indicativas nuevos de este archivo. Vacío: la última usada. No cambia lo ya dibujado; la letra de las cotas se ajusta en Estilo.	The height of the new texts and leader lines of this file. Empty: the last used. It does not change what is already drawn; the dimension font size is set in Style.
+El guardado automático no funciona (almacenamiento del navegador lleno o bloqueado): guarda el archivo (.acad) para no perder cambios	Autosave is not working (browser storage full or blocked): save the file (.acad) so you do not lose changes
+El dibujo no resuelve, pero no se pudo determinar qué restricciones lo impiden. Deshaz los últimos cambios	The drawing does not solve, but it was not possible to determine which constraints prevent it. Undo the last changes

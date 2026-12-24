@@ -1,4 +1,4 @@
-<!-- es: a504f8f184 -->
+<!-- es: fc6514afc8 -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -156,6 +156,7 @@ The record only exists while the app is open: if you close or reload it, it is l
 - **Points nobody uses** and **zero-length lines** (each one lists the constraints that depend on it; removing it removes them too).
 - **Surplus directions**: parallel, perpendicular, collinear, horizontal or vertical that already follows from the others (for example, the four perpendiculars of a rectangle when two parallels and one perpendicular already exist). The solver reports them as a conflict and the drawing gets slow, and the solver does not find them as redundant. They are computed when you open Diagnostics, without the solver, and removing them is safe. **Contradictory directions** (parallel and perpendicular at once) are a real conflict and are not repaired automatically.
 - **Redundant constraints** and **Constraints that do not fit with the rest**: searched separately with **Find redundant**, because they use the solver and on a large drawing they can take a few seconds (more if the drawing does not solve). The second ones are the real cause of a "there is a conflict" message: when the drawing does not solve, the solver blames dozens of constraints, but almost all of them only depend on a few. They are found by removing the blamed ones, solving the rest and putting them back one by one; the one that breaks the drawing is the culprit. **Remove and solve** removes them and leaves the drawing in the geometry that does solve (removing them by hand is not enough if the saved geometry is already out of adjustment).
+- **Free outline points**: found with **Find free points**. They can move without breaking any relation or dimension, so they get distorted when a variable changes. Texts, axes, center marks and construction lines do not count. **Unanchored parts** are listed separately, because they move as a whole without distortion. Having no free points does not guarantee that another value of a variable has a solution: you find that out by trying it.
 
 **View** selects and centers each finding; **Select all** selects the ones in the category. Each finding has its own repair button (**Merge**, **Remove**) and each category one for all of them at once (**Merge all**, **Remove all…**); it can be undone. They are warnings: nothing is fixed on its own. Repeated dimensions are not removed by the repair, because they may have a name and feed formulas: select and delete them by hand. Of the unused points only the automatic ones are removed.
 
