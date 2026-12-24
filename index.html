@@ -40,25 +40,25 @@
 <style>
 :root {
   --bg: #ffffff; --fg: #111827; --muted: #6b7280; --grid: #e5e7eb; --grid2: #d1d5db;
-  --panel: #f3f4f6; --line: #d1d5db; --accent: #2563eb; --accent-fg: #fff; --warn: #dc2626;
+  --panel: #f3f4f6; --line: #d1d5db; --accent: #2563eb; --accent-fg: #fff; --warn: #dc2626; --free: #c026d3;
   --btn: #ffffff; --sel: #f59e0b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --bg: #111827; --fg: #f3f4f6; --muted: #9ca3af; --grid: #1f2937; --grid2: #374151;
-    --panel: #1f2937; --line: #374151; --accent: #3b82f6; --btn: #111827; --sel: #fbbf24;
+    --panel: #1f2937; --line: #374151; --accent: #3b82f6; --btn: #111827; --sel: #fbbf24; --free: #e879f9;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111827; --fg: #f3f4f6; --muted: #9ca3af; --grid: #1f2937; --grid2: #374151;
-  --panel: #1f2937; --line: #374151; --accent: #3b82f6; --btn: #111827; --sel: #fbbf24;
+  --panel: #1f2937; --line: #374151; --accent: #3b82f6; --btn: #111827; --sel: #fbbf24; --free: #e879f9;
   color-scheme: dark;
 }
 :root[data-theme="light"] { color-scheme: light; }
 /* Plano (blueprint): papel cianotipo, trazo blanco azulado y rejilla de líneas más claras, como los planos técnicos antiguos */
 :root[data-theme="blueprint"] {
   --bg: #0f3d7a; --fg: #eaf3ff; --muted: #a3bfe6; --grid: #1a4f94; --grid2: #2a68b0;
-  --panel: #0b3066; --line: #2f66ab; --accent: #8fd3ff; --accent-fg: #06264d; --warn: #ff9a8a;
+  --panel: #0b3066; --line: #2f66ab; --accent: #8fd3ff; --accent-fg: #06264d; --warn: #ff9a8a; --free: #ff8cf5;
   --btn: #0f3d7a; --sel: #ffd166;
   color-scheme: dark;
 }
@@ -300,7 +300,7 @@ dialog.help a { color: var(--accent); }
 #status.multi { white-space: pre-line; max-height: 7.5em; overflow-y: scroll; scrollbar-width: thin; } /* siempre visible: en el iPad la barra de desplazamiento se oculta y no se sabe que hay mas */
 #status.multi::-webkit-scrollbar { width: 8px; }
 #status.multi::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 4px; }
-#traceChip { flex: none; min-height: 30px; padding: 0 10px; font-size: 13px; }
+#traceChip, #freeChip { flex: none; min-height: 30px; padding: 0 10px; font-size: 13px; }
 #traceList table { width: 100%; border-collapse: collapse; font-size: 13px; }
 #traceList td, #traceList th { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 #traceList td:last-child { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-word; }
@@ -580,6 +580,7 @@ body.nopanel #panel { display: none; }
       <button id="tDSnap" data-icon="snap-drag" aria-pressed="true" title="Al arrastrar, el puntero (el punto que agarras, o el lugar donde agarraste una línea) se pega a otros puntos, a puntos medios y al borde de líneas, círculos y arcos que no se mueven"><i></i><span>Snap al mover</span></button>
       <button id="tCons" data-icon="eye" aria-pressed="true"><i></i><span>Restricciones</span></button>
       <button id="tPts" data-icon="point" aria-pressed="true"><i></i><span>Puntos</span></button>
+      <button id="tFree" data-icon="free-pts" aria-pressed="false" title="Marca los puntos del contorno que ninguna relación ni cota sujeta. Se guarda con el dibujo; no sale al exportar"><i></i><span>Puntos libres</span></button>
       <button id="tDims" data-icon="dim-dist" aria-pressed="true"><i></i><span>Cotas</span></button>
       <button id="tTexts" data-icon="text" aria-pressed="true"><i></i><span>Textos</span></button>
       <button id="tTouch" data-icon="hand" aria-pressed="false"><i></i><span>Dedo dibuja</span></button>
@@ -601,7 +602,7 @@ body.nopanel #panel { display: none; }
   <button id="ghSave"></button><button id="ghOpen"></button><button id="ghCfg"></button>
   <button id="trTrace"></button><button id="trClear"></button><button id="mkReset"></button><button id="trSpline"></button><button id="spClose"></button><button id="spOffset"></button>
 </div>
-<footer id="statusWrap"><span id="status">Listo</span><button id="traceChip" type="button" hidden title="Valores que registran traces(…) en los textos de cálculo">Rastro</button><button id="statusHelp" type="button" title="Ayuda de esta herramienta" aria-label="Ayuda de esta herramienta">?</button></footer>
+<footer id="statusWrap"><span id="status">Listo</span><button id="freeChip" type="button" hidden title="Puntos libres del contorno: toca para actualizar o para ver el detalle"></button><button id="traceChip" type="button" hidden title="Valores que registran traces(…) en los textos de cálculo">Rastro</button><button id="statusHelp" type="button" title="Ayuda de esta herramienta" aria-label="Ayuda de esta herramienta">?</button></footer>
 <dialog id="dlgX"><form method="dialog">
   <p style="margin:0 0 8px"><b>Exportar</b></p>
   <div id="exList"></div>

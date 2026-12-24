@@ -1,4 +1,4 @@
-<!-- es: a55c15b6e2 -->
+<!-- es: cae22819ae -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -135,9 +135,24 @@ A color you picked by hand for an element does not change with the appearance. A
 - **Snap when moving:** when dragging, the pointer snaps to other points, midpoints and the edge of lines, circles and arcs that do not move. The pointer is the point you grab, or the place where you grabbed a line. A ring shows where it snaps. A whole line or circle that you move ends up exactly tangent to a nearby circle, arc or line that does not move. With a finger ("Finger draws" mode) the 2x circular loupe also appears above the finger while you drag, so you can see where the crosshair lands. With no object nearby, and the **Magnet** on, they fall on the grid. The snap creates no constraints.
 - **Time for the snap** to intersections.
 - **Show or hide** constraints, points, dimensions and texts.
+- **[Free points](#free-points):** marks the points that nothing holds.
 - **Finger draws.**
 - **Panel labels.**
 - **Dash scale.**
+
+### Free points
+
+![Free points](../icons/free-pts.svg) **Free points** marks in the drawing the outline points that no relation or dimension holds: the ones that deform when a variable changes. It is most useful in a parametric drawing. It starts off, is saved with each drawing and is not exported.
+
+- **Hollow colored point:** it is free. On a circle, the mark on the edge means its radius is free.
+- **Gray point:** not checked, or not updated since the last change.
+- **Normal point:** it is held.
+
+The button in the status bar says how many there are ("3 of 40 points free") or **Outline defined**. **Parts not fixed** (they move as a whole without deforming) are counted there and not marked.
+
+It updates by itself, a moment after each change. In drawings where that would stop the app for more than about 0.3 s at a time (or when opening one with more than 100 relations) it does not repeat by itself: the outline turns gray, the button says **not updated** and tapping it recalculates. When up to date, the button opens the details in [Diagnostics](05-restricciones.md).
+
+**Outline defined** does not guarantee that another value of a variable has a solution or that the shape is kept: you see that by trying it.
 
 **Version and build.** In the bottom left corner of the drawing you see in italics the **app version and its build**. The build is the commit the app was compiled from (for example *v1.6.1 7bc0108*; with "+" if it had uncommitted changes). It tells you exactly which build each device is running.
 

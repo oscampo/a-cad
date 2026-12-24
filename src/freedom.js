@@ -72,15 +72,22 @@ function rigid(ids, fixed, A, B, tol, R) {
 
 // -> { ok: false } si el dibujo no resuelve, o { ok, total, points: [{ id, dir: 'x' | 'y' | 'xy', of }], radii: [círculos], loose: [grupos sin fijar], unknown, aux }
 //    total: puntos del contorno; unknown: los de grupos que no se pudieron probar; aux: puntos libres que no son del contorno (ejes, constructivas, marcas, textos)
-export function freeContour(doc, { solve, finiteInactive, heldPoints }, trials = 3) {
+export function freeContour(doc, tools, trials = 3) {
+  const it = freeSteps(doc, tools, trials);
+  for (;;) { const s = it.next(); if (s.done) return s.value; }
+}
+// Lo mismo por trozos: cede tras cada resolución, para no congelar la app. Trabaja sobre una copia hecha al empezar.
+export function* freeSteps(doc, { solve, finiteInactive, heldPoints }, trials = 3) {
+  const contour = contourPoints(doc);
   const work = structuredClone(doc), off = finiteInactive ? finiteInactive(work) : new Set();
   for (const id of Object.keys(work.cons)) { // «solo dentro de los límites»: vale lo que vale ahora; al mover los puntos no se suelta ni se engancha
     if (off.has(id)) delete work.cons[id]; else if (work.cons[id].finite) { delete work.cons[id].finite; delete work.cons[id].stop; }
   }
   if (!solve(work, []).ok) return { ok: false };
+  yield;
   dropClosingArcs(work);
   const A = structuredClone(work.pts), rA = Object.fromEntries(Object.entries(work.circles).map(([id, c]) => [id, c.r]));
-  const contour = contourPoints(doc), gs = groups(work), moves = new Map(), radii = [], loose = [];
+  const gs = groups(work), moves = new Map(), radii = [], loose = [];
   const size = gs.map((g) => {
     const xs = g.map((p) => A[p].x), ys = g.map((p) => A[p].y);
     return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || Math.max(1, ...Object.entries(work.circles).filter(([, c]) => g.includes(c.c)).map(([, c]) => c.r));
@@ -88,7 +95,7 @@ export function freeContour(doc, { solve, finiteInactive, heldPoints }, trials =
   const held = heldPoints(work); // empujar una copia (se calcula de su fuente) sería contradecirla
   const sizeOf = new Map(gs.flatMap((g, i) => g.map((p) => [p, size[i]])));
   // Empuja los grupos idx y anota lo que no vuelve. false si ningún empujón se pudo resolver.
-  const probe = (idx) => {
+  const probe = function* (idx) {
     const push = new Set(idx.flatMap((i) => gs[i]));
     let done = 0;
     const seen = { moves: new Map(), radii: new Map(), loose: new Map() }, hit = (m, k) => m.set(k, (m.get(k) || 0) + 1);
@@ -97,7 +104,8 @@ export function freeContour(doc, { solve, finiteInactive, heldPoints }, trials =
       const R = rng(1000 + 7919 * t), d = structuredClone(work);
       for (const [id, p] of Object.entries(d.pts)) if (!held.has(id) && push.has(id)) { const s = f * sizeOf.get(id), a = 2 * Math.PI * R(), m = s * (0.5 + 0.5 * R()); p.x += m * Math.cos(a); p.y += m * Math.sin(a); }
       for (const c of Object.values(d.circles)) if (push.has(c.c)) c.r *= 1 + f * (0.5 + 0.5 * R());
-      if (!solve(d, []).ok) { f /= 3; continue; } // un empujón menor
+      const ok = solve(d, []).ok; yield;
+      if (!ok) { f /= 3; continue; } // un empujón menor
       done++;
       for (const i of idx) {
         const g = gs[i], tol = TOL * size[i], ids = g.filter((p) => contour.has(p)), m = rigid(ids, g.filter((p) => A[p].fixed), A, d.pts, tol, R);
@@ -121,7 +129,7 @@ export function freeContour(doc, { solve, finiteInactive, heldPoints }, trials =
     return true;
   };
   const all = gs.map((g, i) => i), unknown = [];
-  if (!probe(all)) for (const i of all) if (gs[i].some((p) => contour.has(p)) && !probe([i])) unknown.push(...gs[i].filter((p) => contour.has(p)));
+  if (!(yield* probe(all))) for (const i of all) if (gs[i].some((p) => contour.has(p)) && !(yield* probe([i]))) unknown.push(...gs[i].filter((p) => contour.has(p)));
   const points = [...moves].filter(([p]) => contour.has(p)).map(([id, o]) => ({ id, dir: o.x && o.y ? 'xy' : o.x ? 'x' : 'y', of: contour.get(id) }));
   return { ok: true, total: contour.size, points, radii, loose, unknown, aux: moves.size - points.length };
 }

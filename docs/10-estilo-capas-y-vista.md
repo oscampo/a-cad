@@ -134,9 +134,24 @@ Un color que elegiste a mano para un elemento no cambia con la apariencia. Un tr
 - **Snap al mover:** al arrastrar, el puntero se pega a otros puntos, a puntos medios y al borde de líneas, círculos y arcos que no se mueven. El puntero es el punto que agarras, o el lugar donde agarraste una línea. Un anillo marca dónde se pega. Una línea o un círculo que mueves enteros quedan exactamente tangentes a un círculo, arco o línea cercanos que no se mueven. Con el dedo (modo «Dedo dibuja») aparece además la lupa circular 2x sobre el dedo mientras arrastras, para ver dónde cae la mira. Sin objeto cerca, con el **Imán** activo, caen en la cuadrícula. El snap no crea restricciones.
 - **Tiempo del imán** a intersecciones.
 - **Mostrar u ocultar** restricciones, puntos, cotas y textos.
+- **[Puntos libres](#puntos-libres):** marca los puntos que nada sujeta.
 - **Dedo dibuja.**
 - **Etiquetas del panel.**
 - **Escala de los trazos.**
+
+### Puntos libres
+
+![Puntos libres](icons/free-pts.svg) **Puntos libres** marca en el dibujo los puntos del contorno que ninguna relación ni cota sujeta: los que se deforman al cambiar una variable. Sirve sobre todo en un dibujo paramétrico. Viene apagado, se guarda con cada dibujo y no sale al exportar.
+
+- **Punto hueco de color:** está libre. En un círculo, la marca en el borde indica que su radio está libre.
+- **Punto gris:** sin comprobar, o sin actualizar desde el último cambio.
+- **Punto normal:** está sujeto.
+
+El botón de la barra de estado dice cuántos hay («3 de 40 puntos libres») o **Contorno definido**. Las **partes sin fijar** (se mueven enteras sin deformarse) se cuentan ahí y no se marcan.
+
+Se actualiza solo, un momento después de cada cambio. En los dibujos en que eso pararía la app más de unos 0,3 s seguidos (o al abrir uno con más de 100 relaciones) no se repite solo: el contorno queda en gris, el botón dice **sin actualizar** y al tocarlo se recalcula. Al día, el botón abre el detalle en [Diagnóstico](05-restricciones.md).
+
+**Contorno definido** no asegura que otro valor de una variable tenga solución ni que la forma se conserve: eso se ve probándolo.
 
 **Versión y build.** En la esquina inferior izquierda del dibujo ves en cursiva la **versión de la app y su build**. El build es el commit desde el que se compiló (por ejemplo *v1.6.1 7bc0108*; con «+» si tenía cambios sin commitear). Sirve para saber exactamente qué compilación corre cada dispositivo.
 

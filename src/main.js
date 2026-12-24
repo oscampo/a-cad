@@ -70,7 +70,8 @@ import { setIconSource } from './iconpaths.js';
 setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Linea](icon:line)
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
-import { freeContour, freeCategories, freeSummary } from './freedom.js';
+import { freeContour, freeSteps, freeCategories, freeSummary } from './freedom.js';
+import { freeSig, freeAuto, freeMarks, freeChip } from './freeview.js';
 import { findBlockers } from './blockers.js';
 import { offsetElements, OFFSET_KINDS, splitPair } from './offset.js';
 import { symGroups, symGroupOf, symExpand } from './symmark.js';
@@ -150,7 +151,7 @@ const pointers = new Map();
 let gesture = null;
 let spaceDown = false, shiftDown = false;
 let themeName = ''; // 'light' | 'dark' | 'blueprint' | '' (sigue al sistema)
-let theme = { fg: '#111', bg: '#fff', muted: '#888', grid: '#eee', grid2: '#ddd', accent: '#2563eb', sel: '#f59e0b', warn: '#dc2626' };
+let theme = { fg: '#111', bg: '#fff', muted: '#888', grid: '#eee', grid2: '#ddd', accent: '#2563eb', sel: '#f59e0b', warn: '#dc2626', free: '#c026d3' };
 
 // ---------------------------------------------------------------- utilidades
 const toScreen = (p) => ({ x: p.x * view.s + view.ox, y: view.oy - p.y * view.s });
@@ -203,7 +204,7 @@ function readTheme() {
   themeName = document.documentElement.getAttribute('data-theme') || '';
   const cs = getComputedStyle(document.documentElement);
   const g = (n, d) => cs.getPropertyValue(n).trim() || d;
-  theme = { fg: g('--fg', '#111'), bg: g('--bg', '#fff'), muted: g('--muted', '#888'), grid: g('--grid', '#eee'), grid2: g('--grid2', '#ddd'), accent: g('--accent', '#2563eb'), sel: g('--sel', '#f59e0b'), warn: g('--warn', '#dc2626') };
+  theme = { fg: g('--fg', '#111'), bg: g('--bg', '#fff'), muted: g('--muted', '#888'), grid: g('--grid', '#eee'), grid2: g('--grid2', '#ddd'), accent: g('--accent', '#2563eb'), sel: g('--sel', '#f59e0b'), warn: g('--warn', '#dc2626'), free: g('--free', '#c026d3') };
 }
 const colorOf = (c, o) => (!c || c === 'auto' ? o.fg : c);
 
@@ -212,18 +213,19 @@ function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 150) un
 function rollback() { if (undoStack.length) { lastTry = { at: Date.now(), antes: undoStack[undoStack.length - 1], intento: snapshot() }; doc = unsnap(undoStack.pop(), doc.assets); } updateButtons(); }
 // la capa actual no se deshace: sigue siendo la que elegiste (si todavia existe y esta encendida)
 function keepLayer(cl) { doc.curLayer = cl && doc.layers?.[cl]?.on ? cl : null; }
+const keepFree = (on) => { if (on) doc.showFree = true; else delete doc.showFree; }; // tampoco el interruptor «Puntos libres»: es de la vista
 function undo() {
   endTextLive();
   if (sim) stopSim();
   if (!undoStack.length) return;
-  const cl = doc.curLayer; redoStack.push(snapshot()); doc = unsnap(undoStack.pop(), doc.assets); keepLayer(cl);
+  const cl = doc.curLayer, sf = doc.showFree; redoStack.push(snapshot()); doc = unsnap(undoStack.pop(), doc.assets); keepLayer(cl); keepFree(sf);
   pending = null; sel = sel.filter(exists); afterChange();
 }
 function redo() {
   endTextLive();
   if (sim) stopSim();
   if (!redoStack.length) return;
-  const cl = doc.curLayer; undoStack.push(snapshot()); doc = unsnap(redoStack.pop(), doc.assets); keepLayer(cl);
+  const cl = doc.curLayer, sf = doc.showFree; undoStack.push(snapshot()); doc = unsnap(redoStack.pop(), doc.assets); keepLayer(cl); keepFree(sf);
   pending = null; sel = sel.filter(exists); afterChange();
 }
 function exists(s) {
@@ -521,7 +523,7 @@ function regenGen() {
 // Al terminar de cargar el motor de calculo simbolico (se descarga la primera vez que un texto usa «expr==»): las salidas que mostraban
 // «…» y las funciones definidas con «==» se recalculan. Como afterChange, pero sin tocar lo aleatorio ni guardar (el dibujo no cambio).
 onSymReady(() => { scheduleGraphs(); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } draw(); renderTree(); });
-function afterChange() { updateCenterlines(doc); syncMarkAxes(doc); updateMarkAxes(doc); updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); draw(); renderTree(); }
+function afterChange() { updateCenterlines(doc); syncMarkAxes(doc); updateMarkAxes(doc); updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); updateFree(); draw(); renderTree(); }
 
 // Un boton de restriccion solo se activa si la seleccion actual le sirve (mismas reglas que applyCon).
 function updateEnabled() {
@@ -1250,7 +1252,7 @@ function shownPoints() {
   const out = new Set();
   for (const id of Object.keys(doc.pts)) {
     if (hidden.has(id) || mka.has(id)) continue; // los puntos de los ejes de las marcas de centro no se muestran
-    if (opts.pts || selTx.has(id) || selSp.has(id) || isSel('pt', id)) out.add(id);
+    if (opts.pts || selTx.has(id) || selSp.has(id) || isSel('pt', id) || freeOn()?.free.has(id)) out.add(id);
   }
   return out;
 }
@@ -1836,12 +1838,17 @@ export function render(c, W, H, v, o) {
   if (o.texts !== false) drawTexts(c, o);
   if (o.cons || o.dims) drawConstraints(c, o);
   if (o.ui) {
-    const shown = shownPoints();
+    const shown = shownPoints(), fr = freeOn();
+    if (fr) for (const [id, ci] of shownEntries(doc, 'circles')) { // un radio libre no tiene punto propio: su marca va en el borde
+      if (!fr.radii.includes(id)) continue;
+      const q = toScreen({ x: doc.pts[ci.c].x + ci.r, y: doc.pts[ci.c].y }); freeRing(c, q);
+    }
     for (const [id, p] of Object.entries(doc.pts)) {
       if (!shown.has(id)) continue;
       const s = toScreen(p);
       const selp = isSel('pt', id) || sel.some((x) => x.k === 'tx' && doc.texts[x.id]?.pt === id);
-      c.fillStyle = selp ? theme.sel : p.color && p.color !== 'auto' ? p.color : o.fg;
+      if (!selp && fr?.free.has(id)) { freeRing(c, s); continue; }
+      c.fillStyle = selp ? theme.sel : fr?.gray.has(id) ? theme.muted : p.color && p.color !== 'auto' ? p.color : o.fg;
       if (isMark(doc, id)) { // marca de referencia: una x
         const r = (selp ? 5.5 : 4.5) * dpr, x0 = s.x * dpr, y0 = s.y * dpr;
         c.save(); c.strokeStyle = c.fillStyle; c.lineWidth = 2 * dpr; c.lineCap = 'round';
@@ -1857,6 +1864,54 @@ export function render(c, W, H, v, o) {
   c.restore();
   view = saveView;
 }
+
+// ---- Puntos libres a la vista (doc.showFree; freeview.js): el resultado, para que dibujo vale (sig) y lo que tardo su trozo mas largo. Se recalcula en una pausa si es
+// rapido; si no, queda en gris hasta tocar el boton de la barra de estado. Cambiar de dibujo lo borra (loadDoc).
+let free = { res: null, sig: null, ms: null, marks: null, stale: false }, freeTimer = 0, freeJob = null, solverOn = false;
+const freeOn = () => (doc.showFree ? free.marks : null);
+function freeRing(c, s) { // punto hueco: se distingue tambien sin el color
+  c.save(); c.setLineDash([]); c.fillStyle = theme.bg; c.strokeStyle = theme.free; c.lineWidth = 2 * dpr;
+  c.beginPath(); c.arc(s.x * dpr, s.y * dpr, 4.5 * dpr, 0, 7); c.fill(); c.stroke(); c.restore();
+}
+function freeShow(busy = false) {
+  const b = $('freeChip'); b.hidden = !doc.showFree;
+  if (doc.showFree) b.textContent = freeChip(free.res, { stale: free.stale, busy });
+  $('tFree').setAttribute('aria-pressed', String(!!doc.showFree));
+}
+function updateFree() { // tras cada cambio: si ya no vale lo calculado, se programa o se avisa
+  if (sim) return; // la simulacion mueve el dibujo y agrega sus restricciones: vale lo de antes de empezar
+  const sig = doc.showFree ? freeSig(doc) : null;
+  if (freeJob && freeJob.sig === sig) return; // el calculo en curso sigue valiendo
+  freeJob = null; clearTimeout(freeTimer);
+  if (sig !== null && sig === free.sig) { if (free.stale) { free.stale = false; free.marks = freeMarks(doc, free.res, false); } } // deshacer hasta lo ya calculado
+  else if (sig !== null) {
+    if (freeAuto(doc, free.ms)) freeTimer = setTimeout(freeIdle, 500);
+    else { free.stale = true; free.marks = freeMarks(doc, null, true); }
+  }
+  freeShow(sig !== null && sig !== free.sig && !free.stale); // a la espera de la pausa no se afirma nada
+}
+function freeIdle() { // nunca a mitad de un gesto
+  if (drag || gesture || !solverOn) { freeTimer = setTimeout(freeIdle, 500); return; }
+  freeRun();
+}
+function freeRun() {
+  if (!doc.showFree || sim) return;
+  freeJob = { sig: freeSig(doc), it: freeSteps(doc, { solve, finiteInactive, heldPoints }), ms: 0 };
+  freeStep(freeJob);
+}
+function freeStep(job) { // una resolucion por trozo; entre dos, la app responde. Un cambio del dibujo lo cancela (updateFree)
+  if (job !== freeJob) return;
+  if (drag || gesture || sim) { freeTimer = setTimeout(freeStep, 100, job); return; }
+  const t0 = performance.now();
+  let s; try { s = job.it.next(); } catch { s = { done: true, value: { ok: false } }; }
+  job.ms = Math.max(job.ms, performance.now() - t0);
+  takeLastFail(); // sus intentos fallidos no son fallos del usuario
+  if (!s.done) { freeTimer = setTimeout(freeStep, 0, job); return; }
+  freeJob = null;
+  free = { res: s.value, sig: job.sig, ms: job.ms, stale: false, marks: freeMarks(doc, s.value, false) };
+  freeShow(); draw();
+}
+const freeNow = () => { freeJob = null; clearTimeout(freeTimer); freeShow(true); setTimeout(freeRun, 30); }; // deja pintar el aviso
 
 function drawGrid(c, W, H) {
   const g = gridStep();
@@ -5327,6 +5382,7 @@ function loadDoc(d) {
   if (nDec) setTimeout(() => toast(`El dibujo no tenía indicador decimal: queda en punto (${nDec} fórmula${nDec > 1 ? 's' : ''} reescrita${nDec > 1 ? 's' : ''})`), 3200);
   if (!(doc.tEnd > 0)) { const m = Math.max(0, ...Object.values(doc.graphs || {}).map((g) => Number(g.t1) || 0)); if (m > 0) doc.tEnd = m; } // dibujos anteriores: el tiempo final de sus graficas
   for (const g of Object.values(doc.graphs || {})) delete g.t1; // una grafica ya no tiene tiempo final propio: lo define el reproductor
+  free = { res: null, sig: null, ms: null, marks: null, stale: false }; freeJob = null; clearTimeout(freeTimer);
   undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null; refreshTabs(); opts.tabOrd = Date.now(); // un dibujo abierto, nuevo o de un ejemplo ocupa una pestaña nueva, al final
   setAngleMode(doc);
   fillDimUnits(doc); // cotas guardadas como «2'cm»: la etiqueta dice «2 cm»
@@ -7955,6 +8011,8 @@ toggle('tLock', 'lock'); toggle('tDSnap', 'dsnap');
 for (const [id, key, min, max, def] of [['intMs', 'intMs', 0, 2000, 80], ['lockDeg', 'lockDeg', 1, 90, 45]]) {
   $(id).onchange = (e) => { const v = Number(String(e.target.value).replace(',', '.')); opts[key] = Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def; e.target.value = String(opts[key]); persist(); draw(); };
 } toggle('tPts', 'pts'); toggle('tDims', 'dims'); toggle('tTexts', 'texts');
+$('tFree').onclick = () => { if (sim) { toast('Detén la simulación para dibujar o editar'); return; } keepFree(!doc.showFree); updateFileTag(); persist(); if (doc.showFree && free.sig !== freeSig(doc)) freeNow(); else { updateFree(); draw(); } };
+$('freeChip').onclick = () => { if (freeJob) return; if (free.sig !== freeSig(doc)) { freeNow(); return; } $('diagBtn').onclick(); diagFree = free.res; diagRender(); }; // al dia: el detalle, en Diagnostico
 $('tLabels').onclick = () => { opts.labels = !opts.labels; applyLabels(); persist(); };
 function applyLabels() {
   document.body.classList.toggle('nolabels', !opts.labels);
@@ -8728,12 +8786,12 @@ async function boot() {
   hydrateIcons(); wireGroups(); wireLongPressHints(); wireSections(); applyLabels(); applyChrome(); updateEnabled();
   initLang(); // idioma guardado en este dispositivo: traduce la interfaz ya escrita
   setTool('select');
-  try { await initSolver(wasmUrl); onSolverAbort(() => {
+  try { await initSolver(wasmUrl); solverOn = true; onSolverAbort(() => {
     solverAbortAt = Date.now(); failMute = true; toast(OOM_MSG, 9000); failMute = false;
     const n = failList.at(-1), intento = snapshot(), antes = undoStack.at(-1) || intento;
     setTimeout(() => { if (failList.at(-1) === n) { lastTry = { at: Date.now(), antes, intento }; noteFail(OOM_MSG); } }, 0); // si la accion no dio su propio aviso
   }); } catch (err) { toast('No cargó el solver: ' + err.message); }
-  syncPanel(); updateButtons(); resize();
+  syncPanel(); updateButtons(); updateFree(); resize();
   if (graphHold) toast(`La página se cerró al calcular una gráfica (avance ${Math.round((graphHold.p || 0) * 100)} %, ${Math.round((graphHold.ms || 0) / 100) / 10} s). Las gráficas quedan en pausa: toca una para calcularla.`);
   if (!Object.keys(doc.pts).length) fitView();
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !PREVIEW) { // una vista previa no registra el suyo: comparte el cache con el de la version real
