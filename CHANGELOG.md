@@ -90,6 +90,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Puntos libres** contaba de menos en dibujos difíciles: daba por sujetos puntos que ceden muy poco. Ahora los confirma uno a uno si hace falta, y lo que no puede confirmar sale como sin comprobar.
 - **Redundantes**: una coincidencia que ubica el punto de contacto de una tangencia ya no se da por redundante. Al quitarla, ese punto quedaba libre; y al agregarla, se descartaba.
 - **Cotas diminutas**: con «Cotas con la letra de los textos» desactivada, una cota nueva podía salir ilegible porque tomaba como píxeles un tamaño elegido con la opción activada. Las que ya quedaron así se ven bien al abrir el dibujo.
 - **Tangencia entre elementos que ya comparten el punto de contacto** (arcos encadenados por sus extremos, línea y arco con extremo común, extremo apoyado sobre el otro elemento o unido por una coincidencia): cambiar una cota o una variable se rechazaba con «entra en conflicto con otras restricciones» aunque el cambio cabía, y la tangencia podía darse por redundante sin serlo. Vale también para los dibujos que ya la tenían, sin editarlos. Como esas tangencias ocultaban redundancias reales, **Buscar redundantes** puede encontrar ahora algunas que antes no salían.
