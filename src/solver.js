@@ -1215,7 +1215,7 @@ function runSolve0(prims) {
   }
   const t3 = performance.now();
   perfStats.push += t1 - t0; perfStats.solve += t2 - t1; perfStats.read += t3 - t2;
-  return { status, conflicts, redundant, pts, circles, arcs, params };
+  return { status, conflicts, redundant, pts, circles, arcs, params, dof: g.gcs.dof() };
 }
 
 // Marca de referencia: un punto con p.mark = id de una linea. El solver la trata como fija mientras resuelve; despues de cada
@@ -1325,8 +1325,17 @@ export function redundantCons(doc) {
     const ids = conPrims(doc, id, k).map((q) => q.id);
     if (ids.length && ids.every((q) => red.has(q))) out.push(id);
   }
-  return out;
+  // Una coincidencia puede ser ademas la que dice donde se tocan dos curvas tangentes (contactPoint): sin ella la tangencia ya no fija ese
+  // punto y queda libre, aunque su propia ecuacion sobre. Esas solo se ofrecen si al quitarlas no aparece ningun grado de libertad.
+  return out.filter((id) => {
+    if (!CONTACT.has(doc.cons[id].t)) return true;
+    const { [id]: gone, ...cons } = doc.cons, d = { ...doc, cons };
+    const tan = Object.values(cons).filter((k) => (k.t === 'TANLC' || k.t === 'TANCC') && !k.ref && !k.finite);
+    if (!tan.some((k) => contactPoint(doc, k) !== contactPoint(d, k))) return true;
+    return solveLoop(d, null, null, withOff(prepare(d), finiteOff(d))).dof === res.dof;
+  });
 }
+const CONTACT = new Set(['PONL', 'PONC', 'COI']);
 
 // Lo que se acaba de agregar (ids de doc.cons) y el dibujo ya implicaba, porque el solver lo da por redundante: una cota pasa a ser
 // de referencia (mide, no restringe) y una relacion se quita. Asi el dibujo no acumula redundantes, que obligan a resolver dos veces
