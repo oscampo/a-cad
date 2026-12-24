@@ -35,4 +35,14 @@ t('un circulo con lp < 0 se refleja como antes (sin marca ni hombro)', () => {
   const k = addCon(d, { t: 'RAD', refs: [ci], v: 10, ref: true }); d.cons[k].ang = 0.5; d.cons[k].lp = -3;
   const L = layoutDim(d, d.cons[k], view); assert.equal(L.lines.length, 1);
 });
+t('la marca + va en el centro del arco con el texto dentro, fuera o por el centro; no se duplica con la marca de centro', () => {
+  const { d, k } = mk(), arc = d.cons[k].refs[0];
+  const plus = () => layoutDim(d, d.cons[k], view).lines.filter((l) => near(l[0], -l[2]) && near(l[1], -l[3])).length;
+  for (const lp of [undefined, 8, 24, -6]) { if (lp === undefined) delete d.cons[k].lp; else d.cons[k].lp = lp; assert.equal(plus(), 2, 'lp ' + lp); }
+  d.arcs[arc].cm = true; assert.equal(plus(), 0);
+});
+t('un tamaño de letra que no es de pantalla (0,125 guardado como px) no deja la cota diminuta', () => {
+  const { d, k } = mk();
+  for (const [fs, px] of [[0.125, 12], [4.233, 12], [6, 6], [20, 20], [undefined, 12]]) { d.cons[k].fs = fs; assert.equal(layoutDim(d, d.cons[k], view).label.px, px); }
+});
 console.log(`\n${passed} pruebas de radio pasaron`);

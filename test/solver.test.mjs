@@ -1098,9 +1098,9 @@ t('cotas de radio y diametro (ANSI): dentro = linea por el interior; fuera = lla
   // radio de arco: dentro, una flecha desde el centro; fuera, llamada
   const arc = addArc(d, c, e, addPoint(d, 0, 10), 10, {});
   const ra = layoutDim(d, { t: 'RAD', refs: [arc], v: 10, lp: 5, ang: Math.PI / 4 }, VIEW);
-  assert.equal(ra.arrows.length, 1); assert.equal(ra.lines.length, 1);
+  assert.equal(ra.arrows.length, 1); assert.equal(ra.lines.length, 3, 'linea y marca + en el centro');
   const rb = layoutDim(d, { t: 'RAD', refs: [arc], v: 10, lp: 14, ang: Math.PI / 4 }, VIEW);
-  assert.equal(rb.lines.length, 2); assert.ok(rb.arrows[0].dx * Math.cos(Math.PI / 4) < 0 || rb.arrows[0].dx < 0);
+  assert.equal(rb.lines.length, 4, 'llamada, tramo y marca +'); assert.ok(rb.arrows[0].dx * Math.cos(Math.PI / 4) < 0 || rb.arrows[0].dx < 0);
 });
 
 

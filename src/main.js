@@ -24,7 +24,7 @@ import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, appl
 import { alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
-import { lblToField, fieldToLbl, layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
+import { lblToField, fieldToLbl, layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, fsPx, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
 import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './vectors.js';
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
@@ -4778,13 +4778,13 @@ function askLeader(k, isNew) {
 }
 
 // Tamaño de letra de una cota nueva: el del menú de estilo (12 px no se guarda)
-const newFs = () => ({ ...(!doc.dimText && cur.dimFs && cur.dimFs !== DIM_FS ? { fs: cur.dimFs } : {}), ...(newTxFont() ? { font: newTxFont() } : {}) }); // lo de una cota nueva: tamaño (con la letra de los textos, el del documento) y fuente
+const newFs = () => ({ ...(!doc.dimText && fsPx(cur.dimFs) !== DIM_FS ? { fs: cur.dimFs } : {}), ...(newTxFont() ? { font: newTxFont() } : {}) }); // lo de una cota nueva: tamaño (con la letra de los textos, el del documento) y fuente
 // Fuente y altura de lo nuevo: lo elegido sin seleccion en el panel de estilo, o lo predeterminado del archivo (doc.txtFont, doc.txtH), o lo ultimo usado
 const newTxFont = () => cur.tx.font ?? globalDoc().txtFont;
 const newTxH = () => cur.tx.h ?? (globalDoc().txtH > 0 ? globalDoc().txtH : niceHeight());
 // Letra de las cotas como la de los textos (doc.dimText): se muestra en pt con página y en unidades del dibujo sin ella; sin el ajuste, en px
 const dimFsUnit = () => (doc.dimText ? (globalDoc().page ? 'pt' : '') : 'px');
-const dimFsShow = (k) => (!doc.dimText ? (k?.fs || DIM_FS) : globalDoc().page ? ptOf(dimH(doc, k)) : Math.round(dimH(doc, k) * 1000) / 1000);
+const dimFsShow = (k) => (!doc.dimText ? fsPx(k?.fs) : globalDoc().page ? ptOf(dimH(doc, k)) : Math.round(dimH(doc, k) * 1000) / 1000);
 const dimFsRead = (v) => (globalDoc().page ? v * ptU() : v); // de lo que se escribe (pt o unidades) a unidades del dibujo
 const dimFsLabel = (base) => base + (dimFsUnit() ? ` (${dimFsUnit()})` : '');
 
@@ -4952,7 +4952,7 @@ async function editMech(id) {
 // textos y rellenos; el tipo de linea y el grosor, a los gráficos; la fuente y la altura, solo al texto. La letra de las cotas es aparte.
 const hasTxDefault = (prop) => (prop === 'font' && doc.txtFont !== undefined) || (prop === 'h' && doc.txtH > 0);
 function applyStyle(prop, value) {
-  if (!(sel.length && hasTxDefault(prop))) { if (prop === 'font' || prop === 'h' || prop === 'anchor') cur.tx[prop] = value; else cur[prop] = value; } // y queda como lo de lo nuevo
+  if (!(sel.length && hasTxDefault(prop)) && !(prop === 'dimFs' && doc.dimText)) { if (prop === 'font' || prop === 'h' || prop === 'anchor') cur.tx[prop] = value; else cur[prop] = value; } // y queda como lo de lo nuevo (la letra de cotas en pt o unidades, no: cur.dimFs va en px)
   let touched = false;
   if (sel.length) pushUndo();
   if (prop in STYLE_PROPS) touched = applyStyleProp(doc, sel, prop, value) > 0;
@@ -5046,7 +5046,7 @@ function syncPanel() {
   { const stA = styleState(doc, sel, 'anchor'); $('stAnchorRow').hidden = !stA.n; for (const b of $('stAnchor').children) b.setAttribute('aria-pressed', String(!stA.mixed && b.dataset.a === stA.value)); } // varios anclajes: ninguno marcado
   if (stF.n && !stF.mixed) $('stFont').value = stF.value || '';
   if (stH.n) { $('stHLabel').textContent = doc.page ? 'Altura (pt)' : 'Altura'; $('stH').value = stH.mixed ? '' : String(doc.page ? ptOf(stH.value) : Math.round(stH.value * 1000) / 1000); $('stH').placeholder = stH.mixed ? '(varios)' : ''; }
-  { const dk = sel.map((s) => (s.k === 'co' ? doc.cons[s.id] : null)).find((k) => k && k.v !== undefined); $('dimFs').value = String(dk ? dimFsShow(dk) : doc.dimText ? dimFsShow(null) : cur.dimFs || DIM_FS); $('dimFsLabel').textContent = dimFsLabel('Letra de cotas'); } // la de la cota seleccionada o la de las nuevas
+  { const dk = sel.map((s) => (s.k === 'co' ? doc.cons[s.id] : null)).find((k) => k && k.v !== undefined); $('dimFs').value = String(dk ? dimFsShow(dk) : doc.dimText ? dimFsShow(null) : fsPx(cur.dimFs)); $('dimFsLabel').textContent = dimFsLabel('Letra de cotas'); } // la de la cota seleccionada o la de las nuevas
   panelColor = stC.mixed ? '' : sv.color || 'auto'; // varios colores: ninguna muestra marcada
   panelPicker?.refresh();
   if (hat) { $('hKind').value = hat.kind; $('hAngle').value = hat.angle; $('hSpace').value = hat.spacing; $('hAlpha').value = hat.alpha; }
@@ -7668,7 +7668,7 @@ $('dimFs').onchange = (e) => {
     if (sel.some((s) => s.k === 'co' && doc.cons[s.id]?.v !== undefined)) { applyStyle('dimFs', f); return; }
     pushUndo(); doc.dimH = dimFsRead(f); afterChange(); return;
   }
-  const r = Math.round(f); if (r >= 6 && r <= 48) applyStyle('dimFs', r); else e.target.value = String(cur.dimFs || DIM_FS);
+  const r = Math.round(f); if (r >= 6 && r <= 48) applyStyle('dimFs', r); else e.target.value = String(fsPx(cur.dimFs));
 };
 $('docDimText').onchange = (e) => { pushUndo(); if (e.target.checked) { doc.dimText = true; if (!(doc.dimH > 0)) doc.dimH = newTxH(); } else delete doc.dimText; afterChange(); };
 $('ltype').onchange = (e) => applyStyle('ltype', e.target.value);
