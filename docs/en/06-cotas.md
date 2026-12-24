@@ -1,4 +1,4 @@
-<!-- es: 71e70b7d60 -->
+<!-- es: abdfdcf2aa -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -59,7 +59,9 @@ They follow the ANSI standard:
 
 - **Text inside:** the dimension line runs through the interior.
 - **Text outside:** a radial leader with the arrow touching from outside.
-- **Leader through the center** (arcs only): drag the text **inside the circle, toward the side where there is no arc**. The arrow stays on the arc, the line runs through the center (with its "+" mark) and continues to a horizontal landing with the text, as in SolidWorks.
+- **Leader through the center** (arcs only): drag the text **inside the circle, toward the side where there is no arc**. The arrow stays on the arc, the line runs through the center and continues to a horizontal landing with the text, as in SolidWorks.
+
+The radius dimension of an arc always marks the **center** with a "+", wherever the text is. If the arc already has its [center mark](#center-mark), only that one is shown.
 
 ## Scaled dimension
 

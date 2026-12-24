@@ -11,7 +11,10 @@ import { parseUnit, unitsVersion, unitsPerM, drawUnit } from './units.js';
 export const ARROW = 12; const ARROW0 = ARROW; export const ARROW_HW = 1 / 6; // media base = largo / 6
 // Tamaño de la letra de una cota (k.fs, en px; por defecto 12): flechas y separaciones escalan con ella
 export const DIM_FS = 12;
-export const dimGain = (k) => (k?.fs > 0 ? k.fs / DIM_FS : 1);
+// Fuera de 6 a 48 px no es un tamaño de letra en pantalla (una altura en unidades del dibujo guardada por error, p. ej. 0,125): se usa el de por defecto
+export const FS_MIN = 6, FS_MAX = 48;
+export const fsPx = (fs) => (fs >= FS_MIN && fs <= FS_MAX ? fs : DIM_FS);
+export const dimGain = (k) => fsPx(k?.fs) / DIM_FS;
 // Cotas con la letra de los textos (doc.dimText, en Configuracion): la altura va en unidades del dibujo, como la de un texto
 // (k.th, o la del documento, doc.dimH) y todo escala con el zoom. Sin el ajuste, k.fs en px de pantalla (como antes).
 export const DIM_H0 = 3.5; // altura por defecto (mm) si el documento no tiene una
@@ -544,9 +547,9 @@ function layoutDimBase(doc, k, view) {
     const d = { x: Math.cos(ang), y: -Math.sin(ang) }, nrm = { x: -d.y, y: d.x };
     const P = { x: C.x + d.x * rs, y: C.y + d.y * rs };
     if (through) {
-      // flecha en el arco, linea por el centro (marca «+») hasta E, tramo horizontal y texto
-      const E = { x: C.x + d.x * lp, y: C.y + d.y * lp }, side = d.x > 0 ? -1 : 1, E2 = { x: E.x + side * 10, y: E.y }, m = 4 * G;
-      out.lines.push([P.x, P.y, E.x, E.y], [E.x, E.y, E2.x, E2.y], [C.x - m, C.y, C.x + m, C.y], [C.x, C.y - m, C.x, C.y + m]);
+      // flecha en el arco, linea por el centro hasta E, tramo horizontal y texto
+      const E = { x: C.x + d.x * lp, y: C.y + d.y * lp }, side = d.x > 0 ? -1 : 1, E2 = { x: E.x + side * 10, y: E.y };
+      out.lines.push([P.x, P.y, E.x, E.y], [E.x, E.y, E2.x, E2.y]);
       out.arrows.push({ x: P.x, y: P.y, dx: d.x, dy: d.y });
       out.label = { x: E2.x + side * 1, y: E2.y, text, edge: side > 0 ? 'l' : 'r' };
     } else if (lp > rs + 2) {
@@ -569,6 +572,9 @@ function layoutDimBase(doc, k, view) {
       out.label = { x: L.x + nrm.x * 11 * G, y: L.y + nrm.y * 11 * G, text };
     }
     if (arc) {
+      // marca «+» en el centro, este donde este el texto (si el arco ya lleva su marca de centro, basta con esa)
+      const m = 4 * G;
+      if (!arc.cm) out.lines.push([C.x - m, C.y, C.x + m, C.y], [C.x, C.y - m, C.x, C.y + m]);
       // si la cota cae fuera del tramo, prolonga el arco con una linea de extension
       const g = arcOf(doc, arc);
       if (!inSweep(Cm, g.a0, g.sweep, { x: Cm.x + Math.cos(ang), y: Cm.y + Math.sin(ang) }, 1e-6)) {
