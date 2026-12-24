@@ -1,7 +1,7 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { addCenterline, updateCenterlines } from './centerline.js';
-import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
+import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, heldPoints, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -7880,7 +7880,7 @@ $('failSave').onclick = () => saveFails(failList);
 $('diagBtn').onclick = () => { $('failSave').hidden = !failList.length; $('failCount').textContent = failList.length; diagRed = null; diagFree = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagFree').onclick = () => {
   $('diagSum').textContent = 'Buscando puntos libres (puede tardar unos segundos en un dibujo grande)…';
-  setTimeout(() => { try { diagFree = freeContour(doc, { solve, finiteInactive }); } catch { diagFree = null; toast('No se pudo calcular'); } diagRender(); }, 30); // deja pintar el aviso
+  setTimeout(() => { try { diagFree = freeContour(doc, { solve, finiteInactive, heldPoints }); } catch { diagFree = null; toast('No se pudo calcular'); } diagRender(); }, 30); // deja pintar el aviso
 };
 $('diagRed').onclick = () => {
   $('diagSum').textContent = 'Buscando restricciones redundantes y contradictorias (puede tardar si el dibujo no resuelve)…';

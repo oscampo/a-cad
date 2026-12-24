@@ -1,12 +1,12 @@
 // Puntos libres del contorno (freedom.js)
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addCircle, addArc, addCon } from '../src/model.js';
-import { initSolver, solve, finiteInactive } from '../src/solver.js';
+import { initSolver, solve, finiteInactive, heldPoints } from '../src/solver.js';
 import { freeContour, freeCategories, freeSummary } from '../src/freedom.js';
 await initSolver();
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
-const run = (d) => { const b = JSON.stringify(d), r = freeContour(d, { solve, finiteInactive }); assert.equal(JSON.stringify(d), b, 'no modifica el dibujo'); return r; };
+const run = (d) => { const b = JSON.stringify(d), r = freeContour(d, { solve, finiteInactive, heldPoints }); assert.equal(JSON.stringify(d), b, 'no modifica el dibujo'); return r; };
 const ids = (r) => r.points.map((p) => p.id).sort();
 function rect(fix = true) {
   const d = newDoc(), p = [[0, 0], [40, 0], [40, 20], [0, 20]].map(([x, y]) => addPoint(d, x, y)), l = p.map((a, i) => addLine(d, a, p[(i + 1) % 4], {}));
@@ -48,6 +48,15 @@ t('cota que llega a un punto apoyado en lo alto de un arco, sin tangencia: el ce
   assert.ok(ids(run(d)).includes(c));
   addCon(d, { t: 'TANLC', refs: [l, ar] });
   assert.deepEqual(run(d).points, []);
+});
+t('círculo dividido en dos y en tres arcos, y copias de una matriz: se comprueban igual', () => {
+  for (const n of [2, 3]) for (const radio of [true, false]) {
+    const d = newDoc(), c = addPoint(d, 0, 0), ps = [...Array(n)].map((_, i) => addPoint(d, 10 * Math.cos(2 * Math.PI * i / n), 10 * Math.sin(2 * Math.PI * i / n)));
+    const ar = ps.map((p, i) => addArc(d, c, p, ps[(i + 1) % n], 10, {})); d.pts[c].fixed = true;
+    if (radio) addCon(d, { t: 'RAD', refs: [ar[n - 1]], v: 10 }); // la cota está en el arco que cierra
+    ps.forEach((p, i) => { const e = addPoint(d, 20 * Math.cos(2 * Math.PI * i / n), 20 * Math.sin(2 * Math.PI * i / n)); d.pts[e].fixed = true; addCon(d, { t: 'PONL', refs: [p, addLine(d, c, e, { ltype: 'eje' })] }); });
+    const r = run(d); assert.deepEqual(r.unknown, []); assert.equal(r.points.length, radio ? 0 : n, `${n} arcos, radio ${radio}`);
+  }
 });
 t('un dibujo que no resuelve no da un resultado falso', () => {
   const { d, p } = rect(); addCon(d, { t: 'DIST', refs: [p[3], p[2]], v: 55 });

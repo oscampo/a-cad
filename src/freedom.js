@@ -1,7 +1,7 @@
 // Puntos libres del contorno: lo que puede moverse sin romper ninguna relación ni cota, y por tanto se deforma al cambiar una variable. Se mueve un
 // poco cada punto de una copia y se resuelve: lo que está determinado vuelve a su sitio; lo libre se queda en otro. Son unas pocas resoluciones para
 // todo el dibujo, en vez de una o dos por punto. Es una prueba local: que nada esté libre no asegura que otro valor de una cota tenga solución.
-// Sin DOM: el solver entra por parámetro (solve, finiteInactive). Lo prueba test/freedom.test.mjs.
+// Sin DOM: el solver entra por parámetro (solve, finiteInactive, heldPoints). Lo prueba test/freedom.test.mjs.
 const AUX = new Set(['eje', 'constructiva']);
 const isAux = (o) => !!(o.mc || o.cl || AUX.has(o.ltype));
 
@@ -31,6 +31,22 @@ function groups(doc) {
   return [...m.values()];
 }
 
+// Arcos que cierran un círculo que otros ya dan (las dos mitades de uno dividido: mismo centro y los extremos ya unidos por arcos de ese centro). Sus
+// reglas repiten las de los demás y, empezando fuera de sitio, el solver las da por conflicto. En la copia se quitan y sus relaciones pasan a otro de ellos.
+function dropClosingArcs(d) {
+  const par = new Map(), first = new Map(), swap = new Map(), find = (p) => { while (par.has(p)) p = par.get(p); return p; };
+  for (const [id, o] of Object.entries(d.arcs)) {
+    const a = find(o.c + ' ' + o.a), b = find(o.c + ' ' + o.b), f = first.get(a) || first.get(b) || id;
+    if (a === b) { if (f !== id) { swap.set(id, f); delete d.arcs[id]; } continue; }
+    par.set(a, b); first.set(b, f);
+  }
+  if (swap.size) for (const [id, k] of Object.entries(d.cons)) {
+    if (!k.refs.some((x) => swap.has(x))) continue;
+    k.refs = k.refs.map((x) => swap.get(x) || x);
+    if (new Set(k.refs).size < k.refs.length) delete d.cons[id]; // relacionaba dos trozos del mismo círculo
+  }
+}
+
 const PUSH = 1e-3, TOL = 5e-8; // empujón y tolerancia, relativos al tamaño del grupo. Lo determinado vuelve con error de ~1e-14; un punto que solo cede en
 // segundo orden (el centro de un arco cuya cota llega a un punto apoyado en lo alto, sin tangencia) se aparta ~PUSH²: por eso la tolerancia es tan chica.
 const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -56,18 +72,20 @@ function rigid(ids, fixed, A, B, tol, R) {
 
 // -> { ok: false } si el dibujo no resuelve, o { ok, total, points: [{ id, dir: 'x' | 'y' | 'xy', of }], radii: [círculos], loose: [grupos sin fijar], unknown, aux }
 //    total: puntos del contorno; unknown: los de grupos que no se pudieron probar; aux: puntos libres que no son del contorno (ejes, constructivas, marcas, textos)
-export function freeContour(doc, { solve, finiteInactive }, trials = 3) {
+export function freeContour(doc, { solve, finiteInactive, heldPoints }, trials = 3) {
   const work = structuredClone(doc), off = finiteInactive ? finiteInactive(work) : new Set();
   for (const id of Object.keys(work.cons)) { // «solo dentro de los límites»: vale lo que vale ahora; al mover los puntos no se suelta ni se engancha
     if (off.has(id)) delete work.cons[id]; else if (work.cons[id].finite) { delete work.cons[id].finite; delete work.cons[id].stop; }
   }
   if (!solve(work, []).ok) return { ok: false };
+  dropClosingArcs(work);
   const A = structuredClone(work.pts), rA = Object.fromEntries(Object.entries(work.circles).map(([id, c]) => [id, c.r]));
-  const contour = contourPoints(work), gs = groups(work), moves = new Map(), radii = [], loose = [];
+  const contour = contourPoints(doc), gs = groups(work), moves = new Map(), radii = [], loose = [];
   const size = gs.map((g) => {
     const xs = g.map((p) => A[p].x), ys = g.map((p) => A[p].y);
     return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || Math.max(1, ...Object.entries(work.circles).filter(([, c]) => g.includes(c.c)).map(([, c]) => c.r));
   });
+  const held = heldPoints(work); // empujar una copia (se calcula de su fuente) sería contradecirla
   const sizeOf = new Map(gs.flatMap((g, i) => g.map((p) => [p, size[i]])));
   // Empuja los grupos idx y anota lo que no vuelve. false si ningún empujón se pudo resolver.
   const probe = (idx) => {
@@ -77,7 +95,7 @@ export function freeContour(doc, { solve, finiteInactive }, trials = 3) {
     for (let t = 0, f = PUSH; t < trials * 3 && done < trials; t++) {
       if (!done && t >= trials * 2) break;
       const R = rng(1000 + 7919 * t), d = structuredClone(work);
-      for (const [id, p] of Object.entries(d.pts)) if (!p.fixed && push.has(id)) { const s = f * sizeOf.get(id), a = 2 * Math.PI * R(), m = s * (0.5 + 0.5 * R()); p.x += m * Math.cos(a); p.y += m * Math.sin(a); }
+      for (const [id, p] of Object.entries(d.pts)) if (!held.has(id) && push.has(id)) { const s = f * sizeOf.get(id), a = 2 * Math.PI * R(), m = s * (0.5 + 0.5 * R()); p.x += m * Math.cos(a); p.y += m * Math.sin(a); }
       for (const c of Object.values(d.circles)) if (push.has(c.c)) c.r *= 1 + f * (0.5 + 0.5 * R());
       if (!solve(d, []).ok) { f /= 3; continue; } // un empujón menor
       done++;

@@ -1090,6 +1090,7 @@ export function dragToStops(doc, targets, run, exact = true) {
   }
   return got ? { ok: true, conflicts: [], status: 0, stopped: true } : { ok: false, conflicts: [], status: 0, stopped: true };
 }
+export const heldPoints = (doc) => new Set([...(prepare(doc)?.map.keys() || []), ...Object.keys(doc.pts).filter((id) => doc.pts[id].fixed || isMark(doc, id))]); // los que el solver no mueve: fijos, marcas de referencia y seguidores (copias que se calculan de su fuente)
 export const finiteInactive = (doc) => finiteOff(doc); // para dibujar atenuadas las que no valen
 const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 // F con las relaciones apagadas omitidas
