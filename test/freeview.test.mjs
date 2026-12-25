@@ -1,9 +1,10 @@
 // Interruptor «Puntos libres» (freeview.js): cuándo se recalcula, qué se marca y qué dice el botón
 import assert from 'node:assert/strict';
-import { newDoc, addPoint, addLine, addCircle, addCon } from '../src/model.js';
-import { initSolver, solve, finiteInactive, heldPoints } from '../src/solver.js';
-import { freeContour } from '../src/freedom.js';
-import { freeSig, freeAuto, freeMarks, freeChip } from '../src/freeview.js';
+import { newDoc, addPoint, addLine, addCircle, addEllipse, addArc, addCon } from '../src/model.js';
+import { circularArray, mirrorCopy } from '../src/edit.js';
+import { initSolver, solve, finiteInactive, heldPoints, dofSteps } from '../src/solver.js';
+import { freeContour, freeSummary, contourGdl } from '../src/freedom.js';
+import { freeSig, freeAuto, freeMarks, freeChip, gdlClash } from '../src/freeview.js';
 await initSolver();
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
@@ -39,5 +40,39 @@ t('sin nada fijo no dice «definido»', () => {
   const d = newDoc(), p = [[0, 0], [30, 0], [0, 20]].map(([x, y]) => addPoint(d, x, y)); p.forEach((q, i) => { addLine(d, q, p[(i + 1) % 3], {}); });
   addCon(d, { t: 'DIST', refs: [p[0], p[1]], v: 30 }); addCon(d, { t: 'DIST', refs: [p[0], p[2]], v: 20 }); addCon(d, { t: 'DIST', refs: [p[1], p[2]], v: Math.hypot(30, 20) });
   assert.equal(freeChip(run(d)), 'partes sin fijar: 1');
+});
+const G = (d) => { const b = JSON.stringify(d), v = contourGdl(d, { dofSteps }); assert.equal(JSON.stringify(d), b, 'no modifica el dibujo'); return v; };
+t('grados de libertad: definido, sin cota, radio libre, y las constructivas no cuentan', () => {
+  const { d, k } = mk(); assert.equal(G(d), 0); addLine(d, addPoint(d, 5, 5), addPoint(d, 9, 9), { ltype: 'constructiva' }); assert.equal(G(d), 0);
+  delete d.cons[k]; assert.equal(G(d), 1); const c = addPoint(d, 100, 0); addCircle(d, c, 5, {}); assert.equal(G(d), 4); d.pts[c].fixed = true; assert.equal(G(d), 2);
+  addCon(d, { t: 'V', refs: [Object.keys(d.lines)[0]] }); assert.equal(G(d), null, 'no resuelve');
+});
+// 6: el punto del semieje menor se desliza paralelo al mayor sin cambiar la forma (ellipseOf), y es un punto del contorno
+t('elipse, arco de elipse y arco: 6, 8 y 5 libres', () => {
+  const mkE = (arc) => { const d = newDoc(), c = addPoint(d, 3, 4), at = (t) => addPoint(d, 3 + 20 * Math.cos(t), 4 + 8 * Math.sin(t)); addEllipse(d, c, addPoint(d, 23, 4), addPoint(d, 3, 12), {}, ...(arc ? [at(0.4), at(1.9)] : [])); return d; };
+  assert.equal(G(mkE(false)), 6); assert.equal(G(mkE(true)), 8);
+  const d = newDoc(), c = addPoint(d, 0, 0); addArc(d, c, addPoint(d, 10, 0), addPoint(d, 0, 10), 10, {}); assert.equal(G(d), 5); d.pts[c].fixed = true; assert.equal(G(d), 3);
+});
+t('las copias ligadas no suman; las sueltas sí; y un eje móvil cuenta', () => {
+  for (const [sim, link, eje, n] of [[0, 1, 0, 1], [1, 1, 0, 1], [0, 0, 0, 5], [1, 1, 1, 2]]) {
+    const d = newDoc(), o = addPoint(d, 0, 0), q = addPoint(d, 0, 50), axis = addLine(d, o, q, { ltype: 'eje' }); d.pts[o].fixed = true; if (eje) addCon(d, { t: 'DIST', refs: [o, q], v: 50 }); else d.pts[q].fixed = true;
+    const a = addPoint(d, 20, 5), b = addPoint(d, 30, 12), l = addLine(d, a, b, {}); // 3 cotas para 4 incógnitas: le falta 1
+    for (const [x, y] of [[a, o], [a, q], [b, o]]) addCon(d, { t: 'DIST', refs: [x, y], v: Math.hypot(d.pts[x].x - d.pts[y].x, d.pts[x].y - d.pts[y].y) });
+    const s = [{ k: 'ln', id: l }]; assert.ok((sim ? mirrorCopy(d, s, d.pts[o], d.pts[q], { axis }) : circularArray(d, s, { c: { x: 0, y: 0 }, cid: o, step: 1, n: 2, link: !!link })).ok);
+    assert.equal(G(d), n, `sim ${sim} ligada ${link} eje móvil ${eje}`);
+  }
+});
+t('engranaje y cremallera son una ecuación: el tren tiene 1, y 0 si algo lo traba', () => {
+  const d = newDoc(), w = [0, 100, 200].map((x) => { const c = addPoint(d, x, 0), e = addPoint(d, x + 12, 16), l = addLine(d, c, e, {}); d.pts[c].fixed = true; addCon(d, { t: 'DIST', refs: [c, e], v: 20 }); return { e, l }; }), a = Math.atan2(16, 12);
+  assert.equal(G(d), 3); const g = (i, j, r) => addCon(d, { t: 'GEAR', refs: [w[i].l, w[j].l], ratio: r, a0: [a, a], cur: [a, a] });
+  g(0, 1, -2); assert.equal(G(d), 2); g(1, 2, -0.5); assert.equal(G(d), 1); const k = g(0, 2, 1); assert.equal(G(d), 1, 'un lazo compatible no resta de más'); d.cons[k].ratio = 3; assert.equal(G(d), 0, 'un lazo incompatible lo traba'); delete d.cons[k];
+  const r1 = addPoint(d, 0, -30), r2 = addPoint(d, 90, -30), q = addPoint(d, 40, -30), t2 = addPoint(d, 40, -50); d.pts[r1].fixed = d.pts[r2].fixed = true; const riel = addLine(d, r1, r2, {}); addLine(d, q, t2, {}); addCon(d, { t: 'PONL', refs: [q, riel] }); addCon(d, { t: 'V', refs: [q, t2] }); addCon(d, { t: 'DIST', refs: [q, t2], v: 20 });
+  assert.equal(G(d), 2); addCon(d, { t: 'RACK', refs: [w[0].l, q, riel], ratio: 20, a0: [a, 40], cur: [a, 40] }); assert.equal(G(d), 1); assert.ok(!gdlClash(run(d), 1), 'los puntos también ven el tren'); d.pts[q].fixed = true; assert.equal(G(d), 0); assert.ok(!gdlClash(run(d), 0));
+});
+t('el botón pone los grados primero y avisa si no concuerdan con los puntos', () => {
+  const { d, k } = mk(); let r = run(d); assert.equal(freeChip(r, { gdl: 0 }), 'Contorno definido'); assert.equal(freeChip(r, { gdl: 2 }), '2 grados de libertad · revisar: no coinciden');
+  delete d.cons[k]; r = run(d); assert.equal(freeChip(r, { gdl: G(d) }), '1 grado de libertad · 1 de 2 puntos libres'); assert.ok(gdlClash(r, 0)); assert.ok(!gdlClash(r, null));
+  assert.equal(freeChip(r, { gdl: 1, stale: true }), '1 grado de libertad · Puntos libres: sin actualizar'); assert.equal(freeChip(r, { gdl: null }), '1 de 2 puntos libres');
+  assert.match(freeSummary({ ...r, gdl: 1 }), /Grados de libertad del contorno: 1\.$/); assert.match(freeSummary({ ...r, gdl: 0, clash: true }), /no coinciden/);
 });
 console.log(`\n${passed} pruebas de puntos libres a la vista pasaron`);

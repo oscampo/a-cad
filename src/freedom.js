@@ -52,6 +52,18 @@ const PUSH = 1e-3, TOL = 5e-8; // empujón y tolerancia, relativos al tamaño de
 const STRONG = PUSH / 3, BATCH = 12, MAX_CONFIRM = 80; // empujón mínimo para dar por sujeto un punto; tanda y tope de resoluciones al confirmar
 const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
+// Trenes de engranajes y cremalleras: [{ lines, pts }], las rectas y los puntos que cada tren liga
+function trains(doc) {
+  const out = [];
+  for (const k of Object.values(doc.cons)) {
+    if ((k.t !== 'GEAR' && k.t !== 'RACK') || k.ref) continue;
+    let tr = { ids: new Set([k.refs[0], k.refs[1]]) };
+    for (let i = out.length - 1; i >= 0; i--) if ([...tr.ids].some((x) => out[i].ids.has(x))) { tr = { ids: new Set([...out[i].ids, ...tr.ids]) }; out.splice(i, 1); }
+    out.push(tr);
+  }
+  return out.map(({ ids }) => ({ lines: [...ids].filter((x) => doc.lines[x]), pts: [...ids].flatMap((x) => (doc.lines[x] ? [doc.lines[x].a, doc.lines[x].b] : doc.pts[x] ? [x] : [])) }));
+}
+
 // Movimiento de cuerpo rígido (giro th y traslación) que explica más puntos de ids, de A a B; null si ninguno explica al menos la mitad (y tres), o si
 // mueve un punto fijo. Un grupo sin nada fijo se mueve entero: eso no lo deforma y se cuenta aparte.
 function rigid(ids, fixed, A, B, tol, R) {
@@ -70,6 +82,12 @@ function rigid(ids, fixed, A, B, tol, R) {
   }
   return best && best.moved && best.n >= 3 && best.n * 2 >= ids.length ? best : null;
 }
+
+// Grados de libertad del contorno (solver.js, dofSteps): número, o null si no se pudo contar. Por trozos, o de una vez.
+export function* gdlSteps(doc, { dofSteps }) {
+  return yield* dofSteps(doc, [...contourPoints(doc).keys()], Object.keys(doc.circles).filter((id) => !isAux(doc.circles[id])));
+}
+export function contourGdl(doc, tools) { const it = gdlSteps(doc, tools); for (;;) { const s = it.next(); if (s.done) return s.value; } }
 
 // -> { ok: false } si el dibujo no resuelve, o { ok, total, points: [{ id, dir: 'x' | 'y' | 'xy', of }], radii: [círculos], loose: [grupos sin fijar], unknown, aux }
 //    total: puntos del contorno; unknown: los de grupos que no se pudieron probar; aux: puntos libres que no son del contorno (ejes, constructivas, marcas, textos)
@@ -96,10 +114,45 @@ export function* freeSteps(doc, { solve, finiteInactive, heldPoints }, trials = 
   const held = heldPoints(work); // empujar una copia (se calcula de su fuente) sería contradecirla
   const sizeOf = new Map(gs.flatMap((g, i) => g.map((p) => [p, size[i]])));
   const hit = (m, k) => m.set(k, (m.get(k) || 0) + 1), newSeen = () => ({ moves: new Map(), radii: new Map(), loose: new Map() });
+  // El solver a veces da por buena una resolución que dejó alguna relación a ~1e-5: ese resto parecería un punto libre. Resolver otra vez la termina.
+  const settled = function* (d, targets) {
+    const ok = solve(d, targets).ok; yield;
+    if (ok && Object.keys(d.pts).some((p) => Math.hypot(d.pts[p].x - A[p].x, d.pts[p].y - A[p].y) > TOL * sizeOf.get(p))) { solve(d, []); yield; } // si esta falla, d queda con la primera
+    return ok;
+  };
+  // El engranaje no es una ecuación del solver: sin arrastre deja cada rueda en el ángulo que tenga, y empujarlas por separado las hacía parecer libres
+  // aunque el tren estuviera trabado. Aquí se gira cada tren arrastrándolo, como el usuario: si gira, los empujones parten de esa postura; si no, queda quieto.
+  let base = work;
+  // Con el tren trabado el solver puede responder que resolvió y dejar una relación rota. La postura vale si, sin el engranaje, resolver no la mueve.
+  // Y además cada relación tiene que haber cumplido su razón (con una rueda fija, la otra puede girar sola).
+  const dirOf = (d, l) => Math.atan2(d.pts[work.lines[l].b].y - d.pts[work.lines[l].a].y, d.pts[work.lines[l].b].x - d.pts[work.lines[l].a].x);
+  const ratioOk = (d, th) => Object.values(work.cons).every((k) => {
+    if ((k.t !== 'GEAR' && k.t !== 'RACK') || k.ref) return true;
+    const turn = (l) => Math.atan2(Math.sin(dirOf(d, l) - dirOf(base, l)), Math.cos(dirOf(d, l) - dirOf(base, l)));
+    if (k.t === 'GEAR') return Math.abs(turn(k.refs[1]) - k.ratio * turn(k.refs[0])) < 1e-2 * th * Math.max(1, Math.abs(k.ratio));
+    const u = dirOf(base, k.refs[2]), q = d.pts[k.refs[1]], q0 = base.pts[k.refs[1]];
+    return Math.abs((q.x - q0.x) * Math.cos(u) + (q.y - q0.y) * Math.sin(u) - k.ratio * turn(k.refs[0])) < 1e-2 * th * Math.abs(k.ratio);
+  });
+  const valid = function* (d) {
+    const e = structuredClone(d);
+    for (const [id, k] of Object.entries(e.cons)) if (k.t === 'GEAR' || k.t === 'RACK') delete e.cons[id];
+    const ok = solve(e, []).ok; yield;
+    return ok && Object.keys(d.pts).every((p) => Math.hypot(d.pts[p].x - e.pts[p].x, d.pts[p].y - e.pts[p].y) <= 20 * TOL * sizeOf.get(p));
+  };
+  const geared = new Set();
+  for (const tr of trains(work)) {
+    for (const p of tr.pts) geared.add(p);
+    const ends = tr.lines.flatMap((l) => [[work.lines[l].a, work.lines[l].b], [work.lines[l].b, work.lines[l].a]]).filter(([p]) => !A[p].fixed && !held.has(p)).slice(0, 4);
+    turn: for (const th of [2 * PUSH, PUSH / 5]) for (const [p, o] of ends) {
+      const d = structuredClone(base), P = d.pts[p], C = d.pts[o], x = P.x - C.x, y = P.y - C.y;
+      const ok = yield* settled(d, [{ id: p, x: C.x + x * Math.cos(th) - y * Math.sin(th), y: C.y + x * Math.sin(th) + y * Math.cos(th) }]);
+      if (ok && Math.hypot(d.pts[p].x - base.pts[p].x, d.pts[p].y - base.pts[p].y) > th * Math.hypot(x, y) / 10 && ratioOk(d, th) && (yield* valid(d))) { base = d; break turn; }
+    }
+  }
   // Copia con los puntos de push (y los radios de sus círculos) empujados en direcciones al azar; f: tamaño relativo del empujón
   const pushed = (push, f, R) => {
-    const d = structuredClone(work);
-    for (const [id, p] of Object.entries(d.pts)) if (!held.has(id) && push.has(id)) { const s = f * sizeOf.get(id), a = 2 * Math.PI * R(), m = s * (0.5 + 0.5 * R()); p.x += m * Math.cos(a); p.y += m * Math.sin(a); }
+    const d = structuredClone(base);
+    for (const [id, p] of Object.entries(d.pts)) if (!held.has(id) && push.has(id) && !geared.has(id)) { const s = f * sizeOf.get(id), a = 2 * Math.PI * R(), m = s * (0.5 + 0.5 * R()); p.x += m * Math.cos(a); p.y += m * Math.sin(a); }
     for (const c of Object.values(d.circles)) if (push.has(c.c)) c.r *= 1 + f * (0.5 + 0.5 * R());
     return d;
   };
@@ -129,7 +182,7 @@ export function* freeSteps(doc, { solve, finiteInactive, heldPoints }, trials = 
     const seen = newSeen();
     for (let t = 0, f = PUSH; t < trials * 3 && done < trials; t++) {
       if (!done && t >= trials * 2) break;
-      const R = rng(1000 + 7919 * t), d = pushed(push, f, R), ok = solve(d, []).ok; yield;
+      const R = rng(1000 + 7919 * t), d = pushed(push, f, R), ok = yield* settled(d, []);
       if (!ok) { f /= 3; continue; } // un empujón menor
       done++;
       if (f >= STRONG) strong++;
@@ -144,10 +197,10 @@ export function* freeSteps(doc, { solve, finiteInactive, heldPoints }, trials = 
     return true;
   };
   // Un empujón chico no distingue lo sujeto de lo que cede muy poco, y uno grande a todo el grupo no converge en un dibujo difícil. Aquí se empujan
-  // con fuerza solo los puntos que parecen sujetos: por tandas, y la que no se resuelve se parte en dos. Devuelve los que ni así se pudieron probar.
+  // con fuerza solo los puntos que parecen sujetos (también los auxiliares: una constructiva puede mover el contorno): por tandas, y la que no se resuelve se parte en dos. Devuelve los que ni así se pudieron probar.
   let budget = MAX_CONFIRM;
   const confirm = function* (i) {
-    const todo = gs[i].filter((p) => contour.has(p) && !A[p].fixed && !held.has(p) && !moves.has(p)), left = [], queue = [];
+    const todo = gs[i].filter((p) => !A[p].fixed && !held.has(p) && !moves.has(p)), left = [], queue = [];
     for (let k = 0; k < todo.length; k += BATCH) queue.push(todo.slice(k, k + BATCH));
     let seed = 0;
     while (queue.length) {
@@ -156,18 +209,20 @@ export function* freeSteps(doc, { solve, finiteInactive, heldPoints }, trials = 
       if (budget <= 0) { left.push(...ps); continue; }
       const seen = newSeen(), push = new Set(ps);
       let done = 0;
-      for (let t = 0, f = PUSH; t < 3 && done < 2; t++) {
-        const R = rng(5000 + 7919 * ++seed), d = pushed(push, f, R), ok = solve(d, []).ok; budget--; yield;
-        if (!ok) { if (ps.length > 1) break; f = STRONG; continue; }
+      const once = () => [...seen.moves].filter(([p, o]) => o.n === 1 && !moves.has(p) && contour.has(p)).map(([p]) => p); // se movió una sola vez: ¿libre o un salto?
+      for (let t = 0, f = PUSH; t < 5 && (done < 2 || (done < 4 && once().length)); t++) {
+        const R = rng(5000 + 7919 * ++seed), d = pushed(push, f, R), ok = yield* settled(d, []); budget--;
+        if (!ok) { if (ps.length > 1 || t > 1) break; f = STRONG; continue; }
         done++; look(d, [i], R, seen);
         if (done === 1 && !seen.moves.size && !seen.radii.size && (!seen.loose.size || looseIn.has(i))) { done = 2; break; } // todo volvió: esta tanda está sujeta
       }
       if (done < 2) { if (ps.length > 1) queue.push(ps.slice(0, ps.length >> 1), ps.slice(ps.length >> 1)); else left.push(...ps); continue; }
+      left.push(...once()); // sigue en duda
       for (const [p, o] of seen.moves) if (o.n > 1 && !moves.has(p)) moves.set(p, o);
       for (const [id, n] of seen.radii) if (n > 1 && !radii.includes(id)) radii.push(id);
       if (seen.loose.get(i) > 1) addLoose(i);
     }
-    return left.filter((p) => !moves.has(p));
+    return [...new Set(left)].filter((p) => contour.has(p) && !moves.has(p));
   };
   const all = gs.map((g, i) => i), unknown = [];
   if (!(yield* probe(all))) for (const i of all) if (gs[i].some((p) => contour.has(p)) && !(yield* probe([i]))) weak.push(i);
@@ -194,7 +249,13 @@ export function freeCategories(r) {
     r.unknown.length ? [{ text: `${r.unknown.length} puntos`, sel: r.unknown.map((id) => ({ k: 'pt', id })) }] : []);
   return out;
 }
+// r.gdl (opcional): grados de libertad del contorno; r.clash: no concuerdan con los puntos (freeview.js, gdlClash)
 export function freeSummary(r) {
+  const s = freeText(r);
+  if (!r.ok || !r.total || r.gdl == null) return s;
+  return s + ` Grados de libertad del contorno: ${r.gdl}.` + (r.clash ? ' Los dos cálculos no coinciden: puede ser una postura especial (una tangencia o alineación exacta). Mueve un poco el dibujo y repite.' : '');
+}
+function freeText(r) {
   if (!r.ok) return 'No se pudo comprobar: el dibujo no resuelve. Corrige primero los conflictos.';
   const n = r.points.length, rest = r.aux ? ` Además hay ${r.aux} puntos auxiliares libres (textos, ejes, marcas de centro, constructivas), que no cuentan.` : '';
   if (!r.total) return 'No hay contorno que comprobar.';

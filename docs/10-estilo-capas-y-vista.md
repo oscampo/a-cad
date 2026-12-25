@@ -147,9 +147,17 @@ Un color que elegiste a mano para un elemento no cambia con la apariencia. Un tr
 - **Punto gris:** sin comprobar, o sin actualizar desde el último cambio.
 - **Punto normal:** está sujeto.
 
-El botón de la barra de estado dice cuántos hay («3 de 40 puntos libres») o **Contorno definido**. Las **partes sin fijar** (se mueven enteras sin deformarse) se cuentan ahí y no se marcan.
+El botón de la barra de estado dice los **grados de libertad** y cuántos puntos libres hay («1 grado de libertad · 3 de 40 puntos libres»), o **Contorno definido**. Las **partes sin fijar** (se mueven enteras sin deformarse) se cuentan ahí y no se marcan.
 
 Se actualiza solo, un momento después de cada cambio. En los dibujos en que eso pararía la app más de unos 0,3 s seguidos (o al abrir uno con más de 100 relaciones) no se repite solo: el contorno queda en gris, el botón dice **sin actualizar** y al tocarlo se recalcula. Al día, el botón abre el detalle en [Diagnóstico](05-restricciones.md).
+
+Los **grados de libertad** son los movimientos independientes que le quedan al contorno: dicen cuánto falta por controlar; los puntos, dónde. Compáralos con lo que esperas:
+
+- **Pieza paramétrica:** 0. Si sale más, falta una relación o una cota.
+- **Mecanismo:** los movimientos que debe tener. Un par de engranes ligados con **Engranaje** tiene 1, aunque casi todos sus puntos salgan libres porque se mueven con el giro. Un péndulo doble tiene 2.
+- **Dibujo libre:** el número no importa.
+
+Una parte sin fijar suma 3 (dos traslaciones y un giro). Se actualizan solos tras cada cambio, también cuando los puntos quedan **sin actualizar**. Valen para la postura actual: si el botón dice **revisar: no coinciden**, puede ser una tangencia o alineación exacta; mueve un poco el dibujo y repite. El número correcto tampoco asegura que no falte una relación en un lado y sobre otra en otro: busca también las redundantes en [Diagnóstico](05-restricciones.md).
 
 **Contorno definido** no asegura que otro valor de una variable tenga solución ni que la forma se conserve: eso se ve probándolo.
 

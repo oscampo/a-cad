@@ -1,4 +1,4 @@
-<!-- es: cae22819ae -->
+<!-- es: 3cfae2036d -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -148,9 +148,17 @@ A color you picked by hand for an element does not change with the appearance. A
 - **Gray point:** not checked, or not updated since the last change.
 - **Normal point:** it is held.
 
-The button in the status bar says how many there are ("3 of 40 points free") or **Outline defined**. **Parts not fixed** (they move as a whole without deforming) are counted there and not marked.
+The button in the status bar shows the **degrees of freedom** and how many points are free ("1 degree of freedom · 3 of 40 points free"), or **Outline defined**. **Parts not fixed** (they move as a whole without deforming) are counted there and not marked.
 
 It updates by itself, a moment after each change. In drawings where that would stop the app for more than about 0.3 s at a time (or when opening one with more than 100 relations) it does not repeat by itself: the outline turns gray, the button says **not updated** and tapping it recalculates. When up to date, the button opens the details in [Diagnostics](05-restricciones.md).
+
+The **degrees of freedom** are the independent movements the outline still has: they tell how much is left to control; the points tell where. Compare them with what you expect:
+
+- **Parametric part:** 0. If there are more, a relation or a dimension is missing.
+- **Mechanism:** the movements it should have. A pair of gears linked with **Gear** has 1, even though almost all its points show as free because they move with the rotation. A double pendulum has 2.
+- **Free drawing:** the number does not matter.
+
+A part not fixed adds 3 (two shifts and one rotation). They update by themselves after each change, even when the points are **not updated**. They apply to the current position: if the button says **check: they disagree**, it may be an exact tangency or alignment; move the drawing slightly and repeat. The right number does not guarantee that a relation is not missing on one side while another is extra elsewhere: also look for the redundant ones in [Diagnostics](05-restricciones.md).
 
 **Outline defined** does not guarantee that another value of a variable has a solution or that the shape is kept: you see that by trying it.
 

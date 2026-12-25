@@ -42,4 +42,38 @@ t('matriz circular de arcos elípticos: el centro se deja arrastrar y los extrem
     for (const i of [e.p1, e.p2]) { const P = d.pts[i], x = (P.x - C.x) * ux + (P.y - C.y) * uy, y = -(P.x - C.x) * uy + (P.y - C.y) * ux; assert.ok(Math.abs(Math.hypot(x / ra, y / rb) - 1) < 1e-6); }
   }
 });
+// Un brazo que gira alrededor de un punto fijo, con una linea a un lado y su reflejo al otro
+const brazo = () => {
+  const d = newDoc(), o = addPoint(d, 0, 0), q = addPoint(d, 50, 0), axis = addLine(d, o, q); d.pts[o].fixed = true;
+  const a = addPoint(d, 30, 5), b = addPoint(d, 40, 8), l = addLine(d, a, b);
+  addCon(d, { t: 'DIST', refs: [o, q], v: 50 });
+  for (const [p, x] of [[a, o], [a, q], [b, o], [b, q]]) addCon(d, { t: 'DIST', refs: [p, x], v: Math.hypot(d.pts[p].x - d.pts[x].x, d.pts[p].y) });
+  const n = new Set(Object.keys(d.pts)); assert.ok(mirrorCopy(d, [{ k: 'ln', id: l }], d.pts[o], d.pts[q], { axis }).ok); assert.equal(solve(d, []).ok, true);
+  return { d, o, q, a, copia: Object.keys(d.pts).filter((p) => !n.has(p) && Math.abs(d.pts[p].x - 30) < 1e-6)[0] };
+};
+const giro = (d, p, c = { x: 0, y: 0 }) => (Math.atan2(d.pts[p].y - c.y, d.pts[p].x - c.x) * 180) / Math.PI;
+const hasta = (d, p, g) => { const r = Math.hypot(d.pts[p].x, d.pts[p].y), t = ((giro(d, p) + g) * Math.PI) / 180; return { id: p, x: r * Math.cos(t), y: r * Math.sin(t) }; };
+t('arrastrar la copia reflejada gira el brazo hacia donde se arrastra, no al revés', () => {
+  const { d, q, copia } = brazo();
+  for (let i = 1; i <= 8; i++) { assert.equal(solve(d, [hasta(d, copia, 5)]).ok, true); assert.ok(Math.abs(giro(d, q) - 5 * i) < 1e-3, `paso ${i}: ${giro(d, q)}`); }
+  assert.ok(Math.abs(giro(d, copia) - (40 - (Math.atan2(5, 30) * 180) / Math.PI)) < 1e-3, 'la copia sigue siendo el reflejo');
+});
+t('lo mismo con engranaje: la otra rueda gira con la razón', () => {
+  const { d, q, copia, o } = brazo(), c2 = addPoint(d, 100, 0), e2 = addPoint(d, 100, 20), l2 = addLine(d, c2, e2); d.pts[c2].fixed = true; addCon(d, { t: 'DIST', refs: [c2, e2], v: 20 });
+  const l1 = Object.keys(d.lines).find((l) => d.lines[l].a === o && d.lines[l].b === q);
+  addCon(d, { t: 'GEAR', refs: [l1, l2], ratio: -2, a0: [0, Math.PI / 2], cur: [0, Math.PI / 2] });
+  for (let i = 0; i < 4; i++) assert.equal(solve(d, [hasta(d, copia, 5)]).ok, true);
+  assert.ok(Math.abs(giro(d, q) - 20) < 1e-3, 'brazo ' + giro(d, q)); assert.ok(Math.abs(giro(d, e2, d.pts[c2]) - 50) < 1e-3, 'rueda ' + giro(d, e2, d.pts[c2]));
+});
+t('arrastrar la copia girada de una matriz con el centro libre la lleva a su destino', () => {
+  const d = newDoc(), c = addPoint(d, 0, 0), a = addPoint(d, 20, 0), b = addPoint(d, 25, 4), l = addLine(d, a, b);
+  addCon(d, { t: 'H', refs: [c, a] }); for (const [x, y] of [[c, a], [c, b], [a, b]]) addCon(d, { t: 'DIST', refs: [x, y], v: Math.hypot(d.pts[x].x - d.pts[y].x, d.pts[x].y - d.pts[y].y) });
+  const n = new Set(Object.keys(d.pts)); assert.ok(circularArray(d, [{ k: 'ln', id: l }], { c: { x: 0, y: 0 }, cid: c, step: Math.PI, n: 2, link: true }).ok); assert.equal(solve(d, []).ok, true);
+  const k = Object.keys(d.pts).find((p) => !n.has(p) && Math.abs(d.pts[p].x + 20) < 1e-6); assert.ok(k);
+  for (let i = 1; i <= 10; i++) {
+    assert.equal(solve(d, [{ id: k, x: -20 + 0.3 * i, y: 0.2 * i }]).ok, true);
+    assert.ok(Math.hypot(d.pts[k].x + 20 - 0.3 * i, d.pts[k].y - 0.2 * i) < 0.05, `llega: ${d.pts[k].x}, ${d.pts[k].y}`);
+    assert.ok(Math.hypot(d.pts[c].x - 0.3 * i, d.pts[c].y - 0.2 * i) < 0.05, `todo se traslada: ${d.pts[c].x}, ${d.pts[c].y}`);
+  }
+});
 console.log(`symdrag: ${passed} ok`);

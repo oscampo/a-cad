@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Grados de libertad** junto a los puntos libres: cuántos movimientos independientes le quedan al contorno. Un par de engranes ligados tiene 1 aunque casi todos sus puntos salgan libres. Avisa si no concuerda con los puntos.
 - **Puntos libres**, interruptor en Vista: marca en el dibujo los puntos del contorno que nada sujeta y dice cuántos son en la barra de estado. Apagado por defecto, se guarda con cada dibujo y no sale al exportar. En los dibujos lentos se actualiza al tocar el botón.
 - **Cota de radio**: marca siempre el centro del arco con un «+», también en los dibujos anteriores. Si el arco ya tiene su marca de centro, no se repite.
 - **Buscar puntos libres** en Diagnóstico: dice qué puntos del contorno no están sujetos por ninguna relación ni cota (los que se deforman al cambiar una variable) y en qué dirección se mueven. Textos, ejes, marcas de centro y constructivas no cuentan; las partes que se mueven enteras se listan aparte.
@@ -90,6 +91,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Puntos libres** tiene en cuenta la relación de engranaje y la de cremallera: si una rueda está trabada, la otra ya no se marca libre.
+- Arrastrar un punto copiado por simetría movía el dibujo al lado contrario si el eje también se movía, por ejemplo en un engrane que gira. Lo mismo con una matriz circular de centro libre.
 - **Puntos libres** contaba de menos en dibujos difíciles: daba por sujetos puntos que ceden muy poco. Ahora los confirma uno a uno si hace falta, y lo que no puede confirmar sale como sin comprobar.
 - **Redundantes**: una coincidencia que ubica el punto de contacto de una tangencia ya no se da por redundante. Al quitarla, ese punto quedaba libre; y al agregarla, se descartaba.
 - **Cotas diminutas**: con «Cotas con la letra de los textos» desactivada, una cota nueva podía salir ilegible porque tomaba como píxeles un tamaño elegido con la opción activada. Las que ya quedaron así se ven bien al abrir el dibujo.

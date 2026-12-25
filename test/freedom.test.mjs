@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addCircle, addArc, addCon } from '../src/model.js';
 import { initSolver, solve, finiteInactive, heldPoints } from '../src/solver.js';
+import { circularArray, mirrorCopy } from '../src/edit.js';
 import { freeContour, freeCategories, freeSummary } from '../src/freedom.js';
 await initSolver();
 let passed = 0;
@@ -79,5 +80,23 @@ t('lo que no se pudo probar sale como sin comprobar, no como sujeto', () => {
   const { d, h } = rect(); delete d.cons[h]; const s = terco(d, 0), r = freeContour(d, { ...s, solve: (e, x) => (s.solve(e, x), { ok: Object.keys(d.pts).every((q) => e.pts[q].x === d.pts[q].x && e.pts[q].y === d.pts[q].y), conflicts: [] }) });
   assert.equal(r.points.length + r.unknown.length, 3); assert.ok(s.veces() < 100);
   assert.ok(!/^Contorno definido/.test(freeSummary(r)), freeSummary(r));
+});
+// Una copia ligada (giro o simetria) no agrega libertad: vale lo que valga su original. Sin vinculo si esta libre.
+t('las copias ligadas están tan sujetas como su original', () => {
+  for (const sim of [false, true]) for (const [cotas, link, orig, cop] of [[4, true, 0, 0], [3, true, 1, 1], [4, false, 0, 2]]) {
+    const d = newDoc(), o = addPoint(d, 0, 0), q = addPoint(d, 0, 50), axis = addLine(d, o, q, { ltype: 'eje' }); d.pts[o].fixed = d.pts[q].fixed = true;
+    const a = addPoint(d, 20, 5), b = addPoint(d, 30, 12), l = addLine(d, a, b, {}), n = new Set(Object.keys(d.pts)), sl = [{ k: 'ln', id: l }];
+    [[a, o], [a, q], [b, o], [b, q]].slice(0, cotas).forEach(([x, y]) => addCon(d, { t: 'DIST', refs: [x, y], v: Math.hypot(d.pts[x].x - d.pts[y].x, d.pts[x].y - d.pts[y].y) }));
+    assert.ok((sim ? mirrorCopy(d, sl, d.pts[o], d.pts[q], link ? { axis } : {}) : circularArray(d, sl, { c: { x: 0, y: 0 }, cid: o, step: 1, n: 2, link })).ok);
+    const r = run(d), no = r.points.filter((p) => n.has(p.id)).length; assert.deepEqual([no, r.points.length - no], [orig, cop], `sim ${sim}, ${cotas} cotas, ligada ${link}`);
+  }
+});
+t('engranaje: si una rueda está trabada, la otra también; si no, giran las dos', () => {
+  const mk = () => { const d = newDoc(), w = [0, 100].map((x) => { const c = addPoint(d, x, 0), e = addPoint(d, x + 12, 16), l = addLine(d, c, e, {}); d.pts[c].fixed = true; addCon(d, { t: 'DIST', refs: [c, e], v: 20 }); return { c, e, l }; }), a = Math.atan2(16, 12); addCon(d, { t: 'GEAR', refs: [w[0].l, w[1].l], ratio: -2, a0: [a, a], cur: [a, a] }); return { d, w }; };
+  let { d, w } = mk(); assert.deepEqual(ids(run(d)), [w[0].e, w[1].e].sort());
+  for (const i of [0, 1]) {
+    ({ d, w } = mk()); d.pts[w[i].e].fixed = true; let r = run(d); assert.deepEqual([r.points, r.unknown], [[], []], 'punto fijo en ' + i);
+    ({ d, w } = mk()); const f = addPoint(d, 30, 40); d.pts[f].fixed = true; addCon(d, { t: 'DIST', refs: [w[i].e, f], v: Math.hypot(d.pts[w[i].e].x - 30, 24) }); r = run(d); assert.deepEqual([r.points, r.unknown], [[], []], 'cota en ' + i);
+  }
 });
 console.log(`\n${passed} pruebas pasaron`);
