@@ -1,6 +1,6 @@
 // Engranajes y cremalleras trabados por un punto fijo: el arrastre se rechaza entero en vez de girar solo una rueda o romper una coincidencia.
 import assert from 'node:assert/strict';
-import { initSolver, solve, beginSession, endSession, failFixed, failCulprits, onSolverAbort } from '../src/solver.js';
+import { initSolver, solve, beginSession, endSession, whyStuck, failCulprits, onSolverAbort } from '../src/solver.js';
 import { newDoc, addPoint, addLine, addCircle, addCon } from '../src/model.js';
 import { circularArray } from '../src/edit.js';
 await initSolver();
@@ -40,16 +40,16 @@ t('sin trabar, el tren gira con su razón', () => {
 });
 t('cremallera: con el punto que avanza fijo la rueda no gira; suelto, sí', () => {
   const mk = (fijo) => { const { d, w } = tren(1, false), a = addPoint(d, -90, -40), b = addPoint(d, 90, -40), q = addPoint(d, 0, -40), riel = addLine(d, a, b, {}); d.pts[a].fixed = d.pts[b].fixed = true; d.pts[q].fixed = fijo; addCon(d, { t: 'PONL', refs: [q, riel] }); addCon(d, { t: 'RACK', refs: [w[0].l, q, riel], ratio: 40 }); return { d, w, q }; };
-  const f = mk(true); modos(f.d, (e, m) => { const a = pos(e); assert.equal(solve(e, giro(e, f.w[0], 10)).ok, false, m); assert.equal(pos(e), a); }); assert.deepEqual(failFixed(f.d, giro(f.d, f.w[0], 10)), [f.q]);
+  const f = mk(true); modos(f.d, (e, m) => { const a = pos(e); assert.equal(solve(e, giro(e, f.w[0], 10)).ok, false, m); assert.equal(pos(e), a); }); assert.deepEqual(whyStuck(f.d, giro(f.d, f.w[0], 10), true).pins, [f.q]);
   const s = mk(false); modos(s.d, (e, m) => { assert.equal(solve(e, giro(e, s.w[0], 10)).ok, true, m); assert.ok(Math.abs(e.pts[s.q].x - (40 * 10 * Math.PI) / 180) < 1e-4, m); });
 });
 t('dice qué punto fijo traba el giro, no el centro de la rueda', () => {
   for (const coi of [false, true]) {
     const { d, w } = tren(3, coi); d.pts[w[0].e].fixed = true; const b = JSON.stringify(d);
-    assert.deepEqual(failFixed(d, giro(d, w[2], 10)), [w[0].e]); assert.equal(JSON.stringify(d), b, 'no modifica el dibujo');
+    assert.deepEqual(whyStuck(d, giro(d, w[2], 10), true).pins, [w[0].e]); assert.equal(JSON.stringify(d), b, 'no modifica el dibujo');
   }
   const { d, w } = tren(2, true); for (const k of Object.keys(d.cons)) if (d.cons[k].t === 'GEAR') delete d.cons[k]; d.pts[w[0].e].fixed = true;
-  assert.deepEqual(failFixed(d, giro(d, w[1], 10)), [], 'sin engranajes no busca');
+  assert.equal(whyStuck(d, giro(d, w[1], 10)), null, 'sin engranajes la otra gira');
 });
 t('buscar la causa no suelta las copias: con cientos, agotaba la memoria del solver', () => {
   const { d, w } = tren(2, false), pts = Array.from({ length: 9 }, (_, i) => addPoint(d, 100 + 20 + i, 5 + i)), sel = [];
@@ -57,6 +57,6 @@ t('buscar la causa no suelta las copias: con cientos, agotaba la memoria del sol
   for (const p of pts) for (const q of [w[1].c, w[1].e]) addCon(d, { t: 'DIST', refs: [p, q], v: Math.hypot(d.pts[p].x - d.pts[q].x, d.pts[p].y - d.pts[q].y) });
   assert.ok(circularArray(d, sel, { c: { x: 100, y: 0 }, cid: w[1].c, step: Math.PI / 20, n: 40, link: true }).ok); d.pts[w[0].e].fixed = true; assert.equal(solve(d, []).ok, true);
   let ab = 0; onSolverAbort(() => { ab++; }); const tg = giro(d, w[1], 5); assert.equal(solve(structuredClone(d), tg).ok, false);
-  assert.deepEqual(failFixed(d, tg, 5000), [w[0].e]); failCulprits(d, tg, 300); assert.equal(ab, 0); assert.equal(solve(d, []).ok, true);
+  assert.deepEqual(whyStuck(d, tg, true, 5000).pins, [w[0].e]); failCulprits(d, tg, 300); assert.equal(ab, 0); assert.equal(solve(d, []).ok, true);
 });
 console.log(`\n${passed} pruebas de engranajes trabados pasaron`);

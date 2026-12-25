@@ -1,6 +1,7 @@
 // Puente entre el documento y el solver de restricciones (planegcs, de FreeCAD, en WASM).
 import { syncFollowers } from './offset.js';
 import { init_planegcs_module, GcsWrapper } from '@salusoft89/planegcs';
+import { residuals, BROKEN_TOL } from './residual.js';
 import { DIM_TYPES, conRefs, addCon, cleanup, ellipseOf, ellipseParam, isPartial } from './model.js';
 import { arcSweepOf, closestOnPolyline, inSweep } from './geom.js';
 import { setRatioApply } from './params.js';
@@ -79,7 +80,7 @@ export async function initSolver(wasm) {
 // una resolucion fallida (oom: true), se avisa una vez con el gancho y el modulo se vuelve a crear en segundo plano.
 export const onSolverAbort = (f) => { abortHook = f; };
 const isAbort = (e) => (typeof WebAssembly !== 'undefined' && e instanceof WebAssembly.RuntimeError) || /Aborted|out of memory|OOM|memory access/i.test(String(e?.message || e));
-const abortResult = () => ({ status: 99, conflicts: [], redundant: [], pts: {}, circles: {}, arcs: {}, params: {}, oom: true });
+const abortResult = () => ({ status: 99, conflicts: [], redundant: [], pts: {}, circles: {}, arcs: {}, ellipses: {}, params: {}, oom: true });
 function solverDied(e) {
   if (dead) return abortResult();
   dead = true; g = null; // suelta el modulo agotado antes de reservar otro
@@ -1091,31 +1092,42 @@ export function failCulprits(doc, targets, maxMs = 1500) {
   } finally { session = saved; }
   return out;
 }
-// Puntos fijos que traban un arrastre rechazado en un dibujo con engranajes o cremalleras: los que, sueltos (uno cada vez), lo dejan resolver. Vacio si
-// no hay relaciones de giro: ahi un punto fijo no hace fallar el arrastre. Soltar el centro de una rueda tambien destraba, pero deja de girar en su
-// sitio: solo se ofrece si no hay otro. No toca doc.
-export function failFixed(doc, targets, maxMs = 1000) {
-  const rels = g ? gearRels(doc) : [];
-  if (!rels.length) return [];
-  const saved = session, t0 = Date.now(), out = [], skip = new Set(targets.map((t) => t.id)), centers = new Set(), fixed = (q) => !!doc.pts[q]?.fixed;
+// Por que no se mueve lo que se arrastra, sirva o no el dibujo de mecanismo. Devuelve
+//   null: puede moverse en otra direccion (un punto sobre una recta tirado de lado), o no se sabe
+//   { pins }: puntos fijos que, sueltos (uno cada vez), lo dejan mover; vacio si no lo sujeta un punto fijo sino sus relaciones y cotas.
+// El unico punto fijo de una pieza no se ofrece: soltarlo no le da movimiento, la deja suelta entera. Tampoco el centro de una rueda, si hay otro.
+// rejected: el solver rechazo el arrastre (si no, resolvio y todo quedo donde estaba). No toca doc.
+export function whyStuck(doc, targets, rejected = false, maxMs = 1000) {
+  const tg = targets.filter((t) => doc.pts[t.id] && !doc.pts[t.id].fixed);
+  if (!g || !tg.length) return null;
+  const saved = session, t0 = Date.now(), skip = new Set(), centers = new Set(), fixed = (q) => !!doc.pts[q]?.fixed, late = () => Date.now() - t0 > maxMs;
+  const want = (t) => Math.hypot(t.x - doc.pts[t.id].x, t.y - doc.pts[t.id].y);
+  const moves = (d, to) => solve(d, to).ok && to.some((t) => want(t) > 0 && Math.hypot(d.pts[t.id].x - doc.pts[t.id].x, d.pts[t.id].y - doc.pts[t.id].y) > 0.05 * want(t));
   // el centro o el eje de una copia no se prueba: suelto, sus copias pasarian a ser incognitas y en un dibujo grande agotan la memoria
   for (const f of prepare(doc)?.map.values() || []) (f.kind === 'rot' ? [f.c] : [doc.lines[f.l].a, doc.lines[f.l].b]).forEach((q) => skip.add(q));
   const round = new Set(Object.values({ ...doc.circles, ...doc.arcs }).map((o) => o.c));
-  for (const l of rels.flatMap((k) => (k.t === 'GEAR' ? k.refs : [k.refs[0]]))) {
+  for (const l of gearRels(doc).flatMap((k) => (k.t === 'GEAR' ? k.refs : [k.refs[0]]))) {
     // puntos fijos de cada extremo de la linea ligada: el mismo extremo o uno que coincide con el
     const ends = [doc.lines[l].a, doc.lines[l].b].map((e) => [e, ...Object.values(doc.cons).filter((k) => k.t === 'COI' && !k.ref && k.refs.includes(e)).flatMap((k) => k.refs)].filter(fixed)).filter((h) => h.length);
     for (const h of ends) if (ends.length === 1 || h.some((q) => round.has(q))) h.forEach((q) => centers.add(q)); // con los dos extremos fijos, el centro es el que lleva circulos; si no se sabe, se prueban los dos
   }
-  const ids = Object.keys(doc.pts).filter((q) => fixed(q) && !skip.has(q)).sort((a, b) => centers.has(a) - centers.has(b));
+  // puntos fijos que tocan la pieza arrastrada (y las ligadas a ella por engranajes)
+  const own = new Set(tg.map((t) => t.id)), near = new Set(), groups = [...Object.values(doc.cons).filter((k) => !k.ref).map((k) => k.refs.flatMap((r) => nodesOfRef(doc, r))), ...['lines', 'arcs', 'splines', 'ellipses'].flatMap((k) => Object.keys(doc[k] || {}).map((id) => nodesOfRef(doc, id)))];
+  for (let grew = true; grew;) { grew = false; for (const ids of groups) if (ids.some((q) => own.has(q))) for (const q of ids) { if (fixed(q)) near.add(q); else if (!own.has(q)) { own.add(q); grew = true; } } }
+  const ids = [...near].filter((q) => !skip.has(q)).sort((a, b) => centers.has(a) - centers.has(b)), pins = [];
   try {
     session = null;
-    for (const id of ids) {
-      if (Date.now() - t0 > maxMs || (out.length && centers.has(id))) break;
+    if (!rejected) for (const [c, s] of [[0, 1], [0, -1], [-1, 0]]) { // de lado y hacia atras
+      if (moves(structuredClone(doc), tg.map((t) => { const p = doc.pts[t.id], x = t.x - p.x, y = t.y - p.y; return { id: t.id, x: p.x + c * x - s * y, y: p.y + s * x + c * y }; }))) return null;
+      if (late()) return null;
+    }
+    if (near.size > 1) for (const id of ids) {
+      if (late() || (pins.length && centers.has(id))) break;
       const d = structuredClone(doc); d.pts[id].fixed = false;
-      if (solve(d, targets).ok) out.push(id);
+      if (moves(d, tg)) pins.push(id);
     }
   } finally { session = saved; }
-  return out;
+  return { pins };
 }
 export function dragToStops(doc, targets, run, exact = true) {
   const ids = finiteIds(doc).filter((id) => { const k = doc.cons[id]; if (!k.stop) return false; try { const st = finiteState(doc, k, finEps(k)); return st.inside && Math.abs(st.gap) <= st.tol; } catch { return false; } });
@@ -1258,15 +1270,16 @@ function runSolve0(prims) {
   for (const n of names) params[n] = g.get_sketch_param_value(n);
   const conflicts = g.has_gcs_conflicting_constraints() ? g.get_gcs_conflicting_constraints() : [];
   const redundant = g.has_gcs_redundant_constraints() ? g.get_gcs_redundant_constraints() : [];
-  const pts = {}, circles = {}, arcs = {};
+  const pts = {}, circles = {}, arcs = {}, ellipses = {}; // de las elipses, su semieje menor
   for (const p of g.sketch_index.get_primitives()) {
     if (p.type === 'point') pts[p.id] = { x: p.x, y: p.y };
     else if (p.type === 'circle') circles[p.id] = p.radius;
     else if (p.type === 'arc') arcs[p.id] = p.radius;
+    else if (p.type === 'ellipse' || p.type === 'arc_of_ellipse') ellipses[p.id] = p.radmin;
   }
   const t3 = performance.now();
   perfStats.push += t1 - t0; perfStats.solve += t2 - t1; perfStats.read += t3 - t2;
-  return { status, conflicts, redundant, pts, circles, arcs, params, dof: g.gcs.dof() };
+  return { status, conflicts, redundant, pts, circles, arcs, ellipses, params, dof: g.gcs.dof() };
 }
 
 // Engranajes y cremalleras como ecuaciones, solo para contar libertades (al resolver, el giro lo impone gearPlan): cambio de B = razon * cambio de A.
@@ -1567,33 +1580,14 @@ function solveAll(doc, targets) {
   }
   return r;
 }
-// Lo que el solver dejo sin cumplir aunque haya respondido que resolvio. Pasa cuando algo esta trabado: una ecuacion entre puntos que son todos
-// fijos no entra al calculo (el giro impuesto a la linea de un engranaje fijo), y al descartar una redundante puede quedar rota otra. Se miden las
-// relaciones de medida directa; las demas (tangencias, curvas) no se comprueban. Devuelve los ids de las primitivas rotas.
-const BROKEN_TOL = 1e-6; // relativa al tamaño de lo que se mide; lo resuelto de verdad queda por debajo de 1e-7
-// more: primitivas que no se mandaron por quedar fuera del alcance del arrastre, y que igual deben cumplirse (los giros de un tren con una rueda fija).
+// Ids de las primitivas que la solucion no cumple, aunque el solver haya respondido que resolvio (residual.js).
+// more: las que no se mandaron por quedar fuera del alcance del arrastre, y que igual deben cumplirse (los giros de un tren con una rueda fija).
 function brokenPrims(doc, res, more) {
-  const all = [...(res.sent || []), ...more], aux = {};
-  for (const p of more) if (p.type === 'point') aux[p.id] = p;
-  const out = [], P = (id) => res.pts[id] || aux[id] || doc.pts[id], L = (id) => { const l = doc.lines[id]; return l && P(l.a) && P(l.b) ? [P(l.a), P(l.b)] : [null, null]; };
-  const len = (a, b) => Math.hypot(b.x - a.x, b.y - a.y), off = (p, a, b) => Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / len(a, b);
-  const rad = (id) => res.circles[id] ?? (res.arcs[id] === undefined ? undefined : Math.abs(res.arcs[id]));
-  for (const p of all) {
-    let e = null, size = 1, a, b, q;
-    switch (p.type) {
-      case 'p2p_coincident': a = P(p.p1_id); b = P(p.p2_id); if (a && b) e = len(a, b); break;
-      case 'p2p_distance': a = P(p.p1_id); b = P(p.p2_id); if (a && b && typeof p.distance === 'number') { e = Math.abs(len(a, b) - Math.abs(p.distance)); size = Math.abs(p.distance); } break;
-      case 'horizontal_pp': case 'vertical_pp': a = P(p.p1_id); b = P(p.p2_id); if (a && b) { e = Math.abs(p.type === 'vertical_pp' ? a.x - b.x : a.y - b.y); size = len(a, b); } break;
-      case 'horizontal_l': case 'vertical_l': [a, b] = L(p.l_id); if (a) { e = Math.abs(p.type === 'vertical_l' ? a.x - b.x : a.y - b.y); size = len(a, b); } break;
-      case 'p2p_angle': a = P(p.p1_id); b = P(p.p2_id); if (a && b && typeof p.angle === 'number') { size = len(a, b); e = size * Math.abs(wrapPi(Math.atan2(b.y - a.y, b.x - a.x) - p.angle)); } break;
-      case 'point_on_line_pl': [a, b] = L(p.l_id); q = P(p.p_id); if (a && q && len(a, b) > 1e-6) { e = off(q, a, b); size = Math.max(len(a, b), len(a, q)); } break;
-      case 'p2l_distance': [a, b] = L(p.l_id); q = P(p.p_id); if (a && q && len(a, b) > 1e-6 && typeof p.distance === 'number') { e = Math.abs(off(q, a, b) - Math.abs(p.distance)); size = Math.max(len(a, b), len(a, q)); } break;
-      case 'point_on_circle': case 'point_on_arc': { const id = p.c_id || p.a_id, o = doc.circles[id] || doc.arcs[id], r = rad(id); a = o && P(o.c); q = P(p.p_id); if (a && q && r !== undefined) { e = Math.abs(len(a, q) - r); size = r; } break; }
-      default:
-    }
-    if (e !== null && e > BROKEN_TOL * Math.max(1, size)) out.push(p.id);
-  }
-  return out;
+  const sent = res.sent || [], has = new Set(sent.map((p) => p.id)), P = (id) => res.pts[id] || doc.pts[id];
+  const splineDir = (id, u) => { const bs = curveOf(doc, id.slice(5), P, res.ts || {}), t = bs && Number.isFinite(u) ? bsplineTangent(bs, u) : null; return t ? Math.atan2(t.y, t.x) : null; };
+  const all = more.length ? [...sent, ...more.filter((p) => !has.has(p.id))] : sent;
+  // un giro impuesto (__gr, __rc) es exacto o esta trabado: con mas holgura, un engranaje trabado avanzaria de a poco en cada paso del arrastre
+  return residuals(doc, all, res, splineDir, BROKEN_TOL / 10).filter((r) => !(r.e <= BROKEN_TOL) || r.p.id.startsWith('__gr:') || r.p.id.startsWith('__rc:')).map((r) => r.p.id);
 }
 function solveCore(doc, F0, targets, G, S, off, refine) {
   let F = F0 ? { ...F0 } : null;
@@ -1621,6 +1615,7 @@ function solveCore(doc, F0, targets, G, S, off, refine) {
     pos = { pts: r1.pts, circles: r1.circles, arcs: r1.arcs, u };
   }
   const res = solveLoop(doc, pos, null, F);
+  const broken = (res.status === 0 || res.status === 1) && !res.conflicts.length ? brokenPrims(doc, res, G.prims) : []; // antes de recolocar las copias: el solver las tuvo fijas donde estaban
   if (pos && F?.scope) { // con alcance se podan las primitivas sin restricciones: un punto libre (el ancla de un texto) solo esta en la 1.a pasada, la del destino
     for (const id of Object.keys(pos.pts)) if (!(id in res.pts)) res.pts[id] = pos.pts[id];
     for (const id of Object.keys(pos.circles || {})) if (!(id in res.circles)) res.circles[id] = pos.circles[id];
@@ -1631,8 +1626,7 @@ function solveCore(doc, F0, targets, G, S, off, refine) {
     for (const id of F.idleArcs) { const a = doc.arcs[id], c = res.pts[a.c] || doc.pts[a.c], q = res.pts[a.a] || doc.pts[a.a]; res.arcs[id] = Math.hypot(q.x - c.x, q.y - c.y); }
   }
   const ok = (res.status === 0 || res.status === 1) && res.conflicts.length === 0 && (!hasSpl(doc) || splineResidual(doc, res) < 1e-3);
-  const broken = ok ? brokenPrims(doc, res, G.prims) : [];
-  if (broken.length) return { ok: false, conflicts: broken.filter((id) => !id.startsWith('__')), status: res.status }; // se rechaza: el dibujo queda como estaba
+  if (ok && broken.length) return { ok: false, conflicts: broken.filter((id) => !id.startsWith('__')), status: res.status }; // se rechaza: el dibujo queda como estaba
   const bad = ok ? collapsedOf(doc, res) : [];
   if (bad.length) { lastCollapse = { ids: bad, at: Date.now() }; return { ok: false, conflicts: res.conflicts, status: res.status, collapse: bad }; } // se rechaza: el dibujo queda como estaba
   if (ok) { commit(doc, res); projectMarks(doc); updateCenterlines(doc); updateMarkAxes(doc); trackGears(doc); }

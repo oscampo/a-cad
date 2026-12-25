@@ -1,4 +1,4 @@
-<!-- es: fc6514afc8 -->
+<!-- es: 41bbb42619 -->
 # 5. Constraints
 
 The geometric relations the solver always maintains: horizontal, parallel, tangent, coincident and the rest, with their numbering in the drawing.
@@ -139,6 +139,16 @@ If applying a dimension or constraint (or dragging) would leave a **line with ze
 ## What is blocking it?
 
 When a dimension or constraint **does not fit**, the **It does not fit** window appears. **What is blocking it?** searches for a small set of constraints that, once removed, let it fit, and marks the **hidden** ones (created by snapping and not drawn). Tap a row to see its elements. Nothing is removed until you tap **Remove these and apply**, and it can be undone. The set is not unique and may include dimensions of yours: check it first.
+
+### Dragging something that does not move
+
+On release, the app says why it did not move:
+
+- **It is a fixed point**: release it with [Fix / release](#fix--release).
+- **Fixed points are holding it**: it names the ones that, released one at a time, let it move.
+- **Its relations and dimensions fully define it**: it has no movement left.
+
+It says nothing if it can move in another direction, nor in drawings that are slow to solve.
 
 ### Saving a failure
 
