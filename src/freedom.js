@@ -2,6 +2,8 @@
 // poco cada punto de una copia y se resuelve: lo que está determinado vuelve a su sitio; lo libre se queda en otro. Son unas pocas resoluciones para
 // todo el dibujo, en vez de una o dos por punto. Es una prueba local: que nada esté libre no asegura que otro valor de una cota tenga solución.
 // Sin DOM: el solver entra por parámetro (solve, finiteInactive, heldPoints). Lo prueba test/freedom.test.mjs.
+import { deleteItems, pointsUsed } from './model.js';
+
 const AUX = new Set(['eje', 'constructiva']);
 const isAux = (o) => !!(o.mc || o.cl || AUX.has(o.ltype));
 
@@ -89,6 +91,49 @@ export function* gdlSteps(doc, { dofSteps }) {
 }
 export function contourGdl(doc, tools) { const it = gdlSteps(doc, tools); for (;;) { const s = it.next(); if (s.done) return s.value; } }
 
+// Puntos huérfanos: automáticos, sin elemento, texto ni nada que los use, y que con sus relaciones y cotas no sujetan nada: al quitarlos, lo demás conserva
+// sus grados de libertad. Suelen quedar al borrar una línea. Un punto suelto que sí sujeta (un punto medio que centra algo) no lo es, ni el que lleva una
+// cota de referencia o una que usa alguna fórmula: ahí se lee un valor. -> [{ id, cons }], o null si no se sabe.
+const MAX_COUNTS = 40; // tope de conteos (una o dos resoluciones cada uno); de los puntos que queden sin contar no se dice nada
+export function* orphanSteps(doc, { dofSteps }) {
+  const owned = pointsUsed({ ...doc, cons: {} }), consOf = new Map();
+  for (const [id, k] of Object.entries(doc.cons)) for (const r of new Set(k.refs || [])) if (doc.pts[r]) (consOf.get(r) || consOf.set(r, []).get(r)).push(id);
+  const { pts, cons, ...others } = doc;
+  let ids = Object.keys(pts).filter((id) => pts[id].auto && !owned.has(id) && !pts[id].name && !(consOf.get(id) || []).some((c) => cons[c].ref));
+  if (!ids.length) return [];
+  const text = JSON.stringify(others), words = new Set((text + JSON.stringify(Object.values(cons).map(({ name, ...k }) => k))).match(/[\p{L}_][\p{L}\p{N}_]*/gu)); // toda cota tiene nombre (d1): cuenta si algo lo menciona
+  ids = ids.filter((id) => !(consOf.get(id) || []).some((c) => cons[c].name && (words.has(cons[c].name) || !/^[\p{L}_][\p{L}\p{N}_]*$/u.test(cons[c].name))));
+  ids = ids.filter((id) => !text.includes(`"${id}"`)); // lo usa otra cosa: un rastro, un script, una vista
+  const out = ids.filter((id) => !consOf.has(id)), left = new Set(ids.filter((id) => consOf.has(id))), clusters = [];
+  while (left.size) { // los unidos por una relación se quitan juntos
+    const c = [left.values().next().value]; left.delete(c[0]);
+    for (const p of c) for (const k of consOf.get(p)) for (const r of cons[k].refs) if (left.delete(r)) c.push(r);
+    clusters.push(c);
+  }
+  if (clusters.length) {
+    const drop = (d, ps) => {
+      const e = { ...d, pts: { ...d.pts }, cons: { ...d.cons } };
+      for (const p of ps) { delete e.pts[p]; for (const k of consOf.get(p)) delete e.cons[k]; }
+      return e;
+    };
+    // los ejes de centro los calcula la app: una cota puesta a uno no lo sujeta
+    const real = pointsUsed({ ...doc, cons: {}, lines: Object.fromEntries(Object.entries(doc.lines).filter(([, l]) => !l.mc && !l.axis)) });
+    // __o: un punto libre de más en los dos conteos (se cancela); sin ninguna incógnita el solver no da número
+    const count = (d) => dofSteps({ ...d, pts: { ...d.pts, __o: { x: 0, y: 0 } } }, Object.keys(pts).filter((p) => real.has(p)), Object.keys(doc.circles));
+    const all = yield* count(doc);
+    if (all === null) return null;
+    let d = doc, n = 0;
+    for (const queue = [clusters]; queue.length && n < MAX_COUNTS; n++) { // todos a la vez; si algo se suelta (o no se pudo contar), por mitades
+      const part = queue.shift(), e = drop(d, part.flat());
+      if ((yield* count(e)) === all) { d = e; out.push(...part.flat()); } else if (part.length > 1) queue.push(part.slice(0, part.length >> 1), part.slice(part.length >> 1));
+    }
+  }
+  return out.map((id) => ({ id, cons: consOf.get(id) || [] }));
+}
+// Los dos conteos de la barra de estado: { gdl, orphans }. Cede { gdl } en cuanto lo tiene: los huérfanos pueden tardar más
+export function* countSteps(doc, tools) { const gdl = yield* gdlSteps(doc, tools); yield { gdl }; return { gdl, orphans: yield* orphanSteps(doc, tools) }; }
+export function counts(doc, tools) { const it = countSteps(doc, tools); for (;;) { const s = it.next(); if (s.done) return s.value; } }
+
 // -> { ok: false } si el dibujo no resuelve, o { ok, total, points: [{ id, dir: 'x' | 'y' | 'xy', of }], radii: [círculos], loose: [grupos sin fijar], unknown, aux }
 //    total: puntos del contorno; unknown: los de grupos que no se pudieron probar; aux: puntos libres que no son del contorno (ejes, constructivas, marcas, textos)
 export function freeContour(doc, tools, trials = 3) {
@@ -107,7 +152,8 @@ export function* freeSteps(doc, { solve, finiteInactive, heldPoints }, trials = 
   dropClosingArcs(work);
   const A = structuredClone(work.pts), rA = Object.fromEntries(Object.entries(work.circles).map(([id, c]) => [id, c.r]));
   const gs = groups(work), moves = new Map(), radii = [], loose = [];
-  const size = gs.map((g) => {
+  const size = gs.map((all) => { // el del contorno: un auxiliar muy lejos (un punto huérfano que se deslizó) daba empujones enormes y lo sujeto saltaba a otra solución
+    const cs = all.filter((p) => contour.has(p)), g = cs.length > 1 ? cs : all;
     const xs = g.map((p) => A[p].x), ys = g.map((p) => A[p].y);
     return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || Math.max(1, ...Object.entries(work.circles).filter(([, c]) => g.includes(c.c)).map(([, c]) => c.r));
   });
@@ -236,7 +282,13 @@ const DIR = { x: ': solo en horizontal', y: ': solo en vertical', xy: '' };
 // El resultado como categorías del Diagnóstico (misma forma que diagnose): { id, title, note, items: [{ text, sel }], fix: null }
 export function freeCategories(r) {
   const out = [];
-  const add = (id, title, note, items) => { if (items.length) out.push({ id, title, note, items, fix: null }); };
+  const add = (id, title, note, items, fix = null) => { if (items.length) out.push({ id, title, note, items, fix }); };
+  const lost = (r.orphans || []).filter((o) => o.cons.length); // los que no tienen relaciones ya salen en «Puntos que nadie usa»
+  const quit = (ids) => ({ run: (d) => { const n = ids.filter((id) => d.pts[id]); deleteItems(d, n.map((id) => ({ k: 'pt', id }))); return `${n.length} punto(s) quitado(s)`; } });
+  add('lost', 'Puntos huérfanos',
+    'No son de ningún elemento y no sujetan nada: suelen quedar al borrar una línea que tenía relaciones o cotas. Pueden deslizarse muy lejos. Al quitarlos se van también sus relaciones y cotas.',
+    lost.map((o) => ({ text: `Punto ${o.id} (${o.cons.join(', ')})`, sel: [{ k: 'pt', id: o.id }], fix: { label: 'Quitar', ...quit([o.id]) } })),
+    { label: 'Quitar todos', ...quit(lost.map((o) => o.id)) });
   add('free', 'Puntos libres del contorno',
     'Ninguna relación ni cota los sujeta del todo: el dibujo puede deformarse ahí al arrastrar o al cambiar una variable. En un mecanismo es normal. Para sujetarlos faltan relaciones (tangencia, coincidencia…) o cotas.',
     [...r.points.map((p) => ({ text: `Punto ${p.id} (${p.of.slice(0, 3).map((o) => `${NAME[o.k]} ${o.id}`).join(', ')})${DIR[p.dir]}`, sel: [{ k: 'pt', id: p.id }] })),
@@ -251,7 +303,7 @@ export function freeCategories(r) {
 }
 // r.gdl (opcional): grados de libertad del contorno; r.clash: no concuerdan con los puntos (freeview.js, gdlClash)
 export function freeSummary(r) {
-  const s = freeText(r);
+  const n = r.orphans?.length, s = freeText(r) + (!r.ok ? '' : n ? ` Puntos huérfanos: ${n}.` : r.orphans === null ? ' No se pudo comprobar si hay puntos huérfanos.' : '');
   if (!r.ok || !r.total || r.gdl == null) return s;
   return s + ` Grados de libertad del contorno: ${r.gdl}.` + (r.clash ? ' Los dos cálculos no coinciden: puede ser una postura especial (una tangencia o alineación exacta). Mueve un poco el dibujo y repite.' : '');
 }

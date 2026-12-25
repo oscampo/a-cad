@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newDoc, addPoint, addLine, addCircle, addEllipse, addArc, addCon } from '../src/model.js';
 import { circularArray, mirrorCopy } from '../src/edit.js';
 import { initSolver, solve, finiteInactive, heldPoints, dofSteps } from '../src/solver.js';
-import { freeContour, freeSummary, contourGdl } from '../src/freedom.js';
+import { freeContour, freeSummary, freeCategories, contourGdl, counts } from '../src/freedom.js';
 import { freeSig, freeAuto, freeMarks, freeChip, gdlClash } from '../src/freeview.js';
 await initSolver();
 let passed = 0;
@@ -74,5 +74,25 @@ t('el botón pone los grados primero y avisa si no concuerdan con los puntos', (
   delete d.cons[k]; r = run(d); assert.equal(freeChip(r, { gdl: G(d) }), '1 grado de libertad · 1 de 2 puntos libres'); assert.ok(gdlClash(r, 0)); assert.ok(!gdlClash(r, null));
   assert.equal(freeChip(r, { gdl: 1, stale: true }), '1 grado de libertad · Puntos libres: sin actualizar'); assert.equal(freeChip(r, { gdl: null }), '1 de 2 puntos libres');
   assert.match(freeSummary({ ...r, gdl: 1 }), /Grados de libertad del contorno: 1\.$/); assert.match(freeSummary({ ...r, gdl: 0, clash: true }), /no coinciden/);
+});
+t('puntos huérfanos: los que no son de nadie y no sujetan nada', () => {
+  const orf = (d) => { const b = JSON.stringify(d), c = counts(d, { dofSteps }); assert.equal(JSON.stringify(d), b, 'no modifica el dibujo'); return c; }, ids = (d) => orf(d).orphans.map((o) => o.id).sort();
+  const au = (d, x, y) => { const p = addPoint(d, x, y); d.pts[p].auto = true; return p; };
+  const { d, a, b, l } = mk(); assert.deepEqual(orf(d), { gdl: 0, orphans: [] });
+  const p = au(d, 60, 7), q = au(d, 80, 0), k = addCon(d, { t: 'DISTPL', refs: [p, l], v: 7 }); addCon(d, { t: 'MID', refs: [q, p, b] });
+  assert.deepEqual(ids(d), [p, q].sort()); assert.equal(orf(d).gdl, 0);
+  d.cons[k].ref = true; assert.ok(!ids(d).includes(p), 'una cota de referencia lo mide'); delete d.cons[k].ref;
+  d.pts[p].auto = false; assert.ok(!ids(d).includes(p), 'uno puesto por el usuario no'); d.pts[p].auto = true;
+  // un punto medio suelto que centra otra línea sí sujeta
+  const e = structuredClone(d), c = au(e, 20, 0), u = addPoint(e, 10, 30), v = addPoint(e, 30, 30), m = addLine(e, u, v, {}); addCon(e, { t: 'H', refs: [m] }); addCon(e, { t: 'MID', refs: [c, a, b] }); addCon(e, { t: 'DIST', refs: [c, u], v: Math.hypot(10, 30) });
+  assert.deepEqual(ids(e), [p, q].sort());
+  const cat = freeCategories({ ...run(e), ...orf(e) }).find((x) => x.id === 'lost'); assert.equal(cat.items.length, 2);
+  cat.fix.run(e); assert.ok(!e.pts[p] && !e.pts[q] && e.pts[c] && e.lines[m]); assert.deepEqual(ids(e), []);
+  assert.equal(freeChip(run(d), { gdl: 0, orphans: 2 }), 'Contorno definido · 2 puntos huérfanos'); assert.match(freeSummary({ ...run(d), ...orf(d) }), /Puntos huérfanos: 2\./);
+});
+t('un punto auxiliar muy lejos no cambia los puntos libres, y el aviso no se calla', () => {
+  const { d, b } = mk(), arc = addPoint(d, 40, 30), l2 = addLine(d, b, arc, {}); addCon(d, { t: 'V', refs: [l2] }); addCon(d, { t: 'DIST', refs: [b, arc], v: 30 });
+  const q = addPoint(d, 1e6, 5); addCon(d, { t: 'DISTPL', refs: [q, l2], v: 1e6 - 40 }); const r = run(d); assert.deepEqual([r.points, r.unknown], [[], []]);
+  const x = { ok: true, total: 4, points: [{ id: b }], radii: [], loose: [], unknown: [arc] }; assert.ok(gdlClash(x, 0)); assert.ok(!gdlClash({ ...x, points: [] }, 1), 'lo libre puede ser lo que no se comprobó');
 });
 console.log(`\n${passed} pruebas de puntos libres a la vista pasaron`);

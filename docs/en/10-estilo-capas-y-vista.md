@@ -1,4 +1,4 @@
-<!-- es: 3cfae2036d -->
+<!-- es: cbf7c3f53b -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -149,6 +149,8 @@ A color you picked by hand for an element does not change with the appearance. A
 - **Normal point:** it is held.
 
 The button in the status bar shows the **degrees of freedom** and how many points are free ("1 degree of freedom · 3 of 40 points free"), or **Outline defined**. **Parts not fixed** (they move as a whole without deforming) are counted there and not marked.
+
+It also counts the **orphan points** ("Outline defined · 2 orphan points"): the ones that belong to no element and hold nothing. They are usually left behind when a line with relations or dimensions is deleted, and they can drift very far away. A loose point that is needed, such as a midpoint that centers something, is not counted. Tapping the button lists them in Diagnostics, where they can be removed.
 
 It updates by itself, a moment after each change. In drawings where that would stop the app for more than about 0.3 s at a time (or when opening one with more than 100 relations) it does not repeat by itself: the outline turns gray, the button says **not updated** and tapping it recalculates. When up to date, the button opens the details in [Diagnostics](05-restricciones.md).
 

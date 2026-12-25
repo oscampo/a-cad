@@ -23,13 +23,18 @@ export function freeMarks(doc, r, stale) {
 
 // Los dos cálculos se contradicen: nada libre y grados de libertad, o al revés. Pasa en posturas singulares (tangencias o alineaciones exactas).
 export const gdlClash = (r, gdl) => {
-  if (!r?.ok || !r.total || gdl == null || r.unknown.length) return false;
-  return (gdl > 0) !== (r.points.length + r.radii.length + r.loose.length > 0);
+  if (!r?.ok || !r.total || gdl == null) return false;
+  const free = r.points.length + r.radii.length + r.loose.length > 0;
+  return gdl > 0 ? !free && !r.unknown.length : free; // con puntos sin comprobar, lo libre puede estar entre ellos
 };
 const gdlText = (n) => (n === 1 ? '1 grado de libertad' : `${n} grados de libertad`);
 
 // gdl: grados de libertad del contorno (null: no se sabe). Van primero: dicen cuánto falta por controlar; los puntos, dónde.
-export function freeChip(r, { stale = false, busy = false, gdl = null } = {}) {
+// orphans: cuántos puntos huérfanos hay; van al final y se dicen siempre, porque no dependen de los puntos libres.
+export function freeChip(r, { orphans = 0, ...o } = {}) {
+  return chip(r, o) + (orphans ? ' · ' + (orphans === 1 ? '1 punto huérfano' : `${orphans} puntos huérfanos`) : '');
+}
+function chip(r, { stale = false, busy = false, gdl = null }) {
   const g = gdl == null ? '' : gdlText(gdl) + ' · ';
   if (busy) return g + 'Buscando puntos libres…';
   if (stale) return g + 'Puntos libres: sin actualizar';

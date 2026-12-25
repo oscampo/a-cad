@@ -149,6 +149,8 @@ Un color que elegiste a mano para un elemento no cambia con la apariencia. Un tr
 
 El botón de la barra de estado dice los **grados de libertad** y cuántos puntos libres hay («1 grado de libertad · 3 de 40 puntos libres»), o **Contorno definido**. Las **partes sin fijar** (se mueven enteras sin deformarse) se cuentan ahí y no se marcan.
 
+También cuenta los **puntos huérfanos** («Contorno definido · 2 puntos huérfanos»): los que no son de ningún elemento y no sujetan nada. Suelen quedar al borrar una línea que tenía relaciones o cotas, y pueden deslizarse muy lejos. Un punto suelto que sí hace falta, como un punto medio que centra algo, no se cuenta. Al tocar el botón se listan en Diagnóstico y se pueden quitar.
+
 Se actualiza solo, un momento después de cada cambio. En los dibujos en que eso pararía la app más de unos 0,3 s seguidos (o al abrir uno con más de 100 relaciones) no se repite solo: el contorno queda en gris, el botón dice **sin actualizar** y al tocarlo se recalcula. Al día, el botón abre el detalle en [Diagnóstico](05-restricciones.md).
 
 Los **grados de libertad** son los movimientos independientes que le quedan al contorno: dicen cuánto falta por controlar; los puntos, dónde. Compáralos con lo que esperas:
