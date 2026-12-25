@@ -91,6 +91,9 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Engranaje o cremallera con un punto fijo que lo traba**: al arrastrar la otra rueda, giraba sola y la relación quedaba rota sin aviso. Ahora no se mueve ninguna y se dice qué punto fijo soltar.
+- El solver podía dar por buena una solución con una coincidencia o una cota sin cumplir. Ahora se comprueba y se rechaza.
+- Buscar por qué no se puede mover un dibujo con cientos de copias podía agotar la memoria del solver.
 - **Puntos libres** tiene en cuenta la relación de engranaje y la de cremallera: si una rueda está trabada, la otra ya no se marca libre.
 - Arrastrar un punto copiado por simetría movía el dibujo al lado contrario si el eje también se movía, por ejemplo en un engrane que gira. Lo mismo con una matriz circular de centro libre.
 - **Puntos libres** contaba de menos en dibujos difíciles: daba por sujetos puntos que ceden muy poco. Ahora los confirma uno a uno si hace falta, y lo que no puede confirmar sale como sin comprobar.

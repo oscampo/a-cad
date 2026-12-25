@@ -691,6 +691,8 @@ export const EN = {
   "revisar: no coinciden": "check: they disagree",
   "~Grados de libertad del contorno: {0}.": "Degrees of freedom of the outline: {0}.",
   "~Los dos cálculos no coinciden: puede ser una postura especial (una tangencia o alineación exacta). Mueve un poco el dibujo y repite.": "The two calculations disagree: it may be a special position (an exact tangency or alignment). Move the drawing slightly and repeat.",
+  "No se puede mover: hay puntos fijos que traban el giro. Suelta uno de estos: {0}": "Cannot move: fixed points are blocking the rotation. Release one of these: {0}",
+  "No se puede mover: un punto fijo traba el giro. Suelta {0}": "Cannot move: a fixed point is blocking the rotation. Release {0}",
   "Distribuir ↔": "Distribute ↔",
   "Distribuir ↕": "Distribute ↕",
   "Punto medio": "Midpoint",

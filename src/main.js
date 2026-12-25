@@ -1,7 +1,7 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { addCenterline, updateCenterlines } from './centerline.js';
-import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, heldPoints, dofSteps, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
+import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, heldPoints, dofSteps, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, failFixed, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -3121,7 +3121,14 @@ function trimStep(p, d) {
 function dragRejected(tg, r) {
   if (drag.warned || drag.moved1 || r.ok || r.stopped) return;
   drag.warned = true;
-  let ids = [];
+  let ids = [], pins = [];
+  try { pins = failFixed(doc, tg); } catch { pins = []; }
+  if (pins.length) {
+    lastTry = { at: Date.now(), antes: snapshot(), arrastre: tg };
+    const names = pins.slice(0, 6).join(', ') + (pins.length > 6 ? '…' : '');
+    toast(pins.length > 1 ? `No se puede mover: hay puntos fijos que traban el giro. Suelta uno de estos: ${names}` : `No se puede mover: un punto fijo traba el giro. Suelta ${names}`, 6000);
+    return;
+  }
   try { ids = failCulprits(doc, tg); } catch { ids = []; }
   lastTry = { at: Date.now(), antes: snapshot(), arrastre: tg };
   if (!ids.length) { toast('No se puede mover: el solver no encuentra una solución con las relaciones actuales', 5000); return; }

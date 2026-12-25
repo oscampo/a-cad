@@ -438,7 +438,9 @@ function solveLoop(doc, pos, extra, F) {
   let cur = pos, res = null;
   for (let i = 0; i < (spl ? 4 : 1); i++) {
     const prims = build(doc, cur, [...(spl ? nativeSplinePrims(doc, cur, memo, F) : []), ...(extra || [])], F);
-    res = runSolve(F?.scope ? prunePrims(prims) : prims);
+    const sent = F?.scope ? prunePrims(prims) : prims;
+    res = runSolve(sent);
+    res.sent = sent;
     res.ts = memo;
     if (!spl) break;
     const redo = fixParams(doc, res, memo);
@@ -1063,7 +1065,8 @@ let noLimit = null;
 export function failCulprits(doc, targets, maxMs = 1500) {
   const out = [];
   if (!g) return out;
-  const saved = session, t0 = Date.now(), all = Object.keys(doc.cons).filter((id) => !doc.cons[id].ref); // una cota de referencia solo mide
+  // Una cota de referencia solo mide. Las relaciones de una copia que se calcula de su fuente tampoco traban, y quitarlas volveria incognitas cientos de puntos (agota la memoria).
+  const saved = session, t0 = Date.now(), copy = prepare(doc)?.skip, all = Object.keys(doc.cons).filter((id) => !doc.cons[id].ref && !copy?.has(id));
   const ok = (ids) => {
     const d = JSON.parse(JSON.stringify(doc));
     for (const id of ids) delete d.cons[id];
@@ -1084,6 +1087,32 @@ export function failCulprits(doc, targets, maxMs = 1500) {
       find(all, res);
       if (res.singles.length) out.push(...res.singles);
       else if (res.joints.length) { out.push(...res.joints[0]); out.joint = true; }
+    }
+  } finally { session = saved; }
+  return out;
+}
+// Puntos fijos que traban un arrastre rechazado en un dibujo con engranajes o cremalleras: los que, sueltos (uno cada vez), lo dejan resolver. Vacio si
+// no hay relaciones de giro: ahi un punto fijo no hace fallar el arrastre. Soltar el centro de una rueda tambien destraba, pero deja de girar en su
+// sitio: solo se ofrece si no hay otro. No toca doc.
+export function failFixed(doc, targets, maxMs = 1000) {
+  const rels = g ? gearRels(doc) : [];
+  if (!rels.length) return [];
+  const saved = session, t0 = Date.now(), out = [], skip = new Set(targets.map((t) => t.id)), centers = new Set(), fixed = (q) => !!doc.pts[q]?.fixed;
+  // el centro o el eje de una copia no se prueba: suelto, sus copias pasarian a ser incognitas y en un dibujo grande agotan la memoria
+  for (const f of prepare(doc)?.map.values() || []) (f.kind === 'rot' ? [f.c] : [doc.lines[f.l].a, doc.lines[f.l].b]).forEach((q) => skip.add(q));
+  const round = new Set(Object.values({ ...doc.circles, ...doc.arcs }).map((o) => o.c));
+  for (const l of rels.flatMap((k) => (k.t === 'GEAR' ? k.refs : [k.refs[0]]))) {
+    // puntos fijos de cada extremo de la linea ligada: el mismo extremo o uno que coincide con el
+    const ends = [doc.lines[l].a, doc.lines[l].b].map((e) => [e, ...Object.values(doc.cons).filter((k) => k.t === 'COI' && !k.ref && k.refs.includes(e)).flatMap((k) => k.refs)].filter(fixed)).filter((h) => h.length);
+    for (const h of ends) if (ends.length === 1 || h.some((q) => round.has(q))) h.forEach((q) => centers.add(q)); // con los dos extremos fijos, el centro es el que lleva circulos; si no se sabe, se prueban los dos
+  }
+  const ids = Object.keys(doc.pts).filter((q) => fixed(q) && !skip.has(q)).sort((a, b) => centers.has(a) - centers.has(b));
+  try {
+    session = null;
+    for (const id of ids) {
+      if (Date.now() - t0 > maxMs || (out.length && centers.has(id))) break;
+      const d = structuredClone(doc); d.pts[id].fixed = false;
+      if (solve(d, targets).ok) out.push(id);
     }
   } finally { session = saved; }
   return out;
@@ -1538,6 +1567,34 @@ function solveAll(doc, targets) {
   }
   return r;
 }
+// Lo que el solver dejo sin cumplir aunque haya respondido que resolvio. Pasa cuando algo esta trabado: una ecuacion entre puntos que son todos
+// fijos no entra al calculo (el giro impuesto a la linea de un engranaje fijo), y al descartar una redundante puede quedar rota otra. Se miden las
+// relaciones de medida directa; las demas (tangencias, curvas) no se comprueban. Devuelve los ids de las primitivas rotas.
+const BROKEN_TOL = 1e-6; // relativa al tamaño de lo que se mide; lo resuelto de verdad queda por debajo de 1e-7
+// more: primitivas que no se mandaron por quedar fuera del alcance del arrastre, y que igual deben cumplirse (los giros de un tren con una rueda fija).
+function brokenPrims(doc, res, more) {
+  const all = [...(res.sent || []), ...more], aux = {};
+  for (const p of more) if (p.type === 'point') aux[p.id] = p;
+  const out = [], P = (id) => res.pts[id] || aux[id] || doc.pts[id], L = (id) => { const l = doc.lines[id]; return l && P(l.a) && P(l.b) ? [P(l.a), P(l.b)] : [null, null]; };
+  const len = (a, b) => Math.hypot(b.x - a.x, b.y - a.y), off = (p, a, b) => Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / len(a, b);
+  const rad = (id) => res.circles[id] ?? (res.arcs[id] === undefined ? undefined : Math.abs(res.arcs[id]));
+  for (const p of all) {
+    let e = null, size = 1, a, b, q;
+    switch (p.type) {
+      case 'p2p_coincident': a = P(p.p1_id); b = P(p.p2_id); if (a && b) e = len(a, b); break;
+      case 'p2p_distance': a = P(p.p1_id); b = P(p.p2_id); if (a && b && typeof p.distance === 'number') { e = Math.abs(len(a, b) - Math.abs(p.distance)); size = Math.abs(p.distance); } break;
+      case 'horizontal_pp': case 'vertical_pp': a = P(p.p1_id); b = P(p.p2_id); if (a && b) { e = Math.abs(p.type === 'vertical_pp' ? a.x - b.x : a.y - b.y); size = len(a, b); } break;
+      case 'horizontal_l': case 'vertical_l': [a, b] = L(p.l_id); if (a) { e = Math.abs(p.type === 'vertical_l' ? a.x - b.x : a.y - b.y); size = len(a, b); } break;
+      case 'p2p_angle': a = P(p.p1_id); b = P(p.p2_id); if (a && b && typeof p.angle === 'number') { size = len(a, b); e = size * Math.abs(wrapPi(Math.atan2(b.y - a.y, b.x - a.x) - p.angle)); } break;
+      case 'point_on_line_pl': [a, b] = L(p.l_id); q = P(p.p_id); if (a && q && len(a, b) > 1e-6) { e = off(q, a, b); size = Math.max(len(a, b), len(a, q)); } break;
+      case 'p2l_distance': [a, b] = L(p.l_id); q = P(p.p_id); if (a && q && len(a, b) > 1e-6 && typeof p.distance === 'number') { e = Math.abs(off(q, a, b) - Math.abs(p.distance)); size = Math.max(len(a, b), len(a, q)); } break;
+      case 'point_on_circle': case 'point_on_arc': { const id = p.c_id || p.a_id, o = doc.circles[id] || doc.arcs[id], r = rad(id); a = o && P(o.c); q = P(p.p_id); if (a && q && r !== undefined) { e = Math.abs(len(a, q) - r); size = r; } break; }
+      default:
+    }
+    if (e !== null && e > BROKEN_TOL * Math.max(1, size)) out.push(p.id);
+  }
+  return out;
+}
 function solveCore(doc, F0, targets, G, S, off, refine) {
   let F = F0 ? { ...F0 } : null;
   // en las repeticiones, un destino que el punto ya alcanzo no se usa: con el punto justo encima, la atraccion de distancia cero se indefine
@@ -1574,6 +1631,8 @@ function solveCore(doc, F0, targets, G, S, off, refine) {
     for (const id of F.idleArcs) { const a = doc.arcs[id], c = res.pts[a.c] || doc.pts[a.c], q = res.pts[a.a] || doc.pts[a.a]; res.arcs[id] = Math.hypot(q.x - c.x, q.y - c.y); }
   }
   const ok = (res.status === 0 || res.status === 1) && res.conflicts.length === 0 && (!hasSpl(doc) || splineResidual(doc, res) < 1e-3);
+  const broken = ok ? brokenPrims(doc, res, G.prims) : [];
+  if (broken.length) return { ok: false, conflicts: broken.filter((id) => !id.startsWith('__')), status: res.status }; // se rechaza: el dibujo queda como estaba
   const bad = ok ? collapsedOf(doc, res) : [];
   if (bad.length) { lastCollapse = { ids: bad, at: Date.now() }; return { ok: false, conflicts: res.conflicts, status: res.status, collapse: bad }; } // se rechaza: el dibujo queda como estaba
   if (ok) { commit(doc, res); projectMarks(doc); updateCenterlines(doc); updateMarkAxes(doc); trackGears(doc); }
