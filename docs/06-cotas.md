@@ -16,7 +16,7 @@ Toca los elementos y la cota se crea sola cuando la selección está completa:
 
 - **2 puntos** o **punto y línea**: la distancia.
 - **2 líneas paralelas** (menos de 1° de diferencia): la distancia entre ellas.
-- **2 líneas no paralelas**: el ángulo.
+- **2 líneas no paralelas**: el ángulo. Valen también los ejes, las líneas de centro y los brazos de una marca de centro. Si se cruzan en el punto medio de una de ellas, sale el ángulo de 90° o menos; arrastra el texto para acotar otro.
 - **Un arco**: el radio.
 - **Un círculo**: el diámetro.
 - **Un arco o círculo con otro elemento** (punto, línea, otro arco o círculo, o una elipse): la distancia desde ese elemento hasta el centro.
