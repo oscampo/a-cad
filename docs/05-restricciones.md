@@ -139,6 +139,16 @@ Si al aplicar una cota o una restricción (o al arrastrar) una **línea quedarí
 
 Cuando una cota o una restricción **no cabe**, aparece la ventana **No cabe**. **¿Qué lo impide?** busca un conjunto pequeño de restricciones que, quitadas, la dejan caber, y marca las **ocultas** (las que crea el imán al enganchar, que no se dibujan). Toca un renglón para ver sus elementos. No se quita nada hasta que tocas **Quitar estas y aplicar**, y se puede deshacer. El conjunto no es único y puede incluir cotas tuyas: revísalo antes.
 
+### Al arrastrar algo que no se mueve
+
+Al soltar, la app dice por qué no se movió:
+
+- **Es un punto fijo**: suéltalo con [Fijar / soltar](#fijar--soltar).
+- **Lo sujetan puntos fijos**: nombra los que, sueltos de uno en uno, lo dejan mover.
+- **Sus relaciones y cotas lo definen por completo**: no le queda ningún movimiento.
+
+No avisa si puede moverse en otra dirección, ni en los dibujos que tardan en resolver.
+
 ### Guardar un fallo
 
 Si crees que el rechazo no tiene sentido, **Guardar fallo** crea un archivo `.json` con el dibujo de antes, lo que intentaste y el motivo que dio el solver. Sirve para repetir el caso y encontrar el error. En **Diagnóstico**, **Guardar fallos** reúne los 10 rechazos más recientes, incluidos los de arrastre.

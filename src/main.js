@@ -1,7 +1,7 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { addCenterline, updateCenterlines } from './centerline.js';
-import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, heldPoints, dofSteps, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
+import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, heldPoints, dofSteps, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, whyStuck, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -3116,12 +3116,30 @@ function trimStep(p, d) {
 }
 
 // toolMove solo se llama desde pointermove, que dibuja una vez al terminar: no se dibuja aqui (antes se dibujaba dos veces por movimiento)
+function pinsMsg(pins) {
+  const names = pins.slice(0, 6).join(', ') + (pins.length > 6 ? '…' : '');
+  return pins.length > 1 ? `No se puede mover: lo sujetan puntos fijos. Suelta uno de estos: ${names}` : `No se puede mover: lo sujeta un punto fijo. Suelta ${names}`;
+}
+// Un arrastre que el solver resolvio pero en el que nada se movio: al soltar, dice por que. Calla si puede moverse en otra direccion, si algo lo freno
+// (un tope) o si el dibujo es lento de resolver (averiguarlo son varias resoluciones).
+function explainStuck(d) {
+  if (d.shifted || d.warned || d.stopped || !d.farTg || d.slowMs > 250 || !(d.multi || ['pt', 'ln', 'sp'].includes(d.hit?.k))) return;
+  const tg = d.farTg.filter((t) => doc.pts[t.id]);
+  if (!tg.length || tg.some((t) => isGen(doc, t.id))) return;
+  if (tg.every((t) => doc.pts[t.id].fixed)) { toast(tg.length > 1 ? 'No se puede mover: sus puntos están fijos' : `No se puede mover: ${tg[0].id} es un punto fijo`, 4000); return; }
+  let why = null;
+  try { why = whyStuck(doc, tg); } catch { why = null; }
+  takeLastFail(); // sus intentos fallidos no son fallos del usuario
+  if (why) toast(why.pins.length ? pinsMsg(why.pins) : 'No se puede mover: sus relaciones y cotas lo definen por completo', 5000);
+}
 // Un arrastre que el solver no pudo resolver ni una sola vez: no se movio nada. Antes quedaba mudo; ahora dice que relaciones lo impiden
 // (las que, quitadas, lo dejan resolver). Un solo aviso por arrastre, y solo si nada se movio (un tropiezo aislado no avisa).
 function dragRejected(tg, r) {
   if (drag.warned || drag.moved1 || r.ok || r.stopped) return;
   drag.warned = true;
-  let ids = [];
+  let ids = [], why = null;
+  try { why = whyStuck(doc, tg, true); } catch { why = null; }
+  if (why?.pins.length) { lastTry = { at: Date.now(), antes: snapshot(), arrastre: tg }; toast(pinsMsg(why.pins), 6000); return; }
   try { ids = failCulprits(doc, tg); } catch { ids = []; }
   lastTry = { at: Date.now(), antes: snapshot(), arrastre: tg };
   if (!ids.length) { toast('No se puede mover: el solver no encuentra una solución con las relaciones actuales', 5000); return; }
@@ -3204,7 +3222,7 @@ function toolMove(p) {
     for (let i = 1; i <= steps; i++) {
       const f = i / steps, dx = prev.dx + (cur2.dx - prev.dx) * f, dy = prev.dy + (cur2.dy - prev.dy) * f;
       const tg = Object.entries(drag.orig).map(([id, o]) => ({ id, x: holdLeft(id, o.x + dx), y: o.y + dy }));
-      const ts0 = PERF ? performance.now() : 0;
+      const ts0 = performance.now();
       const reac = hasReactive(doc);
       const r = dragToStops(doc, tg, (t2) => (reac ? settle(doc, solveSteps, t2, { maxIter: 20 }) : solve(doc, t2)), !reac); // con cotas que leen medidas, se actualizan mientras arrastras; con «tope en bordes» el elemento llega hasta el borde
       if (r.ok && i === steps && drag.snapHit && drag.snapHit.type !== 'grid') { // llegar justo encima de otro punto: la atraccion de distancia cero del solver se indefine y a veces se queda corto; otras pasadas, ya cerca, lo terminan
@@ -3212,6 +3230,9 @@ function toolMove(p) {
         for (let k = 0; an && k < 5 && Math.hypot(an.x - ref.x, an.y - ref.y) > 1e-6; k++) dragToStops(doc, tg, (t2) => (reac ? settle(doc, solveSteps, t2, { maxIter: 20 }) : solve(doc, t2)), !reac); // cada pasada acerca un poco mas
       }
       if (PERF) perfSolveMs += performance.now() - ts0;
+      const far = Math.hypot(dx, dy); // para explicar al soltar por que no se movio nada (explainStuck)
+      drag.slowMs = Math.max(drag.slowMs || 0, performance.now() - ts0); if (r.stopped) drag.stopped = true;
+      if (!drag.shifted) { drag.shifted = Object.entries(drag.orig).some(([id, o]) => doc.pts[id] && Math.hypot(doc.pts[id].x - o.x, doc.pts[id].y - o.y) > 1e-3 * far); if (!(far <= (drag.far || 0))) { drag.far = far; drag.farTg = tg; } }
       if (r.ok) { trackAngles(doc); drag.moved1 = true; } else dragRejected(tg, r);
       if (r.ok && tracing) recordTraces(doc, r.stopped ? 2e-4 : 1.5 / view.s); // al llegar a un tope se guarda la posicion exacta, por corto que sea el ultimo paso
     }
@@ -3258,7 +3279,7 @@ function toolUp(p, q) {
       recordTraces(doc, 2e-4); reparamSplines(doc);
       // mover un texto o la etiqueta de una cota cambia su lugar en el orden de lectura: las cotas con formula que leen variables de texto se recalculan
       if (usesTextVars(doc)) { const st = settle(doc, solve, []); if (!st.ok) { rollback(); toast(st.error || 'No se pudo: queda donde estaba'); } }
-      afterChange(); return;
+      afterChange(); explainStuck(d); return;
     }
     const ah = fkOn('ac') ? actAt(p.x, p.y) : null;
     if (ah) { editAct(ah, false); return; }

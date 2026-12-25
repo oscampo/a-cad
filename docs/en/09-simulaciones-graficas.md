@@ -1,4 +1,4 @@
-<!-- es: 2e303ac8cd -->
+<!-- es: 8c892e7d5c -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -283,6 +283,8 @@ The pose at that moment is the starting point and from then on the rotation of b
 ### Use and conditions
 
 Drag any point of one of the gears and the other turns with the ratio, for several turns.
+
+If a fixed point keeps one from turning, neither turns: the app tells you which point to release. The same with a rack.
 
 Conditions: each gear turns around a fixed point (the end of the line that coincides with it) and its points are tied to the center, like those of a [circular array](04-dividir-copiar-y-repetir.md#circular-array).
 

@@ -283,6 +283,8 @@ La postura de ese momento es el punto de partida y de ahí en adelante el giro d
 
 Arrastra cualquier punto de uno de los engranes y el otro gira con la razón, varias vueltas.
 
+Si un punto fijo impide girar a uno, no gira ninguno: la app avisa qué punto hay que soltar. Lo mismo con una cremallera.
+
 Condiciones: cada engranaje gira alrededor de un punto fijo (el extremo de la línea que coincide con él) y sus puntos están amarrados al centro, como los de una [matriz circular](04-dividir-copiar-y-repetir.md#matriz-circular).
 
 No modela el contacto de los dientes. Si la razón es una fórmula de variables (`-z1/z2`), cambiar `z` o `m` la actualiza sola. Si es un número fijo, vuelve a posicionar y a crear la relación.
