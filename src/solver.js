@@ -575,7 +575,29 @@ function applyFollowers(doc, F, P, out) {
     }
   }
 }
-// Un punto que el usuario arrastra y es seguidor: se arrastra su fuente (lo mismo que hacian las restricciones).
+// La recta (o el centro) de una copia no se mueve al resolver
+const stillBase = (doc, d) => (d.kind === 'rot' ? !!doc.pts[d.c]?.fixed : !!(doc.pts[doc.lines[d.l].a]?.fixed && doc.pts[doc.lines[d.l].b]?.fixed));
+// Arrastrar una copia cuya recta o centro tambien se mueve (el flanco reflejado de un diente que gira): llevar el destino a la fuente con la recta de
+// ANTES de moverse lo manda al lado contrario, y el dibujo se iba al reves. Esas copias, y las de las que dependen, vuelven a ser incognitas.
+function release(doc, F, targets) {
+  if (!F) return F;
+  const out = new Set();
+  const free = (id) => {
+    const d = F.map.get(id);
+    if (!d || out.has(id)) return;
+    out.add(id);
+    for (const q of d.kind === 'rot' ? [d.c, d.s] : [d.s, doc.lines[d.l].a, doc.lines[d.l].b]) free(q);
+  };
+  for (const t of targets) {
+    let id = t.id;
+    for (let i = 0; i < 50 && F.map.has(id) && stillBase(doc, F.map.get(id)); i++) id = F.map.get(id).s;
+    free(id);
+  }
+  if (!out.size) return F;
+  const back = new Set([...out].flatMap((id) => F.map.get(id).ids)), order = F.order.filter(([id]) => !out.has(id));
+  return { ...F, order, map: new Map(order), skip: new Set([...F.skip].filter((i) => !back.has(i))) };
+}
+// Un punto que el usuario arrastra y es seguidor: se arrastra su fuente (lo mismo que hacian las restricciones). Solo con la recta o el centro quietos (release).
 function retarget(doc, F, targets) {
   if (!F || !targets.some((t) => F.map.has(t.id))) return targets;
   return targets.map((t) => {
@@ -1444,9 +1466,10 @@ function solveAll(doc, targets) {
   lastCollapse = null;
   syncFollowers(doc);
   touchSession(doc);
-  const F0 = prepare(doc);
+  const G = gearPlan(doc, targets); // con el punto que se arrastra, no con su fuente: el giro de la rueda es el del raton
+  const F0 = release(doc, prepare(doc), G.targets);
   const tg0 = retarget(doc, F0, targets);
-  const G = gearPlan(doc, tg0);
+  G.targets = retarget(doc, F0, G.targets);
   const S = scopeOf(doc, tg0);
   const gap0 = finiteIds(doc).length ? finiteGaps(doc) : null; // separaciones al empezar: sirven para detectar que se atraveso un contacto en este paso
   const snap = gap0 ? takeSnap(doc) : null;
