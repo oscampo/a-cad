@@ -89,6 +89,22 @@ export function angSector(doc, k) {
   }
   return { V0, d1, d2, s1, s2, phi, psi, val, A };
 }
+// Cota angular nueva entre dos lineas: { t, refs, v, s1, s2, sg } con el sector que une los dos segmentos. Si el vertice cae en el punto medio de una linea
+// (siempre en un eje de marca de centro medido con una recta que pasa por el centro) no hay un lado «donde esta el segmento»: lo decidia el redondeo y
+// salia 30 o 150 segun el orden de los toques. Ahi se toma el que da un angulo de 90 grados o menos.
+export function newAngle(doc, l1, l2) {
+  const k = { t: 'ANG', refs: [l1, l2] }, S = angSector(doc, { ...k, ref: true }), V = S.V0;
+  k.v = (S.A * 180) / Math.PI; k.s1 = V ? S.s1 : 1; k.s2 = V ? S.s2 : 1;
+  if (V) {
+    const mid = (id) => { const a = doc.pts[doc.lines[id].a], b = doc.pts[doc.lines[id].b]; return Math.hypot((a.x + b.x) / 2 - V.x, (a.y + b.y) / 2 - V.y) < 1e-4 * Math.hypot(b.x - a.x, b.y - a.y); };
+    const m1 = mid(l1), m2 = mid(l2);
+    if (m1) k.s1 = 1;
+    if (m2) k.s2 = 1;
+    if ((m1 || m2) && Math.abs(angSector(doc, k).phi) > Math.PI / 2 + 1e-6) k[m2 ? 's2' : 's1'] = -1;
+  }
+  k.sg = angSector(doc, k).phi < 0 ? -1 : 1; // sentido en que se mide (antihorario u horario)
+  return k;
+}
 // Da a una cota angular (conductora o de referencia) su valor continuo, con la medida y el sentido actuales.
 export function initAngle(doc, k) {
   const S = angSector(doc, { ...k, cur: undefined, sg: undefined });

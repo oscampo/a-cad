@@ -1,4 +1,4 @@
-<!-- es: abdfdcf2aa -->
+<!-- es: 94f7f1b814 -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -17,7 +17,7 @@ Tap the elements and the dimension is created automatically once the selection i
 
 - **2 points** or **a point and a line**: the distance.
 - **2 parallel lines** (less than 1° apart): the distance between them.
-- **2 non-parallel lines**: the angle.
+- **2 non-parallel lines**: the angle. Axis lines, centerlines and the arms of a center mark also work. If they cross at the midpoint of one of them, you get the angle of 90° or less; drag the text to dimension another one.
 - **An arc**: the radius.
 - **A circle**: the diameter.
 - **An arc or circle with another element** (a point, a line, another arc or circle, or an ellipse): the distance from that element to the center.

@@ -24,7 +24,7 @@ import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, appl
 import { alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
-import { lblToField, fieldToLbl, layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, fsPx, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
+import { lblToField, fieldToLbl, layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, fsPx, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, newAngle, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
 import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './vectors.js';
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
@@ -4694,13 +4694,7 @@ async function applyCon(kind) {
     }
     case 'ANG': {
       if (lns.length !== 2) return bad('Selecciona 2 líneas');
-      const dir = (l) => { const [a, b] = lineEnds(l).map((i) => doc.pts[i]); return { x: b.x - a.x, y: b.y - a.y }; };
-      const v = (signedAngle(dir(lns[0]), dir(lns[1])) * 180) / Math.PI;
-      // sector que se acota: el que une los dos segmentos; luego se puede mover la cota a otro (20° o 160°)
-      const tmp = { t: 'ANG', refs: [lns[0], lns[1]], v };
-      const S = angSector(doc, tmp);
-      tmp.s1 = S.V0 ? S.s1 : 1; tmp.s2 = S.V0 ? S.s2 : 1;
-      tmp.sg = angSector(doc, tmp).phi < 0 ? -1 : 1; // sentido en que se mide (antihorario o horario)
+      const tmp = newAngle(doc, lns[0], lns[1]); // con el sector que une los dos segmentos; luego se puede mover la cota a otro (20° o 160°)
       const u0 = opts.angUnit === 'rad' ? 'rad' : 'deg';
       const shownDeg = angSector(doc, tmp).val;
       const val = await askNumber('Ángulo entre las dos líneas (sin límite: 400° = una vuelta y 40°)', u0 === 'rad' ? Math.round(((shownDeg * Math.PI) / 180) * 1e10) / 1e10 : Math.round(shownDeg * 100) / 100, false, 'angle', u0);

@@ -93,6 +93,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Cota de ángulo con un eje, una línea de centro o una marca de centro**: si la otra línea pasaba por su punto medio, salía el ángulo o su suplemento (30° o 150°) según el orden de los toques. Ahora sale siempre el de 90° o menos.
 - **Engranaje o cremallera con un punto fijo que lo traba**: al arrastrar la otra rueda, giraba sola y la relación quedaba rota sin aviso. Ahora no se mueve ninguna y se dice qué punto fijo soltar.
 - El solver podía dar por buena una solución con relaciones sin cumplir. Ahora se comprueban todas (cotas, ángulos, tangencias, simetrías, arcos, elipses y splines) y, si alguna no se cumple, se rechaza.
 - Buscar por qué no se puede mover un dibujo con cientos de copias podía agotar la memoria del solver.
