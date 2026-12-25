@@ -83,6 +83,12 @@ function rigid(ids, fixed, A, B, tol, R) {
   return best && best.moved && best.n >= 3 && best.n * 2 >= ids.length ? best : null;
 }
 
+// Grados de libertad del contorno (solver.js, dofSteps): número, o null si no se pudo contar. Por trozos, o de una vez.
+export function* gdlSteps(doc, { dofSteps }) {
+  return yield* dofSteps(doc, [...contourPoints(doc).keys()], Object.keys(doc.circles).filter((id) => !isAux(doc.circles[id])));
+}
+export function contourGdl(doc, tools) { const it = gdlSteps(doc, tools); for (;;) { const s = it.next(); if (s.done) return s.value; } }
+
 // -> { ok: false } si el dibujo no resuelve, o { ok, total, points: [{ id, dir: 'x' | 'y' | 'xy', of }], radii: [círculos], loose: [grupos sin fijar], unknown, aux }
 //    total: puntos del contorno; unknown: los de grupos que no se pudieron probar; aux: puntos libres que no son del contorno (ejes, constructivas, marcas, textos)
 export function freeContour(doc, tools, trials = 3) {
@@ -140,7 +146,7 @@ export function* freeSteps(doc, { solve, finiteInactive, heldPoints }, trials = 
     turn: for (const th of [2 * PUSH, PUSH / 5]) for (const [p, o] of ends) {
       const d = structuredClone(base), P = d.pts[p], C = d.pts[o], x = P.x - C.x, y = P.y - C.y;
       const ok = yield* settled(d, [{ id: p, x: C.x + x * Math.cos(th) - y * Math.sin(th), y: C.y + x * Math.sin(th) + y * Math.cos(th) }]);
-      if (ok && Math.hypot(d.pts[p].x - base.pts[p].x, d.pts[p].y - base.pts[p].y) > th * Math.hypot(x, y) / 2 && ratioOk(d, th) && (yield* valid(d))) { base = d; break turn; }
+      if (ok && Math.hypot(d.pts[p].x - base.pts[p].x, d.pts[p].y - base.pts[p].y) > th * Math.hypot(x, y) / 10 && ratioOk(d, th) && (yield* valid(d))) { base = d; break turn; }
     }
   }
   // Copia con los puntos de push (y los radios de sus círculos) empujados en direcciones al azar; f: tamaño relativo del empujón
@@ -243,7 +249,13 @@ export function freeCategories(r) {
     r.unknown.length ? [{ text: `${r.unknown.length} puntos`, sel: r.unknown.map((id) => ({ k: 'pt', id })) }] : []);
   return out;
 }
+// r.gdl (opcional): grados de libertad del contorno; r.clash: no concuerdan con los puntos (freeview.js, gdlClash)
 export function freeSummary(r) {
+  const s = freeText(r);
+  if (!r.ok || !r.total || r.gdl == null) return s;
+  return s + ` Grados de libertad del contorno: ${r.gdl}.` + (r.clash ? ' Los dos cálculos no coinciden: puede ser una postura especial (una tangencia o alineación exacta). Mueve un poco el dibujo y repite.' : '');
+}
+function freeText(r) {
   if (!r.ok) return 'No se pudo comprobar: el dibujo no resuelve. Corrige primero los conflictos.';
   const n = r.points.length, rest = r.aux ? ` Además hay ${r.aux} puntos auxiliares libres (textos, ejes, marcas de centro, constructivas), que no cuentan.` : '';
   if (!r.total) return 'No hay contorno que comprobar.';

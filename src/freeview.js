@@ -21,10 +21,19 @@ export function freeMarks(doc, r, stale) {
   return { free: new Set(r.points.map((p) => p.id)), gray: new Set(r.unknown), radii: r.radii };
 }
 
-export function freeChip(r, { stale = false, busy = false } = {}) {
-  if (busy) return 'Buscando puntos libres…';
-  if (stale) return 'Puntos libres: sin actualizar';
-  if (!r) return 'Puntos libres';
+// Los dos cálculos se contradicen: nada libre y grados de libertad, o al revés. Pasa en posturas singulares (tangencias o alineaciones exactas).
+export const gdlClash = (r, gdl) => {
+  if (!r?.ok || !r.total || gdl == null || r.unknown.length) return false;
+  return (gdl > 0) !== (r.points.length + r.radii.length + r.loose.length > 0);
+};
+const gdlText = (n) => (n === 1 ? '1 grado de libertad' : `${n} grados de libertad`);
+
+// gdl: grados de libertad del contorno (null: no se sabe). Van primero: dicen cuánto falta por controlar; los puntos, dónde.
+export function freeChip(r, { stale = false, busy = false, gdl = null } = {}) {
+  const g = gdl == null ? '' : gdlText(gdl) + ' · ';
+  if (busy) return g + 'Buscando puntos libres…';
+  if (stale) return g + 'Puntos libres: sin actualizar';
+  if (!r) return g + 'Puntos libres';
   if (!r.ok) return 'Puntos libres: el dibujo no resuelve';
   if (!r.total) return 'No hay contorno que comprobar';
   const out = [];
@@ -32,5 +41,7 @@ export function freeChip(r, { stale = false, busy = false } = {}) {
   if (r.radii.length) out.push(`radios libres: ${r.radii.length}`);
   if (r.loose.length) out.push(`partes sin fijar: ${r.loose.length}`);
   if (r.unknown.length) out.push(`sin comprobar: ${r.unknown.length}`);
-  return out.join(' · ') || 'Contorno definido';
+  if (gdlClash(r, gdl)) out.push('revisar: no coinciden');
+  if (!out.length) return 'Contorno definido';
+  return g + out.join(' · ');
 }

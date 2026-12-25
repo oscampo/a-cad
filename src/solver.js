@@ -1240,6 +1240,61 @@ function runSolve0(prims) {
   return { status, conflicts, redundant, pts, circles, arcs, params, dof: g.gcs.dof() };
 }
 
+// Engranajes y cremalleras como ecuaciones, solo para contar libertades (al resolver, el giro lo impone gearPlan): cambio de B = razon * cambio de A.
+function gearEquations(doc) {
+  const out = [], done = new Set(), par = (name, value, fixed) => out.push({ type: 'param', name, value, fixed });
+  const change = (key, value, prims) => { // parametro con lo que ha cambiado ese giro o avance; vale 0 en la postura actual
+    if (!done.has(key)) { done.add(key); par('__gv' + key, value, false); par('__g0' + key, value, true); par('__gd' + key, 0, false); out.push(...prims('__gv' + key), { id: '__gc' + key, type: 'difference', param1: '__g0' + key, param2: '__gv' + key, difference: '__gd' + key }); }
+    return '__gd' + key;
+  };
+  const turn = (l) => change(':' + l, lineDir(doc, l), (v) => [{ id: '__ga:' + l, type: 'p2p_angle', p1_id: doc.lines[l].a, p2_id: doc.lines[l].b, angle: v }]);
+  gearRels(doc).forEach((k, i) => {
+    let b;
+    if (k.t === 'GEAR') b = turn(k.refs[1]);
+    else { // avance de un punto: su distancia a una recta fija, perpendicular a la cremallera y lejos por detras
+      const q = doc.pts[k.refs[1]], u = lineDir(doc, k.refs[2]), L = 1000, x = q.x - L * Math.cos(u), y = q.y - L * Math.sin(u), id = `:${k.refs[1]}|${k.refs[2]}`;
+      b = change(id, L, (v) => [{ id: '__gp' + id, type: 'point', x, y, fixed: true }, { id: '__gq' + id, type: 'point', x: x - 100 * Math.sin(u), y: y + 100 * Math.cos(u), fixed: true },
+        { id: '__gl' + id, type: 'line', p1_id: '__gp' + id, p2_id: '__gq' + id }, { id: '__gs' + id, type: 'p2l_distance', p_id: k.refs[1], l_id: '__gl' + id, distance: v }]);
+    }
+    // «proportional» de planegcs no usa la razon en su derivada, y al contar daria igual cual fuera: el punto (cambio de A, cambio de B) va sobre una recta con esa pendiente
+    const a = turn(k.refs[0]), n = Math.hypot(1, k.ratio), x = 100 / n, y = (100 * k.ratio) / n, e = '__ge' + i;
+    out.push({ id: e, type: 'point', x: 0, y: 0, fixed: false }, { id: e + 'p', type: 'point', x: -x, y: -y, fixed: true }, { id: e + 'q', type: 'point', x, y, fixed: true }, { id: e + 'l', type: 'line', p1_id: e + 'p', p2_id: e + 'q' },
+      { id: e + 'o', type: 'point_on_line_pl', p_id: e, l_id: e + 'l' }, { id: e + 'x', type: 'equal', param1: { o_id: e, prop: 'x' }, param2: a }, { id: e + 'y', type: 'equal', param1: { o_id: e, prop: 'y' }, param2: b });
+  });
+  return out;
+}
+function dofOf(doc, any) { // any: el conteo vale aunque el solver no quede conforme (con el contorno sujeto en su sitio, el redondeo de una elipse le basta para quejarse)
+  const F = withOff(prepare(doc), finiteOff(doc)) || { order: [], skip: new Set(), map: new Map(), idleArcs: new Set() };
+  const r = solveLoop(doc, null, null, { ...F, gearPrims: gearEquations(doc) });
+  return any ? (r.oom || !(r.dof >= 0) ? null : r.dof) : (r.status === 0 || r.status === 1) && !r.conflicts.length ? r.dof : null;
+}
+// Grados de libertad del contorno: cuantos movimientos independientes le quedan. Son los del dibujo entero menos los que quedan al sujetar el contorno
+// (textos, ejes, constructivas...). contour: puntos del contorno; circles: sus circulos. Vale para la postura actual: en una posicion singular puede contar mal.
+// null si no se pudo. Generador: cede entre las dos resoluciones, para no congelar la app.
+export function* dofSteps(doc0, contour, circles) {
+  if (!g) return null;
+  const doc = structuredClone(doc0); // recien resuelto: el redondeo de unas coordenadas viejas puede pasar por una relacion mas
+  if (!solveAll(doc, []).ok) return null;
+  yield;
+  const all = dofOf(doc);
+  if (all === null) return null;
+  yield;
+  const F = prepare(doc), d = { ...doc, pts: { ...doc.pts }, cons: { ...doc.cons } }, pin = (id) => { if (d.pts[id] && !d.pts[id].fixed) d.pts[id] = { ...d.pts[id], fixed: true }; };
+  const seen = new Map();
+  for (let id of contour) {
+    // de una copia se sujeta la fuente, y ademas dos copias por cada eje o centro que se pueda mover (moverlo tambien mueve el contorno)
+    for (let i = 0; i < 50 && F?.map.has(id); i++) {
+      const f = F.map.get(id), base = f.kind === 'rot' ? f.c : f.l, n = seen.get(base) || 0;
+      if (n < 2 && !stillBase(doc, f)) { seen.set(base, n + 1); pin(id); }
+      id = f.s;
+    }
+    pin(id);
+  }
+  for (const c of circles) d.cons['__r' + c] = { t: 'RAD', refs: [c], v: doc.circles[c].r };
+  const rest = dofOf(d, true);
+  return rest === null ? null : Math.max(0, all - rest);
+}
+
 // Marca de referencia: un punto con p.mark = id de una linea. El solver la trata como fija mientras resuelve; despues de cada
 // resolucion se proyecta sobre su linea (que ya esta en su nueva posicion y orientacion). Asi la marca se desliza solo a lo
 // largo de la linea, arrastrada por ella, y recuerda lo recorrido: la distancia de la marca a un punto de la linea acumula

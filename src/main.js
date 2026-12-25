@@ -1,7 +1,7 @@
 import { PREVIEW } from './scope-boot.js'; // primero: aisla el almacenamiento de una vista previa antes de que otro modulo lo lea
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { addCenterline, updateCenterlines } from './centerline.js';
-import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, heldPoints, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
+import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsSolved, dimSolver, projectMarks, isMark, assignMark, setMarkRef, resetMarks, ensureMarkRefs, redundantCons, finiteInactive, heldPoints, dofSteps, absorbRedundantCons, contradictoryCons, makeGear, makeRack, checkRack, retuneRel, ratioText, FINITE_TYPES, dragToStops, failCulprits, beginSession, endSession, perfStats, onSolverAbort, takeLastFail, solverMemory } from './solver.js';
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
@@ -70,8 +70,8 @@ import { setIconSource } from './iconpaths.js';
 setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Linea](icon:line)
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
-import { freeContour, freeSteps, freeCategories, freeSummary } from './freedom.js';
-import { freeSig, freeAuto, freeMarks, freeChip } from './freeview.js';
+import { freeContour, freeSteps, freeCategories, freeSummary, gdlSteps, contourGdl } from './freedom.js';
+import { freeSig, freeAuto, freeMarks, freeChip, gdlClash } from './freeview.js';
 import { findBlockers } from './blockers.js';
 import { offsetElements, OFFSET_KINDS, splitPair } from './offset.js';
 import { symGroups, symGroupOf, symExpand } from './symmark.js';
@@ -1867,20 +1867,38 @@ export function render(c, W, H, v, o) {
 
 // ---- Puntos libres a la vista (doc.showFree; freeview.js): el resultado, para que dibujo vale (sig) y lo que tardo su trozo mas largo. Se recalcula en una pausa si es
 // rapido; si no, queda en gris hasta tocar el boton de la barra de estado. Cambiar de dibujo lo borra (loadDoc).
+let freeWait = false; // hay un calculo de puntos programado
 let free = { res: null, sig: null, ms: null, marks: null, stale: false }, freeTimer = 0, freeJob = null, solverOn = false;
+// Los grados de libertad cuestan una o dos resoluciones: se calculan solos aunque los puntos queden a peticion. v: numero, o null si no se sabe
+let gdl = { sig: null, v: null }, gdlTimer = 0;
+function gdlPlan(sig) {
+  if (sig === gdl.sig) return;
+  gdl = { sig: null, v: null }; clearTimeout(gdlTimer);
+  if (sig !== null) gdlTimer = setTimeout(gdlRun, 300, sig);
+}
+function gdlRun(sig, it) {
+  if (!doc.showFree || sig !== freeSig(doc)) return;
+  if (drag || gesture || sim || !solverOn) { gdlTimer = setTimeout(gdlRun, 300, sig, it); return; }
+  it ||= gdlSteps(doc, { dofSteps });
+  let s; try { s = it.next(); } catch { s = { done: true, value: null }; }
+  if (!s.done) { gdlTimer = setTimeout(gdlRun, 0, sig, it); return; }
+  gdl = { sig, v: s.value }; freeShow(!!freeJob || freeWait);
+}
 const freeOn = () => (doc.showFree ? free.marks : null);
 function freeRing(c, s) { // punto hueco: se distingue tambien sin el color
   c.save(); c.setLineDash([]); c.fillStyle = theme.bg; c.strokeStyle = theme.free; c.lineWidth = 2 * dpr;
   c.beginPath(); c.arc(s.x * dpr, s.y * dpr, 4.5 * dpr, 0, 7); c.fill(); c.stroke(); c.restore();
 }
 function freeShow(busy = false) {
+  freeWait = busy;
   const b = $('freeChip'); b.hidden = !doc.showFree;
-  if (doc.showFree) b.textContent = freeChip(free.res, { stale: free.stale, busy });
+  if (doc.showFree) b.textContent = freeChip(free.res, { stale: free.stale, busy, gdl: gdl.v });
   $('tFree').setAttribute('aria-pressed', String(!!doc.showFree));
 }
 function updateFree() { // tras cada cambio: si ya no vale lo calculado, se programa o se avisa
   if (sim) return; // la simulacion mueve el dibujo y agrega sus restricciones: vale lo de antes de empezar
   const sig = doc.showFree ? freeSig(doc) : null;
+  gdlPlan(sig);
   if (freeJob && freeJob.sig === sig) return; // el calculo en curso sigue valiendo
   freeJob = null; clearTimeout(freeTimer);
   if (sig !== null && sig === free.sig) { if (free.stale) { free.stale = false; free.marks = freeMarks(doc, free.res, false); } } // deshacer hasta lo ya calculado
@@ -1911,7 +1929,7 @@ function freeStep(job) { // una resolucion por trozo; entre dos, la app responde
   free = { res: s.value, sig: job.sig, ms: job.ms, stale: false, marks: freeMarks(doc, s.value, false) };
   freeShow(); draw();
 }
-const freeNow = () => { freeJob = null; clearTimeout(freeTimer); freeShow(true); setTimeout(freeRun, 30); }; // deja pintar el aviso
+const freeNow = () => { freeJob = null; clearTimeout(freeTimer); gdlPlan(freeSig(doc)); freeShow(true); setTimeout(freeRun, 30); }; // deja pintar el aviso
 
 function drawGrid(c, W, H) {
   const g = gridStep();
@@ -5382,7 +5400,7 @@ function loadDoc(d) {
   if (nDec) setTimeout(() => toast(`El dibujo no tenía indicador decimal: queda en punto (${nDec} fórmula${nDec > 1 ? 's' : ''} reescrita${nDec > 1 ? 's' : ''})`), 3200);
   if (!(doc.tEnd > 0)) { const m = Math.max(0, ...Object.values(doc.graphs || {}).map((g) => Number(g.t1) || 0)); if (m > 0) doc.tEnd = m; } // dibujos anteriores: el tiempo final de sus graficas
   for (const g of Object.values(doc.graphs || {})) delete g.t1; // una grafica ya no tiene tiempo final propio: lo define el reproductor
-  free = { res: null, sig: null, ms: null, marks: null, stale: false }; freeJob = null; clearTimeout(freeTimer);
+  free = { res: null, sig: null, ms: null, marks: null, stale: false }; freeJob = null; clearTimeout(freeTimer); gdl = { sig: null, v: null }; clearTimeout(gdlTimer);
   undoStack = []; redoStack = []; sel = []; pending = null; sigNow = null; refreshTabs(); opts.tabOrd = Date.now(); // un dibujo abierto, nuevo o de un ejemplo ocupa una pestaña nueva, al final
   setAngleMode(doc);
   fillDimUnits(doc); // cotas guardadas como «2'cm»: la etiqueta dice «2 cm»
@@ -7866,7 +7884,7 @@ function diagRender() {
   box.textContent = '';
   const total = cats.reduce((a, c) => a + c.items.length, 0);
   $('diagSum').textContent = total ? `${total} hallazgo(s) en ${cats.length} categoría(s). Son avisos: revisa antes de reparar (se puede deshacer).` : 'Sin hallazgos en lo que revisa (restricciones y cotas repetidas, aristas repetidas, puntos coincidentes, puntos sin uso, líneas de longitud cero).' + (diagRed ? '' : ' Las restricciones redundantes se buscan aparte.');
-  if (diagFree) $('diagSum').textContent = freeSummary(diagFree);
+  if (diagFree) $('diagSum').textContent = freeSummary({ ...diagFree, clash: gdlClash(diagFree, diagFree.gdl) });
   for (const c of cats) {
     const h = document.createElement('div'); h.style.cssText = 'margin:10px 0 2px';
     const b = document.createElement('b'); b.textContent = `${tr(c.title)} (${c.items.length})`; h.appendChild(b);
@@ -7936,7 +7954,7 @@ $('failSave').onclick = () => saveFails(failList);
 $('diagBtn').onclick = () => { $('failSave').hidden = !failList.length; $('failCount').textContent = failList.length; diagRed = null; diagFree = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagFree').onclick = () => {
   $('diagSum').textContent = 'Buscando puntos libres (puede tardar unos segundos en un dibujo grande)…';
-  setTimeout(() => { try { diagFree = freeContour(doc, { solve, finiteInactive, heldPoints }); } catch { diagFree = null; toast('No se pudo calcular'); } diagRender(); }, 30); // deja pintar el aviso
+  setTimeout(() => { try { diagFree = { ...freeContour(doc, { solve, finiteInactive, heldPoints }), gdl: contourGdl(doc, { dofSteps }) }; } catch { diagFree = null; toast('No se pudo calcular'); } diagRender(); }, 30); // deja pintar el aviso
 };
 $('diagRed').onclick = () => {
   $('diagSum').textContent = 'Buscando restricciones redundantes y contradictorias (puede tardar si el dibujo no resuelve)…';
@@ -8012,7 +8030,7 @@ for (const [id, key, min, max, def] of [['intMs', 'intMs', 0, 2000, 80], ['lockD
   $(id).onchange = (e) => { const v = Number(String(e.target.value).replace(',', '.')); opts[key] = Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def; e.target.value = String(opts[key]); persist(); draw(); };
 } toggle('tPts', 'pts'); toggle('tDims', 'dims'); toggle('tTexts', 'texts');
 $('tFree').onclick = () => { if (sim) { toast('Detén la simulación para dibujar o editar'); return; } keepFree(!doc.showFree); updateFileTag(); persist(); if (doc.showFree && free.sig !== freeSig(doc)) freeNow(); else { updateFree(); draw(); } };
-$('freeChip').onclick = () => { if (freeJob) return; if (free.sig !== freeSig(doc)) { freeNow(); return; } $('diagBtn').onclick(); diagFree = free.res; diagRender(); }; // al dia: el detalle, en Diagnostico
+$('freeChip').onclick = () => { if (freeJob) return; if (free.sig !== freeSig(doc)) { freeNow(); return; } $('diagBtn').onclick(); diagFree = { ...free.res, gdl: gdl.v }; diagRender(); }; // al dia: el detalle, en Diagnostico
 $('tLabels').onclick = () => { opts.labels = !opts.labels; applyLabels(); persist(); };
 function applyLabels() {
   document.body.classList.toggle('nolabels', !opts.labels);

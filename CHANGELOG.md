@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Grados de libertad** junto a los puntos libres: cuántos movimientos independientes le quedan al contorno. Un par de engranes ligados tiene 1 aunque casi todos sus puntos salgan libres. Avisa si no concuerda con los puntos.
 - **Puntos libres**, interruptor en Vista: marca en el dibujo los puntos del contorno que nada sujeta y dice cuántos son en la barra de estado. Apagado por defecto, se guarda con cada dibujo y no sale al exportar. En los dibujos lentos se actualiza al tocar el botón.
 - **Cota de radio**: marca siempre el centro del arco con un «+», también en los dibujos anteriores. Si el arco ya tiene su marca de centro, no se repite.
 - **Buscar puntos libres** en Diagnóstico: dice qué puntos del contorno no están sujetos por ninguna relación ni cota (los que se deforman al cambiar una variable) y en qué dirección se mueven. Textos, ejes, marcas de centro y constructivas no cuentan; las partes que se mueven enteras se listan aparte.
