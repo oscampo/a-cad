@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Puntos huérfanos** junto a los grados de libertad y los puntos libres: los que quedan sin elemento y no sujetan nada, por ejemplo al borrar una línea con cotas. Se listan y se quitan en Diagnóstico.
 - **Por qué no se mueve**: al arrastrar un punto, una línea o una selección que no se mueve, la app dice si está fija, qué puntos fijos la sujetan o si sus relaciones y cotas ya la definen por completo.
 - **Grados de libertad** junto a los puntos libres: cuántos movimientos independientes le quedan al contorno. Un par de engranes ligados tiene 1 aunque casi todos sus puntos salgan libres. Avisa si no concuerda con los puntos.
 - **Puntos libres**, interruptor en Vista: marca en el dibujo los puntos del contorno que nada sujeta y dice cuántos son en la barra de estado. Apagado por defecto, se guarda con cada dibujo y no sale al exportar. En los dibujos lentos se actualiza al tocar el botón.
@@ -95,6 +96,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - **Engranaje o cremallera con un punto fijo que lo traba**: al arrastrar la otra rueda, giraba sola y la relación quedaba rota sin aviso. Ahora no se mueve ninguna y se dice qué punto fijo soltar.
 - El solver podía dar por buena una solución con relaciones sin cumplir. Ahora se comprueban todas (cotas, ángulos, tangencias, simetrías, arcos, elipses y splines) y, si alguna no se cumple, se rechaza.
 - Buscar por qué no se puede mover un dibujo con cientos de copias podía agotar la memoria del solver.
+- **Puntos libres** marcaba libres puntos bien sujetos si un punto auxiliar estaba muy lejos de la pieza.
+- El aviso **revisar: no coinciden** no salía cuando había puntos sin comprobar.
 - **Puntos libres** tiene en cuenta la relación de engranaje y la de cremallera: si una rueda está trabada, la otra ya no se marca libre.
 - Arrastrar un punto copiado por simetría movía el dibujo al lado contrario si el eje también se movía, por ejemplo en un engrane que gira. Lo mismo con una matriz circular de centro libre.
 - **Puntos libres** contaba de menos en dibujos difíciles: daba por sujetos puntos que ceden muy poco. Ahora los confirma uno a uno si hace falta, y lo que no puede confirmar sale como sin comprobar.

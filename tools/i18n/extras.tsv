@@ -686,6 +686,16 @@ partes sin fijar: {0}	parts not fixed: {0}
 sin comprobar: {0}	not checked: {0}
 1 grado de libertad	1 degree of freedom
 {0} grados de libertad	{0} degrees of freedom
+1 punto huérfano	1 orphan point
+{0} puntos huérfanos	{0} orphan points
+Puntos huérfanos	Orphan points
+Quitar todos	Remove all
+~Contorno definido: ninguno de sus {0} puntos está libre.	Outline defined: none of its {0} points is free.
+~Esto no asegura que otro valor de una variable tenga solución.	This does not guarantee that another value of a variable has a solution.
+~Contorno: {0} de {1} puntos libres.	Outline: {0} of {1} points free.
+~Puntos huérfanos: {0}.	Orphan points: {0}.
+~No se pudo comprobar si hay puntos huérfanos.	Could not check whether there are orphan points.
+No son de ningún elemento y no sujetan nada: suelen quedar al borrar una línea que tenía relaciones o cotas. Pueden deslizarse muy lejos. Al quitarlos se van también sus relaciones y cotas.	They belong to no element and hold nothing: they are usually left behind when a line with relations or dimensions is deleted. They can drift very far away. Removing them also removes their relations and dimensions.
 revisar: no coinciden	check: they disagree
 ~Grados de libertad del contorno: {0}.	Degrees of freedom of the outline: {0}.
 ~Los dos cálculos no coinciden: puede ser una postura especial (una tangencia o alineación exacta). Mueve un poco el dibujo y repite.	The two calculations disagree: it may be a special position (an exact tangency or alignment). Move the drawing slightly and repeat.

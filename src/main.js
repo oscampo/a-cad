@@ -70,7 +70,7 @@ import { setIconSource } from './iconpaths.js';
 setIconSource(ICONS); // los iconos de la app que un texto puede mostrar: ![Linea](icon:line)
 import { buildTree, kindOf, conLabel, ctrDescribe } from './tree.js';
 import { diagnose } from './diag.js';
-import { freeContour, freeSteps, freeCategories, freeSummary, gdlSteps, contourGdl } from './freedom.js';
+import { freeContour, freeSteps, freeCategories, freeSummary, countSteps, counts } from './freedom.js';
 import { freeSig, freeAuto, freeMarks, freeChip, gdlClash } from './freeview.js';
 import { findBlockers } from './blockers.js';
 import { offsetElements, OFFSET_KINDS, splitPair } from './offset.js';
@@ -1869,20 +1869,20 @@ export function render(c, W, H, v, o) {
 // rapido; si no, queda en gris hasta tocar el boton de la barra de estado. Cambiar de dibujo lo borra (loadDoc).
 let freeWait = false; // hay un calculo de puntos programado
 let free = { res: null, sig: null, ms: null, marks: null, stale: false }, freeTimer = 0, freeJob = null, solverOn = false;
-// Los grados de libertad cuestan una o dos resoluciones: se calculan solos aunque los puntos queden a peticion. v: numero, o null si no se sabe
-let gdl = { sig: null, v: null }, gdlTimer = 0;
+// Los grados de libertad cuestan una o dos resoluciones: se calculan solos aunque los puntos queden a peticion. v: numero, o null si no se sabe. orphans: los puntos huerfanos, contados a la vez
+let gdl = { sig: null, v: null, orphans: null }, gdlTimer = 0;
 function gdlPlan(sig) {
   if (sig === gdl.sig) return;
-  gdl = { sig: null, v: null }; clearTimeout(gdlTimer);
+  gdl = { sig: null, v: null, orphans: null }; clearTimeout(gdlTimer);
   if (sig !== null) gdlTimer = setTimeout(gdlRun, 300, sig);
 }
 function gdlRun(sig, it) {
   if (!doc.showFree || sig !== freeSig(doc)) return;
   if (drag || gesture || sim || !solverOn) { gdlTimer = setTimeout(gdlRun, 300, sig, it); return; }
-  it ||= gdlSteps(doc, { dofSteps });
-  let s; try { s = it.next(); } catch { s = { done: true, value: null }; }
-  if (!s.done) { gdlTimer = setTimeout(gdlRun, 0, sig, it); return; }
-  gdl = { sig, v: s.value }; freeShow(!!freeJob || freeWait);
+  it ||= countSteps(doc, { dofSteps });
+  let s; try { s = it.next(); } catch { s = { done: true, value: { gdl: null, orphans: null } }; }
+  if (!s.done) { if (s.value) { gdl.v = s.value.gdl; freeShow(!!freeJob || freeWait); } gdlTimer = setTimeout(gdlRun, 0, sig, it); return; }
+  gdl = { sig, v: s.value.gdl, orphans: s.value.orphans }; freeShow(!!freeJob || freeWait);
 }
 const freeOn = () => (doc.showFree ? free.marks : null);
 function freeRing(c, s) { // punto hueco: se distingue tambien sin el color
@@ -1892,7 +1892,7 @@ function freeRing(c, s) { // punto hueco: se distingue tambien sin el color
 function freeShow(busy = false) {
   freeWait = busy;
   const b = $('freeChip'); b.hidden = !doc.showFree;
-  if (doc.showFree) b.textContent = freeChip(free.res, { stale: free.stale, busy, gdl: gdl.v });
+  if (doc.showFree) b.textContent = freeChip(free.res, { stale: free.stale, busy, gdl: gdl.v, orphans: gdl.orphans?.length });
   $('tFree').setAttribute('aria-pressed', String(!!doc.showFree));
 }
 function updateFree() { // tras cada cambio: si ya no vale lo calculado, se programa o se avisa
@@ -7975,7 +7975,7 @@ $('failSave').onclick = () => saveFails(failList);
 $('diagBtn').onclick = () => { $('failSave').hidden = !failList.length; $('failCount').textContent = failList.length; diagRed = null; diagFree = null; diagRender(); $('dlgDiag').showModal(); };
 $('diagFree').onclick = () => {
   $('diagSum').textContent = 'Buscando puntos libres (puede tardar unos segundos en un dibujo grande)…';
-  setTimeout(() => { try { diagFree = { ...freeContour(doc, { solve, finiteInactive, heldPoints }), gdl: contourGdl(doc, { dofSteps }) }; } catch { diagFree = null; toast('No se pudo calcular'); } diagRender(); }, 30); // deja pintar el aviso
+  setTimeout(() => { try { diagFree = { ...freeContour(doc, { solve, finiteInactive, heldPoints }), ...counts(doc, { dofSteps }) }; } catch { diagFree = null; toast('No se pudo calcular'); } diagRender(); }, 30); // deja pintar el aviso
 };
 $('diagRed').onclick = () => {
   $('diagSum').textContent = 'Buscando restricciones redundantes y contradictorias (puede tardar si el dibujo no resuelve)…';
@@ -8051,7 +8051,7 @@ for (const [id, key, min, max, def] of [['intMs', 'intMs', 0, 2000, 80], ['lockD
   $(id).onchange = (e) => { const v = Number(String(e.target.value).replace(',', '.')); opts[key] = Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def; e.target.value = String(opts[key]); persist(); draw(); };
 } toggle('tPts', 'pts'); toggle('tDims', 'dims'); toggle('tTexts', 'texts');
 $('tFree').onclick = () => { if (sim) { toast('Detén la simulación para dibujar o editar'); return; } keepFree(!doc.showFree); updateFileTag(); persist(); if (doc.showFree && free.sig !== freeSig(doc)) freeNow(); else { updateFree(); draw(); } };
-$('freeChip').onclick = () => { if (freeJob) return; if (free.sig !== freeSig(doc)) { freeNow(); return; } $('diagBtn').onclick(); diagFree = { ...free.res, gdl: gdl.v }; diagRender(); }; // al dia: el detalle, en Diagnostico
+$('freeChip').onclick = () => { if (freeJob) return; if (free.sig !== freeSig(doc)) { freeNow(); return; } $('diagBtn').onclick(); diagFree = { ...free.res, gdl: gdl.v, orphans: gdl.orphans }; diagRender(); }; // al dia: el detalle, en Diagnostico
 $('tLabels').onclick = () => { opts.labels = !opts.labels; applyLabels(); persist(); };
 function applyLabels() {
   document.body.classList.toggle('nolabels', !opts.labels);
