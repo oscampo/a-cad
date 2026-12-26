@@ -11,7 +11,7 @@ import {
   dist, closestOnSeg, lineLine, lineCircle, circleCircle, signedAngle, dashFromPattern, parsePattern,
   arcThrough3, inSweep, TAU, splineSamples, resamplePolyline, closestOnPolyline, polylineLine, polylineCircle, polylinePolyline,
 } from './geom.js';
-import { centerMarks, CM_W, cmDirs, addCenterMarks, unlinkMark, radialRef, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from './centers.js';
+import { centerMarks, CM_W, cmArms, addCenterMarks, unlinkMark, radialRef, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from './centers.js';
 import { startTrace, recordTraces, traceToSpline, offsetPolyline } from './curves.js';
 import { dragSnap, grabAnchor } from './dragsnap.js';
 import { splitElement } from './split.js';
@@ -1565,13 +1565,13 @@ function strokeLine(c, x1, y1, x2, y2, dash) {
 // Arco (o circulo completo) con patron, dibujado tramo a tramo: no depende del trazo
 // punteado nativo sobre curvas, que en algunos navegadores (Safari) no se ve.
 // Coordenadas en px de dispositivo; a0 y sweep en el sentido del modelo (antihorario).
-function strokeArc(c, cx, cy, r, a0, sweep, dash) {
+function strokeArc(c, cx, cy, r, a0, sweep, dash) { // sweep < 0: en sentido horario (el patron empieza siempre en a0)
   c.setLineDash([]);
-  const L = r * sweep, period = dash.reduce((t, v) => t + v, 0);
+  const sg = sweep < 0 ? -1 : 1, L = r * Math.abs(sweep), period = dash.reduce((t, v) => t + v, 0);
   c.beginPath();
   if (!dash.length || !(period > 0) || L / period > 20000) {
     c.lineCap = 'round';
-    c.arc(cx, cy, r, -a0, -(a0 + sweep), true);
+    c.arc(cx, cy, r, -a0, -(a0 + sweep), sg > 0);
     c.stroke();
     return;
   }
@@ -1580,9 +1580,9 @@ function strokeArc(c, cx, cy, r, a0, sweep, dash) {
     const len = dash[i % dash.length];
     if (!(len > 0)) break;
     if (i % 2 === 0) {
-      const t1 = a0 + t / r, t2 = a0 + Math.min(L, t + len) / r;
+      const t1 = a0 + (sg * t) / r, t2 = a0 + (sg * Math.min(L, t + len)) / r;
       c.moveTo(cx + r * Math.cos(-t1), cy + r * Math.sin(-t1));
-      c.arc(cx, cy, r, -t1, -t2, true);
+      c.arc(cx, cy, r, -t1, -t2, sg > 0);
     }
     t += len; i++;
   }
@@ -1785,7 +1785,10 @@ export function render(c, W, H, v, o) {
   }
   for (const m of centerMarks(doc)) { // marcas de centro: cuatro brazos desde el centro, eje fino
     const s0 = toScreen({ x: m.cx, y: m.cy }), dsh = applyStroke(c, m.color, CM_W, 'eje', o, m.ls);
-    for (const [dx, dy] of cmDirs(m)) strokeLine(c, s0.x * dpr, s0.y * dpr, (s0.x + dx * m.len * v.s) * dpr, (s0.y - dy * m.len * v.s) * dpr, dsh);
+    for (const w of cmArms(m)) { // los tangentes de una marca radial son arcos
+      const e = toScreen(w.q || { x: w.x2, y: w.y2 });
+      if (w.q) strokeArc(c, e.x * dpr, e.y * dpr, w.R * v.s * dpr, w.a0, w.sweep, dsh); else strokeLine(c, s0.x * dpr, s0.y * dpr, e.x * dpr, e.y * dpr, dsh);
+    }
   }
   for (const [id, l] of shownEntries(doc, 'lines')) {
     const a = toScreen(doc.pts[l.a]), b = toScreen(doc.pts[l.b]);

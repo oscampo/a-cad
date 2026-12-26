@@ -1,7 +1,7 @@
 // Marcas de centro de circulos y arcos (src/centers.js): propiedad del elemento, sin geometria nueva.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addCircle, addArc, addLine, addLayer, clone } from '../src/model.js';
-import { centerMarks, addCenterMarks, unlinkMark, markAngle, radialRef, CM_EXT, cmDirs, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from '../src/centers.js';
+import { centerMarks, addCenterMarks, unlinkMark, markAngle, radialRef, cmArms, CM_EXT, cmDirs, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from '../src/centers.js';
 import { cleanup, addCon } from '../src/model.js';
 import { initSolver, solve, beginSession, endSession } from '../src/solver.js';
 import { exportSVG, exportDXF } from '../src/export.js';
@@ -237,6 +237,23 @@ console.log(`${passed} pruebas`);
   assert.ok(g(c1) > 60, 'se movió'); nr(dir(l0), g(c1), 'radial'); nr(dir(l1), (g(c1) + 90) % 180, 'tangente');
   const e = clone(d), was = g(c1); unlinkMark(d, d.circles[c1]); nr(g(c1), was, 'soltar'); assert.equal(d.circles[c1].cml, undefined);
   delete e.arcs[ar]; assert.equal(markAngle(e, e.circles[c2]), 0, 'sin el arco, vuelve a los ejes del dibujo');
+});
+t('radial a un arco: los brazos tangentes son arcos concéntricos, en pantalla, SVG y DXF; con una línea o un círculo grande, rectos', () => {
+  const d = newDoc(), q = addPoint(d, 3, 4), at = (g) => addPoint(d, 3 + 21 * Math.cos((g * Math.PI) / 180), 4 + 21 * Math.sin((g * Math.PI) / 180));
+  const ar = addArc(d, q, at(-60), at(150), 21, {}), ci = addCircle(d, at(0), 2.4, {});
+  const n = (x, re) => (x.match(re) || []).length, base = [n(exportSVG(d), /<path /g), n(exportSVG(d), /<line /g), n(exportDXF(d), /\r\nARC\r\n/g), n(exportDXF(d), /\r\nLINE\r\n/g)];
+  addCenterMarks(d, [ci], ar);
+  const [m] = centerMarks(d), w = cmArms(m), P = d.pts[d.circles[ci].c];
+  assert.deepEqual(w.map((x) => !!x.q), [false, true, false, true]); assert.ok(w[1].sweep > 0 && w[3].sweep < 0);
+  for (const x of w) assert.ok(Math.abs(Math.hypot(x.x2 - P.x, x.y2 - P.y) - m.len) < 1e-9, 'todos sobresalen lo mismo');
+  for (const x of [w[1], w[3]]) assert.ok(Math.abs(Math.hypot(x.x2 - 3, x.y2 - 4) - 21) < 1e-9, 'el extremo cae en el arco de referencia');
+  const svg = exportSVG(d), dxf = exportDXF(d);
+  assert.deepEqual([n(svg, /<path /g), n(svg, /<line /g), n(dxf, /\r\nARC\r\n/g), n(dxf, /\r\nLINE\r\n/g)], [base[0] + 2, base[1] + 2, base[2] + 2, base[3] + 2]);
+  // DXF: el arco va de 50 a 51 en sentido antihorario; aquí el brazo horario cruza el 0 y no debe salir el complemento
+  const arcs = dxf.split('\r\nARC\r\n').slice(1).map((x) => [50, 51].map((c) => Number(new RegExp(`\\r\\n\\s*${c}\\r\\n([^\\r]+)`).exec(x)[1]))).slice(-2);
+  for (const [a, b] of arcs) assert.ok((((b - a) % 360) + 360) % 360 < 60, `${a} ${b}`);
+  d.circles[ci].r = 19; assert.ok(cmArms(centerMarks(d)[0]).every((x) => !x.q), 'círculo grande: recto'); d.circles[ci].r = 2.4;
+  const ln = addLine(d, addPoint(d, 0, 0), addPoint(d, 5, 5)); addCenterMarks(d, [ci], ln); assert.ok(cmArms(centerMarks(d)[0]).every((x) => !x.q), 'con una línea: recto');
 });
 console.log('ok  marca de centro: borrar un eje quita la marca');
 }

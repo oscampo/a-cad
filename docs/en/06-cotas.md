@@ -1,4 +1,4 @@
-<!-- es: 53abb04cdc -->
+<!-- es: 9c2ea4107a -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -340,7 +340,7 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 
 **Orientation**: it does not always have to line up with the drawing axes (a rotated part, for example). Select the circles or arcs **and a line** (the part's edge) and tap **Center mark**: the crosses align with that line and **follow it** if the line turns (by a constraint or by dragging it). A copy aligns with its own line if that is copied too; if you only copy the circle, it keeps following the original. In the properties of the circle or arc you can type a **fixed angle** in degrees, or **release it from the line** (it keeps its current angle). If you delete the line, the mark goes back to the drawing axes.
 
-**Radial to an arc**: for holes laid out on an arc, tap the circles **and the arc**, then **Center mark**: in each cross one arm is radial (it points at the arc's center) and the other is tangent, and they follow if something moves. The arc is only a reference and gets no mark. With two arcs, the reference is the last one you tapped. If you pick three or more elements with several arcs, the last one is the reference only if the others are centered on it; otherwise all of them are marked. To release it, use **Release from arc** in the properties.
+**Radial to an arc**: for holes laid out on an arc, tap the circles **and the arc**, then **Center mark**: in each cross one arm is radial (it points at the arc's center) and the other is tangent, drawn as a stretch of arc concentric with the reference, and they follow if something moves. If the circle is too large for that arc, the tangent arm is drawn straight. When you relate or dimension the mark, its tangent axis counts as a **straight line**. The arc is only a reference and gets no mark. With two arcs, the reference is the last one you tapped. If you pick three or more elements with several arcs, the last one is the reference only if the others are centered on it; otherwise all of them are marked. To release it, use **Release from arc** in the properties.
 
 It is not geometry of its own: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, adds no constraints of its own, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
 
