@@ -1,7 +1,7 @@
 // Marcas de centro de circulos y arcos (src/centers.js): propiedad del elemento, sin geometria nueva.
 import assert from 'node:assert/strict';
 import { newDoc, addPoint, addCircle, addArc, addLine, addLayer, clone } from '../src/model.js';
-import { centerMarks, addCenterMarks, unlinkMark, markAngle, CM_EXT, cmDirs, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from '../src/centers.js';
+import { centerMarks, addCenterMarks, unlinkMark, markAngle, radialRef, CM_EXT, cmDirs, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from '../src/centers.js';
 import { cleanup, addCon } from '../src/model.js';
 import { initSolver, solve, beginSession, endSession } from '../src/solver.js';
 import { exportSVG, exportDXF } from '../src/export.js';
@@ -218,5 +218,25 @@ console.log(`${passed} pruebas`);
     assert.equal(d.circles[c].cm, undefined);
     assert.ok(d.circles[c]);
   }
-  console.log('ok  marca de centro: borrar un eje quita la marca');
+  t('con un arco: radial a él, lo sigue al mover, y se suelta con el ángulo que tiene', () => {
+  const d = newDoc(), q = addPoint(d, 0, 0, true), at = (g, r = 21) => addPoint(d, r * Math.cos((g * Math.PI) / 180), r * Math.sin((g * Math.PI) / 180));
+  const ar = addArc(d, q, at(30), at(150), 21, {}), c1 = addCircle(d, at(45), 2.4, {}), c2 = addCircle(d, at(135), 2.4, {}), far = addCircle(d, addPoint(d, 50, 80), 3, {}), con = addCircle(d, q, 5, {});
+  assert.equal(radialRef(d, [c1, c2, ar]), ar); assert.equal(radialRef(d, [ar, c1]), ar, 'en cualquier orden'); assert.equal(radialRef(d, [far, ar]), ar);
+  assert.equal(radialRef(d, [c1, c2]), null); assert.equal(radialRef(d, [ar]), null); assert.equal(radialRef(d, [con, ar]), null, 'concéntrico: no hay dirección radial');
+  const o = addPoint(d, 40, 0), a2 = addArc(d, o, addPoint(d, 45, 0), addPoint(d, 40, 5), 5, {});
+  assert.equal(radialRef(d, [ar, a2]), a2, 'dos arcos: el último'); assert.equal(radialRef(d, [a2, ar]), ar); assert.equal(radialRef(d, [ar, c1, a2]), null); assert.equal(radialRef(d, [a2, c1, ar]), null);
+  const g = (id) => (markAngle(d, d.circles[id]) * 180) / Math.PI, nr = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-4, `${m || ''} ${a} vs ${b}`);
+  assert.deepEqual(addCenterMarks(d, [c1, c2], ar), { n: 2, linked: true }); nr(g(c1), 45); nr(g(c2), 135); assert.ok(!d.arcs[ar].cm);
+  syncMarkAxes(d); updateMarkAxes(d);
+  // el eje entra al solver: una recta paralela al brazo radial, y otra al tangente, giran con la marca
+  const ax = (i) => Object.keys(d.lines).find((l) => d.lines[l].mc?.[0] === c1 && d.lines[l].mc[1] === i);
+  const l0 = addLine(d, addPoint(d, 60, 0, true), addPoint(d, 70, 9)), l1 = addLine(d, addPoint(d, 60, 30, true), addPoint(d, 50, 41));
+  addCon(d, { t: 'PAR', refs: [ax(0), l0] }); addCon(d, { t: 'PAR', refs: [ax(1), l1] });
+  const T = 70 * Math.PI / 180, dir = (l) => ((Math.atan2(d.pts[d.lines[l].b].y - d.pts[d.lines[l].a].y, d.pts[d.lines[l].b].x - d.pts[d.lines[l].a].x) * 180) / Math.PI + 360) % 180;
+  assert.ok(solve(d, [{ id: d.circles[c1].c, x: 21 * Math.cos(T), y: 21 * Math.sin(T) }]).ok); solve(d, []); updateMarkAxes(d);
+  assert.ok(g(c1) > 60, 'se movió'); nr(dir(l0), g(c1), 'radial'); nr(dir(l1), (g(c1) + 90) % 180, 'tangente');
+  const e = clone(d), was = g(c1); unlinkMark(d, d.circles[c1]); nr(g(c1), was, 'soltar'); assert.equal(d.circles[c1].cml, undefined);
+  delete e.arcs[ar]; assert.equal(markAngle(e, e.circles[c2]), 0, 'sin el arco, vuelve a los ejes del dibujo');
+});
+console.log('ok  marca de centro: borrar un eje quita la marca');
 }

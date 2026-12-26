@@ -24,11 +24,27 @@ t('arrastrar dentro del circulo hacia el lado sin arco: la flecha queda en el ar
   assert.ok(near(h[1], 0) && near(v[0], 0), 'marca + en el centro');
   assert.equal(L.label.edge, 'l'); assert.equal(L.arcs.length, 0, 'el arco no se prolonga: la flecha ya esta en el');
 });
-t('arrastrar hacia el lado del arco o fuera del circulo no cambia: lp positivo', () => {
+t('arrastrar hacia el lado del arco no cambia (lp positivo); lejos del arco, tambien fuera del circulo, pasa por el centro sin arco punteado', () => {
   const { d, k } = mk();
   assert.ok(dragDim(d, d.cons[k], view, { x: -30 * Math.SQRT1_2, y: 30 * Math.SQRT1_2 })); assert.ok(d.cons[k].lp > 0);
-  assert.ok(dragDim(d, d.cons[k], view, { x: 120, y: -120 })); assert.ok(d.cons[k].lp > 0);
-  assert.equal(layoutDim(d, d.cons[k], view).arcs.length, 1, 'fuera del tramo: se prolonga con el arco punteado');
+  assert.ok(dragDim(d, d.cons[k], view, { x: 120, y: -120 }));
+  assert.ok(near(d.cons[k].lp, -Math.hypot(24, 24)) && near(d.cons[k].ang, (5 * Math.PI) / 4)); assert.equal(layoutDim(d, d.cons[k], view).arcs.length, 0);
+});
+const at = (deg, r) => ({ x: r * 5 * Math.cos((deg * Math.PI) / 180), y: -r * 5 * Math.sin((deg * Math.PI) / 180) }); // r en unidades
+t('cerca del arco (30 grados o menos) la flecha sigue del lado del texto y el arco se prolonga', () => {
+  const { d, k } = mk();
+  for (const deg of [155, 295]) { delete d.cons[k].lp; dragDim(d, d.cons[k], view, at(deg, 30)); assert.ok(d.cons[k].lp > 0, deg + ''); assert.equal(layoutDim(d, d.cons[k], view).arcs.length, 1); }
+  dragDim(d, d.cons[k], view, at(140, 30)); assert.ok(d.cons[k].lp > 0, 'a 40 grados, pero el lado opuesto (320) queda mas lejos (50)');
+});
+t('una cota guardada con el texto lejos del arco se dibuja por el centro, con el texto en su sitio', () => {
+  const { d, k } = mk(); Object.assign(d.cons[k], { ang: (60 * Math.PI) / 180, lp: 30 });
+  const L = layoutDim(d, d.cons[k], view), A = L.arrows[0], E = L.lines[0], T = at(60, 30), F = at(240, 16);
+  assert.equal(L.arcs.length, 0); assert.ok(near(A.x, F.x) && near(A.y, F.y)); assert.ok(near(E[2], T.x) && near(E[3], T.y));
+});
+t('al alargar una llamada que pasa por el centro no salta: el texto sigue al dedo y la flecha gira sin brincos', () => {
+  const { d, k } = mk(); dragDim(d, d.cons[k], view, at(45, 6));
+  for (let r = 6; r < 60; r += 2) { dragDim(d, d.cons[k], view, at(45, r)); assert.ok(near(d.cons[k].lp, -r)); }
+  for (let g = 45; g < 105; g++) { dragDim(d, d.cons[k], view, at(g, 40)); const L = layoutDim(d, d.cons[k], view), T = at(g, 40); assert.ok(d.cons[k].lp < 0, g + ''); assert.ok(near(L.lines[0][2], T.x) && near(L.lines[0][3], T.y)); }
 });
 t('un circulo con lp < 0 se refleja como antes (sin marca ni hombro)', () => {
   const d = newDoc(); const c = addPoint(d, 0, 0), a = addPoint(d, 10, 0), ci = (d.circles.c1 = { c, a, r: 10 }, 'c1');

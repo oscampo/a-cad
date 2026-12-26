@@ -412,6 +412,8 @@ t('cotas: circulo muestra phi con el diametro y arco muestra R', () => {
   assert.equal(La.arrows.length, 1);
   assert.equal(La.arcs.length, 0, 'por defecto cae dentro del tramo');
   dragDim(d, ka, VIEW, { x: -100, y: 100 }); // fuera del tramo del arco (cuadrante opuesto)
+  assert.ok(ka.lp < 0 && !layoutDim(d, ka, VIEW).arcs.length, 'la llamada pasa por el centro: la flecha cae en el arco');
+  delete ka.lp; dragDim(d, ka, VIEW, { x: -30, y: -100 }); // a unos 17 grados del extremo
   assert.ok(layoutDim(d, ka, VIEW).arcs.some((x) => x.dashed), 'arco de extension');
   assert.ok(dragDim(d, kc, VIEW, { x: 0, y: -80 }));
   near(kc.lp, 8, 1e-9);

@@ -1,4 +1,4 @@
-<!-- es: 94f7f1b814 -->
+<!-- es: 53abb04cdc -->
 # 6. Dimensions
 
 Dimensions: measurements that drive the geometry or only read it, with formulas, names, scale and units.
@@ -59,7 +59,8 @@ They follow the ANSI standard:
 
 - **Text inside:** the dimension line runs through the interior.
 - **Text outside:** a radial leader with the arrow touching from outside.
-- **Leader through the center** (arcs only): drag the text **inside the circle, toward the side where there is no arc**. The arrow stays on the arc, the line runs through the center and continues to a horizontal landing with the text, as in SolidWorks.
+- **Leader through the center** (arcs only): drag the text **toward the side where there is no arc**, inside or outside the circle. The arrow stays on the arc, the line runs through the center and continues as far as you want to a horizontal landing with the text, as in SolidWorks.
+- **Dashed arc** (arcs only): if the text is off the arc but within 30° of one of its ends, the arrow stays on that side and a dashed stretch extends the arc to it. Farther away, the leader runs through the center if the arrow lands closer to the arc on that side.
 
 The radius dimension of an arc always marks the **center** with a "+", wherever the text is. If the arc already has its [center mark](#center-mark), only that one is shown.
 
@@ -338,6 +339,8 @@ Arrows and spacing grow with the font. Arrowheads follow the ASME Y14.2 standard
 ![Center mark](../icons/centermark.svg) Select one or more **circles or arcs** and tap **Center mark** (group Dimensions, intersection, split and copies): a thin center-line cross is drawn at their center, with the crossing on a long dash and each arm extending **3 mm** past the outline. The button only adds the mark. To remove it, tap the cross and delete it: the whole mark goes and the circle or arc stays.
 
 **Orientation**: it does not always have to line up with the drawing axes (a rotated part, for example). Select the circles or arcs **and a line** (the part's edge) and tap **Center mark**: the crosses align with that line and **follow it** if the line turns (by a constraint or by dragging it). A copy aligns with its own line if that is copied too; if you only copy the circle, it keeps following the original. In the properties of the circle or arc you can type a **fixed angle** in degrees, or **release it from the line** (it keeps its current angle). If you delete the line, the mark goes back to the drawing axes.
+
+**Radial to an arc**: for holes laid out on an arc, tap the circles **and the arc**, then **Center mark**: in each cross one arm is radial (it points at the arc's center) and the other is tangent, and they follow if something moves. The arc is only a reference and gets no mark. With two arcs, the reference is the last one you tapped. If you pick three or more elements with several arcs, the last one is the reference only if the others are centered on it; otherwise all of them are marked. To release it, use **Release from arc** in the properties.
 
 It is not geometry of its own: it is a property of the circle or arc. The mark follows the element when you move it or change its radius, adds no constraints of its own, travels with copies and is exported to SVG and DXF. A circle on a hidden layer hides its mark too. Its color and pattern scale are the element's; the weight is always thin.
 

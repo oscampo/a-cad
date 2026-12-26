@@ -58,7 +58,8 @@ Siguen la norma ANSI:
 
 - **Texto dentro:** la línea de cota va por el interior.
 - **Texto fuera:** una llamada radial con la flecha tocando desde afuera.
-- **Llamada por el centro** (solo arcos): arrastra el texto **dentro del círculo, hacia el lado donde no hay arco**. La flecha se queda en el arco, la línea pasa por el centro y sigue más allá hasta un tramo horizontal con el texto, como en SolidWorks.
+- **Llamada por el centro** (solo arcos): arrastra el texto **hacia el lado donde no hay arco**, dentro o fuera del círculo. La flecha se queda en el arco, la línea pasa por el centro y sigue tan lejos como quieras hasta un tramo horizontal con el texto, como en SolidWorks.
+- **Arco punteado** (solo arcos): si el texto queda fuera del tramo del arco, a 30° o menos de un extremo, la flecha sigue de ese lado y el arco se prolonga con un tramo punteado hasta ella. Más lejos, la llamada pasa por el centro si por ese lado la flecha queda más cerca del arco.
 
 La cota de radio de un arco marca siempre el **centro** con un «+», esté donde esté el texto. Si el arco ya tiene su [marca de centro](#marca-de-centro), se ve solo esa.
 
@@ -337,6 +338,8 @@ Las flechas y las separaciones crecen con la letra. Las cabezas de flecha siguen
 ![Marca de centro](icons/centermark.svg) Selecciona uno o varios **círculos o arcos** y toca **Marca de centro** (grupo Cotas, intersección, división y copias): se dibuja una cruz de eje fino en su centro, con el cruce en un trazo largo y cada brazo sobresaliendo **3 mm** del contorno. El botón solo pone la marca. Para quitarla, toca la cruz y bórrala: se va entera y el círculo o arco se conserva.
 
 **Orientación**: no siempre debe ir alineada con los ejes del dibujo (una pieza girada, por ejemplo). Elige los círculos o arcos **y una línea** (el borde de la pieza) y toca **Marca de centro**: las cruces quedan alineadas con esa línea y la **siguen** si la línea gira (por una restricción o al arrastrarla). Una copia se alinea con su propia línea si esta también se copia; si solo copias el círculo, sigue con la original. En las propiedades del círculo o arco puedes escribir un **ángulo fijo** en grados, o **soltarla de la línea** (se queda con el ángulo que tiene). Si borras la línea, la marca vuelve a los ejes del dibujo.
+
+**Radial a un arco**: para los agujeros repartidos sobre un arco, toca los círculos **y el arco** y luego **Marca de centro**: en cada cruz un brazo queda radial (apunta al centro del arco) y el otro tangente, y la siguen si algo se mueve. El arco solo sirve de referencia, no recibe marca. Con dos arcos, la referencia es el último que tocaste. Si eliges tres o más elementos con varios arcos, el último es la referencia solo si los centros de los demás están sobre él; si no, se marcan todos. Para soltarla, usa **Soltar del arco** en las propiedades.
 
 No es geometría propia: es una propiedad del círculo o del arco. La marca sigue al elemento si lo mueves o cambias su radio, no añade restricciones propias, viaja con las copias y sale en SVG y DXF. Un círculo en una capa apagada oculta también su marca. Su color y escala de patrón son los del elemento; el grosor es siempre fino.
 
