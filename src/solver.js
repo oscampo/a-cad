@@ -8,7 +8,7 @@ import { setRatioApply } from './params.js';
 import { dimValue, angSector } from './dims.js';
 import { withMemory, MEM_MB } from './wasmmem.js';
 import { updateCenterlines } from './centerline.js';
-import { updateMarkAxes, markAxisOwner } from './centers.js';
+import { updateMarkAxes, markAxisOwner, radialCenter } from './centers.js';
 import { bsplineThrough, bsplineSamples, bsplinePoint, bsplineTangent, sampleParam, chordParams, validParams } from './bspline.js';
 
 let g = null;
@@ -660,7 +660,7 @@ function usedAxes(doc) {
     if (!l || used.has(id) || !doc.pts[l.a] || !doc.pts[l.b]) return;
     let deps;
     if (l.axis) { if (!l.axis.every((x) => doc.lines[x])) return; deps = l.axis; }
-    else { const o = markAxisOwner(doc, l); if (!o) return; deps = doc.lines[o.cml] ? [l.mc[0], o.cml] : [l.mc[0]]; }
+    else { const o = markAxisOwner(doc, l); if (!o) return; deps = doc.lines[o.cml] || doc.arcs[o.cml] ? [l.mc[0], o.cml] : [l.mc[0]]; }
     used.set(id, deps);
     deps.forEach((x) => { if (own.has(x)) add(x); });
   };
@@ -697,8 +697,9 @@ function markAxisPrims(doc, ids) {
     const l = doc.lines[id], o = markAxisOwner(doc, l);
     if (l.axis || !o) continue;
     out.push({ id: `${id}_c`, type: 'point_on_line_pl', p_id: o.c, l_id: id });
-    const i = l.mc[1], ref = o.cml && doc.lines[o.cml];
+    const i = l.mc[1], ref = o.cml && doc.lines[o.cml], rad = !ref && radialCenter(doc, o);
     if (ref) out.push(i === 0 ? { id: `${id}_d`, type: 'parallel', l1_id: id, l2_id: o.cml } : { id: `${id}_d`, type: 'perpendicular_ll', l1_id: id, l2_id: o.cml });
+    else if (rad) out.push(i === 0 ? { id: `${id}_d`, type: 'point_on_line_pl', p_id: rad, l_id: id } : { id: `${id}_d`, type: 'perpendicular_pppp', l1p1_id: l.a, l1p2_id: l.b, l2p1_id: rad, l2p2_id: o.c }); // radial a un arco
     else out.push({ id: `${id}_d`, type: 'p2p_angle', p1_id: l.a, p2_id: l.b, angle: (((Number(o.cma) || 0) + i * 90) * Math.PI) / 180 });
   }
   return out;

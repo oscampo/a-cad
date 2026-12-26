@@ -105,6 +105,12 @@ export function newAngle(doc, l1, l2) {
   k.sg = angSector(doc, k).phi < 0 ? -1 : 1; // sentido en que se mide (antihorario u horario)
   return k;
 }
+// Cota de radio de un arco: la flecha va en el arco del lado del texto o, si por el otro lado queda mas cerca, en el lado opuesto, con la linea pasando por
+// el centro (lp < 0) y tan larga como se quiera. arcGap: cuanto falta (rad) para que una direccion caiga en el arco. Hasta RAD_EXT se acepta
+// prolongarlo del lado del texto; mas alla, el arco punteado daria la vuelta sin necesidad.
+const RAD_EXT = Math.PI / 6;
+function arcGap(doc, arc, ang) { const g = arcOf(doc, arc), d = norm(ang - g.a0); return d <= g.sweep + 1e-6 || TAU - d <= 1e-6 ? 0 : Math.min(d - g.sweep, TAU - d); }
+function radFlip(doc, arc, ang) { const g = arcGap(doc, arc, ang); return g > RAD_EXT && arcGap(doc, arc, ang + Math.PI) < g; }
 // Da a una cota angular (conductora o de referencia) su valor continuo, con la medida y el sentido actuales.
 export function initAngle(doc, k) {
   const S = angSector(doc, { ...k, cur: undefined, sg: undefined });
@@ -558,6 +564,7 @@ function layoutDimBase(doc, k, view) {
       const fits = circ ? 2 * rs >= tw + 2 * ARROW + 6 : rs >= tw + ARROW + 8;
       lp = fits ? (circ ? 0 : o.r * 0.5 * s) : rs + 26 * G; // por defecto dentro si cabe, fuera si no
     }
+    if (arc && radFlip(doc, arc, ang)) { ang = norm(ang + Math.PI); lp = -lp; }
     const through = !!arc && lp < 0; // arco con lp < 0: la llamada va de la flecha (en el arco) POR el centro y sigue mas alla, como en SolidWorks; en un circulo, lp < 0 es el lado opuesto
     if (lp < 0 && !through) { ang += Math.PI; lp = -lp; }
     const d = { x: Math.cos(ang), y: -Math.sin(ang) }, nrm = { x: -d.y, y: d.x };
@@ -680,12 +687,12 @@ export function dragDim(doc, k, view, p) {
     const C = v(doc.pts[o.c]);
     const dx = p.x - C.x, dy = p.y - C.y, d = Math.hypot(dx, dy);
     if (d < 4) return false;
+    const arc = doc.arcs[k.refs[0]], was = k.lp < 0;
     k.ang = Math.atan2(-dy, dx);
     k.lp = d / s;
-    const arc = doc.arcs[k.refs[0]];
-    if (arc && d < o.r * s) { // dentro del circulo y la direccion no cae en el arco, pero la contraria si: la flecha va en el arco y la llamada pasa por el centro (lp < 0)
-      const g = arcOf(doc, arc), Cm = doc.pts[o.c], at = (a) => inSweep(Cm, g.a0, g.sweep, { x: Cm.x + Math.cos(a), y: Cm.y + Math.sin(a) }, 1e-6);
-      if (!at(k.ang) && at(k.ang + Math.PI)) { k.ang = norm(k.ang + Math.PI); k.lp = -d / s; }
+    if (arc) { // por el centro: si ya iba asi (tambien al salir del circulo), dentro del circulo si el lado opuesto cae en el arco, o si el texto quedo lejos del arco
+      const g = arcGap(doc, arc, k.ang), h = arcGap(doc, arc, k.ang + Math.PI);
+      if (g > 0 && h < g && (was || g > RAD_EXT || (d < o.r * s && h === 0))) { k.ang = norm(k.ang + Math.PI); k.lp = -d / s; }
     }
     return true;
   }

@@ -11,7 +11,7 @@ import {
   dist, closestOnSeg, lineLine, lineCircle, circleCircle, signedAngle, dashFromPattern, parsePattern,
   arcThrough3, inSweep, TAU, splineSamples, resamplePolyline, closestOnPolyline, polylineLine, polylineCircle, polylinePolyline,
 } from './geom.js';
-import { centerMarks, CM_W, cmDirs, addCenterMarks, unlinkMark, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from './centers.js';
+import { centerMarks, CM_W, cmDirs, addCenterMarks, unlinkMark, radialRef, syncMarkAxes, updateMarkAxes, isMarkAxis, markAxisPoints } from './centers.js';
 import { startTrace, recordTraces, traceToSpline, offsetPolyline } from './curves.js';
 import { dragSnap, grabAnchor } from './dragsnap.js';
 import { splitElement } from './split.js';
@@ -7198,8 +7198,9 @@ function openProps(h, extra) {
   }
   if (k === 'ci' || k === 'ar') { // orientacion de la marca de centro (se pone y se quita con su boton)
     if (o.cm) { // orientacion: alineada con una linea (la sigue) o un angulo fijo
-      if (o.cml && doc.lines[o.cml]) {
-        const ul = document.createElement('button'); ul.type = 'button'; ul.textContent = tr('Soltar de la línea') + ' ' + (doc.lines[o.cml].name || o.cml);
+      const mref = o.cml && (doc.lines[o.cml] || doc.arcs[o.cml]);
+      if (mref) {
+        const ul = document.createElement('button'); ul.type = 'button'; ul.textContent = tr(doc.lines[o.cml] ? 'Soltar de la línea' : 'Soltar del arco') + ' ' + (mref.name || o.cml);
         ul.onclick = () => propSet((x) => unlinkMark(doc, x));
         body.appendChild(propRow('Orientación de la marca', ul));
       } else {
@@ -7958,8 +7959,10 @@ $('clBtn').onclick = () => { // linea de centro entre dos aristas (superficie ci
 };
 $('cmBtn').onclick = () => {
   const ids = sel.filter((x) => x.k === 'ci' || x.k === 'ar').map((x) => x.id), lns = sel.filter((x) => x.k === 'ln').map((x) => x.id);
-  if (!ids.length) { toast('Selecciona círculos o arcos (y, si quieres orientarlos, una línea)'); return; }
+  if (!ids.length) { toast('Selecciona círculos o arcos (y, si quieres orientarlos, una línea o un arco)'); return; }
   if (lns.length > 1) { toast('Para orientar las marcas elige una sola línea'); return; }
+  const arc = lns.length ? null : radialRef(doc, ids);
+  if (arc) { pushUndo(); const r = addCenterMarks(doc, ids.filter((id) => id !== arc), arc); afterChange(); toast(`Marca de centro radial al arco ${arc}: ${r.n}`); return; }
   if (!lns.length && ids.every((id) => (doc.circles[id] || doc.arcs[id])?.cm)) { toast('Ya tienen marca de centro. Para quitarla, selecciónala y bórrala'); return; }
   pushUndo();
   const r = addCenterMarks(doc, ids, lns[0] || null);
