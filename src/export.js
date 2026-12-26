@@ -2,7 +2,7 @@ import { visibleDoc, hatchLoops, allLtypes, arcOf, arcSamples, splinePolyline, e
 import { dashFromPattern, norm, splineBezier } from './geom.js';
 import { textFrame, textCorners, textPose, shownText, textValue, runsOf, plainText, framePrims, hasFrame, LINE_SPACING, fontCss, TEXT_BG_PAD } from './text.js';
 import { vecArrow } from './vectors.js';
-import { centerMarks, CM_W, cmDirs, isMarkAxis } from './centers.js';
+import { centerMarks, CM_W, cmArms, isMarkAxis } from './centers.js';
 import { layoutDim, lblIsMath, lblPlain, leadBody, leadBodies, leadLabelPlace, ARROW, ARROW_HW, DIAM, hasSyms, splitSyms, symOps } from './dims.js';
 
 const DIM_KINDS = new Set(['DRAD', 'DIST', 'DISTPL', 'ANG', 'ANG4', 'RAD', 'LEAD']); // LEAD: lineas indicativas (anotaciones)
@@ -179,7 +179,10 @@ export function exportSVG(doc, ltScale = 1, vis = {}) {
     if (sweep > Math.PI * 2 - 1e-6) out.push(`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${R}" ${attrs}/>`);
     else out.push(`<path d="M${pt(a0)} A${R} ${R} 0 ${sweep > Math.PI ? 1 : 0} 0 ${pt(a0 + sweep)}" ${attrs}/>`);
   }
-  for (const m of centerMarks(doc)) for (const [dx, dy] of cmDirs(m)) out.push(`<line x1="${X(m.cx)}" y1="${Y(m.cy)}" x2="${X(m.cx + dx * m.len)}" y2="${Y(m.cy + dy * m.len)}" stroke="${col(m.color)}" stroke-width="${CM_W}"${dash('eje', m.ls)}/>`);
+  for (const m of centerMarks(doc)) for (const w of cmArms(m)) {
+    const st = `stroke="${col(m.color)}" stroke-width="${CM_W}"${dash('eje', m.ls)}/>`;
+    out.push(w.q ? `<path d="M${X(m.cx)} ${Y(m.cy)} A${n(w.R * K)} ${n(w.R * K)} 0 0 ${w.sweep > 0 ? 0 : 1} ${X(w.x2)} ${Y(w.y2)}" fill="none" ${st}` : `<line x1="${X(m.cx)}" y1="${Y(m.cy)}" x2="${X(w.x2)}" y2="${Y(w.y2)}" ${st}`);
+  }
   for (const l of Object.values(doc.lines)) {
     if (isMarkAxis(l)) continue; // el eje de una marca de centro no se exporta: la marca ya sale en sus brazos
     const a = doc.pts[l.a], q = doc.pts[l.b];
@@ -268,7 +271,10 @@ export function exportDXF(doc, viewScale = 5, vis = {}) {
     if (sweep > Math.PI * 2 - 1e-6) { g(0, 'CIRCLE'); g(8, '0'); g(10, p.x); g(20, p.y); g(30, 0); g(40, ar.r); continue; }
     g(0, 'ARC'); g(8, '0'); g(10, p.x); g(20, p.y); g(30, 0); g(40, ar.r); g(50, deg(a0)); g(51, deg(a0 + sweep));
   }
-  for (const m of centerMarks(doc)) for (const [dx, dy] of cmDirs(m)) { g(0, 'LINE'); g(8, '0'); g(10, m.cx); g(20, m.cy); g(30, 0); g(11, m.cx + dx * m.len); g(21, m.cy + dy * m.len); g(31, 0); }
+  for (const m of centerMarks(doc)) for (const w of cmArms(m)) {
+    if (w.q) { const e = w.a0 + w.sweep; g(0, 'ARC'); g(8, '0'); g(10, w.q.x); g(20, w.q.y); g(30, 0); g(40, w.R); g(50, deg(Math.min(w.a0, e))); g(51, deg(Math.max(w.a0, e))); continue; }
+    g(0, 'LINE'); g(8, '0'); g(10, m.cx); g(20, m.cy); g(30, 0); g(11, w.x2); g(21, w.y2); g(31, 0);
+  }
   // splines y trazados como POLYLINE (R12) con los vertices muestreados
   const poly = (pts, closed) => {
     g(0, 'POLYLINE'); g(8, '0'); g(66, 1); g(70, closed ? 1 : 0);

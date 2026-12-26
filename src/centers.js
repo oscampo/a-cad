@@ -38,10 +38,26 @@ export function centerMarks(doc) {
     for (const [id, o] of Object.entries(doc[key] || {})) {
       if (!o.cm || isHidden(doc, o)) continue;
       const p = doc.pts[o.c];
-      if (p) out.push({ id, cx: p.x, cy: p.y, len: o.r + cmExt(doc), ang: markAngle(doc, o), color: o.color, ls: o.ls });
+      if (p) out.push({ id, cx: p.x, cy: p.y, len: o.r + cmExt(doc), ang: markAngle(doc, o), color: o.color, ls: o.ls, ...curveOf(doc, o) });
     }
   }
   return out;
+}
+// Marca radial a un arco: { q, R } = centro y radio del arco concentrico con el de referencia que pasa por el centro de la marca. Una linea la anula.
+function curveOf(doc, o) {
+  const id = !doc.lines?.[o.cml] && radialCenter(doc, o), q = id && doc.pts[id], c = doc.pts[o.c];
+  return q ? { q: { x: q.x, y: q.y }, R: Math.hypot(c.x - q.x, c.y - q.y) } : {};
+}
+// Los cuatro brazos para dibujar, desde el centro de la marca: { x2, y2 } si es recto o { q, R, a0, sweep, x2, y2 } si es un arco (sweep con signo). En una
+// marca radial los dos tangentes son arcos y su extremo queda a la misma distancia que los rectos. Si el circulo es grande para ese arco (el brazo
+// abarcaria mas de 60 grados) se queda recto: tan curvo ya no se lee como un eje.
+export function cmArms(m) {
+  const half = m.R ? m.len / (2 * m.R) : 1;
+  return cmDirs(m).map(([dx, dy], i) => {
+    if (i % 2 === 0 || half > 0.5) return { x2: m.cx + dx * m.len, y2: m.cy + dy * m.len };
+    const a0 = Math.atan2(m.cy - m.q.y, m.cx - m.q.x), sweep = (i === 1 ? 2 : -2) * Math.asin(half);
+    return { q: m.q, R: m.R, a0, sweep, x2: m.q.x + m.R * Math.cos(a0 + sweep), y2: m.q.y + m.R * Math.sin(a0 + sweep) };
+  });
 }
 // Los cuatro brazos de una marca como vectores unitarios (antihorario desde su orientacion).
 export const cmDirs = (m) => [0, 1, 2, 3].map((i) => [Math.cos(m.ang + (i * Math.PI) / 2), Math.sin(m.ang + (i * Math.PI) / 2)]);
