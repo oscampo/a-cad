@@ -96,6 +96,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Barra de estado en el celular**: el mensaje se ponía a una palabra por línea y tapaba todo el dibujo. Ahora los botones bajan a otra fila y el mensaje tiene un alto máximo; si no cabe, se desplaza.
+- El botón **Rastro** de la barra de estado se veía siempre; ahora solo sale si el dibujo usa `traces(…)`.
 - **Cota de ángulo con un eje, una línea de centro o una marca de centro**: si la otra línea pasaba por su punto medio, salía el ángulo o su suplemento (30° o 150°) según el orden de los toques. Ahora sale siempre el de 90° o menos.
 - **Engranaje o cremallera con un punto fijo que lo traba**: al arrastrar la otra rueda, giraba sola y la relación quedaba rota sin aviso. Ahora no se mueve ninguna y se dice qué punto fijo soltar.
 - El solver podía dar por buena una solución con relaciones sin cumplir. Ahora se comprueban todas (cotas, ángulos, tangencias, simetrías, arcos, elipses y splines) y, si alguna no se cumple, se rechaza.
