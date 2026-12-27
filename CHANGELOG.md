@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Ejemplo nuevo, `bioimpedancia.acad`**: explica la bioimpedancia en cuatro hojas carta, con esquemas, ecuaciones que se calculan y gráficas que responden al cambiar los datos.
 - **Marca de centro radial a un arco**: toca los círculos y el arco sobre el que están, y cada marca queda radial y tangente a él. El brazo tangente es un tramo de arco concéntrico con el de referencia, también en SVG, DXF y PDF.
 - **Puntos huérfanos** junto a los grados de libertad y los puntos libres: los que quedan sin elemento y no sujetan nada, por ejemplo al borrar una línea con cotas. Se listan y se quitan en Diagnóstico.
 - **Por qué no se mueve**: al arrastrar un punto, una línea o una selección que no se mueve, la app dice si está fija, qué puntos fijos la sujetan o si sus relaciones y cotas ya la definen por completo.
