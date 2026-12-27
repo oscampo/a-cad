@@ -5231,7 +5231,8 @@ function updateStatus(p) {
   statusOwner = null;
   { const ow = genOwners(doc, sel); if (ow.length) { statusOwner = ow[0]; txt += ` · generado por el texto ${ow.join(', ')} (toca aquí para verlo)`; } } // lo generado por un script: de que texto viene
   $('status').style.cursor = statusOwner ? 'pointer' : '';
-  $('status').textContent = txt; $('status').classList.toggle('multi', txt.includes('\n'));
+  if ($('status').textContent !== txt) { $('status').textContent = txt; $('status').scrollTop = 0; }
+  $('status').classList.toggle('multi', txt.includes('\n'));
 }
 // Centra la vista en un texto (el que genero lo seleccionado, que puede estar fuera de lo que se ve).
 function showText(id) {

@@ -295,16 +295,26 @@ dialog.help a { color: var(--accent); }
 .cp .cp-rgb .cp-num { flex: 1 1 0; width: auto; min-width: 0; }
 .cp-prev { width: 44px; height: 32px; border-radius: 6px; border: 1px solid var(--line); flex: none; }
 .cp .cp-hex { flex: 1 1 auto; min-width: 0; min-height: 32px; height: 32px; font-size: 14px; font-family: ui-monospace, monospace; }
-#statusWrap { display: flex; align-items: center; gap: 8px; padding: 2px 6px 2px 10px; border-top: 1px solid var(--line); background: var(--panel); min-height: 32px; }
-#status { flex: 1; min-width: 0; padding: 3px 0; color: var(--muted); font-variant-numeric: tabular-nums; }
-#status.multi { white-space: pre-line; max-height: 7.5em; overflow-y: scroll; scrollbar-width: thin; } /* siempre visible: en el iPad la barra de desplazamiento se oculta y no se sabe que hay mas */
+/* La barra de estado nunca le quita el lienzo al dibujo: si el mensaje y los botones no caben en una fila, los botones bajan a otra, y el mensaje tiene un alto maximo (se desplaza) */
+#statusWrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 6px 2px 10px; border-top: 1px solid var(--line); background: var(--panel); min-height: 32px; }
+#status { flex: 1 1 360px; min-width: 0; max-height: 7.5em; overflow-y: auto; overflow-wrap: anywhere; padding: 3px 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+#status.multi { white-space: pre-line; overflow-y: scroll; scrollbar-width: thin; } /* siempre visible: en el iPad la barra de desplazamiento se oculta y no se sabe que hay mas */
 #status.multi::-webkit-scrollbar { width: 8px; }
 #status.multi::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 4px; }
 #traceChip, #freeChip { flex: none; min-height: 30px; padding: 0 10px; font-size: 13px; }
+#traceChip[hidden], #freeChip[hidden] { display: none; } /* button lleva display propio y anulaba hidden */
+#freeChip { flex: 0 1 auto; max-width: 100%; text-align: left; }
 #traceList table { width: 100%; border-collapse: collapse; font-size: 13px; }
 #traceList td, #traceList th { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 #traceList td:last-child { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-word; }
 #statusHelp { flex: none; min-width: 30px; min-height: 30px; width: 30px; height: 30px; padding: 0; border-radius: 50%; font-weight: 700; line-height: 1; }
+@media (max-width: 760px) { /* celular: el mensaje y «?» en la primera fila; los botones, debajo */
+  #statusWrap { gap: 4px 8px; }
+  #status { flex-basis: calc(100% - 38px); font-size: 13px; }
+  #freeChip, #traceChip { order: 1; }
+}
+@media (max-width: 760px), (max-height: 480px) { #status:not(.multi) { max-height: 3.7em; } } /* dos lineas y media: la cortada avisa de que hay mas */
+@media (max-height: 480px) { #status.multi { max-height: 3.7em; } }
 /* «Mostrar donde esta»: el boton de verdad, resaltado un momento */
 @keyframes showme { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent), 0 0 0 3px var(--accent); } }
 .show-me { animation: showme 0.9s ease-in-out 3; outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; position: relative; z-index: 5; }
