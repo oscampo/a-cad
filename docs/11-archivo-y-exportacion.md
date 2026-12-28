@@ -193,10 +193,10 @@ Cada dato se puede **probar** (audio), **exportar** y **borrar**.
 
 - **Vectorial**: líneas, rellenos, gráficas y ecuaciones se ven nítidos con cualquier aumento. El texto se puede seleccionar y buscar.
 - **Tamaño de hoja**: cada hoja tiene el tamaño exacto de la página (carta o A4), sin márgenes ni encabezados agregados. Lo que se sale de la hoja no aparece. Sin página, sale una sola hoja del tamaño de lo dibujado.
-- **Fuentes**: van incrustadas en el PDF. TeX Gyre Termes reemplaza a Times (el mismo diseño y los mismos anchos; es la fuente de las ecuaciones). Liberation reemplaza a Helvetica/Arial y a Courier New (solo las letras que se usan). Ambas miden igual que las fuentes de la pantalla, así que el texto queda en el mismo lugar. Las demás fuentes (Palatino, Optima, las manuscritas…) salen en la Liberation más parecida, ajustada al mismo ancho. Una letra que ninguna tiene se reemplaza por la más parecida (por ejemplo `⋅` por `·`). Si no hay reemplazo, el aviso final la nombra.
+- **Fuentes**: van incrustadas en el PDF. TeX Gyre Termes reemplaza a Times (el mismo diseño y los mismos anchos; es la fuente de las ecuaciones). Liberation reemplaza a Helvetica/Arial y a Courier New (solo las letras que se usan). Ambas miden igual que las fuentes de la pantalla, así que el texto queda en el mismo lugar. Los símbolos matemáticos que no tienen (∇, ∈, ⇒, ℝ…) salen de STIX Two Math, en un solo estilo (sin negrita ni cursiva). Las demás fuentes (Palatino, Optima, las manuscritas…) salen en la Liberation más parecida, ajustada al mismo ancho. Una letra que ninguna tiene se reemplaza por la más parecida (por ejemplo `⋅` por `·`). Si no hay reemplazo, el aviso final la nombra.
 - **Grosores y letras**: los grosores de línea y las letras de cotas y gráficas salen como se ven en la pantalla a tamaño real.
 - **Gráficas en cálculo**: si una gráfica todavía se está calculando, el PDF espera a que termine.
-- **Primera vez**: la app descarga las fuentes (entre 140 y 400 KB por estilo). Después funciona sin conexión.
+- **Primera vez**: la app descarga las fuentes (entre 140 y 400 KB por estilo). Después funciona sin conexión. La de símbolos se descarga con el primer PDF que los use; si ese día no hay conexión, el PDF sale sin ellos y el aviso final los nombra.
 
 ## SVG CUT
 

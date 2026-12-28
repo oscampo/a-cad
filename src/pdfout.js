@@ -20,7 +20,8 @@ export function fontOf(css) {
   return { kind, italic, bold, size };
 }
 // serif: TeX Gyre Termes (clon de Times: mismo diseño y mismos anchos); lo que no tiene, de Liberation Serif.
-const FILE = { termes: 'TeXGyreTermes', serif: 'LiberationSerif', sans: 'LiberationSans', mono: 'LiberationMono' };
+// Los símbolos que ninguna tiene (∇ ∈ ⇒ ℝ…), en cualquier letra y estilo: un recorte de STIX Two Math (tools/build-pdf-symbols.mjs), que solo se descarga si hacen falta.
+const FILE = { termes: 'TeXGyreTermes', serif: 'LiberationSerif', sans: 'LiberationSans', mono: 'LiberationMono', math: 'STIXTwoMathSubset' };
 const EXT = { termes: '.otf' };
 const CHAIN = { serif: ['termes', 'serif', 'sans', 'mono'], sans: ['sans', 'serif', 'mono'], mono: ['mono', 'sans', 'serif'] };
 const styleName = (it, b) => (b && it ? 'BoldItalic' : b ? 'Bold' : it ? 'Italic' : 'Regular');
@@ -44,26 +45,6 @@ export function parseColor(c, norm) {
 
 // Letras que ninguna Liberation tiene: la mas parecida que si tienen (si tampoco, se deja y sale el recuadro vacio).
 const SUBST = { '⋅': '·', '∙': '·', '⋮': '⁞', '⋯': '…', '⋱': '…', '−': '-', '′': "'", '″': '"', '⟨': '<', '⟩': '>', '∗': '*', '▶': '►', '✓': '√', '✔': '√', '✗': '×', '✘': '×' }; 
-
-// Letras que ninguna fuente tiene y que son otra girada media vuelta: ∇ es Δ al reves. Se dibuja el contorno de esa otra, con el
-// grosor de su fuente; como texto no, porque al copiar del PDF saldria la otra letra.
-const TURNED = { '∇': 'Δ' };
-// El contorno de una letra girada media vuelta sobre su centro, desde x en la linea base y (hacia abajo): operadores de PDF.
-function turnedGlyph(glyph, k, hs, x, y) {
-  const b = glyph.path.bbox, X = (u) => x + (b.minX + b.maxX - u) * k * hs, Y = (v) => y - (b.minY + b.maxY - v) * k;
-  const o = []; let px = 0, py = 0;
-  for (const { command, args: a } of glyph.path.commands) {
-    if (command === 'closePath') { o.push(closePath()); continue; }
-    if (command === 'moveTo') o.push(moveTo(X(a[0]), Y(a[1])));
-    else if (command === 'lineTo') o.push(lineTo(X(a[0]), Y(a[1])));
-    else {
-      const c = command === 'bezierCurveTo' ? a : [px + (a[0] - px) * 2 / 3, py + (a[1] - py) * 2 / 3, a[2] + (a[0] - a[2]) * 2 / 3, a[3] + (a[1] - a[3]) * 2 / 3, a[2], a[3]]; // cuadratica -> cubica
-      o.push(appendBezierCurve(X(c[0]), Y(c[1]), X(c[2]), Y(c[3]), X(c[4]), Y(c[5])));
-    }
-    [px, py] = a.slice(-2);
-  }
-  return [...o, fill()];
-}
 
 // pages: [{ ctx: SvgCtx, wmm, hmm }]. loadFont(nombre de archivo sin extension) -> ArrayBuffer. loadImage(it) -> {bytes, png} o null.
 export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CAD' } = {}) {
@@ -134,17 +115,13 @@ export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CA
           let FF = null;
           for (const k of order) { const G = k === order[0] ? F : await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } }
           if (!FF && SUBST[ch]) { ch = SUBST[ch]; for (const k of order) { const G = await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } } }
-          if (!FF && TURNED[ch]) {
-            let G = null;
-            for (const k of order) { const g = await getFont(k, fo.italic, fo.bold); if (has(g, TURNED[ch])) { G = g.fk; break; } }
-            if (G) { runs.push({ turned: G.glyphForCodePoint(TURNED[ch].codePointAt(0)), k: fo.size / G.unitsPerEm }); continue; }
-          }
+          if (!FF) { const G = await getFont('math').catch(() => null); if (G && has(G, ch)) FF = G; } // sin conexión y sin descargar: el PDF sale, y el aviso nombra el símbolo
           if (!FF) { missing.add(ch); FF = F; }
           const last = runs[runs.length - 1];
-          if (last?.F === FF) last.s += ch; else runs.push({ F: FF, s: ch });
+          if (last && !last.warn && last.F === FF) last.s += ch; else runs.push({ F: FF, s: ch });
         }
-        for (const r of runs) if (r.F) r.f = await emb(r.F);
-        const rw = (r) => (r.warn ? EM * fo.size : r.turned ? r.turned.advanceWidth * r.k : r.f.widthOfTextAtSize(r.s, fo.size));
+        for (const r of runs) if (!r.warn) r.f = await emb(r.F);
+        const rw = (r) => (r.warn ? EM * fo.size : r.f.widthOfTextAtSize(r.s, fo.size));
         const wpdf = runs.reduce((w, r) => w + rw(r), 0);
         const hs = wpdf > 0 && it.w > 0 ? Math.max(0.5, Math.min(2, it.w / wpdf)) : 1; // a lo ancho, lo que mide en la pantalla
         ops.push(pushGraphicsState(), ...cm(it.tr));
@@ -161,8 +138,7 @@ export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CA
               appendBezierCurve(xm - 0.028 * z, y - 0.08 * z, xm - 0.05 * z, y - 0.1 * z, xm - 0.05 * z, y - 0.13 * z),
               appendBezierCurve(xm - 0.05 * z, y - 0.16 * z, xm - 0.028 * z, y - 0.18 * z, xm, y - 0.18 * z),
               appendBezierCurve(xm + 0.028 * z, y - 0.18 * z, xm + 0.05 * z, y - 0.16 * z, xm + 0.05 * z, y - 0.13 * z), fill());
-          } else if (r.turned) ops.push(...turnedGlyph(r.turned, r.k, hs, x, it.y));
-          else ops.push(beginText(), setFontAndSize(fontName(page, r.f), fo.size), setTextMatrix(hs, 0, 0, -1, x, it.y), showText(r.f.encodeText(r.s)), endText());
+          } else ops.push(beginText(), setFontAndSize(fontName(page, r.f), fo.size), setTextMatrix(hs, 0, 0, -1, x, it.y), showText(r.f.encodeText(r.s)), endText());
           x += w;
         }
         ops.push(popGraphicsState());
