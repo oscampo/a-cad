@@ -97,6 +97,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **PDF**: el símbolo ∇ (`\nabla`) desaparecía de las fórmulas al exportar, y `∇·J = 0` quedaba como `·J = 0`. Ninguna de las fuentes del PDF lo tiene; ahora se dibuja, con el mismo grosor de la letra que lo rodea.
 - **Barra de estado en el celular**: el mensaje se ponía a una palabra por línea y tapaba todo el dibujo. Ahora los botones bajan a otra fila y el mensaje tiene un alto máximo; si no cabe, se desplaza.
 - El botón **Rastro** de la barra de estado se veía siempre; ahora solo sale si el dibujo usa `traces(…)`.
 - **Cota de ángulo con un eje, una línea de centro o una marca de centro**: si la otra línea pasaba por su punto medio, salía el ángulo o su suplemento (30° o 150°) según el orden de los toques. Ahora sale siempre el de 90° o menos.
