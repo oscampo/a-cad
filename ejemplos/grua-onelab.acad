@@ -234,7 +234,7 @@
    },
    "t4": {
     "pt": "p3",
-    "text": "Dos barras articuladas sostienen una carga. El tirante BA va de la pared a la punta, y el puntal CB es horizontal. El dibujo está a escala 1:10. **Archivo → Exportar → ONELAB** lee las barras, las cotas, la flecha de la carga y el texto **Modelo**, y entrega los archivos de Gmsh y GetDP.",
+    "text": "Dos barras articuladas sostienen una carga. El tirante BA va de la pared a la punta, y el puntal CB es horizontal. El dibujo está a escala 1:10. **Archivo → Exportar → ONELAB** lee las barras, las cotas, la flecha de la carga y el modelo $m$, y entrega los archivos de Gmsh y GetDP.",
     "h": 3.7,
     "ang": 0,
     "anchor": "tl",
@@ -317,7 +317,7 @@
    },
    "t55": {
     "pt": "p54",
-    "text": "## Modelo\n**Escala:** 1:10\n**Incógnita:** $u$, vector en $Barras$, en mm; prueba $w$\n**Ecuación:** $int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) = F*w(B)$\n**Condiciones:** $u = 0$ en $A$ y $C$\n**Resultados:** $N = E_{al}*A_{b}*ε(u)$ en N; $σ = E_{al}*ε(u)$ en MPa; $u(B)$ en mm\n**GetDP en Quantity:**\n```\n{ Name forma; Value { Term { [ 1000*Vector[{u_x}, {u_y}, 0] ];\n  In Barras; Jacobian Jac; } } }\n```\n**GetDP en Operation:**\n```\nPrint[ forma, OnElementsOf Barras, File \"forma.pos\",\n  Name \"Forma deformada, 100 veces mas grande [mm]\" ];\nEcho[ Str[\"k = PostProcessing.NbViews-1; View[k].VectorType = 5;\",\n  \"View[k].DisplacementFactor = 0.1; View[k].LineWidth = 4;\",\n  \"View[k].ShowTime = 0;\"], File \"vistaforma.geo\", LastTimeStepOnly ];\n```",
+    "text": "## Ecuación y apoyos\nIncógnita $u:Incognita(Barras; 1'mm)$ y prueba $w:Prueba(u)$\nEquilibrio: $Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)$\nApoyos: $c1::u(A) == 0$ y $c2::u(C) == 0$\nFuerza: $N::E_{al}*A_{b}*ε(u)$\nEsfuerzo: $σ::E_{al}*ε(u)'MPa$\n$m:Modelo(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)$\n**GetDP en Quantity:**\n```\n{ Name forma; Value { Term { [ 1000*Vector[{u_x}, {u_y}, 0] ];\n  In Barras; Jacobian Jac; } } }\n```\n**GetDP en Operation:**\n```\nPrint[ forma, OnElementsOf Barras, File \"forma.pos\",\n  Name \"Forma deformada, 100 veces mas grande [mm]\" ];\nEcho[ Str[\"k = PostProcessing.NbViews-1; View[k].VectorType = 5;\",\n  \"View[k].DisplacementFactor = 0.1; View[k].LineWidth = 4;\",\n  \"View[k].ShowTime = 0;\"], File \"vistaforma.geo\", LastTimeStepOnly ];\n```",
     "h": 3,
     "ang": 0,
     "anchor": "tl",

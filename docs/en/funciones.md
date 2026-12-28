@@ -458,6 +458,14 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
   **Saving them**: `num2str(o; "exacto")` of an instance or a list gives the text of its constructor (with the attributes added by `append`); save it with `wfile(num2str(L; "exacto"); datos)` and recover it with `L:str2num(rfile(datos))`, with the classes defined in the drawing.
 
+- **`Incognita(region; unit)`**: The unknown of a finite element model, for **Export to ONELAB** (File and export chapter): the group of bars and the unit of the displacement, written with a 1. It is defined like this: `u:Incognita(Barras; 1'mm)`.
+
+- **`Prueba(unknown)`**: The test function of an unknown: the imaginary displacement that multiplies each term of the equation. It is defined like this: `w:Prueba(u)`.
+
+- **`Modelo(equation; supports; results; scale)`**: Puts together what is exported to ONELAB: `m:Modelo(Ec; [c1; c2]; [N; u(B)]; 1/10)`. The equation, the supports and the results are formulas (`c1::u(A) == 0`). What is badly written gives ⚠ in the formula that causes it.
+
+  `Incognita`, `Prueba` and `Modelo` only work on the right side of a definition, not inside another expression. If your drawing already has a class or a function with one of those names, yours wins.
+
 - **`error("mensaje")`**: Stops the calculation with that message. It is used to validate what a function receives: `else: error("solo se admite T, L o R")`. The message is marked in the text, with the name of the function.
 
 - **`traces(valor; "etiqueta")`**: Gives the same value and leaves a row in the **Trace** panel (the "Trace" button in the status bar) with the label and the value. Useful to see values inside a script or a function without changing the result: `y:traces(x^2; "y")`. It records up to 500 rows of the drawing's calculation; in graphs and simulations it only gives the value. Example: `traces(2+3; "suma")+1`. Gives: `6`.

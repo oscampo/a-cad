@@ -225,23 +225,32 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 ### Qué lleva el dibujo
 
 - **Barras**: líneas dentro de un grupo con nombre, por ejemplo `Barras`. Una línea es una barra; donde se unen, comparten el punto.
+- **Puntos con nombre**: los que llevan un apoyo, una carga o un resultado, por ejemplo `A`, `B` y `C`.
 - **Datos**: variables normales con su unidad, por ejemplo `$A_{b}:1'cm^2$`.
 - **Carga**: un vector con su magnitud, que toca el punto donde actúa.
-- **Modelo**: un solo texto que empieza con `## Modelo` y lleva estos rótulos en negrita.
+- **Modelo**: unas pocas fórmulas, en el texto que quieras y entre `$`, como cualquier cálculo.
 
-| Rótulo | Ejemplo | Regla |
+### Cómo se escribe el modelo
+
+| Parte | Ejemplo | Regla |
 |---|---|---|
-| Escala | `1:10` | Se compara con las cotas. Si no coinciden, no exporta. |
-| Incógnita | `$u$, vector en $Barras$, en mm; prueba $w$` | `Barras` es el nombre del grupo. |
-| Ecuación | `$int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) = F*w(B)$` | Lo que va dentro de la integral lleva paréntesis. |
-| Condiciones | `$u = 0$ en $A$ y $C$` | También `$u_y = 0$` (rodillo) o `$u_y = -2'mm$`. |
-| Resultados | `$N = E_{al}*A_{b}*ε(u)$ en N; $u(B)$ en mm` | La unidad se comprueba. |
+| Incógnita | `u:Incognita(Barras; 1'mm)` | El grupo de barras y la unidad del desplazamiento. |
+| Prueba | `w:Prueba(u)` | El desplazamiento imaginario que multiplica cada término de la ecuación. |
+| Ecuación | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | Lo que va dentro de la integral lleva paréntesis. |
+| Apoyos | `c1::u(A) == 0` | Uno por punto. También `c2::u_y(C) == 0` (rodillo) o `c3::u_y(B) == -2'mm`. |
+| Resultados | `N::E_{al}*A_{b}*ε(u)` | Opcionales. La unidad se elige al final: `σ::E_{al}*ε(u)'MPa`. |
+| Modelo | `m:Modelo(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)` | Junta todo: ecuación, apoyos, resultados y escala. Sin escala, vale 1. |
 
-`ε(u)` es el estiramiento de la barra por unidad de longitud. La ecuación también acepta temperatura (`ε(u)-α*ΔT`), resortes (`k*u(B)*w(B)`), peso repartido (`int_(Barras) (-q*w_y)`) y apoyo elástico (`int_(Barras) (c*u*w)`).
+- Los nombres (`u`, `w`, `Ec`, `c1`, `N`, `m`) los eliges tú. Cada parte se define antes de usarla, en el orden de lectura.
+- `u`, `w` y `m` se definen con un `:`. La ecuación, los apoyos y los resultados son fórmulas y llevan dos, `::`.
+- Un apoyo solo cuenta si está en la lista de `Modelo`. Si defines uno y no lo pones, la app avisa al exportar.
+- La escala se compara con las cotas. Si no coinciden, no exporta.
+- `ε(u)` es el estiramiento de la barra por unidad de longitud. La ecuación también acepta temperatura (`ε(u)-α*ΔT`), resortes (`k*u(B)*w(B)`), peso repartido (`int_(Barras) (-q*w_y)`) y apoyo elástico (`int_(Barras) (c*u*w)`).
+- Los datos valen lo que valían donde se definió `Modelo`. Hay un solo modelo por dibujo.
 
 ### Código de GetDP
 
-Lo que la ecuación no alcanza a decir se escribe como código de GetDP: el rótulo **GetDP en Operation:** y debajo un bloque de código. Pasa tal cual al `.pro`. Las partes son Group, Function, Constraint, Equation, Quantity y Operation; con **GetDP:** a secas, va al final del archivo. La app no revisa ese código.
+Es opcional. Lo que la ecuación no alcanza a decir, como dibujar la forma deformada, se escribe como código de GetDP: un renglón **GetDP en Operation:** y debajo un bloque de código. Pasa tal cual al `.pro`. Las partes son Group, Function, Constraint, Equation, Quantity y Operation; con **GetDP:** a secas, va al final del archivo. La app no revisa ese código.
 
 ### Qué se cambia en ONELAB
 
@@ -249,7 +258,7 @@ Los datos aparecen en el panel de ONELAB y se pueden cambiar ahí. La forma y la
 
 ### Mensajes
 
-Si algo no se puede traducir, la app no exporta y dice qué corregir: una unidad que no cuadra, una barra suelta, un apoyo que falta. Si solo hay algo dudoso, lo muestra y deja exportar.
+Lo que está mal escrito se marca con ⚠ junto a la fórmula, y el motivo sale en la barra de estado al editar el texto. Al exportar se revisa la forma: una barra suelta, un apoyo que falta, una escala que no cuadra. Si algo está mal, no exporta y dice qué corregir. Si solo es dudoso, lo muestra y deja exportar.
 
 - No calcula flexión, superficies ni sólidos, y no revisa el pandeo de las barras comprimidas.
 - El panel de ONELAB muestra dos trabajos que deben ser iguales, el de las barras y el de las cargas. Eso detecta un sistema mal resuelto, **no** una ecuación mal escrita.
