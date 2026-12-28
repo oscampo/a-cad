@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SvgCtx } from '../src/svgctx.js';
 import { buildPdf, fontOf, parseColor } from '../src/pdfout.js';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 let passed = 0;
 const t = async (name, fn) => { await fn(); passed++; console.log('ok  ' + name); };
@@ -41,6 +41,24 @@ await t('una hoja: tamaño exacto, trazos, rellenos, recorte, texto con griego y
   const base = doc.context.enumerateIndirectObjects().map(([, o]) => o?.get?.(PDFName.of('BaseFont'))?.toString()).filter(Boolean).join(' ');
   assert.match(base, /TeXGyreTermes-Italic/); // Times: Termes assert.match(base, /LiberationSans-\d/); assert.doesNotMatch(base, /Mono/); // solo las que se usan
   assert.ok(bytes.length < 200000, 'con subconjuntos de letras: ' + bytes.length);
+});
+
+await t('∇: ninguna fuente lo tiene; se dibuja el contorno de la Δ girado media vuelta, en cada letra y estilo', async () => {
+  for (const font of ['"Times New Roman", serif', '"Segoe UI", sans-serif', '"Courier New", monospace']) for (const est of ['', 'italic ', 'bold ', 'italic bold ']) {
+    const trazo = async (s) => {
+      const c = new SvgCtx(400, 400, fake()); c.font = `${est}100px ${font}`; c.fillStyle = '#000'; c.fillText(s, 50, 200);
+      const { bytes, missing } = await buildPdf([{ ctx: c, wmm: 100, hmm: 100 }], { loadFont }), doc = await PDFDocument.load(bytes);
+      const txt = doc.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream).map(([, o]) => { try { return new TextDecoder('latin1').decode(decodePDFRawStream(o).decode()); } catch { return ''; } }).find((x) => x.includes(' cm')) || '';
+      return { missing, texto: /\bTj\b/.test(txt), pts: [...txt.matchAll(/^(-?[\d.]+) (-?[\d.]+) [ml]$/gm)].map((m) => [+m[1], +m[2]]) };
+    };
+    const n = await trazo('∇'), que = est + font;
+    assert.deepEqual(n.missing, [], que);
+    assert.equal(n.texto, false, que + ': como texto, al copiar saldría Δ');
+    const ys = n.pts.map((p) => p[1]), top = Math.min(...ys), bot = Math.max(...ys), ancho = (y) => { const x = n.pts.filter((p) => Math.abs(p[1] - y) < 2).map((p) => p[0]); return Math.max(...x) - Math.min(...x); };
+    assert.ok(n.pts.length >= 6 && ancho(top) > 40 && ancho(bot) < 20, que + ': el lado ancho va arriba, la punta abajo');
+    assert.ok(bot <= 203 && bot > 195 && top > 100 && top < 145, que + `: sobre la línea base (${top} a ${bot})`);
+    const v = await trazo('∇v'); assert.ok(v.texto && v.pts.length === n.pts.length, que + ': lo que sigue queda como texto');
+  }
 });
 
 console.log(`\n${passed} pruebas del PDF propio pasaron`);
