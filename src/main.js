@@ -64,6 +64,7 @@ import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
 import { exportSVG, exportSVGLaser, exportDXF, extraExtents, laserClasses } from './export.js';
+import { exportOnelab, onelabBase, zipStore } from './onelab.js';
 import { SvgCtx } from './svgctx.js';
 import { iconSvg, ICONS } from './icons.js';
 import { setIconSource } from './iconpaths.js';
@@ -89,7 +90,7 @@ import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
 // Los dibujos de ejemplo de las guias (ejemplos/guias/ y dos de ejemplos/): se cargan solo cuando se abren
-const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad'], { query: '?raw', import: 'default' });
+const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad'], { query: '?raw', import: 'default' });
 import { search, snippet, wordsOf, norm as helpNorm } from './helpsearch.js';
 import { colorPicker } from './colorpicker.js';
 import { lineLock, lockConstraints, originsOfPoint, originsOfSnap } from './lock.js';
@@ -5595,7 +5596,7 @@ const GROUPS = {
 };
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
-const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
+const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'fOnelab', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
 const MENU_ONLY = new Set(['file']); // el boton solo abre el desplegable (nunca ejecuta algo, p. ej. "Nuevo")
 const COPY_FMT = { copyUni: 'uni', copyTex: 'tex', copyAcad: 'acad' }; // las acciones de copiar resultados (grupo Copiar)
 const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id) || id in COPY_FMT;
@@ -8257,7 +8258,7 @@ $('fPdf').onclick = exportPDF;
 // «Exportar…»: un cuadro con los formatos; el ultimo usado queda marcado (el orden no cambia, para no perder la costumbre)
 const EXPORTS = [['fPdf', 'pdf', 'PDF', 'Hojas vectoriales, para imprimir o compartir'], ['fPng', 'png', 'PNG', 'Imagen del dibujo'],
   ['fSvg', 'svg', 'SVG', 'Vectorial, para editar en otro programa'], ['fLaser', 'laser', 'SVG para corte láser…', 'A escala real en mm, con corte y marcado'],
-  ['fDxf', 'dxf', 'DXF', 'Para AutoCAD y otros programas CAD']];
+  ['fDxf', 'dxf', 'DXF', 'Para AutoCAD y otros programas CAD'], ['fOnelab', 'onelab', 'ONELAB (.zip)', 'Elementos finitos: la forma para Gmsh y la ecuación para GetDP']];
 $('fExport').onclick = () => {
   const box = $('exList');
   box.textContent = '';
@@ -8711,6 +8712,20 @@ $('ghOpen').onclick = ghOpenCmd;
 $('ghCfg').onclick = openGhCfg;
 $('fSvg').onclick = () => { const s = exportSVG(doc, opts.ltScale, { dims: opts.dims, texts: opts.texts }); if (s) saveFile('svg', '', () => new Blob([s], { type: 'image/svg+xml' })); else toast('No hay nada que exportar'); };
 $('fDxf').onclick = () => { const s = exportDXF(doc, view.s, { dims: opts.dims, texts: opts.texts }); if (s) saveFile('dxf', '', () => new Blob([s], { type: 'application/dxf' })); else toast('No hay nada que exportar'); };
+// ONELAB: un .zip con el .geo y el .pro. Si algo no se puede traducir, un cuadro dice que corregir (un aviso corto no alcanza a leerse).
+$('fOnelab').onclick = () => {
+  let r = null, msg = '';
+  try { r = exportOnelab(doc); } catch (e) { msg = e.message; }
+  const save = () => saveFile('zip', '', () => { const n = onelabBase(opts.fileBase), f = exportOnelab(doc, n); return new Blob([zipStore([[n + '.geo', f.geo], [n + '.pro', f.pro]])], { type: 'application/zip' }); });
+  if (r && !r.avisos.length) { save(); return; }
+  $('oneTitle').textContent = r ? 'Revisa esto antes de exportar' : 'No se puede exportar a ONELAB';
+  $('oneMsg').replaceChildren(...(r ? r.avisos : [msg]).map((t) => { const p = document.createElement('p'); p.textContent = t; return p; }));
+  $('oneHelp').hidden = !!r;
+  $('oneGo').hidden = !r;
+  $('oneGo').onclick = () => { $('dlgOne').close(); save(); };
+  $('oneCancel').onclick = () => $('dlgOne').close();
+  $('dlgOne').showModal();
+};
 
 window.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,select,textarea,dialog')) return;

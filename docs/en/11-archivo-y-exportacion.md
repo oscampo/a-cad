@@ -1,7 +1,7 @@
-<!-- es: 88da6ebf0c -->
+<!-- es: 4db5447f72 -->
 # 11. File and export
 
-Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF and SVG for laser cutting.
+Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
 
 [← 10. Style, layers and view](10-estilo-capas-y-vista.md) · [Index](README.md) · [12. Keyboard shortcuts →](12-atajos-de-teclado.md)
 
@@ -55,6 +55,7 @@ When you start a new drawing or open another file, an example or one from GitHub
 - ![SVG](../icons/svg.svg) **SVG**: vector, to edit in another program.
 - ![SVG for laser cutting](../icons/laser.svg) **SVG for laser cutting**: real scale in mm, with cut and mark (opens its options).
 - ![DXF](../icons/dxf.svg) **DXF**: for AutoCAD and other CAD programs.
+- ![ONELAB](../icons/onelab.svg) **ONELAB (.zip)**: finite elements, the shape for Gmsh and the equation for GetDP (see [Export to ONELAB](#export-to-onelab)).
 
 The last format you used is highlighted. The order does not change.
 
@@ -210,6 +211,49 @@ Each *line class* (type, color and width) is assigned to:
 - **Skip.**
 
 The file has two groups, "cut" and "mark". Dimensions, texts, points and fills are not exported.
+
+## Export to ONELAB
+
+![ONELAB](../icons/onelab.svg) **ONELAB (.zip)** takes a drawing and its equation to [ONELAB](https://onelab.info), a free finite element program. The `.zip` holds two files: the `.geo` (the shape, for Gmsh) and the `.pro` (the equation, for GetDP). For now it only solves **straight bars that work along their axis**, in 2D.
+
+**Example:** [Open the example](../../ejemplos/grua-onelab.acad), a wall crane with two bars (in Spanish).
+
+### How to open it
+
+- **ONELAB web app** (in the browser, also on the iPad): open `onelab.info/webapp/onelab.html`, use «Open model» and choose the `.zip`.
+- **ONELAB installed**: unzip the `.zip` and open the `.pro`.
+
+### What the drawing needs
+
+- **Bars**: lines inside a named group, for example `Barras`. One line is one bar; where bars meet, they share the point.
+- **Data**: ordinary variables with their unit, for example `$A_{b}:1'cm^2$`.
+- **Load**: a vector with its magnitude, touching the point where it acts.
+- **Model**: a single text that starts with `## Modelo` and has these labels in bold. The labels are written in Spanish.
+
+| Label | Example | Rule |
+|---|---|---|
+| Escala (scale) | `1:10` | It is compared with the dimensions. If they disagree, nothing is exported. |
+| Incógnita (unknown) | `$u$, vector en $Barras$, en mm; prueba $w$` | `Barras` is the name of the group. |
+| Ecuación (equation) | `$int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) = F*w(B)$` | What goes inside the integral needs parentheses. |
+| Condiciones (conditions) | `$u = 0$ en $A$ y $C$` | Also `$u_y = 0$` (roller) or `$u_y = -2'mm$`. |
+| Resultados (results) | `$N = E_{al}*A_{b}*ε(u)$ en N; $u(B)$ en mm` | The unit is checked. |
+
+`ε(u)` is the stretch of the bar per unit length. The equation also accepts temperature (`ε(u)-α*ΔT`), springs (`k*u(B)*w(B)`), distributed weight (`int_(Barras) (-q*w_y)`) and elastic support (`int_(Barras) (c*u*w)`).
+
+### GetDP code
+
+What the equation cannot say is written as GetDP code: the label **GetDP en Operation:** with a code block below it. It goes to the `.pro` as is. The parts are Group, Function, Constraint, Equation, Quantity and Operation; with just **GetDP:**, it goes at the end of the file. The app does not check that code.
+
+### What you change in ONELAB
+
+The data appear in the ONELAB panel and can be changed there. The shape and the direction of the load are changed in the drawing, and you export again.
+
+### Messages
+
+If something cannot be translated, the app does not export and says what to correct: a unit that does not match, a loose bar, a missing support. If something is only doubtful, it shows it and lets you export.
+
+- It does not compute bending, surfaces or solids, and it does not check buckling of compressed bars.
+- The ONELAB panel shows two works that must be equal, that of the bars and that of the loads. That detects a badly solved system, **not** a badly written equation.
 
 ---
 

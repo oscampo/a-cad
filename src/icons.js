@@ -151,6 +151,7 @@ const custom = {
   svg: S('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 16l2-4 2 4"/>'),
   pdf: S('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 18v-5h1.5a1.5 1.5 0 0 1 0 3H8M13 13v5h1a2.5 2.5 0 0 0 0-5z" stroke-width="1.5"/>'),
   dxf: S('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13l8 6M8 19l8-6" opacity=".6"/>'),
+  onelab: S('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M7.5 18.5h9L12 11.5zM12 11.5v7M9.75 15h4.5" opacity=".6"/>'),
   labels: S('<path d="M4 7h16M4 12h10M4 17h16"/>'),
 };
 

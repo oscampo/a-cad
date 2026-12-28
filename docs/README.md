@@ -30,7 +30,7 @@ Este manual explica cada herramienta y concepto en detalle, para quien empieza o
 | 8 | [Splines y trazados (levas y trayectorias)](08-splines-y-trazados.md) | Curvas libres que pasan por puntos del dibujo, la trayectoria de un punto que se mueve y las curvas equidistantes, base de levas y trayectorias. |
 | 9 | [Simulaciones gráficas](09-simulaciones-graficas.md) | Mover el dibujo en el tiempo: actuadores rotacionales y lineales, el reproductor de la simulación, gráficas de medidas, engranajes, cremallera y relaciones que solo valen mientras los elementos se tocan. |
 | 10 | [Estilo, capas y vista](10-estilo-capas-y-vista.md) | Color, tipo de línea, grosor y rellenos; capas; lo que muestra la vista; y el árbol de elementos. |
-| 11 | [Archivo y exportación](11-archivo-y-exportacion.md) | Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG, SVG, DXF y SVG para corte láser. |
+| 11 | [Archivo y exportación](11-archivo-y-exportacion.md) | Guardar y abrir dibujos (también en un repositorio de GitHub) y exportar a PNG, SVG, DXF, SVG para corte láser y ONELAB. |
 | 12 | [Atajos de teclado](12-atajos-de-teclado.md) | Las teclas de cada herramienta, para trabajar con teclado. |
 | 13 | [Límites conocidos](13-limites-conocidos.md) | Lo que la app todavía no hace o hace con condiciones. Conviene leerlo antes de un trabajo grande. |
 | 14 | [Acerca de](14-acerca-de.md) | El solver que resuelve las restricciones, las bibliotecas que usa la app y dónde está el historial de versiones. |
