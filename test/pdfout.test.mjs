@@ -34,7 +34,7 @@ await t('una hoja: tamaño exacto, trazos, rellenos, recorte, texto con griego y
   c.save(); c.beginPath(); c.rect(0, 0, 300, 300); c.clip(); c.font = 'italic 16px "Times New Roman", serif'; c.fillStyle = '#000'; c.fillText('θ_i := ∑ n⋅δ ≤ √x ⋮ … a = ⚠', 40, 200); c.restore();
   c.save(); c.translate(50, 400); c.rotate(-Math.PI / 2); c.font = '10px sans-serif'; c.fillText('eje y', 0, 0); c.restore();
   const { bytes, missing } = await buildPdf([{ ctx: c, wmm: 215.9, hmm: 279.4 }, { ctx: new SvgCtx(W, H, fake()), wmm: 215.9, hmm: 279.4 }], { loadFont });
-  assert.deepEqual(missing, []); // todo tiene letra (⋅ y ⋮ por su reemplazo)
+  assert.deepEqual(missing, []); // todo tiene letra (⋅ sale como ·)
   const doc = await PDFDocument.load(bytes);
   assert.equal(doc.getPageCount(), 2);
   const { width, height } = doc.getPage(0).getSize();
@@ -62,13 +62,27 @@ await t('todo símbolo que dibuja una fórmula tiene letra en el PDF', async () 
   }
 });
 
+// Las letras que quedan escritas en el PDF (las que se copian), en hexadecimal
+const letras = async (bytes) => (await PDFDocument.load(bytes)).context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream).map(([, o]) => { try { return new TextDecoder('latin1').decode(decodePDFRawStream(o).decode()); } catch { return ''; } }).filter((x) => x.includes('beginbfchar')).join(' ');
+const tiene = (cmaps, ch) => new RegExp(`> <${ch.codePointAt(0).toString(16).padStart(4, '0')}>`, 'i').test(cmaps);
+
 await t('los símbolos van como texto (se pueden copiar), y su fuente solo se pide si hacen falta', async () => {
   const pide = async (s) => { const k = []; const r = await buildPdf(pagina(s), { loadFont: (f) => { k.push(f); return loadFont(f); } }); return { ...r, stix: k.some((f) => /STIX/.test(f)) }; };
-  assert.equal((await pide('a·b = ∫ x')).stix, false);
+  assert.equal((await pide('▶ a·b ⋅ c − 1 = ∫ x')).stix, false); // el ⋅ del producto sale como · y ▶ como ►, que se ven igual
   const { bytes, stix } = await pide('∇·J ∈ ℝ'); assert.equal(stix, true);
-  const doc = await PDFDocument.load(bytes);
-  const cmaps = doc.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream).map(([, o]) => { try { return new TextDecoder('latin1').decode(decodePDFRawStream(o).decode()); } catch { return ''; } }).filter((x) => x.includes('beginbfchar')).join(' ');
-  for (const h of ['2207', '2208', '211D']) assert.match(cmaps, new RegExp(`<${h}>`, 'i'));
+  const cmaps = await letras(bytes);
+  for (const ch of '∇∈ℝ') assert.ok(tiene(cmaps, ch), ch);
+});
+
+await t('⋮ ⋯ ⋱ ⟨ ⟩ ✓ salen tal cual; el parecido (… < > √) solo sin la fuente de símbolos', async () => {
+  const s = '⋮⋯⋱⟨x⟩✓✔✗', sans = '16px "Segoe UI", sans-serif'; // Liberation Sans va recortada: su lista trae solo las letras usadas (Termes va entera)
+  const con = await buildPdf(pagina(s, sans), { loadFont }), a = await letras(con.bytes);
+  assert.deepEqual(con.missing, []);
+  for (const ch of '⋮⋯⋱⟨⟩✓×') assert.ok(tiene(a, ch), ch); // ✔ sale como ✓; ✗ no está en STIX Two Math y sale como ×
+  for (const ch of '⁞…<>√') assert.ok(!tiene(a, ch), ch);
+  const sin = await buildPdf(pagina(s, sans), { loadFont: (f) => { if (/STIX/.test(f)) throw new Error('sin conexión'); return loadFont(f); } }), b = await letras(sin.bytes);
+  assert.deepEqual(sin.missing, []);
+  for (const ch of '⁞…<>√×') assert.ok(tiene(b, ch), ch);
 });
 
 await t('sin conexión y sin la fuente de símbolos, el PDF sale y el aviso los nombra', async () => {

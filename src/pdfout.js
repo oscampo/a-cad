@@ -43,8 +43,10 @@ export function parseColor(c, norm) {
   return { r: 0, g: 0, b: 0, a: 1 };
 }
 
-// Letras que ninguna Liberation tiene: la mas parecida que si tienen (si tampoco, se deja y sale el recuadro vacio).
-const SUBST = { '⋅': '·', '∙': '·', '⋮': '⁞', '⋯': '…', '⋱': '…', '−': '-', '′': "'", '″': '"', '⟨': '<', '⟩': '>', '∗': '*', '▶': '►', '✓': '√', '✔': '√', '✗': '×', '✘': '×' }; 
+// Letras que no están en las fuentes del texto. SAME: otra que se ve igual, sin descargar la fuente de símbolos por un «⋅».
+// SUBST: la más parecida, solo si tampoco está en la de símbolos o no se pudo descargar.
+const SAME = { '⋅': '·', '▶': '►', '✔': '✓' };
+const SUBST = { '∙': '·', '⋮': '⁞', '⋯': '…', '⋱': '…', '−': '-', '′': "'", '″': '"', '⟨': '<', '⟩': '>', '∗': '*', '✓': '√', '✗': '×', '✘': '×' };
 
 // pages: [{ ctx: SvgCtx, wmm, hmm }]. loadFont(nombre de archivo sin extension) -> ArrayBuffer. loadImage(it) -> {bytes, png} o null.
 export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CAD' } = {}) {
@@ -108,14 +110,15 @@ export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CA
         const c = col(it.color), a = c.a * (it.alpha ?? 1);
         if (a <= 0) continue;
         const fo = fontOf(it.font), order = CHAIN[fo.kind], F = await getFont(order[0], fo.italic, fo.bold);
-        // tramos: cada letra con la primera fuente que la tiene (la del texto, luego las otras dos); si ninguna, su reemplazo
+        // tramos: cada letra con la primera fuente que la tiene (la del texto, las otras dos, la de símbolos); si ninguna, su reemplazo
+        const find = async (x) => { for (const k of order) { const G = k === order[0] ? F : await getFont(k, fo.italic, fo.bold); if (has(G, x)) return G; } return null; };
         const runs = [], EM = 0.9; // ⚠ (los avisos de error): ninguna fuente lo tiene; se dibuja (triangulo y signo), de 0.9 em de ancho
         for (let ch of it.s) {
           if (ch === '⚠' && ![F, ...await Promise.all(order.slice(1).map((k) => getFont(k, fo.italic, fo.bold)))].some((G) => has(G, ch))) { runs.push({ warn: true }); continue; }
-          let FF = null;
-          for (const k of order) { const G = k === order[0] ? F : await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } }
-          if (!FF && SUBST[ch]) { ch = SUBST[ch]; for (const k of order) { const G = await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } } }
+          let FF = await find(ch);
+          if (!FF && SAME[ch]) { ch = SAME[ch]; FF = await find(ch); }
           if (!FF) { const G = await getFont('math').catch(() => null); if (G && has(G, ch)) FF = G; } // sin conexión y sin descargar: el PDF sale, y el aviso nombra el símbolo
+          if (!FF && SUBST[ch]) { const G = await find(SUBST[ch]); if (G) { ch = SUBST[ch]; FF = G; } }
           if (!FF) { missing.add(ch); FF = F; }
           const last = runs[runs.length - 1];
           if (last && !last.warn && last.F === FF) last.s += ch; else runs.push({ F: FF, s: ch });
