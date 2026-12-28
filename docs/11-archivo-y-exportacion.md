@@ -234,14 +234,14 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 
 | Parte | Ejemplo | Regla |
 |---|---|---|
-| Incógnita | `u:Unknown(Barras; 1'mm)` | El grupo de barras y la unidad del desplazamiento. |
+| Incógnita | `u:UnknownFun(Barras; [1'mm; 1'mm])` | El desplazamiento de cada punto del grupo `Barras`: dos componentes, x y y, cada una con su unidad. También vale `[1; 1]'mm`. |
 | Prueba | `w:TestFun(u)` | El desplazamiento imaginario que multiplica cada término de la ecuación. |
 | Ecuación | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | Lo que va dentro de la integral lleva paréntesis. |
 | Apoyos | `c1::u(A) == 0` | Uno por punto. También `c2::u_y(C) == 0` (rodillo) o `c3::u_y(B) == -2'mm`. |
 | Resultados | `N::E_{al}*A_{b}*ε(u)` | Opcionales. La unidad se elige al final: `σ::E_{al}*ε(u)'MPa`. |
 | Modelo | `m:FEModel(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)` | Junta todo: ecuación, apoyos, resultados y escala. Sin escala, vale 1. |
 
-- Los nombres (`u`, `w`, `Ec`, `c1`, `N`, `m`) los eliges tú. `Unknown`, `TestFun` y `FEModel` se escriben así, con sus mayúsculas. Cada parte se define antes de usarla, en el orden de lectura.
+- Los nombres (`u`, `w`, `Ec`, `c1`, `N`, `m`) los eliges tú. `UnknownFun`, `TestFun` y `FEModel` se escriben así, con sus mayúsculas. Cada parte se define antes de usarla, en el orden de lectura.
 - `u`, `w` y `m` se definen con un `:`. La ecuación, los apoyos y los resultados son fórmulas y llevan dos, `::`.
 - Un apoyo solo cuenta si está en la lista de `FEModel`. Si defines uno y no lo pones, la app avisa al exportar.
 - La escala se compara con las cotas. Si no coinciden, no exporta.
