@@ -1,4 +1,4 @@
-<!-- es: 0e2fbe740b -->
+<!-- es: 88da6ebf0c -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF and SVG for laser cutting.
@@ -194,10 +194,10 @@ Each item can be **tested** (audio), **exported** and **deleted**.
 
 - **Vector**: lines, fills, graphs and equations stay sharp at any zoom. The text can be selected and searched.
 - **Sheet size**: each sheet has the exact page size (letter or A4), with no added margins or headers. Whatever falls outside the sheet does not appear. Without a page, a single sheet the size of the drawing comes out.
-- **Fonts**: they are embedded in the PDF. TeX Gyre Termes replaces Times (the same design and the same widths; it is the one used for equations). Liberation replaces Helvetica/Arial and Courier New (only the letters used). Both measure the same as the screen fonts, so the text sits in the same place. Other fonts (Palatino, Optima, the handwritten ones…) come out in the closest Liberation, fitted to the same width. A letter that none of them has is replaced by the closest one (for example `⋅` by `·`). If there is no replacement, the final message names it.
+- **Fonts**: they are embedded in the PDF. TeX Gyre Termes replaces Times (the same design and the same widths; it is the one used for equations). Liberation replaces Helvetica/Arial and Courier New (only the letters used). Both measure the same as the screen fonts, so the text sits in the same place. The math symbols they lack (∇, ∈, ⇒, ℝ…) come from STIX Two Math, in a single style (no bold or italic). Other fonts (Palatino, Optima, the handwritten ones…) come out in the closest Liberation, fitted to the same width. A letter that none of them has is replaced by the closest one (for example `⋅` by `·`). If there is no replacement, the final message names it.
 - **Line widths and lettering**: line widths and the lettering of dimensions and graphs come out as they look on screen at actual size.
 - **Graphs being calculated**: if a graph is still being calculated, the PDF waits until it finishes.
-- **First time**: the app downloads the fonts (between 140 and 400 KB per style). After that it works offline.
+- **First time**: the app downloads the fonts (between 140 and 400 KB per style). After that it works offline. The symbol font is downloaded with the first PDF that needs it; if there is no connection that day, the PDF comes out without those symbols and the final message names them.
 
 ## SVG CUT
 

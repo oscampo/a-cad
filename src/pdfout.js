@@ -20,7 +20,8 @@ export function fontOf(css) {
   return { kind, italic, bold, size };
 }
 // serif: TeX Gyre Termes (clon de Times: mismo diseño y mismos anchos); lo que no tiene, de Liberation Serif.
-const FILE = { termes: 'TeXGyreTermes', serif: 'LiberationSerif', sans: 'LiberationSans', mono: 'LiberationMono' };
+// Los símbolos que ninguna tiene (∇ ∈ ⇒ ℝ…), en cualquier letra y estilo: un recorte de STIX Two Math (tools/build-pdf-symbols.mjs), que solo se descarga si hacen falta.
+const FILE = { termes: 'TeXGyreTermes', serif: 'LiberationSerif', sans: 'LiberationSans', mono: 'LiberationMono', math: 'STIXTwoMathSubset' };
 const EXT = { termes: '.otf' };
 const CHAIN = { serif: ['termes', 'serif', 'sans', 'mono'], sans: ['sans', 'serif', 'mono'], mono: ['mono', 'sans', 'serif'] };
 const styleName = (it, b) => (b && it ? 'BoldItalic' : b ? 'Bold' : it ? 'Italic' : 'Regular');
@@ -114,6 +115,7 @@ export async function buildPdf(pages, { loadFont, loadImage, norm, title = 'A-CA
           let FF = null;
           for (const k of order) { const G = k === order[0] ? F : await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } }
           if (!FF && SUBST[ch]) { ch = SUBST[ch]; for (const k of order) { const G = await getFont(k, fo.italic, fo.bold); if (has(G, ch)) { FF = G; break; } } }
+          if (!FF) { const G = await getFont('math').catch(() => null); if (G && has(G, ch)) FF = G; } // sin conexión y sin descargar: el PDF sale, y el aviso nombra el símbolo
           if (!FF) { missing.add(ch); FF = F; }
           const last = runs[runs.length - 1];
           if (last && !last.warn && last.F === FF) last.s += ch; else runs.push({ F: FF, s: ch });

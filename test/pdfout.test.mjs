@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SvgCtx } from '../src/svgctx.js';
 import { buildPdf, fontOf, parseColor } from '../src/pdfout.js';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { layoutMath } from '../src/mathlayout.js';
+import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 let passed = 0;
 const t = async (name, fn) => { await fn(); passed++; console.log('ok  ' + name); };
@@ -41,6 +42,38 @@ await t('una hoja: tamaño exacto, trazos, rellenos, recorte, texto con griego y
   const base = doc.context.enumerateIndirectObjects().map(([, o]) => o?.get?.(PDFName.of('BaseFont'))?.toString()).filter(Boolean).join(' ');
   assert.match(base, /TeXGyreTermes-Italic/); // Times: Termes assert.match(base, /LiberationSans-\d/); assert.doesNotMatch(base, /Mono/); // solo las que se usan
   assert.ok(bytes.length < 200000, 'con subconjuntos de letras: ' + bytes.length);
+});
+
+// Lo que dibuja una fórmula: los símbolos de asciimath.js y mathlayout.js, y las letras de \bbb, \cc y \fr
+const formula = () => {
+  const c = new Set(['▸', '▾']); // los scripts plegados y desplegados
+  for (const f of ['asciimath', 'mathlayout']) for (const m of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/'([^\x00-\x7f\u{e000}-\u{f8ff}])'/gu)) c.add(m[1]); // sin las marcas internas (uso privado)
+  const az = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  for (const k of ['bbb', 'cc', 'fr']) for (const x of az) for (const r of layoutMath(`\\${k}(${x})`, false, (s) => s.length * 0.5, 'serif').ops) for (const y of r.s || '') c.add(y);
+  return c;
+};
+const pagina = (s, font = 'italic 16px "Times New Roman", serif') => { const c = new SvgCtx(400, 400, fake()); c.font = font; c.fillStyle = '#000'; c.fillText(s, 20, 200); return [{ ctx: c, wmm: 100, hmm: 100 }]; };
+
+await t('todo símbolo que dibuja una fórmula tiene letra en el PDF', async () => {
+  const todos = [...formula()]; assert.ok(todos.includes('𝔸') && todos.includes('𝒜') && todos.includes('𝔄') && todos.includes('∇') && todos.length > 250, String(todos.length));
+  for (const font of ['italic 16px "Times New Roman", serif', 'bold 16px "Segoe UI", sans-serif', '16px "Courier New", monospace']) {
+    const { missing } = await buildPdf(pagina(todos.join(''), font), { loadFont });
+    assert.deepEqual(missing, [], 'agrégalo a tools/build-pdf-symbols.mjs: ' + missing.join(' '));
+  }
+});
+
+await t('los símbolos van como texto (se pueden copiar), y su fuente solo se pide si hacen falta', async () => {
+  const pide = async (s) => { const k = []; const r = await buildPdf(pagina(s), { loadFont: (f) => { k.push(f); return loadFont(f); } }); return { ...r, stix: k.some((f) => /STIX/.test(f)) }; };
+  assert.equal((await pide('a·b = ∫ x')).stix, false);
+  const { bytes, stix } = await pide('∇·J ∈ ℝ'); assert.equal(stix, true);
+  const doc = await PDFDocument.load(bytes);
+  const cmaps = doc.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream).map(([, o]) => { try { return new TextDecoder('latin1').decode(decodePDFRawStream(o).decode()); } catch { return ''; } }).filter((x) => x.includes('beginbfchar')).join(' ');
+  for (const h of ['2207', '2208', '211D']) assert.match(cmaps, new RegExp(`<${h}>`, 'i'));
+});
+
+await t('sin conexión y sin la fuente de símbolos, el PDF sale y el aviso los nombra', async () => {
+  const { bytes, missing } = await buildPdf(pagina('a ∈ b'), { loadFont: (f) => { if (/STIX/.test(f)) throw new Error('sin conexión'); return loadFont(f); } });
+  assert.deepEqual(missing, ['∈']); assert.ok(bytes.length > 1000);
 });
 
 console.log(`\n${passed} pruebas del PDF propio pasaron`);
