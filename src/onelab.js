@@ -1,4 +1,4 @@
-// Exportar a ONELAB: toma el modelo escrito con objetos en el dibujo (modelo.js: «m:Modelo(…)»), revisa la forma y arma el .geo (Gmsh) y el .pro (GetDP).
+// Exportar a ONELAB: toma el modelo escrito con objetos en el dibujo (modelo.js: «m:FEModel(…)»), revisa la forma y arma el .geo (Gmsh) y el .pro (GetDP).
 // Sin DOM. Por ahora solo barras rectas que trabajan a lo largo de su eje: lo que no entiende lo rechaza con un mensaje, no lo adivina.
 import * as X from './expr.js';
 import * as U from './units.js';
@@ -11,24 +11,27 @@ import { vecArrow } from './vectors.js';
 import { XY, num, falla, ascii, isModelo, modelOf } from './modelo.js';
 import { tr } from './i18n.js';
 
-// ---- 1. Código de GetDP escrito tal cual, en cualquier texto: un renglón «GetDP en Quantity:» y debajo un bloque de código
+// ---- 1. Código de GetDP escrito tal cual, en cualquier texto: un renglón «GetDP Quantity:» y debajo un bloque de código
 const SEC = ['group', 'function', 'constraint', 'equation', 'quantity', 'operation', 'final'];
 function leeGetdp(doc, avisos) {
   const lit = {};
   for (const t of Object.values(doc.texts)) {
-    let rot = null, cod = null;
+    let rot = null, cod = null, prep = ''; // rot: la parte que dice el renglón, si el siguiente debe ser su bloque
     for (const ln of String(t.text).split('\n')) {
       if (cod) { if (/^\s*```\s*$/.test(ln)) cod = null; else cod.push(ln); continue; }
-      const m = /^\s*(?:[-*]\s+)?\**\s*GetDP(?:\s*,?\s*en\s+([^\s:*]+))?\s*:?\s*\**\s*:?\s*$/i.exec(ln);
-      if (m) { rot = (m[1] ?? 'final').toLowerCase(); continue; }
+      // «GetDP:», «GetDP Operation:», y «GetDP en Operation:», que se rechaza con un mensaje: si se ignorara, el código se perdería sin aviso
+      const m = /^\s*(?:[-*]\s+)?\**\s*GetDP(?:\s*,?\s+(en\s+|in\s+)?([^\s:*]+))?\s*:?\s*\**\s*:?\s*$/i.exec(ln);
+      if (m) { rot = (m[2] ?? 'final').toLowerCase(); prep = m[1]?.trim() ?? ''; continue; }
       if (/^\s*```/.test(ln)) {
         if (rot === null) { cod = []; continue; } // un bloque de código cualquiera: no es del modelo
-        if (!SEC.includes(rot)) falla(`GetDP en «${rot}»: las partes son ${SEC.slice(0, -1).join(', ')}, o ninguna (va al final).`);
+        if (!SEC.includes(rot)) falla(`GetDP no tiene una parte «${rot}»: las partes son ${SEC.slice(0, -1).join(', ')}, o ninguna (va al final).`);
+        if (prep) falla(`Escribe «GetDP ${rot[0].toUpperCase() + rot.slice(1)}:», sin «${prep}».`);
         cod = lit[rot] ??= []; rot = null; continue;
       }
+      if (ln.trim() && rot !== null && !SEC.includes(rot)) { rot = null; continue; } // «GetDP resuelve» en una frase: no es un renglón de código
       if (ln.trim()) { if (rot !== null) falla(`Debajo del renglón «GetDP» va un bloque de código, y dice «${ln.trim().slice(0, 40)}».`); }
     }
-    if (rot !== null) falla('Al renglón «GetDP» le falta debajo su bloque de código.');
+    if (rot !== null && SEC.includes(rot)) falla('Al renglón «GetDP» le falta debajo su bloque de código.');
   }
   for (const [k, l] of Object.entries(lit)) {
     const a = l.join('\n'), b = a.replace(/[“”]/g, '"').replace(/\u00a0/g, ' ').replace(/\p{Cf}/gu, ''); // el teclado del iPad mete comillas curvas y letras invisibles
@@ -45,7 +48,7 @@ export function exportOnelab(doc, nombre = 'modelo') {
   const avisos = [], todas = (textVarErrors(doc) || []).map((e) => e.msg), malas = todas.filter((m) => !/: (?:hay que corregir «[^»]+»|«[^»]+» tiene un error: corrígelo primero)$/.test(m)); // la causa, no los que fallan por ella
   if (todas.length) falla(`El dibujo tiene un error en ${(malas.length ? malas : todas).map((m) => m.replace(/^(«[^»]+»: )([\s\S]+)$/, (x, a, b) => a + tr(b))).join('; ')}`);
   const st = textVars(doc), ms = Object.keys(st.vals).filter((n) => !n.includes('.') && isModelo(st.vals[n]));
-  if (!ms.length) falla(Object.values(doc.texts).some((t) => /^#+\s*modelo\s*$/i.test(String(t.text).split('\n')[0])) ? 'El texto «## Modelo» ya no se usa: ahora el modelo se define con objetos, por ejemplo m:Modelo(Ec; [c1; c2]; [N; u(B)]; 1/10).' : 'Falta el modelo: defínelo en un texto, por ejemplo m:Modelo(Ec; [c1; c2]; [N; u(B)]; 1/10).');
+  if (!ms.length) falla(Object.values(doc.texts).some((t) => /^#+\s*modelo\s*$/i.test(String(t.text).split('\n')[0])) ? 'El texto «## Modelo» ya no se usa: ahora el modelo se define con objetos, por ejemplo m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10).' : 'Falta el modelo: defínelo en un texto, por ejemplo m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10).');
   if (ms.length > 1) falla(`Hay más de un modelo (${ms.join(', ')}): deja uno.`);
   const vars = st.models.get(ms[0]), M = modelOf(doc, st.win.get(ms[0]).expr, vars), { u, reg, rid, par, cargas, ec, dE, res, id } = M; // vars: lo que valía cada dato donde se definió el modelo
   const lit0 = leeGetdp(doc, avisos), K = (s) => ascii(tr(s)); // K: un comentario o un rotulo del archivo, en el idioma de la app
@@ -99,7 +102,7 @@ export function exportOnelab(doc, nombre = 'modelo') {
     if (k.t !== 'DIST' || k.vec || k.hidden || k.refs.length !== 2 || !k.refs.every((r) => doc.pts[r]) || k.refs.some((r) => nodoDe(r) < 0)) continue;
     const un = k.du ? U.parseUnit(k.du) : null; if (un?.d && !U.sameDim(un.d, U.parseUnit('m').d)) continue;
     const dice = dimShown(doc, k) * (un ? un.f : 1 / U.unitsPerM()), sale = dist(...k.refs) * aM;
-    if (Math.abs(dice / sale - 1) > 1e-4) falla(`La cota ${k.name} dice ${num(dice)} m, pero con la escala ${M.escTxt} se exportarían ${num(sale)} m. Revisa la escala, el último dato de Modelo.`);
+    if (Math.abs(dice / sale - 1) > 1e-4) falla(`La cota ${k.name} dice ${num(dice)} m, pero con la escala ${M.escTxt} se exportarían ${num(sale)} m. Revisa la escala, el último dato de FEModel.`);
   }
   // una carga dibujada en un nodo y aplicada en otro (o en ninguno) casi seguro es un error
   for (const [lid, l] of Object.entries(doc.lines)) {
@@ -112,7 +115,7 @@ export function exportOnelab(doc, nombre = 'modelo') {
   // --- los apoyos, por nodo
   const cond = [[], []];
   for (const c of M.cond) for (const i of c.comps) { const p = punto(c.p); if (cond[i].some((x) => x.p === p)) falla(`Hay dos apoyos para ${u}_${XY[i]} en ${p}.`); cond[i].push({ p, v: c.k }); }
-  const falta = M.sueltas.length ? `El modelo no usa ${M.sueltas.map((n) => '«' + n + '»').join(', ')}: si es un apoyo, agrégalo a la lista de Modelo.` : '';
+  const falta = M.sueltas.length ? `El modelo no usa ${M.sueltas.map((n) => '«' + n + '»').join(', ')}: si es un apoyo, agrégalo a la lista de FEModel.` : '';
   try { mecanismo(barras, nodos, P, cond, ec, usoPt); } catch (e) { falla(falta ? `${tr(e.message)} ${tr(falta)}` : e.message); }
   if (falta) avisos.push(falta);
   if (!res.length) avisos.push('El modelo no pide resultados: en ONELAB solo saldrán los dos trabajos de la comprobación.');

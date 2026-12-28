@@ -13,7 +13,7 @@ let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
 const base = readFileSync(new URL('../ejemplos/grua-onelab.acad', import.meta.url), 'utf8');
 const load = () => JSON.parse(base).doc;
-const md = (d) => Object.values(d.texts).find((x) => x.text.includes('Modelo(Ec'));
+const md = (d) => Object.values(d.texts).find((x) => x.text.includes('FEModel(Ec'));
 const cam = (a, b) => (d) => { const x = md(d); assert.ok(x.text.includes(a), 'prueba mal escrita: ' + a); x.text = x.text.replace(a, () => b); };
 const pt = (d, n) => Object.entries(d.pts).find(([, p]) => p.name === n);
 const ln = (d, n) => Object.entries(d.lines).find(([, l]) => l.name === n);
@@ -48,12 +48,12 @@ t('en ingles cambian los rotulos y los comentarios, no el codigo', () => {
 
 // Lo mal escrito: [cambio, formula que lleva el ⚠, motivo]. Sale al escribir, sin exportar, y tampoco se exporta.
 const ESCRITO = {
-  'grupo que no existe': [cam('Incognita(Barras', 'Incognita(Vigas'), 'u', /Vigas/],
+  'grupo que no existe': [cam('Unknown(Barras', 'Unknown(Vigas'), 'u', /Vigas/],
   'incognita sin unidad': [cam("(Barras; 1'mm)", '(Barras)'), 'u', /la región y la unidad/],
   'unidad sin el 1': [cam("1'mm", "'mm"), 'u', /1 adelante/],
   'incognita que no es una longitud': [cam("1'mm", "1'K"), 'u', /longitud/],
-  'la prueba de otra cosa': [cam('Prueba(u)', 'Prueba(F)'), 'w', /no es una incógnita/],
-  'falta la prueba': [cam('$w:Prueba(u)$', ''), 'Ec', /«w»/],
+  'la prueba de otra cosa': [cam('TestFun(u)', 'TestFun(F)'), 'w', /no es una incógnita/],
+  'falta la prueba': [cam('$w:TestFun(u)$', ''), 'Ec', /«w»/],
   'integral en otro grupo': [cam('int_(Barras)', 'int_(BA)'), 'Ec', /BA/],
   'integral sin parentesis': [cam('(E_{al}*A_{b}*ε(u)*ε(w))', 'E_{al}*A_{b}*ε(u)*ε(w)'), 'Ec', /paréntesis/],
   'falta el area': [cam('E_{al}*A_{b}*ε(u)*ε(w)', 'E_{al}*ε(u)*ε(w)'), 'Ec', /unidades/],
@@ -75,6 +75,8 @@ const ESCRITO = {
   'apoyo que no esta definido': [cam('[c1; c2]', '[c1; c3]'), 'm', /c3/],
   'sin apoyos': [cam('[c1; c2]', '[]'), 'm', /apoyos/],
   'escala con dos puntos': [cam('1/10', '1:10'), 'm', /1\/10/],
+  'otras mayusculas': [cam('Unknown(', 'unknown('), 'u', /«unknown» se escribe «Unknown»/],
+  'otras mayusculas en el modelo': [cam('m:FEModel(', 'm:FEmodel('), 'm', /«FEmodel» se escribe «FEModel»/],
   'falta un parentesis': [cam('1/10)', '1/10'), 'm', /paréntesis/],
 };
 t('lo mal escrito se marca al escribir, en la formula que lo causa', () => {
@@ -87,19 +89,21 @@ t('lo mal escrito se marca al escribir, en la formula que lo causa', () => {
   }
 });
 
-t('Incognita, Prueba y Modelo son instancias: tipo, atributos y nombres', () => {
-  const d = load(); md(d).text += '\n$t:typeof(m)$\n$k:m.escala$\n$q:u.unidad$'; const s = textVars(d);
+t('Unknown, TestFun y FEModel son instancias: tipo, atributos y nombres', () => {
+  const d = load(); md(d).text += '\n$t:typeof(m)$\n$k:m.scale$\n$q:u.unit$'; const s = textVars(d);
   assert.equal(s.errs.size, 0, [...s.errs.values()].join('; '));
-  assert.equal(s.vals.t.str, 'Modelo'); assert.equal(s.vals.k.v, 0.1); assert.equal(s.vals.q.v, 0.001);
-  const e = newDoc(); [['%class Modelo(a; b):', 100], ['$m:Modelo(3; 4)$', 90], ['$z:m.a+m.b$', 80]].forEach(([x, y]) => addText(e, addPoint(e, 0, y), x, {}));
+  assert.equal(s.vals.t.str, 'FEModel'); assert.equal(s.vals.k.v, 0.1); assert.equal(s.vals.q.v, 0.001);
+  const e = newDoc(); [['%class FEModel(a; b):', 100], ['$m:FEModel(3; 4)$', 90], ['$z:m.a+m.b$', 80]].forEach(([x, y]) => addText(e, addPoint(e, 0, y), x, {}));
   assert.equal(textVars(e).vals.z.v, 7, 'una clase del usuario con ese nombre manda');
-  for (const n of ['Incognita', 'Prueba', 'Modelo']) assert.match(builtinInfo().get(n).sig, new RegExp('^' + n + '\\(.+\\)$'), 'el autocompletado los conoce');
+  const v = newDoc(); [['$TestFun:5$', 100], ['$z:TestFun(3)$', 90]].forEach(([x, y]) => addText(v, addPoint(v, 0, y), x, {}));
+  assert.equal(textVars(v).vals.z.v, 15, 'tambien una variable: «k(3)» multiplica');
+  for (const n of ['Unknown', 'TestFun', 'FEModel']) assert.match(builtinInfo().get(n).sig, new RegExp('^' + n + '\\(.+\\)$'), 'el autocompletado los conoce');
 });
 
 t('cambiar un nombre en el dibujo corrige el modelo', () => {
   const d = load(), orig = exportOnelab(d, 'x');
   renameElement(d, gid(d), 'Vigas'); renameElement(d, pt(d, 'C')[0], 'K'); renameTextVar(d, 'u', 'v');
-  assert.match(md(d).text, /Incognita\(Vigas/); assert.match(md(d).text, /int_\(Vigas\)/); assert.match(md(d).text, /v\(K\) == 0/);
+  assert.match(md(d).text, /Unknown\(Vigas/); assert.match(md(d).text, /int_\(Vigas\)/); assert.match(md(d).text, /v\(K\) == 0/);
   md(d).text = md(d).text.slice(0, md(d).text.indexOf('**GetDP')); // el codigo de GetDP es del usuario: no se toca
   assert.equal(exportOnelab(d, 'x').geo.replace(/\/\/.*|"[^"]*"/g, ''), orig.geo.replace(/\/\/.*|"[^"]*"/g, ''));
 });
@@ -107,14 +111,15 @@ t('cambiar un nombre en el dibujo corrige el modelo', () => {
 const MAL = {
   'sin modelo': [(d) => { md(d).text = 'nada'; }, /Falta el modelo/],
   'el texto «## Modelo» de antes': [(d) => { md(d).text = '## Modelo\n**Escala:** 1:10'; }, /ya no se usa/],
-  'dos modelos': [(d) => { md(d).text += '\n$k:Modelo(Ec; [c1; c2])$'; }, /más de un modelo/],
+  'dos modelos': [(d) => { md(d).text += '\n$k:FEModel(Ec; [c1; c2])$'; }, /más de un modelo/],
   'carga en otro punto': [cam('F*w(B)', 'F*w(A)'), /flecha/],
   'un solo apoyo': [cam('[c1; c2]', '[c1]'), /mecanismo.*no usa «c2»/],
   'el mismo apoyo dos veces': [cam('[c1; c2]', '[c1; c2; c1]'), /dos apoyos/],
   'escala equivocada': [cam('1/10', '1/20'), /escala/],
   'sin escala': [cam('; 1/10', ''), /escala/],
-  'seccion de GetDP que no existe': [cam('GetDP en Quantity', 'GetDP en Cantidad'), /cantidad/i],
-  'GetDP sin su bloque de codigo': [cam('**GetDP en Quantity:**\n```', '**GetDP en Quantity:**\n'), /bloque de código/],
+  'seccion de GetDP que no existe': [cam('GetDP Quantity', 'GetDP Cantidad'), /cantidad/i],
+  'GetDP con la preposicion de antes': [cam('GetDP Quantity', 'GetDP en Quantity'), /«GetDP Quantity:», sin «en»/],
+  'GetDP sin su bloque de codigo': [cam('**GetDP Quantity:**\n```', '**GetDP Quantity:**\n'), /bloque de código/],
   'barra que no llega al nodo': [(d) => { const [, l] = ln(d, 'BA'), p = d.pts[l.a]; l.a = addPoint(d, p.x - 0.4, p.y + 0.3); }, /casi coinciden/],
   'nodo en medio de una barra': [(d) => { const p = pt(d, 'C')[1], l = addLine(d, addPoint(d, p.x + 60, p.y), addPoint(d, p.x + 60, p.y + 20)); d.lines[l].grp = gid(d); }, /en medio de la barra/],
   'barra repetida': [(d) => { const l = addLine(d, pt(d, 'C')[0], pt(d, 'B')[0]); d.lines[l].grp = gid(d); }, /dos veces/],
@@ -134,13 +139,14 @@ t('lo que no cuadra con la forma se rechaza al exportar, con un mensaje', () => 
 t('lo dudoso sale con aviso', () => {
   assert.match(sale(cam(' == F*w(B)', ' == 0')).avisos.join(), /F está dibujada/);
   assert.match(sale(cam('File "forma.pos"', 'File “forma.pos”')).avisos.join(), /comillas/);
-  assert.match(sale(cam('$m:Modelo', '$c3::u_y(B) == 0$\n$m:Modelo')).avisos.join(), /no usa «c3»/, 'un apoyo definido que no esta en la lista no se pierde en silencio');
+  assert.match(sale(cam('$m:FEModel', '$c3::u_y(B) == 0$\n$m:FEModel')).avisos.join(), /no usa «c3»/, 'un apoyo definido que no esta en la lista no se pierde en silencio');
   assert.match(sale(cam('[N; σ; u(B)]', '[]')).avisos.join(), /resultados/);
+  assert.deepEqual(sale(cam('Equilibrio:', 'GetDP resuelve\nEquilibrio:')).avisos, [], '«GetDP resuelve» en una frase no es un renglon de codigo');
 });
 
 t('varias formas de escribir lo mismo dan el mismo .pro', () => {
   const pro = (f) => sale(f).pro.replace(/\/\/.*$/gm, ''), orig = pro(() => {});
-  const IGUAL = [['ε(u)*ε(w)', 'eps(u)*eps(w)'], ['Incognita(', 'Incógnita('], ["(Barras; 1'mm)", "(Barras, 1'mm)"], ['u(C) == 0', '0 == u(C)'], ['u(C) == 0', "u(C) == 0'mm"], ['u(C) == 0', 'u(C) = 0'], ['[c1; c2]', '[u(A) == 0; u(C) == 0]'], ['== F*w(B)', '= F*w(B)'], ['u(B)]', "u(B)'mm]"], ['1/10)', '0.1)'], ['**GetDP en Quantity:**', 'GetDP en Quantity:']];
+  const IGUAL = [['ε(u)*ε(w)', 'eps(u)*eps(w)'], ["(Barras; 1'mm)", "(Barras, 1'mm)"], ['u(C) == 0', '0 == u(C)'], ['u(C) == 0', "u(C) == 0'mm"], ['u(C) == 0', 'u(C) = 0'], ['[c1; c2]', '[u(A) == 0; u(C) == 0]'], ['== F*w(B)', '= F*w(B)'], ['u(B)]', "u(B)'mm]"], ['1/10)', '0.1)'], ['**GetDP Quantity:**', 'GetDP Quantity:'], ['**GetDP Quantity:**', '**GetDP quantity**']];
   for (const [a, b] of IGUAL) assert.equal(pro(cam(a, b)), orig, b);
   assert.ok(sale(cam('u(B)]', "u_y(B)'m]")).pro.includes('u_y(B) [m]'));
   assert.ok(sale(cam('E_{al}*ε(u)\'MPa', "N/A_{b}'MPa")).pro.includes('sigma, BA [MPa]'), 'una formula puede usar otra');

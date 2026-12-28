@@ -234,23 +234,23 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 
 | Parte | Ejemplo | Regla |
 |---|---|---|
-| Incógnita | `u:Incognita(Barras; 1'mm)` | El grupo de barras y la unidad del desplazamiento. |
-| Prueba | `w:Prueba(u)` | El desplazamiento imaginario que multiplica cada término de la ecuación. |
+| Incógnita | `u:Unknown(Barras; 1'mm)` | El grupo de barras y la unidad del desplazamiento. |
+| Prueba | `w:TestFun(u)` | El desplazamiento imaginario que multiplica cada término de la ecuación. |
 | Ecuación | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | Lo que va dentro de la integral lleva paréntesis. |
 | Apoyos | `c1::u(A) == 0` | Uno por punto. También `c2::u_y(C) == 0` (rodillo) o `c3::u_y(B) == -2'mm`. |
 | Resultados | `N::E_{al}*A_{b}*ε(u)` | Opcionales. La unidad se elige al final: `σ::E_{al}*ε(u)'MPa`. |
-| Modelo | `m:Modelo(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)` | Junta todo: ecuación, apoyos, resultados y escala. Sin escala, vale 1. |
+| Modelo | `m:FEModel(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)` | Junta todo: ecuación, apoyos, resultados y escala. Sin escala, vale 1. |
 
-- Los nombres (`u`, `w`, `Ec`, `c1`, `N`, `m`) los eliges tú. Cada parte se define antes de usarla, en el orden de lectura.
+- Los nombres (`u`, `w`, `Ec`, `c1`, `N`, `m`) los eliges tú. `Unknown`, `TestFun` y `FEModel` se escriben así, con sus mayúsculas. Cada parte se define antes de usarla, en el orden de lectura.
 - `u`, `w` y `m` se definen con un `:`. La ecuación, los apoyos y los resultados son fórmulas y llevan dos, `::`.
-- Un apoyo solo cuenta si está en la lista de `Modelo`. Si defines uno y no lo pones, la app avisa al exportar.
+- Un apoyo solo cuenta si está en la lista de `FEModel`. Si defines uno y no lo pones, la app avisa al exportar.
 - La escala se compara con las cotas. Si no coinciden, no exporta.
 - `ε(u)` es el estiramiento de la barra por unidad de longitud. La ecuación también acepta temperatura (`ε(u)-α*ΔT`), resortes (`k*u(B)*w(B)`), peso repartido (`int_(Barras) (-q*w_y)`) y apoyo elástico (`int_(Barras) (c*u*w)`).
-- Los datos valen lo que valían donde se definió `Modelo`. Hay un solo modelo por dibujo.
+- Los datos valen lo que valían donde se definió `FEModel`. Hay un solo modelo por dibujo.
 
 ### Código de GetDP
 
-Es opcional. Lo que la ecuación no alcanza a decir, como dibujar la forma deformada, se escribe como código de GetDP: un renglón **GetDP en Operation:** y debajo un bloque de código. Pasa tal cual al `.pro`. Las partes son Group, Function, Constraint, Equation, Quantity y Operation; con **GetDP:** a secas, va al final del archivo. La app no revisa ese código.
+Es opcional. Lo que la ecuación no alcanza a decir, como dibujar la forma deformada, se escribe como código de GetDP: un renglón **GetDP Operation:** y debajo un bloque de código. Pasa tal cual al `.pro`. Las partes son Group, Function, Constraint, Equation, Quantity y Operation; con **GetDP:** a secas, va al final del archivo. La app no revisa ese código.
 
 ### Qué se cambia en ONELAB
 

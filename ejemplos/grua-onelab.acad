@@ -317,7 +317,7 @@
    },
    "t55": {
     "pt": "p54",
-    "text": "## Ecuación y apoyos\nIncógnita $u:Incognita(Barras; 1'mm)$ y prueba $w:Prueba(u)$\nEquilibrio: $Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)$\nApoyos: $c1::u(A) == 0$ y $c2::u(C) == 0$\nFuerza: $N::E_{al}*A_{b}*ε(u)$\nEsfuerzo: $σ::E_{al}*ε(u)'MPa$\n$m:Modelo(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)$\n**GetDP en Quantity:**\n```\n{ Name forma; Value { Term { [ 1000*Vector[{u_x}, {u_y}, 0] ];\n  In Barras; Jacobian Jac; } } }\n```\n**GetDP en Operation:**\n```\nPrint[ forma, OnElementsOf Barras, File \"forma.pos\",\n  Name \"Forma deformada, 100 veces mas grande [mm]\" ];\nEcho[ Str[\"k = PostProcessing.NbViews-1; View[k].VectorType = 5;\",\n  \"View[k].DisplacementFactor = 0.1; View[k].LineWidth = 4;\",\n  \"View[k].ShowTime = 0;\"], File \"vistaforma.geo\", LastTimeStepOnly ];\n```",
+    "text": "## Ecuación y apoyos\nIncógnita $u:Unknown(Barras; 1'mm)$ y prueba $w:TestFun(u)$\nEquilibrio: $Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)$\nApoyos: $c1::u(A) == 0$ y $c2::u(C) == 0$\nFuerza: $N::E_{al}*A_{b}*ε(u)$\nEsfuerzo: $σ::E_{al}*ε(u)'MPa$\n$m:FEModel(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)$\n**GetDP Quantity:**\n```\n{ Name forma; Value { Term { [ 1000*Vector[{u_x}, {u_y}, 0] ];\n  In Barras; Jacobian Jac; } } }\n```\n**GetDP Operation:**\n```\nPrint[ forma, OnElementsOf Barras, File \"forma.pos\",\n  Name \"Forma deformada, 100 veces mas grande [mm]\" ];\nEcho[ Str[\"k = PostProcessing.NbViews-1; View[k].VectorType = 5;\",\n  \"View[k].DisplacementFactor = 0.1; View[k].LineWidth = 4;\",\n  \"View[k].ShowTime = 0;\"], File \"vistaforma.geo\", LastTimeStepOnly ];\n```",
     "h": 3,
     "ang": 0,
     "anchor": "tl",

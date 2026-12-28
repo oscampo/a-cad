@@ -1,4 +1,4 @@
-<!-- es: ff8ae879ee -->
+<!-- es: 7ece0dfc25 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -235,23 +235,23 @@ The file has two groups, "cut" and "mark". Dimensions, texts, points and fills a
 
 | Part | Example | Rule |
 |---|---|---|
-| Unknown | `u:Incognita(Barras; 1'mm)` | The group of bars and the unit of the displacement. |
-| Test function | `w:Prueba(u)` | The imaginary displacement that multiplies each term of the equation. |
+| Unknown | `u:Unknown(Barras; 1'mm)` | The group of bars and the unit of the displacement. |
+| Test function | `w:TestFun(u)` | The imaginary displacement that multiplies each term of the equation. |
 | Equation | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | What goes inside the integral needs parentheses. |
 | Supports | `c1::u(A) == 0` | One per point. Also `c2::u_y(C) == 0` (roller) or `c3::u_y(B) == -2'mm`. |
 | Results | `N::E_{al}*A_{b}*ε(u)` | Optional. The unit is chosen at the end: `σ::E_{al}*ε(u)'MPa`. |
-| Model | `m:Modelo(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)` | Puts it all together: equation, supports, results and scale. Without a scale, it is 1. |
+| Model | `m:FEModel(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)` | Puts it all together: equation, supports, results and scale. Without a scale, it is 1. |
 
-- You choose the names (`u`, `w`, `Ec`, `c1`, `N`, `m`). Each part is defined before it is used, in reading order.
+- You choose the names (`u`, `w`, `Ec`, `c1`, `N`, `m`). `Unknown`, `TestFun` and `FEModel` are written like this, with their capital letters. Each part is defined before it is used, in reading order.
 - `u`, `w` and `m` are defined with one `:`. The equation, the supports and the results are formulas and take two, `::`.
-- A support only counts if it is in the list of `Modelo`. If you define one and leave it out, the app warns you when exporting.
+- A support only counts if it is in the list of `FEModel`. If you define one and leave it out, the app warns you when exporting.
 - The scale is compared with the dimensions. If they disagree, nothing is exported.
 - `ε(u)` is the stretch of the bar per unit length. The equation also accepts temperature (`ε(u)-α*ΔT`), springs (`k*u(B)*w(B)`), distributed weight (`int_(Barras) (-q*w_y)`) and elastic support (`int_(Barras) (c*u*w)`).
-- The data have the values they had where `Modelo` was defined. There is only one model per drawing.
+- The data have the values they had where `FEModel` was defined. There is only one model per drawing.
 
 ### GetDP code
 
-It is optional. What the equation cannot say, such as drawing the deformed shape, is written as GetDP code: a line **GetDP en Operation:** with a code block below it. It goes to the `.pro` as is. The parts are Group, Function, Constraint, Equation, Quantity and Operation; with just **GetDP:**, it goes at the end of the file. The app does not check that code.
+It is optional. What the equation cannot say, such as drawing the deformed shape, is written as GetDP code: a line **GetDP Operation:** with a code block below it. It goes to the `.pro` as is. The parts are Group, Function, Constraint, Equation, Quantity and Operation; with just **GetDP:**, it goes at the end of the file. The app does not check that code.
 
 ### What you change in ONELAB
 

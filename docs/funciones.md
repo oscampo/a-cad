@@ -457,13 +457,13 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
   **Guardarlas**: `num2str(o; "exacto")` de una instancia o de una lista da el texto de su constructor (con los atributos agregados por `append`); se guarda con `wfile(num2str(L; "exacto"); datos)` y se recupera con `L:str2num(rfile(datos))`, con las clases definidas en el dibujo.
 
-- **`Incognita(región; unidad)`**: La incógnita de un modelo de elementos finitos, para **Exportar a ONELAB** (capítulo Archivo y exportación): el grupo de barras y la unidad del desplazamiento, escrita con un 1. Se define así: `u:Incognita(Barras; 1'mm)`.
+- **`Unknown(región; unidad)`**: La incógnita de un modelo de elementos finitos, para **Exportar a ONELAB** (capítulo Archivo y exportación): el grupo de barras y la unidad del desplazamiento, escrita con un 1. Se define así: `u:Unknown(Barras; 1'mm)`.
 
-- **`Prueba(incógnita)`**: La función de prueba de una incógnita: el desplazamiento imaginario que multiplica cada término de la ecuación. Se define así: `w:Prueba(u)`.
+- **`TestFun(incógnita)`**: La función de prueba de una incógnita: el desplazamiento imaginario que multiplica cada término de la ecuación. Se define así: `w:TestFun(u)`.
 
-- **`Modelo(ecuación; apoyos; resultados; escala)`**: Junta lo que se exporta a ONELAB: `m:Modelo(Ec; [c1; c2]; [N; u(B)]; 1/10)`. La ecuación, los apoyos y los resultados son fórmulas (`c1::u(A) == 0`). Lo que está mal escrito da ⚠ en la fórmula que lo causa.
+- **`FEModel(ecuación; apoyos; resultados; escala)`**: Junta lo que se exporta a ONELAB: `m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)`. La ecuación, los apoyos y los resultados son fórmulas (`c1::u(A) == 0`). Lo que está mal escrito da ⚠ en la fórmula que lo causa.
 
-  `Incognita`, `Prueba` y `Modelo` solo valen a la derecha de una definición, no dentro de otra expresión. Si tu dibujo ya tiene una clase o una función con uno de esos nombres, manda la tuya.
+  `Unknown`, `TestFun` y `FEModel` solo valen a la derecha de una definición, no dentro de otra expresión. Si tu dibujo ya tiene una clase o una función con uno de esos nombres, manda la tuya.
 
 - **`error("mensaje")`**: Detiene el cálculo con ese mensaje. Sirve para validar lo que recibe una función: `else: error("solo se admite T, L o R")`. El mensaje sale marcado en el texto, con el nombre de la función.
 

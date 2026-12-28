@@ -38,7 +38,7 @@ export function completeContext(text, pos) {
 // ---- Funciones de A-CAD: firma, ayuda corta y ejemplo, de la referencia (FUNC_GROUPS). Se arma una vez.
 const stripHtml = (h) => String(h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 let BUILTIN = null;
-const TEXT_CMDS = ['solve', 'clear', 'Incognita', 'Prueba', 'Modelo'];
+const TEXT_CMDS = ['solve', 'clear', 'Unknown', 'TestFun', 'FEModel'];
 export function builtinInfo() {
   if (BUILTIN) return BUILTIN;
   BUILTIN = new Map();

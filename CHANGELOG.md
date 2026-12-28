@@ -6,7 +6,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 
 ### Nuevo
 - **Exportar a ONELAB**: de un dibujo con su ecuación escrita sale un `.zip` con el `.geo` (Gmsh) y el `.pro` (GetDP), listo para la web app de ONELAB. Por ahora resuelve barras rectas que trabajan a lo largo de su eje. Ejemplo: `grua-onelab.acad`.
-- **Modelos con objetos**: `u:Incognita(Barras; 1'mm)`, `w:Prueba(u)` y `m:Modelo(Ec; [c1; c2]; [N; u(B)]; 1/10)` definen lo que se exporta a ONELAB. La ecuación y los apoyos son fórmulas (`c1::u(A) == 0`). Un error se marca al escribir, en la fórmula que lo causa. Reemplaza al texto `## Modelo`, que ya no se lee.
+- **Modelos con objetos**: `u:Unknown(Barras; 1'mm)`, `w:TestFun(u)` y `m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)` definen lo que se exporta a ONELAB. La ecuación y los apoyos son fórmulas (`c1::u(A) == 0`). Un error se marca al escribir, en la fórmula que lo causa. Reemplaza al texto `## Modelo`, que ya no se lee.
 - **Ejemplo nuevo, `bioimpedancia.acad`**: explica la bioimpedancia en cuatro hojas carta, con esquemas, ecuaciones que se calculan y gráficas que responden al cambiar los datos.
 - **Marca de centro radial a un arco**: toca los círculos y el arco sobre el que están, y cada marca queda radial y tangente a él. El brazo tangente es un tramo de arco concéntrico con el de referencia, también en SVG, DXF y PDF.
 - **Puntos huérfanos** junto a los grados de libertad y los puntos libres: los que quedan sin elemento y no sujetan nada, por ejemplo al borrar una línea con cotas. Se listan y se quitan en Diagnóstico.
