@@ -1,6 +1,6 @@
 // Modelos de elementos finitos escritos con objetos, en cualquier texto del dibujo:
-//   u:Unknown(Barras; 1'mm)   w:TestFun(u)   Ec::int_(Barras) (…) == F*w(B)   c1::u(A) == 0   m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)
-// Unknown (la incógnita), TestFun (la función de prueba) y FEModel (el modelo) reciben nombres y formulas SIN calcularlos (como odesolve): por eso no son clases de %class. Se atienden al definir la variable (tvars.js).
+//   u:UnknownFun(Barras; [1'mm; 1'mm])   w:TestFun(u)   Ec::int_(Barras) (…) == F*w(B)   c1::u(A) == 0   m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)
+// UnknownFun (la función incógnita), TestFun (la función de prueba) y FEModel (el modelo) reciben nombres y formulas SIN calcularlos (como odesolve): por eso no son clases de %class. Se atienden al definir la variable (tvars.js).
 // Aqui se lee y se revisa lo escrito, sin mirar la forma del dibujo, para que el error salga al escribir; la forma y los archivos van en onelab.js.
 import * as X from './expr.js';
 import * as U from './units.js';
@@ -12,7 +12,7 @@ export const XY = ['x', 'y'];
 const EPS = new Set(['ε', 'ɛ', 'ϵ', 'eps', 'epsilon', 'varepsilon']);
 export const num = (x) => String(Number(x.toPrecision(12)));
 export const falla = (m) => { throw new Error(m); };
-const EJ = { Unknown: "Unknown(Barras; 1'mm)", TestFun: 'TestFun(u)', FEModel: 'FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)' };
+const EJ = { UnknownFun: "UnknownFun(Barras; [1'mm; 1'mm])", TestFun: 'TestFun(u)', FEModel: 'FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)', unidad: "[1'mm; 1'mm]" };
 const EJF = { ec: 'Ec::int_(Barras) (E_{b}*A_{b}*ε(u)*ε(w)) == F*w(B)', cond: 'c1::u(A) == 0', res: 'N::E_{b}*A_{b}*ε(u)' };
 // palabras de GetDP (comprobadas en la 3.6: las rechaza como nombre) y las que usa este programa
 const RESERVA = /^(?:Region|Function|Name|Value|Case|Type|Str|Print|Integral|Galerkin|File|In|All|Pi|For|EndFor|If|Else|ElseIf|EndIf|Exp|Sin|Cos|Tan|Asin|Acos|Atan|Sinh|Cosh|Tanh|Fabs|Floor|Ceil|Round|Sign|Modulo|Hypot|Rand|Log|Sqrt|Min|Max|Time|DTime|Theta|Group|Entity|Format|Quantity|Printf|Include|Return|Macro|Call|Operation|System|Support|Constraint|Update|Break|Test|While|Integration|Jacobian|Formulation|Resolution|PostProcessing|PostOperation|Equation|Generate|Solve|Global|Local|Term|Dof|d|Tangent|Vector|CompX|CompY|Todo|tx|ty|Jac|Int|R_|P_|C_)$/;
@@ -27,7 +27,7 @@ let MALOS = new Set();
 const noRec = (n) => falla(MALOS.has(X.normName(n)) ? `«${n}» tiene un error: corrígelo primero` : `No reconozco «${n}» (no hay una variable con ese nombre)`);
 
 // ---- 1. Los objetos
-const OBJ = ['Unknown', 'TestFun', 'FEModel'], INI = /^\s*(Unknown|TestFun|FEModel)\s*\(/i;
+const OBJ = ['UnknownFun', 'TestFun', 'FEModel'], INI = /^\s*(UnknownFun|Unknown|TestFun|FEModel)\s*\(/i; // «Unknown» fue el nombre de UnknownFun por unas horas: se reconoce para decirlo
 export const isModelo = (v) => v?.gen?.nat === true && v.gen.cls === 'FEModel';
 export const hasModelo = (expr) => /^\s*FEModel\s*\(/.test(String(expr ?? ''));
 // Lo que cambia la lectura de un modelo y no esta en el texto: que cotas son la magnitud de una flecha (para la memoria de tvars.js)
@@ -41,7 +41,19 @@ function argsDe(expr, desde) {
   const s = expr.slice(desde, i - 1);
   return s.trim() ? splitArgs(s) : [];
 }
-// El valor de «x:Unknown(…)», «x:TestFun(…)» o «x:FEModel(…)»; null si no es ninguno (o si el usuario ya tiene algo con ese nombre, tambien una variable, porque «k(3)» multiplica: lo suyo manda).
+// La unidad de la incógnita, una por componente: «[1'mm; 1'mm]» o «[1; 1]'mm», en fila o en columna (con coma decimal «[a; b]» es una fila). Que sea un vector lo dice esto, no la magnitud: la flecha de una membrana también se mide en mm y es un solo número.
+function unidadVec(s) {
+  const f = /^(\[.*\])\s*'\s*(.+)$/.exec(s), c = f && wholeBracket(f[1]) ? f[1] : wholeBracket(s) ? s : null;
+  const xs = c ? splitArgs(c.slice(1, -1), true).map((x) => (c === s ? x : `${x}'${f[2]}`)) : [s];
+  const dos = () => { const n = "1'" + (/^1\s*'\s*([^\s,;|]+)/.exec(xs[0])?.[1] ?? 'mm'), ej = `[${n}; ${n}]`; falla(`En las barras el desplazamiento tiene dos componentes, x y y. Escribe la unidad de cada una: ${ej}`); };
+  if (c && xs.length !== 2) dos();
+  const us = xs.map((x) => unidad((/^1\s*'\s*(.+)$/.exec(x) ?? falla(`La unidad de la incógnita se escribe con un 1 adelante, por ejemplo ${EJ.unidad}, y dice «${s}».`))[1]));
+  if (us.some((u) => !U.sameDim(u.d, dM))) falla('Por ahora la incógnita solo puede ser un desplazamiento: su unidad es una longitud, como mm.');
+  if (!c) dos();
+  if (us[0].f !== us[1].f) falla(`Las dos componentes de la incógnita van en la misma unidad, y dicen «${us[0].n}» y «${us[1].n}».`);
+  return us[0];
+}
+// El valor de «x:UnknownFun(…)», «x:TestFun(…)» o «x:FEModel(…)»; null si no es ninguno (o si el usuario ya tiene algo con ese nombre, tambien una variable, porque «k(3)» multiplica: lo suyo manda).
 // cur: las variables de ese punto de la lectura; malos: los nombres cuya definicion fallo. Un error lleva .at con el nombre de la formula que lo causa, si no es la propia definicion.
 export function modelDef(doc, expr, cur, malos) {
   const ini = INI.exec(String(expr ?? ''));
@@ -49,20 +61,20 @@ export function modelDef(doc, expr, cur, malos) {
   MALOS = malos ?? new Set();
   const cls = OBJ.find((n) => n.toLowerCase() === ini[1].toLowerCase()), a = argsDe(expr, ini[0].length);
   if (!a) return null;
+  if (!cls) falla(`«${ini[1]}» ahora se llama «UnknownFun», por ejemplo u:${EJ.UnknownFun}`);
   if (cls !== ini[1]) falla(`«${ini[1]}» se escribe «${cls}»: las mayúsculas cuentan.`);
   const obj = (f) => ({ str: expr.trim(), gen: { k: 'ob', cls, nat: true, f } });
-  if (cls === 'Unknown') {
-    if (a.length !== 2 || !a[0] || !a[1]) falla(`Unknown lleva la región y la unidad, por ejemplo u:${EJ.Unknown}`);
+  if (cls === 'UnknownFun') {
+    if (a.length !== 2 || !a[0] || !a[1]) falla(`UnknownFun lleva la región y la unidad, por ejemplo u:${EJ.UnknownFun}`);
     const id = idDe(doc, a[0]) ?? falla(`No hay ningún grupo, contorno o línea que se llame «${a[0]}».`);
     if (!['grps', 'ctrs', 'lines'].some((c) => doc[c]?.[id])) falla(`«${a[0]}» no es una línea ni un grupo de líneas.`);
-    const m = /^1\s*'\s*(.+)$/.exec(a[1]) ?? falla(`La unidad de la incógnita se escribe con un 1 adelante, por ejemplo 1'mm, y dice «${a[1]}».`), un = unidad(m[1]);
-    if (!U.sameDim(un.d, dM)) falla('Por ahora la incógnita solo puede ser un desplazamiento: su unidad es una longitud, como mm.');
-    return obj({ region: { str: a[0] }, unit: { v: un.f, r: false, d: un.d, pu: m[1], pf: un.f } });
+    const un = unidadVec(a[1]);
+    return obj({ region: { str: a[0] }, unit: { mat: [[un.f], [un.f]], d: un.d, pu: un.n, pf: un.f } });
   }
   if (cls === 'TestFun') {
     if (a.length !== 1 || !a[0]) falla(`TestFun lleva el nombre de la incógnita, por ejemplo w:${EJ.TestFun}`);
     const n = X.normName(a[0]); if (!own(cur, n)) noRec(a[0]);
-    if (cur[n].gen?.nat !== true || cur[n].gen.cls !== 'Unknown') falla(`«${a[0]}» no es una incógnita. Defínela antes, por ejemplo u:${EJ.Unknown}`);
+    if (cur[n].gen?.nat !== true || cur[n].gen.cls !== 'UnknownFun') falla(`«${a[0]}» no es una incógnita. Defínela antes, por ejemplo u:${EJ.UnknownFun}`);
     return obj({ unknown: { str: n } });
   }
   const M = leeModelo(doc, a, cur);
@@ -117,7 +129,7 @@ function leeModelo(doc, args, cur) {
   };
   const quien = (n) => { // 'u': la incógnita; 'w': la prueba; null: otra cosa
     const g = own(cur, n) && cur[n].gen?.nat ? cur[n].gen : null;
-    if (g?.cls === 'Unknown') { pone(n); return 'u'; }
+    if (g?.cls === 'UnknownFun') { pone(n); return 'u'; }
     if (g?.cls !== 'TestFun') return null;
     if (w && w !== n) falla(`Por ahora un modelo tiene una sola prueba, y aquí hay dos: «${w}» y «${n}».`);
     w = n; pone(g.f.unknown.str); return 'w';
@@ -220,7 +232,7 @@ function leeModelo(doc, args, cur) {
     const l = fe.src.split(/={1,2}/); if (l.length !== 2) falla(`La ecuación lleva un signo «==», por ejemplo ${EJF.ec}`);
     const izq = ev(ast(l[0]), {}), der = l[1].trim() === '0' ? null : ev(ast(l[1]), {}), r = der ? mas(izq, neg(der)) : izq;
     if (r.v) falla(`La ecuación queda como vector: falta multiplicar por la prueba «${nW()}».`);
-    if (!u) falla(`La ecuación no usa ninguna incógnita. Defínela antes, por ejemplo u:${EJ.Unknown}`);
+    if (!u) falla(`La ecuación no usa ninguna incógnita. Defínela antes, por ejemplo u:${EJ.UnknownFun}`);
     for (const t of r.s) {
       if (!t.w) falla(`Un término no lleva la prueba «${nW()}»: ${t.k}.`);
       if (!t.reg && !t.pt) falla(`Un término no dice dónde va: usa int_(${reg}) ( ... ) o un punto, como ${w}(B).`);

@@ -458,13 +458,13 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
   **Saving them**: `num2str(o; "exacto")` of an instance or a list gives the text of its constructor (with the attributes added by `append`); save it with `wfile(num2str(L; "exacto"); datos)` and recover it with `L:str2num(rfile(datos))`, with the classes defined in the drawing.
 
-- **`Unknown(region; unit)`**: The unknown of a finite element model, for **Export to ONELAB** (File and export chapter): the group of bars and the unit of the displacement, written with a 1. It is defined like this: `u:Unknown(Barras; 1'mm)`.
+- **`UnknownFun(region; unit)`**: The unknown function of a finite element model, for **Export to ONELAB** (File and export chapter): the displacement of each point of a group of bars. The unit is written with a 1, one per component. It is defined like this: `u:UnknownFun(Barras; [1'mm; 1'mm])`.
 
 - **`TestFun(unknown)`**: The test function of an unknown: the imaginary displacement that multiplies each term of the equation. It is defined like this: `w:TestFun(u)`.
 
 - **`FEModel(equation; supports; results; scale)`**: Puts together what is exported to ONELAB: `m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)`. The equation, the supports and the results are formulas (`c1::u(A) == 0`). What is badly written gives ⚠ in the formula that causes it.
 
-  `Unknown`, `TestFun` and `FEModel` only work on the right side of a definition, not inside another expression. If your drawing already has a class or a function with one of those names, yours wins.
+  `UnknownFun`, `TestFun` and `FEModel` only work on the right side of a definition, not inside another expression. If your drawing already has a class, a function or a variable with one of those names, yours wins.
 
 - **`error("mensaje")`**: Stops the calculation with that message. It is used to validate what a function receives: `else: error("solo se admite T, L o R")`. The message is marked in the text, with the name of the function.
 
