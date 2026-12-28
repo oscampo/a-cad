@@ -99,6 +99,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Exportar a ONELAB**: un dato de diez cifras o más, como `69000000000'Pa`, salía sin punto decimal y GetDP lo leía mal sin avisar: los desplazamientos podían dar cientos de veces más. Con `69'GPa` no pasaba.
 - **PDF**: más de 50 símbolos de las fórmulas (∇, ∈, ⇒, ∪, ∀, ℝ, ∝…), y las letras de `\bbb`, `\cc` y `\fr`, se veían en la pantalla y salían en blanco al exportar. Ninguna fuente del PDF los tenía; ahora van con un recorte de STIX Two Math (138 KB, solo se descarga si hacen falta), como texto que se puede copiar. También salen bien `⋮`, `⋯`, `⋱`, `⟨ ⟩` y `✓`, que se cambiaban por otro parecido (`✓` por `√`, `⋱` por `…`).
 - **Barra de estado en el celular**: el mensaje se ponía a una palabra por línea y tapaba todo el dibujo. Ahora los botones bajan a otra fila y el mensaje tiene un alto máximo; si no cabe, se desplaza.
 - El botón **Rastro** de la barra de estado se veía siempre; ahora solo sale si el dibujo usa `traces(…)`.

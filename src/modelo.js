@@ -10,7 +10,9 @@ import { splitArgs, wholeBracket } from './tvars.js';
 
 export const XY = ['x', 'y'];
 const EPS = new Set(['ε', 'ɛ', 'ϵ', 'eps', 'epsilon', 'varepsilon']);
-export const num = (x) => String(Number(x.toPrecision(12)));
+// GetDP lee un entero sin punto como int de 32 bits y lo desborda sin avisar (69000000000 Pa -> 280523264): desde diez cifras lleva punto
+const conPunto = (s) => (/^-?\d{10,}$/.test(s) ? s + '.' : s);
+export const num = (x) => conPunto(String(Number(x.toPrecision(12))));
 export const falla = (m) => { throw new Error(m); };
 const EJ = { UnknownFun: "UnknownFun(Barras; [1'mm; 1'mm])", TestFun: 'TestFun(u)', FEModel: 'FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)', unidad: "[1'mm; 1'mm]" };
 const EJF = { ec: 'Ec::int_(Barras) (E_{b}*A_{b}*ε(u)*ε(w)) == F*w(B)', cond: 'c1::u(A) == 0', res: 'N::E_{b}*A_{b}*ε(u)' };
@@ -184,7 +186,7 @@ function leeModelo(doc, args, cur) {
     return { v: [0, 1].map((i) => [{ ...E1(`${v.id}_${XY[i]}`, v.v.d).s[0], vec: kv.vec }]) };
   };
   const ev = (a, ctx) => {
-    if (a.k === 'num') return E1(String(a.v).replace(',', '.'));
+    if (a.k === 'num') return E1(conPunto(String(a.v).replace(',', '.')));
     if (a.k === 'unit') { const q = unidad(a.v); return E1(num(q.f), q.d); }
     if (a.k === 'name') return nombreF(a.v, null, ctx);
     if (a.k === 'neg') return neg(ev(a.a, ctx));
