@@ -159,6 +159,14 @@ t('varias formas de escribir lo mismo dan el mismo .pro', () => {
   assert.match(sale(cam('u(C) == 0', 'u_x(C) == 0')  /* rodillo */ && ((d) => { cam('$c2::u(C) == 0$', "$c2::u_x(C) == 0$ y $c3::u_y(C) == -2'mm$")(d); cam('[c1; c2]', '[c1; c2; c3]')(d); })).pro, /Region C; Value -?\(?-?2\*0\.001/);
 });
 
+t('un entero grande lleva punto: GetDP lo desbordaria sin avisar', () => {
+  const pro = (e) => sale((d) => { const x = Object.values(d.texts).find((y) => y.text.includes("69'GPa")); x.text = x.text.replace("69'GPa", e); }).pro;
+  assert.match(pro("69000000000'Pa"), /E_al_d = \{69000000000\., /);
+  assert.match(pro("0.069'TPa"), /E_al = E_al_d\*1000000000000\.;/);
+  assert.match(sale(cam("σ::E_{al}*ε(u)'MPa", "σ::(69000000000'Pa)*ε(u)")).pro, /69000000000\./);
+  for (const e of ["69'GPa", "69000000000'Pa", "0.069'TPa"]) assert.doesNotMatch(pro(e).replace(/"[^"]*"/g, ''), /(?<![\d.])\d{10,}(?![\d.])/);
+});
+
 t('nombre de los archivos: sin espacios ni acentos', () => {
   assert.equal(onelabBase('Grúa de pared (2)'), 'Grua-de-pared-2');
   assert.equal(onelabBase('¿?'), 'modelo');
