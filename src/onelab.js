@@ -49,6 +49,8 @@ function leeModelo(doc, avisos) {
 // Separa por «;» fuera de las fórmulas
 const items = (s) => String(s ?? '').split(/;(?=(?:[^$]*\$[^$]*\$)*[^$]*$)/).map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
 const mats = (s) => [...s.matchAll(/\$\$?([^$]+)\$\$?/g)].map((m) => m[1].trim());
+// Lo que queda fuera de las fórmulas (cada una es «§»): si no es lo esperado se rechaza, porque ignorarlo quitaría en silencio un apoyo o una carga
+const fuera = (s) => String(s ?? '').replace(/\$\$?[^$]+\$\$?/g, '§').trim();
 
 // ---- 2. La conversión
 // Devuelve { geo, pro, avisos }, o lanza un error con lo que hay que corregir. No cambia el dibujo. nombre: sin espacios ni acentos (ver onelabBase).
@@ -210,7 +212,7 @@ export function exportOnelab(doc, nombre = 'modelo') {
   };
 
   // --- la ecuación
-  const ecs = mats(md.ec ?? ''); if (ecs.length !== 1) falla('Escribe una sola ecuación, por ejemplo **Ecuación:** $int_(Barras) (E_{b}*A_{b}*ε(u)*ε(w)) = F*w(B)$');
+  const ecs = mats(md.ec ?? ''); if (!/^§\.?$/.test(fuera(md.ec))) falla('Escribe una sola ecuación, por ejemplo **Ecuación:** $int_(Barras) (E_{b}*A_{b}*ε(u)*ε(w)) = F*w(B)$');
   const lados = ecs[0].split(/={1,2}/); if (lados.length !== 2) falla('La ecuación lleva un signo =.');
   const izq = lee(lados[0], {}), der = lados[1].trim() === '0' ? null : lee(lados[1], {}), ec = der ? mas(izq, neg(der)) : izq;
   if (ec.v) falla(`La ecuación queda como vector: falta multiplicar por la prueba «${w}».`);
@@ -232,7 +234,8 @@ export function exportOnelab(doc, nombre = 'modelo') {
   // --- condiciones
   const cond = [[], []];
   for (const it of items(md.cond)) {
-    const m = mats(it), e = m[0]?.split('='); if (m.length < 2 || e?.length !== 2) falla('Condiciones: escribe por ejemplo $u = 0$ en $A$ y $C$.');
+    const m = mats(it), e = m[0]?.split('=');
+    if (!/^§\s+en\s+§(?:\s*(?:,|,?\s*[ye]\b)\s*(?:en\s+)?§)*$/i.test(fuera(it)) || e.length !== 2) falla(`Condiciones: no entiendo «${it}». La igualdad y cada punto van entre $, por ejemplo $u = 0$ en $A$ y $C$.`);
     const q = e[0].trim(), c = q === u ? [0, 1] : comp(q)?.[0] === u ? [comp(q)[1]] : falla(`La condición es sobre «${q}», no sobre «${u}».`);
     const v = lee(e[1], {}); if (!esCoef(v)) falla(`El valor de «${q}» debe ser un dato.`);
     if (v.s[0].k !== '0' && !U.sameDim(v.s[0].d, uUn.d)) falla(`«${q}» se mide en ${dimTxt(uUn.d)}, y la condición da ${dimTxt(v.s[0].d)}.`);
@@ -244,7 +247,7 @@ export function exportOnelab(doc, nombre = 'modelo') {
   // --- resultados
   const res = [];
   for (const it of items(md.res)) {
-    const m = mats(it)[0], q = /\$\s+en\s+(\S+)\s*$/.exec(it); if (!m || !q) falla('Resultados: escribe por ejemplo $N = E_{b}*A_{b}*ε(u)$ en N, o $u(B)$ en mm.');
+    const m = mats(it)[0], q = /\$\s+en\s+(\S+)\s*$/.exec(it); if (!/^§\s+en\s+\S+$/i.test(fuera(it)) || !q) falla(`Resultados: no entiendo «${it}». Cada uno lleva su fórmula entre $ y su unidad, separados por «;»: $N = E_{b}*A_{b}*ε(u)$ en N; $u(B)$ en mm.`);
     const p = m.split('='), un = unidad(q[1]), e = lee(p.at(-1), { res: true }), ms = (e.v ?? [e.s]).flat(), pt = ms.find((t) => t.pt)?.pt ?? null;
     if (ms.some((t) => t.w)) falla(`El resultado «${m}» usa la prueba «${w}».`);
     if (pt && ms.some((t) => t.u && t.pt !== pt)) falla(`El resultado «${m}» mezcla un punto con las barras.`);
