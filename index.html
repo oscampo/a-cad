@@ -94,7 +94,7 @@ body > header { grid-row: 1; } body > #tabBar { grid-row: 2; } body > main { gri
 #txLiveBox { position: absolute; z-index: 25; border: 1.5px dashed var(--accent); border-radius: 4px; background: color-mix(in srgb, var(--bg) 90%, transparent); }
 #txPrev { position: absolute; left: 0; bottom: calc(100% + 6px); box-sizing: border-box; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.12); pointer-events: none; }
 #txPrev[hidden] { display: none; }
-#dlgBlock button[hidden] { display: none; }
+#dlgBlock button[hidden], #oneGo[hidden] { display: none; }
 #txLiveBox.edit { border-style: solid; } /* editando un texto existente en el lugar */
 #txLiveBox::before { content: attr(data-tag); position: absolute; right: 100%; top: -1.5px; margin-right: 3px; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 4px; border-radius: 4px; background: var(--accent); color: var(--accent-fg); font: 600 13px/20px system-ui, sans-serif; text-align: center; pointer-events: none; }
 #txCc { position: absolute; right: 100%; top: 22px; margin-right: 3px; width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid var(--accent); border-radius: 4px; background: var(--bg); color: var(--accent); font: italic 700 12px Georgia, serif; cursor: pointer; }
@@ -606,7 +606,7 @@ body.nopanel #panel { display: none; }
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
-  <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fExport"></button>
+  <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fExport"></button>
   <input type="file" id="fileIn">
   <button id="fImg"></button><input type="file" id="imgIn" accept="image/*"><button id="libIns"></button><button id="dataMgr"></button>
   <button id="ghSave"></button><button id="ghOpen"></button><button id="ghCfg"></button>
@@ -617,6 +617,12 @@ body.nopanel #panel { display: none; }
   <p style="margin:0 0 8px"><b>Exportar</b></p>
   <div id="exList"></div>
   <div class="actions"><button type="button" id="exCancel">Cancelar</button></div>
+</form></dialog>
+<dialog id="dlgOne"><form method="dialog">
+  <p style="margin:0 0 8px"><b id="oneTitle"></b></p>
+  <div id="oneMsg" style="max-width:46ch;overflow-wrap:anywhere"></div>
+  <p class="hint" id="oneHelp">Cómo se escribe el modelo: en la Ayuda, Archivo y exportación, «Exportar a ONELAB».</p>
+  <div class="actions"><button type="button" id="oneCancel">Cerrar</button><button type="button" id="oneGo" class="on">Exportar</button></div>
 </form></dialog>
 <dialog id="dlgL"><form method="dialog">
   <p style="margin:0 0 8px"><b>SVG para corte láser</b></p>

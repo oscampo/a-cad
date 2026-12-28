@@ -34,7 +34,7 @@ La app se actualiza sola cuando hay una versión nueva. La versión y la compila
 - **Trazar splines y trayectorias:** crea B-splines cúbicos que pasan por puntos del dibujo, con intersecciones y tangencias. Traza la trayectoria de un punto y conviértela en spline. Genera la curva equidistante para levas.
 - **Simular:** usa actuadores rotacionales y lineales con una expresión o una tabla en el tiempo. Hay un reproductor de la simulación y gráficas de cualquier medida contra el tiempo o contra otra medida. Incluye engranajes, rueda y cremallera, y relaciones que valen solo mientras los elementos se tocan (topes, levas).
 - **Organizar:** usa capas, estilos de línea (propios incluidos), colores, grosores y rellenos. El árbol de elementos tiene vista por tipo o por capa, agrupa las relaciones por su origen y muestra cada contorno con su abertura.
-- **Guardar y exportar:** guarda un archivo `.acad` (por dentro es JSON) o usa el administrador de archivos en un repositorio de GitHub (papelera, renombrar, duplicar, proteger). Exporta a PNG, SVG, DXF y SVG para corte láser a escala real.
+- **Guardar y exportar:** guarda un archivo `.acad` (por dentro es JSON) o usa el administrador de archivos en un repositorio de GitHub (papelera, renombrar, duplicar, proteger). Exporta a PNG, SVG, DXF, SVG para corte láser a escala real y ONELAB (elementos finitos).
 
 ## Ejemplos
 
@@ -49,6 +49,7 @@ En la carpeta [`ejemplos/`](ejemplos/) hay dibujos listos para abrir. Descárgal
 | [`marca-de-referencia-2.acad`](ejemplos/marca-de-referencia-2.acad) | Prueba de memoria con giro: marca de referencia frente a punto coincidente en dos rieles. |
 | [`engrane_recto_giro.acad`](ejemplos/engrane_recto_giro.acad) | Engrane recto paramétrico (módulo `m` y número de dientes `z`) hecho con matrices circulares, con dos ruedas. Tiene dos variantes: [`_ligero`](ejemplos/engrane_recto_giro_ligero.acad) y [`_relacion`](ejemplos/engrane_recto_giro_relacion.acad) (con relación de engranaje). |
 | [`bioimpedancia.acad`](ejemplos/bioimpedancia.acad) | Qué es la bioimpedancia, en cuatro hojas carta: esquemas, el circuito equivalente, la ecuación de Cole y tres ejemplos. Los datos del segundo se editan y sus tres gráficas se recalculan. |
+| [`grua-onelab.acad`](ejemplos/grua-onelab.acad) | Una grúa de pared con dos barras y su ecuación escrita en el dibujo, lista para **Exportar → ONELAB** (elementos finitos). |
 
 ## Documentación
 

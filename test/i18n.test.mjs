@@ -12,6 +12,7 @@ const key = (s) => s.replace(/^~/, '').trim().replace(/\s+/g, ' ');
 const IGNORE = (s) => /^[\w\s.,:;#\[\]()>*="'%@/&!?{}|+~-]+$/.test(s) && !/[a-záéíóúñ]{3,} [a-záéíóúñ]{3,}/i.test(s) // CSS, selectores, tipos MIME, URL
   || /^(display|gap|min-|width|flex|position|font|-apple|linear-gradient|conic-gradient|fill=|\s?(font-|text-))/.test(s.trim()) || /(sans-)?serif|cursive|monospace/.test(s) || /px -apple|\{0\}\{1\}px/.test(s)
   || (/A-Za-z/.test(s) && /[\\[\]()?<!*+]/.test(s) && !/[a-záéíóúñ]{4,} [a-záéíóúñ]{3,}/i.test(s)) // trozos de expresiones regulares (los nombres de variables aceptan letras acentuadas: «área», «Año»)
+  || /\b(Name|NameOf\w+) [\w{]|Jacobian Jac;|SendToServer|NbViews|CompX\[/.test(s) // codigo de GetDP y Gmsh (onelab.js); sus comentarios si se traducen
   || ['Español','usuario/repositorio', 'main', 'dibujos', 'github_pat_…', '(sin uso en la interfaz)'].includes(s) || s.startsWith('MR1 vs t'); // nombres propios, ejemplos y texto interno
 
 t('todo texto de la interfaz tiene traduccion', () => {

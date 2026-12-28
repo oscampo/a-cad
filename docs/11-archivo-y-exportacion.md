@@ -1,6 +1,6 @@
 # 11. Archivo y exportación
 
-Aprende a guardar y abrir dibujos (también en un repositorio de GitHub) y a exportar a PNG, PDF, SVG, DXF y SVG para corte láser.
+Aprende a guardar y abrir dibujos (también en un repositorio de GitHub) y a exportar a PNG, PDF, SVG, DXF, SVG para corte láser y ONELAB.
 
 [← 10. Estilo, capas y vista](10-estilo-capas-y-vista.md) · [Índice](README.md) · [12. Atajos de teclado →](12-atajos-de-teclado.md)
 
@@ -54,6 +54,7 @@ Al empezar un dibujo nuevo, abrir otro archivo, un ejemplo o uno de GitHub, el d
 - ![SVG](icons/svg.svg) **SVG**: vectorial, para editar en otro programa.
 - ![SVG para corte láser](icons/laser.svg) **SVG para corte láser**: a escala real en mm, con corte y marcado (abre sus opciones).
 - ![DXF](icons/dxf.svg) **DXF**: para AutoCAD y otros programas CAD.
+- ![ONELAB](icons/onelab.svg) **ONELAB (.zip)**: elementos finitos, la forma para Gmsh y la ecuación para GetDP (ver [Exportar a ONELAB](#exportar-a-onelab)).
 
 El último formato que usaste queda resaltado. El orden no cambia.
 
@@ -209,6 +210,49 @@ Cada *clase de línea* (tipo, color y grosor) se manda a:
 - **Omitir.**
 
 El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, puntos ni rellenos.
+
+## Exportar a ONELAB
+
+![ONELAB](icons/onelab.svg) **ONELAB (.zip)** pasa un dibujo y su ecuación a [ONELAB](https://onelab.info), un programa libre de elementos finitos. El `.zip` trae dos archivos: el `.geo` (la forma, para Gmsh) y el `.pro` (la ecuación, para GetDP). Por ahora solo resuelve **barras rectas que trabajan a lo largo de su eje**, en 2D.
+
+**Ejemplo:** [Abrir el ejemplo](../ejemplos/grua-onelab.acad), una grúa de pared con dos barras.
+
+### Cómo se abre
+
+- **Web app de ONELAB** (en el navegador, también en el iPad): abre `onelab.info/webapp/onelab.html`, usa «Open model» y elige el `.zip`.
+- **ONELAB instalado**: descomprime el `.zip` y abre el `.pro`.
+
+### Qué lleva el dibujo
+
+- **Barras**: líneas dentro de un grupo con nombre, por ejemplo `Barras`. Una línea es una barra; donde se unen, comparten el punto.
+- **Datos**: variables normales con su unidad, por ejemplo `$A_{b}:1'cm^2$`.
+- **Carga**: un vector con su magnitud, que toca el punto donde actúa.
+- **Modelo**: un solo texto que empieza con `## Modelo` y lleva estos rótulos en negrita.
+
+| Rótulo | Ejemplo | Regla |
+|---|---|---|
+| Escala | `1:10` | Se compara con las cotas. Si no coinciden, no exporta. |
+| Incógnita | `$u$, vector en $Barras$, en mm; prueba $w$` | `Barras` es el nombre del grupo. |
+| Ecuación | `$int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) = F*w(B)$` | Lo que va dentro de la integral lleva paréntesis. |
+| Condiciones | `$u = 0$ en $A$ y $C$` | También `$u_y = 0$` (rodillo) o `$u_y = -2'mm$`. |
+| Resultados | `$N = E_{al}*A_{b}*ε(u)$ en N; $u(B)$ en mm` | La unidad se comprueba. |
+
+`ε(u)` es el estiramiento de la barra por unidad de longitud. La ecuación también acepta temperatura (`ε(u)-α*ΔT`), resortes (`k*u(B)*w(B)`), peso repartido (`int_(Barras) (-q*w_y)`) y apoyo elástico (`int_(Barras) (c*u*w)`).
+
+### Código de GetDP
+
+Lo que la ecuación no alcanza a decir se escribe como código de GetDP: el rótulo **GetDP en Operation:** y debajo un bloque de código. Pasa tal cual al `.pro`. Las partes son Group, Function, Constraint, Equation, Quantity y Operation; con **GetDP:** a secas, va al final del archivo. La app no revisa ese código.
+
+### Qué se cambia en ONELAB
+
+Los datos aparecen en el panel de ONELAB y se pueden cambiar ahí. La forma y la dirección de la carga se cambian en el dibujo, y se exporta otra vez.
+
+### Mensajes
+
+Si algo no se puede traducir, la app no exporta y dice qué corregir: una unidad que no cuadra, una barra suelta, un apoyo que falta. Si solo hay algo dudoso, lo muestra y deja exportar.
+
+- No calcula flexión, superficies ni sólidos, y no revisa el pandeo de las barras comprimidas.
+- El panel de ONELAB muestra dos trabajos que deben ser iguales, el de las barras y el de las cargas. Eso detecta un sistema mal resuelto, **no** una ecuación mal escrita.
 
 ---
 

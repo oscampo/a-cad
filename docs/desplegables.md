@@ -113,7 +113,7 @@ El desplegable está ordenado en secciones:
 - **GitHub**: ![Abrir de GitHub](icons/gh-open.svg) **Abrir de GitHub…**, ![Guardar en GitHub](icons/gh-save.svg) **Guardar en GitHub…** y ![Configurar GitHub](icons/props.svg) **Configurar GitHub…**: ver [GitHub](11-archivo-y-exportacion.md#github).
 - **Insertar**: ![Insertar imagen](icons/image-plus.svg) **Insertar imagen…** (ver [Imágenes](03-seleccionar-y-editar.md#imágenes)) e ![Insertar biblioteca](icons/library.svg) **Insertar biblioteca…** (ver [Bibliotecas](09-simulaciones-graficas.md#bibliotecas)).
 - ![Datos](icons/database.svg) **Datos…**: ver [Datos del dispositivo](11-archivo-y-exportacion.md#datos-del-dispositivo).
-- ![Exportar](icons/export.svg) **Exportar…**: abre un cuadro con estos formatos: ![PDF](icons/pdf.svg) PDF, ![PNG](icons/png.svg) PNG, ![SVG](icons/svg.svg) SVG, ![SVG para corte láser](icons/laser.svg) SVG para corte láser y ![DXF](icons/dxf.svg) DXF. Ver [Exportar](11-archivo-y-exportacion.md#exportar).
+- ![Exportar](icons/export.svg) **Exportar…**: abre un cuadro con estos formatos: ![PDF](icons/pdf.svg) PDF, ![PNG](icons/png.svg) PNG, ![SVG](icons/svg.svg) SVG, ![SVG para corte láser](icons/laser.svg) SVG para corte láser, ![DXF](icons/dxf.svg) DXF y ![ONELAB](icons/onelab.svg) ONELAB. Ver [Exportar](11-archivo-y-exportacion.md#exportar).
 
 ---
 

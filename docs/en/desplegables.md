@@ -1,4 +1,4 @@
-<!-- es: 047ad829cd -->
+<!-- es: 85e8bdcf8b -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -114,7 +114,7 @@ The dropdown is arranged in sections:
 - **GitHub**: ![Open from GitHub](../icons/gh-open.svg) **Open from GitHub…**, ![Save to GitHub](../icons/gh-save.svg) **Save to GitHub…** and ![Set up GitHub](../icons/props.svg) **Set up GitHub…**: see [GitHub](11-archivo-y-exportacion.md#github).
 - **Insert**: ![Insert image](../icons/image-plus.svg) **Insert image…** (see [Images](03-seleccionar-y-editar.md#images)) and ![Insert library](../icons/library.svg) **Insert library…** (see [Libraries](09-simulaciones-graficas.md#libraries)).
 - ![Data](../icons/database.svg) **Data…**: see [Device data](11-archivo-y-exportacion.md#device-data).
-- ![Export](../icons/export.svg) **Export…**: opens a box with these formats: ![PDF](../icons/pdf.svg) PDF, ![PNG](../icons/png.svg) PNG, ![SVG](../icons/svg.svg) SVG, ![SVG for laser cutting](../icons/laser.svg) SVG for laser cutting and ![DXF](../icons/dxf.svg) DXF. See [Export](11-archivo-y-exportacion.md#export).
+- ![Export](../icons/export.svg) **Export…**: opens a box with these formats: ![PDF](../icons/pdf.svg) PDF, ![PNG](../icons/png.svg) PNG, ![SVG](../icons/svg.svg) SVG, ![SVG for laser cutting](../icons/laser.svg) SVG for laser cutting, ![DXF](../icons/dxf.svg) DXF and ![ONELAB](../icons/onelab.svg) ONELAB. See [Export](11-archivo-y-exportacion.md#export).
 
 ---
 
