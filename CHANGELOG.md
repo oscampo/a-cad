@@ -5,7 +5,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
-- **Exportar a ONELAB**: de un dibujo con su ecuación escrita sale un `.zip` con el `.geo` (Gmsh) y el `.pro` (GetDP), listo para la web app de ONELAB. Por ahora resuelve barras rectas que trabajan a lo largo de su eje; lo que no se puede traducir se dice con un mensaje. Ejemplo: `grua-onelab.acad`.
+- **Exportar a ONELAB**: de un dibujo con su ecuación escrita sale un `.zip` con el `.geo` (Gmsh) y el `.pro` (GetDP), listo para la web app de ONELAB. Por ahora resuelve barras rectas que trabajan a lo largo de su eje. Ejemplo: `grua-onelab.acad`.
+- **Modelos con objetos**: `u:Unknown(Barras; 1'mm)`, `w:TestFun(u)` y `m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)` definen lo que se exporta a ONELAB. La ecuación y los apoyos son fórmulas (`c1::u(A) == 0`). Un error se marca al escribir, en la fórmula que lo causa. Reemplaza al texto `## Modelo`, que ya no se lee.
 - **Ejemplo nuevo, `bioimpedancia.acad`**: explica la bioimpedancia en cuatro hojas carta, con esquemas, ecuaciones que se calculan y gráficas que responden al cambiar los datos.
 - **Marca de centro radial a un arco**: toca los círculos y el arco sobre el que están, y cada marca queda radial y tangente a él. El brazo tangente es un tramo de arco concéntrico con el de referencia, también en SVG, DXF y PDF.
 - **Puntos huérfanos** junto a los grados de libertad y los puntos libres: los que quedan sin elemento y no sujetan nada, por ejemplo al borrar una línea con cotas. Se listan y se quitan en Diagnóstico.
@@ -98,7 +99,6 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
-- **Exportar a ONELAB**: un apoyo, una carga o un resultado escrito fuera de los `$` se ignoraba sin avisar y el modelo salía con otros números. Ahora no exporta y dice qué renglón no entiende.
 - **PDF**: más de 50 símbolos de las fórmulas (∇, ∈, ⇒, ∪, ∀, ℝ, ∝…), y las letras de `\bbb`, `\cc` y `\fr`, se veían en la pantalla y salían en blanco al exportar. Ninguna fuente del PDF los tenía; ahora van con un recorte de STIX Two Math (138 KB, solo se descarga si hacen falta), como texto que se puede copiar. También salen bien `⋮`, `⋯`, `⋱`, `⟨ ⟩` y `✓`, que se cambiaban por otro parecido (`✓` por `√`, `⋱` por `…`).
 - **Barra de estado en el celular**: el mensaje se ponía a una palabra por línea y tapaba todo el dibujo. Ahora los botones bajan a otra fila y el mensaje tiene un alto máximo; si no cabe, se desplaza.
 - El botón **Rastro** de la barra de estado se veía siempre; ahora solo sale si el dibujo usa `traces(…)`.

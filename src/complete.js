@@ -38,13 +38,13 @@ export function completeContext(text, pos) {
 // ---- Funciones de A-CAD: firma, ayuda corta y ejemplo, de la referencia (FUNC_GROUPS). Se arma una vez.
 const stripHtml = (h) => String(h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 let BUILTIN = null;
-const TEXT_CMDS = ['solve', 'clear'];
+const TEXT_CMDS = ['solve', 'clear', 'Unknown', 'TestFun', 'FEModel'];
 export function builtinInfo() {
   if (BUILTIN) return BUILTIN;
   BUILTIN = new Map();
   const rowsOf = (groups) => groups.flatMap((g) => g.rows.map((r) => ({ codes: [...String(r[0]).matchAll(/<code>([\s\S]*?)<\/code>/g)].map((x) => stripHtml(x[1])), desc: stripHtml(r[1]), ex: r[2] && r[3] !== undefined && r[4] !== 't' && !String(r[2]).includes('\n') ? `${stripHtml(r[2])} = ${stripHtml(r[3])}` : '' })));
   const funcRows = rowsOf(FUNC_GROUPS), calcRows = rowsOf(CALC_GROUPS);
-  // solve y clear no son funciones del evaluador (los resuelve el orden de lectura de la pagina, tvars.js), pero se escriben igual
+  // solve, clear y los objetos de un modelo (modelo.js) no son funciones del evaluador (los resuelve el orden de lectura de la pagina, tvars.js), pero se escriben igual
   for (const name of [...FUNC_NAMES, ...TEXT_CMDS]) {
     const call = new RegExp(`(?:^|[^A-Za-z0-9_])${name}\\(([^)]*)\\)`), word = new RegExp(`(?:^|[^A-Za-z0-9_])${name}(?:[^A-Za-z0-9_]|$)`);
     let hit = null, sig = null;

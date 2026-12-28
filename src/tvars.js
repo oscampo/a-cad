@@ -12,6 +12,7 @@ import { solveEqs, splitEq, eqResiduals } from './nsolve.js';
 import { isScript, parseScript } from './script.js';
 import { qualifyLib } from './qualify.js';
 import { symEval, symVersion } from './symbolic.js';
+import { modelDef, modelHint, isModelo, hasModelo, vecNames } from './modelo.js';
 // Tolerancia de una meta sobre el dibujo («solve(D5 == 40'mm; D1)=»): el solver geometrico no es exacto.
 export const GOAL_TOL = 1e-6;
 
@@ -603,7 +604,7 @@ export function clearCall(expr) {
 }
 
 // Los argumentos de una llamada, separados por «;» (o por «,» con punto decimal) fuera de parentesis y corchetes.
-function splitArgs(s, bar = false) {
+export function splitArgs(s, bar = false) {
   const out = [];
   let d = 0, from = 0;
   for (let i = 0; i < s.length; i++) {
@@ -619,7 +620,7 @@ function splitArgs(s, bar = false) {
 // antes con su valor inicial; desde ese punto del orden de lectura valen la solucion. Devuelve null si la salida no es un solve, o
 // { eqs, names, vec } / { err }. Dos formas: «solve(ec1; ec2; x; y)=» (una lista) o «solve([ec1; ec2], [x; y])=» (dos vectores; en una pagina
 // angosta un sistema grande se lee mejor en columnas; con coma decimal, «solve([ec1 | ec2]; [x | y])=»). La salida de la segunda es un vector columna.
-const wholeBracket = (q) => {
+export const wholeBracket = (q) => {
   if (q[0] !== '[' || q[q.length - 1] !== ']') return false;
   let d = 0;
   for (let i = 0; i < q.length; i++) { if (q[i] === '[') d++; else if (q[i] === ']') { d--; if (d === 0 && i < q.length - 1) return false; } }
@@ -738,6 +739,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   st.blockErrs = new Map(); st.outFailed = new Map();
   const multiMemo = new Map(); // «[a, b]:expr»: el resultado de la expresion (o su error), una vez por asignacion multiple
   const formulaStores = new Map(); // «T_(k)::expr»: los elementos (texto) de cada vector de formulas armado asi, para agregar el siguiente
+  st.models = new Map(); // variable que guarda un FEModel(…) (modelo.js) -> las variables que veia su definicion
   const failed = new Set(); // nombres cuya definicion mas reciente en el orden de lectura fallo (quedan sin definir)
   const blockErr = (tid, msg) => { if (!st.blockErrs.has(tid)) st.blockErrs.set(tid, msg); };
   const events = readingEvents(doc, probes);
@@ -745,7 +747,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const evJson = JSON.stringify(events, libReplacer), memo = memoOf(doc);
   // las opciones del dibujo que cambian como se calcula lo mismo (setAngleMode): indicador decimal, tolerancia de ≈, notacion cientifica, sistema de unidades, sintaxis
   const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
-  const key = JSON.stringify([evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion()]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
+  const key = JSON.stringify([evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && hasModelo(e.expr)) ? vecNames(doc) : 0]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (memo.has(key) && (!genActive() || memo.get(key).genLog)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); if (genActive()) genReplay(hit.genLog); return hit; } // con el dibujo generado activo, solo vale lo calculado con el (genLog: lo que le pidio al recolector, que se repite)
   // // (se vuelve a poner al final: el que menos se usa sale primero) // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
@@ -911,24 +913,32 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
     else if (e.params) val = { fn: { params: e.params, ...(e.fvars ? { fvars: e.fvars } : {}), body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib, ...(e.scope ? { scope: true } : {}) } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
-        const rg = e.script ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango
+        const mo = e.script || e.pick || e.unit ? null : modelDef(doc, e.expr, cur, failed); // Unknown(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
+        const rg = e.script || mo ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango
         genAsg(e.name); takeMembers(); takeExports(); // descartan los de una llamada anterior
         const evalOne = () => (rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur)); // las funciones locales de un script
         let r;
-        if (e.pick) { // «[a, b]:expr»: la expresion se calcula una sola vez, con lo que valian las variables ANTES de asignar (así «[a, b]:[b, a]» las intercambia); cada nombre toma su elemento
+        if (mo) { if (isModelo(mo)) st.models.set(e.name, { ...cur }); }
+        else if (e.pick) { // «[a, b]:expr»: la expresion se calcula una sola vez, con lo que valian las variables ANTES de asignar (así «[a, b]:[b, a]» las intercambia); cada nombre toma su elemento
           let c = multiMemo.get(e.pick.grp);
           if (!c) { try { c = { r: evalOne() }; } catch (err) { c = { err }; } multiMemo.set(e.pick.grp, c); }
           if (c.err) throw c.err;
           r = pickOf(c.r, e.pick);
         } else r = evalOne();
-        val = valOf(r);
+        val = mo || valOf(r);
         exps = takeExports(); // eval(texto; 1): sus variables valen desde aqui, como miembros de esta (ver el enlace mas abajo)
         for (const [n] of exps) { const bad = n === e.name ? 'es la misma variable que se define' : check({ name: n }); if (bad) throw new Error(`eval(…; 1): «${n}»: ${bad}`); }
-        if (!e.script && !rg) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
+        if (!e.script && !rg && !mo) { // «θ_i:expr» con i un vector de indices: asigna en esas posiciones de θ (que se crea, con «""» en las demas, si no existia)
           const ixd = indexedDef(e.name, cur, dimVars, !e.lib && !e.params && !doc.lib?.on, !e.lib && !e.params && !doc.lib?.on);
           if (ixd) ixfull = valOf(evalExpr('seq(' + ixd.base + '_(' + (ixd.at ?? 'zzix') + '):zzrhs; ' + ixd.base + ')', { vars: { ...cur, [ixd.base]: ixd.init, ...(ixd.at ? {} : { zzix: cur[ixd.sub] }), zzrhs: val }, allowMat: true, allowCplx: true })), ixbase = ixd.base;
         }
       } catch (err) {
+        if (err.at) { // un modelo que falla por una de sus formulas («c2::u(D) == 0»): el ⚠ tambien va en ella, con el motivo
+          const c = st.byName.get(err.at)?.at(-1);
+          if (c) st.bad.add(c.tid + ':' + c.idx);
+          st.errs.set(err.at, `«${err.at}»: ${hint(err.message)}`);
+          err = new Error(`hay que corregir «${err.at}»`);
+        } else if (!e.script && !e.block) { const h = modelHint(e.name, e.expr, cur); if (h) err = new Error(h); }
         // un bloque sin firma que con numeros no se puede (deriva una formula «f::…», usa x_k como simbolo): la variable queda como
         // formula (el bloque, que se ejecuta de forma simbolica donde se usa), si el calculo simbolico lo acepta o todavia esta cargando
         // Como un script, el bloque sigue con lo que ya valian las variables que asigna (un segundo bloque que agrega «B_(n+1)» no
