@@ -635,7 +635,7 @@ function makeCopy(doc, col, tf, { mirror = false, reuse = null, axisAng = 0, hvA
   }
   for (const i of L) { const o = doc.lines[M[i]]; if (o?.eqM) { if (copied.has(o.eqM)) o.eqM = copied.get(o.eqM); else { delete o.eqOf; delete o.eqM; } } }
   for (const id of copied.values()) { const n = doc.cons[id]; if (n.of) { if (copied.has(n.of)) n.of = copied.get(n.of); else delete n.of; } }
-  for (const h of hatches) { const nh = { ...jclone(h), ids: h.ids.map((x) => M[x]) }; delete nh.grp; const nhid = nextId(doc, 'h'); doc.hatches[nhid] = nh; if (hatId?.get(h)) maps.hat.set(hatId.get(h), nhid); }
+  for (const h of hatches) { const nh = { ...jclone(h), ids: h.ids.map((x) => M[x]) }; delete nh.grp; delete nh.name; const nhid = nextId(doc, 'h'); doc.hatches[nhid] = nh; if (hatId?.get(h)) maps.hat.set(hatId.get(h), nhid); }
   for (const cid of ctrs) {
     const mem = ctrMembers(S, cid).filter((it) => M[it.id]);
     if (mem.length < 2) continue;

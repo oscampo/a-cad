@@ -35,6 +35,12 @@ t('la grua: puntos en metros, datos en el SI, ecuacion, apoyos y resultados', ()
   assert.ok(![...r.geo + r.pro].some((c) => c.charCodeAt(0) > 126), 'los dos archivos van en ASCII');
 });
 
+t('los mapas: el primero queda visible, o el del bloque de GetDP si lo hay', () => {
+  const con = sale(() => {}).pro, sin = sale((d) => { md(d).text = md(d).text.slice(0, md(d).text.indexOf('**GetDP')); }).pro, vis = (s) => [...s.matchAll(/View\[(\d+)\]\.Visible = (\d);/g)].map((m) => m[2]).join('');
+  assert.equal(vis(con), '00', 'los dos propios se ocultan: se ve la forma deformada del dibujo'); assert.equal(vis(sin), '10');
+  for (const s of [con, sin]) assert.ok(s.indexOf('File "vistas.geo"') > s.lastIndexOf('Print['), 'despues de todos los mapas: Gmsh oculta los anteriores cada vez que llega uno');
+});
+
 t('en ingles cambian los rotulos y los comentarios, no el codigo', () => {
   setLang('en', false);
   const en = exportOnelab(load(), 'grua');

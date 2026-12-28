@@ -1,5 +1,5 @@
 // Exportar a ONELAB: toma el modelo escrito con objetos en el dibujo (modelo.js: «m:FEModel(…)»), revisa la forma y arma el .geo (Gmsh) y el .pro (GetDP).
-// Sin DOM. Por ahora solo barras rectas que trabajan a lo largo de su eje: lo que no entiende lo rechaza con un mensaje, no lo adivina.
+// Sin DOM. Aqui van las barras rectas que trabajan a lo largo de su eje; una placa (la region es un relleno) va en placa.js. Lo que no entiende lo rechaza con un mensaje, no lo adivina.
 import * as X from './expr.js';
 import * as U from './units.js';
 import { geoClassOf } from './geo.js';
@@ -8,7 +8,8 @@ import { textVars, textVarErrors } from './params.js';
 import { dimShown } from './dims.js';
 import { textDefs } from './tvars.js';
 import { vecArrow } from './vectors.js';
-import { XY, num, falla, ascii, isModelo, modelOf } from './modelo.js';
+import { XY, num, falla, ascii, isModelo, modelOf, verMapas } from './modelo.js';
+import { exportPlaca } from './placa.js';
 import { tr } from './i18n.js';
 
 // ---- 1. Código de GetDP escrito tal cual, en cualquier texto: un renglón «GetDP Quantity:» y debajo un bloque de código
@@ -42,6 +43,32 @@ function leeGetdp(doc, avisos) {
 }
 
 // ---- 2. El modelo y la forma
+// Los datos en el .pro: en: con su unidad, para el panel de ONELAB; si: los mismos en el SI; las cargas dibujadas, por componentes
+function datos(doc, vars, { par, cargas }, K) {
+  // si un dato depende de otro, cambiar uno solo en el panel daría un modelo incoherente: los dos quedan de solo lectura
+  const defs = new Map(textDefs(doc).map((e) => [X.normName(e.name), e.expr])), hijos = (n, vis = new Set()) => { for (const r of X.exprRefs(defs.get(n) ?? '')) if (!vis.has(r) && Object.hasOwn(vars, r)) { vis.add(r); hijos(r, vis); } return vis; };
+  const de = (k) => par.get(k).de ?? k, usados = new Set([...par.keys()].map(de)), fijos = new Set(); // de: el vector al que pertenece una componente
+  for (const n of usados) { const h = [...hijos(n)].filter((r) => usados.has(r)); if (h.length) [n, ...h].forEach((r) => fijos.add(r)); }
+  return {
+    en: [...par.entries()].map(([k, p], i) => `  ${p.id}_d = {${num((p.v.v - (p.v.po || 0)) / (p.v.pf || 1))}, Name "${K('Datos')}/${String(i + 1).padStart(2, '0')} ${ascii(p.n)}${p.v.pu ? ` [${ascii(p.v.pu)}]` : ''}"${fijos.has(de(k)) ? ', ReadOnly 1' : ''}},`),
+    si: [...[...par.values()].map((p) => `${p.id} = ${p.id}_d${p.v.pf && p.v.pf !== 1 ? `*${num(p.v.pf)}` : ''}${p.v.po ? ` + ${num(p.v.po)}` : ''};${p.v.d ? ` // ${ascii(U.autoUnit(1, p.v.d)?.name ?? '')}` : ''}`),
+      ...[...cargas.values()].flatMap((c) => c.dir.map((x, i) => `${c.id}_${XY[i]} = ${num(x)}*${c.id};`))],
+  };
+}
+// Hacia dónde apunta cada carga dibujada como flecha
+function flechas(doc, cargas) {
+  for (const [vid, c] of cargas) { const f = vecArrow(doc, doc.lines[vid]), z = (x) => (Math.abs(x) < 1e-12 ? 0 : x); c.dir = [z(f.dir.x), z(f.dir.y)]; }
+}
+// Una cota tiene que decir lo mismo que se exporta: mide(k) da lo que saldría, en metros, o null si esa cota no es de la forma
+function revisaCotas(doc, escTxt, mide) {
+  for (const k of Object.values(doc.cons)) {
+    const sale = k.vec || k.hidden ? null : mide(k); if (sale === null) continue;
+    const un = k.du ? U.parseUnit(k.du) : null; if (un?.d && !U.sameDim(un.d, U.parseUnit('m').d)) continue;
+    const dice = dimShown(doc, k) * (un ? un.f : 1 / U.unitsPerM());
+    if (Math.abs(dice / sale - 1) > 1e-4) falla(`La cota ${k.name} dice ${num(dice)} m, pero con la escala ${escTxt} se exportarían ${num(sale)} m. Revisa la escala, el último dato de FEModel.`);
+  }
+}
+
 // Devuelve { geo, pro, avisos }, o lanza un error con lo que hay que corregir. No cambia el dibujo. nombre: sin espacios ni acentos (ver onelabBase).
 export function exportOnelab(doc, nombre = 'modelo') {
   X.setAngleMode(doc); // unidad del dibujo, punto o coma decimal, angulos
@@ -50,13 +77,15 @@ export function exportOnelab(doc, nombre = 'modelo') {
   const st = textVars(doc), ms = Object.keys(st.vals).filter((n) => !n.includes('.') && isModelo(st.vals[n]));
   if (!ms.length) falla(Object.values(doc.texts).some((t) => /^#+\s*modelo\s*$/i.test(String(t.text).split('\n')[0])) ? 'El texto «## Modelo» ya no se usa: ahora el modelo se define con objetos, por ejemplo m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10).' : 'Falta el modelo: defínelo en un texto, por ejemplo m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10).');
   if (ms.length > 1) falla(`Hay más de un modelo (${ms.join(', ')}): deja uno.`);
-  const vars = st.models.get(ms[0]), M = modelOf(doc, st.win.get(ms[0]).expr, vars), { u, reg, rid, par, cargas, ec, dE, res, id } = M; // vars: lo que valía cada dato donde se definió el modelo
+  const vars = st.models.get(ms[0]), M = modelOf(doc, st.win.get(ms[0]).expr, vars), { u, reg, rid, cargas, ec, dE, res, id } = M; // vars: lo que valía cada dato donde se definió el modelo
   const lit0 = leeGetdp(doc, avisos), K = (s) => ascii(tr(s)); // K: un comentario o un rotulo del archivo, en el idioma de la app
   const aM = 1 / U.unitsPerM() / M.esc; // de unidades del dibujo a metros reales
+  flechas(doc, cargas);
+  if (M.placa) return exportPlaca({ doc, M, nombre, avisos, lit0, K, aM, datos: () => datos(doc, vars, M, K), revisaCotas });
 
   // --- las barras y los nodos
   const cls = geoClassOf(doc, rid), k0 = { lines: 'ln', arcs: 'ar', splines: 'sp', circles: 'ci', ellipses: 'el' };
-  const miem = cls === 'grps' ? grpLeaves(doc, rid) : cls === 'ctrs' ? ctrMembers(doc, rid) : [{ k: k0[cls] ?? falla(`«${reg}» no es una línea ni un grupo de líneas.`), id: rid }];
+  const miem = cls === 'grps' ? grpLeaves(doc, rid) : cls === 'ctrs' ? ctrMembers(doc, rid) : [{ k: k0[cls] ?? falla(`«${reg}» no es una línea, un grupo de líneas ni un relleno.`), id: rid }];
   const barras = [];
   for (const it of miem) {
     if (['tx', 'co', 'pt', 'ha'].includes(it.k)) continue;
@@ -96,14 +125,8 @@ export function exportOnelab(doc, nombre = 'modelo') {
   };
   for (const t of [...ec.s, ...res.flatMap((r) => r.c.flat())]) if (t.pt) t.pt = punto(t.pt);
   for (const r of res) if (r.pt) r.pt = punto(r.pt);
-  for (const [vid, c] of cargas) { const f = vecArrow(doc, doc.lines[vid]), z = (x) => (Math.abs(x) < 1e-12 ? 0 : x); c.dir = [z(f.dir.x), z(f.dir.y)]; }
   // cada cota puesta entre dos nodos tiene que decir lo mismo que se exporta
-  for (const k of Object.values(doc.cons)) {
-    if (k.t !== 'DIST' || k.vec || k.hidden || k.refs.length !== 2 || !k.refs.every((r) => doc.pts[r]) || k.refs.some((r) => nodoDe(r) < 0)) continue;
-    const un = k.du ? U.parseUnit(k.du) : null; if (un?.d && !U.sameDim(un.d, U.parseUnit('m').d)) continue;
-    const dice = dimShown(doc, k) * (un ? un.f : 1 / U.unitsPerM()), sale = dist(...k.refs) * aM;
-    if (Math.abs(dice / sale - 1) > 1e-4) falla(`La cota ${k.name} dice ${num(dice)} m, pero con la escala ${M.escTxt} se exportarían ${num(sale)} m. Revisa la escala, el último dato de FEModel.`);
-  }
+  revisaCotas(doc, M.escTxt, (k) => (k.t !== 'DIST' || k.refs.length !== 2 || !k.refs.every((r) => doc.pts[r]) || k.refs.some((r) => nodoDe(r) < 0) ? null : dist(...k.refs) * aM));
   // una carga dibujada en un nodo y aplicada en otro (o en ninguno) casi seguro es un error
   for (const [lid, l] of Object.entries(doc.lines)) {
     if (!l.vec) continue;
@@ -121,10 +144,7 @@ export function exportOnelab(doc, nombre = 'modelo') {
   if (!res.length) avisos.push('El modelo no pide resultados: en ONELAB solo saldrán los dos trabajos de la comprobación.');
 
   // ---- 3. Los archivos
-  // si un dato depende de otro, cambiar uno solo en el panel daría un modelo incoherente: los dos quedan de solo lectura
-  const defs = new Map(textDefs(doc).map((e) => [X.normName(e.name), e.expr])), hijos = (n, vis = new Set()) => { for (const r of X.exprRefs(defs.get(n) ?? '')) if (!vis.has(r) && Object.hasOwn(vars, r)) { vis.add(r); hijos(r, vis); } return vis; };
-  const fijos = new Set(); for (const n of par.keys()) { const h = [...hijos(n)].filter((r) => par.has(r)); if (h.length) [n, ...h].forEach((r) => fijos.add(r)); }
-  const tagB = (i) => 101 + i, tagN = (q) => 201 + q, RB = id(reg), idB = barras.map((b) => (b.n === reg ? RB : id(b.n)));
+  const dat = datos(doc, vars, M, K), tagB = (i) => 101 + i, tagN = (q) => 201 + q, RB = id(reg), idB = barras.map((b) => (b.n === reg ? RB : id(b.n)));
   const pts = [...usoPt].sort((a, b) => a[0] - b[0]), nomU = XY.map((c) => id(`${u}_${c}`));
   const geoTxt = [
     `// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
@@ -140,7 +160,7 @@ export function exportOnelab(doc, nombre = 'modelo') {
   const termino = (t) => (t.u ? `[ ${coef(t)} * Dof${t.u.der ? D(t.u.i) : V(t.u.i)}, ${t.w.der ? D(t.w.i) : V(t.w.i)} ]` : t.w.der ? `[ ${coef(t)} * Tangent[], ${D(t.w.i)} ]` : `[ ${coef(t)}, ${V(t.w.i)} ]`);
   const enU = (t) => (t.u ? `${coef(t)} * ${t.u.der ? D(t.u.i) : V(t.u.i)} * ${t.w.der ? D(t.w.i) : V(t.w.i)}` : t.w.der ? `${coef(t)} * Tangent[] * ${D(t.w.i)}` : `${coef(t)} * ${V(t.w.i)}`);
   const suma = (ms) => ms.map((t) => (t.u ? `${coef(t)} * ${t.u.der ? 'Tangent[] * ' + D(t.u.i) : V(t.u.i)}` : coef(t))).join(' + ').replace(/\+ -/g, '- ');
-  const Q = [], O = []; let nr = 0, mapas = 0;
+  const Q = [], O = [], vs = []; let nr = 0;
   const pide = (q, r, archivo, rot) => O.push(`  Print[ ${q}[${r}], OnGlobal, Format Table, File "${archivo}.txt", SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${rot}"{0} ];`);
   res.forEach((r, i) => r.c.forEach((ms, j) => {
     const q = `r${i + 1}${r.vec ? XY[j] : ''}`, f = r.un.f === 1 ? '' : ` / ${num(r.un.f)}`, rot = ascii(r.n) + (r.vec ? `, ${XY[j]}` : '');
@@ -148,7 +168,8 @@ export function exportOnelab(doc, nombre = 'modelo') {
     Q.push(`  { Name ${q}; Value { Integral { [ (${suma(ms)})${f} / ElementVol[] ]; In ${RB}; Jacobian Jac; Integration Int; } } } // ${rot}: ${K('el promedio de la barra')}`);
     Q.push(`  { Name ${q}m; Value { Term { [ (${suma(ms)})${f} ]; In ${RB}; Jacobian Jac; } } }`);
     barras.forEach((b, k) => pide(q, idB[k], `${q}_${idB[k]}`, `${rot}, ${ascii(b.n)} [${ascii(r.un.n)}]`));
-    O.push(`  Print[ ${q}m, OnElementsOf ${RB}, File "${q}.pos", Name "${rot} [${ascii(r.un.n)}]" ];`, `  Echo[ Str["k = PostProcessing.NbViews-1; View[k].LineWidth = 10; View[k].ShowTime = 0; View[k].IntervalsType = 3; View[k].NbIso = ${Math.min(barras.length, 10)}; View[k].Visible = ${mapas ? 0 : 1};"], File "vista${++mapas}.geo", LastTimeStepOnly ];`);
+    O.push(`  Print[ ${q}m, OnElementsOf ${RB}, File "${q}.pos", Name "${rot} [${ascii(r.un.n)}]" ];`);
+    vs.push({ op: ['LineWidth = 10', 'IntervalsType = 3', `NbIso = ${Math.min(barras.length, 10)}`] });
   }));
   const homog = cond.flat().every((c) => c.v === '0');
   if (homog) {
@@ -157,15 +178,13 @@ export function exportOnelab(doc, nombre = 'modelo') {
     O.push(...[['Ta', K('Trabajo que guardan las barras')], ['Tc', K('Trabajo de las cargas, debe ser igual')]].map(([q, r], i) => { return `  Print[ ${q}[Todo], OnGlobal, Format Table, File "${q}.txt", SendToServer "${K('Comprobación')}/${i + 1} ${r} [${e ? ascii(e.name) : 'SI'}]"{0} ];`; }));
   } else avisos.push('Hay desplazamientos impuestos distintos de cero: no se agrega la comprobación de energía.');
   const lit = (k) => (lit0[k] ? [`  // ---- ${K('escrito en A-CAD, tal cual')}`, lit0[k].replace(/^/gm, '  ')] : []);
-  mapas += (lit0.operation?.match(/\.pos"/g) ?? []).length;
   const FS = (i) => `  { Name H_${nomU[i]}; Type Form0; BasisFunction { { Name sn; NameOfCoef un; Function BF_Node; Support Todo; Entity NodesOf[All]; } }${cond[i].length ? `\n    Constraint { { NameOfCoef un; EntityType NodesOf; NameOfConstraint B_${nomU[i]}; } }` : ''} }`;
   const proTxt = [
     `// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}.`, `// ${K('Ecuación')}: ${ascii(M.ecTxt.replace(/ε/g, 'eps'))}`,
     'DefineConstant[',
-    ...[...par.entries()].map(([k, p], i) => `  ${p.id}_d = {${num((p.v.v - (p.v.po || 0)) / (p.v.pf || 1))}, Name "${K('Datos')}/${String(i + 1).padStart(2, '0')} ${ascii(p.n)}${p.v.pu ? ` [${ascii(p.v.pu)}]` : ''}"${fijos.has(k) ? ', ReadOnly 1' : ''}},`),
+    ...dat.en,
     '  R_ = {"Barras", Name "GetDP/1ResolutionChoices", Visible 0},', '  P_ = {"Ver", Name "GetDP/2PostOperationChoices", Visible 0},', '  C_ = {"-solve -pos", Name "GetDP/9ComputeCommand", Visible 0}', '];',
-    `// ${K('Los mismos datos en el SI')}`, ...[...par.values()].map((p) => `${p.id} = ${p.id}_d${p.v.pf && p.v.pf !== 1 ? `*${num(p.v.pf)}` : ''}${p.v.po ? ` + ${num(p.v.po)}` : ''};${p.v.d ? ` // ${ascii(U.autoUnit(1, p.v.d)?.name ?? '')}` : ''}`),
-    ...[...cargas.values()].flatMap((c) => c.dir.map((x, i) => `${c.id}_${XY[i]} = ${num(x)}*${c.id};`)),
+    `// ${K('Los mismos datos en el SI')}`, ...dat.si,
     'Group {', ...barras.map((b, i) => (b.n === reg ? null : `  ${idB[i]} = Region[${tagB(i)}];`)).filter(Boolean), `  ${RB} = Region[{${barras.map((_, i) => tagB(i)).join(', ')}}];`,
     ...pts.map(([q, n]) => `  ${id(n)} = Region[${tagN(q)}];`), `  Todo = Region[{${[RB, ...pts.map(([, n]) => id(n))].join(', ')}}];`, ...lit('group'), '}',
     'Function {', '  tx[] = CompX[Tangent[]]; ty[] = CompY[Tangent[]]; // ' + K('dirección de cada barra'), ...lit('function'), '}',
@@ -178,7 +197,7 @@ export function exportOnelab(doc, nombre = 'modelo') {
     'Resolution { { Name Barras; System { { Name S; NameOfFormulation Barras; } } Operation { Generate[S]; Solve[S]; SaveSolution[S]; } } }',
     'PostProcessing { { Name P; NameOfFormulation Barras; Quantity {', ...Q, ...lit('quantity'), '} } }',
     'PostOperation { { Name Ver; NameOfPostProcessing P; Operation {', ...O, ...lit('operation'),
-    ...(mapas ? [`  Echo[ Str["For i In {PostProcessing.NbViews-1-${mapas}:0:-1}", "  Delete View[i];", "EndFor"], File "limpia.geo", LastTimeStepOnly ]; // ${K('quita los mapas de la corrida anterior')}`] : []), '} } }',
+    ...verMapas(vs, lit0.operation, K('quita los mapas de la corrida anterior y ajusta los nuevos')), '} } }',
     ...(lit0.final ? [`// ---- ${K('escrito en A-CAD, tal cual')}`, lit0.final] : []), ''].join('\n');
   return { geo: geoTxt, pro: proTxt, avisos };
 }

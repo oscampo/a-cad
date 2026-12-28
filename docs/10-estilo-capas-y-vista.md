@@ -56,6 +56,8 @@ Con página, la separación va en milímetros. Un texto atado a una restricción
 
 Puede ser de líneas, cruzado o sólido, con ángulo, separación y opacidad.
 
+Si seleccionas también un contorno de adentro, queda como agujero. Un relleno puede llevar **Nombre** (toca dos veces el relleno): así es la región de una placa al [exportar a ONELAB](11-archivo-y-exportacion.md#placas).
+
 ## Página
 
 En Configuración → Página eliges el formato (Carta, A4 o medidas propias), el ancho, el alto y los márgenes. Las hojas se repiten **hacia abajo** desde el borde superior de la primera. Lo que se dibuja **por encima** de ese borde queda fuera de la página (por ejemplo, un script que dibuja hacia arriba desde el origen).

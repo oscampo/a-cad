@@ -1,4 +1,4 @@
-<!-- es: 81388039f8 -->
+<!-- es: aaed47fcda -->
 # 3. Selecting and editing
 
 Learn to select (by tap, box or filter), to view and change an element's properties, and to use the tools that modify what you drew: copy, trim, extend, fillet and chamfer.
@@ -76,7 +76,7 @@ With the Select tool, drag from an empty spot.
 
 ### What it shows depending on the element
 
-- **Any element:** **layer**, **color**, **line type**, **width** and **pattern scale**. A **point**, a **line**, a **circle**, an **arc**, an **ellipse**, a **spline**, a **group** and a **contour** also have a **Name**, to call them in formulas (`eje.L`, `rueda.r`).
+- **Any element:** **layer**, **color**, **line type**, **width** and **pattern scale**. A **point**, a **line**, a **circle**, an **arc**, an **ellipse**, a **spline**, a **group**, a **contour** and a **fill** also have a **Name**, to call them in formulas (`eje.L`, `rueda.r`).
 - **Text:** all its options: the content, the **font color** or **background color**, the **font**, the **height**, the angle, **align with** a line, **readable** and the **insertion point**. The two colors use the same swatches, and two radio buttons choose which one you change. If more texts are selected, the change applies to all of them.
 - **Point:** its **color**, its **name** (to call it in formulas: `ini.x`, `p_(fin).y`; see [Properties with "."](07-texto-y-calculo.md)), its X and Y coordinates, whether it is fixed and its **[reference mark](05-restricciones.md#reference-mark)**.
 - **[Vector](02-dibujar.md#vector-w):** its **magnitude** (a value or a formula; typing it fixes it), whether it is fixed or read-only, and its name.

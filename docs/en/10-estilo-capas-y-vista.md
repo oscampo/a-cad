@@ -1,4 +1,4 @@
-<!-- es: cbf7c3f53b -->
+<!-- es: 5582c2b977 -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -56,6 +56,8 @@ With a page, the spacing is in millimeters. A text tied to a constraint or to th
 ![Fill / hatch](../icons/hatch.svg) **Fill / hatch** applies to a closed outline (lines, arcs or a circle).
 
 It can be hatching, cross-hatching or solid, with angle, spacing and opacity.
+
+If you also select an outline inside it, it becomes a hole. A fill can have a **Name** (double-tap the fill): that makes it the region of a plate when you [export to ONELAB](11-archivo-y-exportacion.md#plates).
 
 ## Page
 

@@ -264,7 +264,7 @@ export function textVarErrors(doc) {
   return out;
 }
 
-// Cambia el nombre de un punto, linea, circulo, arco, grupo o contorno (vacio: lo quita) y actualiza las formulas que lo llamaban por el nombre viejo: las cotas, las
+// Cambia el nombre de un punto, linea, circulo, arco, grupo, contorno o relleno (vacio: lo quita) y actualiza las formulas que lo llamaban por el nombre viejo: las cotas, las
 // salidas y definiciones de los textos, los actuadores y las graficas. Sin nombre nuevo, las formulas vuelven a llamarlo por su id. Los programas (%f(x):…) no se
 // tocan solos: un nombre ahi puede ser una variable local; se cuentan para avisar. Devuelve { n: formulas cambiadas, scripts: programas que usan el nombre viejo }.
 export function renameElement(doc, id, raw) {
@@ -296,7 +296,7 @@ export function checkElName(doc, raw, exceptId) {
   if (isReservedName(name)) return reservedWhy(name);
   for (const [coll] of NAMED) {
     const hit = Object.entries(doc[coll] || {}).find(([id, o]) => id !== exceptId && o.name && isValidElName(o.name) && normName(o.name) === name);
-    if (hit) return coll === 'pts' ? `Ya hay un punto llamado «${raw}»` : coll === 'lines' ? `Ya hay una línea llamada «${raw}»` : coll === 'circles' ? `Ya hay un círculo llamado «${raw}»` : coll === 'arcs' ? `Ya hay un arco llamado «${raw}»` : coll === 'ellipses' ? `Ya hay una elipse llamada «${raw}»` : coll === 'splines' ? `Ya hay un spline llamado «${raw}»` : coll === 'grps' ? `Ya hay un grupo llamado «${raw}»` : `Ya hay un contorno llamado «${raw}»`;
+    if (hit) return coll === 'pts' ? `Ya hay un punto llamado «${raw}»` : coll === 'lines' ? `Ya hay una línea llamada «${raw}»` : coll === 'circles' ? `Ya hay un círculo llamado «${raw}»` : coll === 'arcs' ? `Ya hay un arco llamado «${raw}»` : coll === 'ellipses' ? `Ya hay una elipse llamada «${raw}»` : coll === 'splines' ? `Ya hay un spline llamado «${raw}»` : coll === 'grps' ? `Ya hay un grupo llamado «${raw}»` : coll === 'hatches' ? `Ya hay un relleno llamado «${raw}»` : `Ya hay un contorno llamado «${raw}»`;
   }
   if (Object.values(doc.cons).some((k) => k.name === name)) return `Ya existe una cota llamada «${name}»`;
   const tv = hasDefs(doc) ? textVars(doc) : null;

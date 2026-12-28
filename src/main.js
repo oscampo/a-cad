@@ -90,7 +90,7 @@ import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
 // Los dibujos de ejemplo de las guias (ejemplos/guias/ y dos de ejemplos/): se cargan solo cuando se abren
-const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad'], { query: '?raw', import: 'default' });
+const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad', '../ejemplos/placa-onelab.acad'], { query: '?raw', import: 'default' });
 import { search, snippet, wordsOf, norm as helpNorm } from './helpsearch.js';
 import { colorPicker } from './colorpicker.js';
 import { lineLock, lockConstraints, originsOfPoint, originsOfSnap } from './lock.js';
@@ -7035,7 +7035,7 @@ function nameLabel(id, input, o) {
   applyRename(id, v);
   if (v && !isValidElName(v)) toast('Queda como etiqueta: para llamarlo en las fórmulas el nombre lleva letras y números (Brida, iso_1)');
 }
-// El campo «Nombre» de las propiedades de un punto, linea, circulo o arco: con el nombre se llama al elemento en las formulas (names.js).
+// El campo «Nombre» de las propiedades de un punto, linea, circulo, arco o relleno: con el nombre se llama al elemento en las formulas (names.js).
 function nameRow(id) {
   const o = propObj(), nm = document.createElement('input');
   nm.type = 'text'; nm.value = o.name || ''; nm.placeholder = id; nm.maxLength = 40; nm.autocomplete = 'off'; nm.spellcheck = false; nm.autocapitalize = 'off';
@@ -7189,7 +7189,7 @@ function openProps(h, extra) {
     body.appendChild(propRow('Magnitud fija (restringe la longitud)', fix));
     body.appendChild(propRow('Nombre de la magnitud', nm));
   }
-  if (['ln', 'ci', 'ar', 'el', 'sp'].includes(k)) body.appendChild(nameRow(h.id));
+  if (['ln', 'ci', 'ar', 'el', 'sp', 'ha'].includes(k)) body.appendChild(nameRow(h.id));
   if (['ln', 'ci', 'ar', 'el', 'sp'].includes(k)) {
     body.appendChild(propRow('Color', propColors(o, 'color')));
     body.appendChild(propRow('Tipo de línea', propSelect(Object.entries(allLtypes(doc)).map(([v, t]) => [v, t.label]), o.ltype in allLtypes(doc) ? o.ltype : 'continua', (v) => {
