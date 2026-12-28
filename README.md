@@ -50,6 +50,7 @@ En la carpeta [`ejemplos/`](ejemplos/) hay dibujos listos para abrir. Descárgal
 | [`engrane_recto_giro.acad`](ejemplos/engrane_recto_giro.acad) | Engrane recto paramétrico (módulo `m` y número de dientes `z`) hecho con matrices circulares, con dos ruedas. Tiene dos variantes: [`_ligero`](ejemplos/engrane_recto_giro_ligero.acad) y [`_relacion`](ejemplos/engrane_recto_giro_relacion.acad) (con relación de engranaje). |
 | [`bioimpedancia.acad`](ejemplos/bioimpedancia.acad) | Qué es la bioimpedancia, en cuatro hojas carta: esquemas, el circuito equivalente, la ecuación de Cole y tres ejemplos. Los datos del segundo se editan y sus tres gráficas se recalculan. |
 | [`grua-onelab.acad`](ejemplos/grua-onelab.acad) | Una grúa de pared con dos barras y su ecuación escrita en el dibujo, lista para **Exportar → ONELAB** (elementos finitos). |
+| [`placa-onelab.acad`](ejemplos/placa-onelab.acad) | Una placa con un agujero, halada por un lado: el esfuerzo junto al agujero, con **Exportar → ONELAB**, frente a la fórmula de Heywood. |
 
 ## Documentación
 

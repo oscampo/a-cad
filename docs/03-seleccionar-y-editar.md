@@ -75,7 +75,7 @@ Con la herramienta Seleccionar, arrastra desde un lugar vacío.
 
 ### Qué muestra según el elemento
 
-- **Cualquier elemento:** **capa**, **color**, **tipo de línea**, **grosor** y **escala del patrón**. Un **punto**, una **línea**, un **círculo**, un **arco**, una **elipse**, un **spline**, un **grupo** y un **contorno** tienen también **Nombre**, para llamarlos en las fórmulas (`eje.L`, `rueda.r`).
+- **Cualquier elemento:** **capa**, **color**, **tipo de línea**, **grosor** y **escala del patrón**. Un **punto**, una **línea**, un **círculo**, un **arco**, una **elipse**, un **spline**, un **grupo**, un **contorno** y un **relleno** tienen también **Nombre**, para llamarlos en las fórmulas (`eje.L`, `rueda.r`).
 - **Texto:** todas sus opciones: el contenido, el **color de fuente** o **de fondo**, la **fuente**, la **altura**, el ángulo, **alinear con** una línea, **legible** y el **punto de inserción**. Los dos colores usan las mismas muestras, y dos botones de radio eligen cuál cambias. Si hay más textos seleccionados, el cambio se aplica a todos.
 - **Punto:** su **color**, su **nombre** (para llamarlo en las fórmulas: `ini.x`, `p_(fin).y`; ver [Propiedades con «.»](07-texto-y-calculo.md)), sus coordenadas X e Y, si está fijo y su **[marca de referencia](05-restricciones.md#marca-de-referencia)**.
 - **[Vector](02-dibujar.md#vector-w):** su **magnitud** (un valor o una fórmula; al escribirla, la fija), si está fija o es de solo lectura, y su nombre.

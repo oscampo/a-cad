@@ -458,7 +458,7 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
   **Saving them**: `num2str(o; "exacto")` of an instance or a list gives the text of its constructor (with the attributes added by `append`); save it with `wfile(num2str(L; "exacto"); datos)` and recover it with `L:str2num(rfile(datos))`, with the classes defined in the drawing.
 
-- **`UnknownFun(region; unit)`**: The unknown function of a finite element model, for **Export to ONELAB** (File and export chapter): the displacement of each point of a group of bars. The unit is written with a 1, one per component. It is defined like this: `u:UnknownFun(Barras; [1'mm; 1'mm])`.
+- **`UnknownFun(region; unit)`**: The unknown function of a finite element model, for **Export to ONELAB** (File and export chapter): the displacement of each point of a group of bars or of a plate (a named fill). The unit is written with a 1, one per component. It is defined like this: `u:UnknownFun(Barras; [1'mm; 1'mm])`.
 
 - **`TestFun(unknown)`**: The test function of an unknown: the imaginary displacement that multiplies each term of the equation. It is defined like this: `w:TestFun(u)`.
 

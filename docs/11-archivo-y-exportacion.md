@@ -213,9 +213,12 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 
 ## Exportar a ONELAB
 
-![ONELAB](icons/onelab.svg) **ONELAB (.zip)** pasa un dibujo y su ecuación a [ONELAB](https://onelab.info), un programa libre de elementos finitos. El `.zip` trae dos archivos: el `.geo` (la forma, para Gmsh) y el `.pro` (la ecuación, para GetDP). Por ahora solo resuelve **barras rectas que trabajan a lo largo de su eje**, en 2D.
+![ONELAB](icons/onelab.svg) **ONELAB (.zip)** pasa un dibujo y su ecuación a [ONELAB](https://onelab.info), un programa libre de elementos finitos. El `.zip` trae dos archivos: el `.geo` (la forma, para Gmsh) y el `.pro` (la ecuación, para GetDP). Por ahora resuelve dos casos, en 2D: **barras rectas que trabajan a lo largo de su eje** y **placas**, es decir, los esfuerzos y las deformaciones de una pieza plana.
 
-**Ejemplo:** [Abrir el ejemplo](../ejemplos/grua-onelab.acad), una grúa de pared con dos barras.
+**Ejemplos:**
+
+- Barras: [Abrir el ejemplo](../ejemplos/grua-onelab.acad), una grúa de pared con dos barras.
+- Placa: [Abrir el ejemplo](../ejemplos/placa-onelab.acad), una placa con un agujero.
 
 ### Cómo se abre
 
@@ -223,6 +226,8 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 - **ONELAB instalado**: descomprime el `.zip` y abre el `.pro`.
 
 ### Qué lleva el dibujo
+
+Esta sección y la siguiente explican las barras. Lo que cambia en una placa está en [Placas](#placas).
 
 - **Barras**: líneas dentro de un grupo con nombre, por ejemplo `Barras`. Una línea es una barra; donde se unen, comparten el punto.
 - **Puntos con nombre**: los que llevan un apoyo, una carga o un resultado, por ejemplo `A`, `B` y `C`.
@@ -248,6 +253,34 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 - `ε(u)` es el estiramiento de la barra por unidad de longitud. La ecuación también acepta temperatura (`ε(u)-α*ΔT`), resortes (`k*u(B)*w(B)`), peso repartido (`int_(Barras) (-q*w_y)`) y apoyo elástico (`int_(Barras) (c*u*w)`).
 - Los datos valen lo que valían donde se definió `FEModel`. Hay un solo modelo por dibujo.
 
+### Placas
+
+La región del modelo es un **relleno con nombre**. Lo rellenado es material, y un contorno de adentro es un agujero.
+
+1. Selecciona el borde de la pieza y sus agujeros, y crea el relleno.
+2. Toca dos veces el relleno y escribe su **Nombre**, por ejemplo `Placa`.
+3. Ponles nombre a los bordes que llevan apoyo o carga, por ejemplo `Izq` y `Der`. Un borde puede ser una línea, un arco, un círculo, una elipse, un spline o un grupo de ellos.
+
+| Parte | Ejemplo | Regla |
+|---|---|---|
+| Incógnita | `u:UnknownFun(Placa; [1'mm; 1'mm])` | El desplazamiento de cada punto de la placa. |
+| Material | `D::E_{al}/(1-ν^2)*[1, ν, 0; ν, 1, 0; 0, 0, (1-ν)/2]` | La matriz que pasa de deformaciones a esfuerzos. Esta vale para una placa delgada; la escribes tú, así que puede ser otra. |
+| Ecuación | `Ec::int_(Placa) (ε(w)^T*D*ε(u)*t) == int_(Der) (p^T*w*t)` | `t` es el espesor y va en los dos lados. `p` es la carga por área, un vector: `p:[100; 0]'MPa`. |
+| Apoyos | `c1::u_x(Izq) == 0` | En un borde o en un punto. |
+| Esfuerzos | `σ::D*ε(u)'MPa` | `σ_1` va en x, `σ_2` en y, y `σ_3` es la cortante. |
+| Modelo | `m:FEModel(Ec; [c1; c2]; [σ; vm; σ(T); max(vm); u]; 1/2)` | Igual que en las barras. |
+
+- `ε(u)` es el vector `[ε_x; ε_y; γ_xy]`. La cortante es el ángulo completo.
+- El vector de la izquierda de un producto va transpuesto: `ε(w)^T*D*ε(u)`.
+- Qué se puede pedir: `σ` o `vm` dan un mapa, `σ(T)` da el valor en el punto `T`, `max(vm)` da el mayor valor y su lugar, y `u` da la placa deformada. También valen `min( )`, `abs( )` y `sqrt( )`.
+- Al terminar, ONELAB muestra el primer mapa. Los demás se encienden en su panel, en **Post-processing**. Las líneas de la malla quedan ocultas para que se vea el color: vuelven con **Options → Mesh → 2D element edges**.
+- El esfuerzo de von Mises es una fórmula más: `vm::sqrt(σ_1^2-σ_1*σ_2+σ_2^2+3*σ_3^2)`.
+- La ecuación también acepta peso (`int_(Placa) (b^T*w*t)`), temperatura (`D*(ε(u)-ε_{0})`), una fuerza en un punto (`F*w(B)`) y un borde sobre resortes (`int_(Izq) (k*u_x*w_x*t)`).
+
+**Qué tan exacto es.** Depende de la malla. En el panel de ONELAB, **Malla** tiene dos datos: el tamaño de los elementos y cuántos caben en una vuelta de un arco. En el ejemplo, el esfuerzo junto al agujero queda a menos de 1 % de la fórmula de manual. Para otra pieza, repite el cálculo con elementos más pequeños: si el valor casi no cambia, sirve. Si sigue subiendo, está en una esquina que entra en el material, en el extremo de un borde fijo o en una fuerza aplicada en un punto. Ahí el esfuerzo no tiene un valor. Una esquina se resuelve redondeándola con un arco; en los otros dos casos, lee el esfuerzo lejos de ese sitio.
+
+**Qué no hace todavía:** una presión perpendicular a un borde curvo, una carga que cambia a lo largo del borde, dos materiales, una placa que se dobla fuera de su plano y piezas en 3D.
+
 ### Código de GetDP
 
 Es opcional. Lo que la ecuación no alcanza a decir, como dibujar la forma deformada, se escribe como código de GetDP: un renglón **GetDP Operation:** y debajo un bloque de código. Pasa tal cual al `.pro`. Las partes son Group, Function, Constraint, Equation, Quantity y Operation; con **GetDP:** a secas, va al final del archivo. La app no revisa ese código.
@@ -258,10 +291,10 @@ Los datos aparecen en el panel de ONELAB y se pueden cambiar ahí. La forma y la
 
 ### Mensajes
 
-Lo que está mal escrito se marca con ⚠ junto a la fórmula, y el motivo sale en la barra de estado al editar el texto. Al exportar se revisa la forma: una barra suelta, un apoyo que falta, una escala que no cuadra. Si algo está mal, no exporta y dice qué corregir. Si solo es dudoso, lo muestra y deja exportar.
+Lo que está mal escrito se marca con ⚠ junto a la fórmula, y el motivo sale en la barra de estado al editar el texto. Al exportar se revisa la forma: una barra suelta, un borde que no cierra, un apoyo que falta, una escala que no cuadra. Si algo está mal, no exporta y dice qué corregir. Si solo es dudoso, lo muestra y deja exportar.
 
-- No calcula flexión, superficies ni sólidos, y no revisa el pandeo de las barras comprimidas.
-- El panel de ONELAB muestra dos trabajos que deben ser iguales, el de las barras y el de las cargas. Eso detecta un sistema mal resuelto, **no** una ecuación mal escrita.
+- En las barras no calcula flexión ni revisa el pandeo de las comprimidas.
+- El panel de ONELAB muestra dos trabajos que deben ser iguales, el de la estructura y el de las cargas. Eso detecta un sistema mal resuelto, **no** una ecuación mal escrita.
 
 ---
 

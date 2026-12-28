@@ -1,4 +1,4 @@
-<!-- es: 33dc9aaf4b -->
+<!-- es: 04ef59f5bd -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -214,9 +214,12 @@ The file has two groups, "cut" and "mark". Dimensions, texts, points and fills a
 
 ## Export to ONELAB
 
-![ONELAB](../icons/onelab.svg) **ONELAB (.zip)** takes a drawing and its equation to [ONELAB](https://onelab.info), a free finite element program. The `.zip` holds two files: the `.geo` (the shape, for Gmsh) and the `.pro` (the equation, for GetDP). For now it only solves **straight bars that work along their axis**, in 2D.
+![ONELAB](../icons/onelab.svg) **ONELAB (.zip)** takes a drawing and its equation to [ONELAB](https://onelab.info), a free finite element program. The `.zip` holds two files: the `.geo` (the shape, for Gmsh) and the `.pro` (the equation, for GetDP). For now it solves two cases, in 2D: **straight bars that work along their axis** and **plates**, that is, the stresses and strains of a flat part.
 
-**Example:** [Open the example](../../ejemplos/grua-onelab.acad), a wall crane with two bars (in Spanish).
+**Examples** (in Spanish):
+
+- Bars: [Open the example](../../ejemplos/grua-onelab.acad), a wall crane with two bars.
+- Plate: [Open the example](../../ejemplos/placa-onelab.acad), a plate with a hole.
 
 ### How to open it
 
@@ -224,6 +227,8 @@ The file has two groups, "cut" and "mark". Dimensions, texts, points and fills a
 - **ONELAB installed**: unzip the `.zip` and open the `.pro`.
 
 ### What the drawing needs
+
+This section and the next one explain bars. What changes for a plate is in [Plates](#plates).
 
 - **Bars**: lines inside a named group, for example `Barras`. One line is one bar; where bars meet, they share the point.
 - **Named points**: those with a support, a load or a result, for example `A`, `B` and `C`.
@@ -249,6 +254,34 @@ The file has two groups, "cut" and "mark". Dimensions, texts, points and fills a
 - `ε(u)` is the stretch of the bar per unit length. The equation also accepts temperature (`ε(u)-α*ΔT`), springs (`k*u(B)*w(B)`), distributed weight (`int_(Barras) (-q*w_y)`) and elastic support (`int_(Barras) (c*u*w)`).
 - The data have the values they had where `FEModel` was defined. There is only one model per drawing.
 
+### Plates
+
+The region of the model is a **named fill**. What is filled is material, and an outline inside it is a hole.
+
+1. Select the edge of the part and its holes, and create the fill.
+2. Double-tap the fill and type its **Name**, for example `Placa`.
+3. Name the edges that carry a support or a load, for example `Izq` and `Der`. An edge can be a line, an arc, a circle, an ellipse, a spline or a group of them.
+
+| Part | Example | Rule |
+|---|---|---|
+| Unknown | `u:UnknownFun(Placa; [1'mm; 1'mm])` | The displacement of each point of the plate. |
+| Material | `D::E_{al}/(1-ν^2)*[1, ν, 0; ν, 1, 0; 0, 0, (1-ν)/2]` | The matrix that turns strains into stresses. This one is for a thin plate; you write it, so it can be another one. |
+| Equation | `Ec::int_(Placa) (ε(w)^T*D*ε(u)*t) == int_(Der) (p^T*w*t)` | `t` is the thickness and goes on both sides. `p` is the load per area, a vector: `p:[100; 0]'MPa`. |
+| Supports | `c1::u_x(Izq) == 0` | On an edge or at a point. |
+| Stresses | `σ::D*ε(u)'MPa` | `σ_1` goes in x, `σ_2` in y, and `σ_3` is the shear. |
+| Model | `m:FEModel(Ec; [c1; c2]; [σ; vm; σ(T); max(vm); u]; 1/2)` | Same as with bars. |
+
+- `ε(u)` is the vector `[ε_x; ε_y; γ_xy]`. The shear is the full angle.
+- The vector on the left of a product is transposed: `ε(w)^T*D*ε(u)`.
+- What you can ask for: `σ` or `vm` give a map, `σ(T)` gives the value at point `T`, `max(vm)` gives the largest value and its place, and `u` gives the deformed plate. `min( )`, `abs( )` and `sqrt( )` also work.
+- When it finishes, ONELAB shows the first map. The others are turned on in its panel, under **Post-processing**. The mesh lines are hidden so the color can be seen: they come back with **Options → Mesh → 2D element edges**.
+- The von Mises stress is one more formula: `vm::sqrt(σ_1^2-σ_1*σ_2+σ_2^2+3*σ_3^2)`.
+- The equation also accepts weight (`int_(Placa) (b^T*w*t)`), temperature (`D*(ε(u)-ε_{0})`), a force at a point (`F*w(B)`) and an edge on springs (`int_(Izq) (k*u_x*w_x*t)`).
+
+**How accurate it is.** It depends on the mesh. In the ONELAB panel, **Mesh** has two values: the size of the elements and how many fit in one turn of an arc. In the example, the stress next to the hole is within 1 % of the handbook formula. For another part, repeat the calculation with smaller elements: if the value barely changes, it is good. If it keeps growing, it is at a corner that goes into the material, at the end of a fixed edge or at a force applied at a point. There the stress has no value. A corner is solved by rounding it with an arc; in the other two cases, read the stress away from that spot.
+
+**What it does not do yet:** a pressure perpendicular to a curved edge, a load that changes along the edge, two materials, a plate that bends out of its plane and 3D parts.
+
 ### GetDP code
 
 It is optional. What the equation cannot say, such as drawing the deformed shape, is written as GetDP code: a line **GetDP Operation:** with a code block below it. It goes to the `.pro` as is. The parts are Group, Function, Constraint, Equation, Quantity and Operation; with just **GetDP:**, it goes at the end of the file. The app does not check that code.
@@ -259,10 +292,10 @@ The data appear in the ONELAB panel and can be changed there. The shape and the 
 
 ### Messages
 
-What is badly written is marked with ⚠ next to the formula, and the reason appears in the status bar when you edit the text. When exporting, the shape is checked: a loose bar, a missing support, a scale that does not match. If something is wrong, the app does not export and says what to correct. If something is only doubtful, it shows it and lets you export.
+What is badly written is marked with ⚠ next to the formula, and the reason appears in the status bar when you edit the text. When exporting, the shape is checked: a loose bar, an edge that does not close, a missing support, a scale that does not match. If something is wrong, the app does not export and says what to correct. If something is only doubtful, it shows it and lets you export.
 
-- It does not compute bending, surfaces or solids, and it does not check buckling of compressed bars.
-- The ONELAB panel shows two works that must be equal, that of the bars and that of the loads. That detects a badly solved system, **not** a badly written equation.
+- With bars it does not compute bending or check buckling of the compressed ones.
+- The ONELAB panel shows two works that must be equal, that of the structure and that of the loads. That detects a badly solved system, **not** a badly written equation.
 
 ---
 

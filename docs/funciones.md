@@ -457,7 +457,7 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
   **Guardarlas**: `num2str(o; "exacto")` de una instancia o de una lista da el texto de su constructor (con los atributos agregados por `append`); se guarda con `wfile(num2str(L; "exacto"); datos)` y se recupera con `L:str2num(rfile(datos))`, con las clases definidas en el dibujo.
 
-- **`UnknownFun(región; unidad)`**: La función incógnita de un modelo de elementos finitos, para **Exportar a ONELAB** (capítulo Archivo y exportación): el desplazamiento de cada punto de un grupo de barras. La unidad se escribe con un 1, una por componente. Se define así: `u:UnknownFun(Barras; [1'mm; 1'mm])`.
+- **`UnknownFun(región; unidad)`**: La función incógnita de un modelo de elementos finitos, para **Exportar a ONELAB** (capítulo Archivo y exportación): el desplazamiento de cada punto de un grupo de barras o de una placa (un relleno con nombre). La unidad se escribe con un 1, una por componente. Se define así: `u:UnknownFun(Barras; [1'mm; 1'mm])`.
 
 - **`TestFun(incógnita)`**: La función de prueba de una incógnita: el desplazamiento imaginario que multiplica cada término de la ecuación. Se define así: `w:TestFun(u)`.
 

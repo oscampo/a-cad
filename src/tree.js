@@ -253,7 +253,7 @@ export function buildTree(doc, { by = 'type' } = {}) {
     key: `tx:${id}`, label: `Texto ${id} · «${String(t.text).split('\n')[0].slice(0, 24)}»`, sel: { k: 'tx', id }, // con su nombre (t29), como «Línea l5»
     children: compact([ptNode(t.pt, 'Inserción:', 'tx', id)]),
   }));
-  const hatches = Object.entries(doc.hatches || {}).map(([id, h]) => ({ key: `ha:${id}`, label: `Relleno ${id} (${h.ids.length} contornos)`, sel: { k: 'ha', id } }));
+  const hatches = Object.entries(doc.hatches || {}).map(([id, h]) => ({ key: `ha:${id}`, label: `Relleno ${id}${h.name ? ' «' + h.name + '»' : ''} (${h.ids.length} contornos)`, sel: { k: 'ha', id } }));
   // solo los puntos sueltos: los que tienen dueño cuelgan de el (los de control, de su spline)
   const pts = Object.entries(doc.pts).filter(([id, p]) => !p.splOnly && !owner.has(id)).map(([id]) => ptNode(id));
   // grupos por tipo de los elementos que pueden tener capa: [clave, nombre, nodos, coleccion del documento]

@@ -1047,3 +1047,5 @@ gamma(x): x debe ser un número finito	gamma(x): x must be a finite number
 gamma(x): no está definida en 0 ni en los enteros negativos	gamma(x): it is not defined at 0 or at negative integers
 gamma(x): el resultado es demasiado grande (x hasta 171)	gamma(x): the result is too large (x up to 171)
 gamma(x): el resultado es demasiado grande (x hasta 171.6)	gamma(x): the result is too large (x up to 171.6)
+Ya hay un relleno llamado «{0}»	There is already a fill named «{0}»
+«{0}» ya es el nombre del relleno {1}	«{0}» is already the name of fill {1}

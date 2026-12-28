@@ -4,8 +4,8 @@ Escribe «GetDP {0}:», sin «{1}».	Write «GetDP {0}:», without «{1}».
 En el bloque de GetDP cambié comillas curvas o quité letras invisibles.	In the GetDP block I replaced curly quotes or removed invisible characters.
 El dibujo tiene un error en {0}	The drawing has an error in {0}
 No conozco la unidad «{0}».	I don't know the unit «{0}».
-No hay ningún grupo, contorno o línea que se llame «{0}».	There is no group, contour or line named «{0}».
-«{0}» no es una línea ni un grupo de líneas.	«{0}» is neither a line nor a group of lines.
+No hay ningún grupo, contorno, línea o relleno que se llame «{0}».	There is no group, contour, line or fill named «{0}».
+«{0}» no es una línea, un grupo de líneas ni un relleno.	«{0}» is not a line, a group of lines or a fill.
 «{0}» tiene {1}, que no es una línea recta. ε(u) en barras solo vale en rectas.	«{0}» has {1}, which is not a straight line. ε(u) on bars only holds for straight lines.
 «{0}» tiene el vector {1}: una carga no es una barra.	«{0}» has the vector {1}: a load is not a bar.
 {0} es una línea constructiva: no se exporta.	{0} is a construction line: it is not exported.
@@ -62,7 +62,7 @@ el promedio de la barra	the average over the bar
 Trabajo que guardan las barras	Work stored in the bars
 Trabajo de las cargas, debe ser igual	Work of the loads, must be equal
 Comprobación	Check
-quita los mapas de la corrida anterior	removes the maps of the previous run
+quita los mapas de la corrida anterior y ajusta los nuevos	removes the maps of the previous run and sets up the new ones
 escrito en A-CAD, tal cual	written in A-CAD, as is
 ONELAB (.zip)	ONELAB (.zip)
 Elementos finitos: la forma para Gmsh y la ecuación para GetDP	Finite elements: the shape for Gmsh and the equation for GetDP
@@ -76,7 +76,6 @@ hay que corregir «{0}»	«{0}» needs to be corrected
 UnknownFun lleva la región y la unidad, por ejemplo u:{0}	UnknownFun takes the region and the unit, for example u:{0}
 «{0}» ahora se llama «UnknownFun», por ejemplo u:{1}	«{0}» is now called «UnknownFun», for example u:{1}
 La unidad de la incógnita se escribe con un 1 adelante, por ejemplo {0}, y dice «{1}».	The unit of the unknown is written with a 1 in front, for example {0}, and it says «{1}».
-En las barras el desplazamiento tiene dos componentes, x y y. Escribe la unidad de cada una: {0}	In bars the displacement has two components, x and y. Write the unit of each one: {0}
 Las dos componentes de la incógnita van en la misma unidad, y dicen «{0}» y «{1}».	The two components of the unknown take the same unit, and they say «{0}» and «{1}».
 Por ahora la incógnita solo puede ser un desplazamiento: su unidad es una longitud, como mm.	For now the unknown can only be a displacement: its unit is a length, such as mm.
 TestFun lleva el nombre de la incógnita, por ejemplo w:{0}	TestFun takes the name of the unknown, for example w:{0}
@@ -113,3 +112,63 @@ El modelo no pide resultados: en ONELAB solo saldrán los dos trabajos de la com
 La cota {0} dice {1} m, pero con la escala {2} se exportarían {3} m. Revisa la escala, el último dato de FEModel.	Dimension {0} says {1} m, but with the scale {2} it would be exported as {3} m. Check the scale, the last value of FEModel.
 No reconozco «{0}» (no hay una variable con ese nombre)	I don't recognize «{0}» (there is no variable with that name)
 «{0}»: {1}	«{0}»: {1}
+El desplazamiento tiene dos componentes, x y y. Escribe la unidad de cada una: {0}	The displacement has two components, x and y. Write the unit of each one: {0}
+un número	a number
+un vector de {0}	a vector of {0}
+una matriz de {0}×{1}	a {0}×{1} matrix
+«{0}» no es un borde de «{1}».	«{0}» is not an edge of «{1}».
+No se puede multiplicar un vector de {0} componentes por uno de {1}.	A vector of {0} components can't be multiplied by one of {1}.
+La transpuesta va en el primer vector de un producto, como p^T*w.	The transpose goes on the first vector of a product, like p^T*w.
+Un vector que multiplica a una matriz por la izquierda va transpuesto, como ε(w)^T*D*ε(u).	A vector that multiplies a matrix from the left is transposed, like ε(w)^T*D*ε(u).
+No se puede multiplicar {0} por {1}.	{0} can't be multiplied by {1}.
+«{0}» no cambia de un punto a otro.	«{0}» doesn't change from one point to another.
+«{0}» pide el elemento {1} de «{2}», que es {3}.	«{0}» asks for element {1} of «{2}», which is {3}.
+«{0}» se escribe con un número: {1}_1 es la componente en x, {2}_2 en y, y {3}_3 la cortante.	«{0}» is written with a number: {1}_1 is the x component, {2}_2 the y component, and {3}_3 the shear.
+Cada elemento de una matriz es un número.	Each element of a matrix is a number.
+No existe el elemento {0} de {1}.	Element {0} of {1} doesn't exist.
+«{0}( )» no se puede usar en la ecuación.	«{0}( )» can't be used in the equation.
+«{0}( )» pide un número, y recibe {1}. Pide una componente, como {2}(σ_1).	«{0}( )» takes a number, and it gets {1}. Ask for a component, like {2}(σ_1).
+«{0}( )» compara {1} con {2}.	«{0}( )» compares {1} with {2}.
+«{0}( )» busca en toda la placa, y lo que recibe no cambia de un punto a otro.	«{0}( )» searches the whole plate, and what it gets doesn't change from one point to another.
+Un resultado todavía no puede ser una integral. Usa un bloque de GetDP.	A result can't be an integral yet. Use a GetDP block.
+«{0}» es un grupo de líneas y se lee como barras, donde ε({1}) es un número y no hay matrices. Para una placa, la región es un relleno con nombre.	«{0}» is a group of lines and is read as bars, where ε({1}) is a number and there are no matrices. For a plate, the region is a named fill.
+Dentro de la integral queda una matriz: falta multiplicar por la prueba.	A matrix is left inside the integral: multiply it by the test function.
+ε( ) va en la integral sobre «{0}», no en la de un borde.	ε( ) goes in the integral over «{0}», not in the one over an edge.
+«{0}( )» de «{1}» o de «{2}» no es lineal: no va en la ecuación.	«{0}( )» of «{1}» or of «{2}» is not linear: it doesn't go in the equation.
+«{0}( )» pide un número, y recibe {1}.	«{0}( )» takes a number, and it gets {1}.
+«{0}({1})» es el valor en un punto: va en los resultados, no en la ecuación.	«{0}({1})» is the value at a point: it goes in the results, not in the equation.
+El producto de tensores «σ:ε» se escribe con vectores: ε(w)^T*σ, donde σ::D*ε(u).	The tensor product «σ:ε» is written with vectors: ε(w)^T*σ, where σ::D*ε(u).
+A un lado de la ecuación le falta el espesor: el izquierdo da {0} y el derecho {1}.	One side of the equation lacks the thickness: the left one gives {0} and the right one {1}.
+«{0}» no es un punto ni un borde del dibujo.	«{0}» is neither a point nor an edge of the drawing.
+El resultado «{0}» es una matriz: pide sus elementos uno por uno.	The result «{0}» is a matrix: ask for its elements one by one.
+Las componentes del resultado «{0}» tienen unidades distintas: pídelas por separado.	The components of the result «{0}» have different units: ask for them separately.
+El borde de «{0}» no cierra: revisa {1}.	The edge of «{0}» is not closed: check {1}.
+El borde de «{0}» tiene elementos repetidos o sueltos: {1}. Bórralos y vuelve a hacer el relleno.	The edge of «{0}» has repeated or loose elements: {1}. Delete them and make the fill again.
+«{0}» no tiene bordes.	«{0}» has no edges.
+El borde de «{0}» se cruza consigo mismo ({1}).	The edge of «{0}» crosses itself ({1}).
+Dos bordes de «{0}» se cruzan: {1} con {2}.	Two edges of «{0}» cross: {1} with {2}.
+Dos bordes de «{0}» se tocan: {1} con {2}. Entre ellos tiene que quedar material.	Two edges of «{0}» touch: {1} with {2}. There must be material between them.
+«{0}» tiene dos piezas separadas: deja una por modelo.	«{0}» has two separate pieces: keep one per model.
+«{0}» tiene una pieza dentro de un agujero: deja una por modelo.	«{0}» has a piece inside a hole: keep one per model.
+El punto «{0}» queda fuera de «{1}»: ahí no hay material.	Point «{0}» falls outside «{1}»: there is no material there.
+«{0}» no es parte del borde de «{1}»{2}.	«{0}» is not part of the edge of «{1}»{2}.
+{0} y {1} se tocan, y piden valores distintos de {2}_{3} en el mismo punto.	{0} and {1} touch, and they ask for different values of {2}_{3} at the same point.
+Con esos apoyos «{0}» todavía puede moverse sin deformarse ({1}): falta un apoyo.{2}	With those supports «{0}» can still move without deforming ({1}): a support is missing.{2}
+se desliza en x	it slides in x
+se desliza en y	it slides in y
+gira	it rotates
+La carga {0} está dibujada en «{1}», pero la ecuación no la usa.	Load {0} is drawn on «{1}», but the equation doesn't use it.
+Hay una carga aplicada en un solo punto ({0}): ahí el esfuerzo crece sin límite al afinar la malla. Lejos de ese punto los resultados sí valen.	There is a load applied at a single point ({0}): there the stress grows without limit as the mesh gets finer. Away from that point the results do hold.
+En cada esquina que entra en el material ({0}{1}) el esfuerzo crece sin límite al afinar la malla: redondéala con un arco, o no leas el máximo ahí.	At each corner that goes into the material ({0}{1}) the stress grows without limit as the mesh gets finer: round it with an arc, or don't read the maximum there.
+{0} se exporta con sus números: para cambiar en el panel de ONELAB los datos de los que sale, defínela con dos veces «:».	{0} is exported with its numbers: to change in the ONELAB panel the data it comes from, define it with «:» twice.
+«{0}» es muy angosta para su largo: revisa en ONELAB que haya al menos dos elementos en lo angosto.	«{0}» is very narrow for its length: check in ONELAB that there are at least two elements across it.
+Medidas en metros, desde la esquina inferior izquierda. Para cambiar la forma, cambia el dibujo y vuelve a exportar.	Lengths in meters, from the lower left corner. To change the shape, change the drawing and export again.
+Malla	Mesh
+Tamaño de los elementos	Element size
+Elementos por vuelta en los arcos	Elements per turn on arcs
+borde de afuera	outer edge
+agujero	hole
+lados rectos; el segundo grado lo pone GetDP	straight sides; GetDP adds the second degree
+Trabajo que guarda la placa	Work stored in the plate
+Los coeficientes de la ecuación, por parejas: el primero es la componente de la prueba, el segundo la de la incógnita	The coefficients of the equation, in pairs: the first is the component of the test function, the second that of the unknown
+lo que agrega el segundo grado en cada lado	what the second degree adds on each side

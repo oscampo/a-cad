@@ -587,7 +587,8 @@ export function arcSamples(doc, arc) {
 }
 
 // Contornos de un relleno: lista de poligonos {pts:[{x,y}]} (lineas y arcos encadenados
-// por puntos compartidos; los arcos se muestrean) y circulos {c,r}.
+// por puntos compartidos; los arcos se muestrean) y circulos {c,r}. ed: los elementos de cada lazo, en orden
+// (fwd: recorrido de a a b); open: el lazo no cierra.
 export function hatchLoops(doc, h) {
   const loops = [];
   const spl = doc.splines || {};
@@ -624,7 +625,7 @@ export function hatchLoops(doc, h) {
     if (used.has(start)) continue;
     used.add(start);
     const [sa] = ends(start);
-    const seq = [sa, ...walk(start, sa)];
+    const seq = [sa, ...walk(start, sa)], ed = [{ id: start, fwd: true }];
     let cur = ends(start)[1];
     for (;;) {
       if (K(cur) === K(sa)) break; // el lazo ya se cerro
@@ -634,17 +635,18 @@ export function hatchLoops(doc, h) {
       const w = walk(next, cur);
       seq.push(...w);
       const e = ends(next);
+      ed.push({ id: next, fwd: K(e[0]) === K(cur) });
       cur = K(e[0]) === K(cur) ? e[1] : e[0];
     }
     const pts = seq.map(pt).filter(Boolean);
-    if (pts.length >= 3) loops.push({ pts });
+    if (pts.length >= 3) loops.push({ pts, ed, open: K(cur) !== K(sa) });
   }
-  for (const id of h.ids) if (id in spl && spl[id].closed) loops.push({ pts: splinePolyline(doc, spl[id], 12).slice(0, -1) });
-  for (const id of h.ids) if (id in ell && !isPartial(ell[id])) loops.push({ pts: ellipsePolyline(doc, ell[id], 96).slice(0, -1) });
+  for (const id of h.ids) if (id in spl && spl[id].closed) loops.push({ pts: splinePolyline(doc, spl[id], 12).slice(0, -1), ed: [{ id, fwd: true }] });
+  for (const id of h.ids) if (id in ell && !isPartial(ell[id])) loops.push({ pts: ellipsePolyline(doc, ell[id], 96).slice(0, -1), ed: [{ id, fwd: true }] });
   for (const id of h.ids) if (id in doc.circles) {
     const c = doc.circles[id];
     const p = doc.pts[c.c];
-    if (p) loops.push({ c: { x: p.x, y: p.y }, r: c.r });
+    if (p) loops.push({ c: { x: p.x, y: p.y }, r: c.r, ed: [{ id, fwd: true }] });
   }
   return loops;
 }
