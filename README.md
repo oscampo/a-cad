@@ -48,6 +48,7 @@ En la carpeta [`ejemplos/`](ejemplos/) hay dibujos listos para abrir. Descárgal
 | [`marca-de-referencia.acad`](ejemplos/marca-de-referencia.acad) | Marca de referencia frente a punto fijo sobre un riel. La marca recuerda el camino recorrido y el punto fijo no. Trae una guía paso a paso dentro del dibujo. |
 | [`marca-de-referencia-2.acad`](ejemplos/marca-de-referencia-2.acad) | Prueba de memoria con giro: marca de referencia frente a punto coincidente en dos rieles. |
 | [`engrane_recto_giro.acad`](ejemplos/engrane_recto_giro.acad) | Engrane recto paramétrico (módulo `m` y número de dientes `z`) hecho con matrices circulares, con dos ruedas. Tiene dos variantes: [`_ligero`](ejemplos/engrane_recto_giro_ligero.acad) y [`_relacion`](ejemplos/engrane_recto_giro_relacion.acad) (con relación de engranaje). |
+| [`bioimpedancia.acad`](ejemplos/bioimpedancia.acad) | Qué es la bioimpedancia, en cuatro hojas carta: esquemas, el circuito equivalente, la ecuación de Cole y tres ejemplos. Los datos del segundo se editan y sus tres gráficas se recalculan. |
 
 ## Documentación
 
