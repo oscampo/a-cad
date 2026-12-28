@@ -60,6 +60,10 @@ const MAL = {
   'unidad inventada': [cam('en MPa', 'en Mpaa'), /Mpaa/],
   'un solo apoyo': [cam('en $A$ y $C$', 'en $A$'), /mecanismo/],
   'sin condiciones': [cam('**Condiciones:** $u = 0$ en $A$ y $C$\n', ''), /condiciones/],
+  'un apoyo sin $ (antes se perdia sin avisar)': [cam('en $A$ y $C$', 'en $A$, $B$ y C'), /no entiendo/],
+  'un apoyo sin cerrar el $': [cam('en $A$ y $C$', 'en $A$ y $C'), /no entiendo/],
+  'una carga fuera del $': [cam('F*w(B)$', 'F*w(B)$ + F*w(A)'), /una sola ecuación/],
+  'dos resultados sin punto y coma': [cam('$u(B)$ en mm', '$u(B)$ en mm, $u(A)$ en mm'), /no entiendo/],
   'condicion en otra magnitud': [cam('$u = 0$', "$u = 3'N$"), /condición/],
   'escala equivocada': [cam('1:10', '1:20'), /Escala/],
   'rotulo que no existe': [cam('**Resultados:**', '**Resultado final:**'), /resultado final/],
@@ -84,6 +88,8 @@ t('lo dudoso sale con aviso; eps en letras vale igual que ε', () => {
   assert.equal(sale(cam(' = F*w(B)', ' = 0')).avisos.length, 1);
   assert.equal(sale(cam('File "forma.pos"', 'File “forma.pos”')).avisos.length, 1);
   assert.equal(sale(cam('ε(u)*ε(w)', 'eps(u)*eps(w)')).avisos.length, 0);
+  const orig = exportOnelab(load(), 'x').pro;
+  for (const c of ['en $A$, $C$', 'en $A$ y en $C$', 'en $A$, y $C$', 'en $A$; $u = 0$ en $C$.']) assert.equal(sale(cam('en $A$ y $C$', c)).pro, orig, c);
 });
 
 t('nombre de los archivos: sin espacios ni acentos', () => {
