@@ -1,4 +1,4 @@
-<!-- es: a2144d7f5d -->
+<!-- es: 23f9f9d614 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -234,7 +234,8 @@ This is experimental. Below the model write `S:femsolve(m)=`, where `m` is your 
 - `S` is 1 when it finishes. If it fails it is 0, and `S.error=` gives the reason.
 - Read the results as you asked for them in the `FEModel` list: `S.u(B)=`, `S.N_{BA}=` or `S.max(vm)=`. `S.time=` gives the seconds it took.
 - The first time it downloads the engine, about 8 MB. After that it works offline.
-- Maps are only shown in ONELAB. Each drawing solves a single model.
+- Maps are shown in a graph: `Map(S.vm)` for colors and `Arrows(S.u)` for arrows. Read [Color maps and arrows](09-simulaciones-graficas.md#color-maps-and-arrows). They are saved with the drawing.
+- Each drawing solves a single model. [Open the example](../../ejemplos/placa-fem.acad).
 - A calculation longer than 5 minutes is stopped. To stop it earlier, delete that line.
 
 ### What the drawing needs

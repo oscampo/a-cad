@@ -5925,8 +5925,8 @@ function graphPanStep(id, k, s, dt) { // un instante de paneo continuo: s > 0 ha
 }
 function graphZoomStep(id, k, s, dt) { // un instante de zoom continuo: s > 0 acerca, s < 0 aleja
   const g = doc.graphs[id], v = gview[id]?.[k]; if (!g || !v) return;
-  const [lo, hi] = graphWin(id, k), w = zoomStep(lo, hi, s, dt, v.log);
-  setWindow(g, k, w[0], w[1]); scheduleGraphs(); draw();
+  for (const q of graphData[id]?.equal ? ['x1', 'y1'] : [k]) { const [lo, hi] = graphWin(id, q), w = zoomStep(lo, hi, s, dt, gview[id]?.[q]?.log); setWindow(g, q, w[0], w[1]); } // con la misma escala, los dos ejes se acercan a la vez
+  scheduleGraphs(); draw();
 }
 function ctlDown(z, p) {
   const g = doc.graphs[z.id], k = z.kind.endsWith('x') ? 'x1' : 'y1';
@@ -6009,6 +6009,33 @@ function drawMarker(c, m, u, w, r) {
   else if (m === 'h') poly(Array.from({ length: 6 }, (_, k) => [Math.cos((k * Math.PI) / 3), Math.sin((k * Math.PI) / 3)]));
   c.stroke(); c.restore();
 }
+// Flechas de un campo: centradas en su punto y tan largas como diga la magnitud. Sobre un mapa de color van en blanco con un borde oscuro.
+function drawArrows(c, s, X, Y, col, cell, halo) {
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+  for (const [x, y, vx, vy, r] of s.flechas.l) {
+    const u = X(x), w = Y(y), a = X(x + vx * s.flechas.dx) - u, b = Y(y + vy * s.flechas.dx) - w, q = Math.hypot(a, b), len = cell * 0.95 * r;
+    if (!(q > 0) || len < 1.5 * dpr) continue;
+    const ux = a / q, uy = b / q, x1 = u + ux * len / 2, y1 = w + uy * len / 2, h = Math.min(len * 0.45, 5 * dpr);
+    c.moveTo(u - ux * len / 2, w - uy * len / 2); c.lineTo(x1, y1);
+    c.moveTo(x1 - h * (ux + 0.55 * uy), y1 - h * (uy - 0.55 * ux)); c.lineTo(x1, y1); c.lineTo(x1 - h * (ux - 0.55 * uy), y1 - h * (uy + 0.55 * ux));
+  }
+  if (halo) { c.strokeStyle = '#00000080'; c.lineWidth = 2.8 * dpr; c.stroke(); }
+  c.strokeStyle = col; c.lineWidth = 1.2 * dpr; c.stroke(); c.restore();
+}
+const sinLlaves = (s) => s.replace(/_\{([^{}]*)\}/g, '_$1'); // S.E_{c} se lee S.E_c
+// Escala de color de un mapa, a la derecha de la gráfica: los límites de las bandas y los extremos exactos del campo
+const cnum = (v) => { const a = Math.abs(v); return a >= 1e5 || (a > 0 && a < 1e-3) ? v.toExponential(2).replace(/\.?0*e\+?/, 'e') : String(+v.toPrecision(4)); };
+function mapBarWidth(c, m) { return 12 * dpr + 6 * dpr + Math.max(...m.L.map((v) => c.measureText(cnum(v)).width), 34 * dpr) + 14 * dpr; }
+function drawMapBar(c, m, x, y, w, h, o) {
+  const n = m.bandas.length, a = m.L[0], b = m.L[n], Y = (v) => y + h - ((v - a) / (b - a)) * h, bw = 12 * dpr;
+  m.bandas.forEach((q, k) => { c.fillStyle = q.color; const y1 = Y(m.L[k + 1]), y0 = k ? Y(m.L[k]) : y + h; c.beginPath(); c.rect(x, y1, bw, y0 - y1 + (k ? 0.5 * dpr : 0)); c.fill(); });
+  c.strokeStyle = o.fg; c.lineWidth = 0.8 * dpr; c.strokeRect(x, y, bw, h);
+  c.fillStyle = o.fg; c.textAlign = 'left';
+  let last = Infinity;
+  for (const v of m.L) { const u = Y(v); if (last - u < 11 * dpr) continue; last = u; c.fillText(cnum(v), x + bw + 4 * dpr, u); }
+  c.fillText(tr('máx') + ' ' + cnum(m.hi), x, y - 14 * dpr); c.fillText(tr('mín') + ' ' + cnum(m.lo), x, y + h + 14 * dpr);
+  c.save(); c.translate(x + w - 7 * dpr, y + h / 2); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.fillText(sinLlaves(m.nombre) + (m.unidad ? ' (' + m.unidad + ')' : ''), 0, 0, h); c.restore();
+}
 function drawGraphs(c, o) {
   let need = false;
   graphCtl.length = 0;
@@ -6032,22 +6059,28 @@ function drawGraphs(c, o) {
     const T = ((g.title ? 18 : 6) + nser * 13 + (hasX2 ? 14 : 0) + (hasX2 && nm('x2') ? 14 : 0)) * dpr;
     c.font = F(fs); c.textBaseline = 'middle'; c.fillStyle = o.fg;
     if (g.title) { c.textAlign = 'left'; c.font = F(12, 'bold '); c.fillText(g.title, x0 + 8 * dpr, y0 + 10 * dpr); c.font = F(fs); }
-    const px = x0 + L, py = y0 + T, pw = W - L - R, ph = H - T - Bm;
+    const maps = D ? D.series.filter((s) => s.mapa) : [], bars = maps.map((s) => mapBarWidth(c, s.mapa) + 8 * dpr);
+    let px = x0 + L, py = y0 + T, pw = W - L - R - bars.reduce((a, b) => a + b, 0), ph = H - T - Bm;
     const bnd = D && dataBounds(D.series);
     if (!D && graphHold) { c.textAlign = 'center'; c.fillText('⏸ Cálculo en pausa: la página se cerró al calcular', x0 + W / 2, y0 + H / 2 - 8 * dpr); c.fillText('Toca la gráfica para calcular', x0 + W / 2, y0 + H / 2 + 8 * dpr); }
     else if (!D) { c.textAlign = 'center'; c.fillText('Calculando… ' + Math.round((graphProg[id] || 0) * 100) + ' %', x0 + W / 2, y0 + H / 2); }
-    else if (D.error && !bnd) { c.textAlign = 'center'; c.fillStyle = '#dc2626'; c.fillText('⚠ ' + D.error.slice(0, 80), x0 + W / 2, y0 + H / 2); }
+    else if (D.error && !bnd) { c.textAlign = 'center'; c.fillStyle = '#dc2626'; c.fillText('⚠ ' + tr(D.error).slice(0, 80), x0 + W / 2, y0 + H / 2); }
     else if (bnd && pw > 10 && ph > 10) {
-      const lay = {};
+      const lay = {}, aut = (k) => D.auto?.[k] ?? D.win?.[k];
+      const capaCfg = (k) => { const cf = axisCfg(g, k), w = aut(k), v = (q) => q !== null && q !== '' && Number.isFinite(Number(q)); return w ? { ...cf, min: v(cf.min) ? cf.min : w[0], max: v(cf.max) ? cf.max : w[1] } : cf; }; // con un campo, los ejes van justo hasta donde se calculó
       for (const k of AXES) {
         if ((k === 'x2' && !hasX2) || (k === 'y2' && !hasY2)) continue;
-        const cf = axisCfg(g, k), r = axisRange(D.series, k, cf.scale === 'log', { x1: lay.x1, x2: lay.x2 }) || { lo: 0, hi: 1 }; // y: solo lo que cae en la ventana de x
+        const cf = capaCfg(k), r = axisRange(D.series, k, cf.scale === 'log', { x1: lay.x1, x2: lay.x2 }) || { lo: 0, hi: 1 }; // y: solo lo que cae en la ventana de x
         lay[k] = axisLayout(cf, r.lo, r.hi);
       }
       for (const k of ['x1', 'y1']) { // ventana y ventana de partida (la de los datos, o GEN_X en una x generica) para los controles de zoom y paneo
         const cf = axisCfg(g, k), r = axisRange(D.series, k, cf.scale === 'log', { x1: lay.x1, x2: lay.x2 });
         const hl = r ? axisLayout({ ...cf, min: null, max: null }, r.lo, r.hi) : lay[k];
-        (gview[id] ||= {})[k] = { lo: lay[k].lo, hi: lay[k].hi, home: k === 'x1' && D.generic ? (D.genWin || GEN_X).slice() : [hl.lo, hl.hi], log: lay[k].log }; // x generica: la ventana que eligio el graficador
+        (gview[id] ||= {})[k] = { lo: lay[k].lo, hi: lay[k].hi, home: D.auto?.[k] ? D.auto[k].slice() : k === 'x1' && D.generic ? (D.genWin || GEN_X).slice() : [hl.lo, hl.hi], log: lay[k].log }; // x generica: la ventana que eligio el graficador
+      }
+      if (D.equal && !lay.x1.log && !lay.y1.log) { // la misma escala en x e y: el recuadro de los ejes se encoge y la pieza no se deforma
+        const wx = lay.x1.hi - lay.x1.lo, wy = lay.y1.hi - lay.y1.lo, k = Math.min(pw / wx, ph / wy), dx = pw - wx * k, dy = ph - wy * k;
+        px += dx / 2; py += dy / 2; pw -= dx; ph -= dy;
       }
       const posX = (k) => (v) => px + lay[k].f(v) * pw, posY = (k) => (v) => py + ph - lay[k].f(v) * ph;
       const gx = posX('x1'), gy = posY('y1');
@@ -6077,17 +6110,23 @@ function drawGraphs(c, o) {
       c.strokeRect(px, py, pw, ph);
       // nombres de los ejes
       c.fillStyle = o.fg; c.font = F(fs, 'italic ');
-      if (nm('x1')) { c.textAlign = 'center'; c.fillText(nm('x1'), px + pw / 2, y0 + H - 8 * dpr); }
+      if (nm('x1')) { c.textAlign = 'center'; c.fillText(nm('x1'), px + pw / 2, py + ph + Bm - 8 * dpr); }
       if (hasX2 && nm('x2')) { c.textAlign = 'center'; c.fillText(nm('x2'), px + pw / 2, py - 21 * dpr); }
-      for (const [k, cx, ang] of [['y1', x0 + 9 * dpr, -Math.PI / 2], ['y2', x0 + W - 9 * dpr, -Math.PI / 2]]) {
+      for (const [k, cx, ang] of [['y1', px - L + 9 * dpr, -Math.PI / 2], ['y2', px + pw + R - 9 * dpr, -Math.PI / 2]]) {
         if (!nm(k) || (k === 'y2' && !hasY2)) continue;
         c.save(); c.translate(cx, py + ph / 2); c.rotate(ang); c.textAlign = 'center'; c.fillText(nm(k), 0, 0); c.restore();
       }
       c.font = F(fs);
+      maps.forEach((s, i) => drawMapBar(c, s.mapa, px + pw + R + bars.slice(0, i).reduce((a, b) => a + b, 0), py, bars[i] - 8 * dpr, ph, o));
       c.save(); c.beginPath(); c.rect(px, py, pw, ph); c.clip();
       D.series.forEach((s) => {
         const X = posX(s.ax), Y = posY(s.ay), col = serCol(s, o);
-        c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.8 * dpr;
+        if (s.mapa) { // de abajo hacia arriba: cada banda cubre todo lo que pasa de su límite
+          for (const b of s.mapa.bandas) { if (!b.lazos.length) continue; c.fillStyle = b.color; c.beginPath(); for (const l of b.lazos) { l.forEach(([x, y], i) => (i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)))); c.closePath(); } c.fill(); }
+          return;
+        }
+        if (s.flechas) { drawArrows(c, s, X, Y, s.color ? col : maps.length ? '#ffffff' : o.fg, Math.min(Math.abs(X(s.flechas.dx) - X(0)), Math.abs(Y(s.flechas.dy) - Y(0))), maps.length > 0); return; }
+        c.strokeStyle = col; c.fillStyle = col; c.lineWidth = (s.fina ? 1.1 : 1.8) * dpr;
         if (s.line) {
           c.setLineDash(seriesDash(s.line)); c.beginPath();
           let pen = false;
@@ -6120,9 +6159,9 @@ function drawGraphs(c, o) {
         for (const k of ['x1', 'x2']) if (lay[k] && D.series.some((s) => s.tx && s.ax === k)) { const f = lay[k].f(simT); if (f >= 0 && f <= 1) { c.beginPath(); c.moveTo(px + f * pw, py); c.lineTo(px + f * pw, py + ph); c.stroke(); } }
       }
       c.restore();
-      if (D.error) { c.textAlign = 'right'; c.fillStyle = '#dc2626'; c.fillText('⚠ ' + D.error.slice(0, 70), x0 + W - 6 * dpr, y0 + H - 7 * dpr); }
+      if (D.error) { c.textAlign = 'right'; c.fillStyle = '#dc2626'; c.fillText('⚠ ' + tr(D.error).slice(0, 70), x0 + W - 6 * dpr, y0 + H - 7 * dpr); }
     }
-    if (D) { c.textAlign = 'left'; D.series.filter((s) => !s.hide).forEach((s, i) => { const ly = y0 + (g.title ? 24 : 10) * dpr + i * 13 * dpr, col = serCol(s, o); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.8 * dpr; if (s.line) { c.setLineDash(seriesDash(s.line)); c.beginPath(); c.moveTo(x0 + 6 * dpr, ly); c.lineTo(x0 + 24 * dpr, ly); c.stroke(); c.setLineDash([]); } if (s.marker || !s.line) drawMarker(c, s.marker || 'o', x0 + 15 * dpr, ly, 3.5 * dpr); c.fillStyle = o.fg; c.fillText(s.label + (s.ax === 'x2' || s.ay === 'y2' ? ' (' + (s.ax === 'x2' ? 'x2' : '') + (s.ax === 'x2' && s.ay === 'y2' ? ', ' : '') + (s.ay === 'y2' ? 'y2' : '') + ')' : ''), x0 + 28 * dpr, ly); }); }
+    if (D) { c.textAlign = 'left'; D.series.filter((s) => !s.hide).forEach((s, i) => { const ly = y0 + (g.title ? 24 : 10) * dpr + i * 13 * dpr, col = serCol(s, o); c.strokeStyle = col || o.fg; c.fillStyle = col || o.fg; c.lineWidth = 1.8 * dpr; if (s.flechas) { c.lineWidth = 1.2 * dpr; c.beginPath(); c.moveTo(x0 + 6 * dpr, ly); c.lineTo(x0 + 24 * dpr, ly); c.moveTo(x0 + 19 * dpr, ly - 3 * dpr); c.lineTo(x0 + 24 * dpr, ly); c.lineTo(x0 + 19 * dpr, ly + 3 * dpr); c.stroke(); } else if (s.line || s.soloNombre) { c.setLineDash(seriesDash(s.line)); c.beginPath(); c.moveTo(x0 + 6 * dpr, ly); c.lineTo(x0 + 24 * dpr, ly); c.stroke(); c.setLineDash([]); } if (s.marker || !(s.line || s.flechas || s.soloNombre)) drawMarker(c, s.marker || 'o', x0 + 15 * dpr, ly, 3.5 * dpr); c.fillStyle = o.fg; c.fillText((s.flechas ? sinLlaves(tr(s.label)) : s.label) + (s.ax === 'x2' || s.ay === 'y2' ? ' (' + (s.ax === 'x2' ? 'x2' : '') + (s.ax === 'x2' && s.ay === 'y2' ? ', ' : '') + (s.ay === 'y2' ? 'y2' : '') + ')' : ''), x0 + 28 * dpr, ly); }); }
     if (o.ui && gsel.has(id) && tool === 'select') { // resaltada: borde grueso y, la de un toque, manijas en esquinas y centros de lados
       c.strokeStyle = theme.sel; c.lineWidth = 2.5 * dpr; c.strokeRect(x0, y0, W, H);
       c.fillStyle = o.bg; c.lineWidth = 1.5 * dpr;
@@ -6143,7 +6182,7 @@ function scheduleGraphs() {
     const base = JSON.stringify({ ...doc, graphs: undefined, traces: undefined, layers: undefined });
     const ns = {}, todo = [];
     for (const [id, g] of Object.entries(doc.graphs || {})) {
-      ns[id] = base + '|' + JSON.stringify([g.series, g.n, g.angles, graphData[id]?.generic ? [g.axes?.x1, g.axes?.x2, ...(graphData[id].field ? [g.axes?.y1, g.axes?.y2] : [])] : null, g.x, g.y + g.h]); // con x generica, los limites del eje x1 definen los valores de x; su esquina superior izquierda, su lugar en el orden de lectura
+      ns[id] = base + '|' + JSON.stringify([g.series, g.n, g.angles, g.equal || 0, graphData[id]?.generic ? [g.axes?.x1, g.axes?.x2, ...(graphData[id].field ? [g.axes?.y1, g.axes?.y2] : [])] : null, g.x, g.y + g.h]); // con x generica, los limites del eje x1 definen los valores de x; su esquina superior izquierda, su lugar en el orden de lectura
       if (!(graphData[id] && graphSig[id] === ns[id])) todo.push(id);
     }
     for (const id of Object.keys(graphData)) if (!doc.graphs?.[id]) delete graphData[id];
@@ -6395,6 +6434,7 @@ function renderSeriesStyles() {
     const row = document.createElement('div'); row.className = 'gst';
     const { base, spec } = splitSpec(ln);
     let st = { color: null, line: '-', marker: '' }, bad = '';
+    if (/^\s*Map\s*\(/.test(base)) return; // un mapa lleva sus propios colores
     if (spec !== null) { try { st = parseLineSpec(spec); } catch (e) { bad = e.message; } }
     const name = document.createElement('span'); name.textContent = base.trim(); name.title = base.trim();
     const sel = (opts, val) => { const s = document.createElement('select'); for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; s.append(o); } s.value = val; return s; };
@@ -6408,7 +6448,7 @@ function renderSeriesStyles() {
     };
     sc.onchange = () => { pick.hidden = sc.value !== '#'; write(); }; sl.onchange = write; sm.onchange = write; pick.onchange = write;
     const cbox = document.createElement('span'); cbox.style.display = 'flex'; cbox.style.gap = '4px'; cbox.append(sc, pick);
-    row.append(name, cbox, sl, sm);
+    row.append(name, cbox, ...(/^\s*Arrows\s*\(/.test(base) ? [] : [sl, sm]));
     if (bad) { const w = document.createElement('span'); w.className = 'warn'; w.textContent = '⚠ ' + bad; row.append(w); }
     box.append(row);
   });
@@ -6428,6 +6468,7 @@ function buildGraphPicker() {
   const group = (label, items) => { if (!items.length) return; const g = document.createElement('optgroup'); g.label = label; for (const [l, v] of items) add(g, l, v); sel.append(g); };
   sel.textContent = ''; asel.textContent = ''; asel.hidden = true;
   add(sel, 'Insertar…', '');
+  group('Campos: color y flechas', [...G.fields.map((f) => [f, 't:' + f]), ['Map(…)', 'f:Map'], ['Arrows(…)', 'f:Arrows']]);
   group('Tiempo y actuadores', [...G.time, ...G.acts].map((n) => [n, 't:' + n]));
   group('Variables', G.vars.map((n) => [n, 't:' + n]));
   group('Vectores y matrices', G.vecs.map((n) => [n + ' (vector)', 't:' + n]));
@@ -6468,6 +6509,7 @@ function editGraph(id, nuevo) {
   const dlg = $('dlgGraph');
   $('grTitle').value = g.title || ''; $('grSeries').value = g.series.join('\n'); $('grN').value = g.n;
   $('grAng').value = g.angles === 'rad' || g.angles === 'deg' ? g.angles : '';
+  { const auto = !!graphData[id]?.fem; $('grEq').checked = auto || !!g.equal; $('grEq').disabled = auto; } // un campo de femsolve siempre va con la misma escala: es la forma de la pieza
   $('grAng').options[0].textContent = 'Del documento (' + (doc.angles === 'rad' ? 'radianes' : 'grados') + ')';
   $('grX').value = fmtG(g.x); $('grY').value = fmtG(g.y); $('grW').value = fmtG(g.w); $('grH').value = fmtG(g.h);
   renderSeriesStyles(); $('grSeries').oninput = () => { clearTimeout(styleTimer); styleTimer = setTimeout(renderSeriesStyles, 250); };
@@ -6493,6 +6535,7 @@ function editGraph(id, nuevo) {
     }
     if (!nuevo) pushUndo();
     Object.assign(doc.graphs[id], nv, { title: $('grTitle').value.trim(), series, axes });
+    if ($('grEq').checked && !$('grEq').disabled) doc.graphs[id].equal = true; else delete doc.graphs[id].equal;
     if ($('grAng').value) doc.graphs[id].angles = $('grAng').value; else delete doc.graphs[id].angles;
     delete graphData[id];
     done = true; dlg.close(); afterChange();

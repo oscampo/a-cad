@@ -289,6 +289,7 @@ function tokenize(src, vars = null, loose = false) {
           if (vars && (ix = indexOfVar(full, vars))) { toks.push({ t: 'idx', base: ix.base, src: ix.src, i, j: i + LL }); i += LL; continue; }
           if (vars && Object.prototype.hasOwnProperty.call(vars, raw) && !vars[raw]?.fn && src[i + LL] === '(') { toks.push({ t: 'var', v: raw, i, j: i + L }); i += L; continue; } // «o0.update(0.5)»: la llamada a un metodo; el «.update» lo toma la regla de abajo
           if (vars?.[raw]?.gen?.k === 'obl') throw new Error(`«${raw}» es una lista y sus elementos no tienen «${normName(m2[0])}» en común (o no es un número ni un texto)`);
+          sinMapa(vars?.[raw], raw, normName(m2[0]));
           if (vars?.[raw]?.gen?.k === 'ob') throw new Error(`«${raw}» es ${vars[raw].gen.cls} y no tiene «${normName(m2[0])}» (atributos: ${Object.keys(vars[raw].gen.f).join(', ')})`);
           if (vars && Object.keys(vars).some((k) => k.startsWith(raw + '.'))) throw new Error(`La biblioteca «${raw}» no tiene «${normName(m2[0])}»`);
         }
@@ -338,6 +339,7 @@ function tokenize(src, vars = null, loose = false) {
     }
     if (c === '.' && last && last.t === 'var' && vars && !vars[last.v]?.fn) { // «o.q» con o un numero, un vector u otra cosa que no es una instancia, o «a.p.z» con a.p una instancia sin «z»
       const mq = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)/.exec(src.slice(i));
+      if (mq) sinMapa(vars[last.v], last.v, normName(mq[1]));
       if (mq && vars[last.v]?.gen?.k === 'ob') throw new Error(`«${last.v}» es ${vars[last.v].gen.cls} y no tiene «${normName(mq[1])}» (atributos: ${Object.keys(vars[last.v].gen.f).join(', ')})`);
       if (mq && Object.prototype.hasOwnProperty.call(vars, last.v)) throw new Error(`«${last.v}» no es una instancia de una clase, no tiene «${normName(mq[1])}»`);
     }
@@ -1342,6 +1344,12 @@ const implicitName = () => {
 };
 // Las propiedades de lo que dibuja una variable (p2.x, s1.L, c.r…), calculadas de lo que pidio el script y no leidas del dibujo: no dependen de
 // que ya se haya regenerado ni pueden formar un lazo. Las mismas que tienen los elementos del dibujo (geo.js).
+// S.vm, un mapa de femsolve: tiene un valor en cada punto, no uno solo
+function sinMapa(x, S, n) {
+  const c = x?.gen?.campos; if (!c) return;
+  const k = Object.keys(c).find((q) => n === q || (n.startsWith(q + '_') && (n.length === q.length + 1 || /^[xyz]$/.test(n.slice(q.length + 1)))));
+  if (k) throw new Error(`«${S}.${k}» es un mapa, con un valor en cada punto: dibújalo en una gráfica, con ${c[k].junto ? 'Arrows' : 'Map'}(${S}.${k}), o pide un número en FEModel, como max(${k})`);
+}
 export function genProps(g) {
   const num = (v) => ({ v, r: false });
   if (g?.k === 'obl') { // una lista de instancias: cada atributo comun es un vector columna (L.x), de numeros con la misma unidad o de cadenas

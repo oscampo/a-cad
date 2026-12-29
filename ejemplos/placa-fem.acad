@@ -5,7 +5,7 @@
   "calc": 2,
   "subs": 1,
   "decimal": ".",
-  "n": 93,
+  "n": 97,
   "pts": {
    "p1": {
     "x": 20,
@@ -294,6 +294,12 @@
    "p92": {
     "x": 20,
     "y": -233.82900000000004,
+    "fixed": true,
+    "auto": false
+   },
+   "p94": {
+    "x": 20,
+    "y": -299.4,
     "fixed": true,
     "auto": false
    }
@@ -591,6 +597,15 @@
     "anchor": "tl",
     "color": "auto",
     "readable": true
+   },
+   "t95": {
+    "pt": "p94",
+    "text": "## Mapas\nEl esfuerzo se concentra arriba y abajo del agujero. La deformada va 50 veces más grande; a trazos, la forma original.",
+    "h": 3.7,
+    "ang": 0,
+    "anchor": "tl",
+    "color": "auto",
+    "readable": true
    }
   },
   "splines": {},
@@ -722,7 +737,31 @@
    "x0": 0,
    "y0": 0
   },
-  "cnd": {}
+  "cnd": {},
+  "graphs": {
+   "g96": {
+    "x": 20,
+    "y": -417.4,
+    "w": 175.9,
+    "h": 98,
+    "title": "Esfuerzo de von Mises",
+    "series": [
+     "Map(S.vm)"
+    ],
+    "n": 100
+   },
+   "g97": {
+    "x": 20,
+    "y": -521.4,
+    "w": 175.9,
+    "h": 98,
+    "title": "Deformada, 50 veces",
+    "series": [
+     "Map(S.vm; 50*S.u)"
+    ],
+    "n": 100
+   }
+  }
  },
  "view": {
   "texts": true,

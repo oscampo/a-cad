@@ -869,7 +869,7 @@ body.nopanel #panel { display: none; }
 <dialog id="dlgGraph"><form method="dialog">
   <button type="button" class="dhelp" data-help-ch="simulaciones" data-help-es="Gráficas" data-help-en="Graphs" title="Ayuda de esta ventana" aria-label="Ayuda de esta ventana">?</button><b>Gráfica</b>
   <label>Título (opcional) <input id="grTitle" autocomplete="off"></label>
-  <label>Relaciones, una por línea: «variable1 vs variable2» (la 1.ª va en el eje vertical). Admiten operaciones, p. ej. «p1.x/p1.y vs t»; al final, «@y2», «@x2» o «@x2 y2» las lleva a los ejes secundarios; un estilo entre comillas elige color, línea y símbolo: «σ vs N "rx"», «Y vs X "o"» (o elígelo abajo); una función de x e y sin «vs» dibuja sus curvas de nivel: «f(x,y)» (niveles automáticos) o «f(x,y)=[1,2,3]» o «f(x,y)=0..0.5..2» (los niveles que eliges); x e y no se definen: sus ventanas son los límites de los ejes<textarea id="grSeries" rows="4" placeholder="MR1 vs t&#10;ML1.d-p1.x vs t @y2"></textarea></label>
+  <label>Relaciones, una por línea: «variable1 vs variable2» (la 1.ª va en el eje vertical). Admiten operaciones, p. ej. «p1.x/p1.y vs t»; al final, «@y2», «@x2» o «@x2 y2» las lleva a los ejes secundarios; un estilo entre comillas elige color, línea y símbolo: «σ vs N "rx"», «Y vs X "o"» (o elígelo abajo); una función de x e y sin «vs» dibuja sus curvas de nivel: «f(x,y)» (niveles automáticos) o «f(x,y)=[1,2,3]» o «f(x,y)=0..0.5..2» (los niveles que eliges); x e y no se definen: sus ventanas son los límites de los ejes; «Map(f(x,y))» la dibuja con colores y «Arrows([-y; x])» dibuja un vector con flechas, también con los resultados de femsolve: «Map(S.vm)»<textarea id="grSeries" rows="4" placeholder="MR1 vs t&#10;ML1.d-p1.x vs t @y2"></textarea></label>
   <div id="grStyles"></div>
   <div id="grVars" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px">
     <select id="grVarSel" aria-label="Insertar una variable, función u objeto en las relaciones"></select>
@@ -878,6 +878,7 @@ body.nopanel #panel { display: none; }
   </div>
   <div id="grAxes"></div>
   <div style="display:flex;gap:8px"><label style="flex:1">Muestras<input id="grN" inputmode="numeric"></label><label style="flex:1.4" title="Cómo lee la gráfica sin, cos, tan y en qué unidad dibuja un ángulo. Las variables de los textos siguen la opción del documento.">Ángulos en<select id="grAng"><option value="">Del documento</option><option value="rad">Radianes</option><option value="deg">Grados</option></select></label></div>
+  <label class="tchk" style="display:flex;gap:8px;align-items:center" title="Un círculo se ve redondo. Con un campo de femsolve va siempre así."><input id="grEq" type="checkbox" style="width:22px;height:22px;min-height:0;flex:none;margin:0">Misma escala en x e y</label>
   <div style="display:flex;gap:8px"><label style="flex:1">x<input id="grX" inputmode="decimal"></label><label style="flex:1">y<input id="grY" inputmode="decimal"></label><label style="flex:1">Ancho<input id="grW" inputmode="decimal"></label><label style="flex:1">Alto<input id="grH" inputmode="decimal"></label></div>
   <div class="actions"><button id="grDel" type="button">Eliminar</button><button id="grCancel" type="button">Cancelar</button><button id="grOk" class="on">Aceptar</button></div>
 </form></dialog>

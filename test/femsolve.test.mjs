@@ -38,7 +38,7 @@ assert.deepEqual(evaluar('fieldnames(m)').strs, Object.keys(st.vals.m.gen.f));
 assert.deepEqual(evaluar('S.σ_{T}').mat, [[317210000], [1890000], [1220000]]);
 assert.equal(evaluar('S.σ_{T}_(2)').value, 1890000);
 assert.equal(evaluar('S.vm_{max}_x').value, 0.216);
-assert.throws(() => evaluar('S.vm'), /no tiene «vm»/);
+assert.throws(() => evaluar('S.vm'), /«S.vm» es un mapa/);
 assert.equal(st.vals['S.σ_{T}'].pu, 'MPa');
 assert.ok(memberNames(st.vals, 'S').some(x => x.name === 'σ_{T}' && x.kind === 'attr'));
 assert.ok(graphVarGroups(d).insts.find(x => x.name === 'S').vals.some(x => x.full === 'S.σ_{T}' && x.vec));

@@ -145,6 +145,29 @@ Una relación **sin «vs»** que usa `x` e `y` (sin definirlas) dibuja las **cur
 
 Una relación de x e y puede ir junto a otras relaciones «y vs x» en la misma gráfica. No se combina con `t` ni con actuadores, y `x` e `y` no pueden estar definidas en el dibujo.
 
+### Mapas de color y flechas
+
+`Map` y `Arrows` dibujan un campo, es decir, algo que tiene un valor en cada punto. Sirven para tus fórmulas y para los [resultados de femsolve](11-archivo-y-exportacion.md#calcular-sin-salir-de-a-cad).
+
+| Se escribe | Se ve |
+|---|---|
+| `Map(x^2+y^2)` | Colores según el valor, con su escala al lado. |
+| `Arrows([-y; x])` | Una flecha en cada punto, con la dirección y la magnitud del vector. |
+| `Map(S.vm)` | El mismo mapa, con un resultado de femsolve: esfuerzo, temperatura, voltaje… |
+| `Arrows(S.E_{c})` | Un campo eléctrico, una corriente o un flujo de calor. |
+| `Map(S.vm; 50*S.u)` | El mapa sobre la pieza deformada. El factor, aquí 50, lo eliges tú. A trazos queda la forma original. |
+| `S.v=[0.2, 0.5, 0.8]` | Curvas de nivel, como con cualquier función. |
+
+- **Varias capas.** Pon una por línea en la misma gráfica. El color queda siempre debajo.
+- **Colores elegidos.** Con `=` escribes los límites entre un color y el siguiente: `Map(S.vm)=0..50..300`. Lo que se sale toma el color del extremo. Sirve para comparar dos mapas con la misma escala.
+- **Escala de color.** Arriba y abajo dice el máximo y el mínimo exactos del campo. Son los mismos de `max(vm)` y `min(vm)`.
+- **Flechas.** La leyenda dice cuánto vale la más larga. Si termina en «o más», las pocas que la superan se dibujan con ese mismo largo: junto a una esquina el campo crece mucho y dejaría a las demás sin verse. *Muestras* cambia cuántas hay, y un estilo elige el color: `Arrows(S.E_{c}) "r"`.
+- **Un vector no tiene un solo color.** Usa su tamaño, `Map(norm(S.u))`, o una componente: `Map(S.u_x)`, `Map(S.σ_(1))`.
+- **Operaciones.** Se combinan con fórmulas de `x` e `y`, por ejemplo para ver cuánto se aparta un resultado de la solución exacta. Ahí `x` e `y` son los números de los ejes.
+- **Misma escala en x e y.** Con un resultado de femsolve la pieza nunca se deforma, y sus ejes van en milímetros reales. En las demás gráficas se elige en sus propiedades.
+
+Por ahora los mapas de femsolve son de regiones planas y de `Steady`, `Iterate` o el último instante de `Transient`. Los de barras, `Harmonic` y `Modes` solo se ven en ONELAB.
+
 ### Ejes y ventana
 
 **Sin límites en x1 y con una x con unidades**, la gráfica se **enfoca sola**: la ventana va de 0 a la mayor de las medidas con esa magnitud que lee la relación, también dentro de sus funciones (con una viga de L = 900 mm, de 0 a 900 mm).

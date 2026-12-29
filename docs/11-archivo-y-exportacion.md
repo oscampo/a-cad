@@ -233,7 +233,8 @@ Es experimental. Debajo del modelo escribe `S:femsolve(m)=`, donde `m` es tu `FE
 - `S` vale 1 al terminar. Si falla vale 0, y `S.error=` dice el motivo.
 - Los resultados se leen como los pediste en la lista de `FEModel`: `S.u(B)=`, `S.N_{BA}=` o `S.max(vm)=`. `S.time=` da los segundos que tardó.
 - La primera vez descarga el motor, unos 8 MB. Después funciona sin conexión.
-- Los mapas solo se ven en ONELAB. Cada dibujo resuelve un solo modelo.
+- Los mapas se ven en una gráfica: `Map(S.vm)` para colores y `Arrows(S.u)` para flechas. Lee [Mapas de color y flechas](09-simulaciones-graficas.md#mapas-de-color-y-flechas). Se guardan con el dibujo.
+- Cada dibujo resuelve un solo modelo. [Abrir el ejemplo](../ejemplos/placa-fem.acad).
 - Un cálculo de más de 5 minutos se detiene. Para detenerlo antes, borra esa línea.
 
 ### Qué lleva el dibujo
