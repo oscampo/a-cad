@@ -32,14 +32,13 @@ El script se detiene si encuentra código AGPL. `salida/licencias/` reúne los a
 
 ## Publicar una versión
 
-La app publicada toma el motor de un release de este repositorio (`motor-1`, `motor-2`…). `motor.json` dice cuál, con su sha256.
-El release lleva también el código fuente exacto: la GPL lo exige mientras se ofrezca el motor. **No borres un release** que use
-una app publicada.
+El motor se publica en un release de este repositorio (`motor-1`, `motor-2`…), junto con su código fuente exacto: la GPL lo exige
+mientras se ofrezca el motor. **No borres un release** que use una app publicada.
 
-1. Compila y pasa `probar.mjs`.
-2. En `salida/`: `tar czf motor-N.tar.gz gmsh getdp licencias`.
-3. Crea el release `motor-N` con ese archivo, `compilar.sh`, `GPL-3.txt` y todo lo que quedó en `src/`. No lo marques como «latest».
-4. Cambia `motor.json` en un PR.
+En GitHub: **Actions → Motor → Run workflow**, rama `main`, y el número. Tarda unos minutos: compila, comprueba los ejemplos y crea el
+release. Si el número ya existe, se detiene. Un PR que cambie la receta también la compila y la comprueba, sin publicar.
+
+La app no cambia hasta que otro PR ponga en `motor.json` la dirección de `motor-N.tar.gz` y su sha256, que sale en `SHA256SUMS`.
 
 ## En el editor
 
