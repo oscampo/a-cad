@@ -1,4 +1,4 @@
-<!-- es: 0086f2b20c -->
+<!-- es: 26c8328f47 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -292,7 +292,7 @@ Nothing is tied to one kind of physics: the regions, the unit of the unknown and
 | Several regions | `v:UnknownFun([Aire; Sustrato]; 1'V)` | Each region is a named fill. Two neighboring regions share the edge and none overlaps another: if one goes inside another, the outer fill has it as a hole. |
 | Material per region | `k:RegionFun([Aire; Sustrato]; [ε_{0}; 9.8*ε_{0}])` | One value per region, in the same order. |
 | Unknown | `T:UnknownFun(Pieza; 1'K)` | A number, or a vector such as `[0; 0; 1'Wb/m]`. A 0 removes that component. |
-| Operators | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` is the dot product and `×` the cross product. |
+| Operators | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` is the dot product and `×` the cross product. `grad(v)` is drawn ∇v. |
 | Conditions | `v(Der) == 1'V`, `v(Der) == const` | `const` is a value equal along the whole edge, which is calculated. `v(Arriba) == v(Abajo)` repeats one edge on the other. `T(Pieza; 0) == 293'K` is the initial value. |
 | To infinity | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | A fill between two circles with the same center. It is used as one more region. The radii are compared with the drawing. |
 | Results | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` gives the total that enters through an edge with a fixed value: the current, the charge, the heat or the force. |

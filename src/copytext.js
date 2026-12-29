@@ -22,7 +22,7 @@ const tall = (n) => /"t":"(frac|mat|sqrt|ss)"/.test(JSON.stringify(n));
 
 // ---- LaTeX ----
 const GREEK_TEX = Object.fromEntries([...Object.entries(GREEK || {}), ...Object.entries(GREEK_UP || {})].map(([k, v]) => [v, '\\' + k + ' ']));
-const SYM_TEX = { '≡': '\\equiv', '≤': '\\le', '≥': '\\ge', '≠': '\\neq', '≈': '\\approx', '→': '\\to', '←': '\\leftarrow', '⇒': '\\Rightarrow', '×': '\\times', '·': '\\cdot', '⋅': '\\cdot', '∞': '\\infty', '±': '\\pm', '∂': '\\partial', '∑': '\\sum', '∏': '\\prod', '∫': '\\int', '∈': '\\in', '∉': '\\notin', '∧': '\\land', '∨': '\\lor', '¬': '\\lnot', '⊕': '\\oplus', '°': '^{\\circ}', '−': '-', '⚠': '\\text{⚠}', '≔': ':=' };
+const SYM_TEX = { '≡': '\\equiv', '≤': '\\le', '≥': '\\ge', '≠': '\\neq', '≈': '\\approx', '→': '\\to', '←': '\\leftarrow', '⇒': '\\Rightarrow', '×': '\\times', '·': '\\cdot', '⋅': '\\cdot', '∞': '\\infty', '±': '\\pm', '∇': '\\nabla', '∂': '\\partial', '∑': '\\sum', '∏': '\\prod', '∫': '\\int', '∈': '\\in', '∉': '\\notin', '∧': '\\land', '∨': '\\lor', '¬': '\\lnot', '⊕': '\\oplus', '°': '^{\\circ}', '−': '-', '⚠': '\\text{⚠}', '≔': ':=' };
 const TEX_FN = new Set(['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'coth', 'arcsin', 'arccos', 'arctan', 'log', 'ln', 'exp', 'det', 'min', 'max', 'lim', 'gcd', 'deg', 'dim', 'ker', 'sup', 'inf', 'arg']);
 const BIG_TEX = { sum: '\\sum', prod: '\\prod', int: '\\int', oint: '\\oint', lim: '\\lim' };
 const texDelim = (c, left) => (c == null || c === '' ? (left ? '\\left.' : '\\right.') : (left ? '\\left' : '\\right') + ({ '{': '\\{', '}': '\\}', '|': '|', '‖': '\\|', '⟨': '\\langle', '⟩': '\\rangle', '⌊': '\\lfloor', '⌋': '\\rfloor', '⌈': '\\lceil', '⌉': '\\rceil' }[c] || c));

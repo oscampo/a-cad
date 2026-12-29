@@ -32,14 +32,16 @@ const matText = (m, fmt = fmtNum) => {
 // Una unidad dentro de una formula: texto recto separado del valor («^2» y «^3» como superindices).
 const unitMath = (u) => ' " ' + u.split('^2').join('²').split('^3').join('³') + '"';
 // Unidades escritas dentro de una expresion («250'N», «3'(m/s)»): se dibujan como unidad, no como «'».
-const showU = (seg) => (seg.includes("'") ? seg.replace(/'\s*(\([^()]*\)|[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*[²³]?)/g, (m, u, at) => {
+// prima(antes): lo de antes de la comilla termina en una función del dibujo, así que «f'(m)» es su derivada en m y no «f en metros», como en el cálculo.
+const showU = (seg, prima = null) => (seg.includes("'") ? seg.replace(/'\s*(\([^()]*\)|[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*[²³]?)/g, (m, u, at) => {
   const v = u.replace(/^\(|\)$/g, '');
   // pegada a un nombre, la comilla es una prima si lo que sigue no es una unidad: «f'(3)», «σ'_(a)» (ver primesAt en expr.js)
-  const keep = () => "'" + showU(m.slice(1)); // una prima: lo que sigue se sigue revisando («S_e'(500'MPa)»: la unidad de dentro si se dibuja)
+  const keep = () => "'" + showU(m.slice(1), prima); // una prima: lo que sigue se sigue revisando («S_e'(500'MPa)»: la unidad de dentro si se dibuja)
+  if (u[0] === '(' && prima?.(seg.slice(0, at))) return keep();
   if (/[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']/.test(seg[at - 1] || '')) { if (u[0] === '(' && !/[A-Za-zµμΩ°%]/.test(v)) return keep(); if (/^\(\s*[ts]\s*\)$/.test(u) && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']/.test(seg[at - 1])) return keep(); /* «v'(t)»: la derivada respecto del tiempo, no «v en toneladas» */ try { parseUnit(v); } catch (e) { return keep(); } }
   return unitMath(v);
 }) : seg);
-// Notacion del calculo al dibujar (lo escrito no cambia): deriv(E; x) -> d/dx E, deriv(E; x; 2) -> d²/dx² E, integral(E; x) -> ∫ E dx.
+// Notacion del calculo al dibujar (lo escrito no cambia): deriv(E; x) -> d/dx E, deriv(E; x; 2) -> d²/dx² E, integral(E; x) -> ∫ E dx, grad(E) -> ∇E.
 // Lo que va dentro se dibuja tambien asi (una derivada de una derivada). E va entre parentesis si no es un nombre, un numero o una llamada.
 const argsAt = (s, open) => { // los argumentos de la llamada cuyo «(» esta en open: { args, end } o null
   const args = []; let d = 0, q = false, from = open + 1;
@@ -54,22 +56,24 @@ const argsAt = (s, open) => { // los argumentos de la llamada cuyo «(» esta en
   return null;
 };
 const atomic = (e) => /^\s*(?:[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']*(?:_\([^()]*\))?(?:\([^()]*\))?(?:_\([^()]*\)|_[A-Za-z0-9]+)?|\d+(?:[.,]\d+)?)\s*$/.test(e); // f(x)_(j), f(x)_j: una llamada con su posicion tambien va sin parentesis
-export function calcNotation(seg) {
-  if (!/(?:deriv|integral|int)\s*[(_]/.test(seg)) return seg;
+// grad: false si el dibujo define algo que se llama «grad». Se escribe \grad y no \nabla para poder copiarlo de vuelta como grad(…).
+export function calcNotation(seg, grad = true) {
+  if (!/(?:deriv|integral|int|grad)\s*[(_]/.test(seg)) return seg;
   // «int_0^1(x^2)dx» e «int(x^2)dx» escritos asi: AsciiMath dibuja «int» como palabra; con «\int», el signo ∫
   seg = seg.replace(/(?<![A-Za-z0-9_\\α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ.])int(?=\s*[_(])/g, '\\int');
-  const re = /(?<![A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ])(deriv|integral)\s*\(/g;
+  const re = /(?<![A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ])(deriv|integral|grad)\s*\(/g;
   let out = '', at = 0, m;
   while ((m = re.exec(seg))) {
     const open = m.index + m[0].length - 1, a = argsAt(seg, open);
     if (!a) break;
     const A = a.args.map((x) => x.trim());
     let rep = null;
-    const body = (e) => { const s2 = calcNotation(e); return atomic(e) ? s2 : '(' + s2 + ')'; };
+    const body = (e) => { const s2 = calcNotation(e, grad); return atomic(e.replace(/_\{[^{}()]*\}/g, '')) ? s2 : '(' + s2 + ')'; };
     if (m[1] === 'deriv' && (A.length === 2 || A.length === 3) && /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']*(?:_\([^()]*\))?$/.test(A[1])) { // la variable puede ser un elemento: x_k, x_(k)
       const n = A.length === 3 ? A[2] : '';
       rep = (n ? `(d^${n})/(d${A[1]}^${n})` : `(d)/(d${A[1]})`) + '\\ ' + body(A[0]); // «\ »: un espacio fino entre la fraccion y lo que se deriva
     } else if (m[1] === 'integral' && A.length === 2 && /^[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*$/.test(A[1])) rep = `\\int ${body(A[0])}\\ d${A[1]}`;
+    else if (m[1] === 'grad' && grad && A.length === 1 && A[0]) { rep = '\\grad ' + body(A[0]); if (/^\s*[\^_]/.test(seg.slice(a.end + 1))) rep = '(' + rep + ')'; } // «grad(v)^2» es (∇v)², no ∇(v²)
     if (rep === null) continue;
     out += seg.slice(at, m.index) + rep; at = a.end + 1; re.lastIndex = a.end + 1;
   }
@@ -85,6 +89,7 @@ const bodyAt = (s, i) => { // el cuerpo que calcNotation dejo en i: un grupo ent
   for (let k = 0; k < 3; k++) { // _(pos), (args), _(pos) | _n en ese orden; mismas formas que atomic()
     if (s[j] === '_' && s[j + 1] === '(') { const c = balanced(s, j + 1); if (c < 0) return null; j = c + 1; }
     else if (s[j] === '(') { const c = balanced(s, j); if (c < 0) return null; j = c + 1; }
+    else if (s[j] === '{' && s[j - 1] === '_') { const c = s.indexOf('}', j); if (c < 0) return null; j = c + 1; }
     else if (s[j] === '_' && /[A-Za-z0-9]/.test(s[j + 1] || '')) { j += 2; while (/[A-Za-z0-9]/.test(s[j] || '')) j++; }
     else break;
   }
@@ -92,7 +97,7 @@ const bodyAt = (s, i) => { // el cuerpo que calcNotation dejo en i: un grupo ent
 };
 // Las llamadas deriv(…) e integral(…) de mas afuera tal como estan escritas en el texto (con el separador del usuario, «,» o «;»), en orden.
 export function sourceCalls(src) {
-  const out = [], re = /(?<![A-Za-z0-9_.α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ])(?:deriv|integral)\s*\(/g;
+  const out = [], re = /(?<![A-Za-z0-9_.α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ])(?:deriv|integral|grad)\s*\(/g;
   let m;
   while ((m = re.exec(src))) { const open = m.index + m[0].length - 1, c = balanced(src, open); if (c < 0) break; out.push(src.slice(m.index, c + 1)); re.lastIndex = c + 1; }
   return out;
@@ -101,14 +106,14 @@ const callKey = (s) => s.replace(/\s+/g, '').replace(/;/g, ',');
 // calls: las llamadas literales del texto (sourceCalls). Si una coincide con lo reconstruido, se copia esa, tal como se escribio (el separador es el del usuario).
 // Si no (o sin calls), queda la reconstruida con «;», que el calculo acepta con cualquier separador decimal.
 export function undoCalcNotation(seg, calls = null, top = true) {
-  if (!/\(d(?:\^|\))|\\int /.test(seg)) return seg;
+  if (!/\(d(?:\^|\))|\\int |\\grad /.test(seg)) return seg;
   const lit = (rec) => { const i = top && calls ? calls.findIndex((c) => callKey(c) === callKey(rec)) : -1; return i < 0 ? rec : calls.splice(i, 1)[0]; };
-  const re = /\(d(?:\^([^)]+))?\)\/\(d([A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'()]*?)(?:\^([^)]+))?\)\\ |\\int /g;
+  const re = /\(d(?:\^([^)]+))?\)\/\(d([A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_'()]*?)(?:\^([^)]+))?\)\\ |\\int |\\grad /g;
   let out = '', at = 0, m;
   while ((m = re.exec(seg))) {
     const b = bodyAt(seg, m.index + m[0].length); if (!b) continue;
     const e = undoCalcNotation(b.e, null, false);
-    if (m[0] === '\\int ') { // \int E\ dx
+    if (m[0] === '\\grad ') { out += seg.slice(at, m.index) + lit(`grad(${e})`); at = re.lastIndex = b.end; } else if (m[0] === '\\int ') { // \int E\ dx
       const t = /^\\ d([A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]+)/.exec(seg.slice(b.end)); if (!t) continue;
       out += seg.slice(at, m.index) + lit(`integral(${e}; ${t[1]})`); at = re.lastIndex = b.end + t[0].length;
     } else {
@@ -279,7 +284,7 @@ function textValue1(doc, t) {
   if (s[0] === '%') return scriptShown(doc, t, s);
   if (t.manual && !t.ran && !t.preview) t = { ...t, preview: true }; // «Ejecución manual»: apagado no calcula nada (tvars.js), asi que se dibuja sin valores, como la vista previa
   const hasSub = s.includes('$') && s.includes('_(');
-  const dn = s.includes('$') && /(?<![A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ])(?:deriv|integral)\s*\(/.test(s); // una ecuacion con derivadas («deriv(y(t),t,2)+y(t)==sin(t)») se dibuja con su notacion (d²/dt²) aunque no calcule nada
+  const dn = s.includes('$') && /(?<![A-Za-z0-9_.α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ])(?:deriv|integral|grad)\s*\(/.test(s); // una ecuacion con derivadas («deriv(y(t),t,2)+y(t)==sin(t)») se dibuja con su notacion (d²/dt²) aunque no calcule nada
   if (!hasSub && !dn && !(s.includes('$') && /[:=`]/.test(s))) return showFlat(s);
   const toks = calcParse(s), pieces = toks.flatMap((tk) => (tk.t === 'math' ? tk.lines.flat() : []));
   const badU = (p) => p.k === 'code' && UDEF_ERR.has(String(p.s).trim()) && unitDefOf(p.s); // definicion de unidad que no vale: ⚠
@@ -305,19 +310,26 @@ function textValue1(doc, t) {
   // numerador entero. Se marca como los nombres con subindice (NM0/NM1). No se tocan: lo que va entre comillas, lo ya marcado, los
   // simbolos con «\», las unidades («'mm»), text(...) y color(...), las palabras de AsciiMath o del calculo (sin, pi, mean…), un nombre
   // pegado a un numero («2e5»), a un punto («p1.x»), seguido de «_» (subindice de AsciiMath) ni el texto de un subindice «_(texto)».
-  const PLAIN_ID = /("[^"]*")|(\uE004[^\uE005]*\uE005)|(\uE002[^\uE003]*\uE003)|((?:color|text)\([^()]*\))|(\\[A-Za-z]+)|('\s*[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*)|(?:_\([^(){}\n]*\))|(?:_\{[^{}()\n]*\})|(?:\^\{[^{}()\n]*\})|((?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_.\\])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_]|\^\{))(?=(\()?)/g;
+  const PLAIN_ID = /("[^"]*")|(\uE004[^\uE005]*\uE005)|(\uE002[^\uE003]*\uE003)|((?:color|text)\([^()]*\))|(\\[A-Za-z]+)|('\s*(?:[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*|\([^()]*\)))|(?:_\([^(){}\n]*\))|(?:_\{[^{}()\n]*\})|(?:\^\{[^{}()\n]*\})|((?<![A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_.\\])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_]|\^\{))(?=(\()?)/g;
   // Las funciones del documento («f(x):…», «area(r):…», las de una biblioteca): su nombre, seguido de «(», se marca como llamada (\uE006) para que
   // «1/f(x)» tome f(x) entero como denominador; un nombre que no es funcion seguido de «(» es un producto.
   let userFns = null;
   const isUserFn = (n) => (userFns ||= new Set([...(st ||= textVars(doc)).defs.filter((d) => d.params).map((d) => d.name), ...Object.values(doc.texts || {}).flatMap((x) => (x.lib?.defs || []).filter((d) => d.params).map((d) => d.name))])).has(n);
+  const FN_END = /([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*(?:_\([^()]*\)|_\{[^{}]*\})?)'*\s*$/;
+  const prima = (antes) => { const m = FN_END.exec(antes.replace(/[\uE004-\uE006]/g, '')); return !!m && isUserFn(normName(m[1])); };
   const wrapPlain = (seg) => seg.replace(PLAIN_ID, (m, ...g) => {
+    if (g[5]?.includes('(')) { // «'(pF/m)» es una unidad y no se marca; «f'(ancho)» es una prima, y lo de dentro sí
+      const at = g.at(-2), v = g[5].replace(/^'\s*\(|\)$/g, ''); if (/[\p{L}\p{N}_']/u.test(seg[at - 1] || '') && /^\s*[ts]\s*$/.test(v)) return m;
+      if (prima(seg.slice(0, at))) return "'" + wrapPlain(m.slice(1));
+      try { parseUnit(v); return m; } catch (e) { return "'" + wrapPlain(m.slice(1)); }
+    }
     const nm = g[6];
     if (!nm || isWord(nm)) return m;
     const call = !!g[7] && isUserFn(nm);
     return nm.length < 2 && !call ? m : NM0 + nm + (call ? '\uE006' : '') + NM1;
   });
   const wrapNames = (seg0) => {
-    const seg = wrapPlain(calcNotation(seg0));
+    const seg = wrapPlain(calcNotation(seg0, !/grad\s*\(/.test(seg0) || !(st ||= textVars(doc)).defs.some((d) => d.name === 'grad')));
     if (!seg.includes('_(') && !seg.includes('_{') && !seg.includes('^{')) return seg;
     subNames ||= new Set([...(st ||= textVars(doc)).names, ...Object.values(doc.texts || {}).flatMap((x) => (x.lib?.defs || []).map((d) => d.name))].filter((n) => n.includes('_('))); // tambien los de las bibliotecas insertadas (UF.Neuber_(steels)_(1,1) como Neuber_(steels)_(1,1))
     // «masa_{total}»: el subindice entre llaves es siempre parte del nombre (no hace falta que se haya definido): nombre en cursiva y subindice recto
@@ -363,12 +375,13 @@ function textValue1(doc, t) {
       return '=' + (r.mat ? matQ(r.mat, r.dim, env, '', null, true, r.mi) : qty(r, env, '', null, true));
     } catch (e) { return '=⚠'; }
   };
-  const piece = (p) => {
+  const piece = (p0) => {
+    const p = p0.k === 'def' && p0.unit?.[0] === '(' && prima(p0.expr) ? { ...p0, expr: p0.expr + "'" + p0.unit, unit: undefined } : p0; // «Z:f'(m)»: una derivada, no «f en metros»
     if (p.k === 'lit') return p.closed ? p.s : '`' + p.s + ' ⚠'; // literal: se dibuja, no se calcula
     if (p.k === 'code') return badU(p) ? wrapNames(p.s) + ' ⚠' : wrapNames(p.s);
-    if (p.k === 'out' && p.sym) return p.pre + (t.valOnly ? '' : outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '-=') + symVal(p) + p.post; // expr== -> expr ≡ resultado
+    if (p.k === 'out' && p.sym) return p.pre + (t.valOnly ? '' : outStr(p.expr, (q) => showU(wrapNames(libPre(q)), prima)) + '-=') + symVal(p) + p.post; // expr== -> expr ≡ resultado
     if (p.k === 'out' && t.valOnly) return p.pre + outVal(p, true).replace(/^("?)“([^”]*)”("?)$/, '$1$2$3') + p.post; // «Mostrar solo el resultado»: expr= -> valor (un tablero, una tabla); una cadena, sin sus comillas
-    if (p.k === 'out') return p.pre + outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '=' + outVal(p, true) + p.post; // expr= -> expr=valor
+    if (p.k === 'out') return p.pre + outStr(p.expr, (q) => showU(wrapNames(libPre(q)), prima)) + '=' + outVal(p, true) + p.post; // expr= -> expr=valor
     if (p.multi) { // «[a, b, c]:[1, 2, 3]»: se dibuja como se escribio, «[a, b, c]:=[1, 2, 3]»; con «=» al final, ademas el vector de lo que valio cada una
       const base = idx, ks = p.multi.map((_, j) => tid + ':' + (base + j)); idx += ks.length; // una definicion por nombre (ver calcStmts)
       const vals = ks.map((k) => (st.bad.has(k) ? null : st.defVal.get(k))), ok = !t.preview && vals.every(Boolean), n0 = normName(p.multi[0]);
@@ -378,7 +391,7 @@ function textValue1(doc, t) {
       const vec = !ok ? '' : same ? matQ([vals.map((v) => v.v)], vals[0].d, { [n0]: vals[0] }, n0, null, true) : '[' + vals.map((v, j) => one(v, normName(p.multi[j]))).join(', ') + ']';
       const lit = same && isMatLiteral(p.expr), un = p.unit && !(lit && vals[0].d) && !(p.eq !== undefined && same && vals[0].d) ? unitMath(p.unit.replace(/^\((.*)\)$/, '$1')) : '';
       if (t.valOnly && p.eq !== undefined) return p.pre + (ok ? vec : '⚠') + p.post;
-      const rhs = lit ? vec : outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (!t.preview && !ok ? ' ⚠' : '');
+      const rhs = lit ? vec : outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)), prima)) + (!t.preview && !ok ? ' ⚠' : '');
       return p.pre + IT0 + '[' + names + ']:=' + IT1 + rhs + un + (p.eq !== undefined && !t.preview && ok && !lit ? '=' + vec : '') + p.post; // un literal ya muestra su valor; si algo falla, el ⚠ ya va tras la formula
     }
     const name = normName(p.name), shown = name.includes('_(') || name.includes('_{') || name.includes('^{') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
@@ -401,9 +414,9 @@ function textValue1(doc, t) {
       const v = p.symq ? symShow(st.symRes.get(dk)) : mx ? matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) : shownVal.replace(/^=/, '');
       return p.pre + v.replace(/^("?)“([^”]*)”("?)$/, '$1$2$3').replace(typeof val?.str === 'string' ? /^"(.*)"$/s : /^$\b/, '$1') + p.post; // una cadena, sin sus comillas
     }
-    return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + (p.formula ? ':-=' : ':=') + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
+    return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + (p.formula ? ':-=' : ':=') + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)), prima)) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
   };
-  const symShow = (res) => (res?.text !== undefined ? outStr(res.text, (q) => showU(wrapNames(q))) : res?.pending ? '…' : '⚠'); // una cadena del resultado («a*"1"») se dibuja como las de la entrada
+  const symShow = (res) => (res?.text !== undefined ? outStr(res.text, (q) => showU(wrapNames(q), prima)) : res?.pending ? '…' : '⚠'); // una cadena del resultado («a*"1"») se dibuja como las de la entrada
   // «expr==»: el resultado simbolico con las variables y funciones de ese punto de la lectura (cuenta como una salida en el orden)
   function symVal(p) {
     if (t.preview) return '';
