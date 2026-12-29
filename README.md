@@ -103,6 +103,7 @@ Otras carpetas y publicación:
 ## Licencia
 
 - **Código:** [MIT](LICENSE). Puedes usarlo, modificarlo y redistribuirlo si conservas el aviso de copyright.
+- **Bibliotecas incluidas:** cada una conserva su licencia. Los textos están en [`public/licencias.txt`](public/licencias.txt), que se arma con `npm run licencias`.
 - **Documentación** (`docs/`, este README y el CHANGELOG): [CC BY 4.0](docs/LICENSE.md). Puedes reutilizarla y adaptarla, también en cursos, si das el crédito correspondiente.
 
 © 2026 Oscar Campo

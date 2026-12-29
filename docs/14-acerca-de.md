@@ -19,6 +19,8 @@ Qué solver resuelve las restricciones, qué bibliotecas usa la app y dónde est
 
 **Otros componentes.** Íconos **Lucide** (licencia ISC) y empaquetado con **Vite** (licencia MIT).
 
+**Licencias.** El código de A-CAD tiene licencia MIT. El texto de la licencia de cada biblioteca incluida está en [licencias de terceros](../public/licencias.txt).
+
 ## Splines en PlaneGCS
 
 Los splines son **B-splines cúbicos nativos de PlaneGCS**. Cada punto del spline queda sobre su nudo. Los polos (los puntos de control de la curva) son incógnitas auxiliares del solver. La curva dibujada es la misma que resuelve el solver.

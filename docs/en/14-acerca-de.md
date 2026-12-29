@@ -1,4 +1,4 @@
-<!-- es: 1af82d8b9a -->
+<!-- es: 70dc172b33 -->
 # 14. About
 
 Which solver solves the constraints, which libraries the app uses, and where the version history is.
@@ -19,6 +19,8 @@ Which solver solves the constraints, which libraries the app uses, and where the
 - FreeCAD: [freecad.org](https://www.freecad.org)
 
 **Other components.** **Lucide** icons (ISC license) and bundling with **Vite** (MIT license).
+
+**Licenses.** The A-CAD code is under the MIT license. The license text of each included library is in [third-party licenses](../../public/licencias.txt).
 
 ## Splines in PlaneGCS
 

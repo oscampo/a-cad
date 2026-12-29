@@ -26,6 +26,7 @@ export function inline(src) {
     if (ex) return `<a href="#" data-example="${ex[1]}">${t}</a>`; // un dibujo de ejemplo: la app lo abre
     const hm = /^(?:\.{1,2}\/)*([\w-]+\.md)(?:#(.*))?$/.exec(u0);
     if (hm && LINKS[hm[1]]) return `<a href="#" data-help="${LINKS[hm[1]]}"${hm[2] ? ` data-topic="${attr(hm[2])}"` : ''}>${t}</a>`; // enlace a otro capitulo del manual
+    const pub = /^(?:\.\.\/)+public\/(.+)$/.exec(u0); if (pub) return `<a href="./${attr(pub[1])}" target="_blank" rel="noopener">${t}</a>`; // un archivo que viaja con la app
     const u = u0.startsWith('../') ? GH + resolveUp(u0) : u0; return (/^https?:/.test(u) ? `<a href="${attr(u.replace(/&amp;/g, '&'))}" target="_blank" rel="noopener">${t}</a>` : t); });
   s = s.replace(/\u0001/g, '<br>').replace(/\u0002(\/?)\u0002/g, '<$1u>').replace(/\u0003(\d+)\u0003/g, (_, n) => '&#' + n + ';');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => '<code>' + esc(codes[+i]) + '</code>');

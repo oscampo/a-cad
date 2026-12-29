@@ -30,8 +30,26 @@ habría que resolver las cotas y regenerar la malla.
 El preparador descarga unos 54 MiB desde [ONELAB Web](https://onelab.info/webapp/build/gmsh.mjs)
 y verifica los tres archivos por SHA-256. Si cambian, se detiene. El punto de entrada
 `gmshWebOnelabSolve` es interno de la aplicación web y puede cambiar.
-Los archivos locales se excluyen de Git. Antes de distribuir el motor hay que revisar
-las licencias de Gmsh, GetDP y sus dependencias. No se modifica la PWA de producción.
+Los archivos locales se excluyen de Git. No se modifica la PWA de producción.
+
+## Licencia del motor
+
+El motor **no** forma parte de A-CAD ni de su licencia MIT. Gmsh y GetDP son GPL 2 o
+posterior, y esta compilación incluye la app web de ONELAB (`contrib/webapp` de Gmsh),
+que es **AGPL 3 o posterior**. Según su
+[LICENSE.txt](https://gitlab.onelab.info/gmsh/gmsh/-/blob/af186b72b/contrib/webapp/LICENSE.txt),
+la sección 13 de la AGPL se aplica al conjunto. También trae OpenCASCADE, PETSc, SLEPc,
+SuiteSparse y otras bibliotecas, cada una con su licencia.
+
+`npm run build:fem` lo descarga para usarlo en tu equipo o en tu red. **No publiques esa
+carpeta `dist/`** sin cumplir antes con la AGPL: entregar su texto, los avisos de las demás
+bibliotecas y, junto al motor, un enlace a su código fuente exacto:
+
+- Gmsh 5.0.0, commit [`af186b72b`](https://gitlab.onelab.info/gmsh/gmsh/-/tree/af186b72b),
+  con el script de compilación en `contrib/webapp/build.sh`.
+- GetDP 4.0.0, commit [`ae72e96c`](https://gitlab.onelab.info/getdp/getdp/-/tree/ae72e96c).
+
+El archivo `onelab-source.zip` de onelab.info no corresponde: trae Gmsh 4.15.2, sin la app web.
 
 ## En el editor
 
