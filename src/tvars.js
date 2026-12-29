@@ -1,7 +1,7 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { leerFem, falloFem, firmaFem } from './femresult.js';
+import { leerFem, falloFem, firmaFem, resultadoFem } from './femresult.js';
 import { compilarFem } from './onelab.js';
 import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
@@ -451,7 +451,7 @@ export const textDefs = (doc) => readingEvents(doc).filter((e) => e.kind === 'de
 // El valor que guarda una variable de texto a partir del resultado de evalDef
 function valOf(r) {
   const u = { ...(r.dim ? { d: r.dim } : {}), ...(r.pu ? { pu: r.pu, pf: r.pf, ...(r.po ? { po: r.po } : {}) } : {}), ...(r.ab ? { ab: 1 } : {}), ...(r.dl ? { dl: 1 } : {}) };
-  return r.str !== undefined ? { str: r.str, ...(r.gen ? { gen: r.gen } : {}) } : r.strs ? { strs: r.strs, ...(r.col ? { col: true } : {}) } : r.cells ? { cells: r.cells } : r.mi ? { mat: r.mat, mi: r.mi, r: false, ...u } : r.mat ? (r.mat.length === 1 ? { vec: r.mat[0], r: false, ...u } : { mat: r.mat, r: false, ...u }) : { v: r.value, r: r.rad, ...u, ...(r.im ? { im: r.im } : {}) }; // un complejo guarda su parte imaginaria (una matriz compleja, siempre como mat + mi) // un vector fila sigue siendo «vec»; el resto de matrices, «mat»
+  return r.str !== undefined ? { str: r.str, ...(r.gen ? { gen: r.gen } : {}) } : r.strs ? { strs: r.strs, ...(r.col ? { col: true } : {}) } : r.cells ? { cells: r.cells } : r.mi ? { mat: r.mat, mi: r.mi, r: false, ...u } : r.mat ? (r.mat.length === 1 ? { vec: r.mat[0], r: false, ...u } : { mat: r.mat, r: false, ...u }) : { v: r.value, r: r.rad, ...(r.gen ? { gen: r.gen } : {}), ...u, ...(r.im ? { im: r.im } : {}) }; // un complejo guarda su parte imaginaria (una matriz compleja, siempre como mat + mi) // un vector fila sigue siendo «vec»; el resto de matrices, «mat»
 }
 // «[a, b, c]:expr»: el elemento i (de n) del resultado, que debe ser un vector fila o columna de n valores (conserva unidad y complejos).
 function pickOf(r, { i, n }) {
@@ -931,13 +931,14 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
           if (!datos.calculo.salidas.length) throw Error('Pide un resultado numérico en FEModel.');
           if (st.models.size !== 1) throw Error('Usa un solo modelo FEM por dibujo.');
           st.fem = datos;
+          st.nombreFem = e.name;
           try { solucion = leerFem(datos, doc.salidaFem); }
           catch { /* salida incompleta: volver a resolver */ }
           if (!solucion) {
             st.antesFem ??= new Map(st.errs);
             const fallo = falloFem(doc);
             solucion = fallo && fallo.firma === firmaFem(datos)
-              ? { v: 0, r: false, fem: { error: { str: fallo.error } } }
+              ? resultadoFem(0, { error: { str: fallo.error } })
               : { str: '…', pendienteFem: true };
           }
         }
@@ -996,7 +997,6 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
     else if (val) {
       dropGen(e.name); cur[e.name] = val; env[e.name] = val; st.defVal.set(k, val); if (e.eq) st.fnEnv.set(k, { ...cur });
       const ks = [], bind = (k2, v) => { cur[k2] = v; env[k2] = v; st.names.add(k2); ks.push(k2); };
-      if (val.fem) for (const [p, v] of Object.entries(val.fem)) bind(e.name + '.' + p, v);
       if (val.gen) { const put = (nm, g) => { for (const [p, v] of Object.entries(genProps(g))) { bind(nm + '.' + p, v); if (v.gen?.k === 'ob') put(nm + '.' + p, v.gen); } }; put(e.name, val.gen); } // una instancia dentro de otra: o.q.k // p2.x, s1.L…: la variable manda sobre un elemento del dibujo con ese nombre
       const mem = e.params ? null : takeMembers(); // rect:pru(p5) → rect.pto2, rect.pto2.x: lo que la funcion dibujo en sus variables locales
       if (mem) for (const [n, m] of Object.entries(mem)) { bind(e.name + '.' + n, m); for (const [p, v] of Object.entries(genProps(m.gen))) bind(e.name + '.' + n + '.' + p, v); }

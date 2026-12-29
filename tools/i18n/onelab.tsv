@@ -237,3 +237,25 @@ curl( ) se aplica a un vector.	curl( ) is applied to a vector.
 «{0}» se escribe con un número: {1}_1 va en x, {2}_2 en y y {3}_3 es la cortante.	«{0}» is written with a number: {1}_1 goes in x, {2}_2 in y and {3}_3 is the shear.
 «{0}» y «{1}» se tocan en {2} y piden valores distintos de «{3}»: ahí GetDP toma uno de los dos.	«{0}» and «{1}» touch at {2} and ask for different values of «{3}»: there GetDP takes one of the two.
 «{0}» no es una fórmula. Se define con dos veces «:», por ejemplo c1::v(Borde) == 0	«{0}» is not a formula. It is defined with «:» twice, for example c1::v(Edge) == 0
+Elementos finitos · GetDP	Finite elements · GetDP
+Abrir ejemplo de placa	Open plate example
+Resuelve un FEModel estacionario. Devuelve 1 al completarse o 0 si falla.	Solves a steady-state FEModel. Returns 1 on success or 0 on failure.
+fieldnames necesita una instancia de una clase.	fieldnames requires a class instance.
+Cálculo cancelado	Calculation canceled
+Usa Steady y pide al menos una salida numérica.	Use Steady and request at least one numeric output.
+No se pudo iniciar el motor FEM.	Could not start the FEM solver.
+ — mapa de ONELAB	 — ONELAB field
+Cálculo automático con $	Automatic calculation with $
+)=$ después del modelo.	)=$ after the model.
+Atributos con fieldnames(	Attributes with fieldnames(
+)= · Salidas con	)= · Outputs with
+Resultados FEM…	FEM results…
+Forzar cálculo	Force recalculation
+Resultado inválido en 	Invalid result at 
+Componente inválida en 	Invalid component at 
+El modelo cambió durante el cálculo. Vuelve a resolver.	The model changed during the calculation. Solve again.
+femsolve necesita un FEModel definido antes en el dibujo.	femsolve needs an FEModel defined earlier in the drawing.
+Usa el nombre de la definición de FEModel.	Use the name of the FEModel definition.
+femsolve admite modelos Steady.	femsolve supports Steady models.
+Pide un resultado numérico en FEModel.	Request a numeric result in FEModel.
+Usa un solo modelo FEM por dibujo.	Use only one FEM model per drawing.

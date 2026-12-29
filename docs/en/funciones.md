@@ -444,6 +444,8 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`strcat(a; b; …)`**: Joins strings, like +. Example: `strcat("A"; "-"; "CAD")=`. Gives: `“A-CAD”`.
 
+- **`fieldnames(o)`**: Returns the attribute names of an instance as a column vector of strings. Type `o.` to choose an attribute or method.
+
 - **`typeof(x)`, `isa(x; "tipo")`**: `typeof` says what arrived in a function. It gives `"number"`, `"string"`, `"strings"`, `"matrix"` or `"complex"`; a drawing object (`"point"`, `"line"`, `"circle"`, `"arc"`, `"ellipse"`, `"spline"`, `"contour"`, `"group"`); a text (`"text"`) or a dimension (`"dimension"`).
 
   `isa` gives 1 if the value is of that type and 0 if not. For an elliptical arc, `typeof` gives `"ellipse"`, the same as for the full ellipse. That is why you should ask for `"earc"` first: `isa(x; "earc")` gives 1 only for an elliptical arc.

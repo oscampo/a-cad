@@ -1570,6 +1570,10 @@ const SF = {
   // typeof(x) dice que es x («point», «line», «circle», «arc», «spline», «contour», «number»…) e isa(x; "tipo") da 1 si lo es y 0 si no: para una funcion
   // que recibe de todo (varargin) y decide segun lo que llega. Un objeto del dibujo (l5, c2, k1) llega a una funcion propia o a typeof por su nombre.
   typeof: { n: [1, 1], f: (A) => ({ str: typeOf(A[0]) }) },
+  fieldnames: { n: [1, 1], f: ([a]) => {
+    if (a?.gen?.k !== 'ob') throw Error('fieldnames necesita una instancia de una clase.');
+    return { strs: Object.keys(a.gen.f), col: true };
+  } },
   isa: { n: [2, 2], f: (A) => { const t = strArg(A[1], 'isa(x; tipo)', 'el tipo'); return { v: (t === 'earc' ? A[0]?.gen?.k === 'el' && A[0].gen.p1?.k === 'pt' : typeOf(A[0]) === t || (A[0]?.gen?.k === 'ob' && !!A[0].gen.ext?.includes(t))) ? 1 : 0, r: false }; } }, // «earc»: un arco eliptico (typeof dice «ellipse» de los dos; el arco tiene p1 y p2)
   // traces(valor; "etiqueta"): el mismo valor, y una fila en el panel Rastro (etiqueta, valor): para ver valores dentro de un script o de una funcion sin cambiar el resultado
   traces: { n: [1, 2], f: (A) => {
@@ -2288,7 +2292,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     let b = expr();
     if ((a.cells || b.cells || a.strs || b.strs) && (k.v === '==' || k.v === '!=')) return eqCells(a, b, k.v === '=='); // matrices con texto: elemento a elemento, 0 o 1 (para find(M == "[Vie]"))
     if (a.cells || b.cells) { a = nc(a, k.v); b = nc(b, k.v); }
-    if (a?.gen?.k === 'ob' || b?.gen?.k === 'ob' || a?.gen?.k === 'obl' || b?.gen?.k === 'obl') { // instancias de una clase (y listas de ellas): igualdad estructural (la misma clase y cada atributo igual, con la tolerancia de los numeros); no el texto con que se muestran
+    if (isOb(a) || isOb(b) || a?.gen?.k === 'obl' || b?.gen?.k === 'obl') { // instancias de una clase (y listas de ellas): igualdad estructural (la misma clase y cada atributo igual, con la tolerancia de los numeros); no el texto con que se muestran
       if (k.v !== '==' && k.v !== '!=') throw new Error(`Las instancias de una clase se comparan con == y !=, no con «${k.v}»`);
       return { v: objEq(a, b) === (k.v === '==') ? 1 : 0, r: false };
     }
@@ -2989,7 +2993,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     if (scope) for (const [gn, lf] of Object.entries(f.lib)) {
       const w = { params: lf.fn.params, body: lf.fn.body }; Object.defineProperty(w, 'lib', { value: f.lib }); Object.defineProperty(w, 'env', { value: scope }); local[gn] = { fn: w };
     }
-    const keep = (a) => a.fnv ? { fn: a.fnv.fn } : a.cells ? { cells: a.cells } : isS(a) ? { ...a } : isM(a) ? wd({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}) }, a.d) : { v: a.v, ...(a.im ? { im: a.im } : {}), r: !!a.r, d: a.d };
+    const keep = (a) => a.gen?.numeric ? { ...a } : a.fnv ? { fn: a.fnv.fn } : a.cells ? { cells: a.cells } : isS(a) ? { ...a } : isM(a) ? wd({ mat: a.m, ...(a.mi ? { mi: a.mi } : {}) }, a.d) : { v: a.v, ...(a.im ? { im: a.im } : {}), r: !!a.r, d: a.d };
     if (va) local.varargin = { args: A.slice(nFix).map(keep), loc: true };
     local.nargin = { v: A.length, r: false, loc: true };
     const prevGen = f.params.slice(0, nFix).map((q) => local[q]?.gen); // lo que valian los parametros (variables del dibujo con el mismo nombre) antes de ponerles el valor
@@ -3019,7 +3023,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     if (!mn) throw new Error(`«${(a?.gen?.k === 'ob' ? a : b).gen.cls}» no define el operador «${o}» (método ${(a?.gen?.k === 'ob' ? a : b).gen.cls}.${a?.gen?.k === 'ob' ? m : 'r' + m})`);
     return callUser(mn, [a, b]);
   };
-  const isOb = (x) => x?.gen?.k === 'ob';
+  const isOb = (x) => x?.gen?.k === 'ob' && !x.gen.numeric; // el estado FEM conserva sus operadores numéricos
   function expr() {
     let a = term();
     while (isOp('+') || isOp('-')) {
@@ -3406,6 +3410,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     }
     if (k.t === 'var') {
       const x = vars[k.v];
+      if (x.gen?.numeric) return { v: x.v, r: false, gen: x.gen };
       if (x.unset) throw new Error(`«${k.v}» se usa antes de darle un valor (dentro del programa: ${k.v}:valor)`);
       if (typeof x.str === 'string') return x.gen ? { str: x.str, gen: x.gen } : { str: x.str };
       if (x.strs) return { strs: x.strs, ...(x.col ? { col: true } : {}) };
@@ -3576,7 +3581,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     return { mat: res.m, ...(res.mi ? { mi: res.mi } : {}), value: NaN, rad: false, dim: res.d };
   }
   if (!Number.isFinite(res.v) || (res.im !== undefined && !Number.isFinite(res.im))) throw new Error('El resultado no es un número');
-  return { value: res.v, ...(res.im ? { im: res.im } : {}), rad: res.r, dim: res.d, ...(res.dl ? { dl: 1 } : {}) };
+  return { value: res.v, ...(res.gen?.numeric ? { gen: res.gen } : {}), ...(res.im ? { im: res.im } : {}), rad: res.r, dim: res.d, ...(res.dl ? { dl: 1 } : {}) };
 }
 
 // ¿Lo que sigue es el nombre de archivo de rfile(…) (justo tras «rfile(») o de wfile(valor, …) (justo tras su primera coma)?

@@ -62,8 +62,12 @@ directa en un texto. Aún no se ejecuta dentro de bucles ni de funciones.
   `S.nodes` para los nodos de Gmsh y `S.elements` para los elementos de la dimensión
   del modelo. Para obtenerlas en un dibujo resuelto con la versión anterior,
   fuerza el cálculo una vez.
-- El diálogo enumera las propiedades disponibles. En la placa, la tercera salida
-  es σ(T) y `S.r3_1` es su primera componente. La cuarta es `max(vm)` y se lee con
+- Escribe `S.` en una fórmula para explorar sus atributos. `typeof(S)=` devuelve
+  `"FEMResult"` y `fieldnames(S)=` enumera los atributos disponibles.
+  `S.results=` muestra los nombres de las salidas en el orden de FEModel.
+  La r de `r3` significa resultado y el índice empieza en 1.
+- En la placa, `S.r3=` devuelve σ(T) como vector columna en MPa.
+  `S.r3_1` y `S.r3_(1)` dan la primera componente. La cuarta es `max(vm)` y se lee con
   `S.r4`. Si reordenas las salidas, revisa las referencias. Los mapas conservan su
   posición en la lista pero todavía no se representan en el lienzo.
 

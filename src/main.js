@@ -5583,7 +5583,7 @@ const GROUPS = {
   file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fLoad', 'folder-open', 'Abrir…'], ['fRecent', 'folder-open', 'Recientes…'], ['fSave', 'save', 'Guardar (.acad)'],
     ['-', null, 'GitHub'], ['ghOpen', 'gh-open', 'Abrir de GitHub…'], ['ghSave', 'gh-save', 'Guardar en GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'],
     ['-', null, 'Insertar'], ['fImg', 'image-plus', 'Insertar imagen…'], ['libIns', 'library', 'Insertar biblioteca…'],
-    ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ...(import.meta.env.MODE === 'fem' ? [['fFem', 'onelab', 'Resultados FEM…']] : []), ['fExport', 'export', 'Exportar…']],
+    ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ['fExport', 'export', 'Exportar…']],
   spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'offset', 'Equidistante…']],
   sel: [['select', 'select', 'Seleccionar y arrastrar (V)'], ['filter', 'filter', 'Filtrar la selección…']],
   line: [['line', 'line', 'Línea (L)'], ['vector', 'vector', 'Vector: línea con flecha y magnitud (W). Con una línea seleccionada, la convierte en vector'], ['mline', 'mline', 'Línea de punto medio (M)'], ['cline', 'cline', 'Línea constructiva (K)']],
@@ -5595,6 +5595,7 @@ const GROUPS = {
   corner: [['fillet', 'fillet', 'Redondeo (F): toca una esquina, o dos elementos, y teclea el radio'], ['chamfer', 'chamfer', 'Chaflán: toca una esquina y teclea la distancia']],
   clip: [['copy', 'copy', 'Copiar la selección (Ctrl+C)'], ['paste', 'paste', 'Pegar: toca el punto donde va el centro de lo copiado (Ctrl+V)'], ['copyUni', 'copy-uni', 'Copiar los textos seleccionados, con sus resultados, como texto legible (x⁵ − 10x³ + 15x) para un correo o un post', 'Copiar legible'], ['copyTex', 'copy-tex', 'Copiar los textos seleccionados, con sus resultados, en LaTeX (Overleaf, GitHub, foros con fórmulas)', 'Copiar LaTeX'], ['copyAcad', 'copy-acad', 'Copiar los textos seleccionados, con sus resultados, en la escritura de A-CAD (para pegarlos en otro dibujo)', 'Copiar A-CAD']],
 };
+if (import.meta.env.MODE === 'fem') GROUPS.file.splice(GROUPS.file.findIndex(([id]) => id === 'fExport'), 0, ['fFem', 'onelab', 'Resultados FEM…']);
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
 const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fFem', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'fOnelab', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);

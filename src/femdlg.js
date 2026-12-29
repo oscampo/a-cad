@@ -90,12 +90,20 @@ export function abrirFem(doc, motor, ejemplo) {
   go.disabled = true;
   try {
     const datos = exportOnelab(doc, 'modelo', { resolver: true });
-    const { modelo, salidas } = datos.calculo;
-    const res = vigente(doc, datos), fallo = falloFem(doc);
-    const lista = salidas.map(({ nm, etiqueta, unidad }) =>
-      'S.' + nm + ' · ' + etiqueta + (res ? ' = ' + Number(doc.salidaFem.valores[nm].toPrecision(7)) : '') + ' ' + unidad);
+    const base = textVars(doc).nombreFem || 'S';
+    const f = vigente(doc, datos)?.gen.f, fallo = falloFem(doc);
+    const lista = datos.resultados.map(({ nombre, clave, mapa, unidad }, i) => {
+      if (mapa) return (i + 1) + ' · ' + nombre + ' — mapa de ONELAB';
+      const v = f?.[clave], fmt = x => Number((x / (v.pf || 1)).toPrecision(7));
+      const valor = !v ? '' : ' = ' + (v.mat ? '[' + v.mat.map(([x]) => fmt(x)).join('; ') + ']' : fmt(v.v));
+      return base + '.' + clave + ' · ' + nombre + valor + ' ' + unidad;
+    });
+    for (const k of ['nodes', 'elements', 'time']) {
+      if (f?.[k]) lista.push(base + '.' + k + ' = ' + f[k].v + (k === 'time' ? ' s' : ''));
+    }
     const estado = motor.enCurso() ? 'Calculando…' : fallo?.firma === firmaFem(datos) ? fallo.error : '';
-    msg.textContent = [estado, 'Cálculo automático con $S:femsolve(' + modelo + ')=$ después del modelo.', ...lista, ...datos.avisos].filter(Boolean).join('\n');
+    msg.textContent = [estado, 'Cálculo automático con $' + base + ':femsolve(' + datos.calculo.modelo + ')=$ después del modelo.',
+      'Atributos con fieldnames(' + base + ')= · Salidas con' + ' ' + base + '.results=', ...lista, ...datos.avisos].filter(Boolean).join('\n');
     go.disabled = false;
     const detener = motor.enCurso();
     go.textContent = detener ? 'Detener' : 'Forzar cálculo';
