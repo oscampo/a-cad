@@ -300,7 +300,7 @@ El primer dato de `FEModel` dice cómo se resuelve:
 
 | Paso | Qué hace |
 |---|---|
-| `Steady(Ec)` | Sin cambios en el tiempo. Es lo mismo que escribir solo `Ec`. |
+| `Steady(Ec)` | Sin cambios en el tiempo. Da los mismos valores que escribir solo `Ec`. En las barras cambia lo que se muestra: ver [Cómo se ve cada resultado](#cómo-se-ve-cada-resultado). |
 | `Harmonic(Ec; 50'Hz)` | A una frecuencia. La unidad imaginaria es `1i`, y un valor sale con su parte real y su parte imaginaria. |
 | `Transient(Ec; [0; 10's]; 1's)` | Paso a paso en el tiempo: el intervalo y lo que dura cada paso. |
 | `Modes(Ec; 6)` | Los primeros modos propios y su frecuencia. La ecuación lleva `deriv(u; t; 2)`. |
@@ -311,6 +311,22 @@ Varias ecuaciones en una lista se resuelven juntas: `Steady([E1; E2])`. Varios p
 - Antes de confiar en un modelo propio, pruébalo con un caso que tenga fórmula conocida. La app revisa las unidades y la forma, no si la ecuación describe lo que quieres.
 - En el borde entre dos materiales, un esfuerzo o un campo puede tener dos valores. Si pides el valor en un punto de ese borde, sale el de uno de los lados.
 - En `Modes`, los modos de una pieza sin apoyos y las frecuencias muy altas pueden necesitar otros datos de búsqueda: se cambian en el archivo `eigen.par` del `.zip`.
+
+### Cómo se ve cada resultado
+
+La lista de resultados de `FEModel` dice qué mostrar. La forma de mostrarlo la elige la app, según lo que da cada resultado:
+
+| Resultado | Ejemplo | Cómo se ve |
+|---|---|---|
+| Un número en cada punto | `v`, `T`, `norm(E_{c})` | Un mapa de colores. |
+| Un vector | `grad(v)`, `curl(a)`, `-k*grad(T)` | Flechas. Para ver su tamaño en colores, pide también `norm( )`. |
+| Una incógnita que es un vector de longitudes | `u` | La pieza deformada, exagerada para que se note. El color y la escala dan el valor real. |
+| Esfuerzos y deformaciones | `σ`, `ε(u)` | Un mapa por componente. |
+| Un valor | `T(Q)`, `max(vm)`, `reaction(v; Der)` | Un número en el panel. |
+
+Al abrir se ve el primer mapa de la lista. Los demás se encienden en **Post-processing**. Si cambias el estilo en ONELAB, no queda guardado en el dibujo.
+
+**La forma deformada de unas barras.** Con la ecuación sola, `FEModel(Ec; …)`, las barras dan la fuerza de cada una como número en el panel, y `u` no se puede pedir como mapa. Con el paso escrito es al revés: `m:FEModel(Steady(Ec); [c1; c2]; [u; u(B); N; σ]; 1/10)` dibuja la forma deformada, pero `N` y `σ` salen solo como mapa y no aparece la comprobación de los dos trabajos. Para tener todo a la vez, deja `Ec` sola y copia los dos bloques de código de GetDP del ejemplo de la grúa.
 
 ### Código de GetDP
 
