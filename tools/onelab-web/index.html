@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A-CAD · Placa con agujero</title>
+<style>
+  body { margin: auto; max-width: 780px; padding: 5vh 5vw; font: 16px/1.5 system-ui; color: #173045; background: #f4f7fa }
+  h1 { margin: .3em 0; line-height: 1.1 }
+  strong { color: #00695e }
+  form, footer { display: flex; gap: 12px; flex-wrap: wrap; align-items: end }
+  input, button { display: block; font: inherit; border: 1px solid #aec0ce; padding: 9px; border-radius: 6px; background: white; color: inherit }
+  input { width: 6em }
+  button { cursor: pointer }
+  button[type=submit] { background: #00695e; color: white }
+  :disabled { opacity: .55; cursor: default }
+  progress, table { width: 100%; accent-color: #00695e }
+  table { border-collapse: collapse; background: white; font-variant-numeric: tabular-nums }
+  th, td { padding: .5em; text-align: right; border-bottom: 1px solid #dae4ed }
+  th { position: sticky; top: 0; background: #e7eff5 }
+  section { overflow: auto; max-height: 42vh; margin: 1em 0 }
+  output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 1em }
+  small { display: block; margin-top: 1em }
+</style>
+<strong>A-CAD / Laboratorio FEM</strong>
+<h1>Placa con agujero</h1>
+<p>Varía la tracción horizontal y mide el esfuerzo σ₁ en T. Con 100 MPa se esperan unos 317 MPa. El modelo elástico lineal predice una razón σ₁/p constante.</p>
+<form>
+  <label>De (MPa)<input name="inicio" type="number" min="1" max="100" value="100" required></label>
+  <label>A (MPa)<input name="fin" type="number" min="1" max="100" value="50" required></label>
+  <label>Casos<input name="n" type="number" min="2" max="100" value="3" required></label>
+  <button type="submit">Resolver</button>
+  <button type="button" id="stop" disabled>Detener</button>
+</form>
+<output aria-live="polite">Listo para calcular en este dispositivo.</output>
+<progress value="0" max="1"></progress>
+<section>
+<table>
+<thead><tr><th>p (MPa)</th><th>σ₁(T) (MPa)</th><th>σ₁/p</th><th>GetDP (ms)</th><th>WASM (MiB)</th></tr></thead>
+<tbody></tbody>
+</table>
+</section>
+<footer><button id="csv" disabled>Descargar CSV</button><button id="offline">Guardar para uso sin conexión</button></footer>
+<small>La memoria indica la capacidad lineal del módulo WASM. El tiempo por caso excluye la inicialización y el mallado. Prototipo local con Gmsh y GetDP de <a href="https://onelab.info/webapp/">ONELAB</a>.</small>
+<script type="module" src="./panel.mjs"></script>
+</html>
