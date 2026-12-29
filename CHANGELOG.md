@@ -5,7 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
-- **Calcular el modelo dentro de A-CAD, experimental**: `S:femsolve(m)` resuelve un `FEModel` con Gmsh y GetDP en el navegador y deja los resultados en `S`, como `S.u(B)` o `S.max(vm)`. Se recalcula al cambiar el modelo y se guarda con el dibujo. La app publicada **no trae el motor**: ahí muestra ⚠ y se exporta a ONELAB como antes. Para usarlo hay que compilar en el equipo (`tools/motor/README.md`).
+- **Calcular el modelo dentro de A-CAD, experimental**: `S:femsolve(m)` resuelve un `FEModel` con Gmsh y GetDP en el navegador y deja los resultados en `S`, como `S.u(B)` o `S.max(vm)`. Se recalcula al cambiar el modelo y se guarda con el dibujo. El motor se descarga la primera vez que se usa (unos 8 MB) y después sirve sin conexión. Un cálculo de más de 5 minutos se detiene. Gmsh y GetDP son programas aparte, con licencia GPL.
 - **Licencias de terceros**: el texto de la licencia de cada biblioteca incluida viaja con la app y se abre desde **Ayuda → Acerca de**.
 - **Fórmulas, atributos con subíndice**: `S.σ_{T}` y `S.vm_{max}` leen un atributo cuyo nombre lleva llaves.
 - **Exportar a ONELAB, cualquier ecuación en 2D**: varias regiones con distinto material (`RegionFun`), cualquier incógnita con su unidad (voltaje, temperatura, potencial magnético), varias ecuaciones juntas o por turnos, y el paso escrito aparte: `Steady`, `Harmonic`, `Transient`, `Modes` e `Iterate`. También un valor constante pero desconocido en un borde (`v(Der) == const`), bordes periódicos, la reacción total (`reaction(v; Der)`) y el aro que alcanza el infinito (`InfiniteShell`). Ejemplo: `microcinta-onelab.acad`.

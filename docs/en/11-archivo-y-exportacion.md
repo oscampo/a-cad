@@ -1,4 +1,4 @@
-<!-- es: fec8b3203e -->
+<!-- es: a2144d7f5d -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -226,6 +226,16 @@ The file has two groups, "cut" and "mark". Dimensions, texts, points and fills a
 
 - **ONELAB web app** (in the browser, also on the iPad): open `onelab.info/webapp/onelab.html`, use «Open model» and choose the `.zip`.
 - **ONELAB installed**: unzip the `.zip` and open the `.pro`.
+
+### Solving without leaving A-CAD
+
+This is experimental. Below the model write `S:femsolve(m)=`, where `m` is your `FEModel`. A-CAD solves it with Gmsh and GetDP, the same programs ONELAB uses, and solves it again when you change the model.
+
+- `S` is 1 when it finishes. If it fails it is 0, and `S.error=` gives the reason.
+- Read the results as you asked for them in the `FEModel` list: `S.u(B)=`, `S.N_{BA}=` or `S.max(vm)=`. `S.time=` gives the seconds it took.
+- The first time it downloads the engine, about 8 MB. After that it works offline.
+- Maps are only shown in ONELAB. Each drawing solves a single model.
+- A calculation longer than 5 minutes is stopped. To stop it earlier, delete that line.
 
 ### What the drawing needs
 

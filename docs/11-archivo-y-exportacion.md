@@ -226,6 +226,16 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 - **Web app de ONELAB** (en el navegador, también en el iPad): abre `onelab.info/webapp/onelab.html`, usa «Open model» y elige el `.zip`.
 - **ONELAB instalado**: descomprime el `.zip` y abre el `.pro`.
 
+### Calcular sin salir de A-CAD
+
+Es experimental. Debajo del modelo escribe `S:femsolve(m)=`, donde `m` es tu `FEModel`. A-CAD lo resuelve con Gmsh y GetDP, los mismos programas de ONELAB, y vuelve a calcular cuando cambias el modelo.
+
+- `S` vale 1 al terminar. Si falla vale 0, y `S.error=` dice el motivo.
+- Los resultados se leen como los pediste en la lista de `FEModel`: `S.u(B)=`, `S.N_{BA}=` o `S.max(vm)=`. `S.time=` da los segundos que tardó.
+- La primera vez descarga el motor, unos 8 MB. Después funciona sin conexión.
+- Los mapas solo se ven en ONELAB. Cada dibujo resuelve un solo modelo.
+- Un cálculo de más de 5 minutos se detiene. Para detenerlo antes, borra esa línea.
+
 ### Qué lleva el dibujo
 
 Esta sección y la siguiente explican las barras. Lo que cambia en una placa está en [Placas](#placas), y lo demás en [Otras ecuaciones](#otras-ecuaciones).

@@ -23,7 +23,8 @@ jobs:
       - name: Documentación y traducciones (con explicación de cómo arreglarla)
         run: node tools/docs-guard.mjs --explain
       - run: npm test
-      - run: npm run build
+      # Con el motor de femsolve: lo descarga del release que dice tools/motor/motor.json y comprueba su sha256
+      - run: npm run build:fem
       # Las vistas previas de ramas (preview.yml) viven en la rama «previews»; se publican junto a main, en /preview/<rama>/. Sin esa rama, no pasa nada.
       - uses: actions/checkout@v4
         continue-on-error: true
