@@ -243,9 +243,9 @@ Esta sección y la siguiente explican las barras. Lo que cambia en una placa est
 | Incógnita | `u:UnknownFun(Barras; [1'mm; 1'mm])` | El desplazamiento de cada punto del grupo `Barras`: dos componentes, x y y, cada una con su unidad. También vale `[1; 1]'mm`. |
 | Prueba | `w:TestFun(u)` | El desplazamiento imaginario que multiplica cada término de la ecuación. |
 | Ecuación | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | Lo que va dentro de la integral lleva paréntesis. |
-| Apoyos | `c1::u(A) == 0` | Uno por punto. También `c2::u_y(C) == 0` (rodillo) o `c3::u_y(B) == -2'mm`. |
+| Apoyos | `c1::u(A) == 0` | En un punto o en un borde. También `c2::u_y(C) == 0` (rodillo) o `c3::u_y(B) == -2'mm`. |
 | Resultados | `N::E_{al}*A_{b}*ε(u)` | Opcionales. La unidad se elige al final: `σ::E_{al}*ε(u)'MPa`. |
-| Modelo | `m:FEModel(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)` | Junta todo: ecuación, apoyos, resultados y escala. Sin escala, vale 1. |
+| Modelo | `m:FEModel(Steady(Ec); [c1; c2]; [u; N; σ; u(B)]; 1/10)` | Junta todo: cómo se resuelve la ecuación, apoyos, resultados y escala. Sin escala, vale 1. |
 
 - Los nombres (`u`, `w`, `Ec`, `c1`, `N`, `m`) los eliges tú. `UnknownFun`, `TestFun` y `FEModel` se escriben así, con sus mayúsculas. Cada parte se define antes de usarla, en el orden de lectura.
 - `u`, `w` y `m` se definen con un `:`. La ecuación, los apoyos y los resultados son fórmulas y llevan dos, `::`.
@@ -269,16 +269,16 @@ La región del modelo es un **relleno con nombre**. Lo rellenado es material, y 
 | Ecuación | `Ec::int_(Placa) (ε(w)^T*D*ε(u)*t) == int_(Der) (p^T*w*t)` | `t` es el espesor y va en los dos lados. `p` es la carga por área, un vector: `p:[100; 0]'MPa`. |
 | Apoyos | `c1::u_x(Izq) == 0` | En un borde o en un punto. |
 | Esfuerzos | `σ::D*ε(u)'MPa` | `σ_1` va en x, `σ_2` en y, y `σ_3` es la cortante. |
-| Modelo | `m:FEModel(Ec; [c1; c2]; [σ; vm; σ(T); max(vm); u]; 1/2)` | Igual que en las barras. |
+| Modelo | `m:FEModel(Steady(Ec); [c1; c2]; [σ; vm; σ(T); max(vm); u]; 1/2)` | Igual que en las barras. |
 
 - `ε(u)` es el vector `[ε_x; ε_y; γ_xy]`. La cortante es el ángulo completo.
-- El vector de la izquierda de un producto va transpuesto: `ε(w)^T*D*ε(u)`.
+- El vector de la izquierda de un producto se escribe transpuesto, `ε(w)^T*D*ε(u)`, o con el producto punto.
 - Qué se puede pedir: `σ` o `vm` dan un mapa, `σ(T)` da el valor en el punto `T`, `max(vm)` da el mayor valor y su lugar, y `u` da la placa deformada. También valen `min( )`, `abs( )` y `sqrt( )`.
 - Al terminar, ONELAB muestra el primer mapa. Los demás se encienden en su panel, en **Post-processing**. Las líneas de la malla quedan ocultas para que se vea el color: vuelven con **Options → Mesh → 2D element edges**.
 - El esfuerzo de von Mises es una fórmula más: `vm::sqrt(σ_1^2-σ_1*σ_2+σ_2^2+3*σ_3^2)`.
 - La ecuación también acepta peso (`int_(Placa) (b^T*w*t)`), temperatura (`D*(ε(u)-ε_{0})`), una fuerza en un punto (`F*w(B)`) y un borde sobre resortes (`int_(Izq) (k*u_x*w_x*t)`).
 
-**Qué tan exacto es.** Depende de la malla. En el panel de ONELAB, **Malla** tiene dos datos: el tamaño de los elementos y cuántos caben en una vuelta de un arco. En el ejemplo, el esfuerzo junto al agujero queda a menos de 1 % de la fórmula de manual. Para otra pieza, repite el cálculo con elementos más pequeños: si el valor casi no cambia, sirve. Si sigue subiendo, está en una esquina que entra en el material, en el extremo de un borde fijo o en una fuerza aplicada en un punto. Ahí el esfuerzo no tiene un valor. Una esquina se resuelve redondeándola con un arco; en los otros dos casos, lee el esfuerzo lejos de ese sitio.
+**Qué tan exacto es.** Depende de la malla. En el panel de ONELAB, **Malla** tiene dos datos: el tamaño de los elementos y cuántos caben en una vuelta de un arco. En el ejemplo, el esfuerzo junto al agujero queda a cerca de 1 % de la fórmula de manual. Para otra pieza, repite el cálculo con elementos más pequeños: si el valor casi no cambia, sirve. Si sigue subiendo, está en una esquina que entra en el material, en el extremo de un borde fijo o en una fuerza aplicada en un punto. Ahí el esfuerzo no tiene un valor. Una esquina se resuelve redondeándola con un arco; en los otros dos casos, lee el esfuerzo lejos de ese sitio.
 
 **Qué no hace todavía:** una presión perpendicular a un borde curvo, una placa que se dobla fuera de su plano y piezas en 3D.
 
@@ -296,11 +296,11 @@ Nada está atado a una física: cambian las regiones, la unidad de la incógnita
 | Hasta el infinito | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | Un relleno entre dos círculos con el mismo centro. Se usa como una región más. Los radios se comparan con el dibujo. |
 | Resultados | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` da el total que entra por un borde con valor fijo: la corriente, la carga, el calor o la fuerza. |
 
-El primer dato de `FEModel` dice cómo se resuelve:
+El primer dato de `FEModel` dice cómo se resuelve. Siempre se escribe:
 
 | Paso | Qué hace |
 |---|---|
-| `Steady(Ec)` | Sin cambios en el tiempo. Da los mismos valores que escribir solo `Ec`. En las barras cambia lo que se muestra: ver [Cómo se ve cada resultado](#cómo-se-ve-cada-resultado). |
+| `Steady(Ec)` | Sin cambios en el tiempo. |
 | `Harmonic(Ec; 50'Hz)` | A una frecuencia. La unidad imaginaria es `1i`, y un valor sale con su parte real y su parte imaginaria. |
 | `Transient(Ec; [0; 10's]; 1's)` | Paso a paso en el tiempo: el intervalo y lo que dura cada paso. |
 | `Modes(Ec; 6)` | Los primeros modos propios y su frecuencia. La ecuación lleva `deriv(u; t; 2)`. |
@@ -326,11 +326,14 @@ La lista de resultados de `FEModel` dice qué mostrar. La forma de mostrarlo la 
 
 Al abrir se ve el primer mapa de la lista. Los demás se encienden en **Post-processing**. Si cambias el estilo en ONELAB, no queda guardado en el dibujo.
 
-**La forma deformada de unas barras.** Con la ecuación sola, `FEModel(Ec; …)`, las barras dan la fuerza de cada una como número en el panel, y `u` no se puede pedir como mapa. Con el paso escrito es al revés: `m:FEModel(Steady(Ec); [c1; c2]; [u; u(B); N; σ]; 1/10)` dibuja la forma deformada, pero `N` y `σ` salen solo como mapa y no aparece la comprobación de los dos trabajos. Para tener todo a la vez, deja `Ec` sola y copia los dos bloques de código de GetDP del ejemplo de la grúa.
+**Solo sale lo que pides.** La app no agrega resultados por su cuenta. Estos se escriben igual en cualquier modelo:
+
+- **El valor medio en una parte**: `N_{BA}::(int_(BA) (N))/(int_(BA) (1))`. En una barra es su fuerza, como número en el panel.
+- **Una comprobación de energía**: `W_{i}::int_(Barras) (N*ε(u))` y `W_{e}::F*u(B)`. Son el trabajo que guarda la estructura y el de la carga, y tienen que dar lo mismo si los apoyos no se mueven.
 
 ### Código de GetDP
 
-Es opcional. Lo que la ecuación no alcanza a decir, como dibujar la forma deformada, se escribe como código de GetDP: un renglón **GetDP Operation:** y debajo un bloque de código. Pasa tal cual al `.pro`. Las partes son Group, Function, Constraint, Equation, Quantity y Operation; con **GetDP:** a secas, va al final del archivo. La app no revisa ese código.
+Es opcional. Lo que la ecuación y los resultados no alcanzan a decir se escribe como código de GetDP: un renglón **GetDP Operation:** y debajo un bloque de código. Pasa tal cual al `.pro`. Las partes son Group, Function, Constraint, Equation, Quantity y Operation; con **GetDP:** a secas, va al final del archivo. La app no revisa ese código.
 
 ### Qué se cambia en ONELAB
 
@@ -338,10 +341,10 @@ Los datos aparecen en el panel de ONELAB y se pueden cambiar ahí. La forma y la
 
 ### Mensajes
 
-Lo que está mal escrito se marca con ⚠ junto a la fórmula, y el motivo sale en la barra de estado al editar el texto. Al exportar se revisa la forma: una barra suelta, un borde que no cierra, un apoyo que falta, una escala que no cuadra. Si algo está mal, no exporta y dice qué corregir. Si solo es dudoso, lo muestra y deja exportar.
+Lo que está mal escrito se marca con ⚠ junto a la fórmula, y el motivo sale en la barra de estado al editar el texto. Al exportar se revisa la forma: una estructura que se mueve, un borde que no cierra, un apoyo que falta, una escala que no cuadra. Si algo está mal, no exporta y dice qué corregir. Si solo es dudoso, lo muestra y deja exportar.
 
 - En las barras no calcula flexión ni revisa el pandeo de las comprimidas.
-- El panel de ONELAB muestra dos trabajos que deben ser iguales, el de la estructura y el de las cargas. Eso detecta un sistema mal resuelto, **no** una ecuación mal escrita.
+- La comprobación de energía detecta un sistema mal resuelto, **no** una ecuación mal escrita.
 
 ---
 

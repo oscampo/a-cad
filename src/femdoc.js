@@ -1,10 +1,9 @@
 // El puente entre el dibujo y fem.js: lee un modelo general (varias regiones, varias incógnitas, pasos) y arma los archivos para ONELAB.
-// Las barras y la placa de un solo relleno, con su ecuación sola, siguen en onelab.js y placa.js: esClasico lo decide por lo que está escrito.
 import * as X from './expr.js';
 import * as U from './units.js';
-import { splitArgs, wholeBracket } from './tvars.js';
+import { textDefs } from './tvars.js';
 import { num, falla, ascii, verMapas } from './modelo.js';
-import { leeFem, proDe } from './fem.js';
+import { leeFem, proDe, clave } from './fem.js';
 import { parteDe, forma } from './region.js';
 import { vecArrow } from './vectors.js';
 
@@ -16,13 +15,6 @@ const nombres = (s) => String(s).match(/[\p{L}_][\p{L}\p{N}_]*(?:\{[^{}]*\})?/gu
 function alcance(args, cur) {
   const vis = new Set(), src = []; const baja = (s) => { src.push(String(s)); for (const m of nombres(s)) for (const n of [X.normName(m), X.normName(m).replace(/_\{?[xyz\d]\}?$/, '')]) { if (vis.has(n) || !own(cur, n)) continue; vis.add(n); if (cur[n].formula) baja(cur[n].fn.body); else if (cur[n].gen?.nat) (cur[n].gen.arg ?? []).forEach(baja); } };
   args.slice(0, 3).forEach((a) => a && baja(a)); return { vis, src };
-}
-export function esClasico(args, cur) {
-  const a0 = args[0] ?? ''; if (wholeBracket(a0) || new RegExp(`^(?:${PASOS.join('|')})\\s*\\(`).test(a0)) return false;
-  const { vis, src } = alcance(args, cur), obj = [...vis].map((n) => cur[n].gen).filter((g) => g?.nat);
-  if (obj.some((g) => OBJ_GEN.includes(g.cls))) return false;
-  const inc = obj.filter((g) => g.cls === 'UnknownFun'); if (inc.length > 1 || (inc.length && !inc[0].plano)) return false;
-  return !src.some((s) => /(?:^|[^\p{L}\p{N}_])(?:grad|curl|deriv|norm|reaction|const)(?![\p{L}\p{N}_])|∇|×|\\times/u.test(s));
 }
 
 // una carga dibujada como flecha: la variable guarda su magnitud, y el modelo la usa como vector
@@ -39,6 +31,42 @@ export function revisaGeneral(doc, args, cur) {
 export const revisaIncognita = (doc, n, gen, cur) => leeFem({ cur: { ...cur, [n]: { gen } }, args: [], region: region(doc), solo: n });
 
 const valorDe = (e, par) => (e.z ? 0 : e.k === 'n' ? e.v : e.k === 's' ? par.get(e.s) ?? NaN : e.k === '*' ? e.a.reduce((p, x) => p * valorDe(x, par), 1) : e.k === '+' ? e.a.reduce((p, x) => p + valorDe(x, par), 0) : e.k === '^' ? valorDe(e.a, par) ** e.n : NaN);
+
+// ---- ¿Está bien sujeto? Un movimiento que la ecuación no nota (deslizarse o girar entero) tiene que impedirlo una condición; si no, el sistema no tiene una sola solución.
+// Se prueba en la propia ecuación, así que no supone que sea la de un sólido: resortes, masa o un suelo elástico también sujetan.
+function sujeto(M, F, par, falta) {
+  const muestra = new Map([...par, ['X[]', 0.37], ['Y[]', 0.71], ['Z[]', 0], ['$Time', 0.6], ['CompX[Tangent[]]', 0.6], ['CompY[Tangent[]]', 0.8], ['CompZ[Tangent[]]', 0]]);
+  for (const u of M.campos) {
+    if (!u.vec || u.tipo !== 'node' || u.sis.tipo === 'Modes' || M.cond.some((c) => c.u === u && c.tipo === 'link')) continue;
+    const ter = u.sis.ter.filter((t) => t.l && t.l.u === u), regs = u.regs.map((r) => M.regs.get(r)), fijas = M.cond.filter((c) => c.u === u && c.tipo === 'fijo');
+    const fijo = [0, 1].map((i) => (u.comps[i] ? new Set(fijas.filter((c) => c.c.i === i).flatMap((c) => M.regs.get(c.r).pts)) : new Set(regs.flatMap((r) => r.pts))));
+    if (regs.every((r) => r.dim === 1) && !ter.some((t) => t.l.op === 'v') && !u.comps.some((c) => c?.rigido.size)) { mecanismo([...new Map(ter.flatMap((t) => M.regs.get(t.p.r).trozos).map((t) => [t.join(), t])).values()], [...new Set(regs.flatMap((r) => r.pts))], F, fijo, falta); continue; }
+    const vale = (l, m) => (l.op === 'v' ? [l.i === 0, l.i === 1, l.i === 0 ? -0.71 : l.i === 1 ? 0.37 : 0][m] * 1 : l.op === 'g' && m === 2 ? (l.i === 0 && l.j === 1 ? -1 : l.i === 1 && l.j === 0 ? 1 : 0) : 0);
+    const nota = (m) => { const g = new Map(); for (const t of ter) { const k = `${clave(t.w)}|${t.p.r}|${t.p.glob}`, v = vale(t.l, m); if (!v) continue; const x = valorDe(t.c, muestra) * v, s = g.get(k) ?? [0, 0]; g.set(k, [s[0] + x, s[1] + Math.abs(x)]); } return [...g.values()].some(([s, a]) => !(Math.abs(s) <= 1e-9 * a)); };
+    const libres = [0, 1, 2].filter((m) => !nota(m)); if (!libres.length) continue;
+    const grupos = []; for (const r of regs) for (const t of r.trozos ?? []) { const s = new Set(t), ns = new Set([r.n]); for (let i = grupos.length - 1; i >= 0; i--) if ([...grupos[i].s].some((v) => s.has(v))) { grupos[i].s.forEach((v) => s.add(v)); grupos[i].ns.forEach((n) => ns.add(n)); grupos.splice(i, 1); } grupos.push({ s, ns }); }
+    for (const { s, ns } of grupos) {
+      const O = F.V[[...s][0]], fila = (i, p) => (i ? [0, 1, (p.x - O.x) / F.tam] : [1, 0, -(p.y - O.y) / F.tam]), filas = fijo.flatMap((l, i) => [...l].filter((v) => s.has(v)).map((v) => fila(i, F.V[v])));
+      for (const c of u.comps) if (c && c.i < 2) for (const r of c.rigido) { const p = M.regs.get(r).pts.filter((v) => s.has(v)); p.slice(1).forEach((v) => { const a = fila(c.i, F.V[p[0]]), b = fila(c.i, F.V[v]); filas.push(a.map((x, k) => x - b[k])); }); }
+      const base = []; for (const f of filas) { let v = libres.map((m) => f[m]); for (const b of base) { const k = v.reduce((q, x, i) => q + x * b[i], 0); v = v.map((x, i) => x - k * b[i]); } const n = Math.hypot(...v); if (n > 1e-6) base.push(v.map((x) => x / n)); }
+      if (base.length === libres.length) continue;
+      const nulo = (m) => !filas.some((f) => Math.abs(f[m]) > 1e-9), mal = libres.includes(0) && nulo(0) ? 'se desliza en x' : libres.includes(1) && nulo(1) ? 'se desliza en y' : 'gira';
+      falla(`Con esos apoyos «${[...ns].join(', ')}» todavía puede moverse sin deformarse (${mal}): falta un apoyo.${falta ? ' ' + falta : ''}`);
+    }
+  }
+}
+// Unas barras: ¿se mueve algún nodo sin que ninguna se estire? Con todas iguales a 1, la rigidez de los nodos libres tiene que ser invertible.
+function mecanismo(trozos, nodos, F, fijo, falta) {
+  const n = 2 * nodos.length, K = Array.from({ length: n }, () => new Float64Array(n));
+  for (const [i, j] of trozos) { const a = F.V[i], b = F.V[j], L = Math.hypot(b.x - a.x, b.y - a.y), c = (b.x - a.x) / L, s = (b.y - a.y) / L, p = 2 * nodos.indexOf(i), q = 2 * nodos.indexOf(j), g = [[p, -c], [p + 1, -s], [q, c], [q + 1, s]]; for (const [r, x] of g) for (const [k, y] of g) K[r][k] += x * y; }
+  const lib = [...Array(n).keys()].filter((i) => !fijo[i & 1].has(nodos[i >> 1])), S = lib.map((r) => lib.map((c) => K[r][c]));
+  for (let i = 0; i < S.length; i++) {
+    let p = i; for (let r = i; r < S.length; r++) if (Math.abs(S[r][i]) > Math.abs(S[p][i])) p = r;
+    if (Math.abs(S[p][i]) < 1e-9) falla(`La estructura es un mecanismo: el nodo ${F.nomV(nodos[lib[i] >> 1])} puede moverse sin que ninguna barra se estire. Falta una barra o un apoyo.${falta ? ' ' + falta : ''}`);
+    [S[i], S[p]] = [S[p], S[i]];
+    for (let r = i + 1; r < S.length; r++) { const f = S[r][i] / S[i][i]; if (f) for (let c = i; c < S.length; c++) S[r][c] -= f * S[i][c]; }
+  }
+}
 
 export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K, datos, revisaCotas }) {
   const M = leeGeneral(doc, args, cur), aM = 1 / U.unitsPerM() / esc, regs = [...M.regs.values()], usa = (l, n) => l.some((x) => x === n);
@@ -57,10 +85,10 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
 
   // --- lo que se dibujó frente a lo que se exporta
   revisaCotas(doc, escTxt, (k) => (k.t === 'DIST' && k.refs.length === 2 && k.refs.every((r) => doc.pts[r] && F.toca(doc.pts[r])) ? Math.hypot(...['x', 'y'].map((c) => doc.pts[k.refs[0]][c] - doc.pts[k.refs[1]][c])) * aM : k.t === 'RAD' && F.porEl.has(k.refs[0]) ? (doc.circles[k.refs[0]] ? 2 * doc.circles[k.refs[0]].r : doc.arcs[k.refs[0]].r) * aM : null));
-  const { vis } = alcance(args, cur);
+  const { vis } = alcance(args, cur), { vis: enEc } = alcance(args.slice(0, 2), cur);
   for (const [lid, l] of Object.entries(doc.lines)) {
     if (!l.vec) continue; const n = doc.cons[l.vec.d]?.name, ex = [doc.pts[l.a], doc.pts[l.b]];
-    if (!n || !vis.has(n)) { if (n && ex.some(F.toca)) avisos.push(`La carga ${n} está dibujada en el modelo, pero la ecuación no la usa.`); continue; }
+    if (!n || !enEc.has(n)) { if (n && ex.some(F.toca)) avisos.push(`La carga ${n} está dibujada en el modelo, pero la ecuación no la usa.`); continue; }
     const id = M.par.get(n)?.id; if (!id) continue;
     for (const x of M.sis) for (const t of x.ter) { const r = t.p.glob && M.regs.get(t.p.r); if (r && r.dim === 0 && JSON.stringify(t.c, (k, v) => (k === 'u' ? undefined : v)).includes(`"s":"${id}"`) && !ex.some((p) => Math.hypot(p.x * aM - r.xyz[0], p.y * aM - r.xyz[1]) <= 1e-4 * F.tam * aM)) falla(`La ecuación aplica ${n} en ${r.n}, pero la flecha no toca ese punto.`); }
   }
@@ -68,18 +96,35 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
     if (!c || M.cond.some((x) => x.u === u && x.c === c && x.tipo === 'fijo')) continue;
     const de = (l) => (l.u.de ?? l.u) === u && l.op === 'v' && (!u.vec || l.i === c.i); if (!u.sis.ter.some((t) => t.l && de(t.w) && de(t.l))) avisos.push(`«${u.n}${u.vec ? '_' + 'xyz'[c.i] : ''}» no tiene un valor fijo en ninguna parte: puede haber muchas soluciones, y GetDP dará una cualquiera o un error.`);
   }
-  const inc = M.campos.map((u) => u.n), sueltas = Object.keys(cur).filter((n) => cur[n]?.formula && !vis.has(n) && /==/.test(cur[n].fn.body) && inc.some((u) => new RegExp(`(?:^|[^\\p{L}\\p{N}_])${u}(?:_[xyz])?\\s*\\([^()]*\\)\\s*==`, 'u').test(cur[n].fn.body)));
-  if (sueltas.length) avisos.push(`El modelo no usa ${sueltas.map((n) => '«' + n + '»').join(', ')}: si es una condición, agrégala a la lista de FEModel.`);
+  const inc = M.campos.map((u) => u.n), sueltas = Object.keys(cur).filter((n) => cur[n]?.formula && !vis.has(n) && /=/.test(cur[n].fn.body) && inc.some((u) => new RegExp(`(?:^|[^\\p{L}\\p{N}_])${u}(?:_[xyz])?\\s*\\([^()]*\\)\\s*=|=\\s*${u}(?:_[xyz])?\\s*\\([^()]*\\)\\s*$`, 'u').test(cur[n].fn.body)));
+  const falta = sueltas.length ? `El modelo no usa ${sueltas.map((n) => '«' + n + '»').join(', ')}: si es una condición, agrégala a la lista de FEModel.` : '';
+  // dos condiciones en el mismo sitio: la segunda se perdería sin aviso; en una esquina común, GetDP toma una de las dos
+  const fijasTodas = M.cond.filter((c) => c.tipo === 'fijo'); fijasTodas.forEach((c, k) => fijasTodas.slice(0, k).forEach((o) => {
+    if (o.u !== c.u || o.c !== c.c) return; const [a, b] = [M.regs.get(c.r), M.regs.get(o.r)], q = `${c.u.n}${c.u.vec && c.c.i !== null ? '_' + 'xyz'[c.c.i] : ''}`;
+    if (c.r === o.r || a.id.some((x) => b.id.includes(x))) falla(`Hay dos condiciones para «${q}» en «${c.r}».`);
+    const [x, y] = [c, o].map((z) => [z.v].flat().map((e) => valorDe(e, par))), p = a.pts.find((v) => b.pts.includes(v)); if (p !== undefined && x.some((v, i) => Math.abs(v - y[i]) > 1e-12 * Math.max(Math.abs(v), Math.abs(y[i])))) avisos.push(`«${o.r}» y «${c.r}» se tocan en ${F.nomV(p)} y piden valores distintos de «${q}»: ahí GetDP toma uno de los dos.`);
+  }));
+  // una parte donde la incógnita vive pero la ecuación no dice nada: sus valores quedarían en el aire
+  for (const u of M.campos) if (u.tipo !== 'region') { const con = new Set(u.sis.ter.filter((t) => t.l && (t.l.u.de ?? t.l.u) === u && t.p.r).flatMap((t) => M.regs.get(t.p.r).id)); for (const r of u.regs) if (M.regs.get(r).id.some((x) => !con.has(x))) falla(`La ecuación no dice nada de «${u.n}» en una parte de «${r}»: falta una integral ahí, o esa parte sobra en UnknownFun.`); }
+  sujeto(M, F, par, falta);
+  if (falta) avisos.push(falta);
+  const solidos = M.campos.filter((u) => u.vec && u.tipo === 'node' && U.sameDim(u.d, dM) && u.regs.some((r) => M.regs.get(r).dim === 2)), en2 = [...new Set(solidos.flatMap((u) => u.regs))];
+  const puntual = [...new Set(M.sis.flatMap((x) => x.ter.filter((t) => !t.l && t.p.glob && M.regs.get(t.p.r).dim === 0 && solidos.includes(t.w.u.de ?? t.w.u)).map((t) => t.p.r)))];
+  if (puntual.length) avisos.push(`Hay una carga aplicada en un solo punto (${puntual.join(', ')}): ahí el esfuerzo crece sin límite al afinar la malla. Lejos de ese punto los resultados sí valen.`);
+  const esq = en2.length && M.res.some((r) => !r.deforma) ? F.entrantes(en2) : [];
+  if (esq.length) avisos.push(`En cada esquina que entra en el material (${esq.slice(0, 4).join(' | ')}${esq.length > 4 ? '…' : ''}) el esfuerzo crece sin límite al afinar la malla: redondéala con un arco, o no leas el máximo ahí.`);
   if (!M.res.length) avisos.push('El modelo no pide resultados: escribe qué quieres ver en el tercer dato de FEModel.');
 
   // --- los datos: los números y las componentes de los vectores van al panel de ONELAB; una matriz va con sus números
   const pone = new Map(), fijos = [];
   for (const [k, p] of M.par) { const s = p.src, m = s.mat ?? s.vec?.map((x) => [x]); if (m && m.length > 1 && m[0].length > 1) fijos.push(p); else pone.set(k, { id: p.id, n: p.n, de: k.split('·')[0], v: { ...s, v: p.v, d: p.d, pf: s.pf, pu: s.pu, po: s.po } }); }
+  const defs = new Map(textDefs(doc).map((e) => [X.normName(e.name), e.expr])), hechas = [...new Set(fijos.map((p) => p.n.replace(/_\d+$/, '')))].filter((n) => X.exprRefs(defs.get(X.normName(n)) ?? '').some((r) => own(cur, r)));
+  if (hechas.length) avisos.push(`${hechas.map((n) => '«' + n + '»').join(', ')} se exporta con sus números: para cambiar en el panel de ONELAB los datos de los que sale, defínela con dos veces «:».`);
   const vistas = (vs) => verMapas(vs.map((v) => (v.deforma ? { op: ['VectorType = 5', 'IntervalsType = 3', 'NbIso = 12'], deforma: num(0.05 * F.tam * aM) } : { op: v.vec ? ['VectorType = 4', 'GlyphLocation = 1'] : ['IntervalsType = 3', 'NbIso = 12'], })).map((v) => ({ ...v, op: [...v.op, ...(M.enTiempo || M.sis.some((x) => x.tipo !== 'Steady') ? ['ShowTime = 1'] : [])] })), lit0.operation, K('quita los mapas de la corrida anterior y ajusta los nuevos'), ['Mesh.SurfaceEdges = 0;']);
   const lit = Object.fromEntries(Object.entries(lit0).map(([k, s]) => [k, [`// ---- ${K('escrito en A-CAD, tal cual')}`, ...s.split('\n')]]));
   const r = proDe(M, { nombre, K, lit, vistas, datos: () => ['@DATOS@'] });
   const sirve = (id) => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`).test(r.pro); for (const [k, p] of pone) if (!sirve(p.id)) pone.delete(k);
-  const D = datos({ par: pone, cargas: new Map() });
+  const D = datos({ par: pone });
   const cab = ['DefineConstant[', ...D.en, '  R_ = {"Resolver", Name "GetDP/1ResolutionChoices", Visible 0},', `  P_ = {"${r.ver[0] ?? ''}", Name "GetDP/2PostOperationChoices", Visible 0},`, `  C_ = {"-solve Resolver${r.ver.length ? ' -pos ' + r.ver.join(' ') : ''}", Name "GetDP/9ComputeCommand", Visible 0}`, '];', `// ${K('Los mismos datos en el SI')}`, ...D.si, ...fijos.filter((p) => sirve(p.id)).map((p) => `${p.id} = ${num(p.v)};`)].join('\n');
   return { geo: F.geo, pro: r.pro.replace('@DATOS@', () => cab), avisos, ...(M.raiz.tipo === 'Modes' ? { mas: [['eigen.par', '0.0001\n0\n50\n']] } : {}) };
 }

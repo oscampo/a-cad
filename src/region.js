@@ -2,7 +2,7 @@
 // Dos regiones que se tocan tienen que compartir los nodos de la malla: cada borde se parte donde toca un vértice de otro, y los pedazos que quedan iguales se escriben una sola vez.
 // Lo que no se puede unir (bordes que se cruzan, regiones encimadas) se rechaza: exportado así, GetDP daría un resultado malo sin avisar.
 import { hatchLoops, grpLeaves, ctrMembers } from './model.js';
-import { TAU, dist, enSeg, adentro, area, elemento } from './placa.js';
+import { TAU, dist, enSeg, adentro, area, elemento } from './curvas.js';
 import { num, falla, ascii, idDe } from './modelo.js';
 
 const CURVAS = { ln: 'lines', ar: 'arcs', ci: 'circles', el: 'ellipses', sp: 'splines' }, COLS = Object.values(CURVAS);
@@ -22,7 +22,7 @@ export function parteDe(doc, n) {
 }
 
 // regs: [{ n, dim, els, aro?, clava? }]: lo que nombra el modelo (clava: un punto que tiene que ser un nodo). rectas: los elementos que van en una sola pieza (barras). pares: [[a, b]] bordes periódicos, a es la copia.
-// Devuelve { geo, datos: Map(n -> { id, pts, xyz, centro, radios }), traslado(a, b), toca(p), porEl, avisos, tam }
+// Devuelve { geo, datos: Map(n -> { id, pts, trozos, xyz, centro, radios }), V, nomV(i), entrantes(regiones), traslado(a, b), toca(p), porEl, avisos, tam }; trozos: los vértices de cada pedazo de la región
 export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K }) {
   const avisos = [], P = (i) => doc.pts[i], nom = (e) => nomEl(doc, e), nomH = (h) => doc.hatches[h].name ?? regs.find((r) => r.dim === 2 && r.els.includes(h))?.n ?? h;
   const hs = [...new Set(regs.filter((r) => r.dim === 2).flatMap((r) => r.els))], cs = [...new Set(regs.filter((r) => r.dim === 1).flatMap((r) => r.els))];
@@ -36,6 +36,7 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
     if (!lz.length) falla(`«${nomH(h)}» no tiene bordes.`);
     lazos.set(h, lz);
   }
+  for (const e of rectas) if (!doc.lines[e]) falla(`«${regs.find((r) => r.dim === 1 && r.els.includes(e)).n}» tiene ${nom(e)}, que no es una línea recta. ε(u) en barras solo vale en rectas.`);
   const E = new Map([...new Set([...hs.flatMap((h) => lazos.get(h).flatMap((l) => l.ed.map((e) => e.id))), ...cs])].map((e) => [e, elemento(doc, e)]));
   const caja = (l) => { const x = l.map((p) => p.x), y = l.map((p) => p.y); return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; }, diag = (b) => Math.hypot(b.x1 - b.x0, b.y1 - b.y0);
   const muestra = [...E.values()].flatMap((e) => Array.from({ length: 9 }, (_, i) => e.en((i * e.T) / 8)));
@@ -55,6 +56,9 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
   const pares2 = pares.map(([a, b]) => { const de = (n) => regs.find((r) => r.n === n), c = (r) => { const b0 = caja(r.els.flatMap((e) => Array.from({ length: 65 }, (_, i) => E.get(e).en((i * E.get(e).T) / 64)))); return { x: (b0.x0 + b0.x1) / 2, y: (b0.y0 + b0.y1) / 2 }; }, A = c(de(a)), B = c(de(b)); return { a, b, A: de(a), B: de(b), t: { x: A.x - B.x, y: A.y - B.y } }; });
   for (const p of pares2) for (const [de, a, s] of [[p.A, p.B, -1], [p.B, p.A, 1]]) for (const e of de.els) for (const c of cortar(E.get(e))) { const q = { x: V[c.v].x + s * p.t.x, y: V[c.v].y + s * p.t.y }; if (a.els.some((o) => E.get(o).cerca(q).d <= tol)) vert(q); }
 
+  const nomV = (i) => V[i].n ?? `(${num(V[i].x)}; ${num(V[i].y)})`;
+  { const b = [...new Set([...rectas].flatMap((e) => E.get(e).ends.map((p) => vert(P(p)))))]; b.forEach((i, k) => b.slice(0, k).forEach((j) => { if (dist(V[i], V[j]) < 0.01 * tam) falla(`${nomV(j)} y ${nomV(i)} casi coinciden, pero no se tocan. Únelos.`); })); }
+
   // --- las curvas: cada elemento, por pedazos; un pedazo que ya está se reutiliza
   const C = [], porEl = new Map(), clave = new Map();
   for (const [id, e] of E) {
@@ -63,9 +67,10 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
       const [i, j] = e.ends.map((p) => vert(P(p))); if (i === j) falla(`${nom(id)} mide cero o es un arco casi cerrado: revísalo.`);
       l = [{ t: 0, v: i }, ...l.filter((c) => c.v !== i && c.v !== j), { t: e.T, v: j }];
     }
+    if (rectas.has(id)) for (const c of l.slice(1, -1)) avisos.push(`El nodo ${nomV(c.v)} cae en medio de la barra ${nom(id)}: quedan unidas ahí.`);
     porEl.set(id, l.slice(1).map((b, i) => {
       const a = l[i], n = e.arma(a.t, b.t).tipo === 'Line' ? 1 : 24, pol = Array.from({ length: n + 1 }, (_, k) => (k === 0 ? V[a.v] : k === n ? V[b.v] : e.en(a.t + ((b.t - a.t) * k) / n))), m = e.en((a.t + b.t) / 2), k = [a.v, b.v].sort((x, y) => x - y).join();
-      const ya = (clave.get(k) ?? []).find((c) => dist(C[c].m, m) <= 4 * tol); if (ya !== undefined) return { c: ya, s: C[ya].a === a.v ? 1 : -1 };
+      const ya = (clave.get(k) ?? []).find((c) => dist(C[c].m, m) <= 4 * tol); if (ya !== undefined && rectas.has(id) && rectas.has(C[ya].el)) falla(`La barra ${nom(id)} está dibujada dos veces.`); if (ya !== undefined) return { c: ya, s: C[ya].a === a.v ? 1 : -1 };
       for (const [v, t] of [[a.v, a.t], [b.v, b.t]]) V[v].r = Math.min(V[v].r, e.en(t).r ?? Infinity);
       const c = C.push({ el: id, a: a.v, b: b.v, pol, m, L: pol.slice(1).reduce((s, p, q) => s + dist(p, pol[q]), 0), caja: caja(pol), usada: false, ...e.arma(a.t, b.t) }) - 1; clave.set(k, [...(clave.get(k) ?? []), c]); return { c, s: 1 };
     }));
@@ -124,12 +129,18 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
     if (r.dim === 0) { const t = ++nPt, i = puntos.find((x) => x !== r && x.v !== undefined && x.v === r.v && datos.has(x.n)); datos.set(r.n, i ? { ...datos.get(i.n) } : { id: [t], pts: r.v === undefined ? [] : [r.v], xyz: co(r.v === undefined ? P(r.els[0]) : V[r.v]) }); if (!i && r.v !== undefined) fis.push(`Physical Point("${ascii(r.n)}", ${t}) = {${r.v + 1}};`); continue; }
     const cu = r.dim === 1 ? r.els.flatMap((e) => porEl.get(e).map((x) => x.c)) : S.filter((s) => r.els.includes(s.h)).flatMap((s) => s.lz.flatMap((l) => l.ps.map((x) => x.c)));
     datos.get(r.n).pts = [...new Set(cu.flatMap((c) => [C[c].a, C[c].b]))];
+    datos.get(r.n).trozos = r.dim === 1 ? cu.map((c) => [C[c].a, C[c].b]) : S.filter((s) => r.els.includes(s.h)).map((s) => [...s.lz.flatMap((l) => l.ps.flatMap((x) => [C[x.c].a, C[x.c].b])), ...C.flatMap((c) => (!c.usada && c.S?.has(s) ? [c.a, c.b] : [])), ...V.flatMap((v, i) => (v.S === s ? [i] : []))]);
     if (r.aro) { // el aro del infinito: dos círculos con el mismo centro
       const lz = lazos.get(r.els[0]), ci = r.els.length === 1 && lz.length === 2 && lz.every((l) => l.ed.every((e) => (doc.circles[e.id] ?? doc.arcs[e.id]))) ? lz.map((l) => l.ed.map((e) => doc.circles[e.id] ?? doc.arcs[e.id])) : null;
       if (!ci || ci.some((l) => l.some((c) => dist(P(c.c), P(ci[0][0].c)) > tol || Math.abs(c.r - l[0].r) > tol))) falla(`«${r.n}» lleva un relleno entre dos círculos con el mismo centro.`);
       Object.assign(datos.get(r.n), { centro: co(P(ci[0][0].c)), radios: ci.map((l) => l[0].r * aM).sort((a, b) => a - b) });
     }
   }
+
+  // Esquinas de afuera que entran en el material de unas regiones: ahí el esfuerzo no tiene un valor (crece al afinar la malla)
+  const entrantes = (ns) => { const de = new Set(regs.filter((r) => r.dim === 2 && ns.includes(r.n)).flatMap((r) => r.els)), out = new Set();
+    for (const s of S) if (de.has(s.h)) s.lz.forEach((l, k) => { const g0 = Math.sign(area(l.pol)) * (k ? -1 : 1), Q = l.pol; Q.forEach((p, j) => { const a = Q[(j + Q.length - 1) % Q.length], b = Q[(j + 1) % Q.length], g = Math.atan2(lado(a, p, b), (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y)) * g0; if (g >= -0.35) return; const v = V.findIndex((x) => dist(x, p) <= tol); if (v >= 0 && C.every((c) => (c.a !== v && c.b !== v) || !c.usada || c.S.size === 1)) out.add(v); }); });
+    return [...out].map((v) => V[v].n ?? co(V[v]).slice(0, 2).map((x) => num(Number((x * 1000).toPrecision(6)))).join('; ') + ' mm'); };
 
   // --- .geo
   const pts = V.map((v, i) => `Point(${i + 1}) = {${co(v).map(num).join(', ')}, ${v.r < Infinity ? `Min(${num(h[i] * aM)}*f, ${num(TAU * v.r * aM)}/n)` : `${num(h[i] * aM)}*f`}};${v.n ? ' // ' + ascii(v.n) : ''}`);
@@ -140,5 +151,5 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
   const geo = [`// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros, desde el origen del dibujo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
     ...pts, ...curv, ...sup, ...dentroS, ...per, ...(una.length ? [`Transfinite Curve {${una.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
-  return { geo, datos, avisos, tam, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  return { geo, datos, avisos, tam, V, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }

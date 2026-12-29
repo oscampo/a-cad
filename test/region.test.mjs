@@ -25,7 +25,7 @@ w:TestFun(v)
 Ec::int_([Med; Sus]) (k*grad(v)·grad(w)) == 0
 c1::v(Izq) == 0
 c2::v(Der) == 1'V
-m:FEModel(Ec; [c1; c2]; [reaction(v; Der); v])`;
+m:FEModel(Steady(Ec); [c1; c2]; [reaction(v; Der); v])`;
 const curvas = (g) => (g.match(/^(Line|Circle|Ellipse|Spline)\(/gm) ?? []).length;
 
 t('dos regiones comparten el borde, aunque esté dibujado dos veces', () => {
@@ -49,14 +49,14 @@ a:UnknownFun([Hilo; Aire; Inf]; [0; 0; 1'Wb/m])
 w:TestFun(a)
 Ec::int_([Hilo; Aire; Inf]) (ν*curl(a)·curl(w)) == int_(Hilo) (J*w_z)
 c1::a(Borde) == 0
-m:FEModel(Ec; [c1]; [a_z]; 1/2)`;
+m:FEModel(Steady(Ec); [c1]; [a_z]; 1/2)`;
 const hilo = (r3) => { const h = hoja(), c = [10, 20, r3].map((r, i) => h.ci(50, 20, r, i === 2 ? 'Borde' : null)); h.ha('Hilo', [c[0]]); h.ha('Aire', [c[1], c[0]]); h.ha('Aro', [c[2], c[1]]); h.tx(HILO); return h; };
 t('el aro del infinito lleva su centro, y sus radios se comparan con el dibujo', () => {
   assert.match(sale(hilo(30)).pro, /VolSphShell\{0\.04, 0\.06, 0\.1, 0\.04, 0\}/); assert.throws(() => sale(hilo(31)), /radio exterior/);
 });
 t('bordes periódicos: la malla se copia', () => {
   const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo', arr: 'Arriba' }));
-  h.tx("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::v(Arriba) == v(Abajo)\nm:FEModel(Ec; [c1; c2; c3]; [v])");
+  h.tx("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::v(Arriba) == v(Abajo)\nm:FEModel(Steady(Ec); [c1; c2; c3]; [v])");
   assert.match(sale(h).geo, /Periodic Curve \{.*\} = \{.*\} Translate \{0, 0\.01, 0\};/);
 });
 const una = (cola) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der' })); h.pt(5, 5, 'Q'); h.tx(cola); return h; };
@@ -65,7 +65,7 @@ t('modos: una frecuencia por modo, y los datos de búsqueda en el .zip', () => {
   assert.equal(r.pro.match(/Frecuencia del modo \d \[Hz\]/g).length, 3); assert.equal(r.mas[0][0], 'eigen.par');
 });
 t('avisos: sin valor fijo, condición suelta, sin resultados', () => {
-  const a = sale(una("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nc1::v(Izq) == 0\nm:FEModel(Ec; []; [])")).avisos.join('\n');
+  const a = sale(una("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nc1::v(Izq) == 0\nm:FEModel(Steady(Ec); []; [])")).avisos.join('\n');
   assert.match(a, /no tiene un valor fijo/); assert.match(a, /«c1»/); assert.match(a, /no pide resultados/);
 });
 const DOS = (paso) => `σ:2'(S/m)
@@ -88,9 +88,25 @@ t('un valor en un punto toma el material de su región', () => {
   const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq' })); h.ha('Sus', h.rect(10, 0, 20, 10, { der: 'Der' })); h.pt(15, 5, 'Q'); h.tx(CAPAS.replace('m:FEModel', 'q::k*grad(v)\nm:FEModel').replace('; v])', '; q(Q)])'));
   assert.match(sale(h).pro, /In Med; Jacobian JV; \} Term \{ [^}]*(?:\{[^}]*\}[^}]*)*In Sus;/);
 });
-t('los ejemplos: la microcinta sale completa; la grúa y la placa siguen por su camino', () => {
-  const doc = (n) => JSON.parse(readFileSync(new URL(`../ejemplos/${n}-onelab.acad`, import.meta.url), 'utf8')).doc, m = exportOnelab(doc('microcinta'), 'm');
-  assert.deepEqual(m.avisos, []); assert.match(m.pro, /C \[pF\/m\]/);
-  for (const n of ['grua', 'placa']) assert.ok(!exportOnelab(doc(n), n).pro.includes('Name Resolver'), n);
+t('los tres ejemplos salen sin avisos y con sus resultados', () => {
+  for (const [n, res] of [['microcinta', ['C [pF/m]']], ['grua', ['N_BA [N]', 'W_i [N.m]', 'W_e [N.m]']], ['placa', ['max(vm) [MPa]', 'max(vm), x [mm]']]]) { const r = exportOnelab(JSON.parse(readFileSync(new URL(`../ejemplos/${n}-onelab.acad`, import.meta.url), 'utf8')).doc, n); assert.deepEqual(r.avisos, [], n); for (const x of res) assert.ok(r.pro.includes(x), `${n}: ${x}`); }
+});
+const SOL = (c, ec = "int_(Med) (E_{m}*ε(w)^T*ε(u)) == 0", mas = '') => `E_{m}:2'Pa\nu:UnknownFun(Med; [1'mm; 1'mm])\nw:TestFun(u)\n${mas}Ec::${ec}\nm:FEModel(Steady(Ec); [${c}]; [u])`;
+t('un sólido mal sujeto no se exporta; lo que la ecuación ya sujeta no pide apoyos', () => {
+  assert.throws(() => sale(una(SOL('u_x(Izq) == 0'))), /se desliza en y/); assert.throws(() => sale(una(SOL('u(Q) == 0'))), /gira/);
+  sale(una(SOL('u(Izq) == 0'))); sale(una(SOL('u_x(Izq) == 0; u_y(Q) == 0')));
+  sale(una(SOL('', "int_(Med) (E_{m}*ε(w)^T*ε(u) + k*u·w) == 0", "k:3'(N/m^4)\n"))); // un suelo elástico
+  assert.match(sale(una(SOL("u(Izq) == 0; u_x(Der) == 1'mm", undefined))).geo, /Med/);
+});
+t('dos piezas: cada una necesita su apoyo', () => {
+  const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq' })); h.ha('Sus', h.rect(30, 0, 40, 10, { der: 'Der' }));
+  const s = (c) => `E_{m}:2'Pa\nu:UnknownFun([Med; Sus]; [1'mm; 1'mm])\nw:TestFun(u)\nEc::int_([Med; Sus]) (E_{m}*ε(w)^T*ε(u)) == 0\nm:FEModel(Steady(Ec); [${c}]; [u])`;
+  h.tx(s('u(Izq) == 0')); assert.throws(() => sale(h), /«Sus» todavía puede moverse/);
+});
+t('dos condiciones en el mismo sitio se rechazan; una esquina con dos valores se avisa', () => {
+  assert.throws(() => sale(una(SOL('u(Izq) == 0; u_x(Izq) == 0'))), /Hay dos condiciones para «u_x» en «Izq»/);
+});
+t('la ecuación sin paso se rechaza y dice qué escribir', () => {
+  assert.match(errs(una(SOL('u(Izq) == 0').replace('Steady(Ec)', 'Ec')).d), /escribe Steady\(Ec\)/);
 });
 console.log(`${passed} pruebas de varias regiones`);

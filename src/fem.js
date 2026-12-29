@@ -21,7 +21,7 @@ function llamada(s) {
 // ---- 1. Expresiones. n: número; s: algo ya escrito en GetDP; l: un campo (o su derivada); + * ^; q: |a|^2; f: función; ?: elección; I: integral en una región; M: valor medido en un resultado
 // Cada una lleva d (su magnitud). El cero (z) vale con cualquier magnitud.
 const N = (v, d) => ({ k: 'n', v, d, z: v === 0 }), CERO = N(0), UNO = N(1), S = (s, d, mas) => ({ k: 's', s, d, ...mas });
-const clave = (e) => e._c ?? (e._c = e.k === 'n' ? num(e.v) : e.k === 's' ? e.s : e.k === 'l' ? `<${e.u.n}.${e.op}${e.i ?? ''}${e.j ?? ''}.${e.dt}.${e.g ?? ''}>` : e.k === '^' ? `(${clave(e.a)})^${e.n}` : e.k === 'I' ? `I_${e.r}(${clave(e.a)})` : e.k === 'M' ? `M${e.id}` : e.k === 'f' ? `${e.f}(${e.a.map(clave).join()}|${e.tab ?? ''})` : e.k === 'q' ? `q(${clave(e.a)})` : `(${e.a.map(clave).join(e.k)})`);
+export const clave = (e) => e._c ?? (e._c = e.k === 'n' ? num(e.v) : e.k === 's' ? e.s : e.k === 'l' ? `<${e.u.n}.${e.op}${e.i ?? ''}${e.j ?? ''}.${e.dt}.${e.g ?? ''}>` : e.k === '^' ? `(${clave(e.a)})^${e.n}` : e.k === 'I' ? `I_${e.r}(${clave(e.a)})` : e.k === 'M' ? `M${e.id}` : e.k === 'f' ? `${e.f}(${e.a.map(clave).join()}|${e.tab ?? ''})` : e.k === 'q' ? `q(${clave(e.a)})` : `(${e.a.map(clave).join(e.k)})`);
 const suma = (...xs) => {
   const l = xs.flatMap((x) => (x.k === '+' ? x.a : [x])).filter((x) => !x.z); if (!l.length) return CERO;
   for (const x of l) if (!U.sameDim(x.d, l[0].d)) falla(`Una suma mezcla ${dimTxt(l[0].d)} con ${dimTxt(x.d)}. Revisa las unidades.`);
@@ -172,7 +172,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
     if (o) falla(`«${raw}» es ${o.cls}, y aquí va una expresión.`);
     if (own(cur, n) && cur[n].formula) return formula(n, ctx);
     const c = own(cur, n) ? null : /^(.+?)_(?:([xyz])|\{(\d)\}|\((\d)\)|(\d))$/.exec(n);
-    if (c && own(cur, c[1]) && (quien(c[1]) || cur[c[1]].formula || cur[c[1]].vec)) { const e = nombre(c[1], ctx), i = c[2] ? c3.indexOf(c[2]) : Number(c[3] ?? c[4] ?? c[5]) - 1; return e.v?.[i] ? { s: e.v[i] } : falla(`«${raw}» pide una componente de «${c[1]}», que es ${forma(e)}.`); }
+    if (c && own(cur, c[1]) && (quien(c[1]) || cur[c[1]].formula || cur[c[1]].vec)) { const e = nombre(c[1], ctx); if (c[2] && e.v && !e.geo && e.v.length > 1) falla(`«${raw}» se escribe con un número: ${c[1]}_1 va en x, ${c[1]}_2 en y y ${c[1]}_3 es la cortante.`); const i = c[2] ? c3.indexOf(c[2]) : Number(c[3] ?? c[4] ?? c[5]) - 1; return e.v?.[i] ? { s: e.v[i] } : falla(`«${raw}» pide una componente de «${c[1]}», que es ${forma(e)}.`); }
     if (!own(cur, n) && c3.includes(n)) return c3.indexOf(n) < esp ? { s: S(`${C3[c3.indexOf(n)]}[]`, dM) } : { s: CERO };
     if (!own(cur, n) && n === 't') { ctx.t?.(); return { s: S('$Time', dS) }; }
     return dato(raw);
@@ -222,6 +222,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
     }
     if (f === 'reaction') { if (!ctx.res) falla('reaction( ) es un resultado: no va en la ecuación.'); const q = A[0]?.k === 'name' && quien(normName(A[0].v)); if (!q || q.w) falla('reaction( ) lleva una incógnita y dónde: reaction(v; Tierra).'); const n = reg(nReg(A[1])).n, fija = q.u.comps.map((c) => !!c && cond.some((y) => y.u === q.u && y.c === c && y.r === n && y.tipo === 'fijo')); if (!fija.some(Boolean)) falla(`reaction(${q.u.n}; ${n}) pide lo que entra por una condición, y «${q.u.n}» no está fija ahí.`);
       let g = null; fija.forEach((si, i) => { if (si) { g = global(q, n, q.u.comps[i].i); q.u.comps[i].reac = true; } }); return cada(g, (x) => (x.z || !fija[q.u.vec ? x.i : 0] ? CERO : medir('reac', { ...x, _c: undefined, op: 'r', d: U.mulDim(q.u.dEc, x.d, -1) }, x.g))); }
+    if ((f === 'max' || f === 'min') && A.length > 1) return { s: A.map((z) => esc(ev(z, ctx), `Cada parte de ${f}( )`)).reduce((p, q) => { suma(p, q); return { k: '?', op: f === 'max' ? '>' : '<', a: [p, q, p, q], d: p.z ? q.d : p.d }; }) }; // el mayor de varios números, no de un mapa
     if (f === 'max' || f === 'min') { if (!ctx.res) falla(`«${f}( )» es un resultado: no va en la ecuación.`); return { s: ctx.max(f, A[0]) }; }
     if (own(F1, f)) { const e = esc(ev(A[0], ctx), `Lo que recibe ${f}( )`); if (e.d) falla(`${f}( ) recibe un número sin unidades, y aquí hay ${dimTxt(e.d)}.`); if (complejo(e)) { if (f !== 'exp') falla(`${f}( ) no acepta un número complejo.`); const r = e.k === '*' ? por(...e.a.filter((x) => !x.im)) : e.im ? UNO : falla('exp( ) de un complejo se escribe exp(1i*φ).'); if (complejo(r)) falla('exp( ) de un complejo se escribe exp(1i*φ).'); return { s: suma(fun('Cos', [r]), por(S('Complex[0,1]', undefined, { cx: true, im: true }), fun('Sin', [r]))) }; } return { s: fun(F1[f], [e]) }; }
     const q = quien(f), cc = /^(.+)_([xyz])$/.exec(f), qc = !q && cc && quien(cc[1]);
@@ -229,12 +230,14 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
       if (A.length !== 1) falla(`«${a.f}( )» lleva el nombre de una parte del dibujo, como ${a.f}(A).`);
       const ci = qc ? c3.indexOf(cc[2]) : null, g = (ctx.res ? ctx.en : global)(q ?? qc, nReg(A[0]), ci); return qc ? { s: g.v?.[c3.indexOf(cc[2])] ?? falla(`«${cc[1]}» no tiene componente ${cc[2]}.`) } : g;
     }
-    if (ctx.res && own(cur, f) && cur[f].formula && A.length === 1) return ctx.enP(a.f, (r) => nombre(a.f, { ...ctx, r }), nReg(A[0]));
+    const base = own(cur, f) ? f : /^(.+?)_(?:[xyz\d]|\{\d\}|\(\d\))$/.exec(f)?.[1], esF = base && own(cur, base) && cur[base].formula && A.length === 1; // σ(T), o su componente σ_1(T)
+    if (esF && !ctx.res) falla(`«${a.f}( )» es un valor ya calculado: va en los resultados, no en la ecuación.`);
+    if (esF) return ctx.enP(a.f, (r) => nombre(a.f, { ...ctx, r }), nReg(A[0]));
     return falla(`Todavía no sé traducir «${a.f}( )».`);
   };
   // la unidad va con su número («x/2'm» es x/(2 m)); una compuesta, «'(W/(m*K))», entra como un dato
   const unis = [], uni = (t) => { const u = unidad(t); unis.push(u); return `zzuni${unis.length}`; }, U1 = "'\\s*(\\((?:[^()]|\\([^()]*\\))*\\)|[A-Za-zµμΩ°%]+(?:\\^-?\\d+)?)", NU = new RegExp(`(\\d(?:[\\d.,]*\\d)?(?:[eE]-?\\d+)?)${U1}`, 'g'), XU = new RegExp(`([)\\]}\\p{L}\\p{N}_])${U1}`, 'gu'), sinP = (t) => t.replace(/^\((.*)\)$/s, '$1');
-  const ast = (s) => { try { return toAst(String(s).replace(NU, (_, n, t) => `(${n}*${uni(sinP(t))})`).replace(XU, (_, n, t) => `${n}*${uni(sinP(t))}`).replace(/\\cdot\b/g, '*').replace(/\\times\b/g, '×').replace(/×/g, '*cruz_*').replace(/∇(?=\s*\()/g, 'grad').replace(/∇\s*([\p{L}][\p{L}\p{N}_{}]*)/gu, 'grad($1)').replace(/\\([A-Za-z]+)/g, '$1')); } catch (e) { return falla(`No puedo leer «${String(s).trim()}»: ${e.message}`); } };
+  const ast = (s) => { if (/[^:]:[^:]/.test(String(s))) falla(`«${String(s).trim()}» lleva «:»: el producto de esfuerzo y deformación se escribe con vectores, σ·ε(w).`); try { return toAst(String(s).replace(NU, (_, n, t) => `(${n}*${uni(sinP(t))})`).replace(XU, (_, n, t) => `${n}*${uni(sinP(t))}`).replace(/\\cdot\b/g, '*').replace(/\\times\b/g, '×').replace(/×/g, '*cruz_*').replace(/∇(?=\s*\()/g, 'grad').replace(/∇\s*([\p{L}][\p{L}\p{N}_{}]*)/gu, 'grad($1)').replace(/\\([A-Za-z]+)/g, '$1')); } catch (e) { return falla(`No puedo leer «${String(s).trim()}»: ${e.message}`); } };
   const todas = (e) => (e.s ? [e.s] : e.v ?? e.m.flat());
   const conUnidad = (src, ctx) => { // «q::-k*grad(T)'W/m^2»: la unidad en que se pide el resultado
     const m = /^([\s\S]*[)\]}])\s*'\s*([^\s'()=]+|\([^'()=]+\))\s*$/.exec(src), e = m && ev(ast(m[1]), ctx);
@@ -242,8 +245,8 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
     const un = unidad(m[2].replace(/^\((.*)\)$/, '$1')), z = todas(e).find((x) => !x.z); if (z && !U.sameDim(z.d, un.d)) falla(`«${m[1].trim()}» da ${dimTxt(z.d)}, no ${un.n}.`);
     return { e, un };
   };
-  const fuente = (s) => { const n = normName(s); return /^[\p{L}_][\p{L}\p{N}_{}]*$/u.test(s) && own(cur, n) && cur[n].formula ? { n: s, at: n, src: cur[n].fn.body } : { n: s, at: null, src: s }; };
-  const partir = (src, que) => { const l = src.split('=='); return l.length === 2 ? l : falla(`${que} lleva un signo «==».`); };
+  const fuente = (s) => { const n = normName(s), nom = /^[\p{L}_][\p{L}\p{N}_{}]*$/u.test(s); if (nom && own(cur, n) && cur[n].formula && cur[n].fn.body.includes('::')) { const e = new Error('Hay dos fórmulas en el mismo renglón: deja una por renglón.'); e.at = n; throw e; } return /^[\p{L}_][\p{L}\p{N}_{}]*$/u.test(s) && own(cur, n) && cur[n].formula ? { n: s, at: n, src: cur[n].fn.body } : { n: s, at: null, src: s, nom }; };
+  const partir = (src, que) => { const l = src.split(/(?<![<>=!])==?(?!=)/); return l.length === 2 ? l : falla(`${que} lleva un signo «==».`); };
 
   if (solo) return campo(solo);
 
@@ -268,7 +271,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   const cant = (s, d, que) => { const e = esc(ev(ast(s), {}), que); if (!e.z && !U.sameDim(e.d, d)) falla(`${que} va en ${dimTxt(d)}, y da ${dimTxt(e.d)}.`); return e; };
   const paso = (s0) => {
     const n = normName(s0), o = objeto(n), c = o && PASOS.includes(o.cls) ? { f: o.cls, a: o.arg } : llamada(s0);
-    if (!c || !PASOS.includes(c.f)) return { tipo: 'Steady', sis: ecs(s0, 'Steady') };
+    if (!c || !PASOS.includes(c.f)) falla(`El primer dato de FEModel dice cómo se resuelve la ecuación: escribe Steady(${s0.length > 40 ? 'Ec' : s0}), o Harmonic, Transient, Modes o Iterate.`);
     const [a, b, d] = c.a, h = a ? hijos(a) : falla(`${c.f} lleva la ecuación.`);
     if (c.f === 'Steady') return h ? falla('Steady lleva ecuaciones.') : { tipo: 'Steady', sis: ecs(a, 'Steady') };
     if (c.f === 'Harmonic') return h ? falla('Harmonic lleva ecuaciones.') : { tipo: 'Harmonic', sis: ecs(a, 'Harmonic', { frec: cant(b ?? falla("Harmonic lleva la ecuación y la frecuencia: Harmonic(Ec; 50'Hz)."), U.powDim(dS, -1), 'La frecuencia') }) };
@@ -280,7 +283,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   const hijos = (s) => { const l = cortar(s).map((x) => { const m = objeto(normName(x)); return (m && PASOS.includes(m.cls)) || PASOS.includes(llamada(x)?.f); }); return l.length && l.every(Boolean) ? cortar(s).map(paso) : l.some(Boolean) ? falla('Una lista lleva solo ecuaciones o solo pasos.') : null; };
   const turnos = wholeBracket(args[0] ?? '') ? hijos(args[0]) : null; // [Steady(E1); Steady(E2)]: uno después del otro
   if (turnos?.some((x) => x.tipo === 'Transient' || x.tipo === 'Modes')) falla('En una lista de pasos no van Transient ni Modes: escribe todas las ecuaciones dentro, como Transient([E1; E2]; …).');
-  const raiz = turnos ? { tipo: 'Turnos', h: turnos } : paso(args[0] ?? falla('FEModel lleva la ecuación o el paso.'));
+  const raiz = turnos ? { tipo: 'Turnos', h: turnos } : paso(args[0] ?? falla('FEModel lleva primero el paso, por ejemplo Steady(Ec).'));
   const hay = (p, t) => p.tipo === t || (p.h ?? []).some((x) => hay(x, t));
   const enTiempo = hay(raiz, 'Transient');
 
@@ -322,8 +325,11 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
 
   // --- las condiciones
   const cond = [];
+  const campoDe = (a) => { const k = a.k === 'call' ? normName(a.f) : ''; return !!k && (own(cur, k) ? !!quien(k) : !!quien(k.replace(/_[xyz]$/, ''))); };
   for (const s of cortar(args[1] ?? '')) { const f = fuente(s); con(f.at, () => {
-    const [a, b] = partir(f.src, 'Una condición').map((z) => z.trim()), izq = ast(a), k = izq.k === 'call' ? normName(izq.f) : '', q = k && quien(k), cc = !q && /^(.+)_([xyz])$/.exec(k), qc = q || (cc && quien(cc[1]));
+    if (f.nom) falla(own(cur, normName(s)) ? `«${s}» no es una fórmula. Se define con dos veces «:», por ejemplo c1::v(Borde) == 0` : `No reconozco «${s}».`);
+    let [a, b] = partir(f.src, 'Una condición').map((z) => z.trim()); if (b !== 'const' && !campoDe(ast(a)) && campoDe(ast(b))) [a, b] = [b, a]; // «0 == u(C)»
+    const izq = ast(a), k = izq.k === 'call' ? normName(izq.f) : '', q = k && quien(k), cc = !q && /^(.+)_([xyz])$/.exec(k), qc = q || (cc && quien(cc[1]));
     if (!qc || qc.w || izq.args.length > 2) falla(`Una condición se escribe v(Borde) == 0, y dice «${f.src.trim()}».`);
     const u = qc.u, r = reg(nReg(izq.args[0])), cs = u.comps.filter((c) => c && (!cc || c.i === c3.indexOf(cc[2]))); if (!cs.length) falla(`«${cc[1]}» no tiene componente ${cc[2]}.`);
     if (!u.regs.includes(r.n)) u.bordes.add(r.n);
@@ -346,10 +352,11 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   const mapa = (lee) => { // un mapa vale en las regiones donde existen sus campos y sus materiales
     const us = new Set(), r0 = [...new Set([...campos.values()].flatMap((u) => u.regs))], l = []; let malo = null;
     for (const r of r0) { try { const x = lee(r), hs = todas(x.e); if (hs.every((e) => { let ok = true; hojas(e, (h) => { if (h.g === undefined && !h.u.regs.includes(r)) ok = false; }); return ok; })) l.push({ r, ...x }); } catch (e) { malo ??= e; } }
+    if (l.length && l.every((x) => todas(x.e).every((e) => !algun(e, () => true) && !/[XYZ]\[\]/.test(clave(e))))) falla('Lo que recibe max( ) o min( ) no cambia de un punto a otro: calcúlalo en A-CAD.');
     if (!l.length) throw malo ?? new Error('Ese resultado no vale en ninguna región.'); return l;
   };
   for (const s of cortar(args[2] ?? '')) { const f = fuente(s); con(f.at, () => {
-    uns.length = 0; if (/==/.test(f.src)) falla(`«${f.n}» es una ecuación, y un resultado es una expresión.`);
+    uns.length = 0; if (/[^<>=!]==?[^=]/.test(f.src)) falla(`«${f.n}» es una ecuación, y un resultado es una expresión.`);
     const ctx = (r) => ({ res: true, r,
       en: (q, n, i = null) => { const p = reg(n), cs = q.u.comps.filter((c) => c && (i === null || c.i === i)), solo = q.u.tipo === 'region' || cs.every((c) => c.glob.has(p.n)); if (solo) return cada(valor(q, { g: p.n }), (x) => (x.z || (i !== null && x.i !== i) ? CERO : medir('glob', x, p.n))); if (p.dim) falla(`«${q.u.n}» cambia a lo largo de «${n}»: pide su valor en un punto, o ponle la condición «== const».`); return cada(valor(q), (x) => (x.z || (i !== null && x.i !== i) ? CERO : medir('pt', x, p.n))); },
       enP: (n0, lee, n) => { // la región donde cae el punto pone sus materiales
@@ -364,7 +371,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
     else if (todas(l[0].e).every((e) => !/M\d/.test(clave(e)))) falla(`El resultado «${f.n}» no depende de una incógnita: calcúlalo en A-CAD.`);
     const e0 = l[0].e, z = l.flatMap((x) => todas(x.e)).find((x) => !x.z), d = z?.d; if (e0.m) falla(`El resultado «${f.n}» es una matriz: pide sus elementos.`);
     const u = f.at ? null : quien(normName(f.n)), au = U.autoUnit(1, d), mismo = [...campos.values()].find((c) => U.sameDim(c.d, d));
-    res.push({ n: f.n, l, mapa: l[0].r !== null, vec: !!e0.v, geo: !!e0.geo, un: un ?? uns.find((y) => U.sameDim(y.d, d)) ?? (mismo ? mismo.un : au ? { n: au.name, f: au.f ?? 1 } : { n: d ? 'SI' : '', f: 1 }), deforma: !!u && u.u.tipo === 'node' && U.sameDim(d, dM) && !!e0.v });
+    res.push({ n: f.at ? f.n : f.n.replace(/'(?:\([^()]*\)|[^'();,\]])*$/, '').trim(), l, mapa: l[0].r !== null, vec: !!e0.v, geo: !!e0.geo, un: un ?? uns.find((y) => U.sameDim(y.d, d)) ?? (mismo ? mismo.un : au ? { n: au.name, f: au.f ?? 1 } : { n: d ? 'SI' : '', f: 1 }), deforma: !!u && u.u.tipo === 'node' && U.sameDim(d, dM) && !!e0.v });
   }); }
   calculadas();
   return { esp, regs, reg, campos: [...campos.values()], par, sis, raiz, cond, res, medidas, id, enTiempo };
@@ -495,20 +502,21 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
   const PP = new Map(sis.map((x) => [x, { q: [], op: [] }])), vistas = [], archivos = []; let nr = 0; const hechas = new Set();
   const local = (e, l, cx) => `Term { [ ${e} ]; In ${l}; Jacobian JV; }`;
   res.forEach((r, i) => {
-    const x = r.sis, cx = x.tipo === 'Harmonic', { q, op } = PP.get(x), f = r.un.f === 1 ? (e) => e : (e) => por(N(1 / r.un.f), e), rot = ascii(K(r.n)), ud = r.un.n ? ` [${ascii(r.un.n)}]` : '';
+    const x = r.sis, cx = x.tipo === 'Harmonic', { q, op } = PP.get(x), f = r.un.f === 1 ? (e) => e : (e) => por(N(1 / r.un.f), e), rot = ascii(K(r.n)), rotJ = (j) => rot.replace(/^([^()]+?)(\([^()]+\))?$/, (z, q, w) => `${q}_${j + 1}${w ?? ''}`), ud = r.un.n ? ` [${ascii(r.un.n)}]` : '';
     const ms = new Map(); const busca = (e) => { if (e.k === 'M') ms.set(e.id, e.m); else [].concat(e.a ?? []).forEach(busca); }; partesR(r).forEach(busca);
     for (const [k, m] of ms) { const w = `m${k}_${x.i}`; if (hechas.has(w)) continue; hechas.add(w);
       const jr = m.r ? J(m.r) : null, usaR = m.a ? [...usa([m.a])].map(([u]) => u) : [], D = usaR[0] && `Region[{${usaR[0].regs.map((y) => reg(y).g).join(', ')}}]`;
-      if (m.tipo === 'int') { q.push(`{ Name m${k}; Value { Integral { [ ${pr(m.a, cx)} ]; In ${reg(m.r).g}; Jacobian ${jr}; Integration Ig; } } }`); op.push(`Print[ m${k}[${reg(m.r).g}], OnGlobal, Format Table, File "m${k}.txt", LastTimeStepOnly, StoreInVariable $m${k} ];`); } else if (m.tipo === 'glob' || m.tipo === 'reac') { q.push(`{ Name m${k}; Value { Term { [ ${pr(m.a, cx)} ]; In ${reg(m.r).g}; } } }`); op.push(`Print[ m${k}, OnRegion ${reg(m.r).g}, Format Table, File "m${k}.txt", LastTimeStepOnly, StoreInVariable $m${k} ];`); } else if (m.tipo === 'pt') { const p = reg(m.r).xyz ?? falla(`No sé dónde queda «${m.r}».`); q.push(`{ Name m${k}; Value { ${m.l ? m.l.map((y) => local(pr(y.e, cx), reg(y.r).g)).join(' ') : local(pr(m.a, cx), D)} } }`); op.push(`Print[ m${k}, OnPoint {${p.map(num).join(', ')}}, Format Table, File "m${k}.txt", LastTimeStepOnly, StoreInVariable $m${k} ];`); } else { if (cx && m.l.some((y) => algun(y.e, () => true) && y.e.k === 'l')) falla(`«${m.tipo}( )» pide un número real: usa norm( ).`); const Z = m.tipo === 'max' ? 'Max' : 'Min'; q.push(`{ Name m${k}; Value { ${m.l.map((y) => `Term { [ ${pr(y.e, cx)} ]; In ${reg(y.r).g}; Jacobian ${J(y.r)}; }`).join(' ')} } }`); op.push(`Print[ m${k}, OnElementsOf Region[{${m.l.map((y) => reg(y.r).g).join(', ')}}], Format Table, File "m${k}.txt", LastTimeStepOnly, Store${Z}InRegister ${20 + k} ];`); m.reg = 20 + k; }
+      if (m.tipo === 'int') { q.push(`{ Name m${k}; Value { Integral { [ ${pr(m.a, cx)} ]; In ${reg(m.r).g}; Jacobian ${jr}; Integration Ig; } } }`); op.push(`Print[ m${k}[${reg(m.r).g}], OnGlobal, Format Table, File "m${k}.txt", LastTimeStepOnly, StoreInVariable $m${k} ];`); } else if (m.tipo === 'glob' || m.tipo === 'reac') { q.push(`{ Name m${k}; Value { Term { [ ${pr(m.a, cx)} ]; In ${reg(m.r).g}; } } }`); op.push(`Print[ m${k}, OnRegion ${reg(m.r).g}, Format Table, File "m${k}.txt", LastTimeStepOnly, StoreInVariable $m${k} ];`); } else if (m.tipo === 'pt') { const p = reg(m.r).xyz ?? falla(`No sé dónde queda «${m.r}».`); q.push(`{ Name m${k}; Value { ${m.l ? m.l.map((y) => local(pr(y.e, cx), reg(y.r).g)).join(' ') : local(pr(m.a, cx), D)} } }`); op.push(`Print[ m${k}, OnPoint {${p.map(num).join(', ')}}, Format Table, File "m${k}.txt", LastTimeStepOnly, StoreInVariable $m${k} ];`); } else { if (cx && m.l.some((y) => algun(y.e, () => true) && y.e.k === 'l')) falla(`«${m.tipo}( )» pide un número real: usa norm( ).`); const Z = m.tipo === 'max' ? 'Max' : 'Min'; q.push(`{ Name m${k}; Value { ${m.l.map((y) => `Term { [ ${pr(y.e, cx)} ]; In ${reg(y.r).g}; Jacobian ${J(y.r)}; }`).join(' ')} } }`); op.push(`Print[ m${k}, OnElementsOf Region[{${m.l.map((y) => reg(y.r).g).join(', ')}}], Format Table, File "m${k}.txt", LastTimeStepOnly, Store${Z}InRegister ${20 + 3 * k}, ${c3.slice(0, esp).map((c, i) => `Store${Z}${C3[i]}inRegister ${21 + 3 * k + i}`).join(', ')} ];`); m.reg = 20 + 3 * k; }
     }
     const cs = (e) => (e.s ? [e.s] : e.v), n = cs(r.l[0].e).length;
     if (r.mapa) {
       const junto = r.geo && r.vec, k = junto ? 1 : n;
-      for (let j = 0; j < k; j++) { const nm = `r${i + 1}${k > 1 ? `_${j + 1}` : ''}`, t = rot + (k > 1 ? `_${j + 1}` : ''); q.push(`{ Name ${nm}; Value { ${r.l.map((y) => { const c = cs(y.e).map(f), s = junto ? `Vector[${[0, 1, 2].map((z) => pr(c[z] ?? CERO, cx)).join(', ')}]` : pr(c[j], cx); return `Term { [ ${s} ]; In ${reg(y.r).g}; Jacobian ${J(y.r)}; }`; }).join(' ')} } }`); op.push(`Print[ ${nm}, OnElementsOf Region[{${r.l.map((y) => reg(y.r).g).join(', ')}}], File "${nm}.pos", Name "${t}${ud}" ];`); vistas.push({ nm, deforma: r.deforma, vec: junto }); archivos.push(`${nm}.pos`); }
+      for (let j = 0; j < k; j++) { const nm = `r${i + 1}${k > 1 ? `_${j + 1}` : ''}`, t = k > 1 ? rotJ(j) : rot; q.push(`{ Name ${nm}; Value { ${r.l.map((y) => { const c = cs(y.e).map(f), s = junto ? `Vector[${[0, 1, 2].map((z) => pr(c[z] ?? CERO, cx)).join(', ')}]` : pr(c[j], cx); return `Term { [ ${s} ]; In ${reg(y.r).g}; Jacobian ${J(y.r)}; }`; }).join(' ')} } }`); op.push(`Print[ ${nm}, OnElementsOf Region[{${r.l.map((y) => reg(y.r).g).join(', ')}}], File "${nm}.pos", Name "${t}${ud}" ];`); vistas.push({ nm, deforma: r.deforma, vec: junto }); archivos.push(`${nm}.pos`); }
     } else cs(r.l[0].e).forEach((e, j) => { // un número: con lo que se midió antes
       if (e.z && n > 1) return; const nm = `r${i + 1}${n > 1 ? `_${j + 1}` : ''}`, R = `Sop_${[...r.usa][0].id}`; q.push(`{ Name ${nm}; Value { Term { Type Global; [ ${pr(f(e), cx).replace(/\$m(\d+)/g, (z, y) => { const m = ms.get(Number(y)); return m.reg ? `#${m.reg}` : z; })} ]; In ${R}; } } }`);
-      const lleva = (z) => ` SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${rot}${n > 1 ? (r.geo ? `, ${c3[j]}` : `_${j + 1}`) : ''}${z}${ud}"{0} ];`, esCx = cx && (complejo(e) || usa([e]).some(([u, y]) => u.cx && !y));
+      const lleva = (z) => ` SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${n < 2 ? rot : r.geo ? `${rot}, ${c3[j]}` : rotJ(j)}${z}${ud}"{0} ];`, esCx = cx && (complejo(e) || usa([e]).some(([u, y]) => u.cx && !y));
       op.push(`Print[ ${nm}, OnRegion ${R}, Format Table, File "${nm}.txt", LastTimeStepOnly${esCx ? ' ];' : `,${lleva('')}`}`);
+      if (e.k === 'M' && e.m.reg) for (const [j, c] of c3.slice(0, esp).entries()) { q.push(`{ Name ${nm}${c}; Value { Term { Type Global; [ 1000*#${e.m.reg + 1 + j} ]; In ${R}; } } }`); op.push(`Print[ ${nm}${c}, OnRegion ${R}, Format Table, File "${nm}${c}.txt", LastTimeStepOnly, SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${rot}, ${c} [mm]"{0} ];`); archivos.push(`${nm}${c}.txt`); } // dónde está el máximo
       if (esCx) for (const [z, y] of [['Re', 'parte real'], ['Im', 'parte imaginaria']]) { q.push(`{ Name ${nm}${z}; Value { Term { Type Global; [ ${z}[${pr(f(e), cx)}] ]; In ${R}; } } }`); op.push(`Print[ ${nm}${z}, OnRegion ${R}, Format Table, File "${nm}${z}.txt", LastTimeStepOnly,${lleva(`, ${K(y)}`)}`); }
       archivos.push(`${nm}.txt`);
     });
