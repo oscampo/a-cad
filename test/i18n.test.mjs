@@ -12,14 +12,14 @@ const key = (s) => s.replace(/^~/, '').trim().replace(/\s+/g, ' ');
 const IGNORE = (s) => /^[\w\s.,:;#\[\]()>*="'%@/&!?{}|+~-]+$/.test(s) && !/[a-záéíóúñ]{3,} [a-záéíóúñ]{3,}/i.test(s) // CSS, selectores, tipos MIME, URL
   || /^(display|gap|min-|width|flex|position|font|-apple|linear-gradient|conic-gradient|fill=|\s?(font-|text-))/.test(s.trim()) || /(sans-)?serif|cursive|monospace/.test(s) || /px -apple|\{0\}\{1\}px/.test(s)
   || (/A-Za-z/.test(s) && /[\\[\]()?<!*+]/.test(s) && !/[a-záéíóúñ]{4,} [a-záéíóúñ]{3,}/i.test(s)) // trozos de expresiones regulares (los nombres de variables aceptan letras acentuadas: «área», «Año»)
-  || /\b(Name|NameOf\w+) [\w{]|Jacobian Jac[VS]?|Print\[|SendToServer|NbViews|View\[|Mesh\.\w+ = |CompX\[/.test(s) // codigo de GetDP y Gmsh (onelab.js); sus comentarios si se traducen
+  || /\b(Name|NameOf\w+) [\w{]|Jacobian Jac[VS]?|Print\[|SendToServer|NbViews|View\[|Mesh\.\w+ = |CompX\[|Jacobian Vol|Type (Link|Complex);|Evaluate\[|While\[/.test(s) // codigo de GetDP y Gmsh (onelab.js); sus comentarios si se traducen
   || /^\w+::/.test(s) // ejemplo de formula de un modelo (modelo.js)
   || ['Español','usuario/repositorio', 'main', 'dibujos', 'github_pat_…', '(sin uso en la interfaz)'].includes(s) || s.startsWith('MR1 vs t'); // nombres propios, ejemplos y texto interno
 
 t('todo texto de la interfaz tiene traduccion', () => {
   const have = new Set(Object.keys(EN).map(key));
   const keys = [...have];
-  const covered = (s) => have.has(key(s)) || IGNORE(s) || (key(s).length > 3 && keys.some((k) => k.includes(key(s)))); // un trozo de un mensaje armado con «+» queda dentro de su clave completa
+  const covered = (s) => have.has(key(s)) || /Translate \{|GetDP\/\d|\\p\{L\}/.test(s) || IGNORE(s) || (key(s).length > 3 && keys.some((k) => k.includes(key(s)))); // un trozo de un mensaje armado con «+» queda dentro de su clave completa
   const miss = [...htmlStrings(), ...jsStrings().keys()].filter((s) => !covered(s));
   assert.deepEqual(miss, [], 'faltan en src/i18n-en.js:\n' + miss.map((s) => '  ' + JSON.stringify(s)).join('\n'));
 });

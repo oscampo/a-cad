@@ -1,4 +1,4 @@
-<!-- es: 04ef59f5bd -->
+<!-- es: 0086f2b20c -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -214,12 +214,13 @@ The file has two groups, "cut" and "mark". Dimensions, texts, points and fills a
 
 ## Export to ONELAB
 
-![ONELAB](../icons/onelab.svg) **ONELAB (.zip)** takes a drawing and its equation to [ONELAB](https://onelab.info), a free finite element program. The `.zip` holds two files: the `.geo` (the shape, for Gmsh) and the `.pro` (the equation, for GetDP). For now it solves two cases, in 2D: **straight bars that work along their axis** and **plates**, that is, the stresses and strains of a flat part.
+![ONELAB](../icons/onelab.svg) **ONELAB (.zip)** takes a drawing and its equation to [ONELAB](https://onelab.info), a free finite element program. The `.zip` holds two files: the `.geo` (the shape, for Gmsh) and the `.pro` (the equation, for GetDP). It works in 2D. You write the equation, so it serves for bars, plates, heat, electricity, magnetism or several at once.
 
 **Examples** (in Spanish):
 
 - Bars: [Open the example](../../ejemplos/grua-onelab.acad), a wall crane with two bars.
 - Plate: [Open the example](../../ejemplos/placa-onelab.acad), a plate with a hole.
+- Two materials: [Open the example](../../ejemplos/microcinta-onelab.acad), the capacitance of a copper line on a substrate.
 
 ### How to open it
 
@@ -228,7 +229,7 @@ The file has two groups, "cut" and "mark". Dimensions, texts, points and fills a
 
 ### What the drawing needs
 
-This section and the next one explain bars. What changes for a plate is in [Plates](#plates).
+This section and the next one explain bars. What changes for a plate is in [Plates](#plates), and the rest in [Other equations](#other-equations).
 
 - **Bars**: lines inside a named group, for example `Barras`. One line is one bar; where bars meet, they share the point.
 - **Named points**: those with a support, a load or a result, for example `A`, `B` and `C`.
@@ -280,7 +281,37 @@ The region of the model is a **named fill**. What is filled is material, and an 
 
 **How accurate it is.** It depends on the mesh. In the ONELAB panel, **Mesh** has two values: the size of the elements and how many fit in one turn of an arc. In the example, the stress next to the hole is within 1 % of the handbook formula. For another part, repeat the calculation with smaller elements: if the value barely changes, it is good. If it keeps growing, it is at a corner that goes into the material, at the end of a fixed edge or at a force applied at a point. There the stress has no value. A corner is solved by rounding it with an arc; in the other two cases, read the stress away from that spot.
 
-**What it does not do yet:** a pressure perpendicular to a curved edge, a load that changes along the edge, two materials, a plate that bends out of its plane and 3D parts.
+**What it does not do yet:** a pressure perpendicular to a curved edge, a plate that bends out of its plane and 3D parts.
+
+### Other equations
+
+Nothing is tied to one kind of physics: the regions, the unit of the unknown and the equation change. These are the pieces added to the previous ones.
+
+| Part | Example | Rule |
+|---|---|---|
+| Several regions | `v:UnknownFun([Aire; Sustrato]; 1'V)` | Each region is a named fill. Two neighboring regions share the edge and none overlaps another: if one goes inside another, the outer fill has it as a hole. |
+| Material per region | `k:RegionFun([Aire; Sustrato]; [ε_{0}; 9.8*ε_{0}])` | One value per region, in the same order. |
+| Unknown | `T:UnknownFun(Pieza; 1'K)` | A number, or a vector such as `[0; 0; 1'Wb/m]`. A 0 removes that component. |
+| Operators | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` is the dot product and `×` the cross product. |
+| Conditions | `v(Der) == 1'V`, `v(Der) == const` | `const` is a value equal along the whole edge, which is calculated. `v(Arriba) == v(Abajo)` repeats one edge on the other. `T(Pieza; 0) == 293'K` is the initial value. |
+| To infinity | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | A fill between two circles with the same center. It is used as one more region. The radii are compared with the drawing. |
+| Results | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` gives the total that enters through an edge with a fixed value: the current, the charge, the heat or the force. |
+
+The first argument of `FEModel` says how it is solved:
+
+| Step | What it does |
+|---|---|
+| `Steady(Ec)` | No changes in time. It is the same as writing just `Ec`. |
+| `Harmonic(Ec; 50'Hz)` | At one frequency. The imaginary unit is `1i`, and a value comes out with its real and imaginary parts. |
+| `Transient(Ec; [0; 10's]; 1's)` | Step by step in time: the interval and how long each step lasts. |
+| `Modes(Ec; 6)` | The first natural modes and their frequency. The equation has `deriv(u; t; 2)`. |
+| `Iterate(Steady(Ec); 1e-6; 30)` | Repeats until the result settles. It is needed if the material depends on the unknown. |
+
+Several equations in a list are solved together: `Steady([E1; E2])`. Several steps in a list go one after the other: `[Steady(E1); Steady(E2)]`.
+
+- Before you trust a model of your own, try it on a case with a known formula. The app checks the units and the shape, not whether the equation describes what you want.
+- On the edge between two materials, a stress or a field can have two values. If you ask for the value at a point of that edge, you get the one from one of the sides.
+- In `Modes`, the modes of a part without supports and very high frequencies may need other search data: change them in the `eigen.par` file of the `.zip`.
 
 ### GetDP code
 

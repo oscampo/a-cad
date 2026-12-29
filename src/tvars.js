@@ -913,7 +913,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
     else if (e.params) val = { fn: { params: e.params, ...(e.fvars ? { fvars: e.fvars } : {}), body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib, ...(e.scope ? { scope: true } : {}) } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
-        const mo = e.script || e.pick || e.unit ? null : modelDef(doc, e.expr, cur, failed); // UnknownFun(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
+        const mo = e.script || e.pick || e.unit ? null : modelDef(doc, e.expr, cur, failed, e.name); // UnknownFun(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
         const rg = e.script || mo ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango
         genAsg(e.name); takeMembers(); takeExports(); // descartan los de una llamada anterior
         const evalOne = () => (rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur)); // las funciones locales de un script

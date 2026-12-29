@@ -6,10 +6,10 @@ import { hatchLoops, arcOf, ellipseOf, ellipsePoint, ellipseParam, ellipseRange,
 import { splineBezier } from './geom.js';
 import { XY, num, falla, ascii, verMapas } from './modelo.js';
 
-const TAU = 2 * Math.PI, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), lado = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-const enSeg = (a, b, p) => { const L = dist(a, b) ** 2, t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L)) : 0, q = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }; return { ...q, t, d: dist(p, q) }; };
-const adentro = (P, q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i].y > q.y !== P[j].y > q.y && q.x < ((P[j].x - P[i].x) * (q.y - P[i].y)) / (P[j].y - P[i].y) + P[i].x) c = !c; return c; };
-const area = (P) => P.reduce((s, a, i) => { const b = P[(i + 1) % P.length]; return s + (a.x * b.y - b.x * a.y) / 2; }, 0), largo = (P) => P.reduce((s, a, i) => s + dist(a, P[(i + 1) % P.length]), 0);
+export const TAU = 2 * Math.PI, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), lado = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+export const enSeg = (a, b, p) => { const L = dist(a, b) ** 2, t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L)) : 0, q = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }; return { ...q, t, d: dist(p, q) }; };
+export const adentro = (P, q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i].y > q.y !== P[j].y > q.y && q.x < ((P[j].x - P[i].x) * (q.y - P[i].y)) / (P[j].y - P[i].y) + P[i].x) c = !c; return c; };
+export const area = (P) => P.reduce((s, a, i) => { const b = P[(i + 1) % P.length]; return s + (a.x * b.y - b.x * a.y) / 2; }, 0), largo = (P) => P.reduce((s, a, i) => s + dist(a, P[(i + 1) % P.length]), 0);
 
 // ---- 1. La forma: los lazos del relleno, revisados. poli: cada borde como polígono; el primero es el de afuera
 function lazosDe(doc, M) {
@@ -44,7 +44,7 @@ const tramo = (B, a, b) => { const Q = a > 0 ? parte(B, a)[1] : B; return b < 1 
 const radio = (p, q, r) => { const S = Math.abs(lado(p, q, r)), L = dist(p, q); return S > 1e-12 ? (1.5 * L ** 3) / S : Infinity; }; // en el extremo p de un tramo que sigue con q y r
 
 // Cada elemento del borde como una curva que se recorre con t, de 0 a T: en(t) da el punto y el radio, cerca(q) el t más próximo, hitos dónde se parte y arma cómo se escribe un pedazo.
-function elemento(doc, e) {
+export function elemento(doc, e) {
   const P = (i) => doc.pts[i], l = doc.lines[e], c = doc.circles[e] ?? doc.arcs[e], el = doc.ellipses?.[e], s = doc.splines?.[e];
   if (l) return { T: 1, ends: [l.a, l.b], hitos: [], en: (t) => mezcla(P(l.a), P(l.b), t), cerca: (q) => enSeg(P(l.a), P(l.b), q), arma: () => ({ tipo: 'Line' }) };
   if (c || el) { // un arco de Gmsh mide menos de media vuelta
