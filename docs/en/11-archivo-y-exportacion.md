@@ -1,4 +1,4 @@
-<!-- es: 26c8328f47 -->
+<!-- es: 0e3df723d9 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -301,7 +301,7 @@ The first argument of `FEModel` says how it is solved:
 
 | Step | What it does |
 |---|---|
-| `Steady(Ec)` | No changes in time. It is the same as writing just `Ec`. |
+| `Steady(Ec)` | No changes in time. It gives the same values as writing just `Ec`. For bars, what is shown changes: see [How each result is shown](#how-each-result-is-shown). |
 | `Harmonic(Ec; 50'Hz)` | At one frequency. The imaginary unit is `1i`, and a value comes out with its real and imaginary parts. |
 | `Transient(Ec; [0; 10's]; 1's)` | Step by step in time: the interval and how long each step lasts. |
 | `Modes(Ec; 6)` | The first natural modes and their frequency. The equation has `deriv(u; t; 2)`. |
@@ -312,6 +312,22 @@ Several equations in a list are solved together: `Steady([E1; E2])`. Several ste
 - Before you trust a model of your own, try it on a case with a known formula. The app checks the units and the shape, not whether the equation describes what you want.
 - On the edge between two materials, a stress or a field can have two values. If you ask for the value at a point of that edge, you get the one from one of the sides.
 - In `Modes`, the modes of a part without supports and very high frequencies may need other search data: change them in the `eigen.par` file of the `.zip`.
+
+### How each result is shown
+
+The list of results in `FEModel` says what to show. The app chooses how to show it, from what each result gives:
+
+| Result | Example | How it is shown |
+|---|---|---|
+| A number at each point | `v`, `T`, `norm(E_{c})` | A color map. |
+| A vector | `grad(v)`, `curl(a)`, `-k*grad(T)` | Arrows. To see its size in colors, ask for `norm( )` too. |
+| An unknown that is a vector of lengths | `u` | The deformed part, exaggerated so that it can be seen. The color and the scale give the real value. |
+| Stresses and strains | `σ`, `ε(u)` | One map per component. |
+| A value | `T(Q)`, `max(vm)`, `reaction(v; Der)` | A number in the panel. |
+
+On opening you see the first map of the list. Turn the others on in **Post-processing**. If you change the style in ONELAB, it isn't saved in the drawing.
+
+**The deformed shape of bars.** With the equation alone, `FEModel(Ec; …)`, bars give the force of each one as a number in the panel, and `u` can't be asked as a map. With the step written it is the other way around: `m:FEModel(Steady(Ec); [c1; c2]; [u; u(B); N; σ]; 1/10)` draws the deformed shape, but `N` and `σ` come out only as maps and the check of the two works doesn't appear. To have everything at once, leave `Ec` alone and copy the two blocks of GetDP code from the crane example.
 
 ### GetDP code
 
