@@ -14,11 +14,12 @@ function sigueIgual(doc, firma) {
   catch { return false; }
 }
 
+export const LIMITE = 5; // minutos: un modelo enorme, o un dibujo ajeno, no debe dejar el equipo calculando sin fin
 export const LAZO = 'El modelo depende de su propio resultado: una cota de la pieza usa un valor de femsolve. Deja esa cota con un número.';
 // acomodar: mueve las cotas que leen el resultado y devuelve cómo deshacerlo (o null si no hay ninguna)
 export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime, acomodar = () => null }) {
   let activo, timer;
-  const detener = () => { activo?.worker?.terminate(); activo = null; };
+  const detener = () => { clearTimeout(activo?.limite); activo?.worker?.terminate(); activo = null; };
   function revisar() {
     clearTimeout(timer);
     const doc = documento();
@@ -79,6 +80,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
       tarea.worker = worker;
       worker.onerror = e => terminar({ error: e.message || 'No se pudo iniciar el motor FEM.' });
       worker.onmessage = e => terminar(e.data);
+      tarea.limite = setTimeout(() => terminar({ error: `El cálculo pasó de ${LIMITE} minutos y se detuvo. Usa una malla más gruesa o menos pasos.` }), LIMITE * 60000);
       worker.postMessage({ ...datos, runtime });
       actualizar();
     } catch (e) { terminar({ error: e.message }); }

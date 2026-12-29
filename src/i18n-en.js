@@ -2678,6 +2678,7 @@ export const EN = {
   "Iterate no convergió: sube el número de vueltas o revisa la ecuación.": "Iterate did not converge: raise the number of iterations or check the equation.",
   "El sistema de ecuaciones no tiene solución única: revisa que los apoyos o valores conocidos alcancen para fijar la incógnita.": "The system of equations has no unique solution: check that the supports or known values are enough to fix the unknown.",
   "terminó con error ": "exited with error ",
+  "El cálculo pasó de {0} minutos y se detuvo. Usa una malla más gruesa o menos pasos.": "The calculation took more than {0} minutes and was stopped. Use a coarser mesh or fewer steps.",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

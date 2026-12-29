@@ -4,6 +4,10 @@ A-CAD es software libre con licencia MIT (© 2026 Oscar Campo). Estas son las bi
 Las fuentes tipográficas llevan la suya en la carpeta fonts/ (LICENSE-Liberation.txt, LICENSE-STIXTwoMath.txt y LICENSE-TeXGyreTermes.txt).
 Este archivo lo genera tools/licencias.mjs.
 
+Motor de elementos finitos (femsolve): son dos programas aparte, Gmsh y GetDP, que A-CAD descarga y usa sin modificar. No tienen
+la licencia de A-CAD: se distribuyen con la GPL, versión 3 o posterior. Avisos en motor/licencias/LEEME.txt, y código fuente en
+https://github.com/oscampo/a-cad/releases (versiones «motor-…»).
+
 ======================================================================
 A-CAD
 ----------------------------------------------------------------------

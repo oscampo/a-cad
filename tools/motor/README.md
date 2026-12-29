@@ -1,7 +1,7 @@
 # Motor propio: Gmsh y GetDP para el navegador
 
 Experimental. Es el motor de `femsolve`: dos programas separados, Gmsh hace la malla y GetDP resuelve. A-CAD solo les pasa
-archivos y argumentos. No está en el repositorio ni en la app publicada: hay que compilarlo.
+archivos y argumentos. No está en el repositorio: se descarga de un release, y no hace falta compilarlo para usarlo.
 
 ## Compilarlo
 
@@ -38,16 +38,20 @@ mientras se ofrezca el motor. **No borres un release** que use una app publicada
 En GitHub: **Actions → Motor → Run workflow**, rama `main`, y el número. Tarda unos minutos: compila, comprueba los ejemplos y crea el
 release. Si el número ya existe, se detiene. Un PR que cambie la receta también la compila y la comprueba, sin publicar.
 
+La app no cambia hasta que otro PR ponga en `motor.json` la dirección de `motor-N.tar.gz` y su sha256, que sale en `SHA256SUMS`.
+
 ## En el editor
 
 `femsolve(m)` resuelve cualquier modelo que A-CAD sepa exportar a ONELAB, con los
-mismos archivos. Pon el motor en `tools/motor/local/` (las carpetas `gmsh/`, `getdp/` y
-`licencias/` de `salida/`). Con Node y las dependencias instaladas, desde la raíz:
+mismos archivos. La app publicada ya lo trae. Para probarlo en tu equipo, desde la raíz:
 
 ```sh
 npm run build:fem
 npm run preview
 ```
+
+La primera vez descarga el motor a `tools/motor/local/`. Para usar uno compilado por ti, pon ahí el contenido de `salida/`:
+mientras no haya un archivo `version`, se respeta el tuyo.
 
 Abre la dirección que muestra. En cualquier dibujo con un `FEModel`, escribe
 `S:femsolve(m)=` debajo. Se calcula al confirmar el texto y cada vez que cambia el modelo.
@@ -73,11 +77,10 @@ Para detenerlo, cambia el modelo o borra la línea.
 Al guardar, el .acad conserva la última salida numérica y una firma del modelo.
 Mover una nota o reabrir el archivo reutiliza los resultados. Si cambian las entradas
 de Gmsh o GetDP, se recalcula al confirmar la edición o soltar el elemento.
-La compilación normal no trae el motor: ahí `femsolve` da ⚠ con el motivo, salvo
+`npm run build` y las vistas previas no traen el motor: ahí `femsolve` da ⚠ con el motivo, salvo
 que el dibujo ya guarde un resultado que corresponda al modelo.
 Las fórmulas siguen el orden de lectura. Mantén los datos antes del modelo y los
 resultados después.
 
-Abre solo modelos de confianza. El cálculo automático puede incluir instrucciones
-de GetDP escritas en el dibujo. La compilación normal no instala los binarios ni
-activa el motor. Mantén la compilación experimental en un entorno privado.
+El cálculo puede incluir instrucciones de GetDP escritas en el dibujo, también en uno ajeno. Corren
+dentro del navegador, sin acceso a los archivos del equipo, y se detienen a los 5 minutos.
