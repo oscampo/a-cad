@@ -4,6 +4,7 @@
 # Deja gmsh/ y getdp/ con su .js y su .wasm en <carpeta>/salida. Los pasos y las opciones de PETSc siguen la receta oficial,
 # contrib/webapp/build.sh de Gmsh. Lo que ya está hecho no se repite.
 set -euo pipefail
+AQUI=$(cd "$(dirname "$0")" && pwd)
 T=${1:-$HOME/motor-acad}; mkdir -p "$T/src"; T=$(cd "$T" && pwd); N=$(nproc)
 EMSDK_V=7.0.5 GMSH_V=af186b72b GETDP_V=ae72e96c PETSC_V=3.26.1 SLEPC_V=3.26.1 SS_V=7.14.1
 
@@ -18,6 +19,7 @@ baja petsc.tgz https://web.cels.anl.gov/projects/petsc/download/release-snapshot
 baja f2c.tgz https://web.cels.anl.gov/projects/petsc/download/externalpackages/f2cblaslapack-3.8.0.q2.tar.gz 12fa8d5001e313aeeea22eb2054883f59e3e3c656f11129f31abb02ddbf8ad60
 baja slepc.tgz https://gitlab.com/slepc/slepc/-/archive/v$SLEPC_V/slepc-v$SLEPC_V.tar.gz -
 baja suitesparse.tgz https://codeload.github.com/DrTimothyAldenDavis/SuiteSparse/tar.gz/refs/tags/v$SS_V -
+baja lapack.txt https://raw.githubusercontent.com/Reference-LAPACK/lapack/v3.8.0/LICENSE -
 for a in emsdk gmsh getdp petsc; do
   [ -d "$T/$a-src" ] || { mkdir "$T/$a-src.parte"; tar xzf "$T/src/$a.tgz" -C "$T/$a-src.parte" --strip-components=1; mv "$T/$a-src.parte" "$T/$a-src"; }
 done
@@ -71,15 +73,23 @@ cp "$T/getdp-src/LICENSE.txt" "$L/GetDP.txt"; cp "$T/getdp-src/CREDITS.txt" "$L/
 cp "$T/petsc-src/LICENSE" "$L/PETSc.txt"
 tar xzOf "$T/src/slepc.tgz" "slepc-v$SLEPC_V/LICENSE.md" > "$L/SLEPc.txt"
 tar xzOf "$T/src/suitesparse.tgz" "SuiteSparse-$SS_V/LICENSE.txt" > "$L/SuiteSparse.txt"
-cp "$T/emsdk-src/upstream/emscripten/LICENSE" "$L/Emscripten.txt"
+tar xzOf "$T/src/suitesparse.tgz" "SuiteSparse-$SS_V/CHOLMOD/SuiteSparse_metis/LICENSE.txt" > "$L/METIS.txt"
+cp "$T/src/lapack.txt" "$L/LAPACK.txt"; cp "$AQUI/GPL-3.txt" "$L/GPL-3.txt"
+E="$T/emsdk-src/upstream/emscripten"; cp "$E/LICENSE" "$L/Emscripten.txt"
+cp "$E/system/lib/libc/musl/COPYRIGHT" "$L/musl.txt"; cp "$E/system/lib/libcxx/LICENSE.TXT" "$L/LLVM.txt" # bibliotecas de C y C++
 for d in eigen MathEx tinyobjloader; do
   find "$T/gmsh-src/contrib/$d" -maxdepth 1 -type f \( -iname '*licen*' -o -iname 'COPYING*' \) | while read -r f; do cp "$f" "$L/gmsh-contrib/$d-$(basename "$f")"; done
 done
-cat > "$L/LEEME.txt" <<FIN
+printf '\xEF\xBB\xBF' > "$L/LEEME.txt" # sin esta marca, un .txt servido por GitHub Pages sale con los acentos dañados
+cat >> "$L/LEEME.txt" <<FIN
 Gmsh y GetDP compilados para el navegador con tools/motor/compilar.sh de https://github.com/oscampo/a-cad, sin modificar su código.
-Se distribuyen con la GNU General Public License, versión 2 o posterior (Gmsh.txt y GetDP.txt), sin ninguna garantía.
+Son dos programas aparte de A-CAD, que tiene licencia MIT. Gmsh es © 1997-2026 C. Geuzaine y J.-F. Remacle; GetDP, © 1997-2026
+P. Dular y C. Geuzaine, Universidad de Lieja. Los dos y UMFPACK son GPL 2 o posterior. Como también llevan partes con licencia
+Apache 2.0, el conjunto se distribuye con la GNU General Public License, versión 3 o posterior (GPL-3.txt), sin ninguna garantía.
+Los demás archivos de esta carpeta son los avisos de cada componente.
 
-Código fuente exacto:
+Código fuente exacto, con el script que los compila: https://github.com/oscampo/a-cad/releases (versiones «motor-…»).
+También en el sitio de cada proyecto:
 - Gmsh $GMSH_V: https://gitlab.onelab.info/gmsh/gmsh/-/tree/$GMSH_V
 - GetDP $GETDP_V: https://gitlab.onelab.info/getdp/getdp/-/tree/$GETDP_V
 - PETSc $PETSC_V: https://gitlab.com/petsc/petsc/-/tree/v$PETSC_V
