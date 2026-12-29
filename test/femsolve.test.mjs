@@ -1,0 +1,184 @@
+import { evalExpr } from '../src/expr.js';
+import { memberNames } from '../src/complete.js';
+import { graphVarGroups } from '../src/graphs.js';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { motorFem, LAZO } from '../src/femmotor.js';
+import { pausaFem } from '../src/femresult.js';
+import { textValue } from '../src/text.js';
+import { dataChanged } from '../src/datastore.js';
+import { textVars } from '../src/params.js';
+import { exportOnelab } from '../src/onelab.js';
+import { guardarFem, firmaFem, leerFem } from '../src/femresult.js';
+
+const ejemplo = nombre => JSON.parse(readFileSync(new URL('../ejemplos/' + nombre + '.acad', import.meta.url))).doc;
+const preparar = doc => exportOnelab(doc, 'modelo', { resolver: true });
+const d = ejemplo('placa-fem');
+assert.equal(textVars(d).vals.S.pendienteFem, true);
+assert.equal(textVars(d).esperaFem.size, 4);
+assert.equal(textVars(d).errs.size, 0, 'esperar un resultado no es un error');
+assert.ok(exportOnelab(d).pro, 'se puede exportar sin haber calculado');
+const enviado = preparar(d), c = enviado.calculo;
+assert.equal(c.dimension, 2);
+assert.deepEqual(c.salidas.map(s => s.nm), ['r3_1', 'r3_2', 'r3_3', 'r4', 'r4x', 'r4y']);
+const firma = firmaFem(enviado);
+const guardar = valores => guardarFem(d, enviado, preparar(d), valores);
+assert.throws(() => guardar({}), /inválido/);
+const valores = { r3_1: 317.21, r3_2: 1.89, r3_3: 1.22, r4: 316.49, r4x: 216, r4y: -169.3 };
+guardar(valores);
+const st = textVars(d);
+const evaluar = expr => evalExpr(expr, { vars: st.vals, allowMat: true, allowCplx: true });
+assert.equal(evaluar('typeof(S)').str, 'FEMResult');
+assert.equal(evaluar('isa(S;"FEMResult")').value, 1);
+assert.equal(evaluar('S==1').value, 1);
+assert.equal(evaluar('S+1').value, 2);
+assert.deepEqual(evaluar('S.results').strs, ['σ', 'vm', 'σ_{T}', 'vm_{max}', 'u']);
+assert.deepEqual(evaluar('fieldnames(S)').strs.sort(), ['error', 'results', 'vm_{max}', 'vm_{max}_x', 'vm_{max}_y', 'σ_{T}']);
+assert.deepEqual(evaluar('fieldnames(m)').strs, Object.keys(st.vals.m.gen.f));
+assert.deepEqual(evaluar('S.σ_{T}').mat, [[317210000], [1890000], [1220000]]);
+assert.equal(evaluar('S.σ_{T}_(2)').value, 1890000);
+assert.equal(evaluar('S.vm_{max}_x').value, 0.216);
+assert.throws(() => evaluar('S.vm'), /no tiene «vm»/);
+assert.equal(st.vals['S.σ_{T}'].pu, 'MPa');
+assert.ok(memberNames(st.vals, 'S').some(x => x.name === 'σ_{T}' && x.kind === 'attr'));
+assert.ok(graphVarGroups(d).insts.find(x => x.name === 'S').vals.some(x => x.full === 'S.σ_{T}' && x.vec));
+const nulo = structuredClone(enviado);
+nulo.resultados[2].ceros.push(true);
+assert.deepEqual(leerFem(nulo, d.salidaFem).gen.f['σ_{T}'].mat[3], [0]);
+assert.equal(st.errs.size, 0);
+assert.equal(st.vals.S.v, 1);
+assert.equal(st.vals.Tension.v, 317210000);
+assert.equal(st.vals['S.vm_{max}'].pu, 'MPa');
+assert.equal(st.vals.Kt.v, 3.1721);
+assert.equal(st.vals.VMmax.v, 316490000);
+// Cambiar la presentación, incluso la posición de la propia fórmula, no cambia los cálculos.
+d.pts.p92.x += 5;
+d.texts.t93.color = '#112233';
+assert.equal(firmaFem(preparar(d)), firma);
+assert.equal(textVars(d).vals.Kt.v, 3.1721);
+dataChanged(); // actualizar otro archivo de datos no cambia este modelo
+assert.equal(textVars(d).vals.Kt.v, 3.1721);
+d.texts.t93.text += '\n$Factor:2*Kt=$';
+assert.equal(textVars(d).vals.Factor.v, 6.3442);
+const reabierto = JSON.parse(JSON.stringify(d));
+assert.equal(textVars(reabierto).vals.Kt.v, 3.1721);
+assert.equal(textVars(reabierto).vals['S.vm_{max}'].pu, 'MPa');
+reabierto.circles.c15.r *= 1.1;
+assert.equal(textVars(reabierto).vals.Kt, undefined);
+const incompleto = structuredClone(d);
+delete incompleto.salidaFem.valores.r4;
+assert.equal(textVars(incompleto).vals.S.pendienteFem, true);
+assert.equal(firmaFem(preparar(incompleto)), firma);
+const material = structuredClone(d);
+const t = Object.values(material.texts).find(t => t.text.includes("70'GPa"));
+t.text = t.text.replace("70'GPa", "75'GPa");
+assert.equal(textVars(material).vals.Kt, undefined);
+const datos = Object.values(d.texts).find(t => t.text.includes('$i:1$'));
+datos.text = datos.text.replace('$i:1$', '$i:2$');
+assert.equal(textVars(d).vals.Kt, undefined);
+assert.throws(() => guardar(valores), /cambió/);
+assert.match(preparar(d).pro, /p_1_d = \{75000000,/);
+datos.text = datos.text.replace('$i:2$', '$i:indefinido$');
+assert.throws(() => preparar(d), /indefinido/);
+const grua = preparar(ejemplo('grua-onelab')).calculo;
+assert.equal(grua.dimension, 1);
+assert.equal(grua.salidas.find(s => s.nm === 'r5').unidad, 'N');
+const micro = preparar(ejemplo('microcinta-onelab')).calculo;
+assert.equal(micro.salidas[0].factor, 1e-12);
+console.log('ok  femsolve: unidades, fórmulas, rango, invalidación, errores y metadatos de tres modelos');
+
+// El cálculo se inicia tanto con «=» como sin él. Simular respuestas tardías,
+// cancelación y errores sin depender de la descarga del binario WASM.
+let doc = ejemplo('placa-fem');
+const workers = [];
+const motor = motorFem({
+  documento: () => doc, ocupado: () => false, actualizar() {}, avisar() {},
+  crear() {
+    const w = { terminate() { this.stop = true; }, postMessage(datos) { this.datos = datos; } };
+    workers.push(w);
+    return w;
+  }
+});
+const salida = doc.texts.t93;
+salida.text = salida.text.replace('S:femsolve(m)=', 'S:femsolve(m)') + '\n$ok:S+1=$';
+motor.revisar();
+motor.revisar();
+assert.equal(workers.length, 1);
+const carga = Object.values(doc.texts).find(t => t.text.includes('$i:1$'));
+carga.text = carga.text.replace('$i:1$', '$i:2$');
+motor.revisar();
+assert.ok(workers[0].stop);
+assert.equal(workers.length, 2);
+workers[0].onmessage({ data: { valores } });
+assert.equal(doc.salidaFem, undefined);
+workers[1].onmessage({ data: { error: 'Fallo de prueba' } });
+assert.equal(textVars(doc).vals.S.v, 0);
+assert.equal(textVars(doc).vals['S.error'].str, 'Fallo de prueba');
+motor.revisar();
+assert.equal(workers.length, 2);
+carga.text = carga.text.replace('$i:2$', '$i:1$');
+motor.revisar();
+workers[2].onmessage({ data: { valores, metricas: { nodes: 1695, elements: 3220, time: 1.5 } } });
+const v = textVars(doc).vals;
+assert.equal(v.ok.v, 2);
+assert.equal(v['S.nodes'].v, 1695);
+assert.equal(v['S.elements'].v, 3220);
+assert.equal(v['S.time'].v, 1.5);
+assert.equal(v['S.time'].pu, 's');
+doc = structuredClone(doc);
+doc.pts.p92.x += 2;
+motor.revisar();
+assert.equal(workers.length, 3);
+doc = ejemplo('grua-onelab');
+motor.revisar();
+assert.equal(workers.length, 3);
+console.log('ok  femsolve automático: reutilización, respuesta obsoleta, fallo y reintento al cambiar el modelo');
+
+// El orden de la lista no cambia lo que se lee, y un resultado pedido con una fórmula se lee con ella.
+{
+  const a = ejemplo('placa-fem'), m = Object.values(a.texts).find((t) => t.text.includes('FEModel('));
+  m.text = m.text.replace('[σ; vm; σ_{T}; vm_{max}; u]', '[vm_{max}; σ_{T}; σ(A)]');
+  const p = preparar(a); assert.deepEqual(p.calculo.salidas.map((s) => s.nm), ['r1', 'r1x', 'r1y', 'r2_1', 'r2_2', 'r2_3', 'r3_1', 'r3_2', 'r3_3']);
+  guardarFem(a, p, preparar(a), { r1: 316.49, r1x: 216, r1y: -169.3, r2_1: 317.21, r2_2: 1.89, r2_3: 1.22, r3_1: 1, r3_2: 1, r3_3: 1 });
+  const v = textVars(a).vals; assert.equal(v.Kt.v, 3.1721); assert.equal(v.VMmax.v, 316490000); assert.ok(!Object.keys(v.S.gen.f).some((k) => /^r\d/.test(k)));
+  const q = (e) => evalExpr(e, { vars: v, allowMat: true }); assert.equal(q('S.σ(A)_(2)*2').value, 2e6); assert.equal(q('S.σ( A )').mat.length, 3);
+  // un resultado con el nombre de un atributo propio
+  const b = ejemplo('placa-fem'), n = Object.values(b.texts).find((t) => t.text.includes('FEModel(')); n.text = n.text.replaceAll('vm_{max}', 'time');
+  assert.match(textVars(b).errs.get('S'), /«time» se llama como un atributo/);
+}
+// Al arrastrar vale lo último leído; al soltar se compara otra vez.
+{
+  const a = ejemplo('placa-fem'); guardarFem(a, preparar(a), preparar(a), valores); assert.equal(textVars(a).vals.Kt.v, 3.1721);
+  let arrastra = true; pausaFem(() => arrastra);
+  a.circles.c15.r *= 1.1; assert.equal(textVars(a).vals.Kt.v, 3.1721);
+  arrastra = false; assert.equal(textVars(a).vals.Kt, undefined); pausaFem(() => false);
+}
+// «$S.vm_{max}=$» mientras se espera: «…», no ⚠
+{ const a = ejemplo('placa-fem'), t = a.texts.t93; t.text += '\n$2*S.vm_{max}=$'; const s = textValue(a, t); assert.match(s, /…/); assert.ok(!s.includes('⚠'), s); }
+// Una cota de la pieza que usa el resultado: se deshace, se dice y no vuelve a calcular.
+{
+  let a = ejemplo('placa-fem'), avisos = [], n = 0; const ws = [];
+  const mot = motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar: (m) => avisos.push(m), crear() { const w = { terminate() {}, postMessage() {} }; ws.push(w); return w; },
+    acomodar() { const antes = a.circles.c15.r; n++; a.circles.c15.r = antes * 1.05; return () => { a = structuredClone(a); a.circles.c15.r = antes; }; } });
+  mot.revisar(); ws[0].onmessage({ data: { valores } });
+  assert.equal(n, 1); assert.deepEqual(avisos, [LAZO]); assert.equal(textVars(a).vals['S.error'].str, LAZO); assert.equal(a.salidaFem, undefined);
+  mot.revisar(); assert.equal(ws.length, 1);
+}
+console.log('ok  femsolve: nombres, lugar del máximo, pausa al arrastrar y cota que depende de su propio resultado');
+
+// Cualquier paso, no solo Steady: Harmonic da complejos, Modes las frecuencias, Iterate las vueltas.
+{
+  const cambia = (paso, extra = '') => { const a = ejemplo('placa-fem'), t = Object.values(a.texts).find((x) => x.text.includes('FEModel(')); for (const x of Object.values(a.texts)) x.text = x.text.replace("$t:5'mm$", "$h:5'mm$").replaceAll('*t)', '*h)'); if (extra) t.text = t.text.replace(...extra); /* t es el tiempo */ t.text = t.text.replace('Steady(Ec)', paso); return a; };
+  const lee = (a, da) => { assert.deepEqual([...textVars(a).errs.values()], []); const p = preparar(a); guardarFem(a, p, preparar(a), Object.fromEntries(p.calculo.salidas.map((s, i) => [s.nm, da(s, i)]))); return [textVars(a).vals, p]; };
+  const masa = ['== int_(Der)', "+int_(Placa) (2700'(kg/m^3)*h*deriv(u; t; 2)·w) == int_(Der)"];
+  let [v, p] = lee(cambia("Harmonic(Ec; 50'Hz)", masa), (s) => (s.cx ? [3, 4] : 5));
+  assert.equal(p.calculo.tipo, 'Harmonic'); assert.ok(p.calculo.salidas.some((s) => s.cx));
+  const z = v.S.gen.f['σ_{T}']; assert.deepEqual(z.mat[0], [3e6]); assert.deepEqual(z.mi[0], [4e6]);
+  [v, p] = lee(cambia('Iterate(Steady(Ec); 1e-6; 20)'), (s) => (s.prop === 'fallas' ? 0 : 7));
+  assert.equal(v.S.gen.f.iterations.v, 7);
+  [v, p] = lee(cambia("Transient(Ec; [0; 1's]; 0.1's)", masa), () => 9); assert.equal(v['S.vm_{max}'].v, 9e6);
+  const m = cambia('Modes(Ec; 3)', ["== int_(Der) (p^T*w*h)", "+int_(Placa) (2700'(kg/m^3)*h*deriv(u; t; 2)·w) == 0"]);
+  m.texts.t93.text = '$S:femsolve(m)$';
+  [v, p] = lee(m, (s, i) => 100 * (i + 1)); assert.deepEqual(v.S.gen.f.freq.mat, [[100], [200], [300]]); assert.equal(v.S.gen.f.freq.pu, 'Hz'); assert.ok(p.mas.some(([n]) => n === 'eigen.par'));
+}
+console.log('ok  femsolve: Harmonic, Transient, Modes e Iterate');

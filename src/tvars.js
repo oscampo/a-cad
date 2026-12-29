@@ -1,6 +1,8 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
+import { leerFem, falloFem, firmaFem, resultadoFem, conMotor, enPausaFem, ultimaFem, PROPIOS } from './femresult.js';
+import { compilarFem } from './femcompila.js';
 import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
@@ -449,7 +451,7 @@ export const textDefs = (doc) => readingEvents(doc).filter((e) => e.kind === 'de
 // El valor que guarda una variable de texto a partir del resultado de evalDef
 function valOf(r) {
   const u = { ...(r.dim ? { d: r.dim } : {}), ...(r.pu ? { pu: r.pu, pf: r.pf, ...(r.po ? { po: r.po } : {}) } : {}), ...(r.ab ? { ab: 1 } : {}), ...(r.dl ? { dl: 1 } : {}) };
-  return r.str !== undefined ? { str: r.str, ...(r.gen ? { gen: r.gen } : {}) } : r.strs ? { strs: r.strs, ...(r.col ? { col: true } : {}) } : r.cells ? { cells: r.cells } : r.mi ? { mat: r.mat, mi: r.mi, r: false, ...u } : r.mat ? (r.mat.length === 1 ? { vec: r.mat[0], r: false, ...u } : { mat: r.mat, r: false, ...u }) : { v: r.value, r: r.rad, ...u, ...(r.im ? { im: r.im } : {}) }; // un complejo guarda su parte imaginaria (una matriz compleja, siempre como mat + mi) // un vector fila sigue siendo «vec»; el resto de matrices, «mat»
+  return r.str !== undefined ? { str: r.str, ...(r.gen ? { gen: r.gen } : {}) } : r.strs ? { strs: r.strs, ...(r.col ? { col: true } : {}) } : r.cells ? { cells: r.cells } : r.mi ? { mat: r.mat, mi: r.mi, r: false, ...u } : r.mat ? (r.mat.length === 1 ? { vec: r.mat[0], r: false, ...u } : { mat: r.mat, r: false, ...u }) : { v: r.value, r: r.rad, ...(r.gen ? { gen: r.gen } : {}), ...u, ...(r.im ? { im: r.im } : {}) }; // un complejo guarda su parte imaginaria (una matriz compleja, siempre como mat + mi) // un vector fila sigue siendo «vec»; el resto de matrices, «mat»
 }
 // «[a, b, c]:expr»: el elemento i (de n) del resultado, que debe ser un vector fila o columna de n valores (conserva unidad y complejos).
 function pickOf(r, { i, n }) {
@@ -740,6 +742,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const multiMemo = new Map(); // «[a, b]:expr»: el resultado de la expresion (o su error), una vez por asignacion multiple
   const formulaStores = new Map(); // «T_(k)::expr»: los elementos (texto) de cada vector de formulas armado asi, para agregar el siguiente
   st.models = new Map(); // variable que guarda un FEModel(…) (modelo.js) -> las variables que veia su definicion
+  const esperandoFem = st.esperandoFem = new Set();
   const failed = new Set(); // nombres cuya definicion mas reciente en el orden de lectura fallo (quedan sin definir)
   const blockErr = (tid, msg) => { if (!st.blockErrs.has(tid)) st.blockErrs.set(tid, msg); };
   const events = readingEvents(doc, probes);
@@ -747,7 +750,11 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const evJson = JSON.stringify(events, libReplacer), memo = memoOf(doc);
   // las opciones del dibujo que cambian como se calcula lo mismo (setAngleMode): indicador decimal, tolerancia de ≈, notacion cientifica, sistema de unidades, sintaxis
   const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
-  const key = JSON.stringify([evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && hasModelo(e.expr)) ? vecNames(doc) : 0]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
+  // La malla puede cambiar aunque ningún texto lea las coordenadas de sus puntos.
+  // Esta clave solo decide si hay que volver a comparar el modelo, nunca si hay que resolver.
+  const geometriaFem = events.some(e => e.kind === 'def' && /^\s*femsolve\s*\(/.test(e.expr)) && (enPausaFem() ? 'pausa' : [doc.salidaFem, falloFem(doc), doc.pts, doc.cons, doc.lines, doc.circles,
+    doc.arcs, doc.ellipses, doc.splines, doc.hatches, doc.grps, doc.ctrs, doc.texts]);
+  const key = JSON.stringify([geometriaFem, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && hasModelo(e.expr)) ? vecNames(doc) : 0]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (memo.has(key) && (!genActive() || memo.get(key).genLog)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); if (genActive()) genReplay(hit.genLog); return hit; } // con el dibujo generado activo, solo vale lo calculado con el (genLog: lo que le pidio al recolector, que se repite)
   // // (se vuelve a poner al final: el que menos se usa sale primero) // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
@@ -913,7 +920,35 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
     else if (e.params) val = { fn: { params: e.params, ...(e.fvars ? { fvars: e.fvars } : {}), body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib, ...(e.scope ? { scope: true } : {}) } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
-        const mo = e.script || e.pick || e.unit ? null : modelDef(doc, e.expr, cur, failed, e.name); // UnknownFun(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
+        const llamada = !e.script && !e.pick && !e.unit && !('femsolve' in cur) && /^femsolve\s*\(\s*([^()\s;,]+)\s*\)$/.exec(e.expr.trim());
+        let solucion;
+        if (llamada) {
+          const modelo = normName(llamada[1]);
+          if (!isModelo(cur[modelo])) throw Error('femsolve necesita un FEModel definido antes en el dibujo.');
+          if (!st.models.has(modelo)) throw Error('Usa el nombre de la definición de FEModel.');
+          if (st.models.size !== 1) throw Error('Usa un solo modelo FEM por dibujo.');
+          st.antesFem ??= new Map(st.errs); // los errores de lo que va antes: los únicos que importan para armar el modelo
+          st.nombreFem = e.name;
+          const previa = ultimaFem.lee(e.name);
+          if (previa) { st.fem = previa.datos; solucion = previa.solucion; }
+          else {
+            const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo));
+            if (!datos.calculo.salidas.length) throw Error('Pide un resultado numérico en FEModel.');
+            const choca = datos.resultados.find((r) => PROPIOS.includes(r.clave)); if (choca) throw Error(`El resultado «${choca.clave}» se llama como un atributo de femsolve: cámbiale el nombre.`);
+            st.fem = datos;
+            try { solucion = leerFem(datos, doc.salidaFem); }
+            catch { /* salida incompleta: volver a resolver */ }
+            if (!solucion) {
+              if (!conMotor()) throw Error('Esta versión de A-CAD no trae el motor de Gmsh y GetDP. Exporta el modelo con Archivo → Exportar → ONELAB.');
+              const fallo = falloFem(doc);
+              solucion = fallo && fallo.firma === firmaFem(datos)
+                ? resultadoFem(0, { error: { str: fallo.error } })
+                : { str: '…', pendienteFem: true };
+            }
+            ultimaFem.pone(e.name, { datos, solucion });
+          }
+        }
+        const mo = solucion || (e.script || e.pick || e.unit ? null : modelDef(doc, e.expr, cur, failed, e.name)); // UnknownFun(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
         const rg = e.script || mo ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango
         genAsg(e.name); takeMembers(); takeExports(); // descartan los de una llamada anterior
         const evalOne = () => (rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur)); // las funciones locales de un script
@@ -958,6 +993,11 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
         else { val = null; ixfull = null; st.bad.add(k); if (!(st.errs.has(e.name) && String(why).startsWith(`No reconozco «${e.name}»`))) st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); /* releer la propia definicion que ya fallo no es la causa: se conserva el primer motivo */ if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
       }
     }
+    // Solo cambia la presentación. No introducir números provisionales en las fórmulas.
+    if (val?.pendienteFem || (!val && esperandoFem.size && exprRefs(e.expr).some(n => esperandoFem.has(n.split('.')[0])))) {
+      esperandoFem.add(e.name); st.errs.delete(e.name); // espera un resultado: no es un error
+      (st.esperaFem ??= new Set()).add(k);
+    } else esperandoFem.delete(e.name);
     if (val) failed.delete(ixfull ? ixbase : e.name); else failed.add(e.name);
     if (val && ixfull) { cur[ixbase] = ixfull; env[ixbase] = ixfull; st.names.add(ixbase); st.defVal.set(k, val); } // una definicion por indices: el valor que se muestra es el de la formula; la variable es toda la lista
     else if (val) {

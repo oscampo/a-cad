@@ -443,6 +443,8 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`strcat(a; b; …)`**: Une cadenas, igual que +. Ejemplo: `strcat("A"; "-"; "CAD")=`. Da: `“A-CAD”`.
 
+- **`fieldnames(o)`**: Devuelve los nombres de los atributos de una instancia como un vector columna de textos. Escribe `o.` para elegir un atributo o método.
+
 - **`typeof(x)`, `isa(x; "tipo")`**: `typeof` dice qué es lo que llegó a una función. Da `"number"`, `"string"`, `"strings"`, `"matrix"` o `"complex"`; un objeto del dibujo (`"point"`, `"line"`, `"circle"`, `"arc"`, `"ellipse"`, `"spline"`, `"contour"`, `"group"`); un texto (`"text"`) o una cota (`"dimension"`).
 
   `isa` da 1 si el valor es de ese tipo y 0 si no. Para un arco elíptico, `typeof` da `"ellipse"`, igual que para la elipse completa. Por eso pregunta primero por `"earc"`: `isa(x; "earc")` da 1 solo para un arco elíptico.

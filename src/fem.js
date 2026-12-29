@@ -499,7 +499,7 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
   R1.push('{ Name Resolver;', `  System { ${sistemas.join(' ')} }`, '  Operation {', ...(itera ? [`    Evaluate[ ${['$fallas = 0', ...(ya ? ['$ya = 0'] : []), ...sis.map((x) => `$tope${x.i} = 0`)].join(', ')} ];`] : []), ...(itera || hayT ? [`    ${ini}${hayT && sis.some((x) => x.orden > 1) ? ' ' + ini : ''}`] : []), ...(hayT ? [`    ${sis.map((x) => `SaveSolution[S${x.i}];`).join(' ')}`] : []), ...ops, ...(hayT || hayM ? [] : [`    ${sis.map((x) => `SaveSolution[S${x.i}];`).join(' ')}`]), '  }', '}');
 
   // los resultados
-  const PP = new Map(sis.map((x) => [x, { q: [], op: [] }])), vistas = [], archivos = []; let nr = 0; const hechas = new Set();
+  const PP = new Map(sis.map((x) => [x, { q: [], op: [] }])), vistas = [], archivos = [], salidas = []; let nr = 0; const hechas = new Set();
   const local = (e, l, cx) => `Term { [ ${e} ]; In ${l}; Jacobian JV; }`;
   res.forEach((r, i) => {
     const x = r.sis, cx = x.tipo === 'Harmonic', { q, op } = PP.get(x), f = r.un.f === 1 ? (e) => e : (e) => por(N(1 / r.un.f), e), rot = ascii(K(r.n)), rotJ = (j) => rot.replace(/^([^()]+?)(\([^()]+\))?$/, (z, q, w) => `${q}_${j + 1}${w ?? ''}`), ud = r.un.n ? ` [${ascii(r.un.n)}]` : '';
@@ -515,16 +515,17 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
     } else cs(r.l[0].e).forEach((e, j) => { // un número: con lo que se midió antes
       if (e.z && n > 1) return; const nm = `r${i + 1}${n > 1 ? `_${j + 1}` : ''}`, R = `Sop_${[...r.usa][0].id}`; q.push(`{ Name ${nm}; Value { Term { Type Global; [ ${pr(f(e), cx).replace(/\$m(\d+)/g, (z, y) => { const m = ms.get(Number(y)); return m.reg ? `#${m.reg}` : z; })} ]; In ${R}; } } }`);
       const lleva = (z) => ` SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${n < 2 ? rot : r.geo ? `${rot}, ${c3[j]}` : rotJ(j)}${z}${ud}"{0} ];`, esCx = cx && (complejo(e) || usa([e]).some(([u, y]) => u.cx && !y));
+      if (!hayM) salidas.push({ nm, i, j: n > 1 ? j : null, d: e.d, unidad: r.un.n, factor: r.un.f, ...(esCx ? { cx: true } : {}) }); // en Modes un número es solo el del último modo
       op.push(`Print[ ${nm}, OnRegion ${R}, Format Table, File "${nm}.txt", LastTimeStepOnly${esCx ? ' ];' : `,${lleva('')}`}`);
-      if (e.k === 'M' && e.m.reg) for (const [j, c] of c3.slice(0, esp).entries()) { q.push(`{ Name ${nm}${c}; Value { Term { Type Global; [ 1000*#${e.m.reg + 1 + j} ]; In ${R}; } } }`); op.push(`Print[ ${nm}${c}, OnRegion ${R}, Format Table, File "${nm}${c}.txt", LastTimeStepOnly, SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${rot}, ${c} [mm]"{0} ];`); archivos.push(`${nm}${c}.txt`); } // dónde está el máximo
+      if (e.k === 'M' && e.m.reg) for (const [j, c] of c3.slice(0, esp).entries()) { q.push(`{ Name ${nm}${c}; Value { Term { Type Global; [ 1000*#${e.m.reg + 1 + j} ]; In ${R}; } } }`); op.push(`Print[ ${nm}${c}, OnRegion ${R}, Format Table, File "${nm}${c}.txt", LastTimeStepOnly, SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${rot}, ${c} [mm]"{0} ];`); archivos.push(`${nm}${c}.txt`); if (!hayM) salidas.push({ nm: `${nm}${c}`, i, j: null, eje: c, d: dM, unidad: 'mm', factor: 1e-3 }); } // dónde está el máximo
       if (esCx) for (const [z, y] of [['Re', 'parte real'], ['Im', 'parte imaginaria']]) { q.push(`{ Name ${nm}${z}; Value { Term { Type Global; [ ${z}[${pr(f(e), cx)}] ]; In ${R}; } } }`); op.push(`Print[ ${nm}${z}, OnRegion ${R}, Format Table, File "${nm}${z}.txt", LastTimeStepOnly,${lleva(`, ${K(y)}`)}`); }
       archivos.push(`${nm}.txt`);
     });
   });
-  if (itera) { const x = sis.at(-1), { q, op } = PP.get(x), R = `Sop_${[...x.inc][0].id}`; for (const [n, v, t] of [['vueltas', '$vueltas', 'Vueltas'], ['fallas', '$fallas', 'Veces que no convergió, debe ser 0']]) { q.push(`{ Name ${n}; Value { Term { Type Global; [ ${v} ]; In ${R}; } } }`); op.push(`Print[ ${n}, OnRegion ${R}, Format Table, File "${n}.txt", LastTimeStepOnly, SendToServer "${K('Comprobación')}/${K(t)}"{0} ];`); archivos.push(`${n}.txt`); } }
+  if (itera) { const x = sis.at(-1), { q, op } = PP.get(x), R = `Sop_${[...x.inc][0].id}`; for (const [n, v, t] of [['vueltas', '$vueltas', 'Vueltas'], ['fallas', '$fallas', 'Veces que no convergió, debe ser 0']]) { q.push(`{ Name ${n}; Value { Term { Type Global; [ ${v} ]; In ${R}; } } }`); op.push(`Print[ ${n}, OnRegion ${R}, Format Table, File "${n}.txt", LastTimeStepOnly, SendToServer "${K('Comprobación')}/${K(t)}"{0} ];`); archivos.push(`${n}.txt`); salidas.push({ nm: n, prop: n === 'vueltas' ? 'iterations' : 'fallas', factor: 1 }); } }
   if (hayM) { // las frecuencias propias: una por modo
     const x = sis[0], { q, op } = PP.get(x), R = `Sop_${[...x.inc][0].id}`; q.push(`{ Name frec; Value { Term { Type Global; [ $EigenvalueReal/(2*Pi) ]; In ${R}; } } }`);
-    for (let i = 0; i < M.raiz.n; i++) op.push(`Print[ frec, OnRegion ${R}, Format Table, File "frec${i + 1}.txt", TimeStep {${i}}, SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${K('Frecuencia del modo')} ${i + 1} [Hz]"{0} ];`);
+    for (let i = 0; i < M.raiz.n; i++) salidas.push({ nm: `frec${i + 1}`, prop: 'freq', d: U.powDim(dS, -1), unidad: 'Hz', factor: 1 }), op.push(`Print[ frec, OnRegion ${R}, Format Table, File "frec${i + 1}.txt", TimeStep {${i}}, SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${K('Frecuencia del modo')} ${i + 1} [Hz]"{0} ];`);
   }
   const usados = [...PP].filter(([, p]) => p.op.length);
   sec('Function', [...ft, ...(lit.function ?? [])]);
@@ -534,5 +535,5 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
   sec('FunctionSpace', FS); sec('Formulation', eqs); sec('Resolution', [...R1, ...R2]);
   sec('PostProcessing', usados.flatMap(([x, p], i) => [`{ Name P${x.i}; NameOfFormulation E${x.i}; Quantity {`, ...p.q.map((y) => '  ' + y), ...(i === 0 ? lit.quantity ?? [] : []), '} }']));
   sec('PostOperation', usados.flatMap(([x, p], i) => [`{ Name Ver${x.i}; NameOfPostProcessing P${x.i}; Operation {`, ...p.op.map((y) => '  ' + y), ...(i === usados.length - 1 ? [...(lit.operation ?? []), ...(alFinal?.(vistas) ?? [])] : []), '} }']));
-  return { pro: [...o, ...(lit.final ?? []), ''].join('\n'), ver: usados.map(([x]) => `Ver${x.i}`), vistas, archivos };
+  return { pro: [...o, ...(lit.final ?? []), ''].join('\n'), ver: usados.map(([x]) => `Ver${x.i}`), vistas, archivos, salidas };
 }

@@ -1,0 +1,64 @@
+// El .acad conserva las columnas numéricas que leyó el worker de los .txt de GetDP.
+// Las unidades y los nombres siempre se toman del modelo que se acaba de compilar.
+import { sigOf } from './ghsync.js';
+
+export function firmaFem({ geo, pro, calculo }) {
+  return ['fem1', geo, pro, JSON.stringify(calculo)].map(sigOf).join('/');
+}
+
+// El estado se puede usar como número y los atributos siguen el mismo camino que FEModel.
+export function resultadoFem(v, f) {
+  return { v, r: false, gen: { k: 'ob', nat: true, cls: 'FEMResult', numeric: true, f } };
+}
+
+export const PROPIOS = ['error', 'results', 'time', 'nodes', 'elements', 'freq', 'iterations'];
+
+// Los atributos de S: cada resultado numérico, y de un máximo o un mínimo, también su lugar (S.vmax_x, S.vmax_y).
+export function leerFem(datos, salida) {
+  if (!salida || salida.firma !== firmaFem(datos)) return null;
+  const { salidas } = datos.calculo, res = datos.resultados, f = { error: { str: '' } };
+  const de = ({ nm, d, unidad, factor, cx }) => {
+    const g = salida.valores?.[nm], [x, y] = cx ? g ?? [] : [g, 0];
+    if (![x, y, x * factor, y * factor].every(Number.isFinite)) throw Error('Resultado inválido en ' + nm);
+    return { v: x * factor, ...(y ? { im: y * factor } : {}), d, r: false, ...(unidad && unidad !== 'SI' ? { pu: unidad, pf: factor } : {}) };
+  };
+  const leidas = salidas.map((s) => ({ ...s, x: de(s) })); // todas, también las que no tienen nombre: una salida incompleta no vale
+  res.forEach((r, i) => {
+    if (r.mapa) return;
+    const l = leidas.filter((s) => s.i === i && !s.eje);
+    if (r.ceros && r.ceros.length > 1) { if (l.length) { const { v, im, ...un } = l[0].x, col = (q) => r.ceros.map((z, j) => [l.find((s) => s.j === j)?.x[q] ?? 0]); f[r.clave] = { ...un, mat: col('v'), ...(l.some((s) => s.x.im) ? { mi: col('im') } : {}) }; } }
+    else if (l.length) f[r.clave] = l[0].x;
+    for (const s of leidas) if (s.i === i && s.eje) f[`${r.clave}_${s.eje}`] = s.x;
+  });
+  const fr = leidas.filter((s) => s.prop === 'freq'), it = leidas.find((s) => s.prop === 'iterations');
+  if (fr.length) { const { v, ...un } = fr[0].x; f.freq = { ...un, mat: fr.map((s) => [s.x.v]) }; }
+  if (it) f.iterations = { v: it.x.v, r: false };
+  f.results = { strs: res.map((r) => r.nombre), col: true };
+  const m = salida.metricas;
+  if (Number.isFinite(m?.time)) f.time = { v: m.time, d: [0, 0, 1, 0, 0, 0, 0], pu: 's', pf: 1 };
+  for (const n of ['nodes', 'elements']) if (Number.isInteger(m?.[n])) f[n] = { v: m[n] };
+  return resultadoFem(1, f);
+}
+
+// ¿Esta versión trae el motor? Solo la compilada con «npm run build:fem». Fuera del navegador (las pruebas), sí.
+export const conMotor = () => { const e = import.meta.env; return !e || e.MODE === 'fem'; };
+
+// Mientras se arrastra o corre una simulación no se vuelve a armar el modelo en cada cuadro: vale lo último leído, y al soltar se calcula.
+let pausa = () => false; const ultima = new Map();
+export const pausaFem = (fn) => { pausa = fn; };
+export const enPausaFem = () => !!pausa();
+export const ultimaFem = { lee: (n) => (enPausaFem() ? ultima.get(n) ?? null : null), pone: (n, v) => { ultima.set(n, v); } };
+
+export function guardarFem(doc, enviado, actual, valores, metricas) {
+  const salida = { firma: firmaFem(enviado), valores, metricas };
+  if (!leerFem(actual, salida)) throw Error('El modelo cambió durante el cálculo. Vuelve a resolver.');
+  doc.salidaFem = salida;
+}
+
+// Los fallos y cancelaciones solo pertenecen a esta sesión y esta revisión.
+const fallos = new WeakMap();
+export const falloFem = doc => fallos.get(doc);
+export function marcarFallo(doc, datos, error) {
+  if (error) fallos.set(doc, { firma: firmaFem(datos), error });
+  else fallos.delete(doc);
+}

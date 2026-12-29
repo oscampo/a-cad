@@ -5,6 +5,9 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Calcular el modelo dentro de A-CAD, experimental**: `S:femsolve(m)` resuelve un `FEModel` con Gmsh y GetDP en el navegador y deja los resultados en `S`, como `S.u(B)` o `S.max(vm)`. Se recalcula al cambiar el modelo y se guarda con el dibujo. La app publicada **no trae el motor**: ahí muestra ⚠ y se exporta a ONELAB como antes. Para usarlo hay que compilar en el equipo (`tools/onelab-web/README.md`).
+- **Licencias de terceros**: el texto de la licencia de cada biblioteca incluida viaja con la app y se abre desde **Ayuda → Acerca de**.
+- **Fórmulas, atributos con subíndice**: `S.σ_{T}` y `S.vm_{max}` leen un atributo cuyo nombre lleva llaves.
 - **Exportar a ONELAB, cualquier ecuación en 2D**: varias regiones con distinto material (`RegionFun`), cualquier incógnita con su unidad (voltaje, temperatura, potencial magnético), varias ecuaciones juntas o por turnos, y el paso escrito aparte: `Steady`, `Harmonic`, `Transient`, `Modes` e `Iterate`. También un valor constante pero desconocido en un borde (`v(Der) == const`), bordes periódicos, la reacción total (`reaction(v; Der)`) y el aro que alcanza el infinito (`InfiniteShell`). Ejemplo: `microcinta-onelab.acad`.
 - **Exportar a ONELAB, placas**: esfuerzos y deformaciones de una pieza plana. La región es un relleno con nombre, la ecuación se escribe con vectores y matrices (`ε(w)^T*D*ε(u)*t`) y los apoyos y las cargas van en puntos o en bordes. Da mapas, el valor en un punto (`σ(T)`) y el máximo con su lugar (`max(vm)`). Ejemplo: `placa-onelab.acad`.
 - **Rellenos con nombre**: el campo **Nombre** está en las propiedades del relleno, y el árbol de elementos lo muestra.
