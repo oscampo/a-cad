@@ -356,6 +356,9 @@ await t('dibujo: deriv -> d/dx, deriv de orden n -> d^n/dx^n, integral indefinid
   assert.equal(calcNotation('deriv(x^2; x)'), '(d)/(dx)\\ (x^2)'); // «\ »: espacio fino
   assert.equal(calcNotation('deriv(f(x); x; 2)'), '(d^2)/(dx^2)\\ f(x)');
   assert.equal(calcNotation('integral(x*e^x; x)'), '\\int (x*e^x)\\ dx');
+  assert.equal(calcNotation('k*grad(v)·grad(w)'), 'k*\\grad v·\\grad w'); // el gradiente, con ∇
+  assert.equal(calcNotation('grad(T-T_{a})+grad(v_{a})^2'), '\\grad (T-T_{a})+(\\grad v_{a})^2');
+  assert.equal(calcNotation('grad(3)', false), 'grad(3)'); // el dibujo define su propio «grad»
   assert.equal(calcNotation('int_0^1(x^2)dx'), '\\int_0^1(x^2)dx'); // escrito asi tambien se dibuja con ∫
   assert.equal(calcNotation('\\int_0^1(x^2)dx'), '\\int_0^1(x^2)dx'); // con «\» ya estaba
   assert.equal(calcNotation('integral(x; x; 0; 1)'), 'integral(x; x; 0; 1)'); // con limites no cambia

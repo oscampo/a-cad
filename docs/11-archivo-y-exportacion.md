@@ -291,7 +291,7 @@ Nada está atado a una física: cambian las regiones, la unidad de la incógnita
 | Varias regiones | `v:UnknownFun([Aire; Sustrato]; 1'V)` | Cada región es un relleno con nombre. Dos regiones vecinas comparten el borde y ninguna se encima en otra: si una va dentro de otra, el relleno de afuera la lleva como agujero. |
 | Material por región | `k:RegionFun([Aire; Sustrato]; [ε_{0}; 9.8*ε_{0}])` | Un valor por región, en el mismo orden. |
 | Incógnita | `T:UnknownFun(Pieza; 1'K)` | Un número, o un vector como `[0; 0; 1'Wb/m]`. Un 0 quita esa componente. |
-| Operadores | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` es el producto punto y `×` el producto cruz. |
+| Operadores | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` es el producto punto y `×` el producto cruz. `grad(v)` se dibuja ∇v. |
 | Condiciones | `v(Der) == 1'V`, `v(Der) == const` | `const` es un valor igual en todo el borde, que se calcula. `v(Arriba) == v(Abajo)` repite un borde en el otro. `T(Pieza; 0) == 293'K` es el valor inicial. |
 | Hasta el infinito | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | Un relleno entre dos círculos con el mismo centro. Se usa como una región más. Los radios se comparan con el dibujo. |
 | Resultados | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` da el total que entra por un borde con valor fijo: la corriente, la carga, el calor o la fuerza. |

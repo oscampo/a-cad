@@ -69,4 +69,12 @@ t('un texto entero, con sus salidas calculadas, en los tres formatos', () => {
   assert.equal(shownAs(s, 'acad'), 'Polinomio He5(x):=x^5-10*x^3+15*x\nv:=[1; 2]\nsqrt(2)/2=0.707 y a:=3');
 });
 
+t('una unidad de varias letras entre paréntesis no lleva marcas de variable, y el gradiente se dibuja ∇ y se copia como grad', () => {
+  const d = newDoc(); addText(d, addPoint(d, 0, 0), "$C::(2*q)'(pF/m)$ $h::-grad(v_{a})'(V/mm)$ $ancho:2$ $f(x):x^2$ $g::f'(ancho)$", {});
+  const x = Object.values(d.texts)[0], s = textValue(d, x);
+  assert.match(s, /" pF\/m"/); assert.match(s, /" V\/mm"/); assert.match(s, /\\grad /);
+  assert.match(s, /f'\(\uE004ancho\uE005\)/, 'en una prima, lo de dentro es una variable');
+  assert.match(shownAs(s, 'acad', x.text), /-grad\(v_\{a\}\)/); assert.match(shownAs(s, 'tex', x.text), /-\\nabla v_/);
+});
+
 console.log(`\n${passed} pruebas de copiar resultados`);
