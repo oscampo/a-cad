@@ -253,12 +253,13 @@ export function textProblems(doc, tid) {
   return out;
 }
 
-export function textVarErrors(doc) {
+export function textVarErrors(doc, hastaFem = false) {
   syncUserUnits(doc);
   const ue = [...UDEF_ERR].map(([s, msg]) => ({ key: 'u|' + s + '|' + msg, msg: `${s}: ${msg}` })); // definiciones de unidad que no valen
   const sv = Object.values(doc.texts || {}).some((t) => /solve\s*\(/i.test(String(t.text ?? '')));
   if (!hasDefs(doc) && !sv) return ue;
-  const out = ue.concat([...textVars(doc).errs].map(([n, msg]) => ({ key: n + '|' + msg, msg })));
+  const st = textVars(doc);
+  const out = ue.concat([...(hastaFem && st.antesFem || st.errs)].map(([n, msg]) => ({ key: n + '|' + msg, msg })));
   const g = sv && goalsOf(doc); // una meta con una incognita que no puede moverse (de solo lectura, con formula)
   if (g?.err && !out.some((e) => e.msg === g.err)) out.push({ key: 'g|' + g.err, msg: g.err });
   return out;

@@ -1,6 +1,6 @@
 // Solo desarrollo. No incorporar el runtime de terceros al paquete de A-CAD.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { exportOnelab } from '../../src/onelab.js';
 
 const local = new URL('./local/', import.meta.url);
@@ -33,3 +33,10 @@ if (!pro.includes('p_1_d = {100,') || !pro.includes('File "r3_1.txt", LastTimeSt
 await writeFile(new URL('a.geo', local), geo);
 await writeFile(new URL('a.pro', local), pro);
 console.log('Placa lista.');
+
+// Instalar exclusivamente en una compilación local, después de Vite.
+if (process.argv.includes('--editor')) {
+  const destino = new URL('../../dist/onelab/', import.meta.url);
+  await mkdir(destino, { recursive: true });
+  for (const nombre of Object.keys(archivos)) await copyFile(new URL(nombre, local), new URL(nombre, destino));
+}

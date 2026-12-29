@@ -64,6 +64,7 @@ import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
 import { exportSVG, exportSVGLaser, exportDXF, extraExtents, laserClasses } from './export.js';
+import { abrirFem } from './femdlg.js';
 import { exportOnelab, onelabBase, zipStore } from './onelab.js';
 import { SvgCtx } from './svgctx.js';
 import { iconSvg, ICONS } from './icons.js';
@@ -90,7 +91,7 @@ import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
 // Los dibujos de ejemplo de las guias (ejemplos/guias/ y dos de ejemplos/): se cargan solo cuando se abren
-const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad', '../ejemplos/placa-onelab.acad', '../ejemplos/microcinta-onelab.acad'], { query: '?raw', import: 'default' });
+const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad', '../ejemplos/placa-onelab.acad', '../ejemplos/placa-fem.acad', '../ejemplos/microcinta-onelab.acad'], { query: '?raw', import: 'default' });
 import { search, snippet, wordsOf, norm as helpNorm } from './helpsearch.js';
 import { colorPicker } from './colorpicker.js';
 import { lineLock, lockConstraints, originsOfPoint, originsOfSnap } from './lock.js';
@@ -5582,7 +5583,7 @@ const GROUPS = {
   file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fLoad', 'folder-open', 'Abrir…'], ['fRecent', 'folder-open', 'Recientes…'], ['fSave', 'save', 'Guardar (.acad)'],
     ['-', null, 'GitHub'], ['ghOpen', 'gh-open', 'Abrir de GitHub…'], ['ghSave', 'gh-save', 'Guardar en GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'],
     ['-', null, 'Insertar'], ['fImg', 'image-plus', 'Insertar imagen…'], ['libIns', 'library', 'Insertar biblioteca…'],
-    ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ['fExport', 'export', 'Exportar…']],
+    ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ...(import.meta.env.MODE === 'fem' ? [['fFem', 'onelab', 'Resolver FEM…']] : []), ['fExport', 'export', 'Exportar…']],
   spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'offset', 'Equidistante…']],
   sel: [['select', 'select', 'Seleccionar y arrastrar (V)'], ['filter', 'filter', 'Filtrar la selección…']],
   line: [['line', 'line', 'Línea (L)'], ['vector', 'vector', 'Vector: línea con flecha y magnitud (W). Con una línea seleccionada, la convierte en vector'], ['mline', 'mline', 'Línea de punto medio (M)'], ['cline', 'cline', 'Línea constructiva (K)']],
@@ -5596,7 +5597,7 @@ const GROUPS = {
 };
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
-const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'fOnelab', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
+const ACT_IDS = new Set(['ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fFem', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'fOnelab', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
 const MENU_ONLY = new Set(['file']); // el boton solo abre el desplegable (nunca ejecuta algo, p. ej. "Nuevo")
 const COPY_FMT = { copyUni: 'uni', copyTex: 'tex', copyAcad: 'acad' }; // las acciones de copiar resultados (grupo Copiar)
 const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id) || id in COPY_FMT;
@@ -8706,6 +8707,9 @@ function libPropRows(body, id, o) {
 }
 $('libIns').onclick = insertLibraryCmd;
 $('dataMgr').onclick = openDataDlg;
+$('fFem').onclick = () => abrirFem(doc, () => {
+  scheduleTables(); scheduleGraphs(); syncPanel(); draw(); renderTree();
+}, () => openExample('placa-fem'));
 $('traceChip').onclick = openTraceDlg;
 $('ghSave').onclick = ghSaveCmd;
 $('ghOpen').onclick = ghOpenCmd;

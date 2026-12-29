@@ -499,7 +499,7 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
   R1.push('{ Name Resolver;', `  System { ${sistemas.join(' ')} }`, '  Operation {', ...(itera ? [`    Evaluate[ ${['$fallas = 0', ...(ya ? ['$ya = 0'] : []), ...sis.map((x) => `$tope${x.i} = 0`)].join(', ')} ];`] : []), ...(itera || hayT ? [`    ${ini}${hayT && sis.some((x) => x.orden > 1) ? ' ' + ini : ''}`] : []), ...(hayT ? [`    ${sis.map((x) => `SaveSolution[S${x.i}];`).join(' ')}`] : []), ...ops, ...(hayT || hayM ? [] : [`    ${sis.map((x) => `SaveSolution[S${x.i}];`).join(' ')}`]), '  }', '}');
 
   // los resultados
-  const PP = new Map(sis.map((x) => [x, { q: [], op: [] }])), vistas = [], archivos = []; let nr = 0; const hechas = new Set();
+  const PP = new Map(sis.map((x) => [x, { q: [], op: [] }])), vistas = [], archivos = [], salidas = []; let nr = 0; const hechas = new Set();
   const local = (e, l, cx) => `Term { [ ${e} ]; In ${l}; Jacobian JV; }`;
   res.forEach((r, i) => {
     const x = r.sis, cx = x.tipo === 'Harmonic', { q, op } = PP.get(x), f = r.un.f === 1 ? (e) => e : (e) => por(N(1 / r.un.f), e), rot = ascii(K(r.n)), rotJ = (j) => rot.replace(/^([^()]+?)(\([^()]+\))?$/, (z, q, w) => `${q}_${j + 1}${w ?? ''}`), ud = r.un.n ? ` [${ascii(r.un.n)}]` : '';
@@ -514,6 +514,7 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
       for (let j = 0; j < k; j++) { const nm = `r${i + 1}${k > 1 ? `_${j + 1}` : ''}`, t = k > 1 ? rotJ(j) : rot; q.push(`{ Name ${nm}; Value { ${r.l.map((y) => { const c = cs(y.e).map(f), s = junto ? `Vector[${[0, 1, 2].map((z) => pr(c[z] ?? CERO, cx)).join(', ')}]` : pr(c[j], cx); return `Term { [ ${s} ]; In ${reg(y.r).g}; Jacobian ${J(y.r)}; }`; }).join(' ')} } }`); op.push(`Print[ ${nm}, OnElementsOf Region[{${r.l.map((y) => reg(y.r).g).join(', ')}}], File "${nm}.pos", Name "${t}${ud}" ];`); vistas.push({ nm, deforma: r.deforma, vec: junto }); archivos.push(`${nm}.pos`); }
     } else cs(r.l[0].e).forEach((e, j) => { // un número: con lo que se midió antes
       if (e.z && n > 1) return; const nm = `r${i + 1}${n > 1 ? `_${j + 1}` : ''}`, R = `Sop_${[...r.usa][0].id}`; q.push(`{ Name ${nm}; Value { Term { Type Global; [ ${pr(f(e), cx).replace(/\$m(\d+)/g, (z, y) => { const m = ms.get(Number(y)); return m.reg ? `#${m.reg}` : z; })} ]; In ${R}; } } }`);
+      salidas.push({ nm, etiqueta: n === 1 ? r.n : rotJ(j), d: e.d, unidad: r.un.n, factor: r.un.f });
       const lleva = (z) => ` SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${n < 2 ? rot : r.geo ? `${rot}, ${c3[j]}` : rotJ(j)}${z}${ud}"{0} ];`, esCx = cx && (complejo(e) || usa([e]).some(([u, y]) => u.cx && !y));
       op.push(`Print[ ${nm}, OnRegion ${R}, Format Table, File "${nm}.txt", LastTimeStepOnly${esCx ? ' ];' : `,${lleva('')}`}`);
       if (e.k === 'M' && e.m.reg) for (const [j, c] of c3.slice(0, esp).entries()) { q.push(`{ Name ${nm}${c}; Value { Term { Type Global; [ 1000*#${e.m.reg + 1 + j} ]; In ${R}; } } }`); op.push(`Print[ ${nm}${c}, OnRegion ${R}, Format Table, File "${nm}${c}.txt", LastTimeStepOnly, SendToServer "${K('Resultados')}/${String(++nr).padStart(2, '0')} ${rot}, ${c} [mm]"{0} ];`); archivos.push(`${nm}${c}.txt`); } // dónde está el máximo
@@ -534,5 +535,5 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
   sec('FunctionSpace', FS); sec('Formulation', eqs); sec('Resolution', [...R1, ...R2]);
   sec('PostProcessing', usados.flatMap(([x, p], i) => [`{ Name P${x.i}; NameOfFormulation E${x.i}; Quantity {`, ...p.q.map((y) => '  ' + y), ...(i === 0 ? lit.quantity ?? [] : []), '} }']));
   sec('PostOperation', usados.flatMap(([x, p], i) => [`{ Name Ver${x.i}; NameOfPostProcessing P${x.i}; Operation {`, ...p.op.map((y) => '  ' + y), ...(i === usados.length - 1 ? [...(lit.operation ?? []), ...(alFinal?.(vistas) ?? [])] : []), '} }']));
-  return { pro: [...o, ...(lit.final ?? []), ''].join('\n'), ver: usados.map(([x]) => `Ver${x.i}`), vistas, archivos };
+  return { pro: [...o, ...(lit.final ?? []), ''].join('\n'), ver: usados.map(([x]) => `Ver${x.i}`), vistas, archivos, salidas };
 }

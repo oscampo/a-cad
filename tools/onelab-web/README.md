@@ -32,3 +32,33 @@ y verifica los tres archivos por SHA-256. Si cambian, se detiene. El punto de en
 `gmshWebOnelabSolve` es interno de la aplicación web y puede cambiar.
 Los archivos locales se excluyen de Git. Antes de distribuir el motor hay que revisar
 las licencias de Gmsh, GetDP y sus dependencias. No se modifica la PWA de producción.
+
+## Integración en el editor
+
+Con Node y las dependencias instaladas, ejecuta desde la raíz:
+
+```sh
+npm run build:fem
+python3 -m http.server 8215 --bind 127.0.0.1 --directory dist
+```
+
+Abre http://127.0.0.1:8215/ en un origen dedicado. En **Archivo → Resolver FEM…**
+elige **Abrir ejemplo de placa**. Vuelve a **Archivo → Resolver FEM… → Resolver**.
+Al cerrar el cuadro, comprueba en el dibujo el esfuerzo y el factor de concentración.
+Edita el índice `i:1` a `i:2` para usar 75 MPa del rango `P:100..-25..50'MPa`.
+Vuelve a resolver. El esfuerzo en T debe cambiar de 317,21 a 237,91 MPa y el factor
+debe mantenerse en 3,1721. El ejemplo también está en `ejemplos/placa-fem.acad`.
+
+En un dibujo propio escribe `S:femsolve(m)` como definición después del único
+`FEModel` estacionario. La orden del menú realiza el cálculo. La definición lee
+los resultados de la sesión y las expresiones posteriores pueden usar sus unidades.
+El diálogo enumera las propiedades disponibles. En la placa, la tercera salida
+es σ(T) y `S.r3_1` es su primera componente. La cuarta es `max(vm)` y se lee con
+`S.r4`. Si reordenas las salidas, revisa las referencias. Los mapas conservan su
+posición en la lista pero todavía no se representan en el lienzo.
+
+Al editar o reabrir el dibujo hay que volver a resolver. Mientras tanto pueden
+aparecer avisos en las expresiones dependientes. Los valores calculados no se
+escriben en el archivo. Usa solo modelos de confianza, pues pueden incluir
+instrucciones de GetDP. La compilación normal no instala los binarios ni activa
+el menú. Mantén la compilación experimental en un entorno privado.

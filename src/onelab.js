@@ -62,16 +62,18 @@ function revisaCotas(doc, escTxt, mide) {
 }
 
 // Devuelve { geo, pro, avisos }, o lanza un error con lo que hay que corregir. No cambia el dibujo. nombre: sin espacios ni acentos (ver onelabBase).
-export function exportOnelab(doc, nombre = 'modelo') {
+export function exportOnelab(doc, nombre = 'modelo', { resolver = false } = {}) {
   X.setAngleMode(doc); // unidad del dibujo, punto o coma decimal, angulos
-  const avisos = [], todas = (textVarErrors(doc) || []).map((e) => e.msg), malas = todas.filter((m) => !/: (?:hay que corregir «[^»]+»|«[^»]+» tiene un error: corrígelo primero)$/.test(m)); // la causa, no los que fallan por ella
+  const avisos = [], todas = textVarErrors(doc, resolver).map((e) => e.msg), malas = todas.filter((m) => !/: (?:hay que corregir «[^»]+»|«[^»]+» tiene un error: corrígelo primero)$/.test(m)); // la causa, no los que fallan por ella
   if (todas.length) falla(`El dibujo tiene un error en ${(malas.length ? malas : todas).map((m) => m.replace(/^(«[^»]+»: )([\s\S]+)$/, (x, a, b) => a + tr(b))).join('; ')}`);
   const st = textVars(doc), ms = Object.keys(st.vals).filter((n) => !n.includes('.') && isModelo(st.vals[n]));
   if (!ms.length) falla(Object.values(doc.texts).some((t) => /^#+\s*modelo\s*$/i.test(String(t.text).split('\n')[0])) ? 'El texto «## Modelo» ya no se usa: ahora el modelo se define con objetos, por ejemplo m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10).' : 'Falta el modelo: defínelo en un texto, por ejemplo m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10).');
   if (ms.length > 1) falla(`Hay más de un modelo (${ms.join(', ')}): deja uno.`);
   const vars = st.models.get(ms[0]), expr = st.win.get(ms[0]).expr, args = modelArgs(expr); // vars: lo que valía cada dato donde se definió el modelo
   const K = (s) => ascii(tr(s)); // un comentario o un rotulo del archivo, en el idioma de la app
-  return exportFem({ doc, args, cur: vars, esc: escalaDe(args[3], vars), escTxt: args[3] || '1', nombre, avisos, lit0: leeGetdp(doc, avisos), K, datos: (M) => datos(doc, vars, M, K), revisaCotas });
+  const salida = exportFem({ doc, args, cur: vars, esc: escalaDe(args[3], vars), escTxt: args[3] || '1', nombre, avisos, lit0: leeGetdp(doc, avisos), K, datos: (M) => datos(doc, vars, M, K), revisaCotas });
+  salida.calculo.modelo = ms[0];
+  return salida;
 }
 
 // Gmsh busca «x.geo» al abrir «x.pro»: los dos llevan el mismo nombre, sin espacios ni acentos.
