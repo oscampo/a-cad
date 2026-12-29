@@ -251,3 +251,5 @@ Esta versión de A-CAD no trae el motor de Gmsh y GetDP. Exporta el modelo con A
 Resuelve un FEModel. Vale 1 al terminar, o 0 si falla, y sus atributos son los resultados: S.vmax, S.error.	Solves an FEModel. It is 1 when done, or 0 if it fails, and its attributes are the results: S.vmax, S.error.
 GetDP encontró menos modos de los que pide Modes. Pide menos, o usa una malla más fina.	GetDP found fewer modes than Modes asks for. Ask for fewer, or use a finer mesh.
 Iterate no convergió: sube el número de vueltas o revisa la ecuación.	Iterate did not converge: raise the number of iterations or check the equation.
+El sistema de ecuaciones no tiene solución única: revisa que los apoyos o valores conocidos alcancen para fijar la incógnita.	The system of equations has no unique solution: check that the supports or known values are enough to fix the unknown.
+terminó con error 	exited with error 

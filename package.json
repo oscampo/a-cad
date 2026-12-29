@@ -9,7 +9,7 @@
     "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "vite --host",
     "build": "vite build",
-    "build:fem": "vite build --mode fem && node tools/onelab-web/preparar.mjs --editor",
+    "build:fem": "node tools/motor/instalar.mjs --revisa && vite build --mode fem && node tools/motor/instalar.mjs",
     "licencias": "node tools/licencias.mjs",
     "docs": "node scripts/funcref-docs.mjs",
     "docs:icons": "node tools/build-doc-icons.mjs",

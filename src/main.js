@@ -8721,7 +8721,7 @@ const fem = import.meta.env.MODE === 'fem' ? motorFem({
   actualizar: () => { scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree(); },
   avisar: msg => toast(msg, 6500),
   crear: () => new Worker(new URL('./femworker.js', import.meta.url), { type: 'module' }),
-  runtime: new URL('onelab/gmsh.mjs', document.baseURI).href
+  runtime: new URL('motor/', document.baseURI).href
 }) : null;
 $('traceChip').onclick = openTraceDlg;
 $('ghSave').onclick = ghSaveCmd;

@@ -64,5 +64,29 @@ if [ ! -f "$T/getdp/getdp.wasm" ]; then
 fi
 
 for x in gmsh getdp; do mkdir -p "$T/salida/$x"; cp "$T/$x/$x.js" "$T/$x/$x.wasm" "$T/salida/$x/"; done
+# Las licencias viajan con los binarios
+L="$T/salida/licencias"; mkdir -p "$L/gmsh-contrib"
+cp "$T/gmsh-src/LICENSE.txt" "$L/Gmsh.txt"; cp "$T/gmsh-src/CREDITS.txt" "$L/Gmsh-creditos.txt"
+cp "$T/getdp-src/LICENSE.txt" "$L/GetDP.txt"; cp "$T/getdp-src/CREDITS.txt" "$L/GetDP-creditos.txt"
+cp "$T/petsc-src/LICENSE" "$L/PETSc.txt"
+tar xzOf "$T/src/slepc.tgz" "slepc-v$SLEPC_V/LICENSE.md" > "$L/SLEPc.txt"
+tar xzOf "$T/src/suitesparse.tgz" "SuiteSparse-$SS_V/LICENSE.txt" > "$L/SuiteSparse.txt"
+cp "$T/emsdk-src/upstream/emscripten/LICENSE" "$L/Emscripten.txt"
+for d in eigen MathEx tinyobjloader; do
+  find "$T/gmsh-src/contrib/$d" -maxdepth 1 -type f \( -iname '*licen*' -o -iname 'COPYING*' \) | while read -r f; do cp "$f" "$L/gmsh-contrib/$d-$(basename "$f")"; done
+done
+cat > "$L/LEEME.txt" <<FIN
+Gmsh y GetDP compilados para el navegador con tools/motor/compilar.sh de https://github.com/oscampo/a-cad, sin modificar su código.
+Se distribuyen con la GNU General Public License, versión 2 o posterior (Gmsh.txt y GetDP.txt), sin ninguna garantía.
+
+Código fuente exacto:
+- Gmsh $GMSH_V: https://gitlab.onelab.info/gmsh/gmsh/-/tree/$GMSH_V
+- GetDP $GETDP_V: https://gitlab.onelab.info/getdp/getdp/-/tree/$GETDP_V
+- PETSc $PETSC_V: https://gitlab.com/petsc/petsc/-/tree/v$PETSC_V
+- SLEPc $SLEPC_V: https://gitlab.com/slepc/slepc/-/tree/v$SLEPC_V
+- SuiteSparse $SS_V: https://github.com/DrTimothyAldenDavis/SuiteSparse/tree/v$SS_V
+- f2cblaslapack 3.8.0.q2: https://web.cels.anl.gov/projects/petsc/download/externalpackages/
+- Emscripten $EMSDK_V: https://github.com/emscripten-core/emscripten
+FIN
 ! cat "$T"/salida/*/*.wasm | grep -aqi affero || { echo 'El motor trae código AGPL.'; exit 1; }
 ls -l "$T"/salida/*
