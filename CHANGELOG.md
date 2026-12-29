@@ -104,6 +104,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 
 ### Corregido
 - **Texto y cálculo**: una unidad entre paréntesis con partes de dos letras o más, como `'(pF/m)` o `'(V/mm)`, se dibujaba con cuadros vacíos.
+- **Texto y cálculo**: `f'(m)`, con `f` una función del dibujo, se calculaba como derivada pero se dibujaba «f m», como si `m` fuera la unidad. Ahora se dibuja como se calcula.
 - **Copiar como LaTeX**: ∇ salía como carácter y no como `\nabla`.
 - **Exportar a ONELAB**: un dato de diez cifras o más, como `69000000000'Pa`, salía sin punto decimal y GetDP lo leía mal sin avisar: los desplazamientos podían dar cientos de veces más. Con `69'GPa` no pasaba.
 - **PDF**: más de 50 símbolos de las fórmulas (∇, ∈, ⇒, ∪, ∀, ℝ, ∝…), y las letras de `\bbb`, `\cc` y `\fr`, se veían en la pantalla y salían en blanco al exportar. Ninguna fuente del PDF los tenía; ahora van con un recorte de STIX Two Math (138 KB, solo se descarga si hacen falta), como texto que se puede copiar. También salen bien `⋮`, `⋯`, `⋱`, `⟨ ⟩` y `✓`, que se cambiaban por otro parecido (`✓` por `√`, `⋱` por `…`).

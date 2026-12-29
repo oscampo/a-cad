@@ -538,7 +538,7 @@ Siguen las reglas de los nombres de las cotas: letras, números y _, empiezan co
 - **`Se'`**: Nombre con **prima** al final (`Se'`, `Se''`, `σ'_(a)`, y funciones como `f'(x)`).
 
   - **Prima o unidad.** La comilla es una prima si lo que sigue no puede empezar una unidad (`Se'=`, `Se'*2`). Pegada a una unidad sigue siendo unidad: `x'm` es x en metros.
-  - **Derivada.** Si `f` es una función tuya y no definiste `f'`, `f'(x)` es su **derivada** (ver Funciones, Cálculo simbólico).
+  - **Derivada.** Si `f` es una función tuya y no definiste `f'`, `f'(x)` es su **derivada** (ver Funciones, Cálculo simbólico). También si el nombre de adentro es el de una unidad: `f'(m)` es la derivada en `m`. Para dar un valor en una unidad, la comilla va después del paréntesis: `f(3)'(mm)`.
 
   Ejemplo:
 

@@ -538,7 +538,7 @@ They follow the rules for Dimension names: letters, numbers and _, starting with
 - **`Se'`**: Name with a **prime** at the end (`Se'`, `Se''`, `σ'_(a)`, and functions such as `f'(x)`).
 
   - **Prime or unit.** The apostrophe is a prime if what follows cannot start a unit (`Se'=`, `Se'*2`). Attached to a unit it is still a unit: `x'm` is x in meters.
-  - **Derivative.** If `f` is a function of yours and you did not define `f'`, `f'(x)` is its **derivative** (see Functions, Symbolic calculation).
+  - **Derivative.** If `f` is a function of yours and you did not define `f'`, `f'(x)` is its **derivative** (see Functions, Symbolic calculation). Also if the name inside is the name of a unit: `f'(m)` is the derivative at `m`. To give a value in a unit, the quote goes after the parenthesis: `f(3)'(mm)`.
 
   Example:
 

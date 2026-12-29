@@ -77,4 +77,11 @@ t('una unidad de varias letras entre paréntesis no lleva marcas de variable, y 
   assert.match(shownAs(s, 'acad', x.text), /-grad\(v_\{a\}\)/); assert.match(shownAs(s, 'tex', x.text), /-\\nabla v_/);
 });
 
+t('la comilla: derivada si antes hay una función del dibujo, unidad si no; el dibujo dice lo mismo que el cálculo', () => {
+  const ve = (e) => { const d = newDoc(); ['f(x):x^2', 'v(t):3*t^2', 'm:5', 'mm:8', 't:2', 'a:7', `${e}=`, `Z:${e}`].forEach((s, i) => addText(d, addPoint(d, 0, -10 * i), `$${s}$`, {})); return Object.values(d.texts).slice(-2).map((x) => textValue(d, x).replace(/[\uE000-\uF8FF$]/g, '')); };
+  for (const [e, v] of [["f'(m)", 10], ["f'(mm)", 16], ["f'(2*m)", 20], ["f'(2)", 4], ["v'(t)", 12], ["2*f'(mm)", 32]]) assert.deepEqual(ve(e), [`${e}=${v}`, `Z:=${e}`], e);
+  assert.deepEqual(ve("a'(m/s)"), ['a " m/s"=7 " m/s"', 'Z:=a " m/s"']);
+  assert.deepEqual(ve("f(3)'(mm)"), ['f(3) " mm"=9 " mm"', 'Z:=f(3) " mm"'], 'el valor de la función, en mm');
+});
+
 console.log(`\n${passed} pruebas de copiar resultados`);

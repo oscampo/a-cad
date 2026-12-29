@@ -32,10 +32,12 @@ const matText = (m, fmt = fmtNum) => {
 // Una unidad dentro de una formula: texto recto separado del valor («^2» y «^3» como superindices).
 const unitMath = (u) => ' " ' + u.split('^2').join('²').split('^3').join('³') + '"';
 // Unidades escritas dentro de una expresion («250'N», «3'(m/s)»): se dibujan como unidad, no como «'».
-const showU = (seg) => (seg.includes("'") ? seg.replace(/'\s*(\([^()]*\)|[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*[²³]?)/g, (m, u, at) => {
+// prima(antes): lo de antes de la comilla termina en una función del dibujo, así que «f'(m)» es su derivada en m y no «f en metros», como en el cálculo.
+const showU = (seg, prima = null) => (seg.includes("'") ? seg.replace(/'\s*(\([^()]*\)|[A-Za-zµμΩ°%áéíóúñÑ_][A-Za-zµμΩ°%áéíóúñÑ_0-9]*[²³]?)/g, (m, u, at) => {
   const v = u.replace(/^\(|\)$/g, '');
   // pegada a un nombre, la comilla es una prima si lo que sigue no es una unidad: «f'(3)», «σ'_(a)» (ver primesAt en expr.js)
-  const keep = () => "'" + showU(m.slice(1)); // una prima: lo que sigue se sigue revisando («S_e'(500'MPa)»: la unidad de dentro si se dibuja)
+  const keep = () => "'" + showU(m.slice(1), prima); // una prima: lo que sigue se sigue revisando («S_e'(500'MPa)»: la unidad de dentro si se dibuja)
+  if (u[0] === '(' && prima?.(seg.slice(0, at))) return keep();
   if (/[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']/.test(seg[at - 1] || '')) { if (u[0] === '(' && !/[A-Za-zµμΩ°%]/.test(v)) return keep(); if (/^\(\s*[ts]\s*\)$/.test(u) && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_']/.test(seg[at - 1])) return keep(); /* «v'(t)»: la derivada respecto del tiempo, no «v en toneladas» */ try { parseUnit(v); } catch (e) { return keep(); } }
   return unitMath(v);
 }) : seg);
@@ -313,9 +315,12 @@ function textValue1(doc, t) {
   // «1/f(x)» tome f(x) entero como denominador; un nombre que no es funcion seguido de «(» es un producto.
   let userFns = null;
   const isUserFn = (n) => (userFns ||= new Set([...(st ||= textVars(doc)).defs.filter((d) => d.params).map((d) => d.name), ...Object.values(doc.texts || {}).flatMap((x) => (x.lib?.defs || []).filter((d) => d.params).map((d) => d.name))])).has(n);
+  const FN_END = /([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*(?:_\([^()]*\)|_\{[^{}]*\})?)'*\s*$/;
+  const prima = (antes) => { const m = FN_END.exec(antes.replace(/[\uE004-\uE006]/g, '')); return !!m && isUserFn(normName(m[1])); };
   const wrapPlain = (seg) => seg.replace(PLAIN_ID, (m, ...g) => {
     if (g[5]?.includes('(')) { // «'(pF/m)» es una unidad y no se marca; «f'(ancho)» es una prima, y lo de dentro sí
       const at = g.at(-2), v = g[5].replace(/^'\s*\(|\)$/g, ''); if (/[\p{L}\p{N}_']/u.test(seg[at - 1] || '') && /^\s*[ts]\s*$/.test(v)) return m;
+      if (prima(seg.slice(0, at))) return "'" + wrapPlain(m.slice(1));
       try { parseUnit(v); return m; } catch (e) { return "'" + wrapPlain(m.slice(1)); }
     }
     const nm = g[6];
@@ -370,12 +375,13 @@ function textValue1(doc, t) {
       return '=' + (r.mat ? matQ(r.mat, r.dim, env, '', null, true, r.mi) : qty(r, env, '', null, true));
     } catch (e) { return '=⚠'; }
   };
-  const piece = (p) => {
+  const piece = (p0) => {
+    const p = p0.k === 'def' && p0.unit?.[0] === '(' && prima(p0.expr) ? { ...p0, expr: p0.expr + "'" + p0.unit, unit: undefined } : p0; // «Z:f'(m)»: una derivada, no «f en metros»
     if (p.k === 'lit') return p.closed ? p.s : '`' + p.s + ' ⚠'; // literal: se dibuja, no se calcula
     if (p.k === 'code') return badU(p) ? wrapNames(p.s) + ' ⚠' : wrapNames(p.s);
-    if (p.k === 'out' && p.sym) return p.pre + (t.valOnly ? '' : outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '-=') + symVal(p) + p.post; // expr== -> expr ≡ resultado
+    if (p.k === 'out' && p.sym) return p.pre + (t.valOnly ? '' : outStr(p.expr, (q) => showU(wrapNames(libPre(q)), prima)) + '-=') + symVal(p) + p.post; // expr== -> expr ≡ resultado
     if (p.k === 'out' && t.valOnly) return p.pre + outVal(p, true).replace(/^("?)“([^”]*)”("?)$/, '$1$2$3') + p.post; // «Mostrar solo el resultado»: expr= -> valor (un tablero, una tabla); una cadena, sin sus comillas
-    if (p.k === 'out') return p.pre + outStr(p.expr, (q) => showU(wrapNames(libPre(q)))) + '=' + outVal(p, true) + p.post; // expr= -> expr=valor
+    if (p.k === 'out') return p.pre + outStr(p.expr, (q) => showU(wrapNames(libPre(q)), prima)) + '=' + outVal(p, true) + p.post; // expr= -> expr=valor
     if (p.multi) { // «[a, b, c]:[1, 2, 3]»: se dibuja como se escribio, «[a, b, c]:=[1, 2, 3]»; con «=» al final, ademas el vector de lo que valio cada una
       const base = idx, ks = p.multi.map((_, j) => tid + ':' + (base + j)); idx += ks.length; // una definicion por nombre (ver calcStmts)
       const vals = ks.map((k) => (st.bad.has(k) ? null : st.defVal.get(k))), ok = !t.preview && vals.every(Boolean), n0 = normName(p.multi[0]);
@@ -385,7 +391,7 @@ function textValue1(doc, t) {
       const vec = !ok ? '' : same ? matQ([vals.map((v) => v.v)], vals[0].d, { [n0]: vals[0] }, n0, null, true) : '[' + vals.map((v, j) => one(v, normName(p.multi[j]))).join(', ') + ']';
       const lit = same && isMatLiteral(p.expr), un = p.unit && !(lit && vals[0].d) && !(p.eq !== undefined && same && vals[0].d) ? unitMath(p.unit.replace(/^\((.*)\)$/, '$1')) : '';
       if (t.valOnly && p.eq !== undefined) return p.pre + (ok ? vec : '⚠') + p.post;
-      const rhs = lit ? vec : outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (!t.preview && !ok ? ' ⚠' : '');
+      const rhs = lit ? vec : outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)), prima)) + (!t.preview && !ok ? ' ⚠' : '');
       return p.pre + IT0 + '[' + names + ']:=' + IT1 + rhs + un + (p.eq !== undefined && !t.preview && ok && !lit ? '=' + vec : '') + p.post; // un literal ya muestra su valor; si algo falla, el ⚠ ya va tras la formula
     }
     const name = normName(p.name), shown = name.includes('_(') || name.includes('_{') || name.includes('^{') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
@@ -408,9 +414,9 @@ function textValue1(doc, t) {
       const v = p.symq ? symShow(st.symRes.get(dk)) : mx ? matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) : shownVal.replace(/^=/, '');
       return p.pre + v.replace(/^("?)“([^”]*)”("?)$/, '$1$2$3').replace(typeof val?.str === 'string' ? /^"(.*)"$/s : /^$\b/, '$1') + p.post; // una cadena, sin sus comillas
     }
-    return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + (p.formula ? ':-=' : ':=') + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)))) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
+    return p.pre + (mx ? IT0 + shown + ':=' + IT1 + matQ(mx, val.d, { [name]: val }, name, null, true, val.mi) + (val.d ? '' : un) : IT0 + shown + call + (p.formula ? ':-=' : ':=') + outStr(p.expr.trim(), (q) => showU(wrapNames(libPre(q)), prima)) + (bad && !shownVal ? ' ⚠' : '') + IT1 + un + shownVal + symShown) + p.post;
   };
-  const symShow = (res) => (res?.text !== undefined ? outStr(res.text, (q) => showU(wrapNames(q))) : res?.pending ? '…' : '⚠'); // una cadena del resultado («a*"1"») se dibuja como las de la entrada
+  const symShow = (res) => (res?.text !== undefined ? outStr(res.text, (q) => showU(wrapNames(q), prima)) : res?.pending ? '…' : '⚠'); // una cadena del resultado («a*"1"») se dibuja como las de la entrada
   // «expr==»: el resultado simbolico con las variables y funciones de ese punto de la lectura (cuenta como una salida en el orden)
   function symVal(p) {
     if (t.preview) return '';
