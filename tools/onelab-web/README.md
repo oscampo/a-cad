@@ -1,6 +1,6 @@
 # Placa con agujero en el navegador
 
-Prueba de concepto independiente del editor. Desde la raíz del repositorio, con Node y Python 3:
+Prueba de concepto independiente del editor, solo para medir el motor. Desde la raíz del repositorio, con Node y Python 3:
 
 ```sh
 npm ci
@@ -33,44 +33,33 @@ y verifica los tres archivos por SHA-256. Si cambian, se detiene. El punto de en
 Los archivos locales se excluyen de Git. Antes de distribuir el motor hay que revisar
 las licencias de Gmsh, GetDP y sus dependencias. No se modifica la PWA de producción.
 
-## Integración en el editor
+## En el editor
 
-Con Node y las dependencias instaladas, ejecuta desde la raíz:
+`femsolve(m)` resuelve cualquier modelo que A-CAD sepa exportar a ONELAB, con los
+mismos archivos. Con Node y las dependencias instaladas, desde la raíz:
 
 ```sh
 npm run build:fem
-python3 -m http.server 8215 --bind 127.0.0.1 --directory dist
+npm run preview
 ```
 
-Abre http://127.0.0.1:8215/ en un origen dedicado. En **Archivo → Resultados FEM…**
-elige **Abrir ejemplo de placa**. El dibujo ejecuta el cálculo al abrirse.
-Comprueba el esfuerzo y el factor de concentración. Edita el índice `i:1` a
-`i:2` para usar 75 MPa del rango `P:100..-25..50'MPa`. Al confirmar el cambio,
-el esfuerzo en T debe pasar de 317,21 a 237,91 MPa y el factor debe mantenerse en
-3,1721. El ejemplo también está en `ejemplos/placa-fem.acad`.
+Abre la dirección que muestra. En cualquier dibujo con un `FEModel`, escribe
+`S:femsolve(m)=` debajo. Se calcula al confirmar el texto y cada vez que cambia el modelo.
+Para detenerlo, cambia el modelo o borra la línea.
 
-En un dibujo propio escribe `S:femsolve(m)=` después del único `FEModel`
-estacionario. El signo final solo muestra el valor. Puedes omitirlo y consultar
-`S` en otra expresión. Esta primera versión reconoce la llamada como definición
-directa en un texto. Aún no se ejecuta dentro de bucles ni de funciones.
-
-- Mientras calcula aparece `…`. Al terminar correctamente, `S` vale 1.
-- Si falla o lo cancelas, `S` vale 0 y `S.error` explica el motivo.
-  Una definición inválida muestra una advertencia. Usa **Archivo → Resultados FEM…**
-  para detener el proceso o forzar otro intento.
-- Las nuevas corridas incluyen `S.time` en segundos (carga, mallado y solución),
-  `S.nodes` para los nodos de Gmsh y `S.elements` para los elementos de la dimensión
-  del modelo. Para obtenerlas en un dibujo resuelto con la versión anterior,
-  fuerza el cálculo una vez.
-- Escribe `S.` en una fórmula para explorar sus atributos. `typeof(S)=` devuelve
-  `"FEMResult"` y `fieldnames(S)=` enumera los atributos disponibles.
-  `S.results=` muestra los nombres de las salidas en el orden de FEModel.
-- Cada resultado se lee por el nombre de su fórmula. Con `σ_{T}::σ(T)` y
-  `vm_{max}::max(vm)` en la lista de FEModel, `S.σ_{T}` es un vector columna en MPa,
-  `S.σ_{T}_(1)` su primera componente y `S.vm_{max}` el máximo. El orden de la lista
-  no importa. `S.vm_{max}_x` y `S.vm_{max}_y` dicen dónde está ese máximo.
-- Un resultado escrito sin nombre, como `max(vm)` dentro de la lista, sale en ONELAB
-  pero no en `S`. Los mapas todavía no se representan en el lienzo.
+- Mientras calcula aparece `…`. Al terminar, `S` vale 1. Si falla, `S` vale 0 y
+  `S.error` dice el motivo.
+- Los resultados se leen como los pediste en la lista de FEModel: con `[N_{BA}; u(B)]`,
+  `S.N_{BA}` y `S.u(B)`. `S.u(B)` es un vector y `S.u(B)_(1)` su primera componente.
+  El orden de la lista no importa. `S.max(vm)_x` y `S.max(vm)_y` dicen dónde está un máximo.
+- `S.` abre la lista de atributos, y `fieldnames(S)=` los muestra.
+- Según el paso: con `Harmonic` los valores pueden ser complejos, con `Transient` son los
+  del instante final, con `Modes` están las frecuencias en `S.freq`, y con `Iterate`,
+  las vueltas en `S.iterations`. Si `Iterate` no converge, es un error.
+- `S.time`, `S.nodes` y `S.elements` dan el tiempo de cálculo y el tamaño de la malla.
+- Límites de hoy: un modelo por dibujo, la llamada va sola en su definición (no dentro de
+  un bucle o una función), y los mapas solo se ven en ONELAB. Con `Transient` no se
+  guarda la historia, y con `Modes` no se leen los demás números de la lista.
 - Una cota puede usar un resultado, por ejemplo `10*Kt`, y se mueve al terminar el
   cálculo. Si esa cota cambia la pieza que se calcula, `S` vale 0 y `S.error` lo dice.
 - Mientras arrastras se ve el último resultado. Al soltar se calcula otra vez.

@@ -19,37 +19,30 @@ export const LAZO = 'El modelo depende de su propio resultado: una cota de la pi
 export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime, acomodar = () => null }) {
   let activo, timer;
   const detener = () => { activo?.worker?.terminate(); activo = null; };
-  function cancelar() {
-    if (!activo) return;
-    const { doc, datos } = activo;
-    detener();
-    marcarFallo(doc, datos, 'Cálculo cancelado');
-    actualizar();
-  }
-  function revisar(forzar = false) {
+  function revisar() {
     clearTimeout(timer);
     const doc = documento();
     if (activo && activo.doc !== doc) detener();
-    if (ocupado()) { timer = setTimeout(() => revisar(forzar), 250); return; }
+    if (ocupado()) { timer = setTimeout(revisar, 250); return; }
     const solicitud = textVars(doc).fem;
-    if (!solicitud && !forzar) { detener(); return; }
+    if (!solicitud) { detener(); return; }
     let datos;
     try {
       datos = exportOnelab(doc, 'modelo', { resolver: true });
-      if (datos.calculo.tipo !== 'Steady' || !datos.calculo.salidas.length) throw Error('Usa Steady y pide al menos una salida numérica.');
+      if (!datos.calculo.salidas.length) throw Error('Pide un resultado numérico en FEModel.');
     } catch (e) {
       detener();
-      if (solicitud && falloFem(doc)?.error !== e.message) {
+      if (falloFem(doc)?.error !== e.message) {
         marcarFallo(doc, solicitud, e.message);
         actualizar();
       }
-      if (forzar || solicitud) avisar(e.message);
+      avisar(e.message);
       return;
     }
     const firma = firmaFem(datos);
-    if (activo?.firma === firma && !forzar) return;
+    if (activo?.firma === firma) return;
     detener();
-    if (!forzar && (vigente(doc, datos) || falloFem(doc)?.firma === firma)) return;
+    if (vigente(doc, datos) || falloFem(doc)?.firma === firma) return;
     marcarFallo(doc, datos, null);
     const tarea = { doc, datos, firma };
     activo = tarea;
@@ -59,7 +52,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
       if (ocupado()) { setTimeout(() => terminar(res), 250); return; }
       detener();
       // No aplicar una respuesta anterior a una edición, aunque llegue durante la espera.
-      if (solicitud && !textVars(doc).fem) return;
+      if (!textVars(doc).fem) return;
       let actual;
       try { actual = exportOnelab(doc, 'modelo', { resolver: true }); }
       catch { return; }
@@ -95,35 +88,5 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
     if (!activo && !Object.values(documento().texts).some(t => /femsolve\s*\(/.test(t.text))) return;
     timer = setTimeout(revisar, 180);
   }
-  return { programar, revisar, cancelar, enCurso: () => !!activo };
-}
-
-export function abrirFem(doc, motor, ejemplo) {
-  const dlg = document.getElementById('dlgFem');
-  const msg = document.getElementById('femMsg'), go = document.getElementById('femGo');
-  document.getElementById('femDemo').onclick = () => { dlg.close(); ejemplo(); };
-  go.disabled = true;
-  try {
-    const datos = exportOnelab(doc, 'modelo', { resolver: true });
-    const base = textVars(doc).nombreFem || 'S';
-    const f = vigente(doc, datos)?.gen.f, fallo = falloFem(doc);
-    const lista = datos.resultados.map(({ nombre, clave, mapa, unidad }, i) => {
-      if (mapa) return `${i + 1} · ${nombre}, mapa de ONELAB`;
-      if (!clave) return `${i + 1} · ${nombre}, sin nombre: defínelo antes, por ejemplo $r_{${i + 1}}::${nombre}$`;
-      const v = f?.[clave], fmt = x => Number((x / (v.pf || 1)).toPrecision(7));
-      const valor = !v ? '' : ' = ' + (v.mat ? '[' + v.mat.map(([x]) => fmt(x)).join('; ') + ']' : fmt(v.v));
-      return base + '.' + clave + ' · ' + nombre + valor + ' ' + unidad;
-    });
-    for (const k of ['nodes', 'elements', 'time']) {
-      if (f?.[k]) lista.push(base + '.' + k + ' = ' + f[k].v + (k === 'time' ? ' s' : ''));
-    }
-    const estado = motor.enCurso() ? 'Calculando…' : fallo?.firma === firmaFem(datos) ? fallo.error : '';
-    msg.textContent = [estado, 'Cálculo automático con $' + base + ':femsolve(' + datos.calculo.modelo + ')=$ después del modelo.',
-      'Atributos con fieldnames(' + base + ')= · Salidas con' + ' ' + base + '.results=', ...lista, ...datos.avisos].filter(Boolean).join('\n');
-    go.disabled = false;
-    const detener = motor.enCurso();
-    go.textContent = detener ? 'Detener' : 'Forzar cálculo';
-    go.onclick = () => { dlg.close(); detener ? motor.cancelar() : motor.revisar(true); };
-  } catch (e) { msg.textContent = e.message; }
-  dlg.showModal();
+  return { programar, revisar };
 }

@@ -162,6 +162,12 @@ const numRe = (depth) => { const m = decimalMode(); return m === '.' ? RE_DOT : 
 // Primas al final de un nombre («Se'», «Se''»): la comilla que sigue a un nombre es una prima si lo que viene despues no puede empezar
 // una unidad («Se'=», «Se'*2», «Se':»); si puede, la ultima comilla es la de la unidad («Se'MPa» es Se en MPa, como siempre).
 // «f'(3)» es la funcion f' si ya existe; si no, «'(…)» sigue siendo una unidad entre parentesis. Devuelve cuantas primas son del nombre.
+// El atributo con paréntesis de un resultado de femsolve que empieza en s: el más largo, sin contar los espacios
+const femAttr = (f, s) => {
+  let r = null;
+  for (const k of Object.keys(f)) { if (!k.includes('(')) continue; const m = new RegExp('^' + [...k].map((c) => c.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&')).join('\\s*') + '(?![\\p{L}\\p{N}])', 'u').exec(s); if (m && m[0].length > (r?.len ?? 0)) r = { k, len: m[0].length }; }
+  return r;
+};
 const IDX_TAIL = { exec: (s) => { if (s.startsWith('_(')) { const e = closeParen(s, 2); return e > 3 ? [s.slice(0, e)] : null; } return /^_[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]+/.exec(s); } }; // indice despues de un nombre con subindice: «_(1,2)», «_(i+(1))» o «_k»
 function primesAt(src, k, name, vars) {
   let q = 0;
@@ -253,6 +259,15 @@ function tokenize(src, vars = null, loose = false) {
         const full = raw + '.' + dm[1], flen = L + dm[0].length; // flen: lo escrito (el nombre del usuario puede ser mas largo o mas corto que el id)
         if (loose || (vars && Object.prototype.hasOwnProperty.call(vars, full))) { const isFn = !loose && vars[full]?.fn, mp = isFn ? { name: full, ext: 0 } : memberProp(full, src, i + flen, vars, loose), n = flen + mp.ext; toks.push({ t: isFn ? 'ufn' : 'var', v: mp.name, i, j: i + n }); i += n; continue; } // «Vec3.modulo(self)»: una clase cuyo nombre parece el de un elemento (letras y cifras) llama a su metodo, no lee una propiedad
         if (!(vars && Object.prototype.hasOwnProperty.call(vars, raw))) throw new Error(`No reconozco «${full}» (propiedades: p1.x, p1.y, l1.len, l1.ang, c1.r, c1.d)`);
+      }
+      // un resultado de femsolve que se pidió con una fórmula: «S.u(B)», «S.max(vm)», «S.σ(T)_(1)»; se lee como está en la lista de FEModel
+      if (src[i + L] === '.' && vars?.[raw]?.gen?.numeric) {
+        const m2 = femAttr(vars[raw].gen.f, src.slice(i + L + 1));
+        if (m2) {
+          const n = L + 1 + m2.len, ex = vars[raw].gen.f[m2.k].mat && src.startsWith('_(', i + n) ? IDX_TAIL.exec(src.slice(i + n)) : null;
+          if (ex) toks.push({ t: 'idx', base: raw + '.' + m2.k, src: ex[0].slice(2, -1), i, j: i + n + ex[0].length }); else toks.push({ t: 'var', v: raw + '.' + m2.k, i, j: i + n });
+          i += n + (ex ? ex[0].length : 0); continue;
+        }
       }
       // nombre de una biblioteca insertada: «UF.C_(surf)», «UF.S_e'», «UF.b_k» (alias + «.» + nombre; ver qualify.js y tvars.js)
       if ((/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || vars?.[raw]?.gen?.k === 'ob' || vars?.[raw]?.gen?.k === 'obl') && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {

@@ -25,14 +25,17 @@ for (const [nombre, esperado] of Object.entries(archivos)) {
   if (!valido(datos)) throw Error('Cambió la versión de ONELAB. Revisar compatibilidad y hashes antes de continuar.');
   await writeFile(ruta, datos);
 }
-const ejemplo = new URL('../../ejemplos/placa-onelab.acad', import.meta.url);
-const { doc } = JSON.parse(await readFile(ejemplo, 'utf8'));
-const { geo, pro } = exportOnelab(doc);
-if (!pro.includes('p_1_d = {100,') || !pro.includes('File "r3_1.txt", LastTimeStepOnly, SendToServer "Resultados/01 sigma_1(T) [MPa]"')
-    || !pro.includes('"-solve Resolver -pos Ver1"')) throw Error('Revisar las entradas y salidas de la placa.');
-await writeFile(new URL('a.geo', local), geo);
-await writeFile(new URL('a.pro', local), pro);
-console.log('Placa lista.');
+// Con --editor basta el motor, que sirve para cualquier modelo. La placa es solo de la página de prueba (index.html).
+if (!process.argv.includes('--editor')) {
+  const ejemplo = new URL('../../ejemplos/placa-onelab.acad', import.meta.url);
+  const { doc } = JSON.parse(await readFile(ejemplo, 'utf8'));
+  const { geo, pro } = exportOnelab(doc);
+  if (!pro.includes('p_1_d = {100,') || !pro.includes('File "r3_1.txt", LastTimeStepOnly, SendToServer "Resultados/01 sigma_1(T) [MPa]"')
+      || !pro.includes('"-solve Resolver -pos Ver1"')) throw Error('Revisar las entradas y salidas de la placa.');
+  await writeFile(new URL('a.geo', local), geo);
+  await writeFile(new URL('a.pro', local), pro);
+  console.log('Placa lista.');
+}
 
 // Instalar exclusivamente en una compilación local, después de Vite.
 if (process.argv.includes('--editor')) {

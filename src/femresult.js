@@ -11,25 +11,28 @@ export function resultadoFem(v, f) {
   return { v, r: false, gen: { k: 'ob', nat: true, cls: 'FEMResult', numeric: true, f } };
 }
 
-export const PROPIOS = ['error', 'results', 'time', 'nodes', 'elements'];
+export const PROPIOS = ['error', 'results', 'time', 'nodes', 'elements', 'freq', 'iterations'];
 
-// Los atributos de S: cada resultado con nombre, y de un máximo o un mínimo, también su lugar (S.vmax_x, S.vmax_y).
+// Los atributos de S: cada resultado numérico, y de un máximo o un mínimo, también su lugar (S.vmax_x, S.vmax_y).
 export function leerFem(datos, salida) {
   if (!salida || salida.firma !== firmaFem(datos)) return null;
   const { salidas } = datos.calculo, res = datos.resultados, f = { error: { str: '' } };
-  const de = ({ nm, d, unidad, factor }) => {
-    const x = salida.valores?.[nm];
-    if (!Number.isFinite(x) || !Number.isFinite(x * factor)) throw Error('Resultado inválido en ' + nm);
-    return { v: x * factor, d, r: false, ...(unidad && unidad !== 'SI' ? { pu: unidad, pf: factor } : {}) };
+  const de = ({ nm, d, unidad, factor, cx }) => {
+    const g = salida.valores?.[nm], [x, y] = cx ? g ?? [] : [g, 0];
+    if (![x, y, x * factor, y * factor].every(Number.isFinite)) throw Error('Resultado inválido en ' + nm);
+    return { v: x * factor, ...(y ? { im: y * factor } : {}), d, r: false, ...(unidad && unidad !== 'SI' ? { pu: unidad, pf: factor } : {}) };
   };
   const leidas = salidas.map((s) => ({ ...s, x: de(s) })); // todas, también las que no tienen nombre: una salida incompleta no vale
   res.forEach((r, i) => {
-    if (r.mapa || !r.clave) return;
+    if (r.mapa) return;
     const l = leidas.filter((s) => s.i === i && !s.eje);
-    if (r.ceros && r.ceros.length > 1) { if (l.length) { const { v, ...un } = l[0].x; f[r.clave] = { ...un, mat: r.ceros.map((z, j) => [l.find((s) => s.j === j)?.x.v ?? 0]) }; } }
+    if (r.ceros && r.ceros.length > 1) { if (l.length) { const { v, im, ...un } = l[0].x, col = (q) => r.ceros.map((z, j) => [l.find((s) => s.j === j)?.x[q] ?? 0]); f[r.clave] = { ...un, mat: col('v'), ...(l.some((s) => s.x.im) ? { mi: col('im') } : {}) }; } }
     else if (l.length) f[r.clave] = l[0].x;
     for (const s of leidas) if (s.i === i && s.eje) f[`${r.clave}_${s.eje}`] = s.x;
   });
+  const fr = leidas.filter((s) => s.prop === 'freq'), it = leidas.find((s) => s.prop === 'iterations');
+  if (fr.length) { const { v, ...un } = fr[0].x; f.freq = { ...un, mat: fr.map((s) => [s.x.v]) }; }
+  if (it) f.iterations = { v: it.x.v, r: false };
   f.results = { strs: res.map((r) => r.nombre), col: true };
   const m = salida.metricas;
   if (Number.isFinite(m?.time)) f.time = { v: m.time, d: [0, 0, 1, 0, 0, 0, 0], pu: 's', pf: 1 };

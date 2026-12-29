@@ -933,7 +933,6 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
           if (previa) { st.fem = previa.datos; solucion = previa.solucion; }
           else {
             const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo));
-            if (datos.calculo.tipo !== 'Steady') throw Error('femsolve admite modelos Steady.');
             if (!datos.calculo.salidas.length) throw Error('Pide un resultado numérico en FEModel.');
             const choca = datos.resultados.find((r) => PROPIOS.includes(r.clave)); if (choca) throw Error(`El resultado «${choca.clave}» se llama como un atributo de femsolve: cámbiale el nombre.`);
             st.fem = datos;

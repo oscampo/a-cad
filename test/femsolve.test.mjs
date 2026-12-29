@@ -3,7 +3,7 @@ import { memberNames } from '../src/complete.js';
 import { graphVarGroups } from '../src/graphs.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { motorFem, LAZO } from '../src/femdlg.js';
+import { motorFem, LAZO } from '../src/femmotor.js';
 import { pausaFem } from '../src/femresult.js';
 import { textValue } from '../src/text.js';
 import { dataChanged } from '../src/datastore.js';
@@ -116,13 +116,9 @@ assert.equal(textVars(doc).vals.S.v, 0);
 assert.equal(textVars(doc).vals['S.error'].str, 'Fallo de prueba');
 motor.revisar();
 assert.equal(workers.length, 2);
-motor.revisar(true);
-motor.cancelar();
-assert.ok(workers[2].stop);
-assert.equal(textVars(doc).vals.S.v, 0);
 carga.text = carga.text.replace('$i:2$', '$i:1$');
 motor.revisar();
-workers[3].onmessage({ data: { valores, metricas: { nodes: 1695, elements: 3220, time: 1.5 } } });
+workers[2].onmessage({ data: { valores, metricas: { nodes: 1695, elements: 3220, time: 1.5 } } });
 const v = textVars(doc).vals;
 assert.equal(v.ok.v, 2);
 assert.equal(v['S.nodes'].v, 1695);
@@ -132,19 +128,20 @@ assert.equal(v['S.time'].pu, 's');
 doc = structuredClone(doc);
 doc.pts.p92.x += 2;
 motor.revisar();
-assert.equal(workers.length, 4);
+assert.equal(workers.length, 3);
 doc = ejemplo('grua-onelab');
 motor.revisar();
-assert.equal(workers.length, 4);
-console.log('ok  femsolve automático: reutilización, respuesta obsoleta, fallo, cancelación y reintento');
+assert.equal(workers.length, 3);
+console.log('ok  femsolve automático: reutilización, respuesta obsoleta, fallo y reintento al cambiar el modelo');
 
-// El orden de la lista no cambia lo que se lee, y un resultado sin nombre no da atributo.
+// El orden de la lista no cambia lo que se lee, y un resultado pedido con una fórmula se lee con ella.
 {
   const a = ejemplo('placa-fem'), m = Object.values(a.texts).find((t) => t.text.includes('FEModel('));
   m.text = m.text.replace('[σ; vm; σ_{T}; vm_{max}; u]', '[vm_{max}; σ_{T}; σ(A)]');
   const p = preparar(a); assert.deepEqual(p.calculo.salidas.map((s) => s.nm), ['r1', 'r1x', 'r1y', 'r2_1', 'r2_2', 'r2_3', 'r3_1', 'r3_2', 'r3_3']);
   guardarFem(a, p, preparar(a), { r1: 316.49, r1x: 216, r1y: -169.3, r2_1: 317.21, r2_2: 1.89, r2_3: 1.22, r3_1: 1, r3_2: 1, r3_3: 1 });
   const v = textVars(a).vals; assert.equal(v.Kt.v, 3.1721); assert.equal(v.VMmax.v, 316490000); assert.ok(!Object.keys(v.S.gen.f).some((k) => /^r\d/.test(k)));
+  const q = (e) => evalExpr(e, { vars: v, allowMat: true }); assert.equal(q('S.σ(A)_(2)*2').value, 2e6); assert.equal(q('S.σ( A )').mat.length, 3);
   // un resultado con el nombre de un atributo propio
   const b = ejemplo('placa-fem'), n = Object.values(b.texts).find((t) => t.text.includes('FEModel(')); n.text = n.text.replaceAll('vm_{max}', 'time');
   assert.match(textVars(b).errs.get('S'), /«time» se llama como un atributo/);
@@ -168,3 +165,20 @@ console.log('ok  femsolve automático: reutilización, respuesta obsoleta, fallo
   mot.revisar(); assert.equal(ws.length, 1);
 }
 console.log('ok  femsolve: nombres, lugar del máximo, pausa al arrastrar y cota que depende de su propio resultado');
+
+// Cualquier paso, no solo Steady: Harmonic da complejos, Modes las frecuencias, Iterate las vueltas.
+{
+  const cambia = (paso, extra = '') => { const a = ejemplo('placa-fem'), t = Object.values(a.texts).find((x) => x.text.includes('FEModel(')); for (const x of Object.values(a.texts)) x.text = x.text.replace("$t:5'mm$", "$h:5'mm$").replaceAll('*t)', '*h)'); if (extra) t.text = t.text.replace(...extra); /* t es el tiempo */ t.text = t.text.replace('Steady(Ec)', paso); return a; };
+  const lee = (a, da) => { assert.deepEqual([...textVars(a).errs.values()], []); const p = preparar(a); guardarFem(a, p, preparar(a), Object.fromEntries(p.calculo.salidas.map((s, i) => [s.nm, da(s, i)]))); return [textVars(a).vals, p]; };
+  const masa = ['== int_(Der)', "+int_(Placa) (2700'(kg/m^3)*h*deriv(u; t; 2)·w) == int_(Der)"];
+  let [v, p] = lee(cambia("Harmonic(Ec; 50'Hz)", masa), (s) => (s.cx ? [3, 4] : 5));
+  assert.equal(p.calculo.tipo, 'Harmonic'); assert.ok(p.calculo.salidas.some((s) => s.cx));
+  const z = v.S.gen.f['σ_{T}']; assert.deepEqual(z.mat[0], [3e6]); assert.deepEqual(z.mi[0], [4e6]);
+  [v, p] = lee(cambia('Iterate(Steady(Ec); 1e-6; 20)'), (s) => (s.prop === 'fallas' ? 0 : 7));
+  assert.equal(v.S.gen.f.iterations.v, 7);
+  [v, p] = lee(cambia("Transient(Ec; [0; 1's]; 0.1's)", masa), () => 9); assert.equal(v['S.vm_{max}'].v, 9e6);
+  const m = cambia('Modes(Ec; 3)', ["== int_(Der) (p^T*w*h)", "+int_(Placa) (2700'(kg/m^3)*h*deriv(u; t; 2)·w) == 0"]);
+  m.texts.t93.text = '$S:femsolve(m)$';
+  [v, p] = lee(m, (s, i) => 100 * (i + 1)); assert.deepEqual(v.S.gen.f.freq.mat, [[100], [200], [300]]); assert.equal(v.S.gen.f.freq.pu, 'Hz'); assert.ok(p.mas.some(([n]) => n === 'eigen.par'));
+}
+console.log('ok  femsolve: Harmonic, Transient, Modes e Iterate');

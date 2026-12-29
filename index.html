@@ -606,7 +606,7 @@ body.nopanel #panel { display: none; }
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
-  <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fFem"></button><button id="fExport"></button>
+  <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fExport"></button>
   <input type="file" id="fileIn">
   <button id="fImg"></button><input type="file" id="imgIn" accept="image/*"><button id="libIns"></button><button id="dataMgr"></button>
   <button id="ghSave"></button><button id="ghOpen"></button><button id="ghCfg"></button>
@@ -617,15 +617,6 @@ body.nopanel #panel { display: none; }
   <p style="margin:0 0 8px"><b>Exportar</b></p>
   <div id="exList"></div>
   <div class="actions"><button type="button" id="exCancel">Cancelar</button></div>
-</form></dialog>
-<dialog id="dlgFem"><form method="dialog" style="max-width:min(52ch,calc(100vw - 56px))">
-  <b>Elementos finitos · GetDP</b>
-  <p id="femMsg" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:48vh;overflow:auto"></p>
-  <div class="actions" style="flex-wrap:wrap">
-    <button type="button" id="femDemo">Abrir ejemplo de placa</button>
-    <button id="femClose">Cerrar</button>
-    <button type="button" id="femGo" class="on">Resolver</button>
-  </div>
 </form></dialog>
 <dialog id="dlgOne"><form method="dialog">
   <p style="margin:0 0 8px"><b id="oneTitle"></b></p>
