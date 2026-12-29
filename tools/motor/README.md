@@ -16,7 +16,7 @@ Pide Linux (en Windows, WSL), Python 3, CMake, make, curl y unos 4 GB de disco. 
 
 | | onelab.info | propio |
 | --- | --- | --- |
-| Licencia del conjunto | AGPL 3 o posterior | GPL |
+| Licencia del conjunto | AGPL 3 o posterior | GPL 3 o posterior |
 | Tamaño | 57 MB (17.8 comprimido) | 25 MB (8.1 comprimido) |
 | Cómo se llama | función interna de su app web | línea de comandos |
 
@@ -26,10 +26,17 @@ Pide Linux (en Windows, WSL), Python 3, CMake, make, curl y unos 4 GB de disco. 
 
 ## Licencia
 
-Los programas compilados **no** tienen la licencia MIT de A-CAD. Gmsh, GetDP y UMFPACK (de SuiteSparse) son GPL 2 o posterior.
-El script se detiene si encuentra código AGPL. Los demás componentes (PETSc, SLEPc, Eigen, MathEx…) llevan su propia licencia.
-`salida/licencias/` reúne sus textos y dice de dónde sale el código fuente. **No publiques los binarios**, ni la carpeta
-`dist/` de `build:fem`, sin esa carpeta y sin una forma segura de obtener el código fuente exacto.
+Los programas compilados **no** tienen la licencia MIT de A-CAD. Gmsh, GetDP y UMFPACK (de SuiteSparse) son GPL 2 o posterior, y
+hay partes con licencia Apache 2.0, que solo es compatible con la versión 3: el conjunto se distribuye con la **GPL 3 o posterior**.
+El script se detiene si encuentra código AGPL. `salida/licencias/` reúne los avisos de cada componente y viaja siempre con el motor.
+
+## Publicar una versión
+
+El motor se publica en un release de este repositorio (`motor-1`, `motor-2`…), junto con su código fuente exacto: la GPL lo exige
+mientras se ofrezca el motor. **No borres un release** que use una app publicada.
+
+En GitHub: **Actions → Motor → Run workflow**, rama `main`, y el número. Tarda unos minutos: compila, comprueba los ejemplos y crea el
+release. Si el número ya existe, se detiene. Un PR que cambie la receta también la compila y la comprueba, sin publicar.
 
 ## En el editor
 

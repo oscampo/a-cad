@@ -1,0 +1,93 @@
+name: Motor
+
+# Compila el motor de femsolve (Gmsh y GetDP, tools/motor/README.md) y comprueba los ejemplos.
+# - En un PR que cambie la receta: solo compila y comprueba.
+# - A mano, desde Actions → Motor → «Run workflow»: además crea el release «motor-N» con el motor, sus licencias y el código fuente
+#   exacto, que la GPL exige. No reemplaza un release que ya exista.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/motor.yml
+      - tools/motor/compilar.sh
+      - tools/motor/probar.mjs
+  workflow_dispatch:
+    inputs:
+      numero:
+        description: 'Número del motor: 1 crea el release «motor-1»'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motor-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      N: ${{ inputs.numero || '0' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Revisar el número
+        run: |
+          printf '%s' "$N" | grep -Eqx '[0-9]{1,4}' || { echo "El número debe llevar solo cifras." >&2; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "Se publica solo desde main." >&2; exit 1; }
+            [ "$N" != 0 ] || { echo "El primer motor es el 1." >&2; exit 1; }
+            if gh release view "motor-$N" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "motor-$N ya existe: usa el número siguiente." >&2; exit 1; fi
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compilar
+        run: tools/motor/compilar.sh "$RUNNER_TEMP/motor"
+      - name: Comprobar los ejemplos
+        run: node tools/motor/probar.mjs "$RUNNER_TEMP/motor/salida"
+      - name: Reunir los archivos del release
+        run: |
+          mkdir release
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$RUNNER_TEMP/motor/salida" -c gmsh getdp licencias | gzip -9n > "release/motor-$N.tar.gz"
+          for f in "$RUNNER_TEMP"/motor/src/*; do cp "$f" "release/fuente-$(basename "$f")"; done
+          cp tools/motor/compilar.sh tools/motor/GPL-3.txt release/
+          (cd release && sha256sum * | tee /tmp/sumas) && mv /tmp/sumas release/SHA256SUMS
+          { echo '```'; cat release/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release
+          compression-level: 0
+          retention-days: 3
+
+  publicar:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: compilar
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      N: ${{ inputs.numero }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Crear el release
+        run: |
+          (cd release && sha256sum -c SHA256SUMS)
+          {
+            printf 'El motor de `femsolve` en A-CAD. No es una versión de A-CAD.\n\n'
+            printf -- '- `motor-%s.tar.gz`: los dos programas y sus licencias.\n- `compilar.sh`: el script que los compila.\n- `fuente-*`: el código fuente exacto, sin modificar. Si un sitio ya no lo ofrece, copia estos archivos en `carpeta/src/`, sin el prefijo `fuente-`, y corre `./compilar.sh carpeta`.\n\n' "$N"
+            tar xzOf "release/motor-$N.tar.gz" licencias/LEEME.txt | sed '1s/^\xEF\xBB\xBF//'
+          } > notas.md
+          # Con archivos, gh crea un borrador, los sube y solo entonces lo publica: nunca queda el motor sin sus fuentes
+          gh release create "motor-$N" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Motor $N: Gmsh y GetDP para femsolve" --notes-file notas.md
