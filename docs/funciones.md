@@ -467,7 +467,7 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`Steady(ec)`, `Harmonic(ec; f)`, `Transient(ec; [t0; t1]; dt)`, `Modes(ec; n)`, `Iterate(paso; tol; máx)`**: Cómo se resuelve la ecuación de un modelo: sin cambios en el tiempo, a una frecuencia, paso a paso en el tiempo, los primeros `n` modos propios, o repitiendo hasta que el resultado cambie menos que `tol` (para ecuaciones no lineales). Una lista de ecuaciones se resuelve junta: `Steady([E1; E2])`. Una lista de pasos, por turnos: `[Steady(E1); Steady(E2)]`.
 
-- **`FEModel(paso; condiciones; resultados; escala)`**: Junta lo que se exporta a ONELAB: `m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)`. El primer dato es una ecuación o un paso, como `Transient(Ec; [0; 10's]; 1's)`. La ecuación, las condiciones y los resultados son fórmulas (`c1::u(A) == 0`). Lo que está mal escrito da ⚠ en la fórmula que lo causa.
+- **`FEModel(paso; condiciones; resultados; escala)`**: Junta lo que se exporta a ONELAB: `m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10)`. El primer dato dice cómo se resuelve la ecuación: `Steady(Ec)` o, por ejemplo, `Transient(Ec; [0; 10's]; 1's)`. La ecuación, las condiciones y los resultados son fórmulas (`c1::u(A) == 0`). Lo que está mal escrito da ⚠ en la fórmula que lo causa.
 
   `UnknownFun`, `TestFun`, `FEModel` y los demás objetos de modelos solo valen a la derecha de una definición, no dentro de otra expresión. Si tu dibujo ya tiene una clase, una función o una variable con uno de esos nombres, manda la tuya.
 

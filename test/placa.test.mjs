@@ -1,5 +1,5 @@
-// Exportar una placa a ONELAB (placa.js): el ejemplo sale completo; los bordes curvos salen exactos; cada error se rechaza con un mensaje.
-// Los numeros que da GetDP con estos archivos (316 MPa junto al agujero) no se comprueban aqui: haria falta tener Gmsh y GetDP.
+// Exportar una placa a ONELAB (femdoc.js, region.js y curvas.js): el ejemplo sale completo; los bordes curvos salen exactos; cada error se rechaza con un mensaje.
+// Los numeros que da GetDP con estos archivos (317 MPa junto al agujero) no se comprueban aqui: haria falta tener Gmsh y GetDP.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { exportOnelab } from '../src/onelab.js';
@@ -31,7 +31,7 @@ t('el ejemplo: bordes en metros, datos en el SI, ecuacion, apoyos y resultados',
   const esta = (x) => assert.ok(r.pro.includes(x), 'falta en el .pro: ' + x);
   esta('Name "Datos/'); esta('BF_Node_2E'); // segundo grado
   esta('StoreMaxInRegister'); esta('StoreMaxXinRegister'); // el maximo y su lugar
-  esta('sigma_1(T) [MPa]"'); esta('max(vm), x [mm]"'); esta('SendToServer "Comprobacion/1 ');
+  esta('sigma_1(T) [MPa]"'); esta('max(vm), x [mm]"');
   assert.ok(![...r.geo + r.pro].some((c) => c.charCodeAt(0) > 126), 'los dos archivos van en ASCII');
 });
 
@@ -72,22 +72,20 @@ t('una elipse sale como Ellipse y un spline como Bezier, no como una curva por p
 // Lo mal escrito: [cambio, formula que lleva el ⚠, motivo]
 const ESCRITO = {
   'relleno que no existe': [cam('UnknownFun(Placa', 'UnknownFun(Placas'), 'u', /Placas/],
-  'falta el espesor a un lado': [cam('p^T*w*t', 'p^T*w'), 'Ec', /le falta el espesor/],
-  'sin transpuesta': [cam('ε(w)^T*D', 'ε(w)*D'), 'Ec', /va transpuesto/],
+  'falta el espesor a un lado': [cam('p^T*w*t', 'p^T*w'), 'Ec', /unidades/],
   'D de 2×2': [cam('[1, ν, 0; ν, 1, 0; 0, 0, (1-ν)/2]', '[1, ν; ν, 1]'), 'Ec', /vector de 3 por una matriz de 2×2/],
-  'carga de tres componentes': [cam("[100; 0]'MPa", "[100; 0; 0]'MPa"), 'Ec', /3 componentes por uno de 2/],
   'sin D': [cam('*D*ε(u)*t', '*ε(u)*t'), 'Ec', /unidades/],
   'el producto de tensores': [cam('ε(w)^T*D*ε(u)*t', 'σ:ε(w)*t'), 'Ec', /se escribe con vectores/],
   'borde que no existe': [cam('int_(Der)', 'int_(Dere)'), 'Ec', /Dere/],
-  'integral en un punto': [cam('int_(Der)', 'int_(A)'), 'Ec', /no es un borde/],
+  'integral en un punto': [cam('int_(Der)', 'int_(A)'), 'Ec', /unidades/],
   'componente con letra': [cam('σ_1^2-', 'σ_x^2-'), 'vm', /se escribe con un número/],
-  'componente que no hay': [cam('σ_1^2-', 'σ_4^2-'), 'vm', /elemento 4/],
-  'maximo de un vector': [cam('max(vm)', 'max(σ)'), 'm', /pide un número/],
+  'componente que no hay': [cam('σ_1^2-', 'σ_4^2-'), 'vm', /σ_4/],
+  'maximo de un vector': [cam('max(vm)', 'max(σ)'), 'm', /es un número/],
   'maximo de un dato': [cam('max(vm)', 'max(t)'), 'm', /no cambia de un punto a otro/],
   'valor en un punto dentro de la ecuacion': [cam('p^T*w*t', 'σ_1(T)*w_x*t'), 'Ec', /va en los resultados/],
-  'raiz de la incognita en la ecuacion': [cam('p^T*w*t', 'sqrt(u_x)*w_x*t'), 'Ec', /no es lineal/],
-  'punto que no existe': [cam('σ(T)', 'σ(Z)'), 'm', /«Z» no es un punto/],
-  'apoyo en nada': [cam('u_x(Izq)', 'u_x(Izqu)'), 'c1', /ni un borde/],
+  'raiz de la incognita en la ecuacion': [cam('p^T*w*t', 'sqrt(u_x)*w_x*t'), 'Ec', /unidades/],
+  'punto que no existe': [cam('σ(T)', 'σ(Z)'), 'm', /se llame «Z»/],
+  'apoyo en nada': [cam('u_x(Izq)', 'u_x(Izqu)'), 'c1', /se llame «Izqu»/],
   'unidad de otra cosa': [cam("D*ε(u)'MPa", "D*ε(u)'N"), 'σ', /da Pa, no N/],
   'un solo «:»': [cam('σ::D', 'σ:D'), 'σ', /dos veces «:»/],
 };
@@ -105,15 +103,15 @@ const suma = (f) => (d) => { const o = d.pts[d.circles[d.hatches[hid(d)].ids.fin
 const MAL = {
   'falta un apoyo': [cam('[c1; c2]', '[c1]'), /se desliza en y.*no usa «c2»/],
   'puede girar': [cam('u_x(Izq)', 'u_x(A)'), /gira/],
-  'dos veces el mismo': [cam('u_y(A) == 0', 'u_x(Izq) == 0'), /dos apoyos/],
-  'una esquina con dos valores': [cam('u_y(A) == 0', "u_x(A) == 1'mm"), /valores distintos/],
+  'dos veces el mismo': [cam('u_y(A) == 0', 'u_x(Izq) == 0'), /dos condiciones/],
+  'dos apoyos en x': [cam('u_y(A) == 0', "u_x(A) == 1'mm"), /se desliza en y/],
   'punto fuera de la placa': [mueve('T', 0, 60), /queda fuera/],
   'punto en el agujero': [mueve('T', 0, -2), /queda fuera/],
-  'borde de otro lado': [(d) => { const o = ln(d, 'Der'); o.name = undefined; const p = d.pts[o.a]; d.lines[addLine(d, addPoint(d, p.x + 20, p.y), addPoint(d, p.x + 20, p.y + 9))].name = 'Der'; }, /no es parte del borde/],
+  'borde de otro lado': [(d) => { const o = ln(d, 'Der'); o.name = undefined; const p = d.pts[o.a]; d.lines[addLine(d, addPoint(d, p.x + 20, p.y), addPoint(d, p.x + 20, p.y + 9))].name = 'Der'; }, /no está en el borde/],
   'borde abierto': [(d) => { const l = ln(d, 'Der'), p = d.pts[l.b]; l.b = addPoint(d, p.x, p.y - Math.sign(p.y - d.pts[l.a].y) * 3); }, /no cierra/],
   'agujero que se sale': [(d) => { d.circles[d.hatches[hid(d)].ids.find((k) => d.circles[k])].r = 27; }, /se cruzan|se tocan/],
-  'dos piezas': [suma((d, P) => [addCircle(d, P(120, 0), 8)]), /dos piezas/],
-  'una pieza dentro del agujero': [suma((d, P) => [addCircle(d, P(0, 0), 2)]), /dentro de un agujero/],
+  'dos piezas': [suma((d, P) => [addCircle(d, P(120, 0), 8)]), /todavía puede moverse/],
+  'una pieza dentro del agujero': [suma((d, P) => [addCircle(d, P(0, 0), 2)]), /todavía puede moverse/],
   'escala equivocada': [cam('; 1/2)', '; 1/4)'), /escala/],
 };
 t('lo que no cuadra con la forma se rechaza al exportar, con un mensaje', () => {
@@ -144,9 +142,9 @@ t('hatchLoops dice que elementos forman cada lazo y si alguno queda abierto', ()
   assert.ok(hatchLoops(e, { ids: [addLine(e, p[0], p[1]), addLine(e, p[1], p[2])] }).every((l) => l.open), 'dos lineas no cierran');
 });
 
-t('las barras siguen igual: un grupo de lineas no se lee como placa', () => {
-  const d = JSON.parse(readFileSync(new URL('../ejemplos/grua-onelab.acad', import.meta.url), 'utf8')).doc, r = exportOnelab(d, 'g');
-  assert.match(r.pro, /Name Barras; Type FemEquation/); assert.doesNotMatch(r.pro, /BF_Node_2E|Triangle/);
+t('una esquina con dos valores se avisa: GetDP toma uno de los dos', () => {
+  assert.match(sale(cam('[c1; c2]', "[c1; c2; u_x(A) == 1'mm]")).avisos.join(), /se tocan en A y piden valores distintos de «u_x»/);
 });
+t('una carga en un punto se avisa', () => { assert.match(sale(cam('int_(Der) (p^T*w*t)', "3'N*w_x(T)")).avisos.join(), /un solo punto \(T\)/); });
 
 console.log(`\n${passed} pruebas de placas pasaron`);

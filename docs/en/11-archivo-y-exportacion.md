@@ -1,4 +1,4 @@
-<!-- es: 0e3df723d9 -->
+<!-- es: fec8b3203e -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -244,9 +244,9 @@ This section and the next one explain bars. What changes for a plate is in [Plat
 | Unknown | `u:UnknownFun(Barras; [1'mm; 1'mm])` | The displacement of each point of the group `Barras`: two components, x and y, each with its unit. `[1; 1]'mm` also works. |
 | Test function | `w:TestFun(u)` | The imaginary displacement that multiplies each term of the equation. |
 | Equation | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | What goes inside the integral needs parentheses. |
-| Supports | `c1::u(A) == 0` | One per point. Also `c2::u_y(C) == 0` (roller) or `c3::u_y(B) == -2'mm`. |
+| Supports | `c1::u(A) == 0` | At a point or on an edge. Also `c2::u_y(C) == 0` (roller) or `c3::u_y(B) == -2'mm`. |
 | Results | `N::E_{al}*A_{b}*ε(u)` | Optional. The unit is chosen at the end: `σ::E_{al}*ε(u)'MPa`. |
-| Model | `m:FEModel(Ec; [c1; c2]; [N; σ; u(B)]; 1/10)` | Puts it all together: equation, supports, results and scale. Without a scale, it is 1. |
+| Model | `m:FEModel(Steady(Ec); [c1; c2]; [u; N; σ; u(B)]; 1/10)` | Puts it all together: how the equation is solved, supports, results and scale. Without a scale, it is 1. |
 
 - You choose the names (`u`, `w`, `Ec`, `c1`, `N`, `m`). `UnknownFun`, `TestFun` and `FEModel` are written like this, with their capital letters. Each part is defined before it is used, in reading order.
 - `u`, `w` and `m` are defined with one `:`. The equation, the supports and the results are formulas and take two, `::`.
@@ -270,16 +270,16 @@ The region of the model is a **named fill**. What is filled is material, and an 
 | Equation | `Ec::int_(Placa) (ε(w)^T*D*ε(u)*t) == int_(Der) (p^T*w*t)` | `t` is the thickness and goes on both sides. `p` is the load per area, a vector: `p:[100; 0]'MPa`. |
 | Supports | `c1::u_x(Izq) == 0` | On an edge or at a point. |
 | Stresses | `σ::D*ε(u)'MPa` | `σ_1` goes in x, `σ_2` in y, and `σ_3` is the shear. |
-| Model | `m:FEModel(Ec; [c1; c2]; [σ; vm; σ(T); max(vm); u]; 1/2)` | Same as with bars. |
+| Model | `m:FEModel(Steady(Ec); [c1; c2]; [σ; vm; σ(T); max(vm); u]; 1/2)` | Same as with bars. |
 
 - `ε(u)` is the vector `[ε_x; ε_y; γ_xy]`. The shear is the full angle.
-- The vector on the left of a product is transposed: `ε(w)^T*D*ε(u)`.
+- The vector on the left of a product is written transposed, `ε(w)^T*D*ε(u)`, or with the dot product.
 - What you can ask for: `σ` or `vm` give a map, `σ(T)` gives the value at point `T`, `max(vm)` gives the largest value and its place, and `u` gives the deformed plate. `min( )`, `abs( )` and `sqrt( )` also work.
 - When it finishes, ONELAB shows the first map. The others are turned on in its panel, under **Post-processing**. The mesh lines are hidden so the color can be seen: they come back with **Options → Mesh → 2D element edges**.
 - The von Mises stress is one more formula: `vm::sqrt(σ_1^2-σ_1*σ_2+σ_2^2+3*σ_3^2)`.
 - The equation also accepts weight (`int_(Placa) (b^T*w*t)`), temperature (`D*(ε(u)-ε_{0})`), a force at a point (`F*w(B)`) and an edge on springs (`int_(Izq) (k*u_x*w_x*t)`).
 
-**How accurate it is.** It depends on the mesh. In the ONELAB panel, **Mesh** has two values: the size of the elements and how many fit in one turn of an arc. In the example, the stress next to the hole is within 1 % of the handbook formula. For another part, repeat the calculation with smaller elements: if the value barely changes, it is good. If it keeps growing, it is at a corner that goes into the material, at the end of a fixed edge or at a force applied at a point. There the stress has no value. A corner is solved by rounding it with an arc; in the other two cases, read the stress away from that spot.
+**How accurate it is.** It depends on the mesh. In the ONELAB panel, **Mesh** has two values: the size of the elements and how many fit in one turn of an arc. In the example, the stress next to the hole is about 1 % off the handbook formula. For another part, repeat the calculation with smaller elements: if the value barely changes, it is good. If it keeps growing, it is at a corner that goes into the material, at the end of a fixed edge or at a force applied at a point. There the stress has no value. A corner is solved by rounding it with an arc; in the other two cases, read the stress away from that spot.
 
 **What it does not do yet:** a pressure perpendicular to a curved edge, a plate that bends out of its plane and 3D parts.
 
@@ -297,11 +297,11 @@ Nothing is tied to one kind of physics: the regions, the unit of the unknown and
 | To infinity | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | A fill between two circles with the same center. It is used as one more region. The radii are compared with the drawing. |
 | Results | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` gives the total that enters through an edge with a fixed value: the current, the charge, the heat or the force. |
 
-The first argument of `FEModel` says how it is solved:
+The first argument of `FEModel` says how it is solved. It is always written:
 
 | Step | What it does |
 |---|---|
-| `Steady(Ec)` | No changes in time. It gives the same values as writing just `Ec`. For bars, what is shown changes: see [How each result is shown](#how-each-result-is-shown). |
+| `Steady(Ec)` | No changes in time. |
 | `Harmonic(Ec; 50'Hz)` | At one frequency. The imaginary unit is `1i`, and a value comes out with its real and imaginary parts. |
 | `Transient(Ec; [0; 10's]; 1's)` | Step by step in time: the interval and how long each step lasts. |
 | `Modes(Ec; 6)` | The first natural modes and their frequency. The equation has `deriv(u; t; 2)`. |
@@ -327,11 +327,14 @@ The list of results in `FEModel` says what to show. The app chooses how to show 
 
 On opening you see the first map of the list. Turn the others on in **Post-processing**. If you change the style in ONELAB, it isn't saved in the drawing.
 
-**The deformed shape of bars.** With the equation alone, `FEModel(Ec; …)`, bars give the force of each one as a number in the panel, and `u` can't be asked as a map. With the step written it is the other way around: `m:FEModel(Steady(Ec); [c1; c2]; [u; u(B); N; σ]; 1/10)` draws the deformed shape, but `N` and `σ` come out only as maps and the check of the two works doesn't appear. To have everything at once, leave `Ec` alone and copy the two blocks of GetDP code from the crane example.
+**You get only what you ask for.** The app adds no results of its own. These are written the same way in any model:
+
+- **The mean value over a part**: `N_{BA}::(int_(BA) (N))/(int_(BA) (1))`. In a bar it is its force, as a number in the panel.
+- **An energy check**: `W_{i}::int_(Barras) (N*ε(u))` and `W_{e}::F*u(B)`. They are the work stored by the structure and the work of the load, and they must be equal if the supports don't move.
 
 ### GetDP code
 
-It is optional. What the equation cannot say, such as drawing the deformed shape, is written as GetDP code: a line **GetDP Operation:** with a code block below it. It goes to the `.pro` as is. The parts are Group, Function, Constraint, Equation, Quantity and Operation; with just **GetDP:**, it goes at the end of the file. The app does not check that code.
+It is optional. What the equation and the results cannot say is written as GetDP code: a line **GetDP Operation:** with a code block below it. It goes to the `.pro` as is. The parts are Group, Function, Constraint, Equation, Quantity and Operation; with just **GetDP:**, it goes at the end of the file. The app does not check that code.
 
 ### What you change in ONELAB
 
@@ -339,10 +342,10 @@ The data appear in the ONELAB panel and can be changed there. The shape and the 
 
 ### Messages
 
-What is badly written is marked with ⚠ next to the formula, and the reason appears in the status bar when you edit the text. When exporting, the shape is checked: a loose bar, an edge that does not close, a missing support, a scale that does not match. If something is wrong, the app does not export and says what to correct. If something is only doubtful, it shows it and lets you export.
+What is badly written is marked with ⚠ next to the formula, and the reason appears in the status bar when you edit the text. When exporting, the shape is checked: a structure that moves, an edge that does not close, a missing support, a scale that does not match. If something is wrong, the app does not export and says what to correct. If something is only doubtful, it shows it and lets you export.
 
 - With bars it does not compute bending or check buckling of the compressed ones.
-- The ONELAB panel shows two works that must be equal, that of the structure and that of the loads. That detects a badly solved system, **not** a badly written equation.
+- The energy check detects a badly solved system, **not** a badly written equation.
 
 ---
 

@@ -1,5 +1,5 @@
 // Exportar a ONELAB (onelab.js): el ejemplo de la grua sale completo; cada error de escritura se rechaza con un mensaje; el .zip se puede leer.
-// Los numeros que da GetDP con estos archivos (1666.7 N y -1333.3 N) no se comprueban aqui: haria falta tener Gmsh y GetDP.
+// Los numeros que da GetDP con estos archivos (N_BA = 1666.7 N, N_CB = -1333.3 N, los dos trabajos 0.913 J) no se comprueban aqui: haria falta tener Gmsh y GetDP.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { exportOnelab, onelabBase, zipStore } from '../src/onelab.js';
@@ -11,9 +11,20 @@ import { setLang } from '../src/i18n.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; console.log('ok  ' + name); };
+// un bloque de GetDP escrito a mano, como lo pondría el usuario
+const CODIGO = `
+**GetDP Quantity:**
+\`\`\`
+{ Name forma; Value { Term { [ 1000*Vector[{u_x}, {u_y}, 0] ]; In Barras; Jacobian JS; } } }
+\`\`\`
+**GetDP Operation:**
+\`\`\`
+Print[ forma, OnElementsOf Barras, File "forma.pos", Name "Forma" ];
+\`\`\``;
+const conCodigo = (f = () => {}) => (d) => { md(d).text += CODIGO; f(d); };
 const base = readFileSync(new URL('../ejemplos/grua-onelab.acad', import.meta.url), 'utf8');
 const load = () => JSON.parse(base).doc;
-const md = (d) => Object.values(d.texts).find((x) => x.text.includes('FEModel(Ec'));
+const md = (d) => Object.values(d.texts).find((x) => x.text.includes('m:FEModel('));
 const cam = (a, b) => (d) => { const x = md(d); assert.ok(x.text.includes(a), 'prueba mal escrita: ' + a); x.text = x.text.replace(a, () => b); };
 const pt = (d, n) => Object.entries(d.pts).find(([, p]) => p.name === n);
 const ln = (d, n) => Object.entries(d.lines).find(([, l]) => l.name === n);
@@ -29,15 +40,15 @@ t('la grua: puntos en metros, datos en el SI, ecuacion, apoyos y resultados', ()
   const esta = (x) => assert.ok(r.pro.includes(x), 'falta en el .pro: ' + x);
   esta('F_d = {1000, Name "Datos/03 F [N]"}'); // cada dato, en el panel de ONELAB
   esta('GeoElement Line; NumberOfPoints 4;'); // con 2, GetDP 3.6 integra mal x^2
-  esta('SendToServer "Resultados/02 N, BA [N]"');
-  esta('SendToServer "Comprobacion/1 ');
-  esta('File "forma.pos"'); // el bloque de GetDP del dibujo pasa tal cual
+  esta(' N_BA [N]"'); esta(' u(B), y [mm]"'); esta(' W_i [N.m]"');
+  assert.ok(!r.pro.includes('Comprobacion/'), 'solo sale lo que pide el dibujo');
+  assert.ok(sale(conCodigo()).pro.includes('File "forma.pos"'), 'el bloque de GetDP del dibujo pasa tal cual');
   assert.ok(![...r.geo + r.pro].some((c) => c.charCodeAt(0) > 126), 'los dos archivos van en ASCII');
 });
 
 t('los mapas: el primero queda visible, o el del bloque de GetDP si lo hay', () => {
-  const con = sale(() => {}).pro, sin = sale((d) => { md(d).text = md(d).text.slice(0, md(d).text.indexOf('**GetDP')); }).pro, vis = (s) => [...s.matchAll(/View\[(\d+)\]\.Visible = (\d);/g)].map((m) => m[2]).join('');
-  assert.equal(vis(con), '00', 'los dos propios se ocultan: se ve la forma deformada del dibujo'); assert.equal(vis(sin), '10');
+const con = sale(conCodigo()).pro, sin = sale(() => {}).pro, vis = (s) => [...s.matchAll(/View\[(\d+)\]\.Visible = (\d);/g)].map((m) => m[2]).join('');
+  assert.equal(vis(con), '000', 'los propios se ocultan: se ve el del dibujo'); assert.equal(vis(sin), '100');
   for (const s of [con, sin]) assert.ok(s.indexOf('File "vistas.geo"') > s.lastIndexOf('Print['), 'despues de todos los mapas: Gmsh oculta los anteriores cada vez que llega uno');
 });
 
@@ -47,13 +58,14 @@ t('en ingles cambian los rotulos y los comentarios, no el codigo', () => {
   setLang('es', false);
   const es = exportOnelab(load(), 'grua');
   const pelado = (s) => s.replace(/\/\/.*$/gm, '').replace(/"[^"\n]*"/g, '""');
-  assert.ok(en.pro.includes('SendToServer "Results/02 N, BA [N]"'));
+  assert.ok(en.pro.includes('SendToServer "Results/03 N_BA [N]"'));
   assert.equal(pelado(en.pro), pelado(es.pro));
   assert.equal(pelado(en.geo), pelado(es.geo));
 });
 
 // Lo mal escrito: [cambio, formula que lleva el ⚠, motivo]. Sale al escribir, sin exportar, y tampoco se exporta.
 const ESCRITO = {
+  'la ecuacion sin su paso': [cam('Steady(Ec)', 'Ec'), 'm', /escribe Steady\(Ec\)/],
   'grupo que no existe': [cam('UnknownFun(Barras', 'UnknownFun(Vigas'), 'u', /Vigas/],
   'incognita sin unidad': [cam("(Barras; [1'mm; 1'mm])", '(Barras)'), 'u', /la región y la unidad/],
   'unidad sin el 1': [cam("1'mm", "'mm"), 'u', /1 adelante/],
@@ -64,26 +76,24 @@ const ESCRITO = {
   'el nombre de antes': [cam('UnknownFun(', 'Unknown('), 'u', /«Unknown» ahora se llama «UnknownFun»/],
   'la prueba de otra cosa': [cam('TestFun(u)', 'TestFun(F)'), 'w', /no es una incógnita/],
   'falta la prueba': [cam('$w:TestFun(u)$', ''), 'Ec', /«w»/],
-  'integral en otro grupo': [cam('int_(Barras)', 'int_(BA)'), 'Ec', /BA/],
-  'integral sin parentesis': [cam('(E_{al}*A_{b}*ε(u)*ε(w))', 'E_{al}*A_{b}*ε(u)*ε(w)'), 'Ec', /paréntesis/],
+  'integral sin parentesis': [cam('(E_{al}*A_{b}*ε(u)*ε(w))', 'E_{al}*A_{b}*ε(u)*ε(w)'), 'Ec', /No puedo leer/],
   'falta el area': [cam('E_{al}*A_{b}*ε(u)*ε(w)', 'E_{al}*ε(u)*ε(w)'), 'Ec', /unidades/],
   'dato sin definir': [cam('E_{al}*A_{b}*ε(u)*ε(w)', 'E_{al}*A_{z}*ε(u)*ε(w)'), 'Ec', /A_/],
   'E es de A-CAD': [cam('E_{al}*A_{b}*ε(u)*ε(w)', 'E*A_{b}*ε(u)*ε(w)'), 'Ec', /«E»/],
-  'no lineal': [cam('ε(u)*ε(w)', 'ε(u)*ε(u)*ε(w)'), 'Ec', /lineal/],
+  'no lineal': [cam('ε(u)*ε(w)', 'ε(u)*ε(u)*ε(w)'), 'm', /lineal/],
   'un termino sin prueba': [cam('ε(u)*ε(w)', 'ε(u)'), 'Ec', /prueba/],
   'operador que no conoce': [cam('ε(u)*ε(w)', 'grad(u)*ε(w)'), 'Ec', /grad/],
   'sin signo igual': [cam(' == F*w(B)', ''), 'Ec', /==/],
   'apoyo en un punto que no existe': [cam('u(C) == 0', 'u(D) == 0'), 'c2', /«D»/],
-  'apoyo sin punto': [cam('u(C) == 0', 'u == 0'), 'c2', /punto/],
-  'apoyo sobre la prueba': [cam('u(C) == 0', 'w(C) == 0'), 'c2', /prueba/],
+  'apoyo sin punto': [cam('u(C) == 0', 'u == 0'), 'c2', /Una condición se escribe/],
+  'apoyo sobre la prueba': [cam('u(C) == 0', 'w(C) == 0'), 'c2', /Una condición se escribe/],
   'apoyo en otra magnitud': [cam('u(C) == 0', "u(C) == 3'N"), 'c2', /condición/],
-  'apoyo sin igualdad': [cam('u(C) == 0', 'u(C)'), 'c2', /igualdad/],
+  'apoyo sin igualdad': [cam('u(C) == 0', 'u(C)'), 'c2', /un signo «==»/],
   'apoyo con un solo «:»': [cam('$c2::', '$c2:'), 'c2', /dos veces/],
   'dos apoyos en un renglon': [cam('$c1::u(A) == 0$ y $c2::u(C) == 0$', '$c1::u(A) == 0; c2::u(C) == 0$'), 'c1', /renglón/],
   'resultado en otra unidad': [cam("'MPa", "'N"), 'σ', /no N/],
   'unidad inventada': [cam("'MPa", "'Mpaa"), 'σ', /Mpaa/],
   'apoyo que no esta definido': [cam('[c1; c2]', '[c1; c3]'), 'm', /c3/],
-  'sin apoyos': [cam('[c1; c2]', '[]'), 'm', /apoyos/],
   'escala con dos puntos': [cam('1/10', '1:10'), 'm', /1\/10/],
   'otras mayusculas': [cam('UnknownFun(', 'Unknownfun('), 'u', /«Unknownfun» se escribe «UnknownFun»/],
   'otras mayusculas en el modelo': [cam('m:FEModel(', 'm:FEmodel('), 'm', /«FEmodel» se escribe «FEModel»/],
@@ -114,24 +124,25 @@ t('cambiar un nombre en el dibujo corrige el modelo', () => {
   const d = load(), orig = exportOnelab(d, 'x');
   renameElement(d, gid(d), 'Vigas'); renameElement(d, pt(d, 'C')[0], 'K'); renameTextVar(d, 'u', 'v');
   assert.match(md(d).text, /UnknownFun\(Vigas/); assert.match(md(d).text, /int_\(Vigas\)/); assert.match(md(d).text, /v\(K\) == 0/);
-  md(d).text = md(d).text.slice(0, md(d).text.indexOf('**GetDP')); // el codigo de GetDP es del usuario: no se toca
   assert.equal(exportOnelab(d, 'x').geo.replace(/\/\/.*|"[^"]*"/g, ''), orig.geo.replace(/\/\/.*|"[^"]*"/g, ''));
 });
 
 const MAL = {
+  'ecuacion en una parte de las barras': [cam('int_(Barras) (E_', 'int_(BA) (E_'), /no dice nada de «u» en una parte de «Barras»/],
+  'sin apoyos': [cam('[c1; c2]', '[]'), /mecanismo/],
   'sin modelo': [(d) => { md(d).text = 'nada'; }, /Falta el modelo/],
   'el texto «## Modelo» de antes': [(d) => { md(d).text = '## Modelo\n**Escala:** 1:10'; }, /ya no se usa/],
-  'dos modelos': [(d) => { md(d).text += '\n$k:FEModel(Ec; [c1; c2])$'; }, /más de un modelo/],
+  'dos modelos': [(d) => { md(d).text += '\n$k:FEModel(Steady(Ec); [c1; c2])$'; }, /más de un modelo/],
   'carga en otro punto': [cam('F*w(B)', 'F*w(A)'), /flecha/],
   'un solo apoyo': [cam('[c1; c2]', '[c1]'), /mecanismo.*no usa «c2»/],
-  'el mismo apoyo dos veces': [cam('[c1; c2]', '[c1; c2; c1]'), /dos apoyos/],
+  'el mismo apoyo dos veces': [cam('[c1; c2]', '[c1; c2; c1]'), /dos condiciones/],
   'escala equivocada': [cam('1/10', '1/20'), /escala/],
   'sin escala': [cam('; 1/10', ''), /escala/],
-  'seccion de GetDP que no existe': [cam('GetDP Quantity', 'GetDP Cantidad'), /cantidad/i],
-  'GetDP con la preposicion de antes': [cam('GetDP Quantity', 'GetDP en Quantity'), /«GetDP Quantity:», sin «en»/],
-  'GetDP sin su bloque de codigo': [cam('**GetDP Quantity:**\n```', '**GetDP Quantity:**\n'), /bloque de código/],
+  'seccion de GetDP que no existe': [conCodigo(cam('GetDP Quantity', 'GetDP Cantidad')), /cantidad/i],
+  'GetDP con la preposicion de antes': [conCodigo(cam('GetDP Quantity', 'GetDP en Quantity')), /«GetDP Quantity:», sin «en»/],
+  'GetDP sin su bloque de codigo': [conCodigo(cam('**GetDP Quantity:**\n```', '**GetDP Quantity:**\n')), /bloque de código/],
   'barra que no llega al nodo': [(d) => { const [, l] = ln(d, 'BA'), p = d.pts[l.a]; l.a = addPoint(d, p.x - 0.4, p.y + 0.3); }, /casi coinciden/],
-  'nodo en medio de una barra': [(d) => { const p = pt(d, 'C')[1], l = addLine(d, addPoint(d, p.x + 60, p.y), addPoint(d, p.x + 60, p.y + 20)); d.lines[l].grp = gid(d); }, /en medio de la barra/],
+  'nodo en medio de una barra': [(d) => { const p = pt(d, 'C')[1], l = addLine(d, addPoint(d, p.x + 60, p.y), addPoint(d, p.x + 60, p.y + 20)); d.lines[l].grp = gid(d); }, /mecanismo/],
   'barra repetida': [(d) => { const l = addLine(d, pt(d, 'C')[0], pt(d, 'B')[0]); d.lines[l].grp = gid(d); }, /dos veces/],
   'barra curva': [(d) => { const a = addArc(d, addPoint(d, 100, -100), pt(d, 'B')[0], pt(d, 'A')[0], 50); d.arcs[a].grp = gid(d); }, /recta/],
   'dato con error': [(d) => { const x = Object.values(d.texts).find((y) => y.text.includes("69'GPa")); x.text = x.text.replace("69'GPa", "69'GPaa"); }, /./],
@@ -148,21 +159,22 @@ t('lo que no cuadra con la forma se rechaza al exportar, con un mensaje', () => 
 
 t('lo dudoso sale con aviso', () => {
   assert.match(sale(cam(' == F*w(B)', ' == 0')).avisos.join(), /F está dibujada/);
-  assert.match(sale(cam('File "forma.pos"', 'File “forma.pos”')).avisos.join(), /comillas/);
+  assert.match(sale(conCodigo(cam('File "forma.pos"', 'File “forma.pos”'))).avisos.join(), /comillas/);
   assert.match(sale(cam('$m:FEModel', '$c3::u_y(B) == 0$\n$m:FEModel')).avisos.join(), /no usa «c3»/, 'un apoyo definido que no esta en la lista no se pierde en silencio');
-  assert.match(sale(cam('[N; σ; u(B)]', '[]')).avisos.join(), /resultados/);
+  assert.match(sale((d) => { md(d).text = md(d).text.replace(/\[u, N.*?\]/, '[]'); }).avisos.join(), /resultados/);
   assert.deepEqual(sale(cam('Equilibrio:', 'GetDP resuelve\nEquilibrio:')).avisos, [], '«GetDP resuelve» en una frase no es un renglon de codigo');
 });
 
 t('varias formas de escribir lo mismo dan el mismo .pro', () => {
   const pro = (f) => sale(f).pro.replace(/\/\/.*$/gm, ''), orig = pro(() => {});
-  const IGUAL = [['ε(u)*ε(w)', 'eps(u)*eps(w)'], ["(Barras; [1'mm; 1'mm])", "(Barras, [1'mm, 1'mm])"], ["[1'mm; 1'mm]", "[1; 1]'mm"], ['u(C) == 0', '0 == u(C)'], ['u(C) == 0', "u(C) == 0'mm"], ['u(C) == 0', 'u(C) = 0'], ['[c1; c2]', '[u(A) == 0; u(C) == 0]'], ['== F*w(B)', '= F*w(B)'], ['u(B)]', "u(B)'mm]"], ['1/10)', '0.1)'], ['**GetDP Quantity:**', 'GetDP Quantity:'], ['**GetDP Quantity:**', '**GetDP quantity**']];
+  const IGUAL = [['ε(u)*ε(w)', 'eps(u)*eps(w)'], ["(Barras; [1'mm; 1'mm])", "(Barras, [1'mm, 1'mm])"], ["[1'mm; 1'mm]", "[1; 1]'mm"], ['u(C) == 0', '0 == u(C)'], ['u(C) == 0', "u(C) == 0'mm"], ['u(C) == 0', 'u(C) = 0'], ['[c1; c2]', '[u(A) == 0; u(C) == 0]'], ['== F*w(B)', '= F*w(B)'], ['u(B), ', "u(B)'mm, "], ['1/10)', '0.1)'], ];
   for (const [a, b] of IGUAL) assert.equal(pro(cam(a, b)), orig, b);
-  for (const v of ["[1'mm; 1'mm]", "[1'mm | 1'mm]", "[1; 1]'mm", "[1 | 1]'mm"]) assert.equal(pro((d) => { d.decimal = ','; cam("[1'mm; 1'mm]", v)(d); }), orig, 'con coma decimal: ' + v);
-  assert.ok(sale(cam('u(B)]', "u_y(B)'m]")).pro.includes('u_y(B) [m]'));
-  assert.ok(sale(cam('E_{al}*ε(u)\'MPa', "N/A_{b}'MPa")).pro.includes('sigma, BA [MPa]'), 'una formula puede usar otra');
+  for (const b of ['GetDP Quantity:', '**GetDP quantity**']) assert.equal(pro(conCodigo(cam('**GetDP Quantity:**', b))), pro(conCodigo()), b);
+  for (const v of ["[1'mm; 1'mm]", "[1'mm | 1'mm]", "[1; 1]'mm", "[1 | 1]'mm"]) assert.equal(pro((d) => { d.decimal = ','; md(d).text = md(d).text.replace(/\[u, N.*?\]/, (x) => x.replaceAll(',', ';')); cam("[1'mm; 1'mm]", v)(d); }), orig, 'con coma decimal: ' + v);
+  assert.ok(sale(cam('u(B), ', "u_y(B)'m, ")).pro.includes('u_y(B) [m]'));
+  assert.ok(sale(cam('E_{al}*ε(u)\'MPa', "N/A_{b}'MPa")).pro.includes('Name "sigma [MPa]"'), 'una formula puede usar otra');
   assert.match(sale((d) => { md(d).text += "\n$A_{b}:7'cm^2$"; }).pro, /A_b_d = \{1,/, 'vale el dato que habia donde se definio el modelo');
-  assert.match(sale(cam('u(C) == 0', 'u_x(C) == 0')  /* rodillo */ && ((d) => { cam('$c2::u(C) == 0$', "$c2::u_x(C) == 0$ y $c3::u_y(C) == -2'mm$")(d); cam('[c1; c2]', '[c1; c2; c3]')(d); })).pro, /Region C; Value -?\(?-?2\*0\.001/);
+  assert.match(sale(cam('u(C) == 0', 'u_x(C) == 0')  /* rodillo */ && ((d) => { cam('$c2::u(C) == 0$', "$c2::u_x(C) == 0$ y $c3::u_y(C) == -2'mm$")(d); cam('[c1; c2]', '[c1; c2; c3]')(d); })).pro, /Region m_C; Value -0\.002;/);
 });
 
 t('un entero grande lleva punto: GetDP lo desbordaria sin avisar', () => {
