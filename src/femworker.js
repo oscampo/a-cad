@@ -1,28 +1,48 @@
-// Una instancia por resolución. Al terminar el worker se descartan también los archivos virtuales.
-async function resolver({ runtime, geo, pro, calculo, mas = [] }) {
-  const inicio = performance.now(), log = [];
-  const print = linea => {
-    log.push(linea);
-    if (log.length > 12) log.shift();
-  };
-  const { default: createGmsh } = await import(/* @vite-ignore */ runtime);
-  const g = await createGmsh({ print, printErr: print });
-  const fs = g.lib.FS;
-  g.initialize([], false);
-  g.option.setNumber('General.NoPopup', 1);
+// Corre Gmsh y GetDP como dos programas aparte: solo reciben argumentos y archivos, como en una terminal (tools/motor/README.md).
+// Un worker por resolución. Al terminarlo se descartan también los archivos virtuales.
+const DIM = { 15: 0, 1: 1, 8: 1, 26: 1, 27: 1, 28: 1, 4: 3, 5: 3, 6: 3, 7: 3, 11: 3, 12: 3, 13: 3, 14: 3, 17: 3, 18: 3, 19: 3 }; // tipos de elemento de Gmsh: lo demás es plano
+
+async function correr(crear, programa, args, entran, mira = () => {}) {
+  const log = [];
+  const print = (l) => { const linea = l.replace(/\x1b\[[\d;]*m/g, ''); mira(linea); log.push(linea); if (log.length > 400) log.shift(); };
+  const { FS: fs, callMain } = await crear({ print, printErr: print });
   fs.chdir('/tmp');
-  fs.writeFile('modelo.geo', geo);
-  fs.writeFile('modelo.pro', pro);
-  for (const [nombre, texto] of mas) fs.writeFile(nombre, texto); // eigen.par, lo que pide Modes
-  g.open('modelo.geo');
-  g.model.mesh.generate(calculo.dimension);
-  const nodes = g.model.mesh.getNodes(-1, -1, false, false)[0].length;
-  const elements = g.model.mesh.getElements(calculo.dimension)[1].reduce((n, tags) => n + tags.length, 0);
-  g.write('modelo.msh');
-  g.onelab.clear();
-  const args = ['GetDP', 'modelo.pro', '-msh', 'modelo.msh', '-solve', 'Resolver', '-pos', ...calculo.operaciones];
-  const errors = g.lib.ccall('gmshWebOnelabSolve', 'number', ['string'], [args.join('\n')]);
-  if (errors) throw Error(log.join('\n') || 'Error de GetDP');
+  for (const [nombre, texto] of entran) fs.writeFile(nombre, texto);
+  let salida;
+  try { salida = callMain(args); }
+  catch (e) { if (typeof e?.status !== 'number') throw Error(`${programa}: ${e?.message || e}`); salida = e.status; }
+  const errores = log.filter((l) => /^Error\s*:/.test(l));
+  if (salida || errores.length) throw Error(`${programa}: ${(errores.length ? errores.slice(0, 6) : log.slice(-6)).join('\n') || 'terminó con error ' + salida}`);
+  return fs;
+}
+
+// Sin apoyos suficientes la matriz es singular, y GetDP entrega números sin sentido sin avisar. Se nota en el residuo: en vez de caer a
+// casi cero, queda del tamaño de la carga o más. Se compara también con el mayor de la corrida: al converger, un paso arranca ya muy pequeño.
+export function vigilaResiduo() {
+  let r0 = 0, mayor = 0, r = 0, malo = false;
+  const cierra = () => { if (r0 > 0 && !(r <= 1e-4 * r0) && !(r <= 1e-6 * mayor)) malo = true; r0 = 0; };
+  return {
+    mira(linea) {
+      const m = /(\d+) KSP Residual norm (\S+)/.exec(linea);
+      if (!m) return;
+      if (m[1] === '0') { cierra(); r0 = Number(m[2]); mayor = Math.max(mayor, r0); r = r0; } else r = Number(m[2]);
+    },
+    malo() { cierra(); return malo; },
+  };
+}
+
+async function resolver({ runtime, geo, pro, calculo, mas = [] }) {
+  const inicio = performance.now();
+  const [gmsh, getdp] = await Promise.all(['gmsh', 'getdp'].map(async (x) => (await import(/* @vite-ignore */ `${runtime}${x}/${x}.js`)).default));
+  // GetDP va sin la biblioteca de Gmsh: por sí solo lee la malla en el formato 2.2
+  const malla = (await correr(gmsh, 'Gmsh', ['modelo.geo', '-' + calculo.dimension, '-format', 'msh2', '-o', 'modelo.msh'], [['modelo.geo', geo]])).readFile('modelo.msh', { encoding: 'utf8' });
+  const filas = malla.split('\n'), n = filas.indexOf('$Nodes'), m = filas.indexOf('$Elements');
+  const nodes = Number(filas[n + 1]);
+  const elements = filas.slice(m + 2, filas.indexOf('$EndElements')).filter((l) => (DIM[l.split(' ')[1]] ?? 2) === calculo.dimension).length;
+  const residuo = vigilaResiduo();
+  const fs = await correr(getdp, 'GetDP', ['modelo.pro', '-msh', 'modelo.msh', '-solve', 'Resolver', '-pos', ...calculo.operaciones],
+    [['modelo.msh', malla], ['modelo.pro', pro], ...mas], residuo.mira); // mas: eigen.par, lo que pide Modes
+  if (residuo.malo()) throw Error('El sistema de ecuaciones no tiene solución única: revisa que los apoyos o valores conocidos alcancen para fijar la incógnita.');
   const valores = {};
   for (const { nm, cx, prop } of calculo.salidas) {
     const ruta = nm + '.txt';
@@ -37,7 +57,7 @@ async function resolver({ runtime, geo, pro, calculo, mas = [] }) {
   return { valores, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
 }
 
-self.onmessage = ({ data }) => resolver(data).then(
+if (typeof self !== 'undefined') self.onmessage = ({ data }) => resolver(data).then(
   respuesta => self.postMessage(respuesta),
   error => self.postMessage({ error: error.message || String(error) })
 );

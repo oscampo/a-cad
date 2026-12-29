@@ -182,3 +182,15 @@ console.log('ok  femsolve: nombres, lugar del máximo, pausa al arrastrar y cota
   [v, p] = lee(m, (s, i) => 100 * (i + 1)); assert.deepEqual(v.S.gen.f.freq.mat, [[100], [200], [300]]); assert.equal(v.S.gen.f.freq.pu, 'Hz'); assert.ok(p.mas.some(([n]) => n === 'eigen.par'));
 }
 console.log('ok  femsolve: Harmonic, Transient, Modes e Iterate');
+
+// El residuo de GetDP delata un sistema sin apoyos, sin confundirlo con una iteración que ya converge.
+{
+  const { vigilaResiduo } = await import('../src/femworker.js');
+  const v = (...l) => { const x = vigilaResiduo(); for (const [k, r] of l) x.mira(`Info    :   ${k} KSP Residual norm ${r}`); return x.malo(); };
+  assert.equal(v([0, '1.178e+04'], [1, '3.06e-09']), false);
+  assert.equal(v([0, '1.178e+04'], [1, '1.45e+05']), true);
+  assert.equal(v([0, '1.178e+04'], [1, 'nan']), true);
+  assert.equal(v([0, '1e+04'], [1, '1e-09'], [0, '1e-08'], [1, '1e-09']), false); // última vuelta de Iterate
+  assert.equal(v([0, '0'], [1, '0']), false); // sin carga
+}
+console.log('ok  femsolve: sistema sin solución única');
