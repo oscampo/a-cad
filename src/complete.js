@@ -56,7 +56,7 @@ export function builtinInfo() {
     BUILTIN.set(name, { sig: sig || `${name}(…)`, desc: hit?.desc || '', ex: sig && hit?.ex && hit.ex.includes(name + '(') ? hit.ex : '' });
   }
   if (import.meta.env?.MODE === 'fem') BUILTIN.set('femsolve', {
-    sig: 'femsolve(m)', desc: 'Lee los resultados de un FEModel estacionario. Usa Archivo → Resolver FEM.', ex: 'S:femsolve(m)'
+    sig: 'femsolve(m)', desc: 'Resuelve un FEModel estacionario. Devuelve 1 al completarse o 0 si falla.', ex: 'S:femsolve(m)'
   });
   return BUILTIN;
 }

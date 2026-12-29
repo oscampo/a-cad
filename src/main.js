@@ -64,7 +64,7 @@ import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
 import { exportSVG, exportSVGLaser, exportDXF, extraExtents, laserClasses } from './export.js';
-import { abrirFem } from './femdlg.js';
+import { abrirFem, motorFem } from './femdlg.js';
 import { exportOnelab, onelabBase, zipStore } from './onelab.js';
 import { SvgCtx } from './svgctx.js';
 import { iconSvg, ICONS } from './icons.js';
@@ -339,7 +339,7 @@ async function importSoundFile(file) {
 // Los datos cambiaron fuera de un paso (Archivo → Datos u otra pestaña): las cotas que los leen se acomodan.
 function dataMoved() {
   if (usesTextVars(doc) || hasReactive(doc)) { const bak = snapshot(), r = settle(doc, solve, []); if (!r.ok) doc = unsnap(bak, doc.assets); else if (dataSig) dataSig = JSON.stringify(withoutAssets(doc)); }
-  draw();
+  draw(); fem?.programar();
 }
 // Rastro: las filas que dejan las llamadas traces(valor; "etiqueta") en el calculo de los textos (el boton aparece en la barra de estado cuando hay).
 let traceRows = [];
@@ -525,7 +525,7 @@ function regenGen() {
 // Al terminar de cargar el motor de calculo simbolico (se descarga la primera vez que un texto usa «expr==»): las salidas que mostraban
 // «…» y las funciones definidas con «==» se recalculan. Como afterChange, pero sin tocar lo aleatorio ni guardar (el dibujo no cambio).
 onSymReady(() => { scheduleGraphs(); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } draw(); renderTree(); });
-function afterChange() { updateCenterlines(doc); syncMarkAxes(doc); updateMarkAxes(doc); updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); updateFree(); draw(); renderTree(); }
+function afterChange() { updateCenterlines(doc); syncMarkAxes(doc); updateMarkAxes(doc); updateTraceChip(); scheduleTables(); regenGen(); if (usesShuffle()) { shuffleStep++; dataChanged(); } syncImages(doc); pageExt = null; scheduleGraphs(); updateFileTag(); syncVectors(doc); trackAngles(doc); const fz = pruneFormulas(doc); if (hasReactive(doc)) { const bak = snapshot(), st = settle(doc, solve, []); if (!st.ok) doc = unsnap(bak, doc.assets); } if (fz.length) toast(`${fz.join(', ')}: la cota de la que dependía ya no existe o es de referencia; queda con su valor actual`); layerBtn(); updateButtons(); updateEnabled(); syncPanel(); flushData(); persist(); updateFree(); draw(); renderTree(); fem?.programar(); }
 
 // Un boton de restriccion solo se activa si la seleccion actual le sirve (mismas reglas que applyCon).
 function updateEnabled() {
@@ -5583,7 +5583,7 @@ const GROUPS = {
   file: [['fNew', 'file-plus', 'Nuevo dibujo'], ['fLoad', 'folder-open', 'Abrir…'], ['fRecent', 'folder-open', 'Recientes…'], ['fSave', 'save', 'Guardar (.acad)'],
     ['-', null, 'GitHub'], ['ghOpen', 'gh-open', 'Abrir de GitHub…'], ['ghSave', 'gh-save', 'Guardar en GitHub…'], ['ghCfg', 'props', 'Configurar GitHub…'],
     ['-', null, 'Insertar'], ['fImg', 'image-plus', 'Insertar imagen…'], ['libIns', 'library', 'Insertar biblioteca…'],
-    ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ...(import.meta.env.MODE === 'fem' ? [['fFem', 'onelab', 'Resolver FEM…']] : []), ['fExport', 'export', 'Exportar…']],
+    ['-', null, ''], ['dataMgr', 'database', 'Datos…'], ...(import.meta.env.MODE === 'fem' ? [['fFem', 'onelab', 'Resultados FEM…']] : []), ['fExport', 'export', 'Exportar…']],
   spl: [['spline', 'spline', 'Spline por puntos (S)'], ['trTrace', 'trace', 'Trazar punto (activar o quitar)'], ['trClear', 'trash', 'Borrar trayectoria'], ['mkReset', 'mark-reset', 'Reiniciar marcas'], ['trSpline', 'spline', 'Trazado a spline…'], ['spClose', 'spline-closed', 'Cerrar o abrir el spline'], ['spOffset', 'offset', 'Equidistante…']],
   sel: [['select', 'select', 'Seleccionar y arrastrar (V)'], ['filter', 'filter', 'Filtrar la selección…']],
   line: [['line', 'line', 'Línea (L)'], ['vector', 'vector', 'Vector: línea con flecha y magnitud (W). Con una línea seleccionada, la convierte en vector'], ['mline', 'mline', 'Línea de punto medio (M)'], ['cline', 'cline', 'Línea constructiva (K)']],
@@ -8707,9 +8707,15 @@ function libPropRows(body, id, o) {
 }
 $('libIns').onclick = insertLibraryCmd;
 $('dataMgr').onclick = openDataDlg;
-$('fFem').onclick = () => abrirFem(doc, () => {
-  scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree();
-}, () => openExample('placa-fem'));
+const fem = import.meta.env.MODE === 'fem' ? motorFem({
+  documento: () => doc,
+  ocupado: () => !!(sim || drag || txState?.edit),
+  actualizar: () => { scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree(); },
+  avisar: msg => toast(msg, 6500),
+  crear: () => new Worker(new URL('./femworker.js', import.meta.url), { type: 'module' }),
+  runtime: new URL('onelab/gmsh.mjs', document.baseURI).href
+}) : null;
+$('fFem').onclick = () => abrirFem(doc, fem, () => openExample('placa-fem'));
 $('traceChip').onclick = openTraceDlg;
 $('ghSave').onclick = ghSaveCmd;
 $('ghOpen').onclick = ghOpenCmd;
@@ -8850,7 +8856,7 @@ async function boot() {
     const n = failList.at(-1), intento = snapshot(), antes = undoStack.at(-1) || intento;
     setTimeout(() => { if (failList.at(-1) === n) { lastTry = { at: Date.now(), antes, intento }; noteFail(OOM_MSG); } }, 0); // si la accion no dio su propio aviso
   }); } catch (err) { toast('No cargó el solver: ' + err.message); }
-  syncPanel(); updateButtons(); updateFree(); resize();
+  syncPanel(); updateButtons(); updateFree(); resize(); fem?.programar();
   if (graphHold) toast(`La página se cerró al calcular una gráfica (avance ${Math.round((graphHold.p || 0) * 100)} %, ${Math.round((graphHold.ms || 0) / 100) / 10} s). Las gráficas quedan en pausa: toca una para calcularla.`);
   if (!Object.keys(doc.pts).length) fitView();
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !PREVIEW) { // una vista previa no registra el suyo: comparte el cache con el de la version real

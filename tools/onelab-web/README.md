@@ -42,29 +42,37 @@ npm run build:fem
 python3 -m http.server 8215 --bind 127.0.0.1 --directory dist
 ```
 
-Abre http://127.0.0.1:8215/ en un origen dedicado. En **Archivo → Resolver FEM…**
-elige **Abrir ejemplo de placa**. Vuelve a **Archivo → Resolver FEM… → Resolver**.
-Al cerrar el cuadro, comprueba en el dibujo el esfuerzo y el factor de concentración.
-Edita el índice `i:1` a `i:2` para usar 75 MPa del rango `P:100..-25..50'MPa`.
-Vuelve a resolver. El esfuerzo en T debe cambiar de 317,21 a 237,91 MPa y el factor
-debe mantenerse en 3,1721. El ejemplo también está en `ejemplos/placa-fem.acad`.
+Abre http://127.0.0.1:8215/ en un origen dedicado. En **Archivo → Resultados FEM…**
+elige **Abrir ejemplo de placa**. El dibujo ejecuta el cálculo al abrirse.
+Comprueba el esfuerzo y el factor de concentración. Edita el índice `i:1` a
+`i:2` para usar 75 MPa del rango `P:100..-25..50'MPa`. Al confirmar el cambio,
+el esfuerzo en T debe pasar de 317,21 a 237,91 MPa y el factor debe mantenerse en
+3,1721. El ejemplo también está en `ejemplos/placa-fem.acad`.
 
-En un dibujo propio escribe `S:femsolve(m)` como definición después del único
-`FEModel` estacionario. La orden del menú realiza el cálculo. La definición lee
-los resultados guardados en el dibujo y las expresiones posteriores pueden usar sus unidades.
-El diálogo enumera las propiedades disponibles. En la placa, la tercera salida
-es σ(T) y `S.r3_1` es su primera componente. La cuarta es `max(vm)` y se lee con
-`S.r4`. Si reordenas las salidas, revisa las referencias. Los mapas conservan su
-posición en la lista pero todavía no se representan en el lienzo.
+En un dibujo propio escribe `S:femsolve(m)=` después del único `FEModel`
+estacionario. El signo final solo muestra el valor. Puedes omitirlo y consultar
+`S` en otra expresión. Esta primera versión reconoce la llamada como definición
+directa en un texto. Aún no se ejecuta dentro de bucles ni de funciones.
 
-Tras resolver, guarda el dibujo. El .acad conserva la última salida numérica
-de los archivos de GetDP y una firma del modelo, sin la malla ni los mapas.
-Mover una nota, cambiar un color o reabrir el archivo conserva los resultados.
-Las fórmulas siguen el orden de lectura del dibujo. Mantén las entradas antes
-del modelo y los resultados después. Si cambian las entradas que se enviarían
-a Gmsh o GetDP, vuelve a resolver. Mientras tanto se avisa en las fórmulas
-dependientes.
+- Mientras calcula aparece `…`. Al terminar correctamente, `S` vale 1.
+- Si falla o lo cancelas, `S` vale 0 y `S.error` explica el motivo.
+  Una definición inválida muestra una advertencia. Usa **Archivo → Resultados FEM…**
+  para detener el proceso o forzar otro intento.
+- Las nuevas corridas incluyen `S.time` en segundos (carga, mallado y solución),
+  `S.nodes` para los nodos de Gmsh y `S.elements` para los elementos de la dimensión
+  del modelo. Para obtenerlas en un dibujo resuelto con la versión anterior,
+  fuerza el cálculo una vez.
+- El diálogo enumera las propiedades disponibles. En la placa, la tercera salida
+  es σ(T) y `S.r3_1` es su primera componente. La cuarta es `max(vm)` y se lee con
+  `S.r4`. Si reordenas las salidas, revisa las referencias. Los mapas conservan su
+  posición en la lista pero todavía no se representan en el lienzo.
 
-Usa solo modelos de confianza, pues pueden incluir
-instrucciones de GetDP. La compilación normal no instala los binarios ni activa
-el menú. Mantén la compilación experimental en un entorno privado.
+Al guardar, el .acad conserva la última salida numérica y una firma del modelo.
+Mover una nota o reabrir el archivo reutiliza los resultados. Si cambian las entradas
+de Gmsh o GetDP, se recalcula al confirmar la edición o soltar el elemento.
+Las fórmulas siguen el orden de lectura. Mantén los datos antes del modelo y los
+resultados después.
+
+Abre solo modelos de confianza. El cálculo automático puede incluir instrucciones
+de GetDP escritas en el dibujo. La compilación normal no instala los binarios ni
+activa el motor. Mantén la compilación experimental en un entorno privado.

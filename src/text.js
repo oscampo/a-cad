@@ -402,7 +402,7 @@ function textValue1(doc, t) {
     const mx = vm && (isMatLiteral(p.expr) || parseRange(p.expr)) ? vm : null; // solo un literal [..] o un rango se dibuja como su valor; una formula (con o sin llamadas) se dibuja como formula
     const call = p.params !== undefined ? '(' + p.params.trim() + ')' : ''; // funcion: f(x; y):=...
     // «x:expr=»: ademas del valor asignado, «=valor» (un vector escrito a mano ya muestra su valor)
-    const shownVal = p.eq === undefined || mx || t.preview ? '' : vm ? '=' + matQ(vm, val.d, { [name]: val }, name, null, true, val.mi) : val?.fn ? fnVal(name + call, p.params, st.fnEnv.get(dk)) : '=' + (val ? (val.str !== undefined || val.strs || val.cells ? showStr(val, true) : qty({ value: val.v, im: val.im, dim: val.d }, { [name]: val }, name, null, true)) : '⚠');
+    const shownVal = p.eq === undefined || mx || t.preview ? '' : st.esperaFem?.has(dk) ? '=…' : vm ? '=' + matQ(vm, val.d, { [name]: val }, name, null, true, val.mi) : val?.fn ? fnVal(name + call, p.params, st.fnEnv.get(dk)) : '=' + (val ? (val.str !== undefined || val.strs || val.cells ? showStr(val, true) : qty({ value: val.v, im: val.im, dim: val.d }, { [name]: val }, name, null, true)) : '⚠');
     // «x:valor'unidad»: la unidad va detras del valor; con «=valor», el valor ya sale en esa unidad
     const un = p.unit && !(shownVal && !shownVal.endsWith('⚠')) ? unitMath(p.unit.replace(/^\((.*)\)$/, '$1')) : '';
     const bigC = val?.cells ? val.cells.length > 8 || val.cells[0].length > 8 : val?.strs ? val.strs.length > 8 : false;

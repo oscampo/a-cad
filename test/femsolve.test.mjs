@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { motorFem } from '../src/femdlg.js';
 import { dataChanged } from '../src/datastore.js';
 import { textVars } from '../src/params.js';
 import { exportOnelab } from '../src/onelab.js';
@@ -8,7 +9,8 @@ import { guardarFem, firmaFem } from '../src/femresult.js';
 const ejemplo = nombre => JSON.parse(readFileSync(new URL('../ejemplos/' + nombre + '.acad', import.meta.url))).doc;
 const preparar = doc => exportOnelab(doc, 'modelo', { resolver: true });
 const d = ejemplo('placa-fem');
-assert.match(textVars(d).errs.get('S'), /Pendiente/);
+assert.equal(textVars(d).vals.S.pendienteFem, true);
+assert.equal(textVars(d).esperaFem.size, 4);
 const enviado = preparar(d), c = enviado.calculo;
 assert.equal(c.dimension, 2);
 assert.deepEqual(c.salidas.map(s => s.nm), ['r3_1', 'r3_2', 'r3_3', 'r4']);
@@ -19,6 +21,7 @@ const valores = { r3_1: 317.21, r3_2: 1.89, r3_3: 1.22, r4: 316.49 };
 guardar(valores);
 const st = textVars(d);
 assert.equal(st.errs.size, 0);
+assert.equal(st.vals.S.v, 1);
 assert.equal(st.vals.Tension.v, 317210000);
 assert.equal(st.vals['S.r3_1'].pu, 'MPa');
 assert.equal(st.vals.Kt.v, 3.1721);
@@ -39,7 +42,7 @@ reabierto.circles.c15.r *= 1.1;
 assert.equal(textVars(reabierto).vals.Kt, undefined);
 const incompleto = structuredClone(d);
 delete incompleto.salidaFem.valores.r4;
-assert.match(textVars(incompleto).errs.get('S'), /Pendiente/);
+assert.equal(textVars(incompleto).vals.S.pendienteFem, true);
 assert.equal(firmaFem(preparar(incompleto)), firma);
 const material = structuredClone(d);
 const t = Object.values(material.texts).find(t => t.text.includes("70'GPa"));
@@ -58,3 +61,54 @@ assert.equal(grua.salidas.find(s => s.nm === 'r5').unidad, 'N');
 const micro = preparar(ejemplo('microcinta-onelab')).calculo;
 assert.equal(micro.salidas[0].factor, 1e-12);
 console.log('ok  femsolve: unidades, fórmulas, rango, invalidación, errores y metadatos de tres modelos');
+
+// El cálculo se inicia tanto con «=» como sin él. Simular respuestas tardías,
+// cancelación y errores sin depender de la descarga del binario WASM.
+let doc = ejemplo('placa-fem');
+const workers = [];
+const motor = motorFem({
+  documento: () => doc, ocupado: () => false, actualizar() {}, avisar() {},
+  crear() {
+    const w = { terminate() { this.stop = true; }, postMessage(datos) { this.datos = datos; } };
+    workers.push(w);
+    return w;
+  }
+});
+const salida = doc.texts.t93;
+salida.text = salida.text.replace('S:femsolve(m)=', 'S:femsolve(m)') + '\n$ok:S+1=$';
+motor.revisar();
+motor.revisar();
+assert.equal(workers.length, 1);
+const carga = Object.values(doc.texts).find(t => t.text.includes('$i:1$'));
+carga.text = carga.text.replace('$i:1$', '$i:2$');
+motor.revisar();
+assert.ok(workers[0].stop);
+assert.equal(workers.length, 2);
+workers[0].onmessage({ data: { valores } });
+assert.equal(doc.salidaFem, undefined);
+workers[1].onmessage({ data: { error: 'Fallo de prueba' } });
+assert.equal(textVars(doc).vals.S.v, 0);
+assert.equal(textVars(doc).vals['S.error'].str, 'Fallo de prueba');
+motor.revisar();
+assert.equal(workers.length, 2);
+motor.revisar(true);
+motor.cancelar();
+assert.ok(workers[2].stop);
+assert.equal(textVars(doc).vals.S.v, 0);
+carga.text = carga.text.replace('$i:2$', '$i:1$');
+motor.revisar();
+workers[3].onmessage({ data: { valores, metricas: { nodes: 1695, elements: 3220, time: 1.5 } } });
+const v = textVars(doc).vals;
+assert.equal(v.ok.v, 2);
+assert.equal(v['S.nodes'].v, 1695);
+assert.equal(v['S.elements'].v, 3220);
+assert.equal(v['S.time'].v, 1.5);
+assert.equal(v['S.time'].pu, 's');
+doc = structuredClone(doc);
+doc.pts.p92.x += 2;
+motor.revisar();
+assert.equal(workers.length, 4);
+doc = ejemplo('grua-onelab');
+motor.revisar();
+assert.equal(workers.length, 4);
+console.log('ok  femsolve automático: reutilización, respuesta obsoleta, fallo, cancelación y reintento');

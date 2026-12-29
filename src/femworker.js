@@ -1,6 +1,6 @@
-// Una instancia por resolución. Al cerrar el diálogo se descartan también los archivos virtuales.
+// Una instancia por resolución. Al terminar el worker se descartan también los archivos virtuales.
 async function resolver({ runtime, geo, pro, calculo }) {
-  const log = [];
+  const inicio = performance.now(), log = [];
   const print = linea => {
     log.push(linea);
     if (log.length > 12) log.shift();
@@ -15,6 +15,8 @@ async function resolver({ runtime, geo, pro, calculo }) {
   fs.writeFile('modelo.pro', pro);
   g.open('modelo.geo');
   g.model.mesh.generate(calculo.dimension);
+  const nodes = g.model.mesh.getNodes(-1, -1, false, false)[0].length;
+  const elements = g.model.mesh.getElements(calculo.dimension)[1].reduce((n, tags) => n + tags.length, 0);
   g.write('modelo.msh');
   g.onelab.clear();
   const args = ['GetDP', 'modelo.pro', '-msh', 'modelo.msh', '-solve', 'Resolver', '-pos', ...calculo.operaciones];
@@ -29,10 +31,10 @@ async function resolver({ runtime, geo, pro, calculo }) {
     if (!Number.isFinite(v) || fila.includes('\n')) throw Error('Se esperaba un escalar en ' + ruta);
     valores[nm] = v;
   }
-  return valores;
+  return { valores, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
 }
 
 self.onmessage = ({ data }) => resolver(data).then(
-  valores => self.postMessage({ valores }),
+  respuesta => self.postMessage(respuesta),
   error => self.postMessage({ error: error.message || String(error) })
 );

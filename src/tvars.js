@@ -1,7 +1,7 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { leerFem } from './femresult.js';
+import { leerFem, falloFem, firmaFem } from './femresult.js';
 import { compilarFem } from './onelab.js';
 import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
@@ -742,6 +742,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const multiMemo = new Map(); // «[a, b]:expr»: el resultado de la expresion (o su error), una vez por asignacion multiple
   const formulaStores = new Map(); // «T_(k)::expr»: los elementos (texto) de cada vector de formulas armado asi, para agregar el siguiente
   st.models = new Map(); // variable que guarda un FEModel(…) (modelo.js) -> las variables que veia su definicion
+  const esperandoFem = new Set();
   const failed = new Set(); // nombres cuya definicion mas reciente en el orden de lectura fallo (quedan sin definir)
   const blockErr = (tid, msg) => { if (!st.blockErrs.has(tid)) st.blockErrs.set(tid, msg); };
   const events = readingEvents(doc, probes);
@@ -751,7 +752,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
   // La malla puede cambiar aunque ningún texto lea las coordenadas de sus puntos.
   // Esta clave solo decide si hay que volver a comparar el modelo, nunca si hay que resolver.
-  const geometriaFem = doc.salidaFem && [doc.salidaFem, doc.pts, doc.cons, doc.lines, doc.circles,
+  const geometriaFem = events.some(e => e.kind === 'def' && /^\s*femsolve\s*\(/.test(e.expr)) && [doc.salidaFem, falloFem(doc), doc.pts, doc.cons, doc.lines, doc.circles,
     doc.arcs, doc.ellipses, doc.splines, doc.hatches, doc.grps, doc.ctrs, doc.texts];
   const key = JSON.stringify([geometriaFem, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && hasModelo(e.expr)) ? vecNames(doc) : 0]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (memo.has(key) && (!genActive() || memo.get(key).genLog)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); if (genActive()) genReplay(hit.genLog); return hit; } // con el dibujo generado activo, solo vale lo calculado con el (genLog: lo que le pidio al recolector, que se repite)
@@ -924,15 +925,20 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
         if (llamada) {
           const modelo = normName(llamada[1]);
           if (!isModelo(cur[modelo])) throw Error('femsolve necesita un FEModel definido antes en el dibujo.');
-          if (doc.salidaFem && st.models.has(modelo)) {
-            const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo));
-            try { solucion = leerFem(datos, doc.salidaFem); }
-            catch { /* salida incompleta: dejar que el usuario vuelva a resolver */ }
-          }
+          if (!st.models.has(modelo)) throw Error('Usa el nombre de la definición de FEModel.');
+          const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo));
+          if (datos.calculo.tipo !== 'Steady') throw Error('femsolve admite modelos Steady.');
+          if (!datos.calculo.salidas.length) throw Error('Pide un resultado numérico en FEModel.');
+          if (st.models.size !== 1) throw Error('Usa un solo modelo FEM por dibujo.');
+          st.fem = datos;
+          try { solucion = leerFem(datos, doc.salidaFem); }
+          catch { /* salida incompleta: volver a resolver */ }
           if (!solucion) {
-            // No exigir que las fórmulas que leen el resultado sean evaluables antes del cálculo.
             st.antesFem ??= new Map(st.errs);
-            throw Error('Pendiente. Usa Archivo → Resolver FEM.');
+            const fallo = falloFem(doc);
+            solucion = fallo && fallo.firma === firmaFem(datos)
+              ? { v: 0, r: false, fem: { error: { str: fallo.error } } }
+              : { str: '…', pendienteFem: true };
           }
         }
         const mo = solucion || (e.script || e.pick || e.unit ? null : modelDef(doc, e.expr, cur, failed, e.name)); // UnknownFun(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
@@ -980,11 +986,17 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
         else { val = null; ixfull = null; st.bad.add(k); if (!(st.errs.has(e.name) && String(why).startsWith(`No reconozco «${e.name}»`))) st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); /* releer la propia definicion que ya fallo no es la causa: se conserva el primer motivo */ if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
       }
     }
+    // Solo cambia la presentación. No introducir números provisionales en las fórmulas.
+    if (val?.pendienteFem || (!val && esperandoFem.size && exprRefs(e.expr).some(n => esperandoFem.has(n.split('.')[0])))) {
+      esperandoFem.add(e.name);
+      (st.esperaFem ??= new Set()).add(k);
+    } else esperandoFem.delete(e.name);
     if (val) failed.delete(ixfull ? ixbase : e.name); else failed.add(e.name);
     if (val && ixfull) { cur[ixbase] = ixfull; env[ixbase] = ixfull; st.names.add(ixbase); st.defVal.set(k, val); } // una definicion por indices: el valor que se muestra es el de la formula; la variable es toda la lista
     else if (val) {
       dropGen(e.name); cur[e.name] = val; env[e.name] = val; st.defVal.set(k, val); if (e.eq) st.fnEnv.set(k, { ...cur });
       const ks = [], bind = (k2, v) => { cur[k2] = v; env[k2] = v; st.names.add(k2); ks.push(k2); };
+      if (val.fem) for (const [p, v] of Object.entries(val.fem)) bind(e.name + '.' + p, v);
       if (val.gen) { const put = (nm, g) => { for (const [p, v] of Object.entries(genProps(g))) { bind(nm + '.' + p, v); if (v.gen?.k === 'ob') put(nm + '.' + p, v.gen); } }; put(e.name, val.gen); } // una instancia dentro de otra: o.q.k // p2.x, s1.L…: la variable manda sobre un elemento del dibujo con ese nombre
       const mem = e.params ? null : takeMembers(); // rect:pru(p5) → rect.pto2, rect.pto2.x: lo que la funcion dibujo en sus variables locales
       if (mem) for (const [n, m] of Object.entries(mem)) { bind(e.name + '.' + n, m); for (const [p, v] of Object.entries(genProps(m.gen))) bind(e.name + '.' + n + '.' + p, v); }

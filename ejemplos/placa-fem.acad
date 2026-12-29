@@ -486,7 +486,7 @@
    },
    "t4": {
     "pt": "p3",
-    "text": "Una placa de aluminio con un agujero se hala hacia la derecha. ¿Cuánto sube el esfuerzo junto al agujero? El dibujo está a escala 1:2. La región del modelo es el **relleno** llamado `Placa`: lo rayado es material y el agujero queda en blanco. Usa **Archivo → Resolver FEM → Resolver**. Cambia el índice i (1, 2 o 3) y vuelve a resolver.",
+    "text": "Una placa de aluminio con un agujero se hala hacia la derecha. ¿Cuánto sube el esfuerzo junto al agujero? El dibujo está a escala 1:2. La región del modelo es el **relleno** llamado `Placa`: lo rayado es material y el agujero queda en blanco. Cambia el índice i (1, 2 o 3). Al confirmar, femsolve actualiza los resultados.",
     "h": 3.7,
     "ang": 0,
     "anchor": "tl",
@@ -585,7 +585,7 @@
    },
    "t93": {
     "pt": "p92",
-    "text": "$S:femsolve(m)$\nEn T: $Tension:S.r3_1=$. Máximo de von Mises: $VMmax:S.r4=$.\nConcentración: $Kt:Tension/p_(1)=$. Para 100 MPa se esperan unos 317 MPa en T.",
+    "text": "$S:femsolve(m)=$\nEn T: $Tension:S.r3_1=$. Máximo de von Mises: $VMmax:S.r4=$.\nConcentración: $Kt:Tension/p_(1)=$. Para 100 MPa se esperan unos 317 MPa en T.",
     "h": 3.7,
     "ang": 0,
     "anchor": "tl",
