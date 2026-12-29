@@ -65,15 +65,21 @@ directa en un texto. Aún no se ejecuta dentro de bucles ni de funciones.
 - Escribe `S.` en una fórmula para explorar sus atributos. `typeof(S)=` devuelve
   `"FEMResult"` y `fieldnames(S)=` enumera los atributos disponibles.
   `S.results=` muestra los nombres de las salidas en el orden de FEModel.
-  La r de `r3` significa resultado y el índice empieza en 1.
-- En la placa, `S.r3=` devuelve σ(T) como vector columna en MPa.
-  `S.r3_1` y `S.r3_(1)` dan la primera componente. La cuarta es `max(vm)` y se lee con
-  `S.r4`. Si reordenas las salidas, revisa las referencias. Los mapas conservan su
-  posición en la lista pero todavía no se representan en el lienzo.
+- Cada resultado se lee por el nombre de su fórmula. Con `σ_{T}::σ(T)` y
+  `vm_{max}::max(vm)` en la lista de FEModel, `S.σ_{T}` es un vector columna en MPa,
+  `S.σ_{T}_(1)` su primera componente y `S.vm_{max}` el máximo. El orden de la lista
+  no importa. `S.vm_{max}_x` y `S.vm_{max}_y` dicen dónde está ese máximo.
+- Un resultado escrito sin nombre, como `max(vm)` dentro de la lista, sale en ONELAB
+  pero no en `S`. Los mapas todavía no se representan en el lienzo.
+- Una cota puede usar un resultado, por ejemplo `10*Kt`, y se mueve al terminar el
+  cálculo. Si esa cota cambia la pieza que se calcula, `S` vale 0 y `S.error` lo dice.
+- Mientras arrastras se ve el último resultado. Al soltar se calcula otra vez.
 
 Al guardar, el .acad conserva la última salida numérica y una firma del modelo.
 Mover una nota o reabrir el archivo reutiliza los resultados. Si cambian las entradas
 de Gmsh o GetDP, se recalcula al confirmar la edición o soltar el elemento.
+La compilación normal no trae el motor: ahí `femsolve` da ⚠ con el motivo, salvo
+que el dibujo ya guarde un resultado que corresponda al modelo.
 Las fórmulas siguen el orden de lectura. Mantén los datos antes del modelo y los
 resultados después.
 

@@ -362,7 +362,7 @@ function textValue1(doc, t) {
       const r = evalExpr(p.expr, { vars: env, allowMat: true, allowCplx: true });
       if (r.str !== undefined || r.strs || r.cells) return showStr(r, math);
       return r.mat ? matQ(r.mat, r.dim, env, p.expr, p.unit, math, r.mi) : qty(r, env, p.expr, p.unit, math);
-    } catch (e) { return '⚠'; }
+    } catch (e) { return st?.esperandoFem?.size && exprRefs(p.expr).some((n) => st.esperandoFem.has(n.split('.')[0])) ? '…' : '⚠'; } // «…»: espera el resultado de femsolve
   };
   // La magnitud de un vector («$D3=$», ver vectors.js) muestra solo el valor, como texto.
   if (t.vecOf && toks.length === 1 && pieces.length === 1 && pieces[0].k === 'out') return outVal(pieces[0], false);

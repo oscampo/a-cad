@@ -65,6 +65,7 @@ import { onSymReady, setSymLoader } from './symbolic.js';
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
 import { exportSVG, exportSVGLaser, exportDXF, extraExtents, laserClasses } from './export.js';
 import { abrirFem, motorFem } from './femdlg.js';
+import { pausaFem } from './femresult.js';
 import { exportOnelab, onelabBase, zipStore } from './onelab.js';
 import { SvgCtx } from './svgctx.js';
 import { iconSvg, ICONS } from './icons.js';
@@ -8708,7 +8709,14 @@ function libPropRows(body, id, o) {
 }
 $('libIns').onclick = insertLibraryCmd;
 $('dataMgr').onclick = openDataDlg;
+pausaFem(() => !!(sim || drag));
 const fem = import.meta.env.MODE === 'fem' ? motorFem({
+  acomodar: () => {
+    if (!usesTextVars(doc) && !hasReactive(doc)) return null;
+    const bak = snapshot(), st = settle(doc, solve, []);
+    if (!st.ok) { doc = unsnap(bak, doc.assets); return null; }
+    return () => { doc = unsnap(bak, doc.assets); };
+  },
   documento: () => doc,
   ocupado: () => !!(sim || drag || txState?.edit),
   actualizar: () => { scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree(); },

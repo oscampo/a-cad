@@ -9,7 +9,14 @@ function vigente(doc, datos) {
   catch { return null; }
 }
 
-export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime }) {
+function sigueIgual(doc, firma) {
+  try { return firmaFem(exportOnelab(doc, 'modelo', { resolver: true })) === firma; }
+  catch { return false; }
+}
+
+export const LAZO = 'El modelo depende de su propio resultado: una cota de la pieza usa un valor de femsolve. Deja esa cota con un número.';
+// acomodar: mueve las cotas que leen el resultado y devuelve cómo deshacerlo (o null si no hay ninguna)
+export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime, acomodar = () => null }) {
   let activo, timer;
   const detener = () => { activo?.worker?.terminate(); activo = null; };
   function cancelar() {
@@ -60,6 +67,14 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
       try {
         if (res.error) throw Error(res.error);
         guardarFem(doc, datos, actual, res.valores, res.metricas);
+        const deshacer = acomodar();
+        if (deshacer && !sigueIgual(documento(), firma)) { // sin este corte volvería a calcular sin fin
+          deshacer();
+          const d = documento();
+          delete d.salidaFem;
+          marcarFallo(d, datos, LAZO);
+          avisar(LAZO);
+        }
       } catch (e) {
         marcarFallo(doc, datos, e.message);
         avisar(e.message);
@@ -93,7 +108,8 @@ export function abrirFem(doc, motor, ejemplo) {
     const base = textVars(doc).nombreFem || 'S';
     const f = vigente(doc, datos)?.gen.f, fallo = falloFem(doc);
     const lista = datos.resultados.map(({ nombre, clave, mapa, unidad }, i) => {
-      if (mapa) return (i + 1) + ' · ' + nombre + ' — mapa de ONELAB';
+      if (mapa) return `${i + 1} · ${nombre}, mapa de ONELAB`;
+      if (!clave) return `${i + 1} · ${nombre}, sin nombre: defínelo antes, por ejemplo $r_{${i + 1}}::${nombre}$`;
       const v = f?.[clave], fmt = x => Number((x / (v.pf || 1)).toPrecision(7));
       const valor = !v ? '' : ' = ' + (v.mat ? '[' + v.mat.map(([x]) => fmt(x)).join('; ') + ']' : fmt(v.v));
       return base + '.' + clave + ' · ' + nombre + valor + ' ' + unidad;

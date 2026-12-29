@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Fórmulas, atributos con subíndice**: `S.σ_{T}` y `S.vm_{max}` leen un atributo cuyo nombre lleva llaves.
 - **Exportar a ONELAB, cualquier ecuación en 2D**: varias regiones con distinto material (`RegionFun`), cualquier incógnita con su unidad (voltaje, temperatura, potencial magnético), varias ecuaciones juntas o por turnos, y el paso escrito aparte: `Steady`, `Harmonic`, `Transient`, `Modes` e `Iterate`. También un valor constante pero desconocido en un borde (`v(Der) == const`), bordes periódicos, la reacción total (`reaction(v; Der)`) y el aro que alcanza el infinito (`InfiniteShell`). Ejemplo: `microcinta-onelab.acad`.
 - **Exportar a ONELAB, placas**: esfuerzos y deformaciones de una pieza plana. La región es un relleno con nombre, la ecuación se escribe con vectores y matrices (`ε(w)^T*D*ε(u)*t`) y los apoyos y las cargas van en puntos o en bordes. Da mapas, el valor en un punto (`σ(T)`) y el máximo con su lugar (`max(vm)`). Ejemplo: `placa-onelab.acad`.
 - **Rellenos con nombre**: el campo **Nombre** está en las propiedades del relleno, y el árbol de elementos lo muestra.

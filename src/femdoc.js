@@ -9,6 +9,7 @@ import { vecArrow } from './vectors.js';
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), dM = U.parseUnit('m').d;
 export const PASOS = ['Steady', 'Harmonic', 'Transient', 'Modes', 'Iterate'], OBJ_GEN = ['RegionFun', 'InfiniteShell', 'Steady', 'Harmonic', 'Transient', 'Modes', 'Iterate'];
+const ES_NOMBRE = /^[\p{L}_][\p{L}\p{N}_]*(?:\{[^{}]*\})?$/u;
 const nombres = (s) => String(s).match(/[\p{L}_][\p{L}\p{N}_]*(?:\{[^{}]*\})?/gu) ?? [];
 
 // Los nombres a los que llega el modelo desde sus argumentos, pasando por fórmulas y objetos; y los textos que leyó
@@ -126,12 +127,8 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
   const sirve = (id) => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`).test(r.pro); for (const [k, p] of pone) if (!sirve(p.id)) pone.delete(k);
   const D = datos({ par: pone });
   const cab = ['DefineConstant[', ...D.en, '  R_ = {"Resolver", Name "GetDP/1ResolutionChoices", Visible 0},', `  P_ = {"${r.ver[0] ?? ''}", Name "GetDP/2PostOperationChoices", Visible 0},`, `  C_ = {"-solve Resolver${r.ver.length ? ' -pos ' + r.ver.join(' ') : ''}", Name "GetDP/9ComputeCommand", Visible 0}`, '];', `// ${K('Los mismos datos en el SI')}`, ...D.si, ...fijos.filter((p) => sirve(p.id)).map((p) => `${p.id} = ${num(p.v)};`)].join('\n');
-  // Fuera de calculo para conservar la firma de archivos ya resueltos.
-  // El .pro omite las componentes idénticamente nulas y separa las demás.
-  const resultados = M.res.map((r, i) => ({
-    nombre: r.n, clave: 'r' + (i + 1), mapa: r.mapa, unidad: r.un.n,
-    componentes: r.l[0].e.v?.map(e => !e.z)
-  }));
+  // Un resultado se lee por el nombre de su fórmula (S.vmax), no por su lugar en la lista. ceros: las componentes que el .pro omite por ser cero.
+  const resultados = M.res.map((r) => ({ nombre: r.n, clave: ES_NOMBRE.test(r.n) ? X.normName(r.n) : null, mapa: r.mapa, unidad: r.un.n, ceros: r.l[0].e.v?.map((e) => !!e.z) ?? null }));
   return { resultados, calculo: { tipo: M.raiz.tipo, dimension: Math.max(...regs.map(r => r.dim)), operaciones: r.ver, salidas: r.salidas },
     geo: F.geo, pro: r.pro.replace('@DATOS@', () => cab), avisos, ...(M.raiz.tipo === 'Modes' ? { mas: [['eigen.par', '0.0001\n0\n50\n']] } : {}) };
 }

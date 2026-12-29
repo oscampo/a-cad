@@ -11,34 +11,40 @@ export function resultadoFem(v, f) {
   return { v, r: false, gen: { k: 'ob', nat: true, cls: 'FEMResult', numeric: true, f } };
 }
 
+export const PROPIOS = ['error', 'results', 'time', 'nodes', 'elements'];
+
+// Los atributos de S: cada resultado con nombre, y de un máximo o un mínimo, también su lugar (S.vmax_x, S.vmax_y).
 export function leerFem(datos, salida) {
   if (!salida || salida.firma !== firmaFem(datos)) return null;
-  const { salidas } = datos.calculo, f = { error: { str: '' } };
-  for (const { nm, d, unidad, factor } of salidas) {
+  const { salidas } = datos.calculo, res = datos.resultados, f = { error: { str: '' } };
+  const de = ({ nm, d, unidad, factor }) => {
     const x = salida.valores?.[nm];
     if (!Number.isFinite(x) || !Number.isFinite(x * factor)) throw Error('Resultado inválido en ' + nm);
-    f[nm] = { v: x * factor, d, r: false, ...(unidad && unidad !== 'SI' ? { pu: unidad, pf: factor } : {}) };
-  }
-  const resultados = datos.resultados ?? [];
-  if (resultados.length) f.results = { strs: resultados.map(r => r.nombre), col: true };
-  for (const { clave, mapa, componentes } of resultados) {
-    if (mapa || !componentes || componentes.length < 2) continue;
-    const campos = componentes.map((activo, j) => activo ? f[clave + '_' + (j + 1)] : null);
-    const ref = campos.find(Boolean);
-    if (!ref) continue;
-    const { v, ...unidad } = ref;
-    const mat = campos.map((campo, j) => {
-      if (!componentes[j]) campo = f[clave + '_' + (j + 1)] = { ...unidad, v: 0 };
-      if (!campo || JSON.stringify(campo.d) !== JSON.stringify(ref.d)) throw Error('Componente inválida en ' + clave);
-      return [campo.v];
-    });
-    f[clave] = { ...unidad, mat };
-  }
+    return { v: x * factor, d, r: false, ...(unidad && unidad !== 'SI' ? { pu: unidad, pf: factor } : {}) };
+  };
+  const leidas = salidas.map((s) => ({ ...s, x: de(s) })); // todas, también las que no tienen nombre: una salida incompleta no vale
+  res.forEach((r, i) => {
+    if (r.mapa || !r.clave) return;
+    const l = leidas.filter((s) => s.i === i && !s.eje);
+    if (r.ceros && r.ceros.length > 1) { if (l.length) { const { v, ...un } = l[0].x; f[r.clave] = { ...un, mat: r.ceros.map((z, j) => [l.find((s) => s.j === j)?.x.v ?? 0]) }; } }
+    else if (l.length) f[r.clave] = l[0].x;
+    for (const s of leidas) if (s.i === i && s.eje) f[`${r.clave}_${s.eje}`] = s.x;
+  });
+  f.results = { strs: res.map((r) => r.nombre), col: true };
   const m = salida.metricas;
   if (Number.isFinite(m?.time)) f.time = { v: m.time, d: [0, 0, 1, 0, 0, 0, 0], pu: 's', pf: 1 };
   for (const n of ['nodes', 'elements']) if (Number.isInteger(m?.[n])) f[n] = { v: m[n] };
   return resultadoFem(1, f);
 }
+
+// ¿Esta versión trae el motor? Solo la compilada con «npm run build:fem». Fuera del navegador (las pruebas), sí.
+export const conMotor = () => { const e = import.meta.env; return !e || e.MODE === 'fem'; };
+
+// Mientras se arrastra o corre una simulación no se vuelve a armar el modelo en cada cuadro: vale lo último leído, y al soltar se calcula.
+let pausa = () => false; const ultima = new Map();
+export const pausaFem = (fn) => { pausa = fn; };
+export const enPausaFem = () => !!pausa();
+export const ultimaFem = { lee: (n) => (enPausaFem() ? ultima.get(n) ?? null : null), pone: (n, v) => { ultima.set(n, v); } };
 
 export function guardarFem(doc, enviado, actual, valores, metricas) {
   const salida = { firma: firmaFem(enviado), valores, metricas };

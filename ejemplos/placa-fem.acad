@@ -567,7 +567,7 @@
    },
    "t89": {
     "pt": "p88",
-    "text": "Relación entre esfuerzo y deformación, en una placa delgada: $D::E_{al}/(1-ν^2)*[1, ν, 0; ν, 1, 0; 0, 0, (1-ν)/2]$\nIncógnita $u:UnknownFun(Placa; [1'mm; 1'mm])$ y prueba $w:TestFun(u)$\nEquilibrio: $Ec::int_(Placa) (ε(w)^T*D*ε(u)*t) == int_(Der) (p^T*w*t)$\nApoyos: $c1::u_x(Izq) == 0$ y $c2::u_y(A) == 0$\nEsfuerzos: $σ::D*ε(u)'MPa$\nEsfuerzo de von Mises: $vm::sqrt(σ_1^2-σ_1*σ_2+σ_2^2+3*σ_3^2)$\n$m:FEModel(Steady(Ec); [c1; c2]; [σ; vm; σ(T); max(vm); u]; 1/2)$",
+    "text": "Relación entre esfuerzo y deformación, en una placa delgada: $D::E_{al}/(1-ν^2)*[1, ν, 0; ν, 1, 0; 0, 0, (1-ν)/2]$\nIncógnita $u:UnknownFun(Placa; [1'mm; 1'mm])$ y prueba $w:TestFun(u)$\nEquilibrio: $Ec::int_(Placa) (ε(w)^T*D*ε(u)*t) == int_(Der) (p^T*w*t)$\nApoyos: $c1::u_x(Izq) == 0$ y $c2::u_y(A) == 0$\nEsfuerzos: $σ::D*ε(u)'MPa$\nEsfuerzo de von Mises: $vm::sqrt(σ_1^2-σ_1*σ_2+σ_2^2+3*σ_3^2)$\nEn el punto T: $σ_{T}::σ(T)$, y el mayor de toda la placa: $vm_{max}::max(vm)$\n$m:FEModel(Steady(Ec); [c1; c2]; [σ; vm; σ_{T}; vm_{max}; u]; 1/2)$",
     "h": 3.4,
     "ang": 0,
     "anchor": "tl",
@@ -585,7 +585,7 @@
    },
    "t93": {
     "pt": "p92",
-    "text": "$S:femsolve(m)=$\nEn T: $Tension:S.r3_1=$. Máximo de von Mises: $VMmax:S.r4=$.\nConcentración: $Kt:Tension/p_(1)=$. Para 100 MPa se esperan unos 317 MPa en T.",
+    "text": "$S:femsolve(m)=$\nEn T: $Tension:S.σ_{T}_(1)=$. Máximo de von Mises: $VMmax:S.vm_{max}=$.\nConcentración: $Kt:Tension/p_(1)=$. Para 100 MPa se esperan unos 317 MPa en T.",
     "h": 3.7,
     "ang": 0,
     "anchor": "tl",
