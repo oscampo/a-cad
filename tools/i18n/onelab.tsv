@@ -172,3 +172,114 @@ lados rectos; el segundo grado lo pone GetDP	straight sides; GetDP adds the seco
 Trabajo que guarda la placa	Work stored in the plate
 Los coeficientes de la ecuación, por parejas: el primero es la componente de la prueba, el segundo la de la incógnita	The coefficients of the equation, in pairs: the first is the component of the test function, the second that of the unknown
 lo que agrega el segundo grado en cada lado	what the second degree adds on each side
+Una suma mezcla {0} con {1}. Revisa las unidades.	A sum mixes {0} with {1}. Check the units.
+Una división por cero.	A division by zero.
+Todavía no sé derivar «{0}».	I can't differentiate «{0}» yet.
+InfiniteShell lleva el aro, su radio interior y el exterior, por ejemplo Inf:InfiniteShell(Aro; 5'cm; 10'cm)	InfiniteShell takes the ring, its inner radius and its outer radius, for example Inf:InfiniteShell(Ring; 5'cm; 10'cm)
+El radio de InfiniteShell es una longitud.	The radius of InfiniteShell is a length.
+No hay ninguna parte del dibujo que se llame «{0}».	No part of the drawing is named «{0}».
+UnknownFun lleva la región y la unidad, por ejemplo {0}:UnknownFun(Pieza; 1'K)	UnknownFun takes the region and the unit, for example {0}:UnknownFun(Part; 1'K)
+La unidad de la incógnita se escribe con un 1 adelante, por ejemplo 1'V, y dice «{0}».	The unit of the unknown is written with a 1 in front, for example 1'V, and it says «{0}».
+Las componentes de «{0}» van en la misma unidad.	The components of «{0}» share the same unit.
+«{0}» tiene {1} componentes, y un vector tiene 2 o 3.	«{0}» has {1} components, and a vector has 2 or 3.
+El tercer dato de UnknownFun es "edge" o "region", y dice {0}.	The third argument of UnknownFun is "edge" or "region", and it says {0}.
+Una incógnita "edge" es un vector de tres componentes: [1; 1; 1]'V/m.	An "edge" unknown is a vector with three components: [1; 1; 1]'V/m.
+No reconozco «{0}».	I don't recognize «{0}».
+«{0}» es una función con argumentos, y aquí va un número o una fórmula.	«{0}» is a function with arguments, and a number or a formula goes here.
+{0} es un número, y aquí hay {1}.	{0} is a number, and here there is {1}.
+El producto «×» es entre dos vectores.	The «×» product is between two vectors.
+Una segunda derivada no va en la forma débil: intégrala por partes.	A second derivative does not belong in the weak form: integrate it by parts.
+De una incógnita "edge" solo se puede pedir curl( ).	Only curl( ) can be taken of an "edge" unknown.
+En 3D, curl( ) se aplica a la incógnita sola, como curl(a).	In 3D, curl( ) applies to the unknown alone, like curl(a).
+ε( ) se aplica a un vector, como el desplazamiento.	ε( ) applies to a vector, such as the displacement.
+«{0}» es una variable del dibujo y también {1} en un modelo: cámbiale el nombre a la variable.	«{0}» is a variable of the drawing and also {1} in a model: rename the variable.
+Aquí va el nombre de una parte del dibujo.	The name of a part of the drawing goes here.
+«{0}» es "edge": no tiene un solo valor en «{1}».	«{0}» is "edge": it does not have a single value on «{1}».
+«{0}» no vive en «{1}».	«{0}» is not defined on «{1}».
+«{0}» tiene {1} regiones y {2} valores.	«{0}» has {1} regions and {2} values.
+«{0}» cambia de una región a otra: solo se usa dentro de una integral o de un mapa.	«{0}» changes from one region to another: it can only be used inside an integral or a map.
+«{0}» no tiene un valor en «{1}».	«{0}» has no value on «{1}».
+«{0}» es {1}, y aquí va una expresión.	«{0}» is {1}, and an expression goes here.
+«{0}» pide una componente de «{1}», que es {2}.	«{0}» asks for a component of «{1}», which is {2}.
+El exponente es un número.	The exponent is a number.
+Lo que recibe grad( )	The argument of grad( )
+En un modelo, deriv( ) es respecto del tiempo: deriv(T; t).	In a model, deriv( ) is with respect to time: deriv(T; t).
+Lo que recibe abs( )	The argument of abs( )
+Lo que recibe sqrt( )	The argument of sqrt( )
+La condición de if( ) es una comparación, como x > a.	The condition of if( ) is a comparison, like x > a.
+Cada parte de if( )	Each part of if( )
+interp1( ) en un modelo recibe dos variables con las columnas de la tabla.	In a model, interp1( ) takes two variables with the columns of the table.
+Las dos columnas de interp1( ) no tienen la misma cantidad de datos.	The two columns of interp1( ) do not have the same number of values.
+La tabla va en {0}, y se busca con {1}.	The table is in {0}, and it is looked up with {1}.
+reaction( ) es un resultado: no va en la ecuación.	reaction( ) is a result: it does not go in the equation.
+reaction( ) lleva una incógnita y dónde: reaction(v; Tierra).	reaction( ) takes an unknown and a place: reaction(v; Ground).
+reaction({0}; {1}) pide lo que entra por una condición, y «{2}» no está fija ahí.	reaction({0}; {1}) asks for what enters through a condition, and «{2}» is not fixed there.
+«{0}( )» es un resultado: no va en la ecuación.	«{0}( )» is a result: it does not go in the equation.
+Lo que recibe {0}( )	The argument of {0}( )
+{0}( ) recibe un número sin unidades, y aquí hay {1}.	{0}( ) takes a number without units, and here there is {1}.
+{0}( ) no acepta un número complejo.	{0}( ) does not accept a complex number.
+exp( ) de un complejo se escribe exp(1i*φ).	exp( ) of a complex number is written exp(1i*φ).
+«{0}( )» lleva el nombre de una parte del dibujo, como {1}(A).	«{0}( )» takes the name of a part of the drawing, like {1}(A).
+«{0}» no tiene componente {1}.	«{0}» has no {1} component.
+{0} lleva un signo «==».	{0} needs a «==» sign.
+La ecuación multiplica dos integrales.	The equation multiplies two integrals.
+Un término no dice dónde va: usa int_(…) o una parte del dibujo, como {0}(A).	A term does not say where it goes: use int_(…) or a part of the drawing, like {0}(A).
+Un término mezcla «{0}» con «{1}».	A term mixes «{0}» with «{1}».
+Dentro de una integral no va un valor de «{0}».	A value of «{0}» does not go inside an integral.
+Un término de la ecuación no lleva la prueba.	A term of the equation does not contain the test function.
+Una lista lleva solo ecuaciones o solo pasos.	A list holds only equations or only steps.
+{0} lleva la ecuación.	{0} takes the equation.
+Steady lleva ecuaciones.	Steady takes equations.
+Harmonic lleva ecuaciones.	Harmonic takes equations.
+Harmonic lleva la ecuación y la frecuencia: Harmonic(Ec; 50'Hz).	Harmonic takes the equation and the frequency: Harmonic(Eq; 50'Hz).
+Modes lleva ecuaciones.	Modes takes equations.
+Modes lleva la ecuación y cuántos modos: Modes(Ec; 6).	Modes takes the equation and how many modes: Modes(Eq; 6).
+Iterate lleva el paso, la tolerancia y el máximo de vueltas: Iterate(Steady(Ec); 1e-6; 30).	Iterate takes the step, the tolerance and the maximum number of iterations: Iterate(Steady(Eq); 1e-6; 30).
+Iterate lleva pasos, como Iterate(Steady(Ec); 1e-6; 30).	Iterate takes steps, like Iterate(Steady(Eq); 1e-6; 30).
+Transient lleva la ecuación, el intervalo y el paso: Transient(Ec; [0; 1'h]; 1'min).	Transient takes the equation, the interval and the time step: Transient(Eq; [0; 1'h]; 1'min).
+FEModel lleva la ecuación o el paso.	FEModel takes the equation or the step.
+Dos pasos calculan «{0}».	Two steps compute «{0}».
+Ninguna ecuación calcula «{0}»: falta una con su prueba.	No equation computes «{0}»: one with its test function is missing.
+La derivada en el tiempo va en la incógnita, no en la prueba.	The time derivative goes on the unknown, not on the test function.
+La ecuación tiene una derivada en el tiempo: usa Transient o Harmonic.	The equation has a time derivative: use Transient or Harmonic.
+La prueba aparece dos veces en un término.	The test function appears twice in a term.
+La ecuación no es lineal en «{0}»: {1} solo resuelve ecuaciones lineales.	The equation is not linear in «{0}»: {1} only solves linear equations.
+Un término tiene un producto de derivadas en el tiempo.	A term has a product of time derivatives.
+En Modes la ecuación no lleva cargas.	In Modes the equation has no loads.
+La ecuación no tiene la incógnita.	The equation does not contain the unknown.
+La ecuación no es lineal: un coeficiente depende de la incógnita. Repite el paso con Iterate(Steady(Ec); 1e-6; 30).	The equation is not linear: a coefficient depends on the unknown. Repeat the step with Iterate(Steady(Eq); 1e-6; 30).
+Una condición	A condition
+Una condición se escribe v(Borde) == 0, y dice «{0}».	A condition is written v(Edge) == 0, and it says «{0}».
+«{0}» no admite «== const».	«{0}» does not accept «== const».
+La periodicidad necesita la forma del dibujo.	Periodicity needs the shape of the drawing.
+Un valor inicial se escribe {0}({1}; 0) == …	An initial value is written {0}({1}; 0) == …
+El valor de una condición es un número o un vector.	The value of a condition is a number or a vector.
+El valor de una condición no puede depender de una incógnita.	The value of a condition cannot depend on an unknown.
+Una carga en todo «{0}» pide que «{1}» tenga ahí un solo valor: agrega la condición {2}({3}) == const, o repártela con int_({4}).	A load on the whole of «{0}» needs «{1}» to have a single value there: add the condition {2}({3}) == const, or spread it with int_({4}).
+Ese resultado no vale en ninguna región.	That result is not defined in any region.
+«{0}» es una ecuación, y un resultado es una expresión.	«{0}» is an equation, and a result is an expression.
+«{0}» cambia a lo largo de «{1}»: pide su valor en un punto, o ponle la condición «== const».	«{0}» changes along «{1}»: ask for its value at a point, or give it the condition «== const».
+«{0}({1})» se pide en un punto.	«{0}({1})» is asked for at a point.
+El resultado «{0}» no depende de una incógnita: calcúlalo en A-CAD.	The result «{0}» does not depend on an unknown: compute it in A-CAD.
+El resultado «{0}» es una matriz: pide sus elementos.	The result «{0}» is a matrix: ask for its elements.
+Un resultado mezcla dentro de norm( ) un campo complejo y uno real.	A result mixes a complex field and a real one inside norm( ).
+«{0}» es complejo (sale de Harmonic) y aquí se necesita un número real: usa norm({1}).	«{0}» is complex (it comes from Harmonic) and a real number is needed here: use norm({1}).
+Un resultado no puede llevar la segunda derivada en el tiempo.	A result cannot contain the second time derivative.
+hecho con A-CAD	made with A-CAD
+«{0}» y «{1}» se tocan: «{2}» no puede tener un valor propio en cada una. Únelas en una sola.	«{0}» and «{1}» touch: «{2}» cannot have its own value on each one. Join them into one.
+La condición de «{0}» no puede cambiar con el tiempo todavía.	The condition of «{0}» cannot change with time yet.
+«{0}» tiene un solo valor en «{1}», y la condición cambia de un punto a otro.	«{0}» has a single value on «{1}», and the condition changes from point to point.
+Una condición no puede cambiar a la vez con la posición y con el tiempo todavía.	A condition cannot change with both position and time yet.
+Un valor inicial no depende del tiempo.	An initial value does not depend on time.
+Una condición con un número complejo va con Harmonic.	A condition with a complex number goes with Harmonic.
+El valor inicial de «{0}» se da en toda su región, no donde tiene un solo valor.	The initial value of «{0}» is given on its whole region, not where it has a single value.
+«{0}» tiene varias piezas, y «{1}» tendría un valor en cada una: sepáralas o únelas.	«{0}» has several pieces, and «{1}» would have one value on each: separate them or join them.
+Solo hay primera y segunda derivada en el tiempo.	Only the first and second time derivatives are available.
+No convergió	Did not converge
+Transient no lleva dentro otro Transient ni Modes.	Transient cannot contain another Transient or Modes.
+Transient pide una ecuación con deriv( ; t).	Transient needs an equation with deriv( ; t).
+Un Transient no mezcla todavía ecuaciones de primer y de segundo orden.	A Transient cannot mix first-order and second-order equations yet.
+Modes pide la segunda derivada en el tiempo: deriv(u; t; 2).	Modes needs the second time derivative: deriv(u; t; 2).
+No sé dónde queda «{0}».	I don't know where «{0}» is.
+«{0}( )» pide un número real: usa norm( ).	«{0}( )» needs a real number: use norm( ).
+Veces que no convergió, debe ser 0	Times it did not converge, must be 0

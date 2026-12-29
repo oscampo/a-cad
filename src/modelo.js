@@ -10,17 +10,17 @@ import { toAst } from './symbolic.js';
 import { splitArgs, wholeBracket } from './tvars.js';
 
 export const XY = ['x', 'y'];
-const EPS = new Set(['ε', 'ɛ', 'ϵ', 'eps', 'epsilon', 'varepsilon']);
+export const EPS = new Set(['ε', 'ɛ', 'ϵ', 'eps', 'epsilon', 'varepsilon']);
 // GetDP lee un entero sin punto como int de 32 bits y lo desborda sin avisar (69000000000 Pa -> 280523264): desde diez cifras lleva punto
-const conPunto = (s) => (/^-?\d{10,}$/.test(s) ? s + '.' : s);
+export const conPunto = (s) => (/^-?\d{10,}$/.test(s) ? s + '.' : s);
 export const num = (x) => conPunto(String(Number(x.toPrecision(12))));
 export const falla = (m) => { throw new Error(m); };
 const EJ = { UnknownFun: "UnknownFun(Barras; [1'mm; 1'mm])", TestFun: 'TestFun(u)', FEModel: 'FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)', unidad: "[1'mm; 1'mm]" };
 const EJF = { ec: 'Ec::int_(Barras) (E_{b}*A_{b}*ε(u)*ε(w)) == F*w(B)', cond: 'c1::u(A) == 0', res: 'N::E_{b}*A_{b}*ε(u)' };
 const BORDES = ['lines', 'arcs', 'circles', 'ellipses', 'splines', 'ctrs', 'grps']; // lo que puede ser un borde de una placa
 // palabras de GetDP (comprobadas en la 3.6: las rechaza como nombre) y las que usa este programa
-const RESERVA = /^(?:Region|Function|Name|Value|Case|Type|Str|Print|Integral|Galerkin|File|In|All|Pi|For|EndFor|If|Else|ElseIf|EndIf|Exp|Sin|Cos|Tan|Asin|Acos|Atan|Sinh|Cosh|Tanh|Fabs|Floor|Ceil|Round|Sign|Modulo|Hypot|Rand|Log|Sqrt|Min|Max|Time|DTime|Theta|Group|Entity|Format|Quantity|Printf|Include|Return|Macro|Call|Operation|System|Support|Constraint|Update|Break|Test|While|Integration|Jacobian|Formulation|Resolution|PostProcessing|PostOperation|Equation|Generate|Solve|Global|Local|Term|Dof|d|Tangent|Vector|CompX|CompY|Todo|tx|ty|Jac|JacV|JacS|Int|R_|P_|C_|C_[xy][xy]|G_[xy]|Tensor|Normal|Norm|CompZ|ElementVol)$/;
-const G = { α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', Δ: 'D', ε: 'eps', λ: 'lambda', μ: 'mu', ν: 'nu', π: 'pi', ρ: 'rho', σ: 'sigma', τ: 'tau', φ: 'phi', ω: 'omega', θ: 'theta' };
+export const RESERVA = /^(?:Region|Function|Name|Value|Case|Type|Str|Print|Integral|Galerkin|File|In|All|Pi|For|EndFor|If|Else|ElseIf|EndIf|Exp|Sin|Cos|Tan|Asin|Acos|Atan|Sinh|Cosh|Tanh|Fabs|Floor|Ceil|Round|Sign|Modulo|Hypot|Rand|Log|Sqrt|Min|Max|Time|DTime|Theta|Group|Entity|Format|Quantity|Printf|Include|Return|Macro|Call|Operation|System|Support|Constraint|Update|Break|Test|While|Integration|Jacobian|Formulation|Resolution|PostProcessing|PostOperation|Equation|Generate|Solve|Global|Local|Term|Dof|d|Tangent|Vector|CompX|CompY|Todo|tx|ty|Jac|JacV|JacS|Int|R_|P_|C_|C_[xy][xy]|G_[xy]|Tensor|Normal|Norm|CompZ|ElementVol)$/;
+export const G = { α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', Δ: 'D', ε: 'eps', λ: 'lambda', μ: 'mu', ν: 'nu', π: 'pi', ρ: 'rho', σ: 'sigma', τ: 'tau', φ: 'phi', ω: 'omega', θ: 'theta' };
 // Cómo se ven los mapas en Gmsh. Va todo en el último archivo que lee, no uno por mapa: Gmsh oculta los anteriores cada vez que llega uno nuevo,
 // y la web app de ONELAB lee cada archivo dos veces, la primera sin el mapa listo todavía. `vs`: los ajustes de cada mapa propio, sin «View[k].»; `lit`: el código de GetDP del dibujo; `extra`: otras opciones de Gmsh
 export function verMapas(vs, lit, nota, extra = []) {
