@@ -1,7 +1,8 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { corridaFem } from './femresult.js';
+import { leerFem } from './femresult.js';
+import { compilarFem } from './onelab.js';
 import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
@@ -748,8 +749,11 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const evJson = JSON.stringify(events, libReplacer), memo = memoOf(doc);
   // las opciones del dibujo que cambian como se calcula lo mismo (setAngleMode): indicador decimal, tolerancia de ≈, notacion cientifica, sistema de unidades, sintaxis
   const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
-  const corrida = corridaFem(doc);
-  const key = JSON.stringify([corrida?.revision, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && hasModelo(e.expr)) ? vecNames(doc) : 0]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
+  // La malla puede cambiar aunque ningún texto lea las coordenadas de sus puntos.
+  // Esta clave solo decide si hay que volver a comparar el modelo, nunca si hay que resolver.
+  const geometriaFem = doc.salidaFem && [doc.salidaFem, doc.pts, doc.cons, doc.lines, doc.circles,
+    doc.arcs, doc.ellipses, doc.splines, doc.hatches, doc.grps, doc.ctrs, doc.texts];
+  const key = JSON.stringify([geometriaFem, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && hasModelo(e.expr)) ? vecNames(doc) : 0]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (memo.has(key) && (!genActive() || memo.get(key).genLog)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); if (genActive()) genReplay(hit.genLog); return hit; } // con el dibujo generado activo, solo vale lo calculado con el (genLog: lo que le pidio al recolector, que se repite)
   // // (se vuelve a poner al final: el que menos se usa sale primero) // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
@@ -920,12 +924,16 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
         if (llamada) {
           const modelo = normName(llamada[1]);
           if (!isModelo(cur[modelo])) throw Error('femsolve necesita un FEModel definido antes en el dibujo.');
-          if (corrida?.modelo !== modelo) {
+          if (doc.salidaFem && st.models.has(modelo)) {
+            const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo));
+            try { solucion = leerFem(datos, doc.salidaFem); }
+            catch { /* salida incompleta: dejar que el usuario vuelva a resolver */ }
+          }
+          if (!solucion) {
             // No exigir que las fórmulas que leen el resultado sean evaluables antes del cálculo.
             st.antesFem ??= new Map(st.errs);
             throw Error('Pendiente. Usa Archivo → Resolver FEM.');
           }
-          solucion = corrida.resultado;
         }
         const mo = solucion || (e.script || e.pick || e.unit ? null : modelDef(doc, e.expr, cur, failed, e.name)); // UnknownFun(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
         const rg = e.script || mo ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango

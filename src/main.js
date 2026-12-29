@@ -8708,7 +8708,7 @@ function libPropRows(body, id, o) {
 $('libIns').onclick = insertLibraryCmd;
 $('dataMgr').onclick = openDataDlg;
 $('fFem').onclick = () => abrirFem(doc, () => {
-  scheduleTables(); scheduleGraphs(); syncPanel(); draw(); renderTree();
+  scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree();
 }, () => openExample('placa-fem'));
 $('traceChip').onclick = openTraceDlg;
 $('ghSave').onclick = ghSaveCmd;

@@ -1,5 +1,5 @@
 import { exportOnelab } from './onelab.js';
-import { firmaFem, guardarFem } from './femresult.js';
+import { guardarFem } from './femresult.js';
 
 export function abrirFem(doc, actualizar, ejemplo) {
   const dlg = document.getElementById('dlgFem');
@@ -17,11 +17,11 @@ export function abrirFem(doc, actualizar, ejemplo) {
   go.disabled = true;
   dlg.showModal();
   try {
-    const datos = exportOnelab(doc, 'modelo', { resolver: true });
+    const preparar = () => exportOnelab(doc, 'modelo', { resolver: true });
+    const datos = preparar();
     const { modelo, tipo, salidas } = datos.calculo;
     if (tipo !== 'Steady') throw Error('Esta versión de femsolve admite modelos Steady.');
     if (!salidas.length) throw Error('Pide un resultado numérico en FEModel, por ejemplo max(vm).');
-    const firma = firmaFem(doc);
     const lista = valores => salidas.map(({ nm, etiqueta, unidad }) =>
       'S.' + nm + ' · ' + etiqueta + (valores ? ' = ' + Number(valores[nm].toPrecision(7)) : '') + ' ' + unidad).join('\n');
     const ayuda = 'En un texto después del modelo escribe $S:femsolve(' + modelo + ')$.';
@@ -39,7 +39,7 @@ export function abrirFem(doc, actualizar, ejemplo) {
           if (!dlg.open) return;
           if (data.error) return fallo(data.error);
           try {
-            guardarFem(doc, firma, modelo, salidas, data.valores);
+            guardarFem(doc, datos, preparar(), data.valores);
             parar();
             actualizar();
             msg.textContent = lista(data.valores) + '\n\n' + ayuda;

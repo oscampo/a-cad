@@ -1,23 +1,24 @@
-// El cálculo vive en el worker. Leer/redibujar una fórmula nunca lanza GetDP.
-// La caché es por dibujo y de sesión. Una edición invalida también la clave de tvars.
-import { dataVersion } from './datastore.js';
+// El .acad conserva las columnas numéricas que leyó el worker de los .txt de GetDP.
+// Las unidades y los nombres siempre se toman del modelo que se acaba de compilar.
+import { sigOf } from './ghsync.js';
 
-const runs = new WeakMap();
-let revision = 0;
-export const firmaFem = doc => JSON.stringify([dataVersion(), doc]);
-export function corridaFem(doc) {
-  const run = runs.get(doc);
-  return run && run.firma === firmaFem(doc) ? run : null;
+export function firmaFem({ geo, pro, calculo }) {
+  return ['fem1', geo, pro, JSON.stringify(calculo)].map(sigOf).join('/');
 }
 
-export function guardarFem(doc, firma, modelo, salidas, valores) {
-  if (firma !== firmaFem(doc)) throw Error('El dibujo cambió durante el cálculo. Vuelve a resolver.');
-  const f = {};
+export function leerFem(datos, salida) {
+  if (!salida || salida.firma !== firmaFem(datos)) return null;
+  const { modelo, salidas } = datos.calculo, f = {};
   for (const { nm, d, unidad, factor } of salidas) {
-    const v = valores[nm] * factor;
-    if (!Number.isFinite(valores[nm]) || !Number.isFinite(v)) throw Error('Resultado inválido en ' + nm);
-    f[nm] = { v, d, r: false, ...(unidad && unidad !== 'SI' ? { pu: unidad, pf: factor } : {}) };
+    const x = salida.valores?.[nm];
+    if (!Number.isFinite(x) || !Number.isFinite(x * factor)) throw Error('Resultado inválido en ' + nm);
+    f[nm] = { v: x * factor, d, r: false, ...(unidad && unidad !== 'SI' ? { pu: unidad, pf: factor } : {}) };
   }
-  const resultado = { str: 'femsolve(' + modelo + ')', gen: { k: 'ob', cls: 'FEMResult', nat: true, f } };
-  runs.set(doc, { firma, modelo, resultado, revision: ++revision });
+  return { str: 'femsolve(' + modelo + ')', gen: { k: 'ob', cls: 'FEMResult', nat: true, f } };
+}
+
+export function guardarFem(doc, enviado, actual, valores) {
+  const salida = { firma: firmaFem(enviado), valores };
+  if (!leerFem(actual, salida)) throw Error('El modelo cambió durante el cálculo. Vuelve a resolver.');
+  doc.salidaFem = salida;
 }

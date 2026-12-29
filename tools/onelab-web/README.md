@@ -51,14 +51,20 @@ debe mantenerse en 3,1721. El ejemplo también está en `ejemplos/placa-fem.acad
 
 En un dibujo propio escribe `S:femsolve(m)` como definición después del único
 `FEModel` estacionario. La orden del menú realiza el cálculo. La definición lee
-los resultados de la sesión y las expresiones posteriores pueden usar sus unidades.
+los resultados guardados en el dibujo y las expresiones posteriores pueden usar sus unidades.
 El diálogo enumera las propiedades disponibles. En la placa, la tercera salida
 es σ(T) y `S.r3_1` es su primera componente. La cuarta es `max(vm)` y se lee con
 `S.r4`. Si reordenas las salidas, revisa las referencias. Los mapas conservan su
 posición en la lista pero todavía no se representan en el lienzo.
 
-Al editar o reabrir el dibujo hay que volver a resolver. Mientras tanto pueden
-aparecer avisos en las expresiones dependientes. Los valores calculados no se
-escriben en el archivo. Usa solo modelos de confianza, pues pueden incluir
+Tras resolver, guarda el dibujo. El .acad conserva la última salida numérica
+de los archivos de GetDP y una firma del modelo, sin la malla ni los mapas.
+Mover una nota, cambiar un color o reabrir el archivo conserva los resultados.
+Las fórmulas siguen el orden de lectura del dibujo. Mantén las entradas antes
+del modelo y los resultados después. Si cambian las entradas que se enviarían
+a Gmsh o GetDP, vuelve a resolver. Mientras tanto se avisa en las fórmulas
+dependientes.
+
+Usa solo modelos de confianza, pues pueden incluir
 instrucciones de GetDP. La compilación normal no instala los binarios ni activa
 el menú. Mantén la compilación experimental en un entorno privado.
