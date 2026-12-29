@@ -8,7 +8,8 @@ import { textVars, textVarErrors } from './params.js';
 import { dimShown } from './dims.js';
 import { textDefs } from './tvars.js';
 import { vecArrow } from './vectors.js';
-import { XY, num, falla, ascii, isModelo, modelOf, verMapas } from './modelo.js';
+import { XY, num, falla, ascii, isModelo, modelOf, modelArgs, escalaDe, verMapas } from './modelo.js';
+import { esClasico, exportFem } from './femdoc.js';
 import { exportPlaca } from './placa.js';
 import { tr } from './i18n.js';
 
@@ -77,7 +78,9 @@ export function exportOnelab(doc, nombre = 'modelo') {
   const st = textVars(doc), ms = Object.keys(st.vals).filter((n) => !n.includes('.') && isModelo(st.vals[n]));
   if (!ms.length) falla(Object.values(doc.texts).some((t) => /^#+\s*modelo\s*$/i.test(String(t.text).split('\n')[0])) ? 'El texto «## Modelo» ya no se usa: ahora el modelo se define con objetos, por ejemplo m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10).' : 'Falta el modelo: defínelo en un texto, por ejemplo m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10).');
   if (ms.length > 1) falla(`Hay más de un modelo (${ms.join(', ')}): deja uno.`);
-  const vars = st.models.get(ms[0]), M = modelOf(doc, st.win.get(ms[0]).expr, vars), { u, reg, rid, cargas, ec, dE, res, id } = M; // vars: lo que valía cada dato donde se definió el modelo
+  const vars = st.models.get(ms[0]), expr = st.win.get(ms[0]).expr, args = modelArgs(expr); // vars: lo que valía cada dato donde se definió el modelo
+  if (!esClasico(args, vars)) { const K = (s) => ascii(tr(s)); return exportFem({ doc, args, cur: vars, esc: escalaDe(args[3], vars), escTxt: args[3] || '1', nombre, avisos, lit0: leeGetdp(doc, avisos), K, datos: (M) => datos(doc, vars, M, K), revisaCotas }); }
+  const M = modelOf(doc, expr, vars), { u, reg, rid, cargas, ec, dE, res, id } = M;
   const lit0 = leeGetdp(doc, avisos), K = (s) => ascii(tr(s)); // K: un comentario o un rotulo del archivo, en el idioma de la app
   const aM = 1 / U.unitsPerM() / M.esc; // de unidades del dibujo a metros reales
   flechas(doc, cargas);

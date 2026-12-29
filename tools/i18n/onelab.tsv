@@ -268,7 +268,6 @@ Un resultado no puede llevar la segunda derivada en el tiempo.	A result cannot c
 hecho con A-CAD	made with A-CAD
 «{0}» y «{1}» se tocan: «{2}» no puede tener un valor propio en cada una. Únelas en una sola.	«{0}» and «{1}» touch: «{2}» cannot have its own value on each one. Join them into one.
 La condición de «{0}» no puede cambiar con el tiempo todavía.	The condition of «{0}» cannot change with time yet.
-«{0}» tiene un solo valor en «{1}», y la condición cambia de un punto a otro.	«{0}» has a single value on «{1}», and the condition changes from point to point.
 Una condición no puede cambiar a la vez con la posición y con el tiempo todavía.	A condition cannot change with both position and time yet.
 Un valor inicial no depende del tiempo.	An initial value does not depend on time.
 Una condición con un número complejo va con Harmonic.	A condition with a complex number goes with Harmonic.
@@ -283,3 +282,27 @@ Modes pide la segunda derivada en el tiempo: deriv(u; t; 2).	Modes needs the sec
 No sé dónde queda «{0}».	I don't know where «{0}» is.
 «{0}( )» pide un número real: usa norm( ).	«{0}( )» needs a real number: use norm( ).
 Veces que no convergió, debe ser 0	Times it did not converge, must be 0
+La ecuación no dice nada de «{0}_{1}»: si esa componente no se usa, escribe 0 en su lugar en UnknownFun.	The equation says nothing about «{0}_{1}»: if that component isn't used, write 0 in its place in UnknownFun.
+«{0}» tiene un solo valor en «{1}», y la condición cambia de un punto a otro. reaction( ) solo se puede pedir donde la condición es una constante.	«{0}» has a single value on «{1}», and the condition changes from point to point. reaction( ) can only be asked where the condition is a constant.
+Frecuencia del modo	Frequency of mode
+«{0}» dice que el radio {1} mide {2} m, y con la escala {3} en el dibujo mide {4} m.	«{0}» says the {1} radius measures {2} m, and with the scale {3} it measures {4} m in the drawing.
+La carga {0} está dibujada en el modelo, pero la ecuación no la usa.	The load {0} is drawn on the model, but the equation doesn't use it.
+«{0}{1}» no tiene un valor fijo en ninguna parte: puede haber muchas soluciones, y GetDP dará una cualquiera o un error.	«{0}{1}» has no fixed value anywhere: there may be many solutions, and GetDP will give any one of them or an error.
+El modelo no usa {0}: si es una condición, agrégala a la lista de FEModel.	The model doesn't use {0}: if it is a condition, add it to the FEModel list.
+El modelo no pide resultados: escribe qué quieres ver en el tercer dato de FEModel.	The model asks for no results: write what you want to see in the third argument of FEModel.
+{0} necesita sus datos entre paréntesis.	{0} needs its data in parentheses.
+«{0}» no tiene líneas ni rellenos.	«{0}» has no lines or fills.
+El modelo no nombra ninguna región del dibujo.	The model names no region of the drawing.
+{0} mide cero o es un arco casi cerrado: revísalo.	{0} has zero length or is an almost closed arc: check it.
+{0} y {1} se cruzan sin un punto en común. Dos regiones vecinas comparten el borde, y ninguna se encima en otra: recorta los que sobran.	{0} and {1} cross without a common point. Two neighboring regions share the edge, and none overlaps another: trim what is left over.
+«{0}» tiene un borde demasiado angosto ({1}).	«{0}» has an edge that is too narrow ({1}).
+«{0}» y «{1}» se enciman. Si «{2}» va dentro de «{3}», vuelve a hacer el relleno de «{4}» con el contorno de «{5}» como agujero.	«{0}» and «{1}» overlap. If «{2}» goes inside «{3}», make the fill of «{4}» again with the outline of «{5}» as a hole.
+«{0}» no está en el borde ni dentro de ninguna región del modelo.	«{0}» is neither on the edge nor inside any region of the model.
+El punto «{0}» queda fuera de las regiones del modelo.	The point «{0}» is outside the regions of the model.
+Hay un hueco muy angosto entre {0} y {1}: si las dos regiones se tocan, une sus puntos.	There is a very narrow gap between {0} and {1}: if the two regions touch, join their points.
+«{0}» y «{1}» no son iguales: en un borde periódico, uno es la copia del otro corrida, sin girar.	«{0}» and «{1}» are not equal: on a periodic edge, one is a shifted copy of the other, not rotated.
+«{0}» lleva un relleno entre dos círculos con el mismo centro.	«{0}» takes a fill between two circles with the same center.
+Medidas en metros, desde el origen del dibujo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.	Measurements in meters, from the origin of the drawing. To change the shape, change the drawing and export again.
+Tamaño de los elementos: 0.5 es la mitad	Element size: 0.5 is half
+una barra es un solo elemento	a bar is a single element
+En una lista de pasos no van Transient ni Modes: escribe todas las ecuaciones dentro, como Transient([E1; E2]; …).	A list of steps can't hold Transient or Modes: write all the equations inside, as in Transient([E1; E2]; …).

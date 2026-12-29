@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Exportar a ONELAB, cualquier ecuación en 2D**: varias regiones con distinto material (`RegionFun`), cualquier incógnita con su unidad (voltaje, temperatura, potencial magnético), varias ecuaciones juntas o por turnos, y el paso escrito aparte: `Steady`, `Harmonic`, `Transient`, `Modes` e `Iterate`. También un valor constante pero desconocido en un borde (`v(Der) == const`), bordes periódicos, la reacción total (`reaction(v; Der)`) y el aro que alcanza el infinito (`InfiniteShell`). Lo que ya se exportaba, barras y placas de un solo relleno, sale igual. Ejemplo: `microcinta-onelab.acad`.
 - **Exportar a ONELAB, placas**: esfuerzos y deformaciones de una pieza plana. La región es un relleno con nombre, la ecuación se escribe con vectores y matrices (`ε(w)^T*D*ε(u)*t`) y los apoyos y las cargas van en puntos o en bordes. Da mapas, el valor en un punto (`σ(T)`) y el máximo con su lugar (`max(vm)`). Ejemplo: `placa-onelab.acad`.
 - **Rellenos con nombre**: el campo **Nombre** está en las propiedades del relleno, y el árbol de elementos lo muestra.
 - **Exportar a ONELAB**: de un dibujo con su ecuación escrita sale un `.zip` con el `.geo` (Gmsh) y el `.pro` (GetDP), listo para la web app de ONELAB. Por ahora resuelve barras rectas que trabajan a lo largo de su eje. Ejemplo: `grua-onelab.acad`.

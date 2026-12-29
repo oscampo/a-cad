@@ -457,13 +457,19 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
   **Guardarlas**: `num2str(o; "exacto")` de una instancia o de una lista da el texto de su constructor (con los atributos agregados por `append`); se guarda con `wfile(num2str(L; "exacto"); datos)` y se recupera con `L:str2num(rfile(datos))`, con las clases definidas en el dibujo.
 
-- **`UnknownFun(región; unidad)`**: La función incógnita de un modelo de elementos finitos, para **Exportar a ONELAB** (capítulo Archivo y exportación): el desplazamiento de cada punto de un grupo de barras o de una placa (un relleno con nombre). La unidad se escribe con un 1, una por componente. Se define así: `u:UnknownFun(Barras; [1'mm; 1'mm])`.
+- **`UnknownFun(región; unidad; tipo)`**: La función incógnita de un modelo de elementos finitos, para **Exportar a ONELAB** (capítulo Archivo y exportación): lo que se busca en cada punto de una región con nombre (un relleno o un grupo), o de varias, `[Aire; Sustrato]`. La unidad se escribe con un 1, una por componente. Se define así: `u:UnknownFun(Barras; [1'mm; 1'mm])` o `v:UnknownFun(Aire; 1'V)`. El tipo es opcional: `"edge"` o `"region"`.
 
-- **`TestFun(incógnita)`**: La función de prueba de una incógnita: el desplazamiento imaginario que multiplica cada término de la ecuación. Se define así: `w:TestFun(u)`.
+- **`TestFun(incógnita)`**: La función de prueba de una incógnita: la función cualquiera que multiplica cada término de la ecuación. Se define así: `w:TestFun(u)`.
 
-- **`FEModel(ecuación; apoyos; resultados; escala)`**: Junta lo que se exporta a ONELAB: `m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)`. La ecuación, los apoyos y los resultados son fórmulas (`c1::u(A) == 0`). Lo que está mal escrito da ⚠ en la fórmula que lo causa.
+- **`RegionFun([regiones]; [valores])`**: Un dato que cambia de una región a otra, por ejemplo el material: `k:RegionFun([Aire; Sustrato]; [ε_{0}; 9.8*ε_{0}])`. Lleva un valor por región.
 
-  `UnknownFun`, `TestFun` y `FEModel` solo valen a la derecha de una definición, no dentro de otra expresión. Si tu dibujo ya tiene una clase, una función o una variable con uno de esos nombres, manda la tuya.
+- **`InfiniteShell(aro; R1; R2)`**: Un aro que representa todo lo que hay más allá, hasta el infinito. Es un relleno entre dos círculos con el mismo centro, de radios `R1` y `R2`: `Inf:InfiniteShell(Aro; 4'cm; 6'cm)`. Se usa como una región más.
+
+- **`Steady(ec)`, `Harmonic(ec; f)`, `Transient(ec; [t0; t1]; dt)`, `Modes(ec; n)`, `Iterate(paso; tol; máx)`**: Cómo se resuelve la ecuación de un modelo: sin cambios en el tiempo, a una frecuencia, paso a paso en el tiempo, los primeros `n` modos propios, o repitiendo hasta que el resultado cambie menos que `tol` (para ecuaciones no lineales). Una lista de ecuaciones se resuelve junta: `Steady([E1; E2])`. Una lista de pasos, por turnos: `[Steady(E1); Steady(E2)]`.
+
+- **`FEModel(paso; condiciones; resultados; escala)`**: Junta lo que se exporta a ONELAB: `m:FEModel(Ec; [c1; c2]; [N; u(B)]; 1/10)`. El primer dato es una ecuación o un paso, como `Transient(Ec; [0; 10's]; 1's)`. La ecuación, las condiciones y los resultados son fórmulas (`c1::u(A) == 0`). Lo que está mal escrito da ⚠ en la fórmula que lo causa.
+
+  `UnknownFun`, `TestFun`, `FEModel` y los demás objetos de modelos solo valen a la derecha de una definición, no dentro de otra expresión. Si tu dibujo ya tiene una clase, una función o una variable con uno de esos nombres, manda la tuya.
 
 - **`error("mensaje")`**: Detiene el cálculo con ese mensaje. Sirve para validar lo que recibe una función: `else: error("solo se admite T, L o R")`. El mensaje sale marcado en el texto, con el nombre de la función.
 

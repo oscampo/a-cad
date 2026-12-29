@@ -213,12 +213,13 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 
 ## Exportar a ONELAB
 
-![ONELAB](icons/onelab.svg) **ONELAB (.zip)** pasa un dibujo y su ecuación a [ONELAB](https://onelab.info), un programa libre de elementos finitos. El `.zip` trae dos archivos: el `.geo` (la forma, para Gmsh) y el `.pro` (la ecuación, para GetDP). Por ahora resuelve dos casos, en 2D: **barras rectas que trabajan a lo largo de su eje** y **placas**, es decir, los esfuerzos y las deformaciones de una pieza plana.
+![ONELAB](icons/onelab.svg) **ONELAB (.zip)** pasa un dibujo y su ecuación a [ONELAB](https://onelab.info), un programa libre de elementos finitos. El `.zip` trae dos archivos: el `.geo` (la forma, para Gmsh) y el `.pro` (la ecuación, para GetDP). Trabaja en 2D. La ecuación la escribes tú, así que sirve para barras, placas, calor, electricidad, magnetismo o varias a la vez.
 
 **Ejemplos:**
 
 - Barras: [Abrir el ejemplo](../ejemplos/grua-onelab.acad), una grúa de pared con dos barras.
 - Placa: [Abrir el ejemplo](../ejemplos/placa-onelab.acad), una placa con un agujero.
+- Dos materiales: [Abrir el ejemplo](../ejemplos/microcinta-onelab.acad), la capacitancia de una línea de cobre sobre un sustrato.
 
 ### Cómo se abre
 
@@ -227,7 +228,7 @@ El archivo sale en dos grupos, "corte" y "marcado". No salen cotas, textos, punt
 
 ### Qué lleva el dibujo
 
-Esta sección y la siguiente explican las barras. Lo que cambia en una placa está en [Placas](#placas).
+Esta sección y la siguiente explican las barras. Lo que cambia en una placa está en [Placas](#placas), y lo demás en [Otras ecuaciones](#otras-ecuaciones).
 
 - **Barras**: líneas dentro de un grupo con nombre, por ejemplo `Barras`. Una línea es una barra; donde se unen, comparten el punto.
 - **Puntos con nombre**: los que llevan un apoyo, una carga o un resultado, por ejemplo `A`, `B` y `C`.
@@ -279,7 +280,37 @@ La región del modelo es un **relleno con nombre**. Lo rellenado es material, y 
 
 **Qué tan exacto es.** Depende de la malla. En el panel de ONELAB, **Malla** tiene dos datos: el tamaño de los elementos y cuántos caben en una vuelta de un arco. En el ejemplo, el esfuerzo junto al agujero queda a menos de 1 % de la fórmula de manual. Para otra pieza, repite el cálculo con elementos más pequeños: si el valor casi no cambia, sirve. Si sigue subiendo, está en una esquina que entra en el material, en el extremo de un borde fijo o en una fuerza aplicada en un punto. Ahí el esfuerzo no tiene un valor. Una esquina se resuelve redondeándola con un arco; en los otros dos casos, lee el esfuerzo lejos de ese sitio.
 
-**Qué no hace todavía:** una presión perpendicular a un borde curvo, una carga que cambia a lo largo del borde, dos materiales, una placa que se dobla fuera de su plano y piezas en 3D.
+**Qué no hace todavía:** una presión perpendicular a un borde curvo, una placa que se dobla fuera de su plano y piezas en 3D.
+
+### Otras ecuaciones
+
+Nada está atado a una física: cambian las regiones, la unidad de la incógnita y la ecuación. Estas son las piezas que se agregan a las anteriores.
+
+| Parte | Ejemplo | Regla |
+|---|---|---|
+| Varias regiones | `v:UnknownFun([Aire; Sustrato]; 1'V)` | Cada región es un relleno con nombre. Dos regiones vecinas comparten el borde y ninguna se encima en otra: si una va dentro de otra, el relleno de afuera la lleva como agujero. |
+| Material por región | `k:RegionFun([Aire; Sustrato]; [ε_{0}; 9.8*ε_{0}])` | Un valor por región, en el mismo orden. |
+| Incógnita | `T:UnknownFun(Pieza; 1'K)` | Un número, o un vector como `[0; 0; 1'Wb/m]`. Un 0 quita esa componente. |
+| Operadores | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` es el producto punto y `×` el producto cruz. |
+| Condiciones | `v(Der) == 1'V`, `v(Der) == const` | `const` es un valor igual en todo el borde, que se calcula. `v(Arriba) == v(Abajo)` repite un borde en el otro. `T(Pieza; 0) == 293'K` es el valor inicial. |
+| Hasta el infinito | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | Un relleno entre dos círculos con el mismo centro. Se usa como una región más. Los radios se comparan con el dibujo. |
+| Resultados | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` da el total que entra por un borde con valor fijo: la corriente, la carga, el calor o la fuerza. |
+
+El primer dato de `FEModel` dice cómo se resuelve:
+
+| Paso | Qué hace |
+|---|---|
+| `Steady(Ec)` | Sin cambios en el tiempo. Es lo mismo que escribir solo `Ec`. |
+| `Harmonic(Ec; 50'Hz)` | A una frecuencia. La unidad imaginaria es `1i`, y un valor sale con su parte real y su parte imaginaria. |
+| `Transient(Ec; [0; 10's]; 1's)` | Paso a paso en el tiempo: el intervalo y lo que dura cada paso. |
+| `Modes(Ec; 6)` | Los primeros modos propios y su frecuencia. La ecuación lleva `deriv(u; t; 2)`. |
+| `Iterate(Steady(Ec); 1e-6; 30)` | Repite hasta que el resultado se estabiliza. Hace falta si el material depende de la incógnita. |
+
+Varias ecuaciones en una lista se resuelven juntas: `Steady([E1; E2])`. Varios pasos en una lista van uno después del otro: `[Steady(E1); Steady(E2)]`.
+
+- Antes de confiar en un modelo propio, pruébalo con un caso que tenga fórmula conocida. La app revisa las unidades y la forma, no si la ecuación describe lo que quieres.
+- En el borde entre dos materiales, un esfuerzo o un campo puede tener dos valores. Si pides el valor en un punto de ese borde, sale el de uno de los lados.
+- En `Modes`, los modos de una pieza sin apoyos y las frecuencias muy altas pueden necesitar otros datos de búsqueda: se cambian en el archivo `eigen.par` del `.zip`.
 
 ### Código de GetDP
 

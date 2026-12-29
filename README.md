@@ -51,6 +51,7 @@ En la carpeta [`ejemplos/`](ejemplos/) hay dibujos listos para abrir. Descárgal
 | [`bioimpedancia.acad`](ejemplos/bioimpedancia.acad) | Qué es la bioimpedancia, en cuatro hojas carta: esquemas, el circuito equivalente, la ecuación de Cole y tres ejemplos. Los datos del segundo se editan y sus tres gráficas se recalculan. |
 | [`grua-onelab.acad`](ejemplos/grua-onelab.acad) | Una grúa de pared con dos barras y su ecuación escrita en el dibujo, lista para **Exportar → ONELAB** (elementos finitos). |
 | [`placa-onelab.acad`](ejemplos/placa-onelab.acad) | Una placa con un agujero, halada por un lado: el esfuerzo junto al agujero, con **Exportar → ONELAB**, frente a la fórmula de Heywood. |
+| [`microcinta-onelab.acad`](ejemplos/microcinta-onelab.acad) | Una línea de cobre sobre un sustrato: dos regiones con distinto material y la capacitancia por metro, con **Exportar → ONELAB**, frente a la fórmula de Hammerstad. |
 
 ## Documentación
 

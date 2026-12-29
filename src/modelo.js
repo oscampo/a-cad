@@ -5,9 +5,11 @@
 // Aqui se lee y se revisa lo escrito, sin mirar la forma del dibujo, para que el error salga al escribir; la forma y los archivos van en onelab.js.
 import * as X from './expr.js';
 import * as U from './units.js';
+import { grpLeaves } from './model.js';
 import { nameToId, NAMED } from './names.js';
 import { toAst } from './symbolic.js';
 import { splitArgs, wholeBracket } from './tvars.js';
+import { esClasico, revisaGeneral, revisaIncognita, OBJ_GEN } from './femdoc.js';
 
 export const XY = ['x', 'y'];
 export const EPS = new Set(['ε', 'ɛ', 'ϵ', 'eps', 'epsilon', 'varepsilon']);
@@ -34,13 +36,13 @@ export const ascii = (s) => s.replace(/[α-ωΑ-Ω]/g, (c) => G[c] ?? c).replace
 export const dimTxt = (d) => U.unitMsg(d);
 export const unidad = (s) => { try { return { n: s, ...U.parseUnit(s) }; } catch (e) { return falla(`No conozco la unidad «${s}».`); } };
 const dM = U.parseUnit('m').d, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const idDe = (doc, n) => nameToId(X.normName(n)) ?? (NAMED.some(([c]) => doc[c]?.[n]) ? n : null);
+export const idDe = (doc, n) => nameToId(X.normName(n)) ?? (NAMED.some(([c]) => doc[c]?.[n]) ? n : null);
 // Un nombre que no existe en ese punto. El mismo texto que el evaluador (tvars.js dice ademas si se define mas abajo), salvo que su definicion haya fallado.
 let MALOS = new Set();
 const noRec = (n) => falla(MALOS.has(X.normName(n)) ? `«${n}» tiene un error: corrígelo primero` : `No reconozco «${n}» (no hay una variable con ese nombre)`);
 
 // ---- 1. Los objetos
-const OBJ = ['UnknownFun', 'TestFun', 'FEModel'], INI = /^\s*(UnknownFun|Unknown|TestFun|FEModel)\s*\(/i; // «Unknown» fue el nombre de UnknownFun por unas horas: se reconoce para decirlo
+const OBJ = ['UnknownFun', 'TestFun', 'FEModel', 'RegionFun', 'InfiniteShell', 'Steady', 'Harmonic', 'Transient', 'Modes', 'Iterate'], INI = /^\s*(UnknownFun|Unknown|TestFun|FEModel|RegionFun|InfiniteShell|Steady|Harmonic|Transient|Modes|Iterate)\s*\(/i; // «Unknown» fue el nombre de UnknownFun por unas horas: se reconoce para decirlo
 export const isModelo = (v) => v?.gen?.nat === true && v.gen.cls === 'FEModel';
 export const hasModelo = (expr) => /^\s*FEModel\s*\(/.test(String(expr ?? ''));
 // Lo que cambia la lectura de un modelo y no esta en el texto: que cotas son la magnitud de una flecha, y que rellenos hay (para la memoria de tvars.js)
@@ -54,35 +56,28 @@ function argsDe(expr, desde) {
   const s = expr.slice(desde, i - 1);
   return s.trim() ? splitArgs(s) : [];
 }
-// La unidad de la incógnita, una por componente: «[1'mm; 1'mm]» o «[1; 1]'mm», en fila o en columna (con coma decimal «[a; b]» es una fila). Que sea un vector lo dice esto, no la magnitud: la flecha de una membrana también se mide en mm y es un solo número.
-function unidadVec(s) {
-  const f = /^(\[.*\])\s*'\s*(.+)$/.exec(s), c = f && wholeBracket(f[1]) ? f[1] : wholeBracket(s) ? s : null;
-  const xs = c ? splitArgs(c.slice(1, -1), true).map((x) => (c === s ? x : `${x}'${f[2]}`)) : [s];
-  const dos = () => { const n = "1'" + (/^1\s*'\s*([^\s,;|]+)/.exec(xs[0])?.[1] ?? 'mm'), ej = `[${n}; ${n}]`; falla(`El desplazamiento tiene dos componentes, x y y. Escribe la unidad de cada una: ${ej}`); };
-  if (c && xs.length !== 2) dos();
-  const us = xs.map((x) => unidad((/^1\s*'\s*(.+)$/.exec(x) ?? falla(`La unidad de la incógnita se escribe con un 1 adelante, por ejemplo ${EJ.unidad}, y dice «${s}».`))[1]));
-  if (us.some((u) => !U.sameDim(u.d, dM))) falla('Por ahora la incógnita solo puede ser un desplazamiento: su unidad es una longitud, como mm.');
-  if (!c) dos();
-  if (us[0].f !== us[1].f) falla(`Las dos componentes de la incógnita van en la misma unidad, y dicen «${us[0].n}» y «${us[1].n}».`);
-  return us[0];
-}
 // El valor de «x:UnknownFun(…)», «x:TestFun(…)» o «x:FEModel(…)»; null si no es ninguno (o si el usuario ya tiene algo con ese nombre, tambien una variable, porque «k(3)» multiplica: lo suyo manda).
 // cur: las variables de ese punto de la lectura; malos: los nombres cuya definicion fallo. Un error lleva .at con el nombre de la formula que lo causa, si no es la propia definicion.
-export function modelDef(doc, expr, cur, malos) {
+export function modelDef(doc, expr, cur, malos, name = 'u') {
   const ini = INI.exec(String(expr ?? ''));
   if (!ini || own(cur, ini[1])) return null;
   MALOS = malos ?? new Set();
-  const cls = OBJ.find((n) => n.toLowerCase() === ini[1].toLowerCase()), a = argsDe(expr, ini[0].length);
+  const cls = OBJ.find((n) => n.toLowerCase() === ini[1].toLowerCase()); if (cls !== ini[1] && OBJ_GEN.includes(cls)) return null; // «modes(…)» en minúscula puede ser otra cosa
+  const a = argsDe(expr, ini[0].length);
   if (!a) return null;
   if (!cls) falla(`«${ini[1]}» ahora se llama «UnknownFun», por ejemplo u:${EJ.UnknownFun}`);
   if (cls !== ini[1]) falla(`«${ini[1]}» se escribe «${cls}»: las mayúsculas cuentan.`);
-  const obj = (f) => ({ str: expr.trim(), gen: { k: 'ob', cls, nat: true, f } });
+  const obj = (f, mas) => ({ str: expr.trim(), gen: { k: 'ob', cls, nat: true, f, arg: a.map((x) => x.trim()), ...mas } });
+  if (OBJ_GEN.includes(cls)) { if (!a.length || !a[0]) falla(`${cls} necesita sus datos entre paréntesis.`); return obj(Object.fromEntries(a.map((x, i) => [`arg${i + 1}`, { str: x.trim() }]))); }
   if (cls === 'UnknownFun') {
-    if (a.length !== 2 || !a[0] || !a[1]) falla(`UnknownFun lleva la región y la unidad, por ejemplo u:${EJ.UnknownFun}`);
-    const id = idDe(doc, a[0]) ?? falla(`No hay ningún grupo, contorno, línea o relleno que se llame «${a[0]}».`);
-    if (!['grps', 'ctrs', 'lines', 'hatches'].some((c) => doc[c]?.[id])) falla(`«${a[0]}» no es una línea, un grupo de líneas ni un relleno.`);
-    const un = unidadVec(a[1]);
-    return obj({ region: { str: a[0] }, unit: { mat: [[un.f], [un.f]], d: un.d, pu: un.n, pf: un.f } });
+    if (a.length < 2 || a.length > 3 || !a[0] || !a[1]) falla(`UnknownFun lleva la región y la unidad, por ejemplo u:${EJ.UnknownFun}`);
+    const id = wholeBracket(a[0]) || a.length > 2 ? null : idDe(doc, a[0]), nat = { nat: true, cls, arg: a.map((x) => x.trim()) };
+    if (!wholeBracket(a[0]) && !own(cur, X.normName(a[0])) && !idDe(doc, a[0])) falla(`No hay ningún grupo, contorno, línea o relleno que se llame «${a[0]}».`);
+    if (doc.pts?.[id]) falla(`«${a[0]}» no es una línea, un grupo de líneas ni un relleno.`);
+    const q = revisaIncognita(doc, X.normName(name), nat, cur);
+    // el desplazamiento de unas barras o de un solo relleno: lo exporta onelab.js, si la ecuación va sola
+    const plano = !!id && q.vec === 2 && q.comps.every(Boolean) && U.sameDim(q.d, dM) && !(doc.grps?.[id] && grpLeaves(doc, id).some((m) => m.k === 'ha')), un = q.un;
+    return obj({ region: { str: a[0] }, unit: q.vec ? { mat: q.comps.map((c) => [c ? un.f : 0]), d: un.d, pu: un.n, pf: un.f } : { v: un.f, d: un.d, pu: un.n, pf: un.f } }, { plano });
   }
   if (cls === 'TestFun') {
     if (a.length !== 1 || !a[0]) falla(`TestFun lleva el nombre de la incógnita, por ejemplo w:${EJ.TestFun}`);
@@ -90,7 +85,8 @@ export function modelDef(doc, expr, cur, malos) {
     if (cur[n].gen?.nat !== true || cur[n].gen.cls !== 'UnknownFun') falla(`«${a[0]}» no es una incógnita. Defínela antes, por ejemplo u:${EJ.UnknownFun}`);
     return obj({ unknown: { str: n } });
   }
-  const M = leeModelo(doc, a, cur);
+  if (a.length < 2 || a.length > 4 || !a[0]) falla(`FEModel lleva la ecuación, los apoyos, los resultados y la escala, por ejemplo m:${EJ.FEModel}`);
+  const M = esClasico(a, cur) ? leeModelo(doc, a, cur) : { esc: escalaDe(a[3], cur), general: revisaGeneral(doc, a, cur) };
   return obj({ equation: { str: a[0] }, supports: { str: a[1] }, results: { str: a[2] ?? '' }, scale: { v: M.esc, r: false } });
 }
 // «N:E_{al}*ε(u)» con un solo «:»: el evaluador no sabe qué es ε(u) y su motivo despista. Devuelve el motivo real, o null si la definicion no usa una incógnita.
@@ -102,7 +98,13 @@ export function modelHint(name, expr, cur) {
   return null;
 }
 // El modelo ya leido, para exportarlo
-export const modelOf = (doc, expr, cur) => leeModelo(doc, argsDe(expr, INI.exec(expr)[0].length), cur);
+export const modelArgs = (expr) => argsDe(expr, INI.exec(expr)[0].length);
+export const modelOf = (doc, expr, cur) => leeModelo(doc, modelArgs(expr), cur);
+export function escalaDe(s, cur) {
+  if (!s) return 1;
+  if (s.includes(':')) falla(`La escala se escribe como una división: ${s.replace(/\s*:\s*/, '/')}`);
+  const r = X.evalExpr(s, { vars: cur }); return r.dim || !(r.value > 0) ? falla('La escala es un número mayor que cero y sin unidad, por ejemplo 1/10.') : r.value;
+}
 
 // ---- 2. Las fórmulas: una suma de términos «k · u · w», con su magnitud
 // Devuelve { u, w, uUn, reg, rid, placa, sueltas, esc, escTxt, ecTxt, ec, dE, cond, res, par, cargas, cte, fijas, bordes, muestras, id, nomP }. Un punto va por su id (pt); nomP dice cómo lo llama el modelo.
@@ -121,11 +123,7 @@ function leeModelo(doc, args, cur) {
     const src = cur[n].fn.body; if (src.includes('::')) con(n, () => falla('Hay dos fórmulas en el mismo renglón: deja una por renglón.'));
     return { n: s, at: n, src };
   };
-  let esc = 1;
-  if (args[3]) {
-    if (args[3].includes(':')) falla(`La escala se escribe como una división: ${args[3].replace(/\s*:\s*/, '/')}`);
-    const r = X.evalExpr(args[3], { vars: cur }); esc = r.dim || !(r.value > 0) ? falla('La escala es un número mayor que cero y sin unidad, por ejemplo 1/10.') : r.value;
-  }
+  const esc = escalaDe(args[3], cur);
 
   // nombres de GetDP: letras sin acento, griegas con su nombre
   const usados = new Map(), hechos = new Map();

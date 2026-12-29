@@ -90,7 +90,7 @@ import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
 // Los dibujos de ejemplo de las guias (ejemplos/guias/ y dos de ejemplos/): se cargan solo cuando se abren
-const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad', '../ejemplos/placa-onelab.acad'], { query: '?raw', import: 'default' });
+const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad', '../ejemplos/placa-onelab.acad', '../ejemplos/microcinta-onelab.acad'], { query: '?raw', import: 'default' });
 import { search, snippet, wordsOf, norm as helpNorm } from './helpsearch.js';
 import { colorPicker } from './colorpicker.js';
 import { lineLock, lockConstraints, originsOfPoint, originsOfSnap } from './lock.js';
@@ -8716,7 +8716,7 @@ $('fDxf').onclick = () => { const s = exportDXF(doc, view.s, { dims: opts.dims, 
 $('fOnelab').onclick = () => {
   let r = null, msg = '';
   try { r = exportOnelab(doc); } catch (e) { msg = e.message; }
-  const save = () => saveFile('zip', '', () => { const n = onelabBase(opts.fileBase), f = exportOnelab(doc, n); return new Blob([zipStore([[n + '.geo', f.geo], [n + '.pro', f.pro]])], { type: 'application/zip' }); });
+  const save = () => saveFile('zip', '', () => { const n = onelabBase(opts.fileBase), f = exportOnelab(doc, n); return new Blob([zipStore([[n + '.geo', f.geo], [n + '.pro', f.pro], ...(f.mas ?? [])])], { type: 'application/zip' }); });
   if (r && !r.avisos.length) { save(); return; }
   $('oneTitle').textContent = r ? 'Revisa esto antes de exportar' : 'No se puede exportar a ONELAB';
   $('oneMsg').replaceChildren(...(r ? r.avisos : [msg]).map((t) => { const p = document.createElement('p'); p.textContent = t; return p; }));

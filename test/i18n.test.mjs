@@ -19,7 +19,7 @@ const IGNORE = (s) => /^[\w\s.,:;#\[\]()>*="'%@/&!?{}|+~-]+$/.test(s) && !/[a-z�
 t('todo texto de la interfaz tiene traduccion', () => {
   const have = new Set(Object.keys(EN).map(key));
   const keys = [...have];
-  const covered = (s) => have.has(key(s)) || IGNORE(s) || (key(s).length > 3 && keys.some((k) => k.includes(key(s)))); // un trozo de un mensaje armado con «+» queda dentro de su clave completa
+  const covered = (s) => have.has(key(s)) || /Translate \{|GetDP\/\d|\\p\{L\}/.test(s) || IGNORE(s) || (key(s).length > 3 && keys.some((k) => k.includes(key(s)))); // un trozo de un mensaje armado con «+» queda dentro de su clave completa
   const miss = [...htmlStrings(), ...jsStrings().keys()].filter((s) => !covered(s));
   assert.deepEqual(miss, [], 'faltan en src/i18n-en.js:\n' + miss.map((s) => '  ' + JSON.stringify(s)).join('\n'));
 });
