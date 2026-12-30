@@ -1,9 +1,9 @@
 // Mapas y flechas en una gráfica: fórmulas de x e y, y campos de femsolve.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bandas, zona, rejilla, nivel, borde, ubica, colorDe } from '../src/campos.js';
+import { bandas, zona, rejilla, nivel, borde, ubica, escalaMapa, colorDe } from '../src/campos.js';
 import { leePos, empacaMapas, mallaDe, campoDe } from '../src/femmapa.js';
-import { computeGraph, parseSeries, graphVarGroups } from '../src/graphs.js';
+import { computeGraph, withSpec, parseSeries, graphVarGroups } from '../src/graphs.js';
 import { exportOnelab } from '../src/onelab.js';
 import { guardarFem } from '../src/femresult.js';
 import { textVars } from '../src/params.js';
@@ -39,6 +39,27 @@ for (const [a, b] of [[-3, 7], [1e-9, 5e-9], [99, 101], [-1e6, 2.3e7]]) { const 
 assert.equal(colorDe(0), '#440154'); assert.equal(colorDe(1), '#fde725'); assert.equal(colorDe(NaN > 1 ? 1 : 5), '#fde725');
 
 // --- cómo se escribe
+for (const palette of ['jet', 'hot', 'coolwarm', 'gray', 'viridis']) {
+  const base = 'Map(S.vm; 50*S.u)=0..10..50 @x2 y2', expr = withSpec(base, { palette });
+  assert.equal(expr, 'Map(S.vm; 50*S.u)=0..10..50 "' + palette + '" @x2 y2');
+  assert.equal(parseSeries(expr).style.palette, palette);
+  assert.equal(withSpec(expr, { palette: '' }), base);
+}
+assert.throws(() => parseSeries('Map(x) "rainbow"'), /Paletas/);
+assert.throws(() => parseSeries('x vs t "jet"'));
+assert.equal(colorDe(0, 'hot'), '#000000');
+assert.equal(colorDe(1, 'hot'), '#ffffff');
+assert.equal(colorDe(0.5, 'gray'), '#808080');
+assert.equal(colorDe(0.5, 'coolwarm'), '#ffffff');
+for (const L of [[-2, 1, 8], [-6, -1], [1, 3], [-1, 0, 4], [0, 5], [-5, 0]]) {
+  const e = escalaMapa(L, 'coolwarm', L[0], L.at(-1));
+  e.colores.forEach((c, k) => {
+    const signo = Math.sign(e.L[k] + e.L[k + 1]);
+    assert.equal(Math.sign(parseInt(c.slice(1, 3), 16) - parseInt(c.slice(5), 16)), signo);
+    assert.equal(c === '#ffffff', signo === 0);
+  });
+}
+
 assert.deepEqual(parseSeries('Map(S.vm; 50*S.u)=0..20..300'), { field: 'S.vm', capa: 'Map', mueve: '50*S.u', levels: '0..20..300', ax: 'x1', ay: 'y1' });
 assert.equal(parseSeries('Arrows(S.E_{c}) "r"').style.color, 'r');
 assert.equal(parseSeries('S.v=[1,2]').field, 'S.v');
@@ -54,6 +75,13 @@ const mapaDe = (D) => D.series.find((s) => s.mapa)?.mapa;
   assert.equal(D.error, null); assert.ok(D.series[0].mapa, 'el color va debajo aunque se escriba después');
   const m = mapaDe(D); assert.equal(m.hi, 200); assert.ok(m.lo >= 0 && m.lo < 0.1); assert.equal(D.equal, false);
   assert.ok(grafica(doc, ['Map(x)'], { equal: true }).equal);
+  const frio = mapaDe(grafica(doc, ['Map(x-2) "coolwarm"']));
+  assert.ok(frio.cero.flat().every(([x]) => Math.abs(x - 2) < 1e-8));
+  const blanco = frio.bandas.findIndex(b => b.color === '#ffffff');
+  assert.equal(frio.L[blanco], 0);
+  assert.equal(frio.L[blanco + 1], 0);
+  const plano = mapaDe(grafica(doc, ['Map(0*x) "coolwarm"']));
+  assert.equal(plano.bandas.filter(b => b.lazos.length).at(-1).color, '#ffffff');
   const f = D.series.find((s) => s.flechas).flechas.l;
   assert.ok(f.every(([x, y, a, b, r]) => Math.abs(a * x + b * y) < 1e-9 && r <= 1 && r > 0), 'cada flecha es perpendicular al radio');
   assert.ok(D.field && D.generic, 'al mover la ventana se vuelve a calcular');
@@ -96,6 +124,8 @@ const V = [[0, 9, 9], [11, 11, 0], [50, 60, 60], [50, 60, 50]];
   assert.deepEqual(D.win.x1.map(Math.round), [100, 310], 'sin margen a la izquierda: la esquina de la pieza es el cruce de los ejes');
   assert.ok(D.series.find((s) => s.flechas).label.includes('mm'));
   assert.equal(D.series.filter((s) => s.level !== undefined).length, 2);
+  assert.equal(mapaDe(grafica(a, ['Map(S.vm; 50*S.u) "jet"'])).bandas[0].color, colorDe(0, 'jet'));
+  assert.equal(grafica(a, ['Map(S.σ_(1)) "coolwarm"']).error, null);
   const def = grafica(a, ['Map(S.vm; 50*S.u)']);
   assert.ok(Math.abs(Math.max(...mapaDe(def).bandas[0].lazos.flat().map((p) => p[0])) - 330) < 0.05 /* el .pos de prueba va de 100 a 300 mm */, 'S.u en mm, por 50');
   assert.deepEqual(def.series.filter((s) => s.fina).map((s) => s.line), ['--', '-']);

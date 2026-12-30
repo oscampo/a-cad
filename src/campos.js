@@ -2,10 +2,43 @@
 // Malla: { n, xy: [x0, y0, x1, y1…], t: [a, b, c…] }; z: un valor por vértice, o NaN donde el campo no existe.
 import { stitch } from './contour.js';
 
-const VIR = ['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725'].map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)));
-export function colorDe(f) { // 0..1: del morado al amarillo; se distingue también en gris y con daltonismo
-  const t = Math.min(1, Math.max(0, f)) * 10, i = Math.min(9, Math.floor(t));
-  return '#' + VIR[i].map((a, k) => Math.round(a + (VIR[i + 1][k] - a) * (t - i)).toString(16).padStart(2, '0')).join('');
+// La primera paleta conserva los colores de los dibujos sin estilo.
+const paletas = {
+  viridis: ['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725'],
+  jet: ['#000080', '#0000ff', '#00bfff', '#00ff80', '#80ff00', '#ffff00', '#ff8000', '#ff0000', '#800000'],
+  hot: ['#000000', '#ff0000', '#ffff00', '#ffffff'],
+  coolwarm: ['#3b4cc0', '#8db0fe', '#ffffff', '#f4987a', '#b40426'],
+  gray: ['#000000', '#ffffff']
+};
+export const PALETAS = Object.keys(paletas);
+const rgb = Object.fromEntries(PALETAS.map(n => [n, paletas[n].map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)))]));
+export function colorDe(f, nombre = 'viridis') {
+  const p = rgb[nombre], n = p.length - 1;
+  const t = Math.min(1, Math.max(0, f)) * n, i = Math.min(n - 1, Math.floor(t));
+  return '#' + p[i].map((a, k) => Math.round(a + (p[i + 1][k] - a) * (t - i)).toString(16).padStart(2, '0')).join('');
+}
+
+// Los límites de una banda pueden ser irregulares. En la escala divergente
+// importa el valor físico, no la posición de la banda en la lista.
+export function escalaMapa(limites, nombre, lo, hi) {
+  const L = limites.slice(), diverge = nombre === 'coolwarm';
+  if (diverge && Math.min(lo, L[0]) <= 0 && Math.max(hi, L.at(-1)) >= 0) {
+    // Dos límites iguales reservan el blanco para z = 0, incluso en zonas
+    // planas. La siguiente capa empieza estrictamente por encima de cero.
+    // Si el recorte manual excluye un signo, no darle el color opuesto.
+    if (lo < 0 && L[0] >= 0) L.unshift(lo);
+    if (hi > 0 && L.at(-1) <= 0) L.push(hi);
+    if (!L.includes(0)) L.push(0);
+    L.push(0);
+    L.sort((a, b) => a - b);
+  }
+  const n = L.length - 1, rango = Math.max(Math.abs(L[0]), Math.abs(L[n])) || 1;
+  const colores = L.slice(0, n).map((a, i) => {
+    if (!diverge) return colorDe(n > 1 ? i / (n - 1) : 0.5, nombre);
+    const v = (a + L[i + 1]) / 2;
+    return colorDe(0.5 + 0.5 * v / rango, nombre);
+  });
+  return { L, colores };
 }
 // Límites de las bandas entre lo y hi: múltiplos de un paso redondo, unas 8 a 14 bandas. El primero queda en lo o debajo.
 export function bandas(lo, hi, max = 14) {
@@ -21,7 +54,7 @@ export function rejilla(xs, ys) {
 }
 // El contorno de la parte de la malla donde z >= c, en lazos cerrados. Los lados que comparten dos triángulos se cancelan, así quedan pocos
 // puntos y no se ven costuras. Las bandas se pintan una sobre otra: cada una cubre todo lo que está por encima de su límite.
-export function zona(m, z, c) {
+export function zona(m, z, c, estricto = false) {
   const { xy, t, n } = m, cortes = new Map(), pts = [], lados = new Map();
   const corte = (a, b) => {
     const k = a < b ? a * n + b : b * n + a; let i = cortes.get(k);
@@ -33,7 +66,7 @@ export function zona(m, z, c) {
     let T = [t[i], t[i + 1], t[i + 2]];
     if (T.some((v) => !Number.isFinite(z[v]))) continue;
     if ((xy[2 * T[1]] - xy[2 * T[0]]) * (xy[2 * T[2] + 1] - xy[2 * T[0] + 1]) < (xy[2 * T[1] + 1] - xy[2 * T[0] + 1]) * (xy[2 * T[2]] - xy[2 * T[0]])) T = [T[0], T[2], T[1]];
-    const s = T.map((v) => z[v] >= c); if (!s.some(Boolean)) continue;
+    const s = T.map((v) => estricto ? z[v] > c : z[v] >= c); if (!s.some(Boolean)) continue;
     const P = [];
     T.forEach((v, k) => { const w = T[(k + 1) % 3]; if (s[k]) P.push(v); if (s[k] !== s[(k + 1) % 3]) P.push(corte(v, w)); });
     P.forEach((p, k) => lado(p, P[(k + 1) % P.length]));
