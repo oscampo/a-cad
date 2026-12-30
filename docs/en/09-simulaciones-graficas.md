@@ -1,4 +1,4 @@
-<!-- es: b07c648183 -->
+<!-- es: f064483f82 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -175,9 +175,10 @@ femsolve maps support lines and surfaces, including mixed meshes, for `Steady`, 
 
 In the [two-bar crane](../../ejemplos/grua-1d.acad), `Map(S.N) "coolwarm 9px"` shows axial force. The bars share a node and each retains its own force there. The red bar is in tension and the blue bar in compression.
 
-- **Width.** Choose between 1 and 40 pixels in the graph styles. The default is 6 and stays fixed while zooming. This setting only affects lines.
+- **Width.** Choose between 1 and 40 pixels in the graph styles. The default is 6 and stays fixed while zooming. This setting only affects lines. A thin outline separates them from the background, so a white color is also visible.
 - **Color and deformation.** Color bands use linear interpolation between consecutive samples. `Map(norm(S.u); 100*S.u) "jet"` magnifies displacement by a factor of 100. The original shape is dashed. `Arrows(S.u)` places arrows along the elements.
-- **Diagram.** `Diagram(S.N)` plots a scalar field perpendicular to each element. Going from the first endpoint to the second in the mesh, positive values appear on the left. Labels show sample extrema. The automatic maximum height is 15% of the model size. `Diagram(S.N; 120) "r"` sets this height to 120 mm and uses red. A negative height flips the side.
+- **Diagram.** `Diagram(S.N)` plots a scalar field perpendicular to each element. Positive values go up, to the left on a vertical line and outward on a closed curve, no matter which way you drew the line. Each bar carries its sign, `+` or `-`, and the largest and smallest values are written. The automatic maximum height is 15% of the model size. `Diagram(S.N; 120) "r"` sets this height to 120 mm and uses red. A negative height flips the side.
+- **Levels.** `S.T=[50, 70]` marks with a circle the points of the line that have those values.
 - **Other fields.** You can also plot the temperature along a conductor with `Map(S.T) "hot"` or `Diagram(S.T)` if the model requests the field `T`. The results list may contain maps alone.
 
 ### Axes and window

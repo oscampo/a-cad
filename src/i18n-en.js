@@ -2717,6 +2717,8 @@ export const EN = {
   "Grosor de líneas 1D": "1D line width",
   "Campos: color, flechas y diagramas": "Fields: color, arrows and diagrams",
   "Pide un valor o un mapa compatible en FEModel.": "Request a value or a supported map in FEModel.",
+  "ningún nivel cae dentro de las líneas: usa Map o Diagram": "no level falls within the lines: use Map or Diagram",
+  "«{0}»: ningún nivel cae dentro de las líneas: usa Map o Diagram": "«{0}»: no level falls within the lines: use Map or Diagram",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

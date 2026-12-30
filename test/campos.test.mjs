@@ -1,7 +1,7 @@
 // Mapas y flechas en una gráfica: fórmulas de x e y, y campos de femsolve.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bandas, zona, rejilla, nivel, borde, ubica, escalaMapa, colorDe } from '../src/campos.js';
+import { diagrama, cortesLinea, bandas, zona, rejilla, nivel, borde, ubica, escalaMapa, colorDe } from '../src/campos.js';
 import { leePos, empacaMapas, mallaDe, campoDe } from '../src/femmapa.js';
 import { computeGraph, withSpec, parseSeries, graphVarGroups } from '../src/graphs.js';
 import { exportOnelab } from '../src/onelab.js';
@@ -215,7 +215,10 @@ $EndElementNodeData
   assert.deepEqual(di.pts[1], [0, -80]);
   assert.equal(di.tags[0].x, 500);
   assert.deepEqual(di.pts[6], [880, 0]);
-  assert.deepEqual(di.tags.map(t => t.text), ['-4', '6']);
+  assert.deepEqual(di.tags.map(t => t.text), ['-4', '6', '−', '+']);
+  assert.deepEqual([di.tags[2].x, di.tags[2].y], [250, -80 / 2], 'el signo, a un cuarto de la barra y a la mitad de su altura');
+  const niv = grafica(d, ['S.σ=[-1, 1]']); assert.equal(niv.error, null); assert.deepEqual(niv.series.filter((s) => s.level !== undefined).map((s) => [s.level, s.pts, s.marker]), [[-1, [[250, 0]], 'o'], [1, [[750, 0]], 'o']], 'en una línea, un nivel es un punto');
+  assert.match(grafica(d, ['S.N']).error, /ningún nivel cae dentro de las líneas/, 'una fuerza constante en cada barra no cruza ninguno');
   assert.match(grafica(d, ['Diagram(S.u)']).error, /vector/);
   assert.match(grafica(d, ['Diagram(S.N; 0)']).error, /amplitud/);
   assert.match(grafica(d, ["Diagram(S.N; 1's)"]).error, /longitud/);
@@ -223,5 +226,20 @@ $EndElementNodeData
   assert.equal(mallaDe(mixto).t.length, 12);
   assert.equal(mallaDe(mixto).lineas.length, 4);
   assert.ok(Number.isNaN(campoDe(mixto, 3)[0].v[0]));
+}
+// El lado de un diagrama no depende de hacia dónde se dibujó la línea
+{
+  const linea = (P, z, pares) => ({ m: { xy: P.flat(), lineas: pares }, z }), pts = (P, z, pares, a = 10) => { const { m } = linea(P, z, pares); return diagrama(m, z, a).pts.filter((p) => Number.isFinite(p[0])); };
+  const lados = (P, z, pares) => pts(P, z, pares).filter((_, i) => i % 4 === 1 || i % 4 === 2).map((p) => p.map((v) => Math.round(v * 10) / 10)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  assert.deepEqual(lados([[0, 0], [100, 0]], [5, 5], [0, 1]), [[0, 10], [100, 10]], 'positivo hacia arriba');
+  assert.deepEqual(lados([[0, 0], [100, 0]], [5, 5], [1, 0]), [[0, 10], [100, 10]], 'aunque se dibuje al revés');
+  assert.deepEqual(lados([[0, 0], [0, 100]], [5, 5], [1, 0]), [[-10, 0], [-10, 100]], 'en una vertical, a la izquierda');
+  const n = 48, C = Array.from({ length: n }, (_, i) => [100 * Math.cos(2 * Math.PI * i / n), 100 * Math.sin(2 * Math.PI * i / n)]), uno = C.map(() => 1);
+  for (const orden of [(i) => [i, (i + 1) % n], (i) => [(i + 1) % n, i], (i) => (i % 2 ? [i, (i + 1) % n] : [(i + 1) % n, i])]) { // un aro: siempre hacia afuera
+    const p = pts(C, uno, C.flatMap((_, i) => orden(i))).filter((_, i) => i % 4 === 1 || i % 4 === 2); assert.equal(p.length, 2 * n); assert.ok(p.every(([x, y]) => Math.hypot(x, y) > 105), 'aro');
+  }
+  const signos = diagrama({ xy: [0, 0, 100, 0], lineas: [0, 1] }, [-3, 1], 10).tags.slice(2); assert.deepEqual(signos.map((t) => t.text), ['−', '+']); assert.ok(signos[0].x < 75 && signos[0].y < 0 && signos[1].x > 75 && signos[1].y > 0, 'cada parte con su signo');
+  assert.deepEqual(diagrama({ xy: [0, 0, 100, 0], lineas: [0, 1] }, [0, 0], 10).tags.map((t) => t.text), ['0']);
+  assert.deepEqual(cortesLinea({ xy: [0, 0, 100, 0, 100, 0, 200, 0], lineas: [0, 1, 2, 3] }, [0, 10, 10, 20], 10).map((p) => p.slice(0, 2)), [[100, 0]], 'un nivel justo en un nodo se marca una vez');
 }
 console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas y malla mixta');

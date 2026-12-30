@@ -141,33 +141,82 @@ export function bandasLinea(m, z, L, colores) {
   return trazos;
 }
 
-// Positivo a la izquierda al recorrer la línea en el sentido de la malla.
-// La amplitud elegida (mm) corresponde al mayor valor absoluto de la serie.
+// Las líneas en tiras: tramos que siguen uno tras otro sin quebrarse, como los de una aleta o un arco. Donde se juntan tres o más, o la línea
+// dobla más de 30°, empieza otra. Todos los tramos de una tira miran al mismo lado, sin importar hacia dónde se dibujó cada uno:
+// los positivos van hacia arriba, hacia la izquierda en una vertical y hacia afuera en una curva cerrada.
+export function tiras(m, z) {
+  const T = Array.from(tramos(m, z)); if (!T.length) return [];
+  const nudo = new Map(), clave = (t, fin) => { const i = fin ? t.b : t.a; return m.xy[2 * i] + ',' + m.xy[2 * i + 1]; }; // los elementos vecinos traen el mismo nodo de Gmsh
+  T.forEach((t, i) => { for (const f of [0, 1]) { const k = clave(t, f); if (!nudo.has(k)) nudo.set(k, []); nudo.get(k).push([i, f]); } });
+  const sigue = (i, f) => { // el tramo que continúa por el extremo f, y el extremo por el que entra
+    const l = nudo.get(clave(T[i], f)); if (l.length !== 2) return null;
+    const o = l[0][0] === i ? l[1] : l[0]; if (o[0] === i) return null;
+    const p = T[i], q = T[o[0]], s = (f ? 1 : -1) * (o[1] ? -1 : 1);
+    return s * (p.dx * q.dx + p.dy * q.dy) > 0.866 * p.len * q.len ? o : null;
+  };
+  const vuelta = (t) => ({ a: t.b, b: t.a, x: t.x + t.dx, y: t.y + t.dy, dx: -t.dx, dy: -t.dy, len: t.len });
+  const usado = new Set(), out = [];
+  for (let i = 0; i < T.length; i++) {
+    if (usado.has(i)) continue;
+    let n = i, f = 0, cierra = false; // hasta el comienzo de la tira
+    for (let o; (o = sigue(n, f));) { if (o[0] === i) { cierra = true; break; } n = o[0]; f = 1 - o[1]; }
+    if (cierra) { n = i; f = 0; }
+    let l = []; for (let o = [n, f]; o && !usado.has(o[0]); o = sigue(o[0], 1 - o[1])) { usado.add(o[0]); l.push(o[1] ? vuelta(T[o[0]]) : T[o[0]]); }
+    const p = l[0], q = l.at(-1), dx = q.x + q.dx - p.x, dy = q.y + q.dy - p.y;
+    const alReves = cierra ? l.reduce((s, t) => s + t.x * t.dy - t.y * t.dx, 0) > 0 : Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0;
+    out.push(alReves ? l.map(vuelta).reverse() : l);
+  }
+  return out;
+}
+
+// La amplitud elegida (mm) corresponde al mayor valor absoluto de la serie. Cada parte con un solo signo lleva su + o su -.
 export function diagrama(m, z, amplitud) {
-  const barras = Array.from(tramos(m, z));
+  const T = tiras(m, z), barras = T.flat();
   if (!barras.length) throw Error('Diagram necesita un campo de elementos lineales.');
   let min, max;
   for (const t of barras) for (const i of [t.a, t.b]) {
     if (!min || z[i] < z[min.i]) min = { t, i };
     if (!max || z[i] > z[max.i]) max = { t, i };
   }
-  const escala = amplitud / (Math.max(Math.abs(z[min.i]), Math.abs(z[max.i])) || 1);
-  const punta = (t, i) => [m.xy[2 * i] - t.dy / t.len * escala * z[i], m.xy[2 * i + 1] + t.dx / t.len * escala * z[i]];
+  const mayor = Math.max(Math.abs(z[min.i]), Math.abs(z[max.i])) || 1, escala = amplitud / mayor;
+  const en = (t, f, h) => [t.x + t.dx * f - t.dy / t.len * h, t.y + t.dy * f + t.dx / t.len * h], punta = (t, i) => en(t, i === t.b ? 1 : 0, escala * z[i]);
   const pts = [], tags = [];
   for (const t of barras) {
-    const { x, y, dx, dy, a, b } = t;
     if (pts.length) pts.push([NaN, NaN]);
-    pts.push([x, y], punta(t, a), punta(t, b), [x + dx, y + dy]);
+    pts.push([t.x, t.y], punta(t, t.a), punta(t, t.b), [t.x + t.dx, t.y + t.dy]);
   }
   for (const { t, i } of z[min.i] === z[max.i] ? [min] : [min, max]) {
-    let [x, y] = punta(t, i);
-    if (z[t.a] === z[t.b]) {
-      // Para un valor constante, colocar la etiqueta lejos de las uniones.
-      x += t.dx / 2; y += t.dy / 2;
-    }
+    // Para un valor constante, colocar la etiqueta lejos de las uniones.
+    const [x, y] = z[t.a] === z[t.b] ? en(t, 0.5, escala * z[i]) : punta(t, i);
     tags.push({ x, y, text: String(+z[i].toPrecision(5)) });
   }
+  for (const l of T) {
+    let parte = []; const cierra = () => {
+      if (!parte.length) return;
+      let s = parte.reduce((q, [t, u, v]) => q + t.len * (v - u), 0) / 4, k = 0; // a un cuarto de su largo: en la mitad puede ir el número
+      while (k < parte.length - 1 && s > parte[k][0].len * (parte[k][2] - parte[k][1])) { s -= parte[k][0].len * (parte[k][2] - parte[k][1]); k++; }
+      const [t, u] = parte[k], f = u + s / t.len, v = z[t.a] + (z[t.b] - z[t.a]) * f, h = Math.abs(v) / mayor; // si es muy bajo, el signo va encima y no dentro
+      const [x, y] = en(t, f, Math.sign(v) * amplitud * (h > 0.4 ? h / 2 : h + 0.2)); tags.push({ x, y, text: v > 0 ? '+' : '−' }); parte = [];
+    };
+    let antes = 0; const pon = (t, u, v, s) => { if (s !== antes) cierra(); antes = s; if (s) parte.push([t, u, v]); };
+    for (const t of l) {
+      const a = z[t.a], b = z[t.b];
+      if (a * b < 0) { const c = a / (a - b); pon(t, 0, c, Math.sign(a)); pon(t, c, 1, Math.sign(b)); } else pon(t, 0, 1, Math.sign(a + b));
+    }
+    cierra();
+  }
   return { pts, tags };
+}
+
+// Los puntos de las líneas donde z vale c, con el lado hacia donde va su letrero. En un tramo que vale c entero no hay un punto que marcar.
+export function cortesLinea(m, z, c) {
+  const out = [];
+  for (const { x, y, dx, dy, len, a, b } of tiras(m, z).flat()) {
+    if (z[a] === z[b]) continue;
+    const f = (c - z[a]) / (z[b] - z[a]); if (f < 0 || f > 1) continue;
+    const p = [x + dx * f, y + dy * f]; if (!out.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6 * len)) out.push([...p, -dy / len, dx / len]);
+  }
+  return out;
 }
 
 // Muestras equiespaciadas en cada segmento. Limitar la densidad en mallas

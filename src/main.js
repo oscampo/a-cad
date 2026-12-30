@@ -6127,7 +6127,12 @@ function drawGraphs(c, o) {
           for (const b of s.mapa.bandas) { if (!b.lazos.length) continue; c.fillStyle = b.color; c.beginPath(); for (const l of b.lazos) { l.forEach(([x, y], i) => (i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)))); c.closePath(); } c.fill(); }
           if (s.mapa.trazos?.length) {
             c.save();
-            c.lineCap = 'butt'; c.lineWidth = s.mapa.grosor * dpr;
+            c.lineCap = 'butt'; c.strokeStyle = o.fg; c.lineWidth = (s.mapa.grosor + 2) * dpr; c.beginPath(); // un contorno, debajo: un color igual al fondo también se ve
+            for (const { a, b } of s.mapa.trazos) {
+              const u = X(a[0]), v = Y(a[1]), p = X(b[0]) - u, q = Y(b[1]) - v, l = Math.hypot(p, q); if (!(l > 0)) continue;
+              c.moveTo(u - p / l * dpr, v - q / l * dpr); c.lineTo(u + p + p / l * dpr, v + q + q / l * dpr);
+            }
+            c.stroke(); c.lineWidth = s.mapa.grosor * dpr;
             for (const { a, b, color } of s.mapa.trazos) {
               c.strokeStyle = color; c.beginPath();
               c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(b[0]), Y(b[1])); c.stroke();

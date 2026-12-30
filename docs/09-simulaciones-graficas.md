@@ -174,9 +174,10 @@ Los mapas de femsolve admiten líneas y superficies, incluso en una misma malla,
 
 En la [grúa de dos barras](../ejemplos/grua-1d.acad), `Map(S.N) "coolwarm 9px"` muestra la fuerza axial. Las barras comparten un nodo y cada una conserva su fuerza en ese punto. La barra roja trabaja a tracción y la azul a compresión.
 
-- **Grosor.** En los estilos de la gráfica puedes elegir entre 1 y 40 píxeles. El valor inicial es 6 y se mantiene al hacer zoom. Solo afecta a las líneas.
+- **Grosor.** En los estilos de la gráfica puedes elegir entre 1 y 40 píxeles. El valor inicial es 6 y se mantiene al hacer zoom. Solo afecta a las líneas. Un contorno fino las separa del fondo, así que un color blanco también se ve.
 - **Color y deformación.** El color cambia por bandas interpolando linealmente entre muestras consecutivas. `Map(norm(S.u); 100*S.u) "jet"` amplifica el desplazamiento 100 veces. La forma original queda a trazos. `Arrows(S.u)` coloca flechas a lo largo de los elementos.
-- **Diagrama.** `Diagram(S.N)` dibuja el valor de un campo escalar perpendicularmente a cada elemento. En el sentido del primer extremo al segundo en la malla, los valores positivos quedan a la izquierda. Se indican los extremos de las muestras. La altura máxima automática es el 15 % del tamaño del modelo. `Diagram(S.N; 120) "r"` fija esa altura en 120 mm y usa rojo. Un valor negativo invierte el lado.
+- **Diagrama.** `Diagram(S.N)` dibuja el valor de un campo escalar perpendicularmente a cada elemento. Los valores positivos van hacia arriba, a la izquierda en una línea vertical y hacia afuera en una curva cerrada, sin importar hacia dónde dibujaste la línea. Cada barra lleva su signo, `+` o `-`, y se escriben el mayor y el menor valor. La altura máxima automática es el 15 % del tamaño del modelo. `Diagram(S.N; 120) "r"` fija esa altura en 120 mm y usa rojo. Una altura negativa invierte el lado.
+- **Niveles.** `S.T=[50, 70]` marca con un círculo los puntos de la línea que tienen esos valores.
 - **Otros campos.** También puedes representar la temperatura de un conductor con `Map(S.T) "hot"` o `Diagram(S.T)` si has pedido el campo `T` en el modelo. Una lista de resultados puede contener únicamente mapas.
 
 ### Ejes y ventana

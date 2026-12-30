@@ -12,7 +12,7 @@ import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } 
 import { actDisp, simBegin, simStep } from './actuators.js';
 import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
 import { parseRange, rangeValues, splitArgs } from './tvars.js';
-import { bandas, bandasLinea, diagrama, muestrasLinea, tramos, escalaMapa, PALETAS, rejilla, zona, nivel, borde, ubica } from './campos.js';
+import { bandas, bandasLinea, diagrama, cortesLinea, muestrasLinea, tramos, escalaMapa, PALETAS, rejilla, zona, nivel, borde, ubica } from './campos.js';
 import { mallaDe, campoDe } from './femmapa.js';
 import { autoUnit, sameDim } from './units.js';
 import { methodsOf } from './complete.js';
@@ -561,6 +561,7 @@ function* graphGen(doc, g, solveFn) {
       }
       const { pts, tags } = diagrama(m, z, amplitud);
       for (const [x, y] of pts) margen(x, y);
+      for (const { x, y } of tags) margen(x, y);
       const st = sp.style;
       out.series.push({ ...serie, pts, tags, hide: false, label: name + (u ? ' (' + u.name + ')' : ''),
         line: st?.line ?? '-', marker: st?.marker || '', color: st?.color ? LINE_COLORS[st.color] || st.color : GRAPH_COLORS[0] });
@@ -575,7 +576,13 @@ function* graphGen(doc, g, solveFn) {
     if (!sp.capa) { // curvas de nivel
       const col = sp.style?.color ? (LINE_COLORS[sp.style.color] || sp.style.color) : null;
       out.series.push({ ...serie, hide: false, label: name + (u ? ` (${u.name})` : ''), pts: caja, line: '', color: col || 'fg', soloNombre: true });
-      L.forEach((v, k) => { const l = nivel(m, z, v); if (!l.length) return; const s = labelSpot(l, 1 / (x1 - x0), 1 / (y1 - y0)); out.series.push({ ...serie, label: name + ' = ' + num(v), pts: l.flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line: sp.style?.line || '-', color: col || (L.length > 1 ? `hsl(${Math.round(240 - 240 * k / (L.length - 1))}, 70%, 45%)` : GRAPH_COLORS[0]), level: v, tags: s ? [{ x: s[0], y: s[1], text: num(v) }] : [] }); });
+      const tono = (k) => col || (L.length > 1 ? `hsl(${Math.round(240 - 240 * k / (L.length - 1))}, 70%, 45%)` : GRAPH_COLORS[0]);
+      L.forEach((v, k) => { const l = nivel(m, z, v); if (!l.length) return; const s = labelSpot(l, 1 / (x1 - x0), 1 / (y1 - y0)); out.series.push({ ...serie, label: name + ' = ' + num(v), pts: l.flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line: sp.style?.line || '-', color: tono(k), level: v, tags: s ? [{ x: s[0], y: s[1], text: num(v) }] : [] }); });
+      if (fem && malla.lineas.length) { // en una línea, un nivel es un punto
+        const C = L.map((v) => cortesLinea(m, z, v));
+        if (!m.t.length && !C.flat().length) throw new Error('ningún nivel cae dentro de las líneas: usa Map o Diagram');
+        C.forEach((l, k) => { if (!l.length) return; const d = tam * 0.045, tags = l.map(([x, y, nx, ny]) => ({ x: x + nx * d, y: y + ny * d, text: num(L[k]) })); tags.forEach((q) => margen(q.x, q.y)); out.series.push({ ...serie, label: name + ' = ' + num(L[k]), pts: l.map(([x, y]) => [x, y]), marker: sp.style?.marker || 'o', color: tono(k), level: L[k], tags }); });
+      }
       if (fem) bordes.push(null);
       return;
     }
