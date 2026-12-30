@@ -2708,6 +2708,7 @@ export const EN = {
   "la deformación «{0}» debe ser una longitud": "the deformation «{0}» must be a length",
   "«{0}», el origen del modelo, no es un punto con nombre del dibujo.": "«{0}», the origin of the model, is not a named point of the drawing.",
   "El modelo usa x o y: di desde dónde se miden. Ponle nombre a un punto del dibujo, por ejemplo O, y escríbelo al final, después de la escala: FEModel(…; …; …; 1; O).": "The model uses x or y: say where they are measured from. Name a point of the drawing, for example O, and type it at the end, after the scale: FEModel(…; …; …; 1; O).",
+  "Paletas de Map: viridis, jet, hot, coolwarm, gray": "Map palettes: viridis, jet, hot, coolwarm, gray",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

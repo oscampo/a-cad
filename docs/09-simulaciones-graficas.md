@@ -160,6 +160,8 @@ Una relación de x e y puede ir junto a otras relaciones «y vs x» en la misma 
 
 - **Varias capas.** Pon una por línea en la misma gráfica. El color queda siempre debajo.
 - **Colores elegidos.** Con `=` escribes los límites entre un color y el siguiente: `Map(S.vm)=0..50..300`. Lo que se sale toma el color del extremo. Sirve para comparar dos mapas con la misma escala.
+- **Paleta del mapa.** Elígela en la lista de estilos o escribe su nombre entre comillas al final. `Map(S.vm)` usa `viridis` (morado a amarillo). Prueba `Map(S.vm) "jet"` (azul, verde, amarillo y rojo), `Map(S.T) "hot"` (negro, rojo, amarillo y blanco) o `Map(S.vm) "gray"` para imprimir en grises.
+- **Valores con signo.** En `Map(S.σ_(1)) "coolwarm"` el azul indica valores negativos, el rojo positivos y el blanco marca el cero, aunque los límites sean asimétricos. Puedes combinar niveles y paleta, por ejemplo `Map(S.σ_(1))=-50..10..100 "coolwarm"`.
 - **Escala de color.** Arriba y abajo dice el máximo y el mínimo exactos del campo. Son los mismos de `max(vm)` y `min(vm)`.
 - **Flechas.** La leyenda dice cuánto vale la más larga. Si termina en «o más», las pocas que la superan se dibujan con ese mismo largo: junto a una esquina el campo crece mucho y dejaría a las demás sin verse. *Muestras* cambia cuántas hay, y un estilo elige el color: `Arrows(S.E_{c}) "r"`.
 - **Un vector no tiene un solo color.** Usa su tamaño, `Map(norm(S.u))`, o una componente: `Map(S.u_x)`, `Map(S.σ_(1))`.

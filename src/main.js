@@ -30,7 +30,8 @@ import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, pars
 import { TRACE_STYLE } from './curves.js';
 import { graphPool } from './graphpool.js';
 import { layoutTable, evalAt, ZONES, zoneStyle, frameStyle } from './tables.js';
-import { parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarGroups, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
+import { PALETAS, colorDe } from './campos.js';
+import { parsePalette, parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarGroups, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
 import { textValue, hasMath, hasFrame } from './text.js';
@@ -6029,10 +6030,11 @@ function mapBarWidth(c, m) { return 12 * dpr + 6 * dpr + Math.max(...m.L.map((v)
 function drawMapBar(c, m, x, y, w, h, o) {
   const n = m.bandas.length, a = m.L[0], b = m.L[n], Y = (v) => y + h - ((v - a) / (b - a)) * h, bw = 12 * dpr;
   m.bandas.forEach((q, k) => { c.fillStyle = q.color; const y1 = Y(m.L[k + 1]), y0 = k ? Y(m.L[k]) : y + h; c.beginPath(); c.rect(x, y1, bw, y0 - y1 + (k ? 0.5 * dpr : 0)); c.fill(); });
+  if (m.cero) { c.fillStyle = '#ffffff'; c.fillRect(x, Y(0) - dpr, bw, 2 * dpr); }
   c.strokeStyle = o.fg; c.lineWidth = 0.8 * dpr; c.strokeRect(x, y, bw, h);
   c.fillStyle = o.fg; c.textAlign = 'left';
   let last = Infinity;
-  for (const v of m.L) { const u = Y(v); if (last - u < 11 * dpr) continue; last = u; c.fillText(cnum(v), x + bw + 4 * dpr, u); }
+  for (const v of m.L) { const u = Y(v); if (m.cero && v !== 0 && Math.abs(u - Y(0)) < 11 * dpr) continue; if (last - u < 11 * dpr) continue; last = u; c.fillText(cnum(v), x + bw + 4 * dpr, u); }
   c.fillText(tr('máx') + ' ' + cnum(m.hi), x, y - 14 * dpr); c.fillText(tr('mín') + ' ' + cnum(m.lo), x, y + h + 14 * dpr);
   c.save(); c.translate(x + w - 7 * dpr, y + h / 2); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.fillText(sinLlaves(m.nombre) + (m.unidad ? ' (' + m.unidad + ')' : ''), 0, 0, h); c.restore();
 }
@@ -6123,6 +6125,11 @@ function drawGraphs(c, o) {
         const X = posX(s.ax), Y = posY(s.ay), col = serCol(s, o);
         if (s.mapa) { // de abajo hacia arriba: cada banda cubre todo lo que pasa de su límite
           for (const b of s.mapa.bandas) { if (!b.lazos.length) continue; c.fillStyle = b.color; c.beginPath(); for (const l of b.lazos) { l.forEach(([x, y], i) => (i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)))); c.closePath(); } c.fill(); }
+          if (s.mapa.cero?.length) {
+            c.strokeStyle = '#ffffff'; c.lineWidth = dpr; c.beginPath();
+            for (const l of s.mapa.cero) l.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)));
+            c.stroke();
+          }
           return;
         }
         if (s.flechas) { drawArrows(c, s, X, Y, s.color ? col : maps.length ? '#ffffff' : o.fg, Math.min(Math.abs(X(s.flechas.dx) - X(0)), Math.abs(Y(s.flechas.dy) - Y(0))), maps.length > 0); return; }
@@ -6434,21 +6441,37 @@ function renderSeriesStyles() {
     const row = document.createElement('div'); row.className = 'gst';
     const { base, spec } = splitSpec(ln);
     let st = { color: null, line: '-', marker: '' }, bad = '';
-    if (/^\s*Map\s*\(/.test(base)) return; // un mapa lleva sus propios colores
-    if (spec !== null) { try { st = parseLineSpec(spec); } catch (e) { bad = e.message; } }
+    const mapa = /^\s*Map\s*\(/.test(base);
+    if (spec !== null) { try { st = mapa ? { palette: parsePalette(spec) } : parseLineSpec(spec); } catch (e) { bad = e.message; } }
     const name = document.createElement('span'); name.textContent = base.trim(); name.title = base.trim();
     const sel = (opts, val) => { const s = document.createElement('select'); for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; s.append(o); } s.value = val; return s; };
-    const hex = st.color && st.color[0] === '#';
-    const sc = sel(ST_COLORS, hex ? '#' : st.color || ''), sl = sel(ST_LINES, st.line), sm = sel(ST_MARKS, st.marker);
-    const pick = document.createElement('input'); pick.type = 'color'; pick.value = hex && st.color.length === 7 ? st.color : '#ff8800'; pick.hidden = !hex;
-    const write = () => {
-      const color = sc.value === '#' ? pick.value : sc.value || null;
-      lines[i] = withSpec(lines[i], { color, line: sl.value, marker: sm.value });
-      ta.value = lines.join('\n'); renderSeriesStyles();
+    const guardar = style => {
+      const actuales = ta.value.split('\n');
+      if (actuales[i] === ln) actuales[i] = withSpec(ln, style);
+      ta.value = actuales.join('\n'); renderSeriesStyles();
     };
-    sc.onchange = () => { pick.hidden = sc.value !== '#'; write(); }; sl.onchange = write; sm.onchange = write; pick.onchange = write;
-    const cbox = document.createElement('span'); cbox.style.display = 'flex'; cbox.style.gap = '4px'; cbox.append(sc, pick);
-    row.append(name, cbox, ...(/^\s*Arrows\s*\(/.test(base) ? [] : [sl, sm]));
+    if (mapa) {
+      const palette = st.palette || 'viridis';
+      const menu = sel(PALETAS.map(p => [p, p]), bad ? '' : palette);
+      menu.setAttribute('aria-label', 'Map · ' + base.trim());
+      menu.onchange = () => guardar({ palette: menu.value === 'viridis' ? '' : menu.value });
+      const muestra = document.createElement('span');
+      muestra.style.gridColumn = 'span 2';
+      muestra.style.height = '14px';
+      muestra.style.background = 'linear-gradient(to right, ' + Array.from({ length: 41 }, (_, k) => colorDe(k / 40, palette)).join(',') + ')';
+      row.append(name, menu, muestra);
+    } else {
+      const hex = st.color && st.color[0] === '#';
+      const sc = sel(ST_COLORS, hex ? '#' : st.color || ''), sl = sel(ST_LINES, st.line), sm = sel(ST_MARKS, st.marker);
+      const pick = document.createElement('input'); pick.type = 'color'; pick.value = hex && st.color.length === 7 ? st.color : '#ff8800'; pick.hidden = !hex;
+      const write = () => {
+        const color = sc.value === '#' ? pick.value : sc.value || null;
+        guardar({ color, line: sl.value, marker: sm.value });
+      };
+      sc.onchange = () => { pick.hidden = sc.value !== '#'; write(); }; sl.onchange = write; sm.onchange = write; pick.onchange = write;
+      const cbox = document.createElement('span'); cbox.style.display = 'flex'; cbox.style.gap = '4px'; cbox.append(sc, pick);
+      row.append(name, cbox, ...(/^\s*Arrows\s*\(/.test(base) ? [] : [sl, sm]));
+    }
     if (bad) { const w = document.createElement('span'); w.className = 'warn'; w.textContent = '⚠ ' + bad; row.append(w); }
     box.append(row);
   });

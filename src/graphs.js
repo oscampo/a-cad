@@ -12,7 +12,7 @@ import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } 
 import { actDisp, simBegin, simStep } from './actuators.js';
 import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
 import { parseRange, rangeValues, splitArgs } from './tvars.js';
-import { bandas, colorDe, rejilla, zona, nivel, borde, ubica } from './campos.js';
+import { bandas, escalaMapa, PALETAS, rejilla, zona, nivel, borde, ubica } from './campos.js';
 import { mallaDe, campoDe } from './femmapa.js';
 import { autoUnit, sameDim } from './units.js';
 import { methodsOf } from './complete.js';
@@ -79,14 +79,19 @@ export function splitSpec(s) {
 // Escribe el estilo { color, line, marker } en la relacion (antes de los ejes «@…»); sin nada que elegir, la relacion queda sin comillas
 export function withSpec(s, st) {
   const { base } = splitSpec(s), mk = st.marker || (st.line === '' ? 'o' : ''); // sin linea ni simbolo no se veria nada: circulos (una nube de puntos)
-  const txt = (st.color || '') + (st.line === '-' && !mk ? '' : st.line || '') + mk;
+  const txt = st.palette ?? ((st.color || '') + (st.line === '-' && !mk ? '' : st.line || '') + mk);
   if (!txt) return base;
   const am = /\s@\s*[A-Za-z0-9 ,]*$/.exec(base);
   return am ? base.slice(0, am.index) + ' "' + txt + '"' + base.slice(am.index) : base + ' "' + txt + '"';
 }
+export function parsePalette(spec) {
+  const palette = spec.trim().toLowerCase() || 'viridis';
+  if (!PALETAS.includes(palette)) throw new Error('Paletas de Map: viridis, jet, hot, coolwarm, gray');
+  return palette;
+}
 export function parseSeries(s) {
   const { base, spec } = splitSpec(s);
-  const style = spec !== null ? parseLineSpec(spec) : null;
+  const style = spec === null ? null : /^\s*Map\s*\(/.test(base) ? { palette: parsePalette(spec) } : parseLineSpec(spec);
   let src = base, ax = 'x1', ay = 'y1';
   const am = /\s@\s*([A-Za-z0-9 ,]*)$/.exec(src);
   if (am) {
@@ -537,9 +542,15 @@ function* graphGen(doc, g, solveFn) {
       const { vals, dim } = yield* evalua(sp.mueve, m.n, (i) => enVert(m, i), true); if (dim && !dimless(dim) && !sameDim(dim, [1, 0, 0, 0, 0, 0, 0])) throw new Error(`la deformación «${sp.mueve}» debe ser una longitud`);
       const f = dim && !dimless(dim) ? 1000 : 1; xy = Float64Array.from(m.xy); vals.forEach((v, i) => { if (v) { xy[2 * i] += v[0] * f; xy[2 * i + 1] += v[1] * f; } else z = Object.assign(Array.from(z), { [i]: NaN }); });
     }
-    const m2 = { ...m, xy }, nb = L.length - 1, bs = [];
-    for (let k = 0; k < nb; k++) { bs.push({ color: colorDe(nb > 1 ? k / (nb - 1) : 0.5), lazos: zona(m2, z, k ? L[k] : -Infinity) }); yield 0.6 + 0.4 * k / nb; }
-    out.series.push({ ...serie, label: name, pts: caja, color: 'fg', mapa: { bandas: bs, L, lo, hi, nombre: sp.field, unidad: u?.name ?? '' } });
+    const m2 = { ...m, xy }, palette = sp.style?.palette, escala = escalaMapa(L, palette, lo, hi), bs = [];
+    L = escala.L;
+    for (const [k, color] of escala.colores.entries()) {
+      const estricto = palette === 'coolwarm' && L[k] === 0 && L[k - 1] === 0;
+      bs.push({ color, lazos: zona(m2, z, k ? L[k] : -Infinity, estricto) });
+      yield 0.6 + 0.4 * k / escala.colores.length;
+    }
+    const cero = palette === 'coolwarm' && lo <= 0 && hi >= 0 ? nivel(m2, z, 0) : null;
+    out.series.push({ ...serie, label: name, pts: caja, color: 'fg', mapa: { bandas: bs, L, lo, hi, cero, nombre: sp.field, unidad: u?.name ?? '' } });
     if (fem) bordes.push(sp.mueve ? xy : null);
     if (sp.mueve && fem) ['x1', 'y1'].forEach((ax, j) => { let p = Infinity, q = -Infinity; for (let i = j; i < xy.length; i += 2) { p = Math.min(p, xy[i]); q = Math.max(q, xy[i]); } const e = (q - p) * 0.05; auto[ax] = [Math.min(auto[ax][0], p), Math.max(auto[ax][1], q + e)]; }); // que la deformada quepa
   };
