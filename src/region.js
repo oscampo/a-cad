@@ -158,6 +158,9 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
   const curv = C.map((c, i) => `${c.tipo}(${i + 1}) = {${[c.a + 1, ...(c.c ? [centro(c.c)] : []), ...(c.may ? [centro(c.may)] : []), ...(c.med ?? []).map(otro), c.b + 1].join(', ')}}; // ${ascii(nom(c.el))}`);
   let nl = 0; const sup = S.flatMap((s, i) => { const ids = s.lz.map((l) => { nl++; return [nl, `Curve Loop(${nl}) = {${l.ps.map((x) => x.s * (x.c + 1)).join(', ')}};`]; }); return [...ids.map((x) => x[1]), `Plane Surface(${i + 1}) = {${ids.map((x) => x[0]).join(', ')}}; // ${ascii(nomH(s.h))}`]; });
   const solos = C.flatMap((c, i) => (una.has(c.el) ? [i + 1] : []));
+  // Si toda la malla es una vertical, GetDP la toma como un problema en x, no encuentra ningún punto en ella y S.T(B) da 0 sin avisar: un punto suelto la deja en el plano
+  const xs = V.map((v) => num(co(v)[0])), vertical = !S.length && C.every((c) => c.tipo === 'Line') && xs.every((x) => x === xs[0]);
+  if (vertical) { const p = co(V[0]), q = Math.max(...V.map((v) => Math.abs(co(v)[1] - p[1]))) / 1000; pts.push(`Point(${pts.length + 1}) = {${num(p[0] + q)}, ${num(p[1])}, 0, 1}; // ${K('auxiliar: con una sola línea vertical, GetDP no encuentra los puntos')}`); fis.push(`Physical Point(9999) = {${pts.length}};`); }
   const geo = [`// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros, desde el origen del modelo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
     ...pts, ...curv, ...sup, ...dentroS, ...per, ...instrucciones, ...(solos.length ? [`Transfinite Curve {${solos.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
