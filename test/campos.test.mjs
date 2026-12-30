@@ -253,6 +253,36 @@ $EndElementNodeData
     const compresion = diagrama({ xy, lineas }, [-5, -5, 8, 8, 3, 3], 8);
     assert.ok(compresion.pts.some(([x, y]) => x === 0 && y === -5), 'la compresión sigue debajo al cerrar la armadura');
   }
+  // Dos barras casi alineadas siguen siendo piezas distintas. El mapa
+  // guardado conserva el tag geométrico aunque los nodos estén duplicados.
+  const posLineas = (nodos, elementos) => {
+    const n = nodos.length, m = elementos.length, ids = Array.from({ length: m }, (_, i) => i + 1);
+    return [
+      '$Nodes', '1 ' + n + ' 1 ' + n, '1 1 0 ' + n, nodos.map((_, i) => i + 1).join(' '),
+      ...nodos.map(([x, y]) => [x, y, 0].join(' ')), '$EndNodes',
+      '$Elements', [m, m, 1, m].join(' '),
+      ...elementos.map(([tag, a, b], i) => `1 ${tag} 1 1\n${i + 1} ${a} ${b}`), '$EndElements',
+      '$ElementNodeData', 1, '"campo"', 1, 0, 4, 0, 1, m, 0, '1 ' + m + ' 1 ' + m, '1 2 ' + m, ids.join(' '),
+      ...elementos.map(([, , , z]) => z + ' ' + z), '$EndElementNodeData'
+    ].join('\n');
+  };
+  const esbelta = posLineas([[0, 0], [0.02, 0.1], [0, 0.2]], [[9, 1, 2, 5], [70000, 2, 3, 8], [11, 3, 1, 3]]);
+  const guardado = JSON.parse(JSON.stringify(empacaMapas([{ i: 0, n: 1, partes: [esbelta, esbelta] }])));
+  const triangulo = mallaDe(guardado), valores = campoDe(guardado, 0)[0].v;
+  assert.deepEqual([...triangulo.entidades], [9, 70000, 11]);
+  const signosDe = (m, v) => diagrama(m, v, 8).tags.filter(t => t.text === '+');
+  const conjunto = diagrama(triangulo, valores, 8);
+  assert.equal(signosDe(triangulo, valores).length, 3);
+  for (let i = 0; i < 3; i++) {
+    const sola = { ...triangulo, lineas: triangulo.lineas.slice(2*i, 2*i+2), entidades: [triangulo.entidades[i]] };
+    assert.deepEqual(conjunto.pts.slice(5 * i, 5 * i + 4), diagrama(sola, valores, valores[2 * i]).pts, 'el lado de cada barra es el mismo que a solas');
+  }
+  delete guardado.malla.entidades;
+  assert.equal(signosDe(mallaDe(guardado), valores).length, 2, 'un mapa anterior conserva el criterio angular');
+  // Un arco de malla gruesa puede doblar más de 30° en un nodo interior.
+  const medioArco = posLineas([[0, 0], [1, 1], [2, 0]], [[1, 1, 2, 5], [2, 2, 3, 5]]);
+  const arco = empacaMapas([{ i: 0, n: 1, partes: [medioArco] }], [0, -1, -1]);
+  assert.equal(signosDe(mallaDe(arco), campoDe(arco, 0)[0].v).length, 1, 'dos curvas de Gmsh de un mismo arco');
   const partida = { xy: [...xy, 50, 0], lineas: [6, 1, 2, 3, 4, 5, 0, 6] };
   assert.equal(diagrama(partida, [5, 5, 8, 8, 3, 3, 5], 8).tags.filter(t => t.text === '+').length, 3, 'una barra subdividida conserva un solo signo');
   const nodos = [], cargas = [], vertices = [[0, 0], [100, 0], [50, 83.13]];

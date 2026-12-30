@@ -33,8 +33,8 @@ const HUECO = -32768;
 export const TOPE = 3e6; // letras: un .acad no debe crecer sin fin por una malla muy fina
 
 // lista: [{ i, partes: [texto .pos de cada componente], n }] -> { malla, campos: { [i]: … } }. lo y hi son los extremos sin promediar, los mismos que da max( ).
-export function empacaMapas(lista) {
-  const id = new Map(), xy = [], tris = [], lineas = [], ya = new Set(), campos = {};
+export function empacaMapas(lista, piezas) {
+  const id = new Map(), xy = [], tris = [], lineas = [], entidades = [], ya = new Set(), campos = {};
   const vert = (r, p) => { const k = r + ':' + p[0] + ':' + p[1]; let v = id.get(k); if (v === undefined) { id.set(k, v = xy.length / 2); xy.push(p[0] * 1000, p[1] * 1000); } return v; };
   const crudos = [];
   for (const { i, partes, n } of lista) {
@@ -53,7 +53,12 @@ export function empacaMapas(lista) {
           const orden = [V[0], ...V.slice(2), V[1]];
           for (let j = 1; j < orden.length; j++) {
             const a = orden[j - 1], b = orden[j], key = a + ',' + b;
-            if (!ya.has(key)) { ya.add(key); lineas.push(a, b); }
+            if (!ya.has(key)) {
+              ya.add(key); lineas.push(a, b);
+              // El bloque $Elements identifica la curva, no el elemento de malla.
+              const curva = Number(e.reg.slice(2));
+              entidades.push(piezas?.[curva] ?? curva);
+            }
           }
         }
         e.v.forEach((v, j) => C.forEach((q, k) => { q.s[V[j]] = (q.s[V[j]] ?? 0) + v[k]; q.c[V[j]] = (q.c[V[j]] ?? 0) + 1; q.lo = Math.min(q.lo, v[k]); q.hi = Math.max(q.hi, v[k]); }));
@@ -73,13 +78,16 @@ export function empacaMapas(lista) {
     return { lo, hi, v: a64(Int16Array.from({ length: N }, (_, k) => (c[k] ? Math.round((s[k] / c[k] - lo) / (hi - lo || 1) * 65534) - 32767 : HUECO))) };
   });
   const malla = { n: N, xy: a64(Float32Array.from(xy)), t: a64(Indices.from(tris)) };
-  if (lineas.length) malla.lineas = a64(Indices.from(lineas));
+  if (lineas.length) {
+    malla.lineas = a64(Indices.from(lineas));
+    malla.entidades = a64(Int32Array.from(entidades));
+  }
   const r = { malla, campos };
   return JSON.stringify(r).length > TOPE ? { campos: {}, grande: true } : r;
 }
 
 export function mallaDe({ malla: m }) {
   const Indices = m.n < 65536 ? Uint16Array : Uint32Array;
-  return { n: m.n, xy: de64(m.xy, Float32Array), t: de64(m.t, Indices), lineas: de64(m.lineas || '', Indices) };
+  return { n: m.n, xy: de64(m.xy, Float32Array), t: de64(m.t, Indices), lineas: de64(m.lineas || '', Indices), entidades: de64(m.entidades || '', Int32Array) };
 }
 export const campoDe = (mapas, i) => mapas.campos[i].map(({ lo, hi, v, real }) => ({ lo, hi, v: real ? de64(v, Float64Array) : Float64Array.from(de64(v, Int16Array), (q) => (q === HUECO ? NaN : lo + (q + 32767) / 65534 * (hi - lo))) }));

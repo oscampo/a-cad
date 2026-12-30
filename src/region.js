@@ -159,5 +159,12 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
   const geo = [`// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros, desde el origen del modelo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
     ...pts, ...curv, ...sup, ...dentroS, ...per, ...(una.length ? [`Transfinite Curve {${una.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
-  return { geo, datos, avisos, tam, V, co, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  // Índice de curva Gmsh (desde 1) → pieza original. Una curva del dibujo
+  // puede requerir varios arcos en .geo. El signo distingue curvas de rectas.
+  const piezas = [0], primera = new Map();
+  for (const c of C) {
+    if (!primera.has(c.el)) primera.set(c.el, c.tipo === 'Line' ? piezas.length : -piezas.length);
+    piezas.push(primera.get(c.el));
+  }
+  return { geo, piezas, datos, avisos, tam, V, co, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }

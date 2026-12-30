@@ -136,6 +136,6 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
   // Un resultado se lee como se pidió, por su nombre (S.vmax) o por su fórmula (S.u(B)), no por su lugar en la lista. ceros: las componentes que el .pro omite por ser cero.
   const resultados = M.res.map((r) => ({ nombre: r.n, clave: ES_NOMBRE.test(r.n) ? X.normName(r.n) : r.n.replace(/\s+/g, ''), mapa: r.mapa, unidad: r.un.n, ceros: r.l[0].e.v?.map((e) => !!e.z) ?? null,
     ...(r.mapa ? { campo: { lineal: r.l.some(x => M.regs.get(x.r)?.dim === 1), n: r.l[0].e.v?.length ?? 1, junto: r.geo && r.vec, factor: r.un.f, tipo: r.sis.tipo, d: r.l.flatMap((x) => (x.e.s ? [x.e.s] : x.e.v)).find((e) => !e.z)?.d } } : {}) }));
-  return { resultados, calculo: { tipo: M.raiz.tipo, dimension: Math.max(...regs.map(r => r.dim)), operaciones: r.ver, salidas: r.salidas },
+  return { resultados, piezas: F.piezas, calculo: { tipo: M.raiz.tipo, dimension: Math.max(...regs.map(r => r.dim)), operaciones: r.ver, salidas: r.salidas },
     geo: F.geo, pro: r.pro.replace('@DATOS@', () => cab), avisos, ...(M.raiz.tipo === 'Modes' ? { mas: [['eigen.par', '0.0001\n0\n50\n']] } : {}) };
 }

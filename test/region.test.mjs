@@ -52,7 +52,10 @@ c1::a(Borde) == 0
 m:FEModel(Steady(Ec); [c1]; [a_z]; 1/2)`;
 const hilo = (r3) => { const h = hoja(), c = [10, 20, r3].map((r, i) => h.ci(50, 20, r, i === 2 ? 'Borde' : null)); h.ha('Hilo', [c[0]]); h.ha('Aire', [c[1], c[0]]); h.ha('Aro', [c[2], c[1]]); h.tx(HILO); return h; };
 t('el aro del infinito lleva su centro, y sus radios se comparan con el dibujo', () => {
-  assert.match(sale(hilo(30)).pro, /VolSphShell\{0\.04, 0\.06, 0\.06, 0\.06, 0\}/); assert.throws(() => sale(hilo(31)), /radio exterior/);
+  const { piezas, pro } = sale(hilo(30));
+  assert.equal(new Set(piezas.slice(1)).size, 3, 'los arcos de Gmsh conservan los tres círculos originales');
+  assert.ok(piezas.length > 4 && piezas.slice(1).every(id => id < 0));
+  assert.match(pro, /VolSphShell\{0\.04, 0\.06, 0\.06, 0\.06, 0\}/); assert.throws(() => sale(hilo(31)), /radio exterior/);
 });
 t('bordes periódicos: la malla se copia', () => {
   const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo', arr: 'Arriba' }));
