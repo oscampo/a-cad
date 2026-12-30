@@ -5,6 +5,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Modelos, vigas**: una línea con su desplazamiento y su giro `θ` se calcula como viga, corta o esbelta, inclinada, unida a barras o a otras vigas, sobre resortes o suelo elástico. Antes se rechazaba, y si el desplazamiento era un número y no un vector, salía demasiado rígida sin avisar. El control de mecanismos cuenta también el giro.
+- **Modelos, varias cargas**: la ecuación acepta una suma de fuerzas en puntos distintos, `== F_{1}*w(B)+F_{2}*w(C)`, o de una fuerza y una carga repartida.
 - **Gráficas, mapas de color y flechas**: `Map(…)` colorea un campo y `Arrows(…)` dibuja un vector con flechas, con una fórmula de x e y o con un resultado de `femsolve`: esfuerzo, voltaje, temperatura, desplazamiento. `Map(S.vm; 50*S.u)` lo muestra sobre la pieza deformada. Las gráficas tienen además la opción **Misma escala en x e y**. Ejemplo: `placa-fem.acad`.
 - **Gráficas, mapas en líneas**: `Map(…)` y `Arrows(…)` dibujan también los resultados de barras, aletas y bordes, y `Diagram(S.N)` dibuja su diagrama, con el signo de cada barra. El grosor se elige: `Map(S.N) "coolwarm 9px"`. Ejemplo: `grua-1d.acad`.
 - **Gráficas, paletas de `Map`**: `viridis`, `jet`, `hot`, `coolwarm` y `gray`, por ejemplo `Map(S.T) "hot"`.
@@ -111,6 +113,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Modelos, línea vertical**: si el modelo era una sola línea vertical, el resultado en un punto, como `S.T(B)`, daba 0 sin avisar. Los mapas y los máximos salían bien.
 - **Modelos, nombres con subíndice**: una incógnita como `u_{g}` ya no impide calcular el modelo, y `Map(S_{f}.vm)` dibuja una solución con subíndice. La componente se escribe con paréntesis, en la ecuación, en los apoyos y en las gráficas: `(u_{g})_y`.
 - **Modelos, líneas que resisten de lado**: un cable tenso o una línea sobre un suelo elástico, con `u` de dos componentes, se calculaba con un solo elemento y podía dar flecha cero sin aviso. Ahora lleva varios. Tampoco se toma por mecanismo. Las barras de una armadura siguen con uno. Una viga con su giro como incógnita aparte se rechaza con su propio mensaje, porque saldría demasiado rígida.
 - **Modelos, valores al doble**: si la incógnita está definida en un grupo y la ecuación integra sobre sus miembros (`int_(CB)(…)+int_(BA)(…)`), los números como `S.u(B)`, `S.max(vm)` o una capacitancia salían al doble. Los mapas estaban bien. Los dibujos afectados se calculan otra vez al abrirlos; un `.zip` para ONELAB ya exportado hay que exportarlo de nuevo.

@@ -3,7 +3,7 @@ import * as X from './expr.js';
 import * as U from './units.js';
 import { textDefs } from './tvars.js';
 import { num, falla, ascii, verMapas, idDe } from './modelo.js';
-import { leeFem, proDe, clave } from './fem.js';
+import { leeFem, proDe, clave, giros } from './fem.js';
 import { parteDe, forma } from './region.js';
 import { vecArrow } from './vectors.js';
 
@@ -41,7 +41,7 @@ const valorDe = (e, par) => (e.z ? 0 : e.k === 'n' ? e.v : e.k === 's' ? par.get
 
 // ¿La ecuación se opone a que una recta se mueva de lado? ter: los términos que valen en ella; [tx, ty]: su dirección.
 // Una armadura solo resiste estirarse. Un cable tenso, una viga o un suelo elástico también resisten de lado, y ahí hacen falta puntos intermedios.
-const aprox = (e, par) => (e.z ? 0 : e.k === '*' ? e.a.reduce((p, x) => p * aprox(x, par), 1) : e.k === '+' ? e.a.reduce((p, x) => p + aprox(x, par), 0) : e.k === '^' ? aprox(e.a, par) ** e.n : e.k === 'n' ? e.v : (e.k === 's' && par.get(e.s)) || 1); // una propiedad que cambia con x cuenta como 1
+const aprox = (e, par) => (e.z ? 0 : e.k === '*' ? e.a.reduce((p, x) => p * aprox(x, par), 1) : e.k === '+' ? e.a.reduce((p, x) => p + aprox(x, par), 0) : e.k === '^' ? aprox(e.a, par) ** e.n : e.k === 'n' ? e.v : e.k === 's' && Number.isFinite(par.get(e.s)) ? par.get(e.s) : 1); // lo que no se sabe cuánto vale cuenta como 1
 function deLado(u, ter, [tx, ty], par) {
   const v = new Map([...par, ['CompX[Tangent[]]', tx], ['CompY[Tangent[]]', ty], ['CompZ[Tangent[]]', 0]]), K = [[0, 0], [0, 0]], t = [tx, ty];
   for (const x of ter) {
@@ -56,6 +56,8 @@ function deLado(u, ter, [tx, ty], par) {
 function sujeto(M, F, par, falta) {
   const muestra = new Map([...par, ['X[]', 0.37], ['Y[]', 0.71], ['Z[]', 0], ['$Time', 0.6], ['CompX[Tangent[]]', 0.6], ['CompY[Tangent[]]', 0.8], ['CompZ[Tangent[]]', 0]]);
   for (const u of M.campos) {
+    const gs = giros(M, u);
+    if (gs.length && u.regs.every((r) => M.regs.get(r).dim === 1) && u.sis.tipo !== 'Modes' && ![u, ...gs.map((g) => g.z)].some((x) => x.comps.some((c) => c?.rigido.size) || M.cond.some((c) => c.u === x && c.tipo === 'link'))) { marco(M, F, u, gs, par, falta); continue; }
     if (!u.vec || u.tipo !== 'node' || u.sis.tipo === 'Modes' || M.cond.some((c) => c.u === u && c.tipo === 'link')) continue;
     const ter = u.sis.ter.filter((t) => t.l && t.l.u === u), regs = u.regs.map((r) => M.regs.get(r)), fijas = M.cond.filter((c) => c.u === u && c.tipo === 'fijo');
     const fijo = [0, 1].map((i) => (u.comps[i] ? new Set(fijas.filter((c) => c.c.i === i).flatMap((c) => M.regs.get(c.r).pts)) : new Set(regs.flatMap((r) => r.pts))));
@@ -74,16 +76,86 @@ function sujeto(M, F, par, falta) {
     }
   }
 }
-// Los tramos de una estructura, y si cada uno resiste también de lado (un cable tenso). Una viga con su giro aparte necesita otra aproximación:
-// con esta saldría demasiado rígida sin que se note, así que se rechaza.
+// Los tramos de una estructura, y si cada uno resiste también de lado (un cable tenso)
 function tramosDe(M, F, u, ter, par) {
-  const todos = u.sis.ter.filter((t) => t.p.r && !t.p.glob).map((t) => ({ ...t, en: new Set((M.regs.get(t.p.r).trozos ?? []).map((x) => x.join())) })), de = (l) => l.u.de ?? l.u;
+  const todos = u.sis.ter.filter((t) => t.p.r && !t.p.glob).map((t) => ({ ...t, en: new Set((M.regs.get(t.p.r).trozos ?? []).map((x) => x.join())) }));
   return [...new Map(ter.flatMap((t) => M.regs.get(t.p.r).trozos).map((t) => [t.join(), t])).values()].map((t) => {
-    const a = F.V[t[0]], b = F.V[t[1]], L = Math.hypot(b.x - a.x, b.y - a.y), aqui = todos.filter((x) => x.en.has(t.join())), lado = deLado(u, aqui, [(b.x - a.x) / L, (b.y - a.y) / L], par);
-    const cruza = (w, ow, l, ol) => aqui.some((x) => x.l && de(x.w) === w && x.w.op === ow && de(x.l) === l && x.l.op === ol), z = lado && M.campos.find((z) => z !== u && !z.vec && z.tipo === 'node' && cruza(u, 'g', z, 'v') && cruza(z, 'v', u, 'g'));
-    if (z) falla(`Las vigas con giro propio («${z.n}» junto con «${u.n}») todavía no se pueden calcular: saldrían demasiado rígidas.`);
-    return { t, lado };
+    const a = F.V[t[0]], b = F.V[t[1]], L = Math.hypot(b.x - a.x, b.y - a.y);
+    return { t, lado: deLado(u, todos.filter((x) => x.en.has(t.join())), [(b.x - a.x) / L, (b.y - a.y) / L], par) };
   });
+}
+// Una matriz de rigidez como suma de filas: cada una es un movimiento al que se opone. Con la diagonal en 1, un resorte blando junto a uno duro no se pierde.
+function filasDe(K) {
+  const n = K.length, r = K.map((f, i) => (f[i] > 0 ? Math.sqrt(f[i]) : 0)), g = K.map((f, i) => f.map((x, j) => (r[i] && r[j] ? (x + K[j][i]) / 2 / r[i] / r[j] : 0))), l = [];
+  for (let v = 0; v < n; v++) {
+    let k = 0; for (let i = 1; i < n; i++) if (g[i][i] > g[k][k]) k = i;
+    const d = g[k][k]; if (!(d > 1e-12)) break;
+    const f = g[k].map((x) => x / d); l.push(f.map((x, i) => x * r[i])); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g[i][j] -= d * f[i] * f[j];
+  }
+  return l;
+}
+// Eliminación con pivote completo sobre las filas, y no sobre K = AᵀA, que eleva al cuadrado los números pequeños: dos apoyos muy juntos sí sujetan.
+// Empieza por las columnas de «antes». Devuelve las filas que quedan, las columnas usadas y las que nada sujeta.
+function reduce(filas, n, antes = 0, eps = 1e-8) {
+  const A = filas.map((f) => { const m = Math.max(...f.map(Math.abs)); return m > 0 ? f.map((x) => x / m) : f; }), piv = []; let r = 0;
+  for (const cols of [[...Array(antes).keys()], [...Array(n - antes).keys()].map((c) => c + antes)]) for (const libres = new Set(cols); libres.size && r < A.length;) {
+    let p = -1, q = -1, m = eps; for (let i = r; i < A.length; i++) for (const c of libres) if (Math.abs(A[i][c]) > m) { m = Math.abs(A[i][c]); p = i; q = c; }
+    if (p < 0) break;
+    [A[r], A[p]] = [A[p], A[r]]; libres.delete(q); piv.push(q); const f = A[r];
+    for (let i = r + 1; i < A.length; i++) { const k = A[i][q] / f[q]; if (k) for (let c = 0; c < n; c++) A[i][c] = c === q ? 0 : A[i][c] - k * f[c]; }
+    r++;
+  }
+  return { A, piv, r };
+}
+// Lo mismo que mecanismo, con vigas: el elemento que calcula GetDP (desplazamiento de segundo grado, giro de primero), uno por tramo recto y varios por curva.
+// Todo sale de la ecuación: a qué se opone cada tramo (estirarse, doblarse, cortarse, el suelo) y cada resorte, también entre dos giros.
+const TROZOS_CURVA = 6; // region.js da cada curva en 24 pedazos: así el punto de en medio de cada trozo es uno de ellos
+function marco(M, F, u, gs, par, falta) {
+  const de = (l) => l.u.de ?? l.u, cs = u.comps.filter(Boolean), zs = [...new Set(gs.map((g) => g.z))], xy = (p) => { const [x, y] = F.co(p); return { x, y }; }, gdl = [], num = new Map(); // en metros, como la ecuación
+  const Q = [...new Set(u.regs.flatMap((r) => M.regs.get(r).pts))].map((v) => xy(F.V[v])), H = Math.max(...Q.map((p) => Math.hypot(p.x - Q[0].x, p.y - Q[0].y))) || 1;
+  // las incógnitas de cada nodo: las componentes de u y los giros, multiplicados por el tamaño para que todos sean longitudes
+  const q0 = [...cs.map((c, k) => ({ x: u, k, e: 1 })), ...zs.map((z) => ({ x: z, k: 0, e: 1 / H }))], nq = q0.length;
+  const cual = (l) => { const x = de(l); return x === u ? cs.findIndex((c) => !u.vec || c.i === l.i) : zs.includes(x) ? cs.length + zs.indexOf(x) : -1; };
+  const pon = (q, v) => { const k = q + '|' + v; if (!num.has(k)) { num.set(k, gdl.length); gdl.push({ q, v }); } return num.get(k); };
+  const en = (x) => new Set(x.regs.flatMap((r) => M.regs.get(r).curvas)), tiene = q0.map((q) => en(q.x)), ter = u.sis.ter.filter((t) => t.l && t.p.r && cual(t.w) >= 0 && cual(t.l) >= 0);
+  const vigas = new Set(giros(M, u, (r) => r.curvas).map((g) => g.id)), filas = [], todas = [...en(u)], partes = todas.length > 60 ? 2 : TROZOS_CURVA;
+  for (const c of todas) {
+    const C = F.curvas[c], pol = C.pol, recta = C.tipo === 'Line', n = recta ? 1 : partes, nodo = (k) => (k === 0 ? C.a : k === n ? C.b : `${c}:${k}`);
+    const aqui = ter.filter((x) => !x.p.glob && M.regs.get(x.p.r).curvas.includes(c)), viga = vigas.has(c), nb = viga ? cs.length : 0;
+    for (let k = 0; k < n; k++) {
+      const i0 = Math.round((k * (pol.length - 1)) / n), i1 = Math.round(((k + 1) * (pol.length - 1)) / n), a = xy(pol[i0]), b = xy(pol[i1]), L = Math.hypot(b.x - a.x, b.y - a.y), t = [(b.x - a.x) / L, (b.y - a.y) / L, 0], loc = [];
+      for (const s of [0.1127, 0.5, 0.8873]) { // los puntos de Gauss; en una curva, el del medio, donde la cuerda y la tangente coinciden
+        const p = recta ? { x: a.x + s * (b.x - a.x), y: a.y + s * (b.y - a.y) } : xy(pol[(i0 + i1) >> 1]), v = new Map([...par, ['X[]', p.x], ['Y[]', p.y], ['Z[]', 0], ['CompX[Tangent[]]', t[0]], ['CompY[Tangent[]]', t[1]], ['CompZ[Tangent[]]', 0]]);
+        const G = Array.from({ length: 2 * nq }, () => Array(2 * nq).fill(0)), pos = (l) => cual(l) + (l.op === 'g' ? nq : 0), f = (l) => (l.op === 'g' ? t[l.j] ?? 0 : l.op === 'v' ? 1 : 0);
+        for (const x of aqui) G[pos(x.w)][pos(x.l)] += aprox(x.c, v) * f(x.w) * f(x.l);
+        for (const g of filasDe(G)) { // de valores y pendientes a los nodos: [segundo grado, nodo a, nodo b]
+          const r = Array(nb + 2 * nq).fill(0);
+          q0.forEach(({ e }, m) => { const val = g[m] * e, pen = (g[m + nq] * e) / L; r[nb + m] += val * (1 - s) - pen; r[nb + nq + m] += val * s + pen; if (m < nb) r[m] += 4 * s * (1 - s) * val + 4 * (1 - 2 * s) * pen; });
+          loc.push(r);
+        }
+      }
+      const { A, piv, r } = reduce(loc, nb + 2 * nq, nb), sueltos = [...Array(nb).keys()].filter((m) => !piv.includes(m));
+      if (sueltos.length) {
+        const eje = !u.vec ? 0 : loc.reduce((m, f) => Math.max(m, Math.abs(cs.reduce((q, x, y) => q + f[y] * t[x.i], 0)) / Math.hypot(...f.slice(0, nb), 1e-300)), 0);
+        falla(u.vec && eje < 1e-6 ? `La viga entre ${F.nomV(C.a)} y ${F.nomV(C.b)} no se opone a estirarse: agrega a la ecuación un término como E_{a}*A*ε(${u.n})*ε(w).` : `La viga entre ${F.nomV(C.a)} y ${F.nomV(C.b)} no se opone a moverse de lado: revisa la dirección con que la ecuación mide la pendiente de «${u.n}».`);
+      }
+      for (const f of A.slice(nb, r)) filas.push(f.slice(nb).flatMap((x, m) => (x && tiene[m % nq].has(c) ? [[pon(m % nq, nodo(k + (m >= nq))), x]] : [])));
+    }
+  }
+  q0.forEach((q, m) => { for (const c of tiene[m]) for (const v of [F.curvas[c].a, F.curvas[c].b]) pon(m, v); });
+  // los resortes en puntos, con lo que comparten: k*(θ_{1}(B)-θ_{2}(B))*(ψ_{1}(B)-ψ_{2}(B)) no sujeta a ninguno de los dos
+  const enP = (l) => { const v = M.regs.get(l.g)?.pts?.[0], i = v === undefined ? undefined : num.get(cual(l) + '|' + v); return i; };
+  const res = ter.filter((x) => x.p.glob && x.w.op === 'v' && x.l.op === 'v').map((x) => ({ i: enP(x.w), j: enP(x.l), c: aprox(x.c, par) })).filter((x) => x.i !== undefined && x.j !== undefined), ids = [...new Set(res.flatMap((x) => [x.i, x.j]))];
+  const R = ids.map(() => ids.map(() => 0)); for (const x of res) R[ids.indexOf(x.i)][ids.indexOf(x.j)] += x.c * q0[gdl[x.i].q].e * q0[gdl[x.j].q].e;
+  for (const f of filasDe(R)) filas.push(f.map((x, m) => [ids[m], x]));
+  const fijos = new Set(M.cond.filter((c) => c.tipo === 'fijo' && (c.u === u || zs.includes(c.u))).flatMap((c) => { const q = c.u === u ? cs.indexOf(c.c) : cs.length + zs.indexOf(c.u), r = M.regs.get(c.r); return [...r.pts.map((v) => q + '|' + v), ...(r.curvas ?? []).flatMap((x) => Array.from({ length: TROZOS_CURVA }, (_, k) => `${q}|${x}:${k}`))]; }));
+  const lib = gdl.map((g, i) => i).filter((i) => !fijos.has(gdl[i].q + '|' + gdl[i].v)), col = new Map(lib.map((g, i) => [g, i]));
+  const { A, piv } = reduce(filas.map((f) => { const r = Array(lib.length).fill(0); for (const [g, x] of f) if (col.has(g)) r[col.get(g)] += x; return r; }), lib.length);
+  const libre = lib.findIndex((_, i) => !piv.includes(i)); if (libre < 0) return;
+  // cómo se mueve: se nombra el nodo del dibujo que más lo hace
+  const x = Array(lib.length).fill(0); x[libre] = 1; for (let r = piv.length - 1; r >= 0; r--) x[piv[r]] = -A[r].reduce((p, a, c) => p + (c === piv[r] ? 0 : a * x[c]), 0) / A[r][piv[r]];
+  const nodos = lib.map((g, i) => ({ ...gdl[g], m: Math.abs(x[i]) })).filter((y) => typeof y.v === 'number' && y.m > 1e-6), mal = (nodos.some((y) => y.q < cs.length) ? nodos.filter((y) => y.q < cs.length) : nodos).reduce((p, y) => (y.m > p.m * 1.000001 ? y : p), { v: F.curvas[todas[0]].a, m: 0 });
+  falla(`La estructura es un mecanismo: el nodo ${F.nomV(mal.v)} puede moverse o girar sin que nada se oponga. Falta un apoyo, fijar un giro o una barra.${falta ? ' ' + falta : ''}`);
 }
 // ¿Se mueve algún nodo sin que ningún tramo se oponga? Con todas las rigideces iguales a 1, la de los nodos libres tiene que ser invertible.
 function mecanismo(tramos, nodos, F, fijo, falta) {
@@ -92,13 +164,18 @@ function mecanismo(tramos, nodos, F, fijo, falta) {
     const a = F.V[i], b = F.V[j], L = Math.hypot(b.x - a.x, b.y - a.y), c = (b.x - a.x) / L, s = (b.y - a.y) / L, p = 2 * nodos.indexOf(i), q = 2 * nodos.indexOf(j);
     for (const g of [[[p, -c], [p + 1, -s], [q, c], [q + 1, s]], ...(lado ? [[[p, s], [p + 1, -c], [q, -s], [q + 1, c]]] : [])]) for (const [r, x] of g) for (const [k, y] of g) K[r][k] += x * y;
   }
-  const lib = [...Array(n).keys()].filter((i) => !fijo[i & 1].has(nodos[i >> 1])), S = lib.map((r) => lib.map((c) => K[r][c]));
+  const lib = [...Array(n).keys()].filter((i) => !fijo[i & 1].has(nodos[i >> 1])), mal = suelto(lib.map((r) => lib.map((c) => K[r][c])));
+  if (mal >= 0) falla(`La estructura es un mecanismo: el nodo ${F.nomV(nodos[lib[mal] >> 1])} puede moverse sin que ninguna barra se estire. Falta una barra o un apoyo.${falta ? ' ' + falta : ''}`);
+}
+// La primera incógnita que la matriz deja libre, o -1
+function suelto(S) {
   for (let i = 0; i < S.length; i++) {
     let p = i; for (let r = i; r < S.length; r++) if (Math.abs(S[r][i]) > Math.abs(S[p][i])) p = r;
-    if (Math.abs(S[p][i]) < 1e-9) falla(`La estructura es un mecanismo: el nodo ${F.nomV(nodos[lib[i] >> 1])} puede moverse sin que ninguna barra se estire. Falta una barra o un apoyo.${falta ? ' ' + falta : ''}`);
+    if (Math.abs(S[p][i]) < 1e-9) return i;
     [S[i], S[p]] = [S[p], S[i]];
     for (let r = i + 1; r < S.length; r++) { const f = S[r][i] / S[i][i]; if (f) for (let c = i; c < S.length; c++) S[r][c] -= f * S[i][c]; }
   }
+  return -1;
 }
 
 export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos, lit0, K, datos, revisaCotas }) {

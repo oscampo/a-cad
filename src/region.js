@@ -137,6 +137,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     if (r.dim === 0) { const t = ++nPt, i = puntos.find((x) => x !== r && x.v !== undefined && x.v === r.v && datos.has(x.n)); datos.set(r.n, i ? { ...datos.get(i.n) } : { id: [t], pts: r.v === undefined ? [] : [r.v], xyz: co(r.v === undefined ? P(r.els[0]) : V[r.v]) }); if (!i && r.v !== undefined) fis.push(`Physical Point("${ascii(r.n)}", ${t}) = {${r.v + 1}};`); continue; }
     const cu = r.dim === 1 ? r.els.flatMap((e) => porEl.get(e).map((x) => x.c)) : S.filter((s) => r.els.includes(s.h)).flatMap((s) => s.lz.flatMap((l) => l.ps.map((x) => x.c)));
     datos.get(r.n).pts = [...new Set(cu.flatMap((c) => [C[c].a, C[c].b]))];
+    datos.get(r.n).curvas = r.dim === 1 ? cu : [];
     datos.get(r.n).trozos = r.dim === 1 ? cu.map((c) => [C[c].a, C[c].b]) : S.filter((s) => r.els.includes(s.h)).map((s) => [...s.lz.flatMap((l) => l.ps.flatMap((x) => [C[x.c].a, C[x.c].b])), ...C.flatMap((c) => (!c.usada && c.S?.has(s) ? [c.a, c.b] : [])), ...V.flatMap((v, i) => (v.S === s ? [i] : []))]);
     if (r.aro) { // el aro del infinito: dos círculos con el mismo centro
       const lz = lazos.get(r.els[0]), ci = r.els.length === 1 && lz.length === 2 && lz.every((l) => l.ed.every((e) => (doc.circles[e.id] ?? doc.arcs[e.id]))) ? lz.map((l) => l.ed.map((e) => doc.circles[e.id] ?? doc.arcs[e.id])) : null;
@@ -158,6 +159,9 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
   const curv = C.map((c, i) => `${c.tipo}(${i + 1}) = {${[c.a + 1, ...(c.c ? [centro(c.c)] : []), ...(c.may ? [centro(c.may)] : []), ...(c.med ?? []).map(otro), c.b + 1].join(', ')}}; // ${ascii(nom(c.el))}`);
   let nl = 0; const sup = S.flatMap((s, i) => { const ids = s.lz.map((l) => { nl++; return [nl, `Curve Loop(${nl}) = {${l.ps.map((x) => x.s * (x.c + 1)).join(', ')}};`]; }); return [...ids.map((x) => x[1]), `Plane Surface(${i + 1}) = {${ids.map((x) => x[0]).join(', ')}}; // ${ascii(nomH(s.h))}`]; });
   const solos = C.flatMap((c, i) => (una.has(c.el) ? [i + 1] : []));
+  // Si toda la malla es una vertical, GetDP la toma como un problema en x, no encuentra ningún punto en ella y S.T(B) da 0 sin avisar: un punto suelto la deja en el plano
+  const xs = V.map((v) => num(co(v)[0])), vertical = !S.length && C.every((c) => c.tipo === 'Line') && xs.every((x) => x === xs[0]);
+  if (vertical) { const p = co(V[0]), q = Math.max(...V.map((v) => Math.abs(co(v)[1] - p[1]))) / 1000; pts.push(`Point(${pts.length + 1}) = {${num(p[0] + q)}, ${num(p[1])}, 0, 1}; // ${K('auxiliar: con una sola línea vertical, GetDP no encuentra los puntos')}`); fis.push(`Physical Point(9999) = {${pts.length}};`); }
   const geo = [`// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros, desde el origen del modelo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
     ...pts, ...curv, ...sup, ...dentroS, ...per, ...instrucciones, ...(solos.length ? [`Transfinite Curve {${solos.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
@@ -193,7 +197,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
       uniones.push([a.pieza, b.pieza, x, y]);
     }
   });
-  return { geo, estimacion, piezas, uniones, datos, avisos, tam, V, co, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  return { geo, estimacion, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }
 
 // Tamaños objetivo en metros. En un vértice compartido gana el menor.

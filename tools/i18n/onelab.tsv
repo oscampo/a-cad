@@ -295,7 +295,10 @@ Campos: color, flechas y diagramas	Fields: color, arrows and diagrams
 Pide un valor o un mapa compatible en FEModel.	Request a value or a supported map in FEModel.
 ningún nivel cae dentro de las líneas: usa Map o Diagram	no level falls within the lines: use Map or Diagram
 «{0}»: ningún nivel cae dentro de las líneas: usa Map o Diagram	«{0}»: no level falls within the lines: use Map or Diagram
-Las vigas con giro propio («{0}» junto con «{1}») todavía no se pueden calcular: saldrían demasiado rígidas.	Beams with their own rotation («{0}» together with «{1}») cannot be computed yet: they would come out too stiff.
+La estructura es un mecanismo: el nodo {0} puede moverse o girar sin que nada se oponga. Falta un apoyo, fijar un giro o una barra.{1}	The structure is a mechanism: node {0} can move or rotate with nothing to resist it. A support, a fixed rotation or a bar is missing.{1}
+La viga entre {0} y {1} no se opone a estirarse: agrega a la ecuación un término como E_{a}*A*ε({2})*ε(w).	The beam between {0} and {1} does not resist stretching: add a term such as E_{a}*A*ε({2})*ε(w) to the equation.
+La viga entre {0} y {1} no se opone a moverse de lado: revisa la dirección con que la ecuación mide la pendiente de «{2}».	The beam between {0} and {1} does not resist moving sideways: check the direction in which the equation measures the slope of «{2}».
+auxiliar: con una sola línea vertical, GetDP no encuentra los puntos	auxiliary: with a single vertical line, GetDP does not find the points
 Los campos usan mallas distintas. Dibuja cada malla en una gráfica separada.	The fields use different meshes. Plot each mesh in a separate graph.
 Usa Mesh(Placa; 5'mm) o Mesh(Viga; Divisions(20)).	Use Mesh(Placa; 5'mm) or Mesh(Viga; Divisions(20)).
 Mesh necesita una medida por cada zona.	Mesh needs one size for each region.

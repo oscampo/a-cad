@@ -262,7 +262,7 @@ Las soluciones antiguas se abren sin volver a calcular. Si no guardaron las aris
 
 ### Qué lleva el dibujo
 
-Esta sección y la siguiente explican las barras. Lo que cambia en una placa está en [Placas](#placas), y lo demás en [Otras ecuaciones](#otras-ecuaciones).
+Esta sección y la siguiente explican las barras. Lo que cambia en una placa está en [Placas](#placas), lo de una viga en [Vigas](#vigas), y lo demás en [Otras ecuaciones](#otras-ecuaciones).
 
 - **Barras**: líneas dentro de un grupo con nombre, por ejemplo `Barras`. Una línea es una barra; donde se unen, comparten el punto.
 - **Puntos con nombre**: los que llevan un apoyo, una carga o un resultado, por ejemplo `A`, `B` y `C`.
@@ -298,6 +298,29 @@ El origen (0; 0) es la **esquina inferior izquierda** del modelo, no la de la ho
 
 - En una pieza de revolución `x` es el radio, así que `O` va en el eje: `Ec::int_(Tubo) (k*grad(T)·grad(w)*x) == 0`.
 - El punto no tiene que tocar la pieza. También sirve cuando quieres otro origen, como el centro de un disco.
+
+### Vigas
+
+Una barra solo se estira. Una viga también se dobla, y para eso la ecuación necesita otra incógnita: el giro de la sección, `θ`. El tipo de pieza sale de la ecuación, no del nombre del grupo.
+
+| Parte | Ejemplo | Regla |
+|---|---|---|
+| Desplazamiento | `u:UnknownFun(Barras; [1'mm; 1'mm])` | En todas las líneas, sean barras o vigas. |
+| Giro | `θ:UnknownFun(CB; 1)`, `ψ:TestFun(θ)` | Solo en las vigas, aquí la línea `CB`. Positivo en sentido antihorario. |
+| Estirarse | `int_(Barras) (E_{a}*A_{b}*ε(u)*ε(w))` | Igual que en las barras. |
+| Doblarse | `int_(CB) (E_{a}*I_{z}*grad(θ)·grad(ψ))` | `I_{z}` es el momento de inercia de la sección. |
+| Cortante | `int_(CB) (5/6*G_{a}*A_{b}*(grad(u_y)·[1;0]-θ)*(grad(w_y)·[1;0]-ψ))` | `5/6` es el de una sección rectangular. |
+| Empotramiento | `c1::u(C) == 0`, `c2::θ(C) == 0` | Sin `c2`, la viga puede girar en `C`: es un pasador. |
+| Momento en el apoyo | `M_{C}::reaction(θ; C)` | Es exacto con cualquier malla. |
+
+La ecuación es la suma de los tres términos y al otro lado va la carga, por ejemplo `== F*w(B)`, o `== int_(CB) (-q*w_y)` si está repartida. Un momento en un punto se escribe `M_{o}*ψ(B)`.
+
+- **Viga inclinada un ángulo `α`**: la pendiente es `grad(-sin(α)*u_x+cos(α)*u_y)·[cos(α); sin(α)]`, y con `w` igual. En una vertical queda `grad(-u_x)·[0;1]`. Usa el mismo sentido en `u` y en `w`.
+- **Unir una viga con una barra**: comparten el punto. Como la barra no tiene `θ`, la unión es articulada.
+- **Unir dos vigas**: con la misma `θ` la unión es rígida. Para una articulación entre ellas, usa dos giros, `θ_{1}` en una y `θ_{2}` en la otra.
+- **Viga sin fuerza a lo largo**: basta el desplazamiento de lado, `v:UnknownFun(CB; 1'mm)`, y sobra el término de estirarse.
+- **Exactitud**: con 4 elementos la flecha de un voladizo queda 1.6 % corta; con 8, 0.4 %. Se elige con `Mesh(CB; Divisions(8))`.
+- **El momento a lo largo de la viga**, `E_{a}*I_{z}*grad(θ)·[1;0]`, es constante en cada elemento y por eso se ve en escalones. Para el valor en un apoyo usa `reaction`.
 
 ### Placas
 

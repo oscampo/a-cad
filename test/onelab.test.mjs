@@ -227,7 +227,7 @@ t('el .zip: firmas, tamaños, CRC conocido y contenido', () => {
 });
 
 // con un solo elemento, un cable con los dos extremos fijos no tiene ningun punto que pueda bajar: la flecha salia 0 sin aviso (exacta: qL^2/8T)
-t('una linea que resiste de lado lleva varios elementos; una barra, uno solo; una viga con giro se rechaza', () => {
+t('una linea que resiste de lado lleva varios elementos; una barra, uno solo; una viga con giro lleva el segundo grado solo en el desplazamiento', () => {
   const linea = (ec, mas = [], conds = ['c1::u(A) == 0', 'c2::u(B) == 0'], al = 0) => {
     const d = newDoc(), p = (x, y, n) => { const q = addPoint(d, x, y, true); d.pts[q].name = n; return q; }, l = addLine(d, p(0, 0, 'A'), p(1000 * Math.cos(al), 1000 * Math.sin(al), 'B')); d.lines[l].name = 'Cable';
     addText(d, addPoint(d, 0, -900, true), ["T_{0}:1000'N", "K_{a}:1e6'N", "q:100'N/m", "F_{b}:10'N", "u:UnknownFun(Cable; [1'mm; 1'mm])", 'w:TestFun(u)', ...mas, `Ec::${ec}`, ...conds, `m:FEModel(Steady(Ec); [${conds.map((c) => c.split('::')[0]).join('; ')}]; [u]; 1)`].map((x) => `$${x}$`).join('\n'), {});
@@ -241,7 +241,53 @@ t('una linea que resiste de lado lleva varios elementos; una barra, uno solo; un
   assert.doesNotMatch(linea(`int_(Cable) (${ax}+${ten}) == -F_{b}*w_y(B)`, [], ['c1::u(A) == 0']).geo, /Transfinite/); // tenso y suelto en B: no es un mecanismo
   assert.throws(() => linea(`int_(Cable) (${ax}) == -F_{b}*w_y(B)`, [], ['c1::u(A) == 0']), /mecanismo/);
   const viga = ["D_{f}:57'N*m^2", "G_{s}:2e6'N", 'θ:UnknownFun(Cable; 1)', 'ψ:TestFun(θ)'], ev = `int_(Cable) (${ax}+D_{f}*grad(θ)·grad(ψ)+G_{s}*(grad(u_y)·[1;0]-θ)*(grad(w_y)·[1;0]-ψ)) == -F_{b}*w_y(B)`;
-  assert.throws(() => linea(ev, viga, ['c1::u(A) == 0', 'c2::θ(A) == 0']), /vigas con giro propio/i);
+  // con los dos en primer grado, una viga esbelta salia decenas de veces mas rigida, sin ningun error
+  const segundo = (p) => [...p.matchAll(/Name (H_\w+); Type Form0;\s*BasisFunction \{(.*)\}/g)].filter((x) => x[2].includes('BF_Node_2E')).map((x) => x[1]).join(), e2 = ['c1::u(A) == 0', 'c2::θ(A) == 0'];
+  const bien = linea(ev, viga, e2);
+  assert.equal(segundo(bien.pro), 'H_u_x,H_u_y'); assert.doesNotMatch(bien.geo, /Transfinite/);
+  assert.equal(segundo(linea(`int_(Cable) (${ax}) == F_{b}*w_x(B)`).pro), '', 'una barra sigue en primer grado');
+  const esc = ["v:UnknownFun(Cable; 1'mm)", 'η:TestFun(v)', ...viga], ee = 'int_(Cable) (D_{f}*grad(θ)·grad(ψ)+G_{s}*(grad(v)·[1;0]-θ)*(grad(η)·[1;0]-ψ)) == -F_{b}*η(B)';
+  const solo = (conds) => { const d = newDoc(), p = (x, n) => { const q = addPoint(d, x, 0, true); d.pts[q].name = n; return q; }, l = addLine(d, p(0, 'A'), p(1000, 'B')); d.lines[l].name = 'Cable'; addText(d, addPoint(d, 0, -900, true), [...viga.slice(0, 2), "F_{b}:10'N", ...esc.filter((x) => !viga.slice(0, 2).includes(x)), `Ec::${ee}`, ...conds, `m:FEModel(Steady(Ec); [${conds.map((c) => c.split('::')[0]).join('; ')}]; [v]; 1)`].map((x) => `$${x}$`).join('\n'), {}); return exportOnelab(d); };
+  assert.equal(segundo(solo(['c1::v(A) == 0', 'c2::θ(A) == 0']).pro), 'H_v', 'tambien con el desplazamiento escalar');
+  assert.throws(() => solo(['c1::v(A) == 0']), /mecanismo.*girar/);
+  // el giro cuenta: con un solo apoyo y libre de girar, se mueve; un resorte de giro o un segundo apoyo lo sujetan
+  assert.throws(() => linea(ev, viga, ['c1::u(A) == 0']), /mecanismo.*girar/);
+  assert.doesNotThrow(() => linea(ev, viga, ['c1::u(A) == 0', 'c2::u_y(B) == 0']));
+  assert.doesNotThrow(() => linea(ev.replace(' ==', "+k_{t}*θ(A)*ψ(A) =="), [...viga, "k_{t}:50'N*m"], ['c1::u(A) == 0']));
+  assert.throws(() => linea(ev.replace(' ==', "+k_{s}*u_y(A)*w_y(A) =="), [...viga, "k_{s}:50'N/m"], ['c1::u_x(A) == 0']), /mecanismo/, 'el resorte en A no impide girar sobre A');
+  assert.throws(() => linea(ev, viga, e2, Math.PI / 2), /no se opone a moverse de lado/, 'la pendiente medida en la direccion equivocada');
+});
+
+// casos de la revision del PR 162: salian mal sin aviso, o se rechazaba una estructura buena
+t('las vigas se reconocen igual al repartir la ecuacion, girar el dibujo o juntar dos apoyos, y un resorte entre dos giros no sujeta', () => {
+  const D = (z, p) => `D_{f}*grad(${z})·grad(${p})`, G = (z, p, s = (q) => `grad(${q})·[1;0]`) => `G_{s}*(${s('v')}-${z})*(${s('η')}-${p})`;
+  const cab = ["D_{f}:1000'N*m^2", "G_{s}:1e6'N", "P:10'N", "k_{r}:100'N*m", "k_{s}:1000'N/m", "L_{o}:1'm", "v:UnknownFun(Viga; 1'mm)", 'η:TestFun(v)'], uno = ['θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)'], dos = ['θ_{1}:UnknownFun(Uno; 1)', 'ψ_{1}:TestFun(θ_{1})', 'θ_{2}:UnknownFun(Dos; 1)', 'ψ_{2}:TestFun(θ_{2})'];
+  const sale = (d, mas, ec, conds, o = '') => { addText(d, addPoint(d, 0, -9e6, true), [...cab, ...mas, `Ec::${ec}`, ...conds.map((c, i) => `c${i + 1}::${c} == 0`), `m:FEModel(Steady(Ec); [${conds.map((c, i) => 'c' + (i + 1)).join('; ')}]; [v]; 1${o})`].map((x) => `$${x}$`).join('\n'), {}); return exportOnelab(d).pro; };
+  const recta = (...a) => { const d = newDoc(), n = 'ABCDEFG'; d.grps = { g: { name: 'Viga' } }; const P = a[0].map((x, i) => { const q = addPoint(d, x, 0, true); d.pts[q].name = n[i]; return q; }); P.slice(1).forEach((q, i) => { const l = addLine(d, P[i], q); d.lines[l].name = ['Uno', 'Dos'][i]; d.lines[l].grp = 'g'; }); return sale(d, ...a.slice(1)); };
+  const junta = `int_(Viga) (${D('θ', 'ψ')}+${G('θ', 'ψ')})`, partida = `int_(Viga) (${D('θ', 'ψ')}+G_{s}*((grad(v)·[1;0])*(grad(η)·[1;0])+θ*ψ-θ*(grad(η)·[1;0])))+int_(Uno) (-G_{s}*(grad(v)·[1;0])*ψ)`;
+  for (const e of [junta, partida]) assert.match(recta([0, 1000], uno, `${e} == P*η(B)`, ['v(A)', 'θ(A)']), /Name H_v; Type Form0;\s*BasisFunction .*BF_Node_2E/);
+  const art = `int_(Uno) (${D('θ_{1}', 'ψ_{1}')}+${G('θ_{1}', 'ψ_{1}')})+int_(Dos) (${D('θ_{2}', 'ψ_{2}')}+${G('θ_{2}', 'ψ_{2}')})+k_{r}*(θ_{1}(B)-θ_{2}(B))*(ψ_{1}(B)-ψ_{2}(B)) == P*(η(C)-2*η(B))`;
+  assert.throws(() => recta([0, 500, 1000], dos, art, ['v(A)']), /mecanismo: el nodo C/);
+  recta([0, 500, 1000], dos, art, ['v(A)', 'θ_{1}(A)']);
+  recta([0, 0.01, 1000], uno, `${junta} == P*η(C)`, ['v(A)', 'v(B)']); // dos apoyos muy juntos si sujetan
+  // una palanca de 1 m en A: gira con la viga alrededor de B solo si la viga mide 1 m, sea cual sea la unidad del dibujo
+  const palanca = `${junta}+k_{s}*(v(A)+L_{o}*θ(A))*(η(A)+L_{o}*ψ(A)) == P*η(A)`;
+  assert.throws(() => recta([0, 1000], uno, palanca, ['v(B)']), /mecanismo/); recta([0, 900], uno, palanca, ['v(B)']);
+  assert.throws(() => recta([0, 1000], uno, `int_(Viga) (${G('θ', 'ψ')}) == P*η(B)`, ['v(A)', 'θ(A)']), /mecanismo/, 'sin el termino de doblarse');
+  const arco = (g0, g1, conds) => { const d = newDoc(), q = (g, n, r = 1000) => { const p = addPoint(d, r * Math.cos(g * Math.PI / 180), r * Math.sin(g * Math.PI / 180), true); d.pts[p].name = n; return p; }, e = addArc(d, q(0, 'O', 0), q(g0, 'A'), q(g1, 'B'), 1000); d.arcs[e].name = 'Viga'; return sale(d, uno, `int_(Viga) (${D('θ', 'ψ')}+${G('θ', 'ψ', (f) => `grad(${f})·([-y;x]/L_{o})`)}) == P*η(B)`, conds, '; O'); };
+  for (const [a, b] of [[0, 90], [90, 180], [180, 270], [-90, 0], [30, 75], [0, 180], [0, 270]]) { arco(a, b, ['v(A)', 'θ(A)']); assert.throws(() => arco(a, b, ['v(A)']), /mecanismo/, `arco ${a} a ${b}`); }
+});
+
+// una malla con todos los nodos en una vertical es para GetDP un problema en x: S.T(B) daba 0 sin avisar
+t('un modelo de una sola linea vertical lleva un punto auxiliar; los demas no', () => {
+  const geo = (x, y) => { const d = newDoc(), p = (a, b, n) => { const q = addPoint(d, a, b, true); d.pts[q].name = n; return q; }, l = addLine(d, p(300, 0, 'A'), p(300 + x, y, 'B')); d.lines[l].name = 'Varilla'; addText(d, addPoint(d, 0, -900, true), ["T:UnknownFun(Varilla; 1'K)", 'w:TestFun(T)', "k:200'(W/(m*K))", "g:1e5'W/m^3", 'Ec::int_(Varilla) (k*grad(T)·grad(w)) == int_(Varilla) (g*w)', 'c1::T(A) == 0', 'm:FEModel(Steady(Ec); [c1]; [T(B)]; 1)'].map((z) => `$${z}$`).join('\n'), {}); return exportOnelab(d).geo; };
+  assert.match(geo(0, 1000), /Point\(3\) = \{0\.001, 0, 0, 1\};[\s\S]*Physical Point\(9999\) = \{3\};/);
+  for (const [x, y] of [[1000, 0], [600, 800]]) assert.doesNotMatch(geo(x, y), /9999/);
+});
+
+t('la ecuacion suma cargas en puntos distintos, y un factor comun se reparte', () => {
+  const pro = (f) => { const d = newDoc(), p = (x, y, n) => { const q = addPoint(d, x, y, true); d.pts[q].name = n; return q; }, l = addLine(d, p(0, 0, 'A'), p(1000, 0, 'B')); d.lines[l].name = 'Varilla'; addText(d, addPoint(d, 0, -900, true), ["u:UnknownFun(Varilla; 1'mm)", 'w:TestFun(u)', "K_{a}:1e6'N", "F_{1}:10'N", "F_{2}:20'N", "k_{s}:5'N/m", `Ec::int_(Varilla) (K_{a}*grad(u)·grad(w))+k_{s}*u(A)*w(A) == ${f}`, 'c1::u(A) == 0', 'm:FEModel(Steady(Ec); [c1]; [u]; 1)'].map((z) => `$${z}$`).join('\n'), {}); return exportOnelab(d).pro; };
+  assert.doesNotThrow(() => pro('F_{1}*w(B)+F_{2}*w(A)')); assert.doesNotThrow(() => pro('2*(F_{1}*w(B)-F_{2}*w(A))')); assert.doesNotThrow(() => pro('F_{1}*w(B)+int_(Varilla) (F_{2}/1\'m*w)'));
 });
 
 // GetDP suma un valor en un punto una vez por cada aparición de la parte en el soporte: repetida, S.u(B) y max(N) salían al doble que el mapa
