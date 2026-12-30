@@ -1,6 +1,6 @@
 // Grupos (doc.grps, atributo grp): una jerarquia con de todo adentro. Modelo, contornos, copiar y dividir.
 import assert from 'node:assert/strict';
-import { newDoc, addPoint, addLine, addCircle, addText, addCon, addCtr, addGrp, dissolveGrp, deleteGrpAndMembers, grpMembers, grpLeaves, grpDescendants, grpOf, grpName, grpPlan, deleteItems, cleanup, dissolveCtr } from '../src/model.js';
+import { newDoc, addPoint, addLine, addCircle, addText, addCon, addCtr, addGrp, dissolveGrp, deleteGrpAndMembers, grpMembers, grpLeaves, grpDescendants, grpOf, grpName, grpAddition, grpPlan, deleteItems, cleanup, dissolveCtr } from '../src/model.js';
 import { clipOf, pasteClip, mirrorCopy, linearArray, circularArray } from '../src/edit.js';
 import { splitElement } from '../src/split.js';
 
@@ -180,6 +180,25 @@ t('espejo y matrices con un grupo: cada copia es un grupo nuevo', () => {
   const c2 = circularArray(d, items, { c: { x: 0, y: -50 }, step: Math.PI / 2, n: 3 });
   assert.ok(c2.ok); assert.equal(n(d.grps), 6);
   for (const x of Object.keys(d.grps)) assert.equal(grpName(d, x), x === g ? 'V' : x); // el original conserva su nombre; las copias, que son objetos nuevos, no lo heredan y se ven por su id
+});
+
+t('adicionar una barra conserva el grupo, sus miembros y los contornos', () => {
+  const { d, p, l, c, tx, k } = vista();
+  const { id } = addGrp(d, [{ k: 'tx', id: tx }, { k: 'ci', id: c }], 'Barras');
+  const cd = { k: 'ln', id: addLine(d, p[0], p[2]) };
+  const { holder } = grpAddition(d, id, cd);
+  assert.equal(holder, d.lines[cd.id]);
+  holder.grp = id;
+  assert.equal(grpName(d, id), 'Barras');
+  assert.equal(grpMembers(d, id).length, 3);
+  assert.equal(grpAddition(d, id, cd).why, 'inside');
+  assert.equal(grpAddition(d, id, { k: 'pt', id: p[0] }).why, 'owned');
+  const plan = grpAddition(d, id, { k: 'ln', id: l[0] });
+  assert.ok(plan.contour);
+  assert.equal(plan.holder, d.ctrs[k]);
+  const otro = addGrp(d, [{ k: 'ct', id: k }, { k: 'pt', id: addPoint(d, 80, 0) }]).id;
+  assert.equal(grpAddition(d, id, { k: 'ln', id: l[1] }).why, 'other');
+  assert.equal(d.ctrs[k].grp, otro);
 });
 
 console.log(`${passed} pruebas de grupos`);

@@ -5,7 +5,7 @@ import { initSolver, collapseRecent, solve, solveSteps, reparamSplines, addConsS
 import {
   newDoc, addLayer, deleteLayer, layerCount, shownEntries, shownValues, layerHiddenPoints, layerLockedPoints, isLocked, consHidden, visibleDoc, isHidden, addPoint, addLine, addCircle, addArc, addText, addSpline, splinePolyline, addCon, cleanup, deleteItems, clone, hatchLoops,
   allLtypes, arcOf, arcSamples, conTag, ensureNumbers, addEllipse, ellipsePolyline, ellipseOf, ellipsePoint, ellipseParam, ellipseRange, isPartial, DIM_TYPES,
-  withOp, addCtr, dissolveCtr, deleteCtrAndMembers, ctrEligible, ctrMembers, addGrp, dissolveGrp, deleteGrpAndMembers, grpPlan, grpName, grpMembers, grpLeaves,
+  withOp, addCtr, dissolveCtr, deleteCtrAndMembers, ctrEligible, ctrMembers, addGrp, dissolveGrp, deleteGrpAndMembers, grpAddition, grpPlan, grpName, grpMembers, grpLeaves,
 } from './model.js';
 import {
   dist, closestOnSeg, lineLine, lineCircle, circleCircle, signedAngle, dashFromPattern, parsePattern,
@@ -2741,6 +2741,7 @@ function gestureMove() {
 }
 
 function tapSelect(p) {
+  if (pickResolve && pickKind === 'member') return selectAt(p);
   const pz = tool === 'select' && !sim ? playZoneAt(p) : null;
   if (pz) { playText(pz.id); return; }
   if (tool === 'select') selectAt(p);
@@ -2759,6 +2760,9 @@ function playText(id) {
 }
 
 let pickResolve = null, pickKind = 'ln'; // si hay una promesa esperando, el siguiente toque elige una linea o un punto
+function cancelGroupPick() {
+  if (pickResolve && pickKind === 'member') { const resolve = pickResolve; pickResolve = null; resolve(null); }
+}
 function pickLine(msg, kind = 'ln') {
   setTool('select');
   pickKind = kind;
@@ -2852,6 +2856,7 @@ function selectAt1(p) {
   if (pickResolve) {
     const r = pickResolve;
     pickResolve = null;
+    if (pickKind === 'member') { r(hitTest(p.x, p.y)); return; }
     if (pickKind === 'pt') { const q = snapAt(p.x, p.y); r({ x: q.x, y: q.y, id: q.type === 'pt' ? q.id : null }); return; }
     const h = hitCurves(p.x, p.y);
     r(h && h.k === 'ln' ? h : null);
@@ -3020,6 +3025,7 @@ function selPoints() {
 
 function toolDown(p) {
   hover = p;
+  if (pickResolve && pickKind === 'member') return;
   if (tool === 'select') {
     const pz = !sim ? playZoneAt(p) : null;
     if (pz) { drag = { p0: p, play: pz.id, started: true }; return; }
@@ -3253,6 +3259,7 @@ const holdLeft = (id, x) => { const L = textMarginX(doc, id); return L == null ?
 
 function toolUp(p, q) {
   const d = drag; drag = null;
+  if (pickResolve && pickKind === 'member') return selectAt(p);
   if (sim) { if (tool === 'select' && !d?.started) selectAt(p); else if (tool !== 'select') toast('Detén la simulación para dibujar o editar'); return; }
   if (tool === 'mr' || tool === 'ml') { actTool(p); return; }
   if (tool === 'graph') { graphTool(p); return; }
@@ -5212,6 +5219,7 @@ function problemLines(id, pr) {
   return `Texto ${id}: ${shown.join('\n')}${more > 0 ? '\n' + `… y ${more} más` : ''}`;
 }
 function updateStatus(p) {
+  if (pickResolve && pickKind === 'member') return;
   let txt = (toolName === 'earc' && (pending?.g ? 'Elipse parcial: arrastra sobre la elipse punteada desde donde empieza el tramo hasta donde termina (o toca el inicio y luego el fin). Esc cancela.' : HINTS.earc)) || HINTS[tool];
   if (sel.length === 1) {
     const s = sel[0];
@@ -5407,6 +5415,7 @@ function fitView() {
   draw(); persist();
 }
 function loadDoc(d) {
+  cancelGroupPick();
   if (!d || typeof d !== 'object' || !d.pts || !d.lines || !d.circles) throw new Error('Archivo no válido');
   hideGhNew();
   if (txState) endTextLive(); // una edicion abierta no pasa al dibujo nuevo
@@ -5544,6 +5553,7 @@ async function exportPDF() {
 
 // ---------------------------------------------------------------- cableado de la interfaz
 function setTool(t) {
+  cancelGroupPick();
   if (txState && (t !== 'text' || txState.edit)) { if (txLive.value.trim()) commitTextLive(); endTextLive(); } // lo escrito se dibuja al cambiar de herramienta
   if (pending) { if (tool === 'spline' && pending.ids?.length >= 2) finishSpline(false); else { pending = null; cleanup(doc); } }
   toolName = t; consMode = t in CONS_TOOLS; tool = BASE_TOOL[t] || t; if (t !== 'select') selGraph = null;
@@ -7158,6 +7168,26 @@ function applyRename(id, v) {
   if (r.scripts) toast(`Nombre cambiado. Revisa ${r.scripts} programa(s) (%…) que lo usaban: no se cambian solos`);
   else if (r.n) toast(`Nombre cambiado: se actualizaron ${r.n} fórmula(s)`);
 }
+async function pickGroupMember(id) {
+  const group = doc.grps[id];
+  $('dlgR').close();
+  const hit = await pickLine('Toca el elemento que quieres adicionar al grupo', 'member');
+  updateStatus();
+  if (!hit || doc.grps?.[id] !== group || sim) return;
+  const { holder, contour, why } = grpAddition(doc, id, hit);
+  if (!holder) {
+    if (why === 'inside') return toast('El elemento ya pertenece a este grupo');
+    if (why === 'other') return toast('El elemento pertenece a otro grupo');
+    if (why === 'owned') return toast('Toca el elemento en lugar de uno de sus puntos');
+    return toast('Este objeto no se puede agrupar');
+  }
+  if (contour && !confirm('¿Adicionar el contorno completo al grupo?')) return;
+  pushUndo();
+  holder.grp = id;
+  sel = grpLeaves(doc, id).filter(exists);
+  afterChange();
+  toast('Elemento añadido al grupo');
+}
 function openGrpProps(id, body) {
   const o = doc.grps[id];
   const nm = document.createElement('input');
@@ -7169,6 +7199,7 @@ function openGrpProps(id, body) {
   body.appendChild(info('Contiene', `${direct.length} ${direct.length === 1 ? 'objeto' : 'objetos'} (${all.length} ${all.length === 1 ? 'elemento' : 'elementos'} en total)`));
   const mkb = (text, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.title = title; b.onclick = fn; return b; };
   body.appendChild(propRow('',
+    mkb('Adicionar elemento', 'Elige un elemento del dibujo para añadirlo al grupo', () => pickGroupMember(id)),
     mkb('Seleccionar', 'Selecciona todo lo que contiene el grupo', () => { $('dlgR').close(); sel = grpLeaves(doc, id).filter(exists); afterChange(); }),
     mkb('Disolver', 'Disuelve el grupo: lo que contiene se queda, un nivel más arriba', () => { $('dlgR').close(); treeDissolveGrp(id); }),
     mkb('Borrar con su contenido', 'Borra el grupo y todo lo que contiene', () => { $('dlgR').close(); treeDeleteGrp(id); })));

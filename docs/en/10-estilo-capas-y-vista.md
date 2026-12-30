@@ -1,4 +1,4 @@
-<!-- es: 5582c2b977 -->
+<!-- es: 0d2c5bd2a3 -->
 # 10. Style, layers and view
 
 Color, line type, width and fills; layers; what the view shows; and the element tree.
@@ -233,7 +233,7 @@ A **group** (`g1`, `g2`…) gathers **anything** you want to treat as one unit: 
 - **Hierarchy:** every object has **a single group**. A group can be inside another. If you group objects that are already in the same group, the new group stays there. If they come from different places, it stays at the root.
 - **In the tree:** the group's children **hang from it** (under "Groups") and leave their by-type list. Tapping the group selects everything it contains.
 - **What goes in:** an element of an outline goes in with its **whole outline**. A point used by an element follows its element (only loose points are members). Of the relations only dimensions go in.
-- **Properties** (the row button): they show the name and how many objects it contains, and let you select, dissolve or delete.
+- **Properties** (the row button): they show the name and how many objects it contains, and let you select, dissolve or delete. Choose **Add element** and tap the object in the drawing. Tap an empty spot or press Esc to cancel. If you pick part of a contour, confirm to add the entire contour. Objects in other groups stay in their groups.
 - **Dissolve** (*Dissolve the group*): what it contains moves up one level (to the group above, or to the root). **Delete** (the trash can): deletes the group and everything it contains.
 - **Copying and splitting:** a group with nothing left disappears on its own. Copying a whole group (paste, arrays and mirror) gives a **new group** with the same name, its hierarchy and its own outlines. If you copy only a part, the copy does not enter the original's group. Splitting a group leaves the pieces in their group.
 - **Tree by layers:** groups list their children as links, and each child stays in its layer.

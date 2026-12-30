@@ -369,4 +369,20 @@ $EndElementNodeData
     assert.equal(dibuja(quiebre, [1, [[0, d.pts[d.lines[inclinada].a].y], [40, 0]]], [2, der]).signos, 2);
   }
 }
+// Residuos numéricos de una barra descargada, sin modificar el campo FEM.
+{
+  const m = { xy: [0, 0, 1, 0, 0, 1, 1, 1], lineas: [0, 1, 2, 3] };
+  for (const factor of [1, 0.001, 1e-18]) {
+    const z = Float64Array.from([1666.67, 1666.67, -1.4e-13, 1.4e-13], v => v * factor);
+    const original = z.slice(), { tags, pts } = diagrama(m, z, 12);
+    assert.deepEqual(z, original);
+    assert.equal(tags[0].text, '0');
+    assert.deepEqual(tags.slice(2).map(t => t.text), ['+']);
+    assert.deepEqual(pts.slice(6, 8), [[0, 1], [1, 1]]);
+  }
+  const signos = z => diagrama(m, z, 12).tags.slice(2).map(t => t.text);
+  assert.deepEqual(signos([-10, -10, 1e-11, 1e-11]), ['−']);
+  assert.deepEqual(signos([-10, -10, 2e-11, 2e-11]), ['−', '+']);
+  assert.deepEqual(signos([1e-15, 1e-15, -1e-15, -1e-15]), ['+', '−']);
+}
 console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas y malla mixta');

@@ -706,3 +706,13 @@ No se puede mover: lo sujeta un punto fijo. Suelta {0}	Cannot move: a fixed poin
 No se puede mover: sus puntos están fijos	Cannot move: its points are fixed
 No se puede mover: {0} es un punto fijo	Cannot move: {0} is a fixed point
 No se puede mover: sus relaciones y cotas lo definen por completo	Cannot move: its relations and dimensions fully define it
+Adicionar elemento	Add element
+Elige un elemento del dibujo para añadirlo al grupo	Pick an element in the drawing to add it to the group
+Toca el elemento que quieres adicionar al grupo	Tap the element you want to add to the group
+Toca el elemento que quieres adicionar al grupo (Esc cancela)	Tap the element you want to add to the group (Esc cancels)
+El elemento ya pertenece a este grupo	The element already belongs to this group
+El elemento pertenece a otro grupo	The element belongs to another group
+Toca el elemento en lugar de uno de sus puntos	Tap the element instead of one of its points
+Este objeto no se puede agrupar	This object cannot be grouped
+¿Adicionar el contorno completo al grupo?	Add the entire contour to the group?
+Elemento añadido al grupo	Element added to the group

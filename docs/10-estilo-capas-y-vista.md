@@ -232,7 +232,7 @@ Un **grupo** (`g1`, `g2`…) reúne **de todo** lo que quieras tratar como una u
 - **Jerarquía:** cada objeto tiene **un solo grupo**. Un grupo puede estar dentro de otro. Si agrupas objetos que ya están en un mismo grupo, el grupo nuevo queda ahí. Si vienen de sitios distintos, queda en la raíz.
 - **En el árbol:** los hijos del grupo **cuelgan de él** (en «Grupos») y salen de su lista por tipo. Tocar el grupo selecciona todo lo que contiene.
 - **Qué entra:** un elemento de un contorno entra con su **contorno entero**. Un punto que usa un elemento sigue a su elemento (solo los sueltos son miembros). De las relaciones solo entran las cotas.
-- **Propiedades** (el botón de la fila): muestran el nombre y cuántos objetos contiene, y permiten seleccionar, disolver o borrar.
+- **Propiedades** (el botón de la fila): muestran el nombre y cuántos objetos contiene, y permiten seleccionar, disolver o borrar. Pulsa **Adicionar elemento** y toca el objeto en el dibujo. Toca un lugar vacío o pulsa Esc para cancelar. Si eliges parte de un contorno, se pide confirmación para añadirlo entero. Los objetos de otros grupos conservan su grupo.
 - **Disolver** (*Disolver el grupo*): lo que contiene sube un nivel (al grupo de arriba, o a la raíz). **Borrar** (la papelera): borra el grupo y todo lo que contiene.
 - **Copiar y dividir:** un grupo sin nada desaparece solo. Copiar un grupo completo (pegar, matrices y espejo) da un **grupo nuevo** con el mismo nombre, su jerarquía y sus contornos propios. Si copias solo una parte, la copia no entra al grupo del original. Dividir un grupo deja los trozos en su grupo.
 - **Árbol por capas:** los grupos listan sus hijos como enlaces, y cada hijo sigue en su capa.
