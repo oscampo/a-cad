@@ -23,7 +23,7 @@ export function parteDe(doc, n) {
 
 // regs: [{ n, dim, els, aro?, clava? }]: lo que nombra el modelo (clava: un punto que tiene que ser un nodo). rectas: los elementos que van en una sola pieza (barras); una: las que además llevan un solo elemento. pares: [[a, b]] bordes periódicos, a es la copia.
 // Devuelve { geo, datos: Map(n -> { id, pts, trozos, xyz, centro, radios }), V, nomV(i), entrantes(regiones), traslado(a, b), toca(p), porEl, avisos, tam }; trozos: los vértices de cada pedazo de la región
-export function forma(doc, { regs, rectas = new Set(), una = rectas, pares = [], aM, nombre, K, origen = null }) {
+export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pares = [], aM, nombre, K, origen = null }) {
   const avisos = [], P = (i) => doc.pts[i], nom = (e) => nomEl(doc, e), nomH = (h) => doc.hatches[h].name ?? regs.find((r) => r.dim === 2 && r.els.includes(h))?.n ?? h;
   const hs = [...new Set(regs.filter((r) => r.dim === 2).flatMap((r) => r.els))], cs = [...new Set(regs.filter((r) => r.dim === 1).flatMap((r) => r.els))];
 
@@ -150,6 +150,8 @@ export function forma(doc, { regs, rectas = new Set(), una = rectas, pares = [],
     for (const s of S) if (de.has(s.h)) s.lz.forEach((l, k) => { const g0 = Math.sign(area(l.pol)) * (k ? -1 : 1), Q = l.pol; Q.forEach((p, j) => { const a = Q[(j + Q.length - 1) % Q.length], b = Q[(j + 1) % Q.length], g = Math.atan2(lado(a, p, b), (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y)) * g0; if (g >= -0.35) return; const v = V.findIndex((x) => dist(x, p) <= tol); if (v >= 0 && C.every((c) => (c.a !== v && c.b !== v) || !c.usada || c.S.size === 1)) out.add(v); }); });
     return [...out].map((v) => V[v].n ?? co(V[v]).slice(0, 2).map((x) => num(Number((x * 1000).toPrecision(6)))).join('; ') + ' mm'); };
 
+  const { instrucciones, estimacion } = mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co });
+
   // --- .geo
   const pts = V.map((v, i) => `Point(${i + 1}) = {${co(v).map(num).join(', ')}, ${v.r < Infinity ? `Min(${num(h[i] * aM)}*f, ${num(TAU * v.r * aM)}/n)` : `${num(h[i] * aM)}*f`}};${v.n ? ' // ' + ascii(v.n) : ''}`);
   const otro = (p) => pts.push(`Point(${pts.length + 1}) = {${co(p).map(num).join(', ')}, 1};`), cen = new Map(), centro = (c) => { const k = co(c).join(); if (!cen.has(k)) cen.set(k, otro(c)); return cen.get(k); };
@@ -158,7 +160,7 @@ export function forma(doc, { regs, rectas = new Set(), una = rectas, pares = [],
   const solos = C.flatMap((c, i) => (una.has(c.el) ? [i + 1] : []));
   const geo = [`// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros, desde el origen del modelo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
-    ...pts, ...curv, ...sup, ...dentroS, ...per, ...(solos.length ? [`Transfinite Curve {${solos.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
+    ...pts, ...curv, ...sup, ...dentroS, ...per, ...instrucciones, ...(solos.length ? [`Transfinite Curve {${solos.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
   // Índice de curva Gmsh (desde 1) → pieza original. Una curva del dibujo
   // puede requerir varios arcos en .geo. El signo distingue curvas de rectas.
   const piezas = [0], primera = new Map();
@@ -191,5 +193,53 @@ export function forma(doc, { regs, rectas = new Set(), una = rectas, pares = [],
       uniones.push([a.pieza, b.pieza, x, y]);
     }
   });
-  return { geo, piezas, uniones, datos, avisos, tam, V, co, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  return { geo, estimacion, piezas, uniones, datos, avisos, tam, V, co, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+}
+
+// Tamaños objetivo en metros. En un vértice compartido gana el menor.
+// Las divisiones son exactas y se aplican a cada línea del grupo.
+function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co }) {
+  const instrucciones = [], tamanos = new Map(), cortes = new Map(), campos = [];
+  const tamano = (v, l) => tamanos.set(v, Math.min(l, tamanos.get(v) ?? Infinity));
+  for (const { zona, longitud, divisiones } of reglas ?? []) {
+    const parte = parteDe(doc, zona);
+    if (!parte) falla(`No se reconoce «${zona}» en Mesh.`);
+    if (divisiones && parte.dim !== 1) falla('Divisions solo se aplica a líneas.');
+    for (const id of parte.els) {
+      if (!parte.dim) {
+        // También admite puntos de consulta que no son vértices de Gmsh.
+        const [x, y] = co(doc.pts[id]), k = campos.length + 1;
+        campos.push(k);
+        instrucciones.push(`Field[${k}] = MathEval;`, `Field[${k}].F = "${num(longitud)}+0.25*Sqrt((x-(${num(x)}))^2+(y-(${num(y)}))^2)";`);
+        continue;
+      }
+      const curvas = parte.dim === 1 ? porEl.get(id) : S.filter(s => s.h === id).flatMap(s => s.lz.flatMap(l => l.ps));
+      if (!curvas?.length) falla(`«${zona}» no pertenece a la geometría del modelo.`);
+      if (divisiones && curvas.length !== 1) falla('Para usar Divisions elige una línea sin cortes interiores.');
+      for (const { c } of curvas) {
+        const { a, b, L, el } = C[c];
+        if (una.has(el) && (divisiones > 1 || longitud < L * aM * (1 - 1e-10)))
+          falla(`«${zona}» solo resiste esfuerzo axial. Al dividir la barra, los nodos intermedios quedarían sueltos de lado. Usa un solo elemento.`);
+        if (divisiones) {
+          if (cortes.has(c) && cortes.get(c) !== divisiones) falla('Una línea tiene dos cantidades de divisiones distintas.');
+          cortes.set(c, divisiones);
+        } else { tamano(a, longitud); tamano(b, longitud); }
+      }
+    }
+  }
+  if (campos.length) instrucciones.push(`Field[${campos.length + 1}] = Min;`, `Field[${campos.length + 1}].FieldsList = {${campos.join(', ')}};`, `Background Field = ${campos.length + 1};`);
+  for (const [v, l] of tamanos) {
+    const medida = V[v].r < Infinity ? `Min(${num(l)}, ${num(TAU * V[v].r * aM)}/n)` : num(l);
+    instrucciones.push(`MeshSize {${v + 1}} = ${medida};`);
+  }
+  for (const [c, n] of cortes) instrucciones.push(`Transfinite Curve {${c + 1}} = ${n + 1};`);
+  const talla = v => tamanos.get(v) ?? h[v] * aM;
+  const largo = c => Math.min(talla(c.a), talla(c.b));
+  let total = C.reduce((s, c, i) => s + (una.has(c.el) ? 1 : cortes.get(i) ?? Math.ceil(c.L * aM / largo(c))), 0);
+  for (const s of S) {
+    let l = Infinity;
+    for (const lazo of s.lz) for (const { c } of lazo.ps) l = Math.min(l, largo(C[c]));
+    total += 2.31 * s.A * aM ** 2 / l ** 2;
+  }
+  return { instrucciones, estimacion: Math.ceil(total) };
 }

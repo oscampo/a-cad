@@ -1,6 +1,6 @@
 // La lectura de textos solo declara la solicitud. El editor la ejecuta al confirmar
 // un cambio. La vista previa de un texto y los redibujos no arrancan workers.
-import { VERSION_MAPAS } from './femmapa.js';
+import { AVISO_MALLA, VERSION_MAPAS } from './femmapa.js';
 import { textVars } from './params.js';
 import { depurarFem, limpiarFallos, salidaDe, guardarFem, marcarFallo, falloFem, leerFem } from './femresult.js';
 
@@ -18,7 +18,7 @@ function pedidos(doc) {
 export const LIMITE = 5; // minutos: un modelo enorme, o un dibujo ajeno, no debe dejar el equipo calculando sin fin
 export const LAZO = 'El modelo depende de su propio resultado: una cota de la pieza usa un valor de femsolve. Deja esa cota con un número.';
 // acomodar: mueve las cotas que leen el resultado y devuelve cómo deshacerlo (o null si no hay ninguna)
-export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime, acomodar = () => null }) {
+export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime, confirmar = () => false, acomodar = () => null }) {
   let activo, timer;
   const detener = () => { clearTimeout(activo?.limite); activo?.worker?.terminate(); activo = null; };
   function revisar() {
@@ -63,12 +63,20 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
       if (solicitudes.size > 1 || pedidos(documento()).size > 1) programar();
     }
     try {
+      const autorizado = datos.estimacion > AVISO_MALLA;
+      const cancelar = () => terminar({ error: 'Cálculo cancelado. Usa una malla más gruesa.' });
+      if (autorizado && !confirmar(datos.estimacion, true)) { cancelar(); return; }
       const worker = crear();
       tarea.worker = worker;
       worker.onerror = e => terminar({ error: e.message || 'No se pudo iniciar el motor FEM.' });
-      worker.onmessage = e => terminar(e.data);
+      worker.onmessage = ({ data }) => {
+        if (activo !== tarea) return;
+        if (!data.elementos) terminar(data);
+        else if (confirmar(data.elementos, false)) worker.postMessage({ continuar: true });
+        else cancelar();
+      };
       tarea.limite = setTimeout(() => terminar({ error: `El cálculo pasó de ${LIMITE} minutos y se detuvo. Usa una malla más gruesa o menos pasos.` }), LIMITE * 60000);
-      worker.postMessage({ ...datos, runtime });
+      worker.postMessage({ ...datos, runtime, ...(autorizado ? { autorizado } : {}) });
       actualizar();
     } catch (e) { terminar({ error: e.message }); }
   }

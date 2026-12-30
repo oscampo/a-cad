@@ -93,3 +93,29 @@ export function mallaDe({ malla: m }) {
   return { n: m.n, uniones: m.uniones, xy: de64(m.xy, Float32Array), t: de64(m.t, Indices), lineas: de64(m.lineas || '', Indices), entidades: de64(m.entidades || '', Int32Array) };
 }
 export const campoDe = (mapas, i) => mapas.campos[i].map(({ lo, hi, v, real }) => ({ lo, hi, v: real ? de64(v, Float64Array) : Float64Array.from(de64(v, Int16Array), (q) => (q === HUECO ? NaN : lo + (q + 32767) / 65534 * (hi - lo))) }));
+
+// MSH 2.2 de Gmsh, antes del posprocesado. Un .pos puede cubrir solo
+// parte del dominio o repetir nodos a cada lado de una discontinuidad.
+export function redGmsh(filas, n, m) {
+  const N = Number(filas[n + 1]), ids = new Map(), lineas = [], t = [];
+  if (N * 8 > TOPE) return null;
+  const xy = new Float32Array(2 * N);
+  for (let i = 0; i < N; i++) {
+    const [id, x, y] = filas[n + 2 + i].trim().split(/\s+/);
+    ids.set(id, i);
+    xy[2 * i] = 1000 * x;
+    xy[2 * i + 1] = 1000 * y;
+  }
+  for (let i = m + 2; i < m + 2 + Number(filas[m + 1]); i++) {
+    const a = filas[i].trim().split(/\s+/);
+    if (a[1] === '15') continue;
+    const p = a.slice(3 + Number(a[2])).map(id => ids.get(id));
+    if (a[1] === '1') lineas.push(...p);
+    else if (a[1] === '2') t.push(...p);
+    else return null; // no inventar aristas de otros tipos de elementos
+  }
+  const Indices = N < 65536 ? Uint16Array : Uint32Array;
+  if ((xy.byteLength + (t.length + lineas.length) * Indices.BYTES_PER_ELEMENT) * 4 / 3 > TOPE) return null;
+  return { n: N, xy: a64(xy), t: a64(Indices.from(t)), lineas: a64(Indices.from(lineas)) };
+}
+export const AVISO_MALLA = 30000;

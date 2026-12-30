@@ -1346,6 +1346,7 @@ const implicitName = () => {
 // que ya se haya regenerado ni pueden formar un lazo. Las mismas que tienen los elementos del dibujo (geo.js).
 // S.vm, un mapa de femsolve: tiene un valor en cada punto, no uno solo
 function sinMapa(x, S, n) {
+  if (n === 'mesh' && x?.gen?.mesh && !x.gen.campos?.mesh) throw Error(`Dibuja la malla en una gráfica con MeshPlot(${S}.mesh).`);
   const c = x?.gen?.campos; if (!c) return;
   const k = Object.keys(c).find((q) => n === q || (n.startsWith(q + '_') && (n.length === q.length + 1 || /^[xyz]$/.test(n.slice(q.length + 1)))));
   if (k) throw new Error(`«${S}.${k}» es un mapa, con un valor en cada punto: dibújalo en una gráfica, con ${c[k].junto ? 'Arrows' : 'Map'}(${S}.${k}), o pide un número en FEModel, como max(${k})`);

@@ -55,9 +55,13 @@ export function builtinInfo() {
     }
     BUILTIN.set(name, { sig: sig || `${name}(…)`, desc: hit?.desc || '', ex: sig && hit?.ex && hit.ex.includes(name + '(') ? hit.ex : '' });
   }
-  if (import.meta.env?.MODE === 'fem') BUILTIN.set('femsolve', {
-    sig: 'femsolve(m)', desc: 'Resuelve un FEModel. Vale 1 al terminar, o 0 si falla, y sus atributos son los resultados: S.vmax, S.error.', ex: 'S:femsolve(m)'
-  });
+  if (import.meta.env?.MODE === 'fem') {
+    BUILTIN.set('Mesh', { sig: 'Mesh(zona; tamaño)', desc: 'Indica un tamaño con unidad o las divisiones de una línea.', ex: "M1:Mesh(Placa; 5'mm)" });
+    BUILTIN.set('Divisions', { sig: 'Divisions(n)', desc: 'Número de elementos por línea en Mesh.', ex: 'M1:Mesh(Viga; Divisions(20))' });
+    BUILTIN.set('femsolve', {
+      sig: 'femsolve(m) · femsolve(m; M1)', desc: 'Resuelve un FEModel. Vale 1 al terminar, o 0 si falla, y sus atributos son los resultados: S.vmax, S.error.', ex: 'S:femsolve(m)'
+    });
+  }
   return BUILTIN;
 }
 
@@ -114,6 +118,7 @@ export function memberNames(vars, base) {
     if (g) { if (!name.includes('.')) out.push({ name, full: key, insert: name, kind: 'attr', value: v, params: null }); continue; } // una instancia: sus atributos (los anidados «q.k» van por «q.»)
     out.push({ name, full: key, insert: name, kind: /^[plcaestgy]\d+$/.test(base) ? 'el' : 'lib', value: v, params: v?.fn?.params || null });
   }
+  if (g?.mesh && !g.f.mesh) out.push({ name: 'mesh', full: pre + 'mesh', insert: 'mesh', kind: 'attr', value: { str: 'MeshPlot(' + pre + 'mesh)' }, params: null });
   if (g) for (const m of methodsOf(vars, g)) out.push({ name: m.name, full: base + '.' + m.name, insert: m.name, kind: 'method', cls: m.cls, value: vars[m.cls + '.' + m.name], params: m.params });
   return out;
 }

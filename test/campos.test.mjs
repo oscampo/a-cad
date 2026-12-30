@@ -386,3 +386,21 @@ $EndElementNodeData
   assert.deepEqual(signos([1e-15, 1e-15, -1e-15, -1e-15]), ['+', '−']);
 }
 console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas y malla mixta');
+
+// Dos triángulos con etiquetas no consecutivas. La diagonal se dibuja una vez.
+{
+  const { redGmsh } = await import('../src/femmapa.js');
+  const red = redGmsh(['$Nodes', '4', '10 0 0 0', '20 1 0 0', '30 1 1 0', '40 0 1 0',
+    '$Elements', '3', '1 15 2 1 1 10', '2 2 2 2 1 10 20 30', '3 2 2 2 1 10 30 40'], 0, 6);
+  const a = JSON.parse(readFileSync(new URL('../ejemplos/placa-fem.acad', import.meta.url))).doc;
+  const m = exportOnelab(a, 'modelo', { resolver: true });
+  const mapas = empacaMapas([{ i: 1, n: 1, partes: [pos(1, () => V)] }]);
+  guardarFem(a, m, m, { r3_1: 317, r3_2: 1, r3_3: 1, r4: 316, r4x: 216, r4y: -169 }, undefined, { ...mapas, red });
+  const b = JSON.parse(JSON.stringify(a)), g = grafica(b, ['MeshPlot(S.mesh)']);
+  assert.ok(graphVarGroups(b).fields.includes('MeshPlot(S.mesh)'));
+  assert.equal(g.error, null);
+  assert.equal(g.series[0].pts.length, 15);
+  assert.deepEqual(g.series[0].pts[1], [1000, 0]);
+  assert.equal(grafica(b, ['Map(S.vm)', 'MeshPlot(S.mesh)']).error, null);
+  assert.throws(() => parseSeries('MeshPlot(S.vm)'), /MeshPlot/);
+}

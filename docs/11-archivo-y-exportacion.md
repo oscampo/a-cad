@@ -237,6 +237,23 @@ Es experimental. Debajo del modelo escribe `S:femsolve(m)=`, donde `m` es tu `FE
 - Puedes resolver varios modelos en el mismo dibujo con nombres distintos, por ejemplo `S1:femsolve(m1)=` y `S2:femsolve(m2)=`. A-CAD calcula uno por vez. Las llamadas idénticas comparten el resultado. Al quitar la última llamada que lo usa, el resultado deja de guardarse. [Abrir el ejemplo](../ejemplos/placa-fem.acad).
 - Un cálculo de más de 5 minutos se detiene. Para detenerlo antes, borra esa línea.
 
+### Elegir y ver la malla
+
+Con `S:femsolve(m)=` se usa la malla automática. Para comparar dos mallas del mismo modelo, conserva esa línea y añade debajo
+
+```
+M1:Mesh([Placa; T]; [5'mm; 0.2'mm])
+S2:femsolve(m; M1)=
+```
+
+Cada zona lleva su tamaño objetivo con unidad. Aquí se piden 5 mm en la placa y un refinamiento local de 0.2 mm cerca del punto T. Gmsh adapta el tamaño a las curvas y las zonas vecinas. Para una sola zona basta `M1:Mesh(Placa; 5'mm)`.
+
+Para pedir exactamente 20 elementos en una línea sin cortes interiores escribe `M1:Mesh(Viga; Divisions(20))`. En un grupo se aplica a cada línea. Un número solo, como `20`, da error. Una barra que solo resiste esfuerzo axial necesita un único elemento porque los nodos intermedios quedarían libres de lado.
+
+En una gráfica escribe `MeshPlot(S2.mesh)` para ver las aristas que usó Gmsh. Puedes añadir `Map(S2.vm)` en la misma gráfica. Usa otra gráfica para la malla de S. La malla solo se dibuja. Para consultar cantidades usa `S2.nodes=` y `S2.elements=`.
+
+Si se estiman más de 30 000 elementos se pide confirmación antes de mallar. Si se supera ese límite sin aviso previo se pregunta antes de ejecutar GetDP. Las soluciones antiguas se abren sin volver a calcular. Si no guardaron las aristas, resuelve con otra malla para verla.
+
 ### Qué lleva el dibujo
 
 Esta sección y la siguiente explican las barras. Lo que cambia en una placa está en [Placas](#placas), y lo demás en [Otras ecuaciones](#otras-ecuaciones).

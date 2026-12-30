@@ -6531,7 +6531,7 @@ function buildGraphPicker() {
   const group = (label, items) => { if (!items.length) return; const g = document.createElement('optgroup'); g.label = label; for (const [l, v] of items) add(g, l, v); sel.append(g); };
   sel.textContent = ''; asel.textContent = ''; asel.hidden = true;
   add(sel, 'Insertar…', '');
-  group('Campos: color, flechas y diagramas', [...G.fields.map((f) => [f, 't:' + f]), ['Map(…)', 'f:Map'], ['Arrows(…)', 'f:Arrows'], ['Diagram(…)', 'f:Diagram']]);
+  group('Campos: color, flechas y diagramas', [...G.fields.map((f) => [f, 't:' + f]), ['Map(…)', 'f:Map'], ['Arrows(…)', 'f:Arrows'], ['Diagram(…)', 'f:Diagram'], ['MeshPlot(…)', 'f:MeshPlot']]);
   group('Tiempo y actuadores', [...G.time, ...G.acts].map((n) => [n, 't:' + n]));
   group('Variables', G.vars.map((n) => [n, 't:' + n]));
   group('Vectores y matrices', G.vecs.map((n) => [n + ' (vector)', 't:' + n]));
@@ -8837,6 +8837,9 @@ $('libIns').onclick = insertLibraryCmd;
 $('dataMgr').onclick = openDataDlg;
 pausaFem(() => !!(sim || drag));
 const fem = import.meta.env.MODE === 'fem' ? motorFem({
+  confirmar: (n, estimado) => confirm(estimado
+    ? `Se estiman unos ${n} elementos. La malla puede agotar la memoria del dispositivo. ¿Continuar?`
+    : `La malla tiene ${n} elementos. El cálculo puede agotar la memoria del dispositivo. ¿Continuar?`),
   acomodar: () => {
     if (!usesTextVars(doc) && !hasReactive(doc)) return null;
     const bak = snapshot(), st = settle(doc, solve, []);

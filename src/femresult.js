@@ -42,6 +42,7 @@ export function leerFem(datos, salida) {
   if (Number.isFinite(m?.time)) f.time = { v: m.time, d: [0, 0, 1, 0, 0, 0, 0], pu: 's', pf: 1 };
   for (const n of ['nodes', 'elements']) if (Number.isInteger(m?.[n])) f[n] = { v: m[n] };
   const S = resultadoFem(1, f);
+  S.gen.mesh = salida.mapas?.red;
   S.gen.campos = {}; // los mapas (S.vm) no son un valor: solo los dibuja una gráfica, con Map y Arrows
   res.forEach((r, i) => { if (r.campo) S.gen.campos[r.clave] = { ...r.campo, i, unidad: r.unidad, mapas: salida.mapas }; });
   return S;

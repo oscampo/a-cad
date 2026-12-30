@@ -297,3 +297,25 @@ ningún nivel cae dentro de las líneas: usa Map o Diagram	no level falls within
 «{0}»: ningún nivel cae dentro de las líneas: usa Map o Diagram	«{0}»: no level falls within the lines: use Map or Diagram
 Las vigas con giro propio («{0}» junto con «{1}») todavía no se pueden calcular: saldrían demasiado rígidas.	Beams with their own rotation («{0}» together with «{1}») cannot be computed yet: they would come out too stiff.
 Los campos usan mallas distintas. Dibuja cada malla en una gráfica separada.	The fields use different meshes. Plot each mesh in a separate graph.
+Usa Mesh(Placa; 5'mm) o Mesh(Viga; Divisions(20)).	Use Mesh(Placa; 5'mm) or Mesh(Viga; Divisions(20)).
+Mesh necesita una medida por cada zona.	Mesh needs one size for each region.
+Divisions necesita un entero positivo sin unidad.	Divisions requires a positive unitless integer.
+Mesh necesita una longitud positiva con unidad, por ejemplo 5'mm. Para dividir una línea usa Divisions(20).	Mesh requires a positive length with a unit, for example 5'mm. To divide a line use Divisions(20).
+El segundo argumento de femsolve debe ser una malla definida con Mesh.	The second argument to femsolve must be a mesh defined with Mesh.
+No se reconoce «{0}» en Mesh.	Unknown region «{0}» in Mesh.
+Divisions solo se aplica a líneas.	Divisions applies only to lines.
+«{0}» no pertenece a la geometría del modelo.	«{0}» is outside the model geometry.
+Para usar Divisions elige una línea sin cortes interiores.	To use Divisions choose a line with no internal splits.
+«{0}» solo resiste esfuerzo axial. Al dividir la barra, los nodos intermedios quedarían sueltos de lado. Usa un solo elemento.	«{0}» only resists axial force. Dividing the bar would leave the intermediate nodes free to move sideways. Use a single element.
+Una línea tiene dos cantidades de divisiones distintas.	A line has two different division counts.
+Cálculo cancelado. Usa una malla más gruesa.	Calculation canceled. Use a coarser mesh.
+Se estiman unos {0} elementos. La malla puede agotar la memoria del dispositivo. ¿Continuar?	About {0} elements are expected. The mesh may exhaust device memory. Continue?
+La malla tiene {0} elementos. El cálculo puede agotar la memoria del dispositivo. ¿Continuar?	The mesh has {0} elements. The calculation may exhaust device memory. Continue?
+Dibuja la malla en una gráfica con MeshPlot({0}.mesh).	Draw the mesh in a graph with MeshPlot({0}.mesh).
+Usa MeshPlot(S.mesh).	Use MeshPlot(S.mesh).
+Falta la malla de Gmsh. Vuelve a calcular con una malla de tamaño moderado.	Missing Gmsh mesh. Solve again with a moderately sized mesh.
+Dibuja cada malla en una gráfica separada.	Draw each mesh in a separate graph.
+Indica un tamaño con unidad o las divisiones de una línea.	Specify a size with units or the divisions of a line.
+Número de elementos por línea en Mesh.	Number of elements per line in Mesh.
+Mesh(zona; tamaño)	Mesh(region; size)
+femsolve(m) · femsolve(m; M1)	femsolve(m) · femsolve(m; M1)
