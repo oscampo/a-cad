@@ -11,6 +11,10 @@ export function resultadoFem(v, f) {
   return { v, r: false, gen: { k: 'ob', nat: true, cls: 'FEMResult', numeric: true, f } };
 }
 
+// Un campo dibujable basta, aunque no se pida ningún escalar en GetDP.
+export const haySalidaFem = datos => datos.calculo.salidas.length > 0 ||
+  datos.resultados.some(r => r.campo && !['Harmonic', 'Modes'].includes(r.campo.tipo));
+
 export const PROPIOS = ['error', 'results', 'time', 'nodes', 'elements', 'freq', 'iterations'];
 
 // Los atributos de S: cada resultado numérico, y de un máximo o un mínimo, también su lugar (S.vmax_x, S.vmax_y).

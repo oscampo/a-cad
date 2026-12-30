@@ -31,7 +31,7 @@ import { TRACE_STYLE } from './curves.js';
 import { graphPool } from './graphpool.js';
 import { layoutTable, evalAt, ZONES, zoneStyle, frameStyle } from './tables.js';
 import { PALETAS, colorDe } from './campos.js';
-import { parsePalette, parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarGroups, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
+import { parseMapStyle, parseLineSpec, splitSpec, withSpec, addGraph, computeGraphAsync, graphVarGroups, dataBounds, axisCfg, axisLayout, axisRange, genericRange, GEN_X, AXES, GRAPH_COLORS_BP } from './graphs.js';
 import { panStep, zoomStep, setWindow, clearWindow, saveHome, homeWin, forgetHome, resetAxis } from './graphview.js';
 import { textMarginX, textFrame, textHit, textPose, shownText, textCorners, framePrims, runsOf, rawAngle, ANCHORS, ANCHOR_NAMES, LINE_SPACING, FONTS, fontCss, TEXT_BG_PAD, textLinkAt, textLinkBoxes } from './text.js';
 import { textValue, hasMath, hasFrame } from './text.js';
@@ -93,7 +93,7 @@ import { getLang, setLang, initLang, tr } from './i18n.js';
 import { helpHtml } from './help.js';
 import { viewNeeds } from './examples.js';
 // Los dibujos de ejemplo de las guias (ejemplos/guias/ y dos de ejemplos/): se cargan solo cuando se abren
-const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad', '../ejemplos/placa-onelab.acad', '../ejemplos/microcinta-onelab.acad'], { query: '?raw', import: 'default' });
+const EXAMPLES = import.meta.glob(['../ejemplos/guias/*.acad', '../ejemplos/cicloide-rodando.acad', '../ejemplos/grua-onelab.acad', '../ejemplos/grua-1d.acad', '../ejemplos/placa-onelab.acad', '../ejemplos/microcinta-onelab.acad'], { query: '?raw', import: 'default' });
 import { search, snippet, wordsOf, norm as helpNorm } from './helpsearch.js';
 import { colorPicker } from './colorpicker.js';
 import { lineLock, lockConstraints, originsOfPoint, originsOfSnap } from './lock.js';
@@ -6125,6 +6125,23 @@ function drawGraphs(c, o) {
         const X = posX(s.ax), Y = posY(s.ay), col = serCol(s, o);
         if (s.mapa) { // de abajo hacia arriba: cada banda cubre todo lo que pasa de su límite
           for (const b of s.mapa.bandas) { if (!b.lazos.length) continue; c.fillStyle = b.color; c.beginPath(); for (const l of b.lazos) { l.forEach(([x, y], i) => (i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)))); c.closePath(); } c.fill(); }
+          if (s.mapa.trazos?.length) {
+            c.save();
+            c.lineCap = 'butt'; c.lineWidth = s.mapa.grosor * dpr;
+            for (const { a, b, color } of s.mapa.trazos) {
+              c.strokeStyle = color; c.beginPath();
+              c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(b[0]), Y(b[1])); c.stroke();
+            }
+            if (s.mapa.cruces.length) {
+              const r = c.lineWidth / 2;
+              c.lineWidth = dpr; c.strokeStyle = '#ffffff'; c.beginPath();
+              for (const [x, y, nx, ny] of s.mapa.cruces) {
+                c.moveTo(X(x) - nx * r, Y(y) + ny * r); c.lineTo(X(x) + nx * r, Y(y) - ny * r);
+              }
+              c.stroke();
+            }
+            c.restore();
+          }
           if (s.mapa.cero?.length) {
             c.strokeStyle = '#ffffff'; c.lineWidth = dpr; c.beginPath();
             for (const l of s.mapa.cero) l.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)));
@@ -6442,7 +6459,7 @@ function renderSeriesStyles() {
     const { base, spec } = splitSpec(ln);
     let st = { color: null, line: '-', marker: '' }, bad = '';
     const mapa = /^\s*Map\s*\(/.test(base);
-    if (spec !== null) { try { st = mapa ? { palette: parsePalette(spec) } : parseLineSpec(spec); } catch (e) { bad = e.message; } }
+    if (spec !== null) { try { st = mapa ? parseMapStyle(spec) : parseLineSpec(spec); } catch (e) { bad = e.message; } }
     const name = document.createElement('span'); name.textContent = base.trim(); name.title = base.trim();
     const sel = (opts, val) => { const s = document.createElement('select'); for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; s.append(o); } s.value = val; return s; };
     const guardar = style => {
@@ -6454,12 +6471,14 @@ function renderSeriesStyles() {
       const palette = st.palette || 'viridis';
       const menu = sel(PALETAS.map(p => [p, p]), bad ? '' : palette);
       menu.setAttribute('aria-label', 'Map · ' + base.trim());
-      menu.onchange = () => guardar({ palette: menu.value === 'viridis' ? '' : menu.value });
+      const grosor = sel(Array.from({ length: 40 }, (_, i) => [String(i + 1), (i + 1) + ' px']), String(st.width || 6));
+      grosor.title = tr('Grosor de líneas 1D');
+      grosor.setAttribute('aria-label', grosor.title);
+      menu.onchange = grosor.onchange = () => guardar({ palette: menu.value === 'viridis' ? '' : menu.value, width: +grosor.value === 6 ? null : +grosor.value });
       const muestra = document.createElement('span');
-      muestra.style.gridColumn = 'span 2';
       muestra.style.height = '14px';
       muestra.style.background = 'linear-gradient(to right, ' + Array.from({ length: 41 }, (_, k) => colorDe(k / 40, palette)).join(',') + ')';
-      row.append(name, menu, muestra);
+      row.append(name, menu, muestra, grosor);
     } else {
       const hex = st.color && st.color[0] === '#';
       const sc = sel(ST_COLORS, hex ? '#' : st.color || ''), sl = sel(ST_LINES, st.line), sm = sel(ST_MARKS, st.marker);
@@ -6491,7 +6510,7 @@ function buildGraphPicker() {
   const group = (label, items) => { if (!items.length) return; const g = document.createElement('optgroup'); g.label = label; for (const [l, v] of items) add(g, l, v); sel.append(g); };
   sel.textContent = ''; asel.textContent = ''; asel.hidden = true;
   add(sel, 'Insertar…', '');
-  group('Campos: color y flechas', [...G.fields.map((f) => [f, 't:' + f]), ['Map(…)', 'f:Map'], ['Arrows(…)', 'f:Arrows']]);
+  group('Campos: color, flechas y diagramas', [...G.fields.map((f) => [f, 't:' + f]), ['Map(…)', 'f:Map'], ['Arrows(…)', 'f:Arrows'], ['Diagram(…)', 'f:Diagram']]);
   group('Tiempo y actuadores', [...G.time, ...G.acts].map((n) => [n, 't:' + n]));
   group('Variables', G.vars.map((n) => [n, 't:' + n]));
   group('Vectores y matrices', G.vecs.map((n) => [n + ' (vector)', 't:' + n]));

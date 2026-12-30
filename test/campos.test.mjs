@@ -146,3 +146,82 @@ const V = [[0, 9, 9], [11, 11, 0], [50, 60, 60], [50, 60, 50]];
   assert.match(grafica(b, ['Map(S.vm)']).error, /demasiado fina/);
 }
 console.log('ok  campos: bandas, flechas y curvas de nivel, con fórmulas y con resultados de GetDP');
+
+// Dos elementos de una misma región comparten el nodo 2, con valores distintos.
+const barras = (nc, a, b) => `$Nodes
+1 3 1 3
+1 1 0 3
+1 2 3
+0 0 0
+1 0 0
+1 1 0
+$EndNodes
+$Elements
+1 2 4 5
+1 1 1 2
+4 1 2
+5 2 3
+$EndElements
+$ElementNodeData
+1
+"campo"
+1
+0
+4
+0
+${nc}
+2
+0
+1 2 4 5
+1 2 2
+4 5
+${a.join(' ')}
+${b.join(' ')}
+$EndElementNodeData
+`;
+{
+  const axial = barras(1, [-4, -4], [6, 6]), variable = barras(1, [-2, 2], [0, 0]);
+  const u = barras(3, [0, 0, 0, 1, 0, 0], [1, 0, 0, 1, 2, 0]);
+  const partes = [u, axial, variable].map((s, i) => ({ i, n: i ? 1 : 2, partes: [s] }));
+  const mapas = empacaMapas(partes);
+  assert.deepEqual([...campoDe(mapas, 1)[0].v], [-4, -4, 6, 6]);
+  assert.deepEqual([...mallaDe(mapas).lineas], [0, 1, 2, 3]);
+  const a = JSON.parse(readFileSync(new URL('../ejemplos/grua-onelab.acad', import.meta.url))).doc;
+  a.texts.t55.text = a.texts.t55.text.replace(/\[u, N, σ, .*?\]/, '[u, N, σ]') + '\n$S:femsolve(m)=$';
+  const m = exportOnelab(a, 'modelo', { resolver: true });
+  assert.equal(m.calculo.salidas.length, 0);
+  assert.equal(textVars(a).vals.S.pendienteFem, true);
+  guardarFem(a, m, m, {}, undefined, mapas);
+  const d = JSON.parse(JSON.stringify(a));
+  assert.ok(graphVarGroups(d).fields.includes('Diagram(S.N)'));
+  const map = s => mapaDe(grafica(d, [s]));
+  const N = map('Map(S.N) "coolwarm 9px"');
+  assert.equal(N.grosor, 9);
+  assert.equal(N.trazos.length, 2);
+  assert.notEqual(N.trazos[0].color, N.trazos[1].color);
+  assert.deepEqual(N.trazos[0].b, N.trazos[1].a);
+  assert.throws(() => parseSeries('Map(S.N) "hot 0px"'), /grosor/);
+  assert.equal(withSpec('Map(S.N)', { palette: 'gray', width: 8 }), 'Map(S.N) "gray 8px"');
+  const mov = grafica(d, ['Map(S.N; 100*S.u)', 'Arrows(S.u)']);
+  assert.deepEqual(mapaDe(mov).trazos[1].b, [1100, 1200]);
+  assert.ok(mov.series.some(s => s.line === '--'));
+  const flechas = mov.series.find(s => s.flechas).flechas.l;
+  assert.ok(flechas.length > 2 && flechas.every(([x, y]) => x === 1000 || y === 0));
+  const sig = map('Map(S.σ)=[-2,0,2] "coolwarm"');
+  assert.deepEqual(sig.trazos[0].b, [500, 0]);
+  assert.equal(sig.cruces[0][0], 500);
+  assert.equal(sig.trazos.at(-1).color, '#ffffff');
+  const di = grafica(d, ['Diagram(S.N; 120) "r"']).series.find(s => s.tags);
+  assert.deepEqual(di.pts[1], [0, -80]);
+  assert.equal(di.tags[0].x, 500);
+  assert.deepEqual(di.pts[6], [880, 0]);
+  assert.deepEqual(di.tags.map(t => t.text), ['-4', '6']);
+  assert.match(grafica(d, ['Diagram(S.u)']).error, /vector/);
+  assert.match(grafica(d, ['Diagram(S.N; 0)']).error, /amplitud/);
+  assert.match(grafica(d, ["Diagram(S.N; 1's)"]).error, /longitud/);
+  const mixto = empacaMapas([...partes, { i: 3, n: 1, partes: [pos(1, () => V)] }]);
+  assert.equal(mallaDe(mixto).t.length, 12);
+  assert.equal(mallaDe(mixto).lineas.length, 4);
+  assert.ok(Number.isNaN(campoDe(mixto, 3)[0].v[0]));
+}
+console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas y malla mixta');

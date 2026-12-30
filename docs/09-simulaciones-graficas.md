@@ -168,7 +168,16 @@ Una relación de x e y puede ir junto a otras relaciones «y vs x» en la misma 
 - **Operaciones.** Se combinan con fórmulas de `x` e `y`, por ejemplo para ver cuánto se aparta un resultado de la solución exacta. Ahí `x` e `y` son los números de los ejes.
 - **Misma escala en x e y.** Con un resultado de femsolve la pieza nunca se deforma, y sus ejes van en milímetros reales, desde la esquina inferior izquierda de la pieza o desde [el origen que elijas](11-archivo-y-exportacion.md#el-origen-del-modelo). En las demás gráficas se elige en sus propiedades.
 
-Por ahora los mapas de femsolve son de regiones planas y de `Steady`, `Iterate` o el último instante de `Transient`. Los de barras, `Harmonic` y `Modes` solo se ven en ONELAB.
+Los mapas de femsolve admiten líneas y superficies, incluso en una misma malla, para `Steady`, `Iterate` y el último instante de `Transient`. Los de `Harmonic` y `Modes` se ven en ONELAB.
+
+#### Mapas y diagramas en líneas
+
+En la [grúa de dos barras](../ejemplos/grua-1d.acad), `Map(S.N) "coolwarm 9px"` muestra la fuerza axial. Las barras comparten un nodo y cada una conserva su fuerza en ese punto. La barra roja trabaja a tracción y la azul a compresión.
+
+- **Grosor.** En los estilos de la gráfica puedes elegir entre 1 y 40 píxeles. El valor inicial es 6 y se mantiene al hacer zoom. Solo afecta a las líneas.
+- **Color y deformación.** El color cambia por bandas interpolando linealmente entre muestras consecutivas. `Map(norm(S.u); 100*S.u) "jet"` amplifica el desplazamiento 100 veces. La forma original queda a trazos. `Arrows(S.u)` coloca flechas a lo largo de los elementos.
+- **Diagrama.** `Diagram(S.N)` dibuja el valor de un campo escalar perpendicularmente a cada elemento. En el sentido del primer extremo al segundo en la malla, los valores positivos quedan a la izquierda. Se indican los extremos de las muestras. La altura máxima automática es el 15 % del tamaño del modelo. `Diagram(S.N; 120) "r"` fija esa altura en 120 mm y usa rojo. Un valor negativo invierte el lado.
+- **Otros campos.** También puedes representar la temperatura de un conductor con `Map(S.T) "hot"` o `Diagram(S.T)` si has pedido el campo `T` en el modelo. Una lista de resultados puede contener únicamente mapas.
 
 ### Ejes y ventana
 

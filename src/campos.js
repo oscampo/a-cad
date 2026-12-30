@@ -107,3 +107,89 @@ export function ubica(m, xs, ys) {
   }
   return out;
 }
+
+// Las líneas no se triangulan. Cada tramo conserva el sentido del elemento
+// y sus dos valores locales, sin coser los extremos de barras adyacentes.
+export function* tramos({ lineas, xy }, z) {
+  for (let i = 0; i < lineas?.length; i += 2) {
+    const a = lineas[i], b = lineas[i + 1];
+    if (z && !(Number.isFinite(z[a]) && Number.isFinite(z[b]))) continue;
+    const x = xy[2 * a], y = xy[2 * a + 1], dx = xy[2 * b] - x, dy = xy[2 * b + 1] - y;
+    const len = Math.hypot(dx, dy);
+    if (len > 0) yield { a, b, x, y, dx, dy, len };
+  }
+}
+
+export function bandasLinea(m, z, L, colores) {
+  const trazos = [];
+  for (const { a, b, x, y, dx, dy } of tramos(m, z)) {
+    const dz = z[b] - z[a], puntos = [0, 1];
+    if (dz) for (let j = 1; j < L.length - 1; j++) {
+      const f = (L[j] - z[a]) / dz;
+      if (f > 0 && f < 1) puntos.push(f);
+    }
+    puntos.sort((u, v) => u - v);
+    for (let j = 1; j < puntos.length; j++) {
+      const u = puntos[j - 1], v = puntos[j];
+      if (u === v) continue;
+      const valor = z[a] + dz * (u + v) / 2;
+      let k = 0;
+      while (k + 1 < colores.length && (valor > L[k + 1] || (valor === L[k + 1] && L[k] !== L[k + 1]))) k++;
+      trazos.push({ color: colores[k], a: [x + dx * u, y + dy * u], b: [x + dx * v, y + dy * v] });
+    }
+  }
+  return trazos;
+}
+
+// Positivo a la izquierda al recorrer la línea en el sentido de la malla.
+// La amplitud elegida (mm) corresponde al mayor valor absoluto de la serie.
+export function diagrama(m, z, amplitud) {
+  const barras = Array.from(tramos(m, z));
+  if (!barras.length) throw Error('Diagram necesita un campo de elementos lineales.');
+  let min, max;
+  for (const t of barras) for (const i of [t.a, t.b]) {
+    if (!min || z[i] < z[min.i]) min = { t, i };
+    if (!max || z[i] > z[max.i]) max = { t, i };
+  }
+  const escala = amplitud / (Math.max(Math.abs(z[min.i]), Math.abs(z[max.i])) || 1);
+  const punta = (t, i) => [m.xy[2 * i] - t.dy / t.len * escala * z[i], m.xy[2 * i + 1] + t.dx / t.len * escala * z[i]];
+  const pts = [], tags = [];
+  for (const t of barras) {
+    const { x, y, dx, dy, a, b } = t;
+    if (pts.length) pts.push([NaN, NaN]);
+    pts.push([x, y], punta(t, a), punta(t, b), [x + dx, y + dy]);
+  }
+  for (const { t, i } of z[min.i] === z[max.i] ? [min] : [min, max]) {
+    let [x, y] = punta(t, i);
+    if (z[t.a] === z[t.b]) {
+      // Para un valor constante, colocar la etiqueta lejos de las uniones.
+      x += t.dx / 2; y += t.dy / 2;
+    }
+    tags.push({ x, y, text: String(+z[i].toPrecision(5)) });
+  }
+  return { pts, tags };
+}
+
+// Muestras equiespaciadas en cada segmento. Limitar la densidad en mallas
+// finas, sin perder una dirección diferente que pase por el mismo lugar.
+export function muestrasLinea(m, paso, x0, x1, y0, y1) {
+  const puntos = [], usados = new Set();
+  for (const { a, b, x, y, dx, dy, len } of tramos(m)) {
+    let ini = 0, fin = 1;
+    for (const [p, d, lo, hi] of [[x, dx, x0, x1], [y, dy, y0, y1]]) {
+      if (!d) { if (p < lo || p > hi) fin = -1; continue; }
+      const u = (lo - p) / d, v = (hi - p) / d;
+      ini = Math.max(ini, Math.min(u, v)); fin = Math.min(fin, Math.max(u, v));
+    }
+    if (fin <= ini) continue;
+    const n = Math.max(1, Math.round((fin - ini) * len / paso));
+    for (let i = 0; i < n; i++) {
+      const f = ini + (fin - ini) * (i + 0.5) / n, px = x + dx * f, py = y + dy * f;
+      const key = [Math.round(px / paso), Math.round(py / paso), Math.round(8 * Math.atan2(dy, dx))].join();
+      if (usados.has(key)) continue;
+      usados.add(key);
+      puntos.push([px, py, (v) => v[a] * (1 - f) + v[b] * f]);
+    }
+  }
+  return puntos;
+}
