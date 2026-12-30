@@ -229,7 +229,12 @@ export function diagrama(m, z, amplitud) {
     if (!min || z[i] < z[min.i]) min = { t, i };
     if (!max || z[i] > z[max.i]) max = { t, i };
   }
-  const mayor = Math.max(Math.abs(z[min.i]), Math.abs(z[max.i])) || 1, escala = amplitud / mayor;
+  const pico = Math.max(Math.abs(z[min.i]), Math.abs(z[max.i]));
+  // El residuo del cálculo no debe generar altura, extremos ni signos.
+  // La tolerancia solo afecta a esta gráfica y no depende de las unidades.
+  const umbral = pico * 1e-12;
+  if (pico) z = z.map(v => Math.abs(v) <= umbral ? 0 : v);
+  const mayor = pico || 1, escala = amplitud / mayor;
   const en = (t, f, h) => [t.x + t.dx * f - t.dy / t.len * h, t.y + t.dy * f + t.dx / t.len * h], punta = (t, i) => en(t, i === t.b ? 1 : 0, escala * z[i]);
   const pts = [], tags = [];
   for (const t of barras) {

@@ -177,6 +177,17 @@ export function grpPlan(doc, items) {
   return { ok, skipped };
 }
 const CTR_COLLS_K = new Set(Object.values(CTR_COLLS));
+// Destino de la propiedad grp al añadir un objeto desde el lienzo.
+// Un contorno se incorpora entero y ningún objeto cambia de grupo a escondidas.
+export function grpAddition(doc, gid, item) {
+  if (!doc.grps?.[gid] || item.k === 'gp') return { why: 'tipo' };
+  const { ok, skipped } = grpPlan(doc, [item]);
+  const it = skipped[0]?.ctr ? { k: 'ct', id: skipped[0].ctr } : ok[0];
+  if (!it) return { why: skipped[0]?.why };
+  const parent = grpOf(doc, it.k, it.id);
+  if (parent) return { why: parent === gid || grpDescendants(doc, gid).includes(parent) ? 'inside' : 'other' };
+  return { holder: grpHolder(doc, it.k, it.id), contour: it.k === 'ct' };
+}
 // Agrupa lo dado en un grupo nuevo. Si todo estaba en el mismo grupo (o en la raiz), el grupo nuevo queda ahi; si venia de sitios distintos, en la raiz.
 // Devuelve { id, skipped }; id es null si quedan menos de 2.
 export function addGrp(doc, items, name) {
