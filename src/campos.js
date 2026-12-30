@@ -88,12 +88,16 @@ export function nivel(m, z, c) { // la curva z = c, como polilíneas
   return stitch(segs);
 }
 // El borde de cada región: los lados que son de un solo triángulo. En una frontera entre regiones salen dos veces, y se dibuja uno.
-export function borde(m, xy = m.xy) {
-  const { t } = m, lados = new Map(), segs = [], ya = new Set();
-  for (let i = 0; i < t.length; i += 3) for (let k = 0; k < 3; k++) { const a = t[i + k], b = t[i + (k + 1) % 3], q = a < b ? a * m.n + b : b * m.n + a; lados.set(q, lados.has(q) ? 0 : 1); }
+const claveLado = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+function ladosBorde(m, xy) {
+  const { t, n = m.xy.length / 2 } = m, lados = new Map(), segs = [], ya = new Set();
+  for (let i = 0; i < t.length; i += 3) for (let k = 0; k < 3; k++) { const a = t[i + k], b = t[i + (k + 1) % 3], q = a < b ? a * n + b : b * n + a; lados.set(q, lados.has(q) ? 0 : 1); }
   const p = (v) => [xy[2 * v], xy[2 * v + 1], m.xy[2 * v] + ',' + m.xy[2 * v + 1]];
-  for (const [q, s] of lados) { if (!s) continue; const a = p(Math.floor(q / m.n)), b = p(q % m.n), k = a[2] < b[2] ? a[2] + '|' + b[2] : b[2] + '|' + a[2]; if (!ya.has(k)) { ya.add(k); segs.push({ a, b }); } }
-  return stitch(segs);
+  for (const [q, s] of lados) { if (!s) continue; const a = p(Math.floor(q / n)), b = p(q % n), k = claveLado(a[2], b[2]); if (!ya.has(k)) { ya.add(k); segs.push({ a, b }); } }
+  return segs;
+}
+export function borde(m, xy = m.xy) {
+  return stitch(ladosBorde(m, xy));
 }
 // Para cada punto de una rejilla, el triángulo donde cae y sus pesos: null fuera de la malla.
 export function ubica(m, xs, ys) {
@@ -106,4 +110,192 @@ export function ubica(m, xs, ys) {
     }
   }
   return out;
+}
+
+// Las líneas no se triangulan. Cada tramo conserva el sentido del elemento
+// y sus dos valores locales, sin coser los extremos de barras adyacentes.
+export function* tramos({ lineas, xy }, z) {
+  for (let i = 0; i < lineas?.length; i += 2) {
+    const a = lineas[i], b = lineas[i + 1];
+    if (z && !(Number.isFinite(z[a]) && Number.isFinite(z[b]))) continue;
+    const x = xy[2 * a], y = xy[2 * a + 1], dx = xy[2 * b] - x, dy = xy[2 * b + 1] - y;
+    const len = Math.hypot(dx, dy);
+    if (len > 0) yield { a, b, x, y, dx, dy, len };
+  }
+}
+
+export function bandasLinea(m, z, L, colores) {
+  const trazos = [];
+  for (const { a, b, x, y, dx, dy } of tramos(m, z)) {
+    const dz = z[b] - z[a], puntos = [0, 1];
+    if (dz) for (let j = 1; j < L.length - 1; j++) {
+      const f = (L[j] - z[a]) / dz;
+      if (f > 0 && f < 1) puntos.push(f);
+    }
+    puntos.sort((u, v) => u - v);
+    for (let j = 1; j < puntos.length; j++) {
+      const u = puntos[j - 1], v = puntos[j];
+      if (u === v) continue;
+      const valor = z[a] + dz * (u + v) / 2;
+      let k = 0;
+      while (k + 1 < colores.length && (valor > L[k + 1] || (valor === L[k + 1] && L[k] !== L[k + 1]))) k++;
+      trazos.push({ color: colores[k], a: [x + dx * u, y + dy * u], b: [x + dx * v, y + dy * v] });
+    }
+  }
+  return trazos;
+}
+
+const claveNodo = (m, i) => m.xy[2 * i] + ',' + m.xy[2 * i + 1];
+const cerrada = (m, l) => claveNodo(m, l[0].a) === claveNodo(m, l.at(-1).b);
+
+// Un cierre puede ser una armadura. Solo orientamos hacia afuera los
+// anillos suaves y los polígonos que coinciden con un borde de superficie.
+export function tiras(m, z) {
+  const T = Array.from(tramos(m, z)), nudos = new Map(), out = [];
+  T.forEach((t, i) => {
+    for (const fin of [false, true]) {
+      const k = claveNodo(m, fin ? t.b : t.a);
+      if (!nudos.has(k)) nudos.set(k, []);
+      nudos.get(k).push([i, fin]);
+    }
+  });
+  const vuelta = t => ({ a: t.b, b: t.a, x: m.xy[2*t.b], y: m.xy[2*t.b+1], dx: -t.dx, dy: -t.dy, len: t.len });
+  const guarda = (l, invertir) => out.push(invertir ? l.map(vuelta).reverse() : l);
+  const abierta = l => {
+    const dx = m.xy[2*l.at(-1).b] - l[0].x, dy = m.xy[2*l.at(-1).b+1] - l[0].y;
+    guarda(l, Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0);
+  };
+  const suave = (p, q) => p.dx * q.dx + p.dy * q.dy >= 0.866 * p.len * q.len;
+  let bordes;
+  function esBorde(l) {
+    if (!m.t?.length) return false;
+    // Los nodos 1D y 2D tienen índices distintos aun cuando coinciden.
+    bordes ??= new Set(ladosBorde(m, m.xy).map(({ a, b }) => claveLado(a[2], b[2])));
+    return l.every(t => bordes.has(claveLado(claveNodo(m, t.a), claveNodo(m, t.b))));
+  }
+  const usado = new Set();
+  function recorre(i, fin) {
+    const l = [];
+    while (!usado.has(i)) {
+      usado.add(i);
+      const t = fin ? vuelta(T[i]) : T[i];
+      l.push(t);
+      const vecinos = nudos.get(claveNodo(m, t.b));
+      if (vecinos.length !== 2) break;
+      [i, fin] = vecinos[0][0] === i ? vecinos[1] : vecinos[0];
+    }
+    if (!l.length) return;
+    const ciclo = cerrada(m, l);
+    const esquina = ciclo ? l.findIndex((t, j) => !suave(l.at(j - 1), t)) : -1;
+    if (ciclo && l.length > 2 && (esquina < 0 || esBorde(l))) {
+      // En sentido horario la normal izquierda apunta hacia afuera.
+      const { x, y } = l[0];
+      const area2 = l.reduce((s, t) => s + (t.x - x) * t.dy - (t.y - y) * t.dx, 0);
+      guarda(l, area2 > 0);
+      return;
+    }
+    // Empezar en una esquina para no partir una barra mallada en dos.
+    const cadena = esquina > 0 ? l.slice(esquina).concat(l.slice(0, esquina)) : l;
+    let inicio = 0;
+    for (let j = 1; j < cadena.length; j++) {
+      const p = cadena[j - 1], q = cadena[j];
+      if (suave(p, q)) continue; // un arco mallado dobla un poco en cada nudo: sigue siendo una sola pieza
+      abierta(cadena.slice(inicio, j));
+      inicio = j;
+    }
+    abierta(cadena.slice(inicio));
+  }
+  // Desde extremos y bifurcaciones primero. Solo quedan anillos aislados.
+  for (const vecinos of nudos.values()) if (vecinos.length !== 2) {
+    for (const [i, fin] of vecinos) if (!usado.has(i)) recorre(i, fin);
+  }
+  for (let i = 0; i < T.length; i++) if (!usado.has(i)) recorre(i, false);
+  return out;
+}
+
+// La amplitud elegida (mm) corresponde al mayor valor absoluto de la serie. Cada parte con un solo signo lleva su + o su -.
+export function diagrama(m, z, amplitud) {
+  const T = tiras(m, z), barras = T.flat();
+  if (!barras.length) throw Error('Diagram necesita un campo de elementos lineales.');
+  let min, max;
+  for (const t of barras) for (const i of [t.a, t.b]) {
+    if (!min || z[i] < z[min.i]) min = { t, i };
+    if (!max || z[i] > z[max.i]) max = { t, i };
+  }
+  const mayor = Math.max(Math.abs(z[min.i]), Math.abs(z[max.i])) || 1, escala = amplitud / mayor;
+  const en = (t, f, h) => [t.x + t.dx * f - t.dy / t.len * h, t.y + t.dy * f + t.dx / t.len * h], punta = (t, i) => en(t, i === t.b ? 1 : 0, escala * z[i]);
+  const pts = [], tags = [];
+  for (const t of barras) {
+    if (pts.length) pts.push([NaN, NaN]);
+    pts.push([t.x, t.y], punta(t, t.a), punta(t, t.b), [t.x + t.dx, t.y + t.dy]);
+  }
+  for (const { t, i } of z[min.i] === z[max.i] ? [min] : [min, max]) {
+    // Para un valor constante, colocar la etiqueta lejos de las uniones.
+    const [x, y] = z[t.a] === z[t.b] ? en(t, 0.5, escala * z[i]) : punta(t, i);
+    tags.push({ x, y, text: String(+z[i].toPrecision(5)) });
+  }
+  for (const l of T) {
+    const rotula = parte => {
+      let s = parte.reduce((q, [t, u, v]) => q + t.len * (v - u), 0) / 4, k = 0; // a un cuarto de su largo: en la mitad puede ir el número
+      while (k < parte.length - 1 && s > parte[k][0].len * (parte[k][2] - parte[k][1])) { s -= parte[k][0].len * (parte[k][2] - parte[k][1]); k++; }
+      const [t, u] = parte[k], f = u + s / t.len, v = z[t.a] + (z[t.b] - z[t.a]) * f, h = Math.abs(v) / mayor; // si es muy bajo, el signo va encima y no dentro
+      const [x, y] = en(t, f, Math.sign(v) * amplitud * (h > 0.4 ? h / 2 : h + 0.2)); tags.push({ x, y, text: v > 0 ? '+' : '−' });
+    };
+    const partes = [];
+    const pon = (t, u, v, signo) => {
+      if (partes.at(-1)?.signo !== signo) partes.push({ signo, tramos: [] });
+      partes.at(-1).tramos.push([t, u, v]);
+    };
+    for (const t of l) {
+      const a = z[t.a], b = z[t.b];
+      if (a * b < 0) { const c = a / (a - b); pon(t, 0, c, Math.sign(a)); pon(t, c, 1, Math.sign(b)); } else pon(t, 0, 1, Math.sign(a + b));
+    }
+    // El punto inicial de un anillo puede caer en mitad de una zona.
+    if (cerrada(m, l) && partes.length > 1 && partes[0].signo === partes.at(-1).signo) {
+      partes[0].tramos = partes.pop().tramos.concat(partes[0].tramos);
+    }
+    for (const parte of partes) if (parte.signo) rotula(parte.tramos);
+  }
+  return { pts, tags };
+}
+
+// Los puntos de las líneas donde z vale c, con el lado hacia donde va su letrero. En un tramo que vale c entero no hay un punto que marcar.
+export function cortesLinea(m, z, c, barras = tiras(m, z).flat()) {
+  const puntos = new Map();
+  for (const { x, y, dx, dy, len, a, b } of barras) {
+    if (z[a] === z[b]) continue;
+    const f = (c - z[a]) / (z[b] - z[a]);
+    if (f < 0 || f > 1) continue;
+    // En un extremo usar las coordenadas originales. Una tolerancia basada
+    // en el largo del tramo fusionaría cortes distintos de líneas cercanas.
+    const px = f === 1 ? m.xy[2*b] : x + dx * f, py = f === 1 ? m.xy[2*b+1] : y + dy * f;
+    const key = px + ',' + py, nx = -dy / len, ny = dx / len, previo = puntos.get(key);
+    // Preferir el rótulo más alto en una unión, sin depender del orden.
+    if (!previo || ny > previo[3] || (ny === previo[3] && nx < previo[2])) puntos.set(key, [px, py, nx, ny]);
+  }
+  return [...puntos.values()];
+}
+
+// Muestras equiespaciadas en cada segmento. Limitar la densidad en mallas
+// finas, sin perder una dirección diferente que pase por el mismo lugar.
+export function muestrasLinea(m, paso, x0, x1, y0, y1) {
+  const puntos = [], usados = new Set();
+  for (const { a, b, x, y, dx, dy, len } of tramos(m)) {
+    let ini = 0, fin = 1;
+    for (const [p, d, lo, hi] of [[x, dx, x0, x1], [y, dy, y0, y1]]) {
+      if (!d) { if (p < lo || p > hi) fin = -1; continue; }
+      const u = (lo - p) / d, v = (hi - p) / d;
+      ini = Math.max(ini, Math.min(u, v)); fin = Math.min(fin, Math.max(u, v));
+    }
+    if (fin <= ini) continue;
+    const n = Math.max(1, Math.round((fin - ini) * len / paso));
+    for (let i = 0; i < n; i++) {
+      const f = ini + (fin - ini) * (i + 0.5) / n, px = x + dx * f, py = y + dy * f;
+      const key = [Math.round(px / paso), Math.round(py / paso), Math.round(8 * Math.atan2(dy, dx))].join();
+      if (usados.has(key)) continue;
+      usados.add(key);
+      puntos.push([px, py, (v) => v[a] * (1 - f) + v[b] * f]);
+    }
+  }
+  return puntos;
 }

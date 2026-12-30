@@ -12,7 +12,7 @@ import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } 
 import { actDisp, simBegin, simStep } from './actuators.js';
 import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
 import { parseRange, rangeValues, splitArgs } from './tvars.js';
-import { bandas, escalaMapa, PALETAS, rejilla, zona, nivel, borde, ubica } from './campos.js';
+import { bandas, bandasLinea, diagrama, tiras, cortesLinea, muestrasLinea, tramos, escalaMapa, PALETAS, rejilla, zona, nivel, borde, ubica } from './campos.js';
 import { mallaDe, campoDe } from './femmapa.js';
 import { autoUnit, sameDim } from './units.js';
 import { methodsOf } from './complete.js';
@@ -79,7 +79,7 @@ export function splitSpec(s) {
 // Escribe el estilo { color, line, marker } en la relacion (antes de los ejes «@…»); sin nada que elegir, la relacion queda sin comillas
 export function withSpec(s, st) {
   const { base } = splitSpec(s), mk = st.marker || (st.line === '' ? 'o' : ''); // sin linea ni simbolo no se veria nada: circulos (una nube de puntos)
-  const txt = st.palette ?? ((st.color || '') + (st.line === '-' && !mk ? '' : st.line || '') + mk);
+  const txt = st.width ? (st.palette || 'viridis') + ' ' + st.width + 'px' : st.palette ?? ((st.color || '') + (st.line === '-' && !mk ? '' : st.line || '') + mk);
   if (!txt) return base;
   const am = /\s@\s*[A-Za-z0-9 ,]*$/.exec(base);
   return am ? base.slice(0, am.index) + ' "' + txt + '"' + base.slice(am.index) : base + ' "' + txt + '"';
@@ -89,9 +89,15 @@ export function parsePalette(spec) {
   if (!PALETAS.includes(palette)) throw new Error('Paletas de Map: viridis, jet, hot, coolwarm, gray');
   return palette;
 }
+export function parseMapStyle(spec) {
+  const m = /^(.*)\s+(\d+)px$/i.exec(spec.trim());
+  if (!m) return { palette: parsePalette(spec) };
+  if (+m[2] < 1 || +m[2] > 40) throw Error('El grosor de Map debe estar entre 1 y 40 px.');
+  return { palette: parsePalette(m[1]), width: +m[2] };
+}
 export function parseSeries(s) {
   const { base, spec } = splitSpec(s);
-  const style = spec === null ? null : /^\s*Map\s*\(/.test(base) ? { palette: parsePalette(spec) } : parseLineSpec(spec);
+  const style = spec === null ? null : /^\s*Map\s*\(/.test(base) ? parseMapStyle(spec) : parseLineSpec(spec);
   let src = base, ax = 'x1', ay = 'y1';
   const am = /\s@\s*([A-Za-z0-9 ,]*)$/.exec(src);
   if (am) {
@@ -104,9 +110,13 @@ export function parseSeries(s) {
   const m = /^\s*(.+?)\s+vs\.?\s+(.+?)\s*$/i.exec(src);
   if (!m) { // sin «vs»: una funcion de x e y, f(x,y) o f(x,y)=niveles, se dibuja como curvas de nivel
     const [fx, lv] = splitLevels(src);
-    const capa = /^(Map|Arrows)\s*\((.*)\)$/s.exec(fx);
+    const capa = /^(Map|Arrows|Diagram)\s*\((.*)\)$/s.exec(fx);
     if (capa) { // Map(campo) o Map(campo; deformación): bandas de color. Arrows(vector): flechas
       const args = splitArgs(capa[2]), mapa = capa[1] === 'Map';
+      if (capa[1] === 'Diagram') {
+        if (lv || args.length > 2 || args.some(q => !q) || !args.length) throw Error('Usa Diagram(S.N) o Diagram(S.N; 100).');
+        return { field: args[0], capa: 'Diagram', amplitud: args[1], ax, ay, ...(style ? { style } : {}) };
+      }
       if (!args[0] || args.length > (mapa ? 2 : 1) || args.some((q) => !q)) throw new Error(mapa ? 'Map lleva lo que se colorea y, si quieres, la deformación: Map(S.vm; 50*S.u)' : 'Arrows lleva un vector: Arrows(S.E) o Arrows([-y; x])');
       if (!mapa && lv) throw new Error('Arrows no lleva niveles');
       return { field: args[0], capa: capa[1], mueve: args[1] ?? null, levels: lv || null, ax, ay, ...(style ? { style } : {}) };
@@ -169,7 +179,7 @@ export function graphVarGroups(doc) {
   const allVars = Object.fromEntries(all);
   for (const [n, x] of all) {
     const g = x.gen;
-    if (g?.campos) for (const [k, c] of Object.entries(g.campos)) if (c.mapas?.campos[c.i]) for (const f of c.junto ? [`Map(norm(${n}.${k}))`, `Arrows(${n}.${k})`] : c.n > 1 ? Array.from({ length: c.n }, (_, j) => `Map(${n}.${k}_(${j + 1}))`) : [`Map(${n}.${k})`]) out.fields.push(f);
+    if (g?.campos) for (const [k, c] of Object.entries(g.campos)) if (c.mapas?.campos[c.i]) for (const f of c.junto ? [`Map(norm(${n}.${k}))`, `Arrows(${n}.${k})`] : c.n > 1 ? Array.from({ length: c.n }, (_, j) => `Map(${n}.${k}_(${j + 1}))`) : [`Map(${n}.${k})`, ...(c.lineal ? [`Diagram(${n}.${k})`] : [])]) out.fields.push(f);
     if (n.includes('.') || (g?.k !== 'ob' && g?.k !== 'obl')) continue;
     const gi = g.k === 'obl' ? g.items[0]?.gen : g, o = { name: n, cls: gi?.cls || '', list: g.k === 'obl' ? g.items.length : 0, vals: [], texts: [], methods: gi ? methodsOf(allVars, gi) : [] };
     for (const k of Object.keys(gi?.f || {})) {
@@ -438,19 +448,28 @@ function* graphGen(doc, g, solveFn) {
       const { c, k } = q;
       if (c.tipo === 'Harmonic' || c.tipo === 'Modes') throw new Error(`«${k}»: los mapas de ${c.tipo} todavía no se dibujan aquí. Míralos con Exportar, ONELAB.`);
       if (c.mapas?.grande) throw new Error(`«${k}»: la malla es demasiado fina para guardar sus mapas con el dibujo. Usa una más gruesa.`);
-      if (!c.mapas) throw new Error(`«${k}»: falta calcular su mapa.`);
-      if (!c.mapas.campos[c.i]) throw new Error(`«${k}»: por ahora solo se dibujan mapas de regiones planas.`);
+      if (!c.mapas?.campos[c.i]) throw new Error(`«${k}»: falta calcular su mapa.`);
       malla ??= mallaDe(c.mapas); campos.set(k, { ...c, comps: campoDe(c.mapas, c.i) });
     }
   } catch (e) { out.error = e.message; return out; }
   const auto = {};
   if (malla) for (const [k, j] of [['x1', 0], ['y1', 1]]) { let lo = Infinity, hi = -Infinity; for (let i = j; i < malla.xy.length; i += 2) { lo = Math.min(lo, malla.xy[i]); hi = Math.max(hi, malla.xy[i]); } const e = (hi - lo) * 0.05 || 1; auto[k] = [lo, hi + e]; } // sin margen abajo ni a la izquierda: la esquina del modelo es el cruce de los ejes
+  const tam = malla && Math.max(auto.x1[1] - auto.x1[0], auto.y1[1] - auto.y1[0]) / 1.05;
+  const margen = (x, y) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    for (const [k, v] of [['x1', x], ['y1', y]]) {
+      auto[k][0] = Math.min(auto[k][0], v - tam * 0.07);
+      auto[k][1] = Math.max(auto[k][1], v + tam * 0.07);
+    }
+  };
+  if (malla?.lineas.length) for (const i of malla.lineas) margen(malla.xy[2*i], malla.xy[2*i+1]);
   const ventana = (k) => {
     if (!auto[k]) return genericRange(g, k);
     const c = axisCfg(g, k), num = (v) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null), lo = num(c.min) ?? auto[k][0], hi = num(c.max) ?? auto[k][1];
     return hi > lo ? [lo, hi] : auto[k];
   };
   const bordes = [];
+  let barrasPintadas = false, deformada1D = false;
   const nivelesDe = (txt, u) => { // los números que siguen al «=»: no ven x ni y
     const envL = { ...base }, rg = parseRange(txt), pasa = (r) => (v) => (r.dim && u ? (v - (u.o || 0)) / u.f : v), ev = (q) => { const r = evalExpr(q, { vars: envL }); return pasa(r)(r.value); };
     let l; if (rg) l = rangeValues(rg, ev); else { const r = evalExpr(txt, { vars: envL, allowMat: true }); l = (r.mat ? r.mat.flat() : [r.value]).map(pasa(r)); }
@@ -494,17 +513,25 @@ function* graphGen(doc, g, solveFn) {
     const fem = refsDe(sp).some((r) => campoRef(r)), directo = campos.get(sp.field), [x0, x1] = ventana('x1'), [y0, y1] = ventana('y1');
     const caja = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], serie = { ax: 'x1', ay: 'y1', line: '', marker: '', hide: true };
     if (sp.ax !== 'x1' || sp.ay !== 'y1') throw new Error('va en los ejes x1 e y1');
+    if (sp.capa === 'Diagram' && (!fem || !malla.lineas.length)) throw Error('Diagram necesita un campo de elementos lineales.');
     if (sp.capa === 'Arrows') {
       const K = Math.min(60, Math.max(6, Math.round(24 * n / 100))), igual = !!malla || !!g.equal, q = Math.max(x1 - x0, y1 - y0) / K;
       const nx = Math.max(2, igual ? Math.round((x1 - x0) / q) : K), ny = Math.max(2, igual ? Math.round((y1 - y0) / q) : Math.round(K * g.h / g.w));
       const xs = Array.from({ length: nx }, (_, i) => x0 + (x1 - x0) * (i + 0.5) / nx), ys = Array.from({ length: ny }, (_, i) => y0 + (y1 - y0) * (i + 0.5) / ny), L = fem ? ubica(malla, xs, ys) : null;
-      const donde = (i) => { const l = L?.[i]; return L && !l ? null : [xs[i % nx], ys[Math.floor(i / nx)], (v) => l.w.reduce((s, w, k) => s + w * v[l.T[k]], 0)]; };
-      const { vals, dim } = yield* evalua(sp.field, nx * ny, donde, true), mag = vals.map((v) => (v ? Math.hypot(...v) : NaN)), orden = mag.filter((v) => v > 0).sort((a, b) => a - b);
+      const puntos = [];
+      for (let i = 0; i < nx * ny; i++) {
+        const l = L?.[i];
+        if (!L || l) puntos.push([xs[i % nx], ys[Math.floor(i / nx)], (v) => l.w.reduce((s, w, k) => s + w * v[l.T[k]], 0)]);
+      }
+      if (fem && malla.lineas.length) {
+        for (const p of muestrasLinea(malla, q, x0, x1, y0, y1)) puntos.push(p);
+      }
+      const { vals, dim } = yield* evalua(sp.field, puntos.length, i => puntos[i], true), mag = vals.map((v) => (v ? Math.hypot(...v) : NaN)), orden = mag.filter((v) => v > 0).sort((a, b) => a - b);
       // junto a una esquina o una fuente el campo crece sin límite y dejaría a las demás flechas en nada: las mayores se dibujan todas del mismo largo
       const max = orden.at(-1) ?? 0, p95 = orden[Math.floor(0.95 * (orden.length - 1))] ?? 0, ref = max > 1.5 * p95 ? p95 : max, u = unidad(sp.field, dim, ref);
       const largo = +(ref / (u?.f ?? 1)).toPrecision(3) + (u ? ' ' + u.name : '');
       out.series.push({ ...serie, hide: false, label: ref < max ? `${sp.field}, la más larga: ${largo} o más` : `${sp.field}, la más larga: ${largo}`, pts: caja, color: sp.style?.color ? (LINE_COLORS[sp.style.color] || sp.style.color) : null,
-        flechas: { l: vals.flatMap((v, i) => (v && mag[i] > 0 ? [[xs[i % nx], ys[Math.floor(i / nx)], v[0] / mag[i], v[1] / mag[i], Math.min(1, mag[i] / ref)]] : [])), dx: (x1 - x0) / nx, dy: (y1 - y0) / ny } });
+        flechas: { l: vals.flatMap((v, i) => (v && mag[i] > 0 ? [[puntos[i][0], puntos[i][1], v[0] / mag[i], v[1] / mag[i], Math.min(1, mag[i] / ref)]] : [])), dx: fem ? q : (x1 - x0) / nx, dy: fem ? q : (y1 - y0) / ny } });
       out.generic = out.field = true; if (!malla) out.genWin = [x0, x1];
       return;
     }
@@ -524,6 +551,22 @@ function* graphGen(doc, g, solveFn) {
       out.generic = out.field = true; if (!malla) out.genWin = [x0, x1];
     }
     if (lo === undefined) { lo = Infinity; hi = -Infinity; for (const v of z) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    if (sp.capa === 'Diagram') {
+      let amplitud = tam * 0.15;
+      if (sp.amplitud) {
+        const r = evalExpr(sp.amplitud, { vars: base });
+        if (!dimless(r.dim) && !sameDim(r.dim, [1, 0, 0, 0, 0, 0, 0])) throw Error('La amplitud debe ser una longitud.');
+        amplitud = r.value * (dimless(r.dim) ? 1 : 1000);
+        if (!Number.isFinite(amplitud) || amplitud === 0) throw Error('La amplitud debe ser distinta de cero.');
+      }
+      const { pts, tags } = diagrama(m, z, amplitud);
+      for (const [x, y] of pts) margen(x, y);
+      for (const { x, y } of tags) margen(x, y);
+      const st = sp.style;
+      out.series.push({ ...serie, pts, tags, hide: false, label: name + (u ? ' (' + u.name + ')' : ''),
+        line: st?.line ?? '-', marker: st?.marker || '', color: st?.color ? LINE_COLORS[st.color] || st.color : GRAPH_COLORS[0] });
+      return;
+    }
     let a = lo, b = hi;
     if (!fem) { const t = Array.from(z).filter(Number.isFinite).sort((p, q) => p - q), at = (f) => t[Math.round(f * (t.length - 1))], d = 3 * (at(0.75) - at(0.25)); if (d > 0) { a = Math.max(lo, at(0.25) - d); b = Math.min(hi, at(0.75) + d); } } // los atípicos junto a una singularidad no aplastan al resto
     let L; try { L = sp.levels ? nivelesDe(sp.levels, u).sort((p, q) => p - q) : sp.capa ? bandas(a, b) : autoLevels(a, b, 8); } catch (e) { throw new Error('niveles: ' + e.message); }
@@ -533,7 +576,14 @@ function* graphGen(doc, g, solveFn) {
     if (!sp.capa) { // curvas de nivel
       const col = sp.style?.color ? (LINE_COLORS[sp.style.color] || sp.style.color) : null;
       out.series.push({ ...serie, hide: false, label: name + (u ? ` (${u.name})` : ''), pts: caja, line: '', color: col || 'fg', soloNombre: true });
-      L.forEach((v, k) => { const l = nivel(m, z, v); if (!l.length) return; const s = labelSpot(l, 1 / (x1 - x0), 1 / (y1 - y0)); out.series.push({ ...serie, label: name + ' = ' + num(v), pts: l.flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line: sp.style?.line || '-', color: col || (L.length > 1 ? `hsl(${Math.round(240 - 240 * k / (L.length - 1))}, 70%, 45%)` : GRAPH_COLORS[0]), level: v, tags: s ? [{ x: s[0], y: s[1], text: num(v) }] : [] }); });
+      const tono = (k) => col || (L.length > 1 ? `hsl(${Math.round(240 - 240 * k / (L.length - 1))}, 70%, 45%)` : GRAPH_COLORS[0]);
+      L.forEach((v, k) => { const l = nivel(m, z, v); if (!l.length) return; const s = labelSpot(l, 1 / (x1 - x0), 1 / (y1 - y0)); out.series.push({ ...serie, label: name + ' = ' + num(v), pts: l.flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line: sp.style?.line || '-', color: tono(k), level: v, tags: s ? [{ x: s[0], y: s[1], text: num(v) }] : [] }); });
+      if (fem && malla.lineas.length) { // en una línea, un nivel es un punto
+        const barras = tiras(m, z).flat();
+        const C = L.map((v) => cortesLinea(m, z, v, barras));
+        if (!m.t.length && !C.flat().length) throw new Error('ningún nivel cae dentro de las líneas: usa Map o Diagram');
+        C.forEach((l, k) => { if (!l.length) return; const d = tam * 0.045, tags = l.map(([x, y, nx, ny]) => ({ x: x + nx * d, y: y + ny * d, text: num(L[k]) })); tags.forEach((q) => margen(q.x, q.y)); out.series.push({ ...serie, label: name + ' = ' + num(L[k]), pts: l.map(([x, y]) => [x, y]), marker: sp.style?.marker || 'o', color: tono(k), level: L[k], tags }); });
+      }
       if (fem) bordes.push(null);
       return;
     }
@@ -549,8 +599,22 @@ function* graphGen(doc, g, solveFn) {
       bs.push({ color, lazos: zona(m2, z, k ? L[k] : -Infinity, estricto) });
       yield 0.6 + 0.4 * k / escala.colores.length;
     }
+    const trazos = bandasLinea(m2, z, L, escala.colores);
+    if (trazos.length) {
+      barrasPintadas = true;
+      if (sp.mueve) {
+        deformada1D = true;
+        for (const { a, b } of trazos) { margen(...a); margen(...b); }
+      }
+    }
     const cero = palette === 'coolwarm' && lo <= 0 && hi >= 0 ? nivel(m2, z, 0) : null;
-    out.series.push({ ...serie, label: name, pts: caja, color: 'fg', mapa: { bandas: bs, L, lo, hi, cero, nombre: sp.field, unidad: u?.name ?? '' } });
+    const cruces = [];
+    if (cero) for (const { a, b, x, y, dx, dy, len } of tramos(m2, z)) {
+      if (z[a] === z[b] || z[a] * z[b] > 0) continue;
+      const t = z[a] / (z[a] - z[b]);
+      cruces.push([x + dx * t, y + dy * t, -dy / len, dx / len]);
+    }
+    out.series.push({ ...serie, label: name, pts: caja, color: 'fg', mapa: { bandas: bs, trazos, cruces, grosor: sp.style?.width ?? 6, L, lo, hi, cero, nombre: sp.field, unidad: u?.name ?? '' } });
     if (fem) bordes.push(sp.mueve ? xy : null);
     if (sp.mueve && fem) ['x1', 'y1'].forEach((ax, j) => { let p = Infinity, q = -Infinity; for (let i = j; i < xy.length; i += 2) { p = Math.min(p, xy[i]); q = Math.max(q, xy[i]); } const e = (q - p) * 0.05; auto[ax] = [Math.min(auto[ax][0], p), Math.max(auto[ax][1], q + e)]; }); // que la deformada quepa
   };
@@ -661,9 +725,22 @@ function* graphGen(doc, g, solveFn) {
   }
   if (fieldSpecs.length && (malla || fieldSpecs.some((sp) => sp.capa))) {
     const linea = (xy, line) => out.series.push({ label: '', pts: borde(malla, xy).flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line, marker: '', color: 'fg', ax: 'x1', ay: 'y1', hide: true, fina: true });
-    if (malla) { const mov = bordes.filter(Boolean); linea(malla.xy, mov.length ? '--' : '-'); mov.forEach((xy) => linea(xy, '-')); out.fem = true; out.auto = auto; }
+    if (malla) {
+      if (malla.t.length) {
+        const mov = bordes.filter(Boolean);
+        linea(malla.xy, mov.length ? '--' : '-');
+        mov.forEach(xy => linea(xy, '-'));
+      }
+      out.fem = true; out.auto = auto;
+    }
+    if (malla?.lineas.length && (!barrasPintadas || deformada1D)) {
+      const pts = [];
+      for (const { x, y, dx, dy } of tramos(malla)) pts.push([x, y], [x + dx, y + dy], [NaN, NaN]);
+      out.series.push({ pts, line: deformada1D ? '--' : '-', marker: '', color: 'fg', ax: 'x1', ay: 'y1', hide: true, fina: true });
+    }
     out.win = { x1: ventana('x1'), y1: ventana('y1') };
-    out.series.sort((a, b) => !!b.mapa - !!a.mapa); // el color, debajo de todo
+    const orden = s => s.mapa ? (s.mapa.trazos.length ? 1 : 0) : s.flechas ? 3 : 2;
+    out.series.sort((a, b) => orden(a) - orden(b)); // el color, debajo de todo
   }
   out.equal = !!malla || !!g.equal;
   // Una unidad por eje: las series de un mismo eje con la misma magnitud se muestran en la unidad de la primera (S_s en MPa y σ:38.2'ksi

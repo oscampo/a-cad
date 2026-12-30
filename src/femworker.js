@@ -61,7 +61,7 @@ export async function resolver({ runtime, geo, pro, calculo, resultados = [], ma
     const partes = (c.junto || c.n === 1 ? [''] : Array.from({ length: c.n }, (_, j) => `_${j + 1}`)).map((j) => `r${i + 1}${j}.pos`);
     return partes.every((f) => fs.analyzePath(f).exists) ? [{ i, n: c.n, partes: partes.map((f) => fs.readFile(f, { encoding: 'utf8' })) }] : [];
   });
-  return { valores, mapas: empacaMapas(lista), metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
+  return { valores, mapas: { ...empacaMapas(lista), version: 2 }, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
 }
 
 if (typeof self !== 'undefined') self.onmessage = ({ data }) => resolver(data).then(

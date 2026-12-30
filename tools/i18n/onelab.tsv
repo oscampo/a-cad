@@ -285,3 +285,13 @@ la deformación «{0}» debe ser una longitud	the deformation «{0}» must be a 
 «{0}», el origen del modelo, no es un punto con nombre del dibujo.	«{0}», the origin of the model, is not a named point of the drawing.
 El modelo usa x o y: di desde dónde se miden. Ponle nombre a un punto del dibujo, por ejemplo O, y escríbelo al final, después de la escala: FEModel(…; …; …; 1; O).	The model uses x or y: say where they are measured from. Name a point of the drawing, for example O, and type it at the end, after the scale: FEModel(…; …; …; 1; O).
 Paletas de Map: viridis, jet, hot, coolwarm, gray	Map palettes: viridis, jet, hot, coolwarm, gray
+El grosor de Map debe estar entre 1 y 40 px.	Map width must be between 1 and 40 px.
+Diagram necesita un campo de elementos lineales.	Diagram requires a field on line elements.
+Usa Diagram(S.N) o Diagram(S.N; 100).	Use Diagram(S.N) or Diagram(S.N; 100).
+La amplitud debe ser una longitud.	The amplitude must be a length.
+La amplitud debe ser distinta de cero.	The amplitude must be nonzero.
+Grosor de líneas 1D	1D line width
+Campos: color, flechas y diagramas	Fields: color, arrows and diagrams
+Pide un valor o un mapa compatible en FEModel.	Request a value or a supported map in FEModel.
+ningún nivel cae dentro de las líneas: usa Map o Diagram	no level falls within the lines: use Map or Diagram
+«{0}»: ningún nivel cae dentro de las líneas: usa Map o Diagram	«{0}»: no level falls within the lines: use Map or Diagram

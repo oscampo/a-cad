@@ -1,7 +1,7 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { leerFem, falloFem, firmaFem, resultadoFem, conMotor, enPausaFem, ultimaFem, PROPIOS } from './femresult.js';
+import { haySalidaFem, leerFem, falloFem, firmaFem, resultadoFem, conMotor, enPausaFem, ultimaFem, PROPIOS } from './femresult.js';
 import { compilarFem } from './femcompila.js';
 import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
@@ -933,7 +933,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
           if (previa) { st.fem = previa.datos; solucion = previa.solucion; }
           else {
             const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo));
-            if (!datos.calculo.salidas.length) throw Error('Pide un resultado numérico en FEModel.');
+            if (!haySalidaFem(datos)) throw Error('Pide un valor o un mapa compatible en FEModel.');
             const choca = datos.resultados.find((r) => PROPIOS.includes(r.clave)); if (choca) throw Error(`El resultado «${choca.clave}» se llama como un atributo de femsolve: cámbiale el nombre.`);
             st.fem = datos;
             try { solucion = leerFem(datos, doc.salidaFem); }
