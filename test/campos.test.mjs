@@ -238,6 +238,28 @@ $EndElementNodeData
   for (const orden of [(i) => [i, (i + 1) % n], (i) => [(i + 1) % n, i], (i) => (i % 2 ? [i, (i + 1) % n] : [(i + 1) % n, i])]) { // un aro: siempre hacia afuera
     const p = pts(C, uno, C.flatMap((_, i) => orden(i))).filter((_, i) => i % 4 === 1 || i % 4 === 2); assert.equal(p.length, 2 * n); assert.ok(p.every(([x, y]) => Math.hypot(x, y) > 105), 'aro');
   }
+  for (const inicio of [0, 12, 24]) {
+    const lineas = C.flatMap((_, i) => [(inicio + i) % n, (inicio + i + 1) % n]);
+    for (const orden of [lineas, lineas.slice().reverse()]) {
+      const { tags } = diagrama({ xy: C.flat(), lineas: orden }, C.map(([x]) => x - 1), 10);
+      assert.deepEqual(tags.slice(2).map(t => t.text).sort(), ['+', '−'], 'un signo por zona aunque atraviese el inicio del aro');
+    }
+  }
+  const cuadrado = [[0, 0], [100, 0], [100, 0], [100, 100], [100, 100], [0, 100], [0, 100], [0, 0]];
+  for (const orden of [[0, 1, 2, 3, 4, 5, 6, 7], [5, 4, 0, 1, 7, 6, 3, 2]]) {
+    const fuera = lados(cuadrado, Array(8).fill(1), orden);
+    assert.equal(fuera.length, 8);
+    assert.ok(fuera.every(([x, y]) => x < 0 || x > 100 || y < 0 || y > 100), 'positivo hacia afuera en las cuatro aristas');
+    const dentro = lados(cuadrado, Array(8).fill(-1), orden);
+    assert.ok(dentro.every(([x, y]) => x >= 0 && x <= 100 && y >= 0 && y <= 100), 'negativo hacia adentro');
+  }
+  assert.deepEqual(lados([[0, 100], [0, 0], [100, 0]], [1, 1, 1], [0, 1, 1, 2]),
+    [[-10, 0], [-10, 100], [0, 10], [100, 10]], 'una esquina abierta conserva las convenciones de cada barra');
+  for (const lineas of [[0, 1, 2, 3], [2, 3, 0, 1]]) {
+    const m = { xy: [0, 0, 1000, 0, 499, 0.0005, 501, 0.0005], lineas };
+    const cortes = cortesLinea(m, [-1, 1, -1, 1], 0);
+    assert.deepEqual(cortes.map(p => p.slice(0, 2)).sort((a, b) => a[1] - b[1]), [[500, 0], [500, 0.0005]], 'barras cercanas con dos cortes distintos');
+  }
   const signos = diagrama({ xy: [0, 0, 100, 0], lineas: [0, 1] }, [-3, 1], 10).tags.slice(2); assert.deepEqual(signos.map((t) => t.text), ['−', '+']); assert.ok(signos[0].x < 75 && signos[0].y < 0 && signos[1].x > 75 && signos[1].y > 0, 'cada parte con su signo');
   assert.deepEqual(diagrama({ xy: [0, 0, 100, 0], lineas: [0, 1] }, [0, 0], 10).tags.map((t) => t.text), ['0']);
   assert.deepEqual(cortesLinea({ xy: [0, 0, 100, 0, 100, 0, 200, 0], lineas: [0, 1, 2, 3] }, [0, 10, 10, 20], 10).map((p) => p.slice(0, 2)), [[100, 0]], 'un nivel justo en un nodo se marca una vez');

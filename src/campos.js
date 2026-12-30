@@ -141,31 +141,59 @@ export function bandasLinea(m, z, L, colores) {
   return trazos;
 }
 
-// Las líneas en tiras: tramos que siguen uno tras otro sin quebrarse, como los de una aleta o un arco. Donde se juntan tres o más, o la línea
-// dobla más de 30°, empieza otra. Todos los tramos de una tira miran al mismo lado, sin importar hacia dónde se dibujó cada uno:
-// los positivos van hacia arriba, hacia la izquierda en una vertical y hacia afuera en una curva cerrada.
+const claveNodo = (m, i) => m.xy[2 * i] + ',' + m.xy[2 * i + 1];
+const cerrada = (m, l) => claveNodo(m, l[0].a) === claveNodo(m, l.at(-1).b);
+
+// Primero se recorre la conectividad, sin cortar en esquinas. Solo las
+// cadenas abiertas se separan al doblar más de 30°.
 export function tiras(m, z) {
-  const T = Array.from(tramos(m, z)); if (!T.length) return [];
-  const nudo = new Map(), clave = (t, fin) => { const i = fin ? t.b : t.a; return m.xy[2 * i] + ',' + m.xy[2 * i + 1]; }; // los elementos vecinos traen el mismo nodo de Gmsh
-  T.forEach((t, i) => { for (const f of [0, 1]) { const k = clave(t, f); if (!nudo.has(k)) nudo.set(k, []); nudo.get(k).push([i, f]); } });
-  const sigue = (i, f) => { // el tramo que continúa por el extremo f, y el extremo por el que entra
-    const l = nudo.get(clave(T[i], f)); if (l.length !== 2) return null;
-    const o = l[0][0] === i ? l[1] : l[0]; if (o[0] === i) return null;
-    const p = T[i], q = T[o[0]], s = (f ? 1 : -1) * (o[1] ? -1 : 1);
-    return s * (p.dx * q.dx + p.dy * q.dy) > 0.866 * p.len * q.len ? o : null;
+  const T = Array.from(tramos(m, z)), nudos = new Map(), out = [];
+  T.forEach((t, i) => {
+    for (const fin of [false, true]) {
+      const k = claveNodo(m, fin ? t.b : t.a);
+      if (!nudos.has(k)) nudos.set(k, []);
+      nudos.get(k).push([i, fin]);
+    }
+  });
+  const vuelta = t => ({ a: t.b, b: t.a, x: m.xy[2*t.b], y: m.xy[2*t.b+1], dx: -t.dx, dy: -t.dy, len: t.len });
+  const guarda = (l, invertir) => out.push(invertir ? l.map(vuelta).reverse() : l);
+  const abierta = l => {
+    const dx = m.xy[2*l.at(-1).b] - l[0].x, dy = m.xy[2*l.at(-1).b+1] - l[0].y;
+    guarda(l, Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0);
   };
-  const vuelta = (t) => ({ a: t.b, b: t.a, x: t.x + t.dx, y: t.y + t.dy, dx: -t.dx, dy: -t.dy, len: t.len });
-  const usado = new Set(), out = [];
-  for (let i = 0; i < T.length; i++) {
-    if (usado.has(i)) continue;
-    let n = i, f = 0, cierra = false; // hasta el comienzo de la tira
-    for (let o; (o = sigue(n, f));) { if (o[0] === i) { cierra = true; break; } n = o[0]; f = 1 - o[1]; }
-    if (cierra) { n = i; f = 0; }
-    let l = []; for (let o = [n, f]; o && !usado.has(o[0]); o = sigue(o[0], 1 - o[1])) { usado.add(o[0]); l.push(o[1] ? vuelta(T[o[0]]) : T[o[0]]); }
-    const p = l[0], q = l.at(-1), dx = q.x + q.dx - p.x, dy = q.y + q.dy - p.y;
-    const alReves = cierra ? l.reduce((s, t) => s + t.x * t.dy - t.y * t.dx, 0) > 0 : Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0;
-    out.push(alReves ? l.map(vuelta).reverse() : l);
+  const usado = new Set();
+  function recorre(i, fin) {
+    const l = [];
+    while (!usado.has(i)) {
+      usado.add(i);
+      const t = fin ? vuelta(T[i]) : T[i];
+      l.push(t);
+      const vecinos = nudos.get(claveNodo(m, t.b));
+      if (vecinos.length !== 2) break;
+      [i, fin] = vecinos[0][0] === i ? vecinos[1] : vecinos[0];
+    }
+    if (!l.length) return;
+    if (cerrada(m, l)) {
+      // En sentido horario la normal izquierda apunta hacia afuera.
+      const { x, y } = l[0];
+      const area2 = l.reduce((s, t) => s + (t.x - x) * t.dy - (t.y - y) * t.dx, 0);
+      guarda(l, area2 > 0);
+      return;
+    }
+    let inicio = 0;
+    for (let j = 1; j < l.length; j++) {
+      const p = l[j - 1], q = l[j];
+      if (p.dx * q.dx + p.dy * q.dy > 0.866 * p.len * q.len) continue;
+      abierta(l.slice(inicio, j));
+      inicio = j;
+    }
+    abierta(l.slice(inicio));
   }
+  // Desde extremos y bifurcaciones primero. Solo quedan anillos aislados.
+  for (const vecinos of nudos.values()) if (vecinos.length !== 2) {
+    for (const [i, fin] of vecinos) if (!usado.has(i)) recorre(i, fin);
+  }
+  for (let i = 0; i < T.length; i++) if (!usado.has(i)) recorre(i, false);
   return out;
 }
 
@@ -191,32 +219,45 @@ export function diagrama(m, z, amplitud) {
     tags.push({ x, y, text: String(+z[i].toPrecision(5)) });
   }
   for (const l of T) {
-    let parte = []; const cierra = () => {
-      if (!parte.length) return;
+    const rotula = parte => {
       let s = parte.reduce((q, [t, u, v]) => q + t.len * (v - u), 0) / 4, k = 0; // a un cuarto de su largo: en la mitad puede ir el número
       while (k < parte.length - 1 && s > parte[k][0].len * (parte[k][2] - parte[k][1])) { s -= parte[k][0].len * (parte[k][2] - parte[k][1]); k++; }
       const [t, u] = parte[k], f = u + s / t.len, v = z[t.a] + (z[t.b] - z[t.a]) * f, h = Math.abs(v) / mayor; // si es muy bajo, el signo va encima y no dentro
-      const [x, y] = en(t, f, Math.sign(v) * amplitud * (h > 0.4 ? h / 2 : h + 0.2)); tags.push({ x, y, text: v > 0 ? '+' : '−' }); parte = [];
+      const [x, y] = en(t, f, Math.sign(v) * amplitud * (h > 0.4 ? h / 2 : h + 0.2)); tags.push({ x, y, text: v > 0 ? '+' : '−' });
     };
-    let antes = 0; const pon = (t, u, v, s) => { if (s !== antes) cierra(); antes = s; if (s) parte.push([t, u, v]); };
+    const partes = [];
+    const pon = (t, u, v, signo) => {
+      if (partes.at(-1)?.signo !== signo) partes.push({ signo, tramos: [] });
+      partes.at(-1).tramos.push([t, u, v]);
+    };
     for (const t of l) {
       const a = z[t.a], b = z[t.b];
       if (a * b < 0) { const c = a / (a - b); pon(t, 0, c, Math.sign(a)); pon(t, c, 1, Math.sign(b)); } else pon(t, 0, 1, Math.sign(a + b));
     }
-    cierra();
+    // El punto inicial de un anillo puede caer en mitad de una zona.
+    if (cerrada(m, l) && partes.length > 1 && partes[0].signo === partes.at(-1).signo) {
+      partes[0].tramos = partes.pop().tramos.concat(partes[0].tramos);
+    }
+    for (const parte of partes) if (parte.signo) rotula(parte.tramos);
   }
   return { pts, tags };
 }
 
 // Los puntos de las líneas donde z vale c, con el lado hacia donde va su letrero. En un tramo que vale c entero no hay un punto que marcar.
-export function cortesLinea(m, z, c) {
-  const out = [];
-  for (const { x, y, dx, dy, len, a, b } of tiras(m, z).flat()) {
+export function cortesLinea(m, z, c, barras = tiras(m, z).flat()) {
+  const puntos = new Map();
+  for (const { x, y, dx, dy, len, a, b } of barras) {
     if (z[a] === z[b]) continue;
-    const f = (c - z[a]) / (z[b] - z[a]); if (f < 0 || f > 1) continue;
-    const p = [x + dx * f, y + dy * f]; if (!out.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6 * len)) out.push([...p, -dy / len, dx / len]);
+    const f = (c - z[a]) / (z[b] - z[a]);
+    if (f < 0 || f > 1) continue;
+    // En un extremo usar las coordenadas originales. Una tolerancia basada
+    // en el largo del tramo fusionaría cortes distintos de líneas cercanas.
+    const px = f === 1 ? m.xy[2*b] : x + dx * f, py = f === 1 ? m.xy[2*b+1] : y + dy * f;
+    const key = px + ',' + py, nx = -dy / len, ny = dx / len, previo = puntos.get(key);
+    // Preferir el rótulo más alto en una unión, sin depender del orden.
+    if (!previo || ny > previo[3] || (ny === previo[3] && nx < previo[2])) puntos.set(key, [px, py, nx, ny]);
   }
-  return out;
+  return [...puntos.values()];
 }
 
 // Muestras equiespaciadas en cada segmento. Limitar la densidad en mallas
