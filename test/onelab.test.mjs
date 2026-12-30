@@ -244,4 +244,16 @@ t('una linea que resiste de lado lleva varios elementos; una barra, uno solo; un
   assert.throws(() => linea(ev, viga, ['c1::u(A) == 0', 'c2::θ(A) == 0']), /vigas con giro propio/i);
 });
 
+// GetDP suma un valor en un punto una vez por cada aparición de la parte en el soporte: repetida, S.u(B) y max(N) salían al doble que el mapa
+t('la ecuacion partida en integrales no repite partes en el soporte, y un termino escrito dos veces sigue contando dos veces', () => {
+  const pro = (ec) => { const d = JSON.parse(readFileSync(new URL('../ejemplos/grua-1d.acad', import.meta.url), 'utf8')).doc, x = md(d); assert.ok(/\$Ec::[^$]*\$/.test(x.text)); x.text = x.text.replace(/\$Ec::[^$]*\$/, () => `$Ec::${ec} == F*w(B)$`); return exportOnelab(d).pro; };
+  const I = (r) => `int_(${r}) (E_{al}*A_{b}*ε(u)*ε(w))`;
+  const soporte = (p) => { const de = (n) => p.match(new RegExp(`^\\s*${n} = Region\\[\\{(.*?)\\}\\];`, 'm'))[1].split(', ').flatMap((x) => (/^\d+$/.test(x) ? [x] : de(x))); return de('Sop_u_x'); };
+  const junta = pro(I('Barras')), dos = pro(`${I('CB')}+${I('BA')}`), mas = pro(`${I('Barras')}+${I('CB')}`), l = soporte(junta);
+  assert.equal(new Set(l).size, l.length);
+  for (const p of [dos, mas]) { const s = soporte(p); assert.equal(new Set(s).size, s.length, s.join()); assert.deepEqual([...s].sort(), [...l].sort()); }
+  assert.match(junta, /Sop_u_x = Region\[\{Barras, /, 'sin partes repetidas el archivo no cambia, y los resultados guardados siguen valiendo');
+  assert.ok(/In Barras;/.test(mas.split('Equation {')[1]) && /In CB;/.test(mas.split('Equation {')[1]), 'los dos terminos siguen en la ecuacion');
+});
+
 console.log(`\n${passed} pruebas de ONELAB pasaron`);
