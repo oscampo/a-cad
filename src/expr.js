@@ -270,7 +270,7 @@ function tokenize(src, vars = null, loose = false) {
         }
       }
       // nombre de una biblioteca insertada: «UF.C_(surf)», «UF.S_e'», «UF.b_k» (alias + «.» + nombre; ver qualify.js y tvars.js)
-      if ((/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || vars?.[raw]?.gen?.k === 'ob' || vars?.[raw]?.gen?.k === 'obl') && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
+      if ((/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || (loose && raw.endsWith('}')) || vars?.[raw]?.gen?.k === 'ob' || vars?.[raw]?.gen?.k === 'obl') && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
         let m2 = BRACE_RE.exec(src.slice(i + L + 1)) || SUB_RE.exec(src.slice(i + L + 1)) || ID_RE.exec(src.slice(i + L + 1));
         if (m2 && /[)}]$/.test(m2[0])) { const ex = IDX_TAIL.exec(src.slice(i + L + 1 + m2[0].length)); if (ex) m2 = [m2[0] + ex[0]]; }
         if (m2 && !m2[0].endsWith(')')) { // primas: «UF.S_e'(…)» es la funcion S_e' de la biblioteca si existe

@@ -277,7 +277,7 @@ Esta sección y la siguiente explican las barras. Lo que cambia en una placa est
 | Incógnita | `u:UnknownFun(Barras; [1'mm; 1'mm])` | El desplazamiento de cada punto del grupo `Barras`: dos componentes, x y y, cada una con su unidad. También vale `[1; 1]'mm`. |
 | Prueba | `w:TestFun(u)` | El desplazamiento imaginario que multiplica cada término de la ecuación. |
 | Ecuación | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | Lo que va dentro de la integral lleva paréntesis. |
-| Apoyos | `c1::u(A) == 0` | En un punto o en un borde. También `c2::u_y(C) == 0` (rodillo) o `c3::u_y(B) == -2'mm`. |
+| Apoyos | `c1::u(A) == 0` | En un punto o en un borde. También `c2::u_y(C) == 0` (rodillo) o `c3::u_y(B) == -2'mm`. Si el nombre lleva llaves, la componente va con paréntesis: `(u_{1})_y(C) == 0`. |
 | Resultados | `N::E_{al}*A_{b}*ε(u)` | Opcionales. La unidad se elige al final: `σ::E_{al}*ε(u)'MPa`. |
 | Modelo | `m:FEModel(Steady(Ec); [c1; c2]; [u; N; σ; u(B)]; 1/10)` | Junta todo: cómo se resuelve la ecuación, apoyos, resultados, escala y, si hace falta, [origen](#el-origen-del-modelo). Sin escala, vale 1. |
 
