@@ -254,6 +254,8 @@ En una gráfica escribe `MeshPlot(S2.mesh)` para ver las aristas que usó Gmsh. 
 
 Si se estiman más de 30 000 elementos se pide confirmación antes de mallar. Si se supera ese límite sin aviso previo se pregunta antes de ejecutar GetDP. Si cancelas, pulsa **Reintentar FEM** en la barra de estado para volver a pedir el cálculo con los mismos datos.
 
+Si al abrir el dibujo faltan mapas o mallas por falta de espacio, **Reintentar FEM** vuelve a calcular las soluciones afectadas una por una. Los números siguen disponibles. Al guardar se vuelve a aplicar el límite de espacio.
+
 Los mapas y las mallas de todas las soluciones comparten un límite de dos millones de caracteres por dibujo. Si se supera, A-CAD omite primero las mallas y después los mapas, empezando por las soluciones más antiguas. La gráfica avisa de lo que falta. Los valores numéricos se conservan. Si queda menos espacio en el navegador, el autoguardado puede omitir más gráficos en la copia de recuperación.
 
 Las soluciones antiguas se abren sin volver a calcular. Si no guardaron las aristas, resuelve con otra malla para verla.

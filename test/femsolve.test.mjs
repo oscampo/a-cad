@@ -378,3 +378,44 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
   for (const c of copias) assert.deepEqual(c.map(s => s.valores.r1), [2, 1]);
   assert.ok(salidasFem(a).every(s => s.mapas.red), 'el autoguardado no toca el original');
 }
+
+// Recuperar los gráficos omitidos es voluntario. La firma sigue siendo válida para los números.
+{
+  const a = ejemplo('placa-fem');
+  a.texts.t93.text += "\n$M1:Mesh(Placa; 2'mm)$\n$S2:femsolve(m; M1)=$\n$M2:Mesh(Placa; 3'mm)$\n$S3:femsolve(m; M2)=$";
+  const [p, q, completo] = textVars(a).solicitudes.values();
+  const mapas = { version: 3, campos: {}, red: { n: 3 } };
+  for (const [d, m] of [[p, { sinRed: true }], [q, { sinMapas: true }], [completo, mapas]])
+    guardarFem(a, d, d, valores, {}, { version: 3, campos: {}, ...m });
+  const doc = JSON.parse(JSON.stringify(a)), ws = [];
+  let visible;
+  const motor = motorFem({ documento: () => doc, ocupado: () => false, actualizar() {}, avisar() {},
+    mostrarReintento(v) { visible = v; }, crear() {
+      const w = { postMessage(d) { this.geo = d.geo; }, terminate() { this.stop = true; } };
+      ws.push(w); return w;
+    } });
+  motor.revisar();
+  assert.equal(visible, true);
+  assert.equal(ws.length, 0);
+  motor.reintentar(); motor.reintentar();
+  assert.equal(visible, false);
+  assert.equal(ws.length, 1);
+  assert.equal(ws[0].geo, p.geo);
+  assert.equal(textVars(doc).vals.S.v, 1);
+  ws[0].onmessage({ data: { valores, mapas } });
+  motor.revisar();
+  assert.ok(ws[0].stop);
+  assert.equal(ws[1].geo, q.geo);
+  ws[1].onmessage({ data: { error: 'Fallo temporal' } });
+  motor.revisar();
+  assert.equal(visible, true);
+  assert.equal(ws.length, 2);
+  assert.equal(textVars(doc).vals.S2.v, 1);
+  motor.reintentar();
+  assert.equal(ws[2].geo, q.geo);
+  ws[2].onmessage({ data: { valores, mapas } });
+  motor.revisar();
+  assert.equal(visible, false);
+  assert.equal(ws.length, 3);
+  assert.equal(textVars(doc).vals.S2.gen.mesh.n, 3);
+}

@@ -22,12 +22,23 @@ export const LAZO = 'El modelo depende de su propio resultado: una cota de la pi
 export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime, confirmar = () => false, mostrarReintento = () => {}, acomodar = () => null }) {
   let activo, timer;
   const detener = () => { clearTimeout(activo?.limite); activo?.worker?.terminate(); activo = null; };
-  function canceladas(doc, solicitudes) {
-    return [...solicitudes].filter(([f]) => falloFem(doc, f) === CANCELADO);
+  // Cada pulsación captura solo las firmas que necesitan recuperación.
+  // No borrar los números vigentes mientras se vuelven a calcular los gráficos.
+  const reintentos = new WeakMap();
+  function recuperables(doc, solicitudes) {
+    return [...solicitudes].filter(([f]) => {
+      if ((activo?.doc === doc && activo.firma === f) || reintentos.get(doc)?.has(f)) return false;
+      const m = salidaDe(doc, f)?.mapas;
+      return m?.sinRed || m?.sinMapas || falloFem(doc, f) === CANCELADO;
+    });
   }
   function reintentar() {
     const doc = documento();
-    for (const [, datos] of canceladas(doc, pedidos(doc))) marcarFallo(doc, datos, null);
+    if (!reintentos.has(doc)) reintentos.set(doc, new Set());
+    for (const [f, datos] of recuperables(doc, pedidos(doc))) {
+      reintentos.get(doc).add(f);
+      marcarFallo(doc, datos, null);
+    }
     revisar();
   }
   function revisar() {
@@ -38,12 +49,15 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
     const estado = textVars(doc), { solicitudes } = estado;
     depurarFem(doc, estado);
     limpiarFallos(doc, solicitudes);
-    mostrarReintento(canceladas(doc, solicitudes).length > 0);
+    const cola = reintentos.get(doc);
+    if (cola) for (const f of cola) if (!solicitudes.has(f)) cola.delete(f);
+    mostrarReintento(recuperables(doc, solicitudes).length > 0);
     if (activo && solicitudes.has(activo.firma)) return;
     detener();
-    const pendiente = [...solicitudes].find(([f, d]) => !falloFem(doc, f) && !vigente(salidaDe(doc, f), d));
+    const pendiente = [...solicitudes].find(([f, d]) => cola?.has(f) || (!falloFem(doc, f) && !vigente(salidaDe(doc, f), d)));
     if (!pendiente) return;
     const [firma, datos] = pendiente;
+    const recuperar = cola?.delete(firma) && !!salidaDe(doc, firma);
     const tarea = { doc, datos, firma };
     activo = tarea;
     function terminar(res) {
@@ -56,7 +70,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
       if (!actual) { programar(); return; }
       try {
         if (res.error) throw Error(res.error);
-        guardarFem(doc, datos, actual, res.valores, res.metricas, res.mapas);
+        guardarFem(doc, datos, actual, res.valores, res.metricas, res.mapas, { recuperar });
         const deshacer = acomodar();
         if (deshacer && !pedidos(documento()).has(firma)) { // sin este corte volvería a calcular sin fin
           deshacer();
@@ -67,11 +81,12 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
         }
       } catch (e) {
         marcarFallo(doc, datos, e.message);
-        if (e.message === CANCELADO) mostrarReintento(true);
         avisar(e.message);
       }
+      const actuales = pedidos(documento());
+      mostrarReintento(recuperables(documento(), actuales).length > 0);
       actualizar();
-      if (solicitudes.size > 1 || pedidos(documento()).size > 1) programar();
+      if (solicitudes.size > 1 || actuales.size > 1) programar();
     }
     try {
       const autorizado = datos.estimacion > AVISO_MALLA;

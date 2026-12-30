@@ -300,9 +300,9 @@ const blobsReady = loadAllBlobs().then((es) => { blobLoad(es); dataChanged(); })
 // el dibujo como se guarda: con lo que lee incrustado; con la simulacion en curso se guarda la copia previa, no el dibujo movido con sus restricciones conductoras
 function docOut(d) {
   const out = docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
-  if (!out.salidaFem || enPausaFem()) return out;
+  if (!out.salidaFem) return out;
   const copia = { ...out };
-  depurarFem(copia, textVars(d));
+  if (!enPausaFem()) depurarFem(copia, textVars(d));
   ajustarGraficosFem(copia);
   return copia;
 }

@@ -84,12 +84,13 @@ export function depurarFem(doc, { solicitudes, femIncompleto }) {
   const usadas = lista.filter(s => solicitudes.has(s.firma));
   if (usadas.length !== lista.length) reemplaza(doc, usadas);
 }
-export function guardarFem(doc, enviado, actual, valores, metricas, mapas = { campos: {} }) {
+export function guardarFem(doc, enviado, actual, valores, metricas, mapas = { campos: {} }, { recuperar = false } = {}) {
   const salida = { firma: firmaFem(enviado), valores, metricas, mapas };
   if (!leerFem(actual, salida)) throw Error('El modelo cambió durante el cálculo. Vuelve a resolver.');
   const lista = salidasFem(doc).filter(s => s.firma !== salida.firma);
   reemplaza(doc, [salida, ...lista]);
-  ajustarGraficosFem(doc);
+  // La recuperación explícita se ve en memoria. docOut limita siempre la copia guardada.
+  if (!recuperar) ajustarGraficosFem(doc);
 }
 
 // Un solo presupuesto por dibujo. Recortar desde la solución más antigua
@@ -134,7 +135,7 @@ export function guardarConCuota(doc, json, escribe) {
 const fallos = new WeakMap();
 export const falloFem = (doc, firma) => fallos.get(doc)?.get(firma);
 export const estadoFem = doc => [
-  salidasFem(doc).map(s => ({ ...s, mapas: [s.mapas?.version ?? !!s.mapas, !!s.mapas?.red, !!s.mapas?.sinMapas] })),
+  salidasFem(doc).map(s => ({ ...s, mapas: [s.mapas?.version ?? !!s.mapas, !!s.mapas?.red, !!s.mapas?.sinRed, !!s.mapas?.sinMapas] })),
   [...(fallos.get(doc) ?? [])]
 ];
 export function marcarFallo(doc, datos, error) {
