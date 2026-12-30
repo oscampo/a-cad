@@ -6,6 +6,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 
 ### Nuevo
 - **Gráficas, mapas de color y flechas**: `Map(…)` colorea un campo y `Arrows(…)` dibuja un vector con flechas, con una fórmula de x e y o con un resultado de `femsolve`: esfuerzo, voltaje, temperatura, desplazamiento. `Map(S.vm; 50*S.u)` lo muestra sobre la pieza deformada. Las gráficas tienen además la opción **Misma escala en x e y**. Ejemplo: `placa-fem.acad`.
+- **Modelos, origen propio**: las coordenadas se miden desde la esquina inferior izquierda del modelo y no desde la hoja, en las gráficas, en `S.vmax_x` y en los archivos para ONELAB. Un modelo que usa `x` o `y` tiene que decir su origen, un punto con nombre, como quinto dato: `FEModel(…; …; …; 1/2; O)`.
 - **Calcular el modelo dentro de A-CAD, experimental**: `S:femsolve(m)` resuelve un `FEModel` con Gmsh y GetDP en el navegador y deja los resultados en `S`, como `S.u(B)` o `S.max(vm)`. Se recalcula al cambiar el modelo y se guarda con el dibujo. El motor se descarga la primera vez que se usa (unos 8 MB) y después sirve sin conexión. Un cálculo de más de 5 minutos se detiene. Gmsh y GetDP son programas aparte, con licencia GPL.
 - **Licencias de terceros**: el texto de la licencia de cada biblioteca incluida viaja con la app y se abre desde **Ayuda → Acerca de**.
 - **Fórmulas, atributos con subíndice**: `S.σ_{T}` y `S.vm_{max}` leen un atributo cuyo nombre lleva llaves.

@@ -470,7 +470,7 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`Steady(ec)`, `Harmonic(ec; f)`, `Transient(ec; [t0; t1]; dt)`, `Modes(ec; n)`, `Iterate(paso; tol; máx)`**: How the equation of a model is solved: without changes in time, at one frequency, step by step in time, the first `n` natural modes, or repeating until the result changes less than `tol` (for nonlinear equations). A list of equations is solved together: `Steady([E1; E2])`. A list of steps, one after the other: `[Steady(E1); Steady(E2)]`.
 
-- **`FEModel(paso; condiciones; resultados; escala)`**: Puts together what is exported to ONELAB: `m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10)`. The first argument says how the equation is solved: `Steady(Ec)` or, for example, `Transient(Ec; [0; 10's]; 1's)`. The equation, the conditions and the results are formulas (`c1::u(A) == 0`). What is badly written gives ⚠ in the formula that causes it.
+- **`FEModel(paso; condiciones; resultados; escala; origen)`**: Puts together what is exported to ONELAB: `m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10)`. The first argument says how the equation is solved: `Steady(Ec)` or, for example, `Transient(Ec; [0; 10's]; 1's)`. The equation, the conditions and the results are formulas (`c1::u(A) == 0`). If any of them uses `x` or `y`, the point they are measured from goes at the end: `FEModel(…; 1/10; O)`. What is badly written gives ⚠ in the formula that causes it.
 
   `UnknownFun`, `TestFun`, `FEModel` and the other model objects only work on the right side of a definition, not inside another expression. If your drawing already has a class, a function or a variable with one of those names, yours wins.
 

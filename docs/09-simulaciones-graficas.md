@@ -164,7 +164,7 @@ Una relación de x e y puede ir junto a otras relaciones «y vs x» en la misma 
 - **Flechas.** La leyenda dice cuánto vale la más larga. Si termina en «o más», las pocas que la superan se dibujan con ese mismo largo: junto a una esquina el campo crece mucho y dejaría a las demás sin verse. *Muestras* cambia cuántas hay, y un estilo elige el color: `Arrows(S.E_{c}) "r"`.
 - **Un vector no tiene un solo color.** Usa su tamaño, `Map(norm(S.u))`, o una componente: `Map(S.u_x)`, `Map(S.σ_(1))`.
 - **Operaciones.** Se combinan con fórmulas de `x` e `y`, por ejemplo para ver cuánto se aparta un resultado de la solución exacta. Ahí `x` e `y` son los números de los ejes.
-- **Misma escala en x e y.** Con un resultado de femsolve la pieza nunca se deforma, y sus ejes van en milímetros reales. En las demás gráficas se elige en sus propiedades.
+- **Misma escala en x e y.** Con un resultado de femsolve la pieza nunca se deforma, y sus ejes van en milímetros reales, desde la esquina inferior izquierda de la pieza o desde [el origen que elijas](11-archivo-y-exportacion.md#el-origen-del-modelo). En las demás gráficas se elige en sus propiedades.
 
 Por ahora los mapas de femsolve son de regiones planas y de `Steady`, `Iterate` o el último instante de `Transient`. Los de barras, `Harmonic` y `Modes` solo se ven en ONELAB.
 

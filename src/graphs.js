@@ -439,7 +439,7 @@ function* graphGen(doc, g, solveFn) {
     }
   } catch (e) { out.error = e.message; return out; }
   const auto = {};
-  if (malla) for (const [k, j] of [['x1', 0], ['y1', 1]]) { let lo = Infinity, hi = -Infinity; for (let i = j; i < malla.xy.length; i += 2) { lo = Math.min(lo, malla.xy[i]); hi = Math.max(hi, malla.xy[i]); } const e = (hi - lo) * 0.05 || 1; auto[k] = [lo - e, hi + e]; }
+  if (malla) for (const [k, j] of [['x1', 0], ['y1', 1]]) { let lo = Infinity, hi = -Infinity; for (let i = j; i < malla.xy.length; i += 2) { lo = Math.min(lo, malla.xy[i]); hi = Math.max(hi, malla.xy[i]); } const e = (hi - lo) * 0.05 || 1; auto[k] = [lo, hi + e]; } // sin margen abajo ni a la izquierda: la esquina del modelo es el cruce de los ejes
   const ventana = (k) => {
     if (!auto[k]) return genericRange(g, k);
     const c = axisCfg(g, k), num = (v) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null), lo = num(c.min) ?? auto[k][0], hi = num(c.max) ?? auto[k][1];
@@ -541,7 +541,7 @@ function* graphGen(doc, g, solveFn) {
     for (let k = 0; k < nb; k++) { bs.push({ color: colorDe(nb > 1 ? k / (nb - 1) : 0.5), lazos: zona(m2, z, k ? L[k] : -Infinity) }); yield 0.6 + 0.4 * k / nb; }
     out.series.push({ ...serie, label: name, pts: caja, color: 'fg', mapa: { bandas: bs, L, lo, hi, nombre: sp.field, unidad: u?.name ?? '' } });
     if (fem) bordes.push(sp.mueve ? xy : null);
-    if (sp.mueve && fem) ['x1', 'y1'].forEach((ax, j) => { let p = Infinity, q = -Infinity; for (let i = j; i < xy.length; i += 2) { p = Math.min(p, xy[i]); q = Math.max(q, xy[i]); } const e = (q - p) * 0.05; auto[ax] = [Math.min(auto[ax][0], p - e), Math.max(auto[ax][1], q + e)]; }); // que la deformada quepa
+    if (sp.mueve && fem) ['x1', 'y1'].forEach((ax, j) => { let p = Infinity, q = -Infinity; for (let i = j; i < xy.length; i += 2) { p = Math.min(p, xy[i]); q = Math.max(q, xy[i]); } const e = (q - p) * 0.05; auto[ax] = [Math.min(auto[ax][0], p), Math.max(auto[ax][1], q + e)]; }); // que la deformada quepa
   };
   for (const sp of fieldSpecs) {
     const name = sp.field + (sp.levels ? '=' + sp.levels : '');

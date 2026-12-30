@@ -2,7 +2,7 @@
 import * as X from './expr.js';
 import * as U from './units.js';
 import { textDefs } from './tvars.js';
-import { num, falla, ascii, verMapas } from './modelo.js';
+import { num, falla, ascii, verMapas, idDe } from './modelo.js';
 import { leeFem, proDe, clave } from './fem.js';
 import { parteDe, forma } from './region.js';
 import { vecArrow } from './vectors.js';
@@ -25,9 +25,15 @@ function conFlechas(doc, cur) {
 }
 const region = (doc) => (n) => { const p = parteDe(doc, n); return p && { ...p, id: [0] }; };
 export const leeGeneral = (doc, args, cur) => leeFem({ cur: conFlechas(doc, cur), args: args.slice(0, 3), region: region(doc), traslado: () => [0, 0, 0] });
+// Desde dónde mide el modelo: el punto que dice el quinto dato de FEModel, o null: la esquina inferior izquierda (region.js).
+// Si una fórmula usa x o y hay que decirlo: un tubo de revolución medido desde su esquina, y no desde su eje, da un resultado falso.
+function origenDe(doc, nombre, posicion) {
+  if (nombre) return doc.pts[idDe(doc, nombre)] ?? falla(`«${nombre}», el origen del modelo, no es un punto con nombre del dibujo.`);
+  return posicion ? falla('El modelo usa x o y: di desde dónde se miden. Ponle nombre a un punto del dibujo, por ejemplo O, y escríbelo al final, después de la escala: FEModel(…; …; …; 1; O).') : null;
+}
 // Al definir el modelo: lo lee y lo escribe sin la forma, para que el error salga ahí y no al exportar
 export function revisaGeneral(doc, args, cur) {
-  const M = leeGeneral(doc, args, cur); for (const r of M.regs.values()) { r.xyz = [0, 0, 0]; r.pts = []; if (r.aro) r.centro = [0, 0, 0]; } proDe(M, {}); return M;
+  const M = leeGeneral(doc, args, cur); origenDe(doc, args[4], M.posicion); for (const r of M.regs.values()) { r.xyz = [0, 0, 0]; r.pts = []; if (r.aro) r.centro = [0, 0, 0]; } proDe(M, {}); return M;
 }
 export const revisaIncognita = (doc, n, gen, cur) => leeFem({ cur: { ...cur, [n]: { gen } }, args: [], region: region(doc), solo: n });
 
@@ -75,7 +81,7 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
   const nodos = new Set([...M.cond.map((c) => c.r), ...M.sis.flatMap((x) => x.piezas.filter((p) => p.glob).map((p) => p.r)), ...M.campos.flatMap((u) => u.comps.flatMap((c) => [...(c?.glob ?? [])])), ...M.sis.flatMap((x) => x.piezas.map((p) => p.r))]);
   const barras = new Set(M.campos.filter((u) => u.vec && u.tipo === 'node').flatMap((u) => u.regs.map((r) => M.regs.get(r)).filter((r) => r.dim === 1).flatMap((r) => r.els)));
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
-  const F = forma(doc, { regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, pares, aM, nombre, K });
+  const F = forma(doc, { regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, pares, aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {
@@ -91,7 +97,7 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
     if (!l.vec) continue; const n = doc.cons[l.vec.d]?.name, ex = [doc.pts[l.a], doc.pts[l.b]];
     if (!n || !enEc.has(n)) { if (n && ex.some(F.toca)) avisos.push(`La carga ${n} está dibujada en el modelo, pero la ecuación no la usa.`); continue; }
     const id = M.par.get(n)?.id; if (!id) continue;
-    for (const x of M.sis) for (const t of x.ter) { const r = t.p.glob && M.regs.get(t.p.r); if (r && r.dim === 0 && JSON.stringify(t.c, (k, v) => (k === 'u' ? undefined : v)).includes(`"s":"${id}"`) && !ex.some((p) => Math.hypot(p.x * aM - r.xyz[0], p.y * aM - r.xyz[1]) <= 1e-4 * F.tam * aM)) falla(`La ecuación aplica ${n} en ${r.n}, pero la flecha no toca ese punto.`); }
+    for (const x of M.sis) for (const t of x.ter) { const r = t.p.glob && M.regs.get(t.p.r); if (r && r.dim === 0 && JSON.stringify(t.c, (k, v) => (k === 'u' ? undefined : v)).includes(`"s":"${id}"`) && !ex.some((p) => { const [x, y] = F.co(p); return Math.hypot(x - r.xyz[0], y - r.xyz[1]) <= 1e-4 * F.tam * aM; })) falla(`La ecuación aplica ${n} en ${r.n}, pero la flecha no toca ese punto.`); }
   }
   for (const u of M.campos) if (u.tipo === 'node' && u.sis.tipo !== 'Modes') for (const c of u.comps) {
     if (!c || M.cond.some((x) => x.u === u && x.c === c && x.tipo === 'fijo')) continue;

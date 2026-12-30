@@ -151,6 +151,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
     return { v: esp === 2 ? [g(0, 0), g(1, 1), suma(g(0, 1), g(1, 0))] : [g(0, 0), g(1, 1), g(2, 2), suma(g(1, 2), g(2, 1)), suma(g(0, 2), g(2, 0)), suma(g(0, 1), g(1, 0))] };
   };
   const dt = (e) => cadena(e, (x) => ({ ...x, _c: undefined, dt: x.dt + 1, d: U.mulDim(x.d, dS, -1) }), [['$Time', UNO]]);
+  let posicion = false; // ¿alguna fórmula mide desde el origen? (femdoc.js lo pide entonces)
   const libre = (n) => { if (own(cur, n)) falla(`«${n}» es una variable del dibujo y también ${n === 't' ? 'el tiempo' : 'la posición'} en un modelo: cámbiale el nombre a la variable.`); };
   const nReg = (a) => (a.k === 'name' ? a.v : falla('Aquí va el nombre de una parte del dibujo.'));
   const global = (q, n, i = null) => { // i: la componente, o todas
@@ -173,7 +174,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
     if (own(cur, n) && cur[n].formula) return formula(n, ctx);
     const c = own(cur, n) ? null : /^(.+?)_(?:([xyz])|\{(\d)\}|\((\d)\)|(\d))$/.exec(n);
     if (c && own(cur, c[1]) && (quien(c[1]) || cur[c[1]].formula || cur[c[1]].vec)) { const e = nombre(c[1], ctx); if (c[2] && e.v && !e.geo && e.v.length > 1) falla(`«${raw}» se escribe con un número: ${c[1]}_1 va en x, ${c[1]}_2 en y y ${c[1]}_3 es la cortante.`); const i = c[2] ? c3.indexOf(c[2]) : Number(c[3] ?? c[4] ?? c[5]) - 1; return e.v?.[i] ? { s: e.v[i] } : falla(`«${raw}» pide una componente de «${c[1]}», que es ${forma(e)}.`); }
-    if (!own(cur, n) && c3.includes(n)) return c3.indexOf(n) < esp ? { s: S(`${C3[c3.indexOf(n)]}[]`, dM) } : { s: CERO };
+    if (!own(cur, n) && c3.includes(n)) { posicion = true; return c3.indexOf(n) < esp ? { s: S(`${C3[c3.indexOf(n)]}[]`, dM) } : { s: CERO }; }
     if (!own(cur, n) && n === 't') { ctx.t?.(); return { s: S('$Time', dS) }; }
     return dato(raw);
   };
@@ -374,7 +375,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
     res.push({ n: f.at ? f.n : f.n.replace(/'(?:\([^()]*\)|[^'();,\]])*$/, '').trim(), l, mapa: l[0].r !== null, vec: !!e0.v, geo: !!e0.geo, un: un ?? uns.find((y) => U.sameDim(y.d, d)) ?? (mismo ? mismo.un : au ? { n: au.name, f: au.f ?? 1 } : { n: d ? 'SI' : '', f: 1 }), deforma: !!u && u.u.tipo === 'node' && U.sameDim(d, dM) && !!e0.v });
   }); }
   calculadas();
-  return { esp, regs, reg, campos: [...campos.values()], par, sis, raiz, cond, res, medidas, id, enTiempo };
+  return { esp, regs, reg, campos: [...campos.values()], par, sis, raiz, cond, res, medidas, id, enTiempo, posicion };
 }
 
 // ---- 3. La escritura: las diez secciones de un .pro

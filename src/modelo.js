@@ -80,9 +80,9 @@ export function modelDef(doc, expr, cur, malos, name = 'u') {
     if (cur[n].gen?.nat !== true || cur[n].gen.cls !== 'UnknownFun') falla(`«${a[0]}» no es una incógnita. Defínela antes, por ejemplo u:${EJ.UnknownFun}`);
     return obj({ unknown: { str: n } });
   }
-  if (a.length < 2 || a.length > 4 || !a[0]) falla(`FEModel lleva la ecuación, los apoyos, los resultados y la escala, por ejemplo m:${EJ.FEModel}`);
+  if (a.length < 2 || a.length > 5 || !a[0]) falla(`FEModel lleva la ecuación, los apoyos, los resultados, la escala y, si hace falta, el origen, por ejemplo m:${EJ.FEModel}`);
   const esc = escalaDe(a[3], cur); revisaGeneral(doc, a, cur);
-  return obj({ equation: { str: a[0] }, supports: { str: a[1] }, results: { str: a[2] ?? '' }, scale: { v: esc, r: false } });
+  return obj({ equation: { str: a[0] }, supports: { str: a[1] }, results: { str: a[2] ?? '' }, scale: { v: esc, r: false }, ...(a[4] ? { origin: { str: a[4] } } : {}) });
 }
 // «N:E_{al}*ε(u)» con un solo «:»: el evaluador no sabe qué es ε(u) y su motivo despista. Devuelve el motivo real, o null si la definicion no usa una incógnita.
 export function modelHint(name, expr, cur) {

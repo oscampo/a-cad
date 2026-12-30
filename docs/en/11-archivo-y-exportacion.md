@@ -1,4 +1,4 @@
-<!-- es: 23f9f9d614 -->
+<!-- es: 5bf5b090b2 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -257,7 +257,7 @@ This section and the next one explain bars. What changes for a plate is in [Plat
 | Equation | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | What goes inside the integral needs parentheses. |
 | Supports | `c1::u(A) == 0` | At a point or on an edge. Also `c2::u_y(C) == 0` (roller) or `c3::u_y(B) == -2'mm`. |
 | Results | `N::E_{al}*A_{b}*ε(u)` | Optional. The unit is chosen at the end: `σ::E_{al}*ε(u)'MPa`. |
-| Model | `m:FEModel(Steady(Ec); [c1; c2]; [u; N; σ; u(B)]; 1/10)` | Puts it all together: how the equation is solved, supports, results and scale. Without a scale, it is 1. |
+| Model | `m:FEModel(Steady(Ec); [c1; c2]; [u; N; σ; u(B)]; 1/10)` | Puts it all together: how the equation is solved, supports, results, scale and, if needed, [origin](#the-origin-of-the-model). Without a scale, it is 1. |
 
 - You choose the names (`u`, `w`, `Ec`, `c1`, `N`, `m`). `UnknownFun`, `TestFun` and `FEModel` are written like this, with their capital letters. Each part is defined before it is used, in reading order.
 - `u`, `w` and `m` are defined with one `:`. The equation, the supports and the results are formulas and take two, `::`.
@@ -265,6 +265,17 @@ This section and the next one explain bars. What changes for a plate is in [Plat
 - The scale is compared with the dimensions. If they disagree, nothing is exported.
 - `ε(u)` is the stretch of the bar per unit length. The equation also accepts temperature (`ε(u)-α*ΔT`), springs (`k*u(B)*w(B)`), distributed weight (`int_(Barras) (-q*w_y)`) and elastic support (`int_(Barras) (c*u*w)`).
 - The data have the values they had where `FEModel` was defined. There is only one model per drawing.
+
+### The origin of the model
+
+The origin (0; 0) is the **lower left corner** of the model, not that of the sheet. The axes of its [maps](09-simulaciones-graficas.md#color-maps-and-arrows), the place of a maximum (`S.vmax_x`) and the files for ONELAB are measured from there. This way the axes show the dimensions of the part, and moving it on the sheet does not change the result.
+
+**If the model uses `x` or `y`, you have to say where they are measured from.** Name a point of the drawing, for example `O`, and type it at the end, after the scale:
+
+`m:FEModel(Steady(Ec); [c1; c2]; [T; q]; 1/2; O)`
+
+- In a part of revolution `x` is the radius, so `O` goes on the axis: `Ec::int_(Tubo) (k*grad(T)·grad(w)*x) == 0`.
+- The point does not have to touch the part. It also works when you want another origin, such as the center of a disk.
 
 ### Plates
 

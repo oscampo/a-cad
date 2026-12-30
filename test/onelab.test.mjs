@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { exportOnelab, onelabBase, zipStore } from '../src/onelab.js';
 import { isModelo } from '../src/modelo.js';
-import { newDoc, addPoint, addLine, addArc, addText } from '../src/model.js';
+import { newDoc, addPoint, addLine, addArc, addCircle, addText } from '../src/model.js';
 import { textVars, renameElement, renameTextVar } from '../src/params.js';
 import { builtinInfo } from '../src/complete.js';
 import { setLang } from '../src/i18n.js';
@@ -125,6 +125,28 @@ t('cambiar un nombre en el dibujo corrige el modelo', () => {
   renameElement(d, gid(d), 'Vigas'); renameElement(d, pt(d, 'C')[0], 'K'); renameTextVar(d, 'u', 'v');
   assert.match(md(d).text, /UnknownFun\(Vigas/); assert.match(md(d).text, /int_\(Vigas\)/); assert.match(md(d).text, /v\(K\) == 0/);
   assert.equal(exportOnelab(d, 'x').geo.replace(/\/\/.*|"[^"]*"/g, ''), orig.geo.replace(/\/\/.*|"[^"]*"/g, ''));
+});
+
+// El origen del modelo: su esquina inferior izquierda, o el punto que dice el quinto dato de FEModel
+const tubo = (X, Y, fin, ec = '*x', mas = '') => {
+  const d = newDoc(), p = (x, y) => addPoint(d, X + x, Y + y, true), O = p(0, 0), v = [p(10, 0), p(20, 0), p(20, 10), p(10, 10)], l = v.map((a, i) => addLine(d, a, v[(i + 1) % 4]));
+  d.pts[O].name = 'O'; d.lines[l[3]].name = 'Dentro'; d.lines[l[1]].name = 'Fuera'; d.hatches.h99 = { ids: l, kind: 'lines', angle: 45, spacing: 8, name: 'Tubo' };
+  addText(d, p(0, -50), `$k:200'W/(m*K)$ $T:UnknownFun(Tubo; 1'K)$ $w:TestFun(T)$\n$Ec::int_(Tubo) (k*grad(T)·grad(w)${ec}) == 0$\n$c1::T(Dentro) == 100'K$ y $c2::T(Fuera) == 0'K$\n$m:FEModel(Steady(Ec); [c1; c2]; [T; max(T)]; 1/2${fin})$${mas}`, {}); return d;
+};
+const puntos = (geo) => [...geo.matchAll(/^Point\(\d+\) = \{([^,]+), ([^,]+)/gm)].map((m) => [Number(m[1]), Number(m[2])]);
+t('el origen: la esquina del modelo o un punto, y no la hoja', () => {
+  const g = (...a) => exportOnelab(tubo(...a), 'x').geo;
+  assert.deepEqual(puntos(g(137.3, -412.9, '', '')), [[0, 0], [0.02, 0], [0.02, 0.02], [0, 0.02]], 'la esquina, a escala 1/2');
+  assert.equal(g(137.3, -412.9, '', ''), g(0, 0, '', ''), 'mover la pieza en la hoja no cambia el modelo');
+  assert.deepEqual(puntos(g(137.3, -412.9, '; O')), [[0.02, 0], [0.04, 0], [0.04, 0.02], [0.02, 0.02]], 'con x, desde el eje');
+  assert.throws(() => g(0, 0, ''), /usa x o y: di desde dónde se miden/); assert.throws(() => g(0, 0, '', '*(1+y/(1\'m))'), /usa x o y/);
+  assert.throws(() => g(0, 0, '; Z9', ''), /«Z9», el origen del modelo/);
+  assert.throws(() => g(0, 0, '', '', '\nGetDP Function:\n```\nr[] = X[];\n```'), /usa x o y/, 'también en un bloque de GetDP');
+  const d = tubo(5, 5, '; O'); renameElement(d, pt(d, 'O')[0], 'Eje'); assert.deepEqual(puntos(exportOnelab(d, 'x').geo)[0], [0.02, 0], 'al cambiarle el nombre al punto, el modelo lo sigue');
+  // un disco: la esquina es la de su cuadro, exacta aunque la curva no tenga un punto ahí
+  const c = tubo(300, 200, '', ''), k = addCircle(c, addPoint(c, 333.3, 222.2, true), 7); c.hatches.h99.ids = [k]; c.circles[k].name = 'Borde'; for (const l of Object.values(c.lines)) delete l.name;
+  for (const x of Object.values(c.texts)) x.text = x.text.replace('T(Dentro)', 'T(Borde)').replace(/ y \$c2.*/, '').replace('[c1; c2]', '[c1]');
+  const q = puntos(exportOnelab(c, 'x').geo); assert.ok(q.length > 2 && Math.abs(Math.min(...q.map((x) => x[0]))) < 1e-12 && Math.abs(Math.max(...q.map((x) => x[1])) - 0.028) < 1e-9, JSON.stringify(q));
 });
 
 const MAL = {

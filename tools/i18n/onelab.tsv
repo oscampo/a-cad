@@ -37,7 +37,7 @@ La unidad de la incógnita se escribe con un 1 adelante, por ejemplo {0}, y dice
 TestFun lleva el nombre de la incógnita, por ejemplo w:{0}	TestFun takes the name of the unknown, for example w:{0}
 «{0}» no es una incógnita. Defínela antes, por ejemplo u:{1}	«{0}» is not an unknown. Define it first, for example u:{1}
 «{0}» todavía no tiene un valor. Una fórmula con ella se define con dos veces «:», así: {1}::{2}	«{0}» has no value yet. A formula with it is defined with «:» twice, like this: {1}::{2}
-FEModel lleva la ecuación, los apoyos, los resultados y la escala, por ejemplo m:{0}	FEModel takes the equation, the supports, the results and the scale, for example m:{0}
+FEModel lleva la ecuación, los apoyos, los resultados, la escala y, si hace falta, el origen, por ejemplo m:{0}	FEModel takes the equation, the supports, the results, the scale and, if needed, the origin, for example m:{0}
 «{0}» no es una fórmula. Se define con dos veces «:», por ejemplo {1}	«{0}» is not a formula. It is defined with «:» twice, for example {1}
 Hay dos fórmulas en el mismo renglón: deja una por renglón.	There are two formulas on the same line: leave one per line.
 La escala se escribe como una división: {0}	The scale is written as a division: {0}
@@ -49,7 +49,7 @@ Al renglón «GetDP» le falta debajo su bloque de código.	The «GetDP» line l
 El texto «## Modelo» ya no se usa: ahora el modelo se define con objetos, por ejemplo m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10).	The text «## Modelo» is no longer used: now the model is defined with objects, for example m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10).
 Falta el modelo: defínelo en un texto, por ejemplo m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10).	The model is missing: define it in a text, for example m:FEModel(Steady(Ec); [c1; c2]; [N; u(B)]; 1/10).
 Hay más de un modelo ({0}): deja uno.	There is more than one model ({0}): keep only one.
-La cota {0} dice {1} m, pero con la escala {2} se exportarían {3} m. Revisa la escala, el último dato de FEModel.	Dimension {0} says {1} m, but with the scale {2} it would be exported as {3} m. Check the scale, the last value of FEModel.
+La cota {0} dice {1} m, pero con la escala {2} se exportarían {3} m. Revisa la escala, el cuarto dato de FEModel.	Dimension {0} says {1} m, but with the scale {2} it would be exported as {3} m. Check the scale, the fourth value of FEModel.
 No reconozco «{0}» (no hay una variable con ese nombre)	I don't recognize «{0}» (there is no variable with that name)
 «{0}»: {1}	«{0}»: {1}
 un número	a number
@@ -204,7 +204,7 @@ El punto «{0}» queda fuera de las regiones del modelo.	The point «{0}» is ou
 Hay un hueco muy angosto entre {0} y {1}: si las dos regiones se tocan, une sus puntos.	There is a very narrow gap between {0} and {1}: if the two regions touch, join their points.
 «{0}» y «{1}» no son iguales: en un borde periódico, uno es la copia del otro corrida, sin girar.	«{0}» and «{1}» are not equal: on a periodic edge, one is a shifted copy of the other, not rotated.
 «{0}» lleva un relleno entre dos círculos con el mismo centro.	«{0}» takes a fill between two circles with the same center.
-Medidas en metros, desde el origen del dibujo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.	Measurements in meters, from the origin of the drawing. To change the shape, change the drawing and export again.
+Medidas en metros, desde el origen del modelo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.	Measurements in meters, from the origin of the model. To change the shape, change the drawing and export again.
 Tamaño de los elementos: 0.5 es la mitad	Element size: 0.5 is half
 una barra es un solo elemento	a bar is a single element
 En una lista de pasos no van Transient ni Modes: escribe todas las ecuaciones dentro, como Transient([E1; E2]; …).	A list of steps can't hold Transient or Modes: write all the equations inside, as in Transient([E1; E2]; …).
@@ -282,3 +282,5 @@ Arrows no lleva niveles	Arrows takes no levels
 Mapa de GetDP sin 	GetDP map without 
 Mapa de GetDP con un elemento que no conozco: 	GetDP map with an unknown element: 
 la deformación «{0}» debe ser una longitud	the deformation «{0}» must be a length
+«{0}», el origen del modelo, no es un punto con nombre del dibujo.	«{0}», the origin of the model, is not a named point of the drawing.
+El modelo usa x o y: di desde dónde se miden. Ponle nombre a un punto del dibujo, por ejemplo O, y escríbelo al final, después de la escala: FEModel(…; …; …; 1; O).	The model uses x or y: say where they are measured from. Name a point of the drawing, for example O, and type it at the end, after the scale: FEModel(…; …; …; 1; O).
