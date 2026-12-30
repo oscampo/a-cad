@@ -66,7 +66,7 @@ import { onSymReady, setSymLoader } from './symbolic.js';
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
 import { exportSVG, exportSVGLaser, exportDXF, extraExtents, laserClasses } from './export.js';
 import { motorFem } from './femmotor.js';
-import { pausaFem, depurarFem, enPausaFem } from './femresult.js';
+import { guardarConCuota, ajustarGraficosFem, pausaFem, depurarFem, enPausaFem } from './femresult.js';
 import { exportOnelab, onelabBase, zipStore } from './onelab.js';
 import { SvgCtx } from './svgctx.js';
 import { iconSvg, ICONS } from './icons.js';
@@ -303,6 +303,7 @@ function docOut(d) {
   if (!out.salidaFem || enPausaFem()) return out;
   const copia = { ...out };
   depurarFem(copia, textVars(d));
+  ajustarGraficosFem(copia);
   return copia;
 }
 setSoundCatalog((n) => (blobHas(n, 'audio') ? 1 : 0));
@@ -501,7 +502,13 @@ function persist() {
   if (sim) return; // no se guarda el dibujo movido por la simulacion
   saveTimer = setTimeout(() => {
     autosaveAt = Date.now();
-    try { const dj = JSON.stringify(docOut(doc)); sigNow = sigOf(dj); updateFileTag(); localStorage.setItem(STORE, '{"doc":' + dj + ',"view":' + JSON.stringify(view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}'); quotaWarned = false; } catch { if (!quotaWarned) { quotaWarned = true; toast(doc.images && Object.keys(doc.images).length ? 'Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios' : 'El guardado automático no funciona (almacenamiento del navegador lleno o bloqueado): guarda el archivo (.acad) para no perder cambios', 9000); } }
+    try {
+      const copia = docOut(doc), dj = JSON.stringify(copia);
+      sigNow = sigOf(dj); updateFileTag();
+      const escribe = json => localStorage.setItem(STORE, '{"doc":' + json + ',"view":' + JSON.stringify(view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}');
+      guardarConCuota(copia, dj, escribe);
+      quotaWarned = false;
+    } catch { if (!quotaWarned) { quotaWarned = true; toast(doc.images && Object.keys(doc.images).length ? 'Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios' : 'El guardado automático no funciona (almacenamiento del navegador lleno o bloqueado): guarda el archivo (.acad) para no perder cambios', 9000); } }
   }, 300);
 }
 // afterChange tambien mantiene al dia las cotas que leen medidas (si no se estabilizan, se deja como estaba)
@@ -8837,6 +8844,7 @@ $('libIns').onclick = insertLibraryCmd;
 $('dataMgr').onclick = openDataDlg;
 pausaFem(() => !!(sim || drag));
 const fem = import.meta.env.MODE === 'fem' ? motorFem({
+  mostrarReintento: visible => { $('retryFem').hidden = !visible; },
   confirmar: (n, estimado) => confirm(estimado
     ? `Se estiman unos ${n} elementos. La malla puede agotar la memoria del dispositivo. ¿Continuar?`
     : `La malla tiene ${n} elementos. El cálculo puede agotar la memoria del dispositivo. ¿Continuar?`),
@@ -8853,6 +8861,7 @@ const fem = import.meta.env.MODE === 'fem' ? motorFem({
   crear: () => new Worker(new URL('./femworker.js', import.meta.url), { type: 'module' }),
   runtime: new URL(`motor/${__MOTOR__}/`, document.baseURI).href
 }) : null;
+$('retryFem').onclick = () => fem?.reintentar();
 $('traceChip').onclick = openTraceDlg;
 $('ghSave').onclick = ghSaveCmd;
 $('ghOpen').onclick = ghOpenCmd;

@@ -332,3 +332,49 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
   mot.revisar();
   assert.equal(textVars(a).vals.S.v, 1);
 }
+
+// Conteos de referencia medidos con Gmsh. Afinar un borde no afina toda la superficie.
+{
+  const micro = ejemplo('microcinta-onelab');
+  micro.texts.t37.text += "\n$M1:Mesh([Aire; Sustrato; Linea]; [0.4'mm; 0.24'mm; 0.01'mm])$\n$S:femsolve(m; M1)=$";
+  for (const [a, real] of [[micro, 21165], [ejemplo('placa-fem'), 3220], [conMesh('placa-fem', "Der; 1'mm"), 12916]]) {
+    const [p] = textVars(a).solicitudes.values();
+    assert.ok(p.estimacion > real / 2 && p.estimacion < Math.min(30000, real * 2), String(p.estimacion));
+  }
+  const a = conMesh('placa-fem', "Placa; 0.01'mm");
+  let avisos = 0, visible, creado = 0;
+  const w = { postMessage() {}, terminate() {} };
+  const motor = motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar() {},
+    mostrarReintento(v) { visible = v; }, confirmar() { return ++avisos > 1; }, crear() { creado++; return w; } });
+  motor.revisar(); motor.revisar();
+  assert.equal(avisos, 1);
+  assert.equal(visible, true);
+  motor.reintentar();
+  assert.equal(creado, 1);
+  assert.equal(visible, false);
+  w.onmessage({ data: { valores } });
+  assert.equal(textVars(a).vals.S.v, 1);
+}
+{
+  const { ajustarGraficosFem, guardarConCuota, salidasFem } = await import('../src/femresult.js');
+  const caso = n => ({ firma: String(n), valores: { r1: n }, mapas: { version: 3, campos: {}, malla: { xy: 'x'.repeat(400) }, red: { xy: 'y'.repeat(300) } } });
+  const a = { salidaFem: caso(2), salidasFem: [caso(1)] }, b = { ...a };
+  ajustarGraficosFem(b, 1300);
+  assert.ok(b.salidaFem.mapas.red);
+  assert.equal(b.salidasFem[0].mapas.sinRed, true);
+  assert.ok(b.salidasFem[0].mapas.malla);
+  ajustarGraficosFem(b, 650);
+  assert.ok(b.salidaFem.mapas.malla);
+  assert.equal(b.salidasFem[0].mapas.sinMapas, true);
+  assert.equal(b.salidaFem.mapas.sinRed, true);
+  const copias = [];
+  guardarConCuota(a, JSON.stringify(a), s => {
+    copias.push(salidasFem(JSON.parse(s)));
+    if (s.length > 500) throw new DOMException('lleno', 'QuotaExceededError');
+  });
+  assert.equal(copias.length, 3);
+  assert.ok(copias[1].every(s => s.mapas.sinRed && s.mapas.malla));
+  assert.ok(copias[2].every(s => s.mapas.sinMapas && s.mapas.version === 3));
+  for (const c of copias) assert.deepEqual(c.map(s => s.valores.r1), [2, 1]);
+  assert.ok(salidasFem(a).every(s => s.mapas.red), 'el autoguardado no toca el original');
+}

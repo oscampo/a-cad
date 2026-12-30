@@ -319,3 +319,6 @@ Indica un tamaño con unidad o las divisiones de una línea.	Specify a size with
 Número de elementos por línea en Mesh.	Number of elements per line in Mesh.
 Mesh(zona; tamaño)	Mesh(region; size)
 femsolve(m) · femsolve(m; M1)	femsolve(m) · femsolve(m; M1)
+Reintentar FEM	Retry FEM
+Se omitió la malla para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.	The mesh was omitted to fit the saved drawing. Numerical results are preserved.
+Se omitieron los mapas para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.	Maps were omitted to fit the saved drawing. Numerical results are preserved.

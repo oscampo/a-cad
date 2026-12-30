@@ -450,6 +450,7 @@ function* graphGen(doc, g, solveFn) {
     for (const sp of fieldSpecs) for (const r of refsDe(sp)) {
       const s = base[r.split('.')[0]]; if (s?.pendienteFem) throw new Error(`Esperando el resultado de «${r.split('.')[0]}»…`);
       if (sp.capa === 'MeshPlot') {
+        if (s?.gen?.sinRed) throw Error('Se omitió la malla para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.');
         if (!s?.gen?.mesh) throw Error('Falta la malla de Gmsh. Vuelve a calcular con una malla de tamaño moderado.');
         if (red && red !== s.gen.mesh) throw Error('Dibuja cada malla en una gráfica separada.');
         red = s.gen.mesh;
@@ -458,6 +459,7 @@ function* graphGen(doc, g, solveFn) {
       const q = campoRef(r); if (!q || campos.has(q.k)) continue;
       const { c, k } = q;
       if (c.tipo === 'Harmonic' || c.tipo === 'Modes') throw new Error(`«${k}»: los mapas de ${c.tipo} todavía no se dibujan aquí. Míralos con Exportar, ONELAB.`);
+      if (c.mapas?.sinMapas) throw Error('Se omitieron los mapas para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.');
       if (c.mapas?.grande) throw new Error(`«${k}»: la malla es demasiado fina para guardar sus mapas con el dibujo. Usa una más gruesa.`);
       if (!c.mapas?.campos[c.i]) throw new Error(`«${k}»: falta calcular su mapa.`);
       origenMalla ??= c.mapas.malla;

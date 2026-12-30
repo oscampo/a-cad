@@ -252,7 +252,11 @@ Para pedir exactamente 20 elementos en una línea sin cortes interiores escribe 
 
 En una gráfica escribe `MeshPlot(S2.mesh)` para ver las aristas que usó Gmsh. Puedes añadir `Map(S2.vm)` en la misma gráfica. Usa otra gráfica para la malla de S. La malla solo se dibuja. Para consultar cantidades usa `S2.nodes=` y `S2.elements=`.
 
-Si se estiman más de 30 000 elementos se pide confirmación antes de mallar. Si se supera ese límite sin aviso previo se pregunta antes de ejecutar GetDP. Las soluciones antiguas se abren sin volver a calcular. Si no guardaron las aristas, resuelve con otra malla para verla.
+Si se estiman más de 30 000 elementos se pide confirmación antes de mallar. Si se supera ese límite sin aviso previo se pregunta antes de ejecutar GetDP. Si cancelas, pulsa **Reintentar FEM** en la barra de estado para volver a pedir el cálculo con los mismos datos.
+
+Los mapas y las mallas de todas las soluciones comparten un límite de dos millones de caracteres por dibujo. Si se supera, A-CAD omite primero las mallas y después los mapas, empezando por las soluciones más antiguas. La gráfica avisa de lo que falta. Los valores numéricos se conservan. Si queda menos espacio en el navegador, el autoguardado puede omitir más gráficos en la copia de recuperación.
+
+Las soluciones antiguas se abren sin volver a calcular. Si no guardaron las aristas, resuelve con otra malla para verla.
 
 ### Qué lleva el dibujo
 

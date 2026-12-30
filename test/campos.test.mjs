@@ -403,4 +403,11 @@ console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas 
   assert.deepEqual(g.series[0].pts[1], [1000, 0]);
   assert.equal(grafica(b, ['Map(S.vm)', 'MeshPlot(S.mesh)']).error, null);
   assert.throws(() => parseSeries('MeshPlot(S.vm)'), /MeshPlot/);
+  const { ajustarGraficosFem } = await import('../src/femresult.js');
+  ajustarGraficosFem(b, 0, true);
+  assert.match(grafica(b, ['MeshPlot(S.mesh)']).error, /omitió la malla/);
+  assert.equal(grafica(b, ['Map(S.vm)']).error, null);
+  ajustarGraficosFem(b, 0);
+  assert.match(grafica(b, ['Map(S.vm)']).error, /omitieron los mapas/);
+  assert.equal(textVars(b).vals.S.v, 1);
 }

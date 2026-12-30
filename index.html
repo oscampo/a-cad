@@ -301,8 +301,8 @@ dialog.help a { color: var(--accent); }
 #status.multi { white-space: pre-line; overflow-y: scroll; scrollbar-width: thin; } /* siempre visible: en el iPad la barra de desplazamiento se oculta y no se sabe que hay mas */
 #status.multi::-webkit-scrollbar { width: 8px; }
 #status.multi::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 4px; }
-#traceChip, #freeChip { flex: none; min-height: 30px; padding: 0 10px; font-size: 13px; }
-#traceChip[hidden], #freeChip[hidden] { display: none; } /* button lleva display propio y anulaba hidden */
+#retryFem, #traceChip, #freeChip { flex: none; min-height: 30px; padding: 0 10px; font-size: 13px; }
+#retryFem[hidden], #traceChip[hidden], #freeChip[hidden] { display: none; } /* button lleva display propio y anulaba hidden */
 #freeChip { flex: 0 1 auto; max-width: 100%; text-align: left; }
 #traceList table { width: 100%; border-collapse: collapse; font-size: 13px; }
 #traceList td, #traceList th { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -612,7 +612,7 @@ body.nopanel #panel { display: none; }
   <button id="ghSave"></button><button id="ghOpen"></button><button id="ghCfg"></button>
   <button id="trTrace"></button><button id="trClear"></button><button id="mkReset"></button><button id="trSpline"></button><button id="spClose"></button><button id="spOffset"></button>
 </div>
-<footer id="statusWrap"><span id="status">Listo</span><button id="freeChip" type="button" hidden title="Puntos libres del contorno: toca para actualizar o para ver el detalle"></button><button id="traceChip" type="button" hidden title="Valores que registran traces(…) en los textos de cálculo">Rastro</button><button id="statusHelp" type="button" title="Ayuda de esta herramienta" aria-label="Ayuda de esta herramienta">?</button></footer>
+<footer id="statusWrap"><span id="status">Listo</span><button id="freeChip" type="button" hidden title="Puntos libres del contorno: toca para actualizar o para ver el detalle"></button><button id="retryFem" type="button" hidden>Reintentar FEM</button><button id="traceChip" type="button" hidden title="Valores que registran traces(…) en los textos de cálculo">Rastro</button><button id="statusHelp" type="button" title="Ayuda de esta herramienta" aria-label="Ayuda de esta herramienta">?</button></footer>
 <dialog id="dlgX"><form method="dialog">
   <p style="margin:0 0 8px"><b>Exportar</b></p>
   <div id="exList"></div>

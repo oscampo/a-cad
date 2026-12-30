@@ -233,13 +233,27 @@ function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co }) {
     instrucciones.push(`MeshSize {${v + 1}} = ${medida};`);
   }
   for (const [c, n] of cortes) instrucciones.push(`Transfinite Curve {${c + 1}} = ${n + 1};`);
-  const talla = v => tamanos.get(v) ?? h[v] * aM;
-  const largo = c => Math.min(talla(c.a), talla(c.b));
-  let total = C.reduce((s, c, i) => s + (una.has(c.el) ? 1 : cortes.get(i) ?? Math.ceil(c.L * aM / largo(c))), 0);
+  // El tamaño varía a lo largo de cada curva. Incluir el límite por radio
+  // que se escribió en el .geo, también cuando no hay Mesh explícito.
+  const talla = v => Math.min(tamanos.get(v) ?? h[v] * aM, TAU * V[v].r * aM / 60);
+  const tramos = C.map(({ a, b, L, el }, i) => {
+    const longitud = L * aM, n = una.has(el) ? 1 : cortes.get(i);
+    if (n) return { longitud, cantidad: n, peso: Math.sqrt(n * longitud) };
+    const x = talla(a), y = talla(b);
+    // Integrales de 1/h y de 1/√h con h lineal entre extremos.
+    const densidad = x === y ? 1 / x : Math.log1p((y - x) / x) / (y - x);
+    return { longitud, cantidad: Math.ceil(longitud * densidad), peso: 2 * longitud / (Math.sqrt(x) + Math.sqrt(y)) };
+  });
+  let total = tramos.reduce((n, t) => n + t.cantidad, 0);
   for (const s of S) {
-    let l = Infinity;
-    for (const lazo of s.lz) for (const { c } of lazo.ps) l = Math.min(l, largo(C[c]));
-    total += 2.31 * s.A * aM ** 2 / l ** 2;
+    // Media de orden -1/2 sobre el perímetro. Un borde corto y muy
+    // refinado influye localmente sin imponer su tamaño en toda el área.
+    let peso = 0, perimetro = 0;
+    for (const lazo of s.lz) for (const { c } of lazo.ps) {
+      peso += tramos[c].peso;
+      perimetro += tramos[c].longitud;
+    }
+    total += 2.31 * s.A * aM ** 2 * (peso / perimetro) ** 4;
   }
   return { instrucciones, estimacion: Math.ceil(total) };
 }

@@ -31,7 +31,7 @@ const a64 = (a) => { const b = new Uint8Array(a.buffer); let s = ''; for (let i 
 const de64 = (s, T) => new T(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
 const HUECO = -32768;
 export const VERSION_MAPAS = 3;
-export const TOPE = 3e6; // letras: un .acad no debe crecer sin fin por una malla muy fina
+export const TOPE = 2e6; // letras: un .acad no debe crecer sin fin por una malla muy fina
 
 // lista: [{ i, partes: [texto .pos de cada componente], n }] -> { malla, campos: { [i]: … } }. lo y hi son los extremos sin promediar, los mismos que da max( ).
 export function empacaMapas(lista, piezas, uniones) {

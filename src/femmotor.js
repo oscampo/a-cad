@@ -15,12 +15,21 @@ function pedidos(doc) {
   return textVars(doc).solicitudes ?? new Map();
 }
 
+const CANCELADO = 'Cálculo cancelado. Usa una malla más gruesa.';
 export const LIMITE = 5; // minutos: un modelo enorme, o un dibujo ajeno, no debe dejar el equipo calculando sin fin
 export const LAZO = 'El modelo depende de su propio resultado: una cota de la pieza usa un valor de femsolve. Deja esa cota con un número.';
 // acomodar: mueve las cotas que leen el resultado y devuelve cómo deshacerlo (o null si no hay ninguna)
-export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime, confirmar = () => false, acomodar = () => null }) {
+export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtime, confirmar = () => false, mostrarReintento = () => {}, acomodar = () => null }) {
   let activo, timer;
   const detener = () => { clearTimeout(activo?.limite); activo?.worker?.terminate(); activo = null; };
+  function canceladas(doc, solicitudes) {
+    return [...solicitudes].filter(([f]) => falloFem(doc, f) === CANCELADO);
+  }
+  function reintentar() {
+    const doc = documento();
+    for (const [, datos] of canceladas(doc, pedidos(doc))) marcarFallo(doc, datos, null);
+    revisar();
+  }
   function revisar() {
     clearTimeout(timer);
     const doc = documento();
@@ -29,6 +38,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
     const estado = textVars(doc), { solicitudes } = estado;
     depurarFem(doc, estado);
     limpiarFallos(doc, solicitudes);
+    mostrarReintento(canceladas(doc, solicitudes).length > 0);
     if (activo && solicitudes.has(activo.firma)) return;
     detener();
     const pendiente = [...solicitudes].find(([f, d]) => !falloFem(doc, f) && !vigente(salidaDe(doc, f), d));
@@ -57,6 +67,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
         }
       } catch (e) {
         marcarFallo(doc, datos, e.message);
+        if (e.message === CANCELADO) mostrarReintento(true);
         avisar(e.message);
       }
       actualizar();
@@ -64,7 +75,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
     }
     try {
       const autorizado = datos.estimacion > AVISO_MALLA;
-      const cancelar = () => terminar({ error: 'Cálculo cancelado. Usa una malla más gruesa.' });
+      const cancelar = () => terminar({ error: CANCELADO });
       if (autorizado && !confirmar(datos.estimacion, true)) { cancelar(); return; }
       const worker = crear();
       tarea.worker = worker;
@@ -82,8 +93,8 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
   }
   function programar() {
     clearTimeout(timer);
-    if (!activo && !documento().salidaFem && !Object.values(documento().texts).some(t => /femsolve\s*\(/.test(t.text))) return;
+    if (!activo && !documento().salidaFem && !Object.values(documento().texts).some(t => /femsolve\s*\(/.test(t.text))) { mostrarReintento(false); return; }
     timer = setTimeout(revisar, 180);
   }
-  return { programar, revisar };
+  return { programar, revisar, reintentar };
 }

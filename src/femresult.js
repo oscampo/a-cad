@@ -1,5 +1,6 @@
 // El .acad conserva las columnas numéricas que leyó el worker de los .txt de GetDP.
 // Las unidades y los nombres siempre se toman del modelo que se acaba de compilar.
+import { TOPE } from './femmapa.js';
 import { sigOf } from './ghsync.js';
 
 export function firmaFem({ geo, pro, calculo }) {
@@ -43,6 +44,7 @@ export function leerFem(datos, salida) {
   for (const n of ['nodes', 'elements']) if (Number.isInteger(m?.[n])) f[n] = { v: m[n] };
   const S = resultadoFem(1, f);
   S.gen.mesh = salida.mapas?.red;
+  S.gen.sinRed = salida.mapas?.sinRed;
   S.gen.campos = {}; // los mapas (S.vm) no son un valor: solo los dibuja una gráfica, con Map y Arrows
   res.forEach((r, i) => { if (r.campo) S.gen.campos[r.clave] = { ...r.campo, i, unidad: r.unidad, mapas: salida.mapas }; });
   return S;
@@ -87,13 +89,52 @@ export function guardarFem(doc, enviado, actual, valores, metricas, mapas = { ca
   if (!leerFem(actual, salida)) throw Error('El modelo cambió durante el cálculo. Vuelve a resolver.');
   const lista = salidasFem(doc).filter(s => s.firma !== salida.firma);
   reemplaza(doc, [salida, ...lista]);
+  ajustarGraficosFem(doc);
+}
+
+// Un solo presupuesto por dibujo. Recortar desde la solución más antigua
+// y sin mutar los mapas compartidos con el historial o el documento abierto.
+export function ajustarGraficosFem(doc, limite = TOPE, soloRed = false) {
+  const lista = salidasFem(doc);
+  const pesos = lista.map(s => s.mapas ? JSON.stringify(s.mapas).length : 0);
+  let total = pesos.reduce((a, b) => a + b, 0);
+  if (total <= limite) return;
+  for (const red of soloRed ? [true] : [true, false]) {
+    for (let i = lista.length - 1; i >= 0 && total > limite; i--) {
+      const s = lista[i], m = s.mapas;
+      if (!m || (red ? !m.red : !m.malla)) continue;
+      const mapas = red ? { ...m, red: undefined, sinRed: true }
+        : { campos: {}, version: m.version, sinRed: m.sinRed, sinMapas: true };
+      lista[i] = { ...s, mapas };
+      const peso = JSON.stringify(mapas).length;
+      total += peso - pesos[i];
+      pesos[i] = peso;
+    }
+  }
+  reemplaza(doc, lista);
+}
+
+// La cuota restante depende de otros dibujos y del navegador. Solo se
+// aligera la copia de recuperación si localStorage rechaza el guardado.
+export function guardarConCuota(doc, json, escribe) {
+  if (!doc.salidaFem) return escribe(json);
+  const copia = { ...doc };
+  for (const soloRed of [true, false]) {
+    try { escribe(json); return; }
+    catch (e) {
+      if (e.name !== 'QuotaExceededError') throw e;
+      ajustarGraficosFem(copia, 0, soloRed);
+      json = JSON.stringify(copia);
+    }
+  }
+  escribe(json);
 }
 
 // Un fallo de un caso no impide calcular los siguientes.
 const fallos = new WeakMap();
 export const falloFem = (doc, firma) => fallos.get(doc)?.get(firma);
 export const estadoFem = doc => [
-  salidasFem(doc).map(s => ({ ...s, mapas: s.mapas?.version ?? !!s.mapas })),
+  salidasFem(doc).map(s => ({ ...s, mapas: [s.mapas?.version ?? !!s.mapas, !!s.mapas?.red, !!s.mapas?.sinMapas] })),
   [...(fallos.get(doc) ?? [])]
 ];
 export function marcarFallo(doc, datos, error) {
