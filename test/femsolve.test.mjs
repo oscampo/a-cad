@@ -419,3 +419,15 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
   assert.equal(ws.length, 3);
   assert.equal(textVars(doc).vals.S2.gen.mesh.n, 3);
 }
+
+// Los nombres con subíndice entre llaves valen también para la incógnita y la solución.
+{
+  const { exprRefs } = await import('../src/expr.js');
+  assert.deepEqual(exprRefs('S_{f}.vm+norm(S_{2}.u_{g})'), ['S_{f}.vm', 'S_{2}.u_{g}']);
+  const a = ejemplo('grua-1d');
+  for (const t of Object.values(a.texts)) t.text = t.text.replace(/\$[^$]*\$/g, q => q.replace(/(?<![\p{L}\p{N}_.])u(?![\p{L}\p{N}])/gu, 'u_{g}').replace(/(?<=S\.)u(?![\p{L}\p{N}])/gu, 'u_{g}'));
+  a.texts.otra = { ...Object.values(a.texts)[0], text: '$otra::q_{h}+1 == 0$' }; // una ecuación ajena al modelo
+  const p = preparar(a);
+  assert.ok(p.calculo.salidas.length);
+  assert.ok(Object.values(a.texts).some(t => t.text.includes('u_{g}:UnknownFun')));
+}
