@@ -2,7 +2,7 @@
 // un cambio. La vista previa de un texto y los redibujos no arrancan workers.
 import { VERSION_MAPAS } from './femmapa.js';
 import { textVars } from './params.js';
-import { depurarFem, limpiarFallos, salidaDe, guardarFem, marcarFallo, falloFem, leerFem } from './femresult.js';
+import { descartarFem, depurarFem, limpiarFallos, salidaDe, guardarFem, marcarFallo, falloFem, leerFem } from './femresult.js';
 
 function vigente(salida, datos) {
   // Los mapas anteriores carecen de la identidad o tangencia de las piezas 1D.
@@ -26,8 +26,8 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
     const doc = documento();
     if (activo && activo.doc !== doc) detener();
     if (ocupado()) { timer = setTimeout(revisar, 250); return; }
-    const solicitudes = pedidos(doc);
-    depurarFem(doc, solicitudes);
+    const estado = textVars(doc), { solicitudes } = estado;
+    depurarFem(doc, estado);
     limpiarFallos(doc, solicitudes);
     if (activo && solicitudes.has(activo.firma)) return;
     detener();
@@ -51,7 +51,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
         if (deshacer && !pedidos(documento()).has(firma)) { // sin este corte volvería a calcular sin fin
           deshacer();
           const d = documento();
-          depurarFem(d, new Set([...pedidos(d).keys()].filter(f => f !== firma)));
+          descartarFem(d, firma);
           marcarFallo(d, datos, LAZO);
           avisar(LAZO);
         }

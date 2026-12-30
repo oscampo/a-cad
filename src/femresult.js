@@ -72,7 +72,11 @@ function reemplaza(doc, lista) {
   if (lista.length > 1) doc.salidasFem = lista.slice(1);
   else delete doc.salidasFem;
 }
-export function depurarFem(doc, solicitudes) {
+export function descartarFem(doc, firma) {
+  reemplaza(doc, salidasFem(doc).filter(s => s.firma !== firma));
+}
+export function depurarFem(doc, { solicitudes, femIncompleto }) {
+  if (femIncompleto) return;
   const lista = salidasFem(doc);
   const usadas = lista.filter(s => solicitudes.has(s.firma));
   if (usadas.length !== lista.length) reemplaza(doc, usadas);
