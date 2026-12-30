@@ -1013,6 +1013,8 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
     } else back(e.name); // una definicion que falla deja la variable sin definir (o vuelve a la cota del mismo nombre)
   }
   genAsg(null);
+  // Sin todas las firmas no sabemos qué soluciones han dejado de usarse.
+  st.femIncompleto = events.some(e => e.kind === 'def' && /^\s*femsolve\s*\(/.test(e.expr) && st.bad.has(e.tid + ':' + e.idx));
   memo.set(key, st); if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value);
   return st;
 }

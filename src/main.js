@@ -302,7 +302,7 @@ function docOut(d) {
   const out = docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
   if (!out.salidaFem || enPausaFem()) return out;
   const copia = { ...out };
-  depurarFem(copia, textVars(d).solicitudes);
+  depurarFem(copia, textVars(d));
   return copia;
 }
 setSoundCatalog((n) => (blobHas(n, 'audio') ? 1 : 0));

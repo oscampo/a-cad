@@ -313,3 +313,22 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
   w.onmessage({ data: { valores: { r1: 1 } } });
   assert.equal(textVars(a).vals.S.v, 1);
 }
+
+// Un error transitorio impide identificar la firma, pero no equivale a borrar la solicitud.
+{
+  const a = ejemplo('grua-1d'), p = preparar(a);
+  const v = Object.fromEntries(p.calculo.salidas.map(s => [s.nm, 1]));
+  guardarFem(a, p, p, v, {}, { version: 3, campos: {} });
+  const t = Object.values(a.texts).find(x => x.text.includes('m:FEModel(')), original = t.text;
+  const mot = motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar: assert.fail, crear: assert.fail });
+  t.text = original.replace('m:FEModel(', 'm:FEModell(');
+  mot.revisar();
+  assert.equal(a.salidaFem?.firma, firmaFem(p));
+  const copia = { ...a };
+  const { depurarFem } = await import('../src/femresult.js');
+  depurarFem(copia, textVars(a));
+  assert.equal(copia.salidaFem?.firma, firmaFem(p));
+  t.text = original;
+  mot.revisar();
+  assert.equal(textVars(a).vals.S.v, 1);
+}
