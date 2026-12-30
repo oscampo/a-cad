@@ -2730,6 +2730,7 @@ export const EN = {
   "ningún nivel cae dentro de las líneas: usa Map o Diagram": "no level falls within the lines: use Map or Diagram",
   "«{0}»: ningún nivel cae dentro de las líneas: usa Map o Diagram": "«{0}»: no level falls within the lines: use Map or Diagram",
   "Las vigas con giro propio («{0}» junto con «{1}») todavía no se pueden calcular: saldrían demasiado rígidas.": "Beams with their own rotation («{0}» together with «{1}») cannot be computed yet: they would come out too stiff.",
+  "Los campos usan mallas distintas. Dibuja cada malla en una gráfica separada.": "The fields use different meshes. Plot each mesh in a separate graph.",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

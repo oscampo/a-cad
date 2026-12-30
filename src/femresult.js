@@ -51,21 +51,57 @@ export function leerFem(datos, salida) {
 export const conMotor = () => { const e = import.meta.env; return !e || e.MODE === 'fem'; };
 
 // Mientras se arrastra o corre una simulación no se vuelve a armar el modelo en cada cuadro: vale lo último leído, y al soltar se calcula.
-let pausa = () => false; const ultima = new Map();
+let pausa = () => false; const ultima = new WeakMap();
 export const pausaFem = (fn) => { pausa = fn; };
 export const enPausaFem = () => !!pausa();
-export const ultimaFem = { lee: (n) => (enPausaFem() ? ultima.get(n) ?? null : null), pone: (n, v) => { ultima.set(n, v); } };
+export const ultimaFem = {
+  lee: (doc, n) => enPausaFem() ? ultima.get(doc)?.get(n) : null,
+  pone(doc, n, v) {
+    if (!ultima.has(doc)) ultima.set(doc, new Map());
+    ultima.get(doc).set(n, v);
+  }
+};
 
+// La primera solución conserva el formato histórico. Las demás también llevan
+// su propia firma, independiente del nombre que recibe el resultado en la hoja.
+export const salidasFem = doc => [doc.salidaFem, ...(doc.salidasFem ?? [])].filter(Boolean);
+export const salidaDe = (doc, firma) => salidasFem(doc).find(s => s.firma === firma);
+function reemplaza(doc, lista) {
+  if (lista.length) doc.salidaFem = lista[0];
+  else delete doc.salidaFem;
+  if (lista.length > 1) doc.salidasFem = lista.slice(1);
+  else delete doc.salidasFem;
+}
+export function descartarFem(doc, firma) {
+  reemplaza(doc, salidasFem(doc).filter(s => s.firma !== firma));
+}
+export function depurarFem(doc, { solicitudes, femIncompleto }) {
+  if (femIncompleto) return;
+  const lista = salidasFem(doc);
+  const usadas = lista.filter(s => solicitudes.has(s.firma));
+  if (usadas.length !== lista.length) reemplaza(doc, usadas);
+}
 export function guardarFem(doc, enviado, actual, valores, metricas, mapas = { campos: {} }) {
   const salida = { firma: firmaFem(enviado), valores, metricas, mapas };
   if (!leerFem(actual, salida)) throw Error('El modelo cambió durante el cálculo. Vuelve a resolver.');
-  doc.salidaFem = salida;
+  const lista = salidasFem(doc).filter(s => s.firma !== salida.firma);
+  reemplaza(doc, [salida, ...lista]);
 }
 
-// Los fallos y cancelaciones solo pertenecen a esta sesión y esta revisión.
+// Un fallo de un caso no impide calcular los siguientes.
 const fallos = new WeakMap();
-export const falloFem = doc => fallos.get(doc);
+export const falloFem = (doc, firma) => fallos.get(doc)?.get(firma);
+export const estadoFem = doc => [
+  salidasFem(doc).map(s => ({ ...s, mapas: s.mapas?.version ?? !!s.mapas })),
+  [...(fallos.get(doc) ?? [])]
+];
 export function marcarFallo(doc, datos, error) {
-  if (error) fallos.set(doc, { firma: firmaFem(datos), error });
-  else fallos.delete(doc);
+  const firma = firmaFem(datos);
+  if (!fallos.has(doc)) fallos.set(doc, new Map());
+  if (error) fallos.get(doc).set(firma, error);
+  else fallos.get(doc).delete(firma);
+}
+export function limpiarFallos(doc, solicitudes) {
+  const previos = fallos.get(doc);
+  if (previos) for (const f of previos.keys()) if (!solicitudes.has(f)) previos.delete(f);
 }

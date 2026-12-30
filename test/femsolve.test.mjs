@@ -211,3 +211,65 @@ for (const nombre of ['grua-1d', 'placa-fem']) {
     assert.equal(ws.length, 1, 'el mapa actualizado se reutiliza');
   }
 }
+
+// Dos firmas, tres llamadas. El segundo worker solo nace al terminar el primero.
+{
+  let a = ejemplo('placa-fem');
+  const texto = a.texts.t93.text;
+  const otra = '$m2:FEModel(Steady(Ec); [c1; c2]; [vm_{max}]; 1/2)$\n$S2:femsolve(m2)=$';
+  a.texts.t93.text += '\n' + otra + '\n$S3:femsolve(m)=$';
+  const ws = [];
+  const mot = motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar() {},
+    crear() {
+      assert.ok(ws.every(w => w.stop));
+      const w = { terminate() { this.stop = true; }, postMessage(p) { this.modelo = p.calculo.modelo; } };
+      ws.push(w); return w;
+    } });
+  mot.revisar(); mot.revisar();
+  assert.equal(ws.length, 1);
+  ws[0].onmessage({ data: { valores } });
+  await new Promise(r => setTimeout(r, 220));
+  assert.deepEqual(ws.map(w => w.modelo), ['m', 'm2']);
+  ws[1].onmessage({ data: { valores: { r1: 123, r1x: 1, r1y: 2 } } });
+  a = JSON.parse(JSON.stringify(a));
+  mot.revisar();
+  assert.equal(ws.length, 2);
+  assert.equal(textVars(a).vals['S2.vm_{max}'].v, 123e6);
+  assert.equal(textVars(a).vals['S3.vm_{max}'].v, textVars(a).vals['S.vm_{max}'].v);
+  a.texts.t93.text = texto;
+  mot.revisar();
+  assert.equal(a.salidasFem, undefined);
+  assert.ok(a.salidaFem);
+  assert.equal(ws.length, 2);
+  a.texts.t93.text = '';
+  mot.revisar();
+  assert.equal(a.salidaFem, undefined);
+  a.texts.t93.text = texto + '\n' + otra;
+  mot.revisar();
+  ws[2].onmessage({ data: { error: 'Fallo de un caso' } });
+  mot.revisar();
+  assert.equal(ws[3].modelo, 'm2');
+  ws[3].onmessage({ data: { valores: { r1: 123, r1x: 1, r1y: 2 } } });
+  mot.revisar();
+  assert.equal(textVars(a).vals.S.v, 0);
+  assert.equal(textVars(a).vals.S2.v, 1);
+}
+
+// Un error transitorio impide identificar la firma, pero no equivale a borrar la solicitud.
+{
+  const a = ejemplo('grua-1d'), p = preparar(a);
+  const v = Object.fromEntries(p.calculo.salidas.map(s => [s.nm, 1]));
+  guardarFem(a, p, p, v, {}, { version: 3, campos: {} });
+  const t = Object.values(a.texts).find(x => x.text.includes('m:FEModel(')), original = t.text;
+  const mot = motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar: assert.fail, crear: assert.fail });
+  t.text = original.replace('m:FEModel(', 'm:FEModell(');
+  mot.revisar();
+  assert.equal(a.salidaFem?.firma, firmaFem(p));
+  const copia = { ...a };
+  const { depurarFem } = await import('../src/femresult.js');
+  depurarFem(copia, textVars(a));
+  assert.equal(copia.salidaFem?.firma, firmaFem(p));
+  t.text = original;
+  mot.revisar();
+  assert.equal(textVars(a).vals.S.v, 1);
+}

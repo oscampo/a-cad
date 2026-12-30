@@ -66,7 +66,7 @@ import { onSymReady, setSymLoader } from './symbolic.js';
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
 import { exportSVG, exportSVGLaser, exportDXF, extraExtents, laserClasses } from './export.js';
 import { motorFem } from './femmotor.js';
-import { pausaFem } from './femresult.js';
+import { pausaFem, depurarFem, enPausaFem } from './femresult.js';
 import { exportOnelab, onelabBase, zipStore } from './onelab.js';
 import { SvgCtx } from './svgctx.js';
 import { iconSvg, ICONS } from './icons.js';
@@ -298,7 +298,13 @@ const blobFail = () => { if (!blobWarned) { blobWarned = true; toast('No se pudo
 setBlobSink({ put: (n, e) => { putBlob(n, e).catch(blobFail); dataChanged(); }, del: (n) => { delBlob(n).catch(blobFail); dataChanged(); } });
 const blobsReady = loadAllBlobs().then((es) => { blobLoad(es); dataChanged(); }).catch(() => {}); // sin IndexedDB: solo memoria
 // el dibujo como se guarda: con lo que lee incrustado; con la simulacion en curso se guarda la copia previa, no el dibujo movido con sus restricciones conductoras
-const docOut = (d) => docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
+function docOut(d) {
+  const out = docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
+  if (!out.salidaFem || enPausaFem()) return out;
+  const copia = { ...out };
+  depurarFem(copia, textVars(d));
+  return copia;
+}
 setSoundCatalog((n) => (blobHas(n, 'audio') ? 1 : 0));
 let audioCtx = null;
 const audioBufs = new Map(); // clave del sonido -> Promise de su AudioBuffer (se decodifica una vez)

@@ -440,7 +440,7 @@ function* graphGen(doc, g, solveFn) {
     return k ? { k: m[1] + '.' + k, c: C[k] } : null;
   };
   const refsDe = (sp) => [...exprRefs(sp.field), ...(sp.mueve ? exprRefs(sp.mueve) : [])], campos = new Map();
-  let malla = null;
+  let malla = null, origenMalla;
   try {
     for (const sp of fieldSpecs) for (const r of refsDe(sp)) {
       const s = base[r.split('.')[0]]; if (s?.pendienteFem) throw new Error(`Esperando el resultado de «${r.split('.')[0]}»…`);
@@ -449,6 +449,10 @@ function* graphGen(doc, g, solveFn) {
       if (c.tipo === 'Harmonic' || c.tipo === 'Modes') throw new Error(`«${k}»: los mapas de ${c.tipo} todavía no se dibujan aquí. Míralos con Exportar, ONELAB.`);
       if (c.mapas?.grande) throw new Error(`«${k}»: la malla es demasiado fina para guardar sus mapas con el dibujo. Usa una más gruesa.`);
       if (!c.mapas?.campos[c.i]) throw new Error(`«${k}»: falta calcular su mapa.`);
+      origenMalla ??= c.mapas.malla;
+      if (origenMalla !== c.mapas.malla && ['xy', 't', 'lineas'].some(key => origenMalla[key] !== c.mapas.malla[key])) {
+        throw Error('Los campos usan mallas distintas. Dibuja cada malla en una gráfica separada.');
+      }
       malla ??= mallaDe(c.mapas); campos.set(k, { ...c, comps: campoDe(c.mapas, c.i) });
     }
   } catch (e) { out.error = e.message; return out; }

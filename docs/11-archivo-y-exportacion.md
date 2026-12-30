@@ -234,7 +234,7 @@ Es experimental. Debajo del modelo escribe `S:femsolve(m)=`, donde `m` es tu `FE
 - Los resultados se leen como los pediste en la lista de `FEModel`: `S.u(B)=`, `S.N_{BA}=` o `S.max(vm)=`. `S.time=` da los segundos que tardó.
 - La primera vez descarga el motor, unos 8 MB. Después funciona sin conexión.
 - Los mapas se ven en una gráfica: `Map(S.vm)` para colores y `Arrows(S.u)` para flechas. Lee [Mapas de color y flechas](09-simulaciones-graficas.md#mapas-de-color-y-flechas). Se guardan con el dibujo.
-- Cada dibujo resuelve un solo modelo. [Abrir el ejemplo](../ejemplos/placa-fem.acad).
+- Puedes resolver varios modelos en el mismo dibujo con nombres distintos, por ejemplo `S1:femsolve(m1)=` y `S2:femsolve(m2)=`. A-CAD calcula uno por vez. Las llamadas idénticas comparten el resultado. Al quitar la última llamada que lo usa, el resultado deja de guardarse. [Abrir el ejemplo](../ejemplos/placa-fem.acad).
 - Un cálculo de más de 5 minutos se detiene. Para detenerlo antes, borra esa línea.
 
 ### Qué lleva el dibujo
@@ -263,7 +263,7 @@ Esta sección y la siguiente explican las barras. Lo que cambia en una placa est
 - Un apoyo solo cuenta si está en la lista de `FEModel`. Si defines uno y no lo pones, la app avisa al exportar.
 - La escala se compara con las cotas. Si no coinciden, no exporta.
 - `ε(u)` es el estiramiento de la barra por unidad de longitud. La ecuación también acepta temperatura (`ε(u)-α*ΔT`), resortes (`k*u(B)*w(B)`), peso repartido (`int_(Barras) (-q*w_y)`) y apoyo elástico (`int_(Barras) (c*u*w)`).
-- Los datos valen lo que valían donde se definió `FEModel`. Hay un solo modelo por dibujo.
+- Los datos valen lo que valían donde se definió `FEModel`. Para exportar un ZIP de ONELAB se necesita un único modelo.
 
 ### El origen del modelo
 
