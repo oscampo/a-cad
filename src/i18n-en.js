@@ -2756,6 +2756,8 @@ export const EN = {
   "Reintentar FEM": "Retry FEM",
   "Se omitió la malla para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.": "The mesh was omitted to fit the saved drawing. Numerical results are preserved.",
   "Se omitieron los mapas para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.": "Maps were omitted to fit the saved drawing. Numerical results are preserved.",
+  "La componente de un nombre con llaves se escribe con paréntesis: ({0})_{1}.": "The component of a name with braces is written with parentheses: ({0})_{1}.",
+  "Aquí la componente se escribe con un número: (…)_(1) va en x, (…)_(2) en y y (…)_(3) es la cortante.": "Here the component is written with a number: (…)_(1) goes in x, (…)_(2) in y, and (…)_(3) is the shear.",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

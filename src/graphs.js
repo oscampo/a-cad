@@ -445,6 +445,9 @@ function* graphGen(doc, g, solveFn) {
     return k ? { k: m[1] + '.' + k, c: C[k] } : null;
   };
   const refsDe = (sp) => [...exprRefs(sp.field), ...(sp.mueve ? exprRefs(sp.mueve) : [])], campos = new Map();
+  // «(S.u_{k})_y», la componente como en la ecuación, es «S.u_{k}_y»
+  const eje = (t) => t?.replace(/(?<![\p{L}\p{N}_}])\(\s*([^\s()+*/^;,[\]-]+)\s*\)_([xyz])(?![\p{L}\p{N}_])/gu, (q, r, e) => (campoRef(`${r}_${e}`) ? `${r}_${e}` : q));
+  for (const sp of fieldSpecs) { sp.field = eje(sp.field); sp.mueve = eje(sp.mueve); }
   let malla = null, origenMalla, red;
   try {
     for (const sp of fieldSpecs) for (const r of refsDe(sp)) {

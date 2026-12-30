@@ -1,4 +1,4 @@
-<!-- es: cde1a1ebd3 -->
+<!-- es: ff2ada9b88 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -165,7 +165,7 @@ A relation of x and y can go next to other «y vs x» relations in the same grap
 - **Signed values.** In `Map(S.σ_(1)) "coolwarm"`, blue indicates negative values, red positive values and white marks zero even with asymmetric limits. You can combine levels and a palette, for example `Map(S.σ_(1))=-50..10..100 "coolwarm"`.
 - **Color scale.** Above and below it shows the exact maximum and minimum of the field. They are the same as `max(vm)` and `min(vm)`.
 - **Arrows.** The legend says how much the longest one is worth. If it ends in «or more», the few that exceed it are drawn at that same length: next to a corner the field grows a lot and would leave the others invisible. *Samples* changes how many there are, and a style picks the color: `Arrows(S.E_{c}) "r"`.
-- **A vector has no single color.** Use its size, `Map(norm(S.u))`, or a component: `Map(S.u_x)`, `Map(S.σ_(1))`.
+- **A vector has no single color.** Use its size, `Map(norm(S.u))`, or a component: `Map(S.u_x)`, `Map((S.u_{1})_y)`, `Map(S.σ_(1))`.
 - **Operations.** They combine with formulas of `x` and `y`, for example to see how far a result is from the exact solution. There, `x` and `y` are the numbers on the axes.
 - **Same scale in x and y.** With a femsolve result the part is never distorted, and its axes are in real millimeters, from the lower left corner of the part or from [the origin you choose](11-archivo-y-exportacion.md#the-origin-of-the-model). In other graphs you choose it in their properties.
 

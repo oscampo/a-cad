@@ -1,4 +1,4 @@
-<!-- es: d05e6f746d -->
+<!-- es: de048ead18 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -278,7 +278,7 @@ This section and the next one explain bars. What changes for a plate is in [Plat
 | Unknown | `u:UnknownFun(Barras; [1'mm; 1'mm])` | The displacement of each point of the group `Barras`: two components, x and y, each with its unit. `[1; 1]'mm` also works. |
 | Test function | `w:TestFun(u)` | The imaginary displacement that multiplies each term of the equation. |
 | Equation | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | What goes inside the integral needs parentheses. |
-| Supports | `c1::u(A) == 0` | At a point or on an edge. Also `c2::u_y(C) == 0` (roller) or `c3::u_y(B) == -2'mm`. |
+| Supports | `c1::u(A) == 0` | At a point or on an edge. Also `c2::u_y(C) == 0` (roller) or `c3::u_y(B) == -2'mm`. If the name has braces, the component goes with parentheses: `(u_{1})_y(C) == 0`. |
 | Results | `N::E_{al}*A_{b}*ε(u)` | Optional. The unit is chosen at the end: `σ::E_{al}*ε(u)'MPa`. |
 | Model | `m:FEModel(Steady(Ec); [c1; c2]; [u; N; σ; u(B)]; 1/10)` | Puts it all together: how the equation is solved, supports, results, scale and, if needed, [origin](#the-origin-of-the-model). Without a scale, it is 1. |
 

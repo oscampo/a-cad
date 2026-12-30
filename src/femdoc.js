@@ -131,7 +131,7 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
     if (!c || M.cond.some((x) => x.u === u && x.c === c && x.tipo === 'fijo')) continue;
     const de = (l) => (l.u.de ?? l.u) === u && l.op === 'v' && (!u.vec || l.i === c.i); if (!u.sis.ter.some((t) => t.l && de(t.w) && de(t.l))) avisos.push(`«${u.n}${u.vec ? '_' + 'xyz'[c.i] : ''}» no tiene un valor fijo en ninguna parte: puede haber muchas soluciones, y GetDP dará una cualquiera o un error.`);
   }
-  const inc = M.campos.map((u) => u.n.replace(/[{}^]/g, '\\$&')), sueltas = Object.keys(cur).filter((n) => cur[n]?.formula && !vis.has(n) && /=/.test(cur[n].fn.body) && inc.some((u) => new RegExp(`(?:^|[^\\p{L}\\p{N}_])${u}(?:_[xyz])?\\s*\\([^()]*\\)\\s*=|=\\s*${u}(?:_[xyz])?\\s*\\([^()]*\\)\\s*$`, 'u').test(cur[n].fn.body)));
+  const inc = M.campos.map((u) => u.n.replace(/[{}^]/g, '\\$&')), sueltas = Object.keys(cur).filter((n) => cur[n]?.formula && !vis.has(n) && /=/.test(cur[n].fn.body) && inc.some((u) => new RegExp(`(?:^|[^\\p{L}\\p{N}_])(?:${u}(?:_[xyz])?|\\(\\s*${u}\\s*\\)_(?:[xyz]|\\(\\s*\\d\\s*\\)))\\s*\\([^()]*\\)\\s*=|=\\s*(?:${u}(?:_[xyz])?|\\(\\s*${u}\\s*\\)_(?:[xyz]|\\(\\s*\\d\\s*\\)))\\s*\\([^()]*\\)\\s*$`, 'u').test(cur[n].fn.body)));
   const falta = sueltas.length ? `El modelo no usa ${sueltas.map((n) => '«' + n + '»').join(', ')}: si es una condición, agrégala a la lista de FEModel.` : '';
   // dos condiciones en el mismo sitio: la segunda se perdería sin aviso; en una esquina común, GetDP toma una de las dos
   const fijasTodas = M.cond.filter((c) => c.tipo === 'fijo'); fijasTodas.forEach((c, k) => fijasTodas.slice(0, k).forEach((o) => {

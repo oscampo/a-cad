@@ -431,3 +431,23 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
   assert.ok(p.calculo.salidas.length);
   assert.ok(Object.values(a.texts).some(t => t.text.includes('u_{g}:UnknownFun')));
 }
+
+// La componente de un nombre con llaves: «(u_{g})_y», en la ecuación, en una condición y en un resultado.
+{
+  const con = (cambia, extra = '') => {
+    const a = ejemplo('placa-fem');
+    for (const t of Object.values(a.texts)) t.text = t.text.replace(/\$[^$]*\$/g, cambia);
+    a.texts.otra = { ...Object.values(a.texts)[0], text: extra };
+    return a;
+  };
+  const llaves = (x, y) => q => q.replace('u_x(Izq)', x).replace('u_y(A)', y).replace(/(?<![\p{L}\p{N}_{.(])u(?![\p{L}\p{N}_}])|(?<=[ε(]\()u(?=\))|(?<=TestFun\()u/gu, 'u_{p}');
+  const pro = a => { const { solicitudes, errs } = textVars(a), m = [...solicitudes.values()][0]; assert.ok(m, [...errs.values()].map(e => e.message ?? e).join()); return m.pro; };
+  const bien = pro(con(llaves('(u_{p})_x(Izq)', '(u_{p})_y(A)')));
+  assert.equal(pro(con(llaves('(u_{p})_(1)(Izq)', '(u_{p})_(2)(A)'))), bien);
+  assert.equal(pro(con(llaves('(u_{p})_x(Izq)', '(u_{p})_y(A)'), '$y:2$')), bien); // una variable y de la hoja no cambia la componente
+  assert.equal(pro(con(q => q.replace('u_x(Izq)', '(u)_x(Izq)').replace('u_y(A)', '(u)_y(A)'))), pro(con(q => q)));
+  assert.equal(pro(con(q => q.replace('p^T*w*t', '((p)_(1)*(w)_x+(p)_(2)*(w)_y)*t'))), pro(con(q => q.replace('p^T*w*t', '((p)_(1)*w_x+(p)_(2)*w_y)*t'))));
+  const error = a => [...textVars(a).errs.values()].map(e => e.message ?? e).join();
+  assert.match(error(con(llaves('u_{p}_x(Izq)', '(u_{p})_y(A)'))), /se escribe con paréntesis: \(u_\{p\}\)_x/);
+  assert.match(error(con(llaves('(u_{p})_z(Izq)', '(u_{p})_y(A)'))), /no tiene componente z/);
+}

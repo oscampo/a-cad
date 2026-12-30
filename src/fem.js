@@ -187,7 +187,9 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
     if (a.k === 'neg') return cada(ev(a.a, ctx), men);
     if (a.k === 'tr') { const x = ev(a.a, ctx); return x.m ? { m: x.m[0].map((_, j) => x.m.map((r) => r[j])) } : x; }
     if (a.k === 'mat') { const m = a.rows.map((r) => r.map((c) => esc(ev(c, ctx), 'Cada elemento de una matriz'))); return m.length > 1 && m[0].length > 1 ? { m } : { v: m.flat(), geo: true, f: 2 }; }
-    if (a.k === 'idx') { const x = ev(a.a, ctx), [i, j] = a.at, s = x.v && !j ? x.v[i - 1] : x.m && j ? x.m[i - 1]?.[j - 1] : null; return s ? { s } : falla(`No existe el elemento ${a.at.join('; ')} de ${forma(x)}.`); }
+    if (a.k === 'idx') { const x = ev(a.a, ctx), eje = a.at[0]?.k === 'name' ? /^zzeje([xyz])$/.exec(a.at[0].v)?.[1] : null, i = eje ? c3.indexOf(eje) + 1 : a.at[0], j = a.at[1];
+      if (eje && x.v && !x.geo && x.v.length > 1) falla('Aquí la componente se escribe con un número: (…)_(1) va en x, (…)_(2) en y y (…)_(3) es la cortante.');
+      const s = x.v && !j ? x.v[i - 1] : x.m && j ? x.m[i - 1]?.[j - 1] : null; return s ? { s } : falla(`No existe el elemento ${eje ?? a.at.join('; ')} de ${forma(x)}.`); }
     if (a.k === 'bin') {
       const x = ev(a.a, ctx), y = ev(a.b, ctx);
       if (y.cruz) return { x };
@@ -238,7 +240,13 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   };
   // la unidad va con su número («x/2'm» es x/(2 m)); una compuesta, «'(W/(m*K))», entra como un dato
   const unis = [], uni = (t) => { const u = unidad(t); unis.push(u); return `zzuni${unis.length}`; }, U1 = "'\\s*(\\((?:[^()]|\\([^()]*\\))*\\)|[A-Za-zµμΩ°%]+(?:\\^-?\\d+)?)", NU = new RegExp(`(\\d(?:[\\d.,]*\\d)?(?:[eE]-?\\d+)?)${U1}`, 'g'), XU = new RegExp(`([)\\]}\\p{L}\\p{N}_])${U1}`, 'gu'), sinP = (t) => t.replace(/^\((.*)\)$/s, '$1');
-  const ast = (s) => { if (/[^:]:[^:]/.test(String(s))) falla(`«${String(s).trim()}» lleva «:»: el producto de esfuerzo y deformación se escribe con vectores, σ·ε(w).`); try { return toAst(String(s).replace(NU, (_, n, t) => `(${n}*${uni(sinP(t))})`).replace(XU, (_, n, t) => `${n}*${uni(sinP(t))}`).replace(/\\cdot\b/g, '*').replace(/\\times\b/g, '×').replace(/×/g, '*cruz_*').replace(/∇(?=\s*\()/g, 'grad').replace(/∇\s*([\p{L}][\p{L}\p{N}_{}]*)/gu, 'grad($1)').replace(/\\([A-Za-z]+)/g, '$1')); } catch (e) { return falla(`No puedo leer «${String(s).trim()}»: ${e.message}`); } };
+  // «(u_{k})_y» es la componente y, de un nombre o de cualquier vector, como «(grad(T))_x»; seguida de un lugar, «(u_{k})_y(B)», su valor ahí
+  const lugares = [], ejes = (s) => s.replace(/(?<![\p{L}\p{N}_}])\(\s*([\p{L}][\p{L}\p{N}_{}']*)\s*\)_(?:([xyz])|\(\s*([1-3])\s*\))(?=\s*\()/gu, (t, n, e, i) => {
+    const q = quien(normName(n)); if (!q && !(own(cur, normName(n)) && cur[normName(n)].formula)) return t;
+    lugares.push(normName(n) + '_' + (e ?? (q ? c3[i - 1] : i))); return `zzlugar${lugares.length}`;
+  }).replace(/\)_([xyz])(?![\p{L}\p{N}_])/gu, ')_(zzeje$1)');
+  const conLugar = (a) => { if (Array.isArray(a)) a.forEach(conLugar); else if (a && typeof a === 'object') { const m = a.k === 'call' && /^zzlugar(\d+)$/.exec(a.f); if (m) a.f = lugares[m[1] - 1]; Object.values(a).forEach(conLugar); } return a; };
+  const ast = (s) => { if (/[^:]:[^:]/.test(String(s))) falla(`«${String(s).trim()}» lleva «:»: el producto de esfuerzo y deformación se escribe con vectores, σ·ε(w).`); try { return conLugar(toAst(ejes(String(s)).replace(NU, (_, n, t) => `(${n}*${uni(sinP(t))})`).replace(XU, (_, n, t) => `${n}*${uni(sinP(t))}`).replace(/\\cdot\b/g, '*').replace(/\\times\b/g, '×').replace(/×/g, '*cruz_*').replace(/∇(?=\s*\()/g, 'grad').replace(/∇\s*([\p{L}][\p{L}\p{N}_{}]*)/gu, 'grad($1)').replace(/\\([A-Za-z]+)/g, '$1'))); } catch (e) { const m = /([\p{L}][\p{L}\p{N}_]*\{[^{}]*\})_([xyz])(?![\p{L}\p{N}_])/u.exec(s); return falla(m ? `La componente de un nombre con llaves se escribe con paréntesis: (${m[1]})_${m[2]}.` : `No puedo leer «${String(s).trim()}»: ${e.message}`); } };
   const todas = (e) => (e.s ? [e.s] : e.v ?? e.m.flat());
   const conUnidad = (src, ctx) => { // «q::-k*grad(T)'W/m^2»: la unidad en que se pide el resultado
     const m = /^([\s\S]*[)\]}])\s*'\s*([^\s'()=]+|\([^'()=]+\))\s*$/.exec(src), e = m && ev(ast(m[1]), ctx);
