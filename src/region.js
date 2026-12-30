@@ -137,6 +137,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     if (r.dim === 0) { const t = ++nPt, i = puntos.find((x) => x !== r && x.v !== undefined && x.v === r.v && datos.has(x.n)); datos.set(r.n, i ? { ...datos.get(i.n) } : { id: [t], pts: r.v === undefined ? [] : [r.v], xyz: co(r.v === undefined ? P(r.els[0]) : V[r.v]) }); if (!i && r.v !== undefined) fis.push(`Physical Point("${ascii(r.n)}", ${t}) = {${r.v + 1}};`); continue; }
     const cu = r.dim === 1 ? r.els.flatMap((e) => porEl.get(e).map((x) => x.c)) : S.filter((s) => r.els.includes(s.h)).flatMap((s) => s.lz.flatMap((l) => l.ps.map((x) => x.c)));
     datos.get(r.n).pts = [...new Set(cu.flatMap((c) => [C[c].a, C[c].b]))];
+    datos.get(r.n).curvas = r.dim === 1 ? cu : [];
     datos.get(r.n).trozos = r.dim === 1 ? cu.map((c) => [C[c].a, C[c].b]) : S.filter((s) => r.els.includes(s.h)).map((s) => [...s.lz.flatMap((l) => l.ps.flatMap((x) => [C[x.c].a, C[x.c].b])), ...C.flatMap((c) => (!c.usada && c.S?.has(s) ? [c.a, c.b] : [])), ...V.flatMap((v, i) => (v.S === s ? [i] : []))]);
     if (r.aro) { // el aro del infinito: dos círculos con el mismo centro
       const lz = lazos.get(r.els[0]), ci = r.els.length === 1 && lz.length === 2 && lz.every((l) => l.ed.every((e) => (doc.circles[e.id] ?? doc.arcs[e.id]))) ? lz.map((l) => l.ed.map((e) => doc.circles[e.id] ?? doc.arcs[e.id])) : null;
@@ -196,7 +197,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
       uniones.push([a.pieza, b.pieza, x, y]);
     }
   });
-  return { geo, estimacion, piezas, uniones, datos, avisos, tam, V, co, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  return { geo, estimacion, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }
 
 // Tamaños objetivo en metros. En un vértice compartido gana el menor.

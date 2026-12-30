@@ -391,10 +391,12 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
 
 // Las líneas donde «u» necesita un grado más que otra incógnita: donde la ecuación junta la pendiente de «u» con el valor de «z», en los dos sentidos.
 // Es el caso de una viga, γ = grad(v) - θ: con los dos en primer grado, una viga esbelta sale decenas de veces más rígida, sin ningún error.
-export function giros(M, u) {
-  const de = (l) => l.u.de ?? l.u, l = [], en = (r, w, ow, z, oz) => u.sis.ter.some((t) => t.l && t.p.r === r && !t.p.glob && de(t.w) === w && t.w.op === ow && de(t.l) === z && t.l.op === oz);
-  if (u.tipo !== 'node') return l;
-  for (const r of new Set(u.sis.ter.map((t) => t.p.r))) for (const z of M.campos) if (r && M.regs.get(r).dim === 1 && z !== u && z.tipo === 'node' && !z.vec && en(r, u, 'g', z, 'v') && en(r, z, 'v', u, 'g')) l.push({ r, z });
+// Se mira pedazo por pedazo (los de «partes»): la misma viga puede tener una integral en su grupo y otra en su línea.
+export function giros(M, u, partes = (r) => r.id) {
+  const de = (l) => l.u.de ?? l.u, l = []; if (u.tipo !== 'node') return l;
+  const ter = u.sis.ter.filter((t) => t.l && t.p.r && !t.p.glob && M.regs.get(t.p.r).dim === 1).map((t) => ({ ...t, en: new Set(partes(M.regs.get(t.p.r))) }));
+  const hay = (id, w, ow, z, oz) => ter.some((t) => t.en.has(id) && de(t.w) === w && t.w.op === ow && de(t.l) === z && t.l.op === oz);
+  for (const id of new Set(ter.flatMap((t) => [...t.en]))) for (const z of M.campos) if (z !== u && z.tipo === 'node' && !z.vec && hay(id, u, 'g', z, 'v') && hay(id, z, 'v', u, 'g')) l.push({ id, z });
   return l;
 }
 
@@ -442,7 +444,7 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
   for (const u of campos) { u.sop = [...new Set([...u.regs, ...u.bordes, ...u.comps.flatMap((c) => [...(c?.glob ?? [])])])]; for (const x of sis) for (const t of x.ter) if (t.p.r && (t.w.u.de === u || t.l?.u === u)) u.sop.push(t.p.r); u.sop = [...new Set(u.sop)]; u.id = u.comps.find(Boolean).s; const ids = u.sop.flatMap((r) => reg(r).id), solos = [...new Set(ids)]; gr.push(`Sop_${u.id} = Region[{${(solos.length < ids.length ? solos : u.sop.map((r) => reg(r).g)).join(', ')}}];`); }
   // valores únicos: dos partes que se tocan no pueden tener cada una el suyo
   for (const u of campos) for (const c of u.comps.filter(Boolean)) { const g = [...c.glob]; g.forEach((a, i) => g.slice(0, i).forEach((b) => { if (u.tipo === 'node' && reg(a).pts?.some((p) => reg(b).pts?.includes(p))) falla(`«${a}» y «${b}» se tocan: «${u.n}» no puede tener un valor propio en cada una. Únelas en una sola.`); })); if (g.length && u.tipo === 'node') gr.push(`Uno_${c.s} = Region[{${g.map((r) => reg(r).g).join(', ')}}];`); }
-  for (const u of campos) if (u.regs.every((r) => reg(r).dim === 1)) { const l = [...new Set(giros(M, u).flatMap((x) => reg(x.r).id))]; if (l.length) gr.push(`Dos_${u.id} = Region[{${l.join(', ')}}];`); }
+  for (const u of campos) if (u.regs.every((r) => reg(r).dim === 1)) { const l = [...new Set(giros(M, u).map((x) => x.id))]; if (l.length) gr.push(`Dos_${u.id} = Region[{${l.join(', ')}}];`); }
   sec('Group', [...gr, ...(lit.group ?? [])]);
 
   // las condiciones
@@ -465,7 +467,7 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
     const usa = (x, t, n) => `{ NameOfCoef ${x}; EntityType ${t}; NameOfConstraint ${n}; }`;
     if (u.tipo === 'region') { for (const r of u.regs) if ([].concat(reg(r).id).length > 1) falla(`«${r}» tiene varias piezas, y «${u.n}» tendría un valor en cada una: sepáralas o únelas.`); FS.push(`{ Name H_${c.s}; Type Scalar; BasisFunction { { Name sr; NameOfCoef ur; Function BF_Region; Support ${S0}; Entity ${S0}; } } GlobalQuantity { { Name V; Type AliasOf; NameOfCoef ur; } { Name Q; Type AssociatedWith; NameOfCoef ur; } }${a.length + b.length ? ` Constraint { ${a.length ? usa('V', 'Region', `C_${c.s}`) : ''}${b.length ? usa('V', 'Region', `Cg_${c.s}`) : ''} }` : ''} }`); continue; }
     if (u.tipo === 'edge') { FS.push(`{ Name H_${c.s}; Type Form1; BasisFunction { { Name se; NameOfCoef ue; Function BF_Edge; Support ${S0}; Entity EdgesOf[All]; } }${a.length ? ` Constraint { ${usa('ue', 'EdgesOf', `C_${c.s}`)} }` : ''} }`); continue; }
-    const plana = u.regs.every((r) => reg(r).dim === 1), vigas = plana ? [...new Set(giros(M, u).flatMap((x) => reg(x.r).id))] : [], uno = plana && !vigas.length, S2 = vigas.length ? `Dos_${u.id}` : S0, no = g ? `, Not Uno_${c.s}` : '', lk = fijos.filter((x) => x.tipo === 'link'); // barras: un elemento recto, sin segundo grado; en una viga con giro, solo el desplazamiento
+    const plana = u.regs.every((r) => reg(r).dim === 1), vigas = plana ? [...new Set(giros(M, u).map((x) => x.id))] : [], uno = plana && !vigas.length, S2 = vigas.length ? `Dos_${u.id}` : S0, no = g ? `, Not Uno_${c.s}` : '', lk = fijos.filter((x) => x.tipo === 'link'); // barras: un elemento recto, sin segundo grado; en una viga con giro, solo el desplazamiento
     if (!uno && fijos.length) C.push(`{ Name C2_${c.s}; Case { ${fijos.filter((x) => x.tipo !== 'link').map((x) => `{ Region ${reg(x.r).g}; Value 0; }`).join(' ')}${lk.length ? ' ' + casos(u, c, false).filter((x) => x.includes('Type Link')).join(' ') : ''} } }`);
     FS.push(`{ Name H_${c.s}; Type Form0;`, `  BasisFunction { { Name sn; NameOfCoef un; Function BF_Node; Support ${S0}; Entity NodesOf[All${no}]; }${uno ? '' : ` { Name s2; NameOfCoef u2; Function BF_Node_2E; Support ${S2}; Entity EdgesOf[All${no}]; }`}${g ? ` { Name sg; NameOfCoef ug; Function BF_GroupOfNodes; Support ${S0}; Entity GroupsOfNodesOf[Uno_${c.s}]; }` : ''} }`,
       ...(g ? ['  GlobalQuantity { { Name V; Type AliasOf; NameOfCoef ug; } { Name Q; Type AssociatedWith; NameOfCoef ug; } }'] : []),

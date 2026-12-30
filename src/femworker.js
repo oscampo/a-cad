@@ -38,7 +38,7 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
   // GetDP va sin la biblioteca de Gmsh: por sí solo lee la malla en el formato 2.2
   const malla = (await correr(gmsh, 'Gmsh', ['modelo.geo', '-' + calculo.dimension, '-format', 'msh2', '-o', 'modelo.msh'], [['modelo.geo', geo]])).readFile('modelo.msh', { encoding: 'utf8' });
   const filas = malla.split('\n'), n = filas.indexOf('$Nodes'), m = filas.indexOf('$Elements');
-  const nodes = Number(filas[n + 1]);
+  const nodes = Number(filas[n + 1]) - /^Physical Point\(9999\)/m.test(geo); // sin el punto auxiliar de region.js
   const elements = filas.slice(m + 2, filas.indexOf('$EndElements')).filter((l) => (DIM[l.split(' ')[1]] ?? 2) === calculo.dimension).length;
   if (!autorizado && elements > AVISO_MALLA && confirmar) await confirmar(elements);
   const red = redGmsh(filas, n, m);
