@@ -233,7 +233,8 @@ Es experimental. Debajo del modelo escribe `S:femsolve(m)=`, donde `m` es tu `FE
 - `S` vale 1 al terminar. Si falla vale 0, y `S.error=` dice el motivo.
 - Los resultados se leen como los pediste en la lista de `FEModel`: `S.u(B)=`, `S.N_{BA}=` o `S.max(vm)=`. `S.time=` da los segundos que tardó.
 - La primera vez descarga el motor, unos 8 MB. Después funciona sin conexión.
-- Los mapas solo se ven en ONELAB. Cada dibujo resuelve un solo modelo.
+- Los mapas se ven en una gráfica: `Map(S.vm)` para colores y `Arrows(S.u)` para flechas. Lee [Mapas de color y flechas](09-simulaciones-graficas.md#mapas-de-color-y-flechas). Se guardan con el dibujo.
+- Cada dibujo resuelve un solo modelo. [Abrir el ejemplo](../ejemplos/placa-fem.acad).
 - Un cálculo de más de 5 minutos se detiene. Para detenerlo antes, borra esa línea.
 
 ### Qué lleva el dibujo
@@ -255,7 +256,7 @@ Esta sección y la siguiente explican las barras. Lo que cambia en una placa est
 | Ecuación | `Ec::int_(Barras) (E_{al}*A_{b}*ε(u)*ε(w)) == F*w(B)` | Lo que va dentro de la integral lleva paréntesis. |
 | Apoyos | `c1::u(A) == 0` | En un punto o en un borde. También `c2::u_y(C) == 0` (rodillo) o `c3::u_y(B) == -2'mm`. |
 | Resultados | `N::E_{al}*A_{b}*ε(u)` | Opcionales. La unidad se elige al final: `σ::E_{al}*ε(u)'MPa`. |
-| Modelo | `m:FEModel(Steady(Ec); [c1; c2]; [u; N; σ; u(B)]; 1/10)` | Junta todo: cómo se resuelve la ecuación, apoyos, resultados y escala. Sin escala, vale 1. |
+| Modelo | `m:FEModel(Steady(Ec); [c1; c2]; [u; N; σ; u(B)]; 1/10)` | Junta todo: cómo se resuelve la ecuación, apoyos, resultados, escala y, si hace falta, [origen](#el-origen-del-modelo). Sin escala, vale 1. |
 
 - Los nombres (`u`, `w`, `Ec`, `c1`, `N`, `m`) los eliges tú. `UnknownFun`, `TestFun` y `FEModel` se escriben así, con sus mayúsculas. Cada parte se define antes de usarla, en el orden de lectura.
 - `u`, `w` y `m` se definen con un `:`. La ecuación, los apoyos y los resultados son fórmulas y llevan dos, `::`.
@@ -263,6 +264,17 @@ Esta sección y la siguiente explican las barras. Lo que cambia en una placa est
 - La escala se compara con las cotas. Si no coinciden, no exporta.
 - `ε(u)` es el estiramiento de la barra por unidad de longitud. La ecuación también acepta temperatura (`ε(u)-α*ΔT`), resortes (`k*u(B)*w(B)`), peso repartido (`int_(Barras) (-q*w_y)`) y apoyo elástico (`int_(Barras) (c*u*w)`).
 - Los datos valen lo que valían donde se definió `FEModel`. Hay un solo modelo por dibujo.
+
+### El origen del modelo
+
+El origen (0; 0) es la **esquina inferior izquierda** del modelo, no la de la hoja. Desde ahí miden los ejes de sus [mapas](09-simulaciones-graficas.md#mapas-de-color-y-flechas), el lugar de un máximo (`S.vmax_x`) y los archivos para ONELAB. Así, los ejes muestran las dimensiones de la pieza, y moverla en la hoja no cambia el resultado.
+
+**Si el modelo usa `x` o `y`, tienes que decir desde dónde se miden.** Ponle nombre a un punto del dibujo, por ejemplo `O`, y escríbelo al final, después de la escala:
+
+`m:FEModel(Steady(Ec); [c1; c2]; [T; q]; 1/2; O)`
+
+- En una pieza de revolución `x` es el radio, así que `O` va en el eje: `Ec::int_(Tubo) (k*grad(T)·grad(w)*x) == 0`.
+- El punto no tiene que tocar la pieza. También sirve cuando quieres otro origen, como el centro de un disco.
 
 ### Placas
 

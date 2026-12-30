@@ -37,7 +37,10 @@ export function leerFem(datos, salida) {
   const m = salida.metricas;
   if (Number.isFinite(m?.time)) f.time = { v: m.time, d: [0, 0, 1, 0, 0, 0, 0], pu: 's', pf: 1 };
   for (const n of ['nodes', 'elements']) if (Number.isInteger(m?.[n])) f[n] = { v: m[n] };
-  return resultadoFem(1, f);
+  const S = resultadoFem(1, f);
+  S.gen.campos = {}; // los mapas (S.vm) no son un valor: solo los dibuja una gráfica, con Map y Arrows
+  res.forEach((r, i) => { if (r.campo) S.gen.campos[r.clave] = { ...r.campo, i, unidad: r.unidad, mapas: salida.mapas }; });
+  return S;
 }
 
 // ¿Esta versión trae el motor? Solo la compilada con «npm run build:fem». Fuera del navegador (las pruebas), sí.
@@ -49,8 +52,8 @@ export const pausaFem = (fn) => { pausa = fn; };
 export const enPausaFem = () => !!pausa();
 export const ultimaFem = { lee: (n) => (enPausaFem() ? ultima.get(n) ?? null : null), pone: (n, v) => { ultima.set(n, v); } };
 
-export function guardarFem(doc, enviado, actual, valores, metricas) {
-  const salida = { firma: firmaFem(enviado), valores, metricas };
+export function guardarFem(doc, enviado, actual, valores, metricas, mapas = { campos: {} }) {
+  const salida = { firma: firmaFem(enviado), valores, metricas, mapas };
   if (!leerFem(actual, salida)) throw Error('El modelo cambió durante el cálculo. Vuelve a resolver.');
   doc.salidaFem = salida;
 }

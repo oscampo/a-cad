@@ -11,7 +11,9 @@ import { varsOf, varsAt, rootCause } from './params.js';
 import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } from './expr.js';
 import { actDisp, simBegin, simStep } from './actuators.js';
 import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
-import { parseRange, rangeValues } from './tvars.js';
+import { parseRange, rangeValues, splitArgs } from './tvars.js';
+import { bandas, colorDe, rejilla, zona, nivel, borde, ubica } from './campos.js';
+import { mallaDe, campoDe } from './femmapa.js';
 import { autoUnit, sameDim } from './units.js';
 import { methodsOf } from './complete.js';
 
@@ -97,9 +99,16 @@ export function parseSeries(s) {
   const m = /^\s*(.+?)\s+vs\.?\s+(.+?)\s*$/i.exec(src);
   if (!m) { // sin «vs»: una funcion de x e y, f(x,y) o f(x,y)=niveles, se dibuja como curvas de nivel
     const [fx, lv] = splitLevels(src);
+    const capa = /^(Map|Arrows)\s*\((.*)\)$/s.exec(fx);
+    if (capa) { // Map(campo) o Map(campo; deformación): bandas de color. Arrows(vector): flechas
+      const args = splitArgs(capa[2]), mapa = capa[1] === 'Map';
+      if (!args[0] || args.length > (mapa ? 2 : 1) || args.some((q) => !q)) throw new Error(mapa ? 'Map lleva lo que se colorea y, si quieres, la deformación: Map(S.vm; 50*S.u)' : 'Arrows lleva un vector: Arrows(S.E) o Arrows([-y; x])');
+      if (!mapa && lv) throw new Error('Arrows no lleva niveles');
+      return { field: args[0], capa: capa[1], mueve: args[1] ?? null, levels: lv || null, ax, ay, ...(style ? { style } : {}) };
+    }
     let refs = [];
     try { refs = fx ? exprRefs(fx) : []; } catch (e) { /* lo dira el calculo */ }
-    if (refs.includes('x') && refs.includes('y')) return { field: fx, levels: lv || null, ax, ay, ...(style ? { style } : {}) };
+    if ((refs.includes('x') && refs.includes('y')) || refs.some((r) => /^[^.]+\.[^.]/.test(r) && !/^M[RL]\d+\.[vd]$/.test(r))) return { field: fx, levels: lv || null, ax, ay, ...(style ? { style } : {}) };
     throw new Error('«' + String(s).trim() + '»: escribe «variable1 vs variable2», o una función de x e y para dibujar sus curvas de nivel («f(x,y)» o «f(x,y)=niveles»)');
   }
   return { y: m[1], x: m[2], ax, ay, ...(style ? { style } : {}) };
@@ -122,7 +131,7 @@ const actKey = (a) => a.kind + a.n;
 // Un objeto es un nombre con varios atributos «nombre_{atributo}» (las instancias de una clase de PseudoClasses): sus atributos no se listan sueltos.
 const OBJ_META = new Set(['name', 'class', 'project', 'attrs', 'lazy', 'bases']); // atributos internos de una instancia: no se grafican ni son metodos
 export function graphVarGroups(doc) {
-  const out = { time: ['t'], acts: [], vars: [], vecs: [], funcs: [], libs: [], objs: [], insts: [] };
+  const out = { time: ['t'], acts: [], vars: [], vecs: [], funcs: [], libs: [], objs: [], insts: [], fields: [] };
   for (const a of Object.values(doc.acts || {})) out.acts.push(actKey(a), actKey(a) + '.d', actKey(a) + '.v');
   const all = Object.entries(varsOf(doc)), attrs = new Map(), sub = /^(.+?)_\{(.+)\}$/, libs = new Map();
   for (const [n, x] of all) {
@@ -155,6 +164,7 @@ export function graphVarGroups(doc) {
   const allVars = Object.fromEntries(all);
   for (const [n, x] of all) {
     const g = x.gen;
+    if (g?.campos) for (const [k, c] of Object.entries(g.campos)) if (c.mapas?.campos[c.i]) for (const f of c.junto ? [`Map(norm(${n}.${k}))`, `Arrows(${n}.${k})`] : c.n > 1 ? Array.from({ length: c.n }, (_, j) => `Map(${n}.${k}_(${j + 1}))`) : [`Map(${n}.${k})`]) out.fields.push(f);
     if (n.includes('.') || (g?.k !== 'ob' && g?.k !== 'obl')) continue;
     const gi = g.k === 'obl' ? g.items[0]?.gen : g, o = { name: n, cls: gi?.cls || '', list: g.k === 'obl' ? g.items.length : 0, vals: [], texts: [], methods: gi ? methodsOf(allVars, gi) : [] };
     for (const k of Object.keys(gi?.f || {})) {
@@ -247,7 +257,7 @@ function* graphGen(doc, g, solveFn) {
   for (const sp of specs) {
     const gen = usesGen(sp);
     for (const side of [sp.x, sp.y]) {
-      for (const r of exprRefs(side, known)) if (!known(r) && !(gen && r === 'x')) { out.error = later.has(r) ? `«${r}» se define después de la gráfica (más abajo, o a su derecha en la misma fila): la gráfica ve solo lo que está antes en el orden de lectura` : 'No reconozco «' + r + '»'; return out; }
+      for (const r of exprRefs(side, known)) if (!known(r) && !(gen && r === 'x')) { if (base[r.split('.')[0]]?.gen?.campos?.[r.split('.').slice(1).join('.')]) { out.error = `«${r}» es un mapa: escribe Map(${r}) o Arrows(${r}), sin «vs»`; return out; } out.error = later.has(r) ? `«${r}» se define después de la gráfica (más abajo, o a su derecha en la misma fila): la gráfica ve solo lo que está antes en el orden de lectura` : 'No reconozco «' + r + '»'; return out; }
       try { vecOf(side); } catch (e) {
         if (side === sp.y && bareRe.test(sp.x) && flatVec(base[sp.x])) { elem.add(sp); vecs.set(side, null); } else { out.error = e.message; return out; }
       }
@@ -408,13 +418,141 @@ function* graphGen(doc, g, solveFn) {
   });
   // Funciones de x e y («phi(x,y)», «phi(x,y)=-2»): curvas de nivel sobre una rejilla de la ventana de los ejes x e y (como la x generica: sin definir ni x ni y).
   // Cada nivel es una serie oculta de la leyenda con sus polilineas separadas por un punto vacio; una serie de cabecera dibuja el marco del dominio y da el nombre.
+  // Un campo de femsolve (S.vm) dice dónde va la ventana: donde está la pieza. Las fórmulas de la misma gráfica usan esa ventana.
+  const campoRef = (r) => {
+    const m = /^([^.]+)\.(.+)$/.exec(r), C = m && base[m[1]]?.gen?.campos; if (!C) return null;
+    const e = /^(.*)_[xyz]$/.exec(m[2]), k = [m[2], m[2].replace(/_\([^()]*\)$/, '')].find((q) => C[q]) ?? (e && C[e[1]]?.junto ? e[1] : null);
+    return k ? { k: m[1] + '.' + k, c: C[k] } : null;
+  };
+  const refsDe = (sp) => [...exprRefs(sp.field), ...(sp.mueve ? exprRefs(sp.mueve) : [])], campos = new Map();
+  let malla = null;
+  try {
+    for (const sp of fieldSpecs) for (const r of refsDe(sp)) {
+      const s = base[r.split('.')[0]]; if (s?.pendienteFem) throw new Error(`Esperando el resultado de «${r.split('.')[0]}»…`);
+      const q = campoRef(r); if (!q || campos.has(q.k)) continue;
+      const { c, k } = q;
+      if (c.tipo === 'Harmonic' || c.tipo === 'Modes') throw new Error(`«${k}»: los mapas de ${c.tipo} todavía no se dibujan aquí. Míralos con Exportar, ONELAB.`);
+      if (c.mapas?.grande) throw new Error(`«${k}»: la malla es demasiado fina para guardar sus mapas con el dibujo. Usa una más gruesa.`);
+      if (!c.mapas) throw new Error(`«${k}»: falta calcular su mapa.`);
+      if (!c.mapas.campos[c.i]) throw new Error(`«${k}»: por ahora solo se dibujan mapas de regiones planas.`);
+      malla ??= mallaDe(c.mapas); campos.set(k, { ...c, comps: campoDe(c.mapas, c.i) });
+    }
+  } catch (e) { out.error = e.message; return out; }
+  const auto = {};
+  if (malla) for (const [k, j] of [['x1', 0], ['y1', 1]]) { let lo = Infinity, hi = -Infinity; for (let i = j; i < malla.xy.length; i += 2) { lo = Math.min(lo, malla.xy[i]); hi = Math.max(hi, malla.xy[i]); } const e = (hi - lo) * 0.05 || 1; auto[k] = [lo, hi + e]; } // sin margen abajo ni a la izquierda: la esquina del modelo es el cruce de los ejes
+  const ventana = (k) => {
+    if (!auto[k]) return genericRange(g, k);
+    const c = axisCfg(g, k), num = (v) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null), lo = num(c.min) ?? auto[k][0], hi = num(c.max) ?? auto[k][1];
+    return hi > lo ? [lo, hi] : auto[k];
+  };
+  const bordes = [];
+  const nivelesDe = (txt, u) => { // los números que siguen al «=»: no ven x ni y
+    const envL = { ...base }, rg = parseRange(txt), pasa = (r) => (v) => (r.dim && u ? (v - (u.o || 0)) / u.f : v), ev = (q) => { const r = evalExpr(q, { vars: envL }); return pasa(r)(r.value); };
+    let l; if (rg) l = rangeValues(rg, ev); else { const r = evalExpr(txt, { vars: envL, allowMat: true }); l = (r.mat ? r.mat.flat() : [r.value]).map(pasa(r)); }
+    if (!l.length || !l.every(Number.isFinite)) throw new Error('los niveles deben ser números'); return l;
+  };
+  // Un valor por punto: donde = (i) => [x, y, (comp) => valor del campo ahí]. Con vec, vectores.
+  const evalua = function* (src, n0, donde, vec = false) {
+    const env = { ...base }, vals = []; let dim = null, err = null, esRad = false;
+    const usa = [...new Set(exprRefs(src).map((r) => campoRef(r)?.k).filter(Boolean))].map((k) => [k, campos.get(k)]);
+    for (let i = 0; i < n0; i++) {
+      if (i % 400 === 399) yield 0.5;
+      const p = donde(i); let v = null;
+      if (p) {
+        env.x = { v: p[0], r: false }; env.y = { v: p[1], r: false };
+        const hay = usa.every(([k, c]) => {
+          const w = c.comps.map((q) => p[2](q.v) * c.factor); if (!w.every(Number.isFinite)) return false;
+          if (w.length === 1) env[k] = { v: w[0], d: c.d, r: false }; else { env[k] = { mat: w.map((q) => [q]), d: c.d, r: false }; if (c.junto) w.forEach((q, j) => { env[k + '_' + 'xyz'[j]] = { v: q, d: c.d, r: false }; }); }
+          return true;
+        });
+        if (hay) try {
+          const r = evalExpr(src, { vars: env, radians: rad, allowMat: true }), m = r.mat && (r.mat.length === 1 ? r.mat[0] : r.mat.map((q) => q[0]));
+          if (vec && !(m && m.length >= 2 && (r.mat.length === 1 || r.mat[0].length === 1))) throw new Error('se necesita un vector, como [-y; x]');
+          if (!vec && r.mat) throw new Error('es un vector: usa Arrows, norm( ) o una de sus componentes');
+          dim = r.dim ?? dim; esRad = !vec && r.rad && dimless(r.dim); v = vec ? m.slice(0, 2) : esRad ? r.value * deg : r.value;
+          if (![v].flat().every(Number.isFinite)) v = null;
+        } catch (e) { err ??= e.message; }
+      }
+      vals.push(v);
+    }
+    if (!vals.some((v) => v !== null)) throw new Error(err ?? 'no se pudo calcular en ningún punto');
+    return { vals, dim };
+  };
+  const unidad = (src, dim, tope) => {
+    if (!dim || dimless(dim)) return null;
+    const c = exprRefs(src).map((r) => campoRef(r)?.k).filter(Boolean).map((k) => campos.get(k)).find((q) => q.unidad && q.unidad !== 'SI' && sameDim(q.d, dim));
+    return c ? { name: c.unidad, f: c.factor, o: 0 } : unitOf(src, dim, tope);
+  };
+  const enVert = (m, i) => [m.xy[2 * i], m.xy[2 * i + 1], (v) => v[i]], tope = (l) => l.reduce((q, v) => (Number.isFinite(v) ? Math.max(q, Math.abs(v)) : q), 0);
+  // Map, Arrows y las curvas de nivel de un campo de femsolve
+  const capaGen = function* (sp, name) {
+    const fem = refsDe(sp).some((r) => campoRef(r)), directo = campos.get(sp.field), [x0, x1] = ventana('x1'), [y0, y1] = ventana('y1');
+    const caja = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], serie = { ax: 'x1', ay: 'y1', line: '', marker: '', hide: true };
+    if (sp.ax !== 'x1' || sp.ay !== 'y1') throw new Error('va en los ejes x1 e y1');
+    if (sp.capa === 'Arrows') {
+      const K = Math.min(60, Math.max(6, Math.round(24 * n / 100))), igual = !!malla || !!g.equal, q = Math.max(x1 - x0, y1 - y0) / K;
+      const nx = Math.max(2, igual ? Math.round((x1 - x0) / q) : K), ny = Math.max(2, igual ? Math.round((y1 - y0) / q) : Math.round(K * g.h / g.w));
+      const xs = Array.from({ length: nx }, (_, i) => x0 + (x1 - x0) * (i + 0.5) / nx), ys = Array.from({ length: ny }, (_, i) => y0 + (y1 - y0) * (i + 0.5) / ny), L = fem ? ubica(malla, xs, ys) : null;
+      const donde = (i) => { const l = L?.[i]; return L && !l ? null : [xs[i % nx], ys[Math.floor(i / nx)], (v) => l.w.reduce((s, w, k) => s + w * v[l.T[k]], 0)]; };
+      const { vals, dim } = yield* evalua(sp.field, nx * ny, donde, true), mag = vals.map((v) => (v ? Math.hypot(...v) : NaN)), orden = mag.filter((v) => v > 0).sort((a, b) => a - b);
+      // junto a una esquina o una fuente el campo crece sin límite y dejaría a las demás flechas en nada: las mayores se dibujan todas del mismo largo
+      const max = orden.at(-1) ?? 0, p95 = orden[Math.floor(0.95 * (orden.length - 1))] ?? 0, ref = max > 1.5 * p95 ? p95 : max, u = unidad(sp.field, dim, ref);
+      const largo = +(ref / (u?.f ?? 1)).toPrecision(3) + (u ? ' ' + u.name : '');
+      out.series.push({ ...serie, hide: false, label: ref < max ? `${sp.field}, la más larga: ${largo} o más` : `${sp.field}, la más larga: ${largo}`, pts: caja, color: sp.style?.color ? (LINE_COLORS[sp.style.color] || sp.style.color) : null,
+        flechas: { l: vals.flatMap((v, i) => (v && mag[i] > 0 ? [[xs[i % nx], ys[Math.floor(i / nx)], v[0] / mag[i], v[1] / mag[i], Math.min(1, mag[i] / ref)]] : [])), dx: (x1 - x0) / nx, dy: (y1 - y0) / ny } });
+      out.generic = out.field = true; if (!malla) out.genWin = [x0, x1];
+      return;
+    }
+    let m = malla, z, u, lo, hi;
+    if (directo && directo.comps.length === 1) { [{ v: z, lo, hi }] = directo.comps; u = directo.unidad ? { name: directo.unidad, f: directo.factor } : null; } // el valor y los extremos tal como los dio GetDP
+    else if (fem) { const { vals, dim } = yield* evalua(sp.field, m.n, (i) => enVert(m, i)); u = unidad(sp.field, dim, tope(vals)); z = vals.map((v) => (v === null ? NaN : (v - (u?.o ?? 0)) / (u?.f ?? 1))); }
+    else {
+      const env = { ...base }, local = (P) => P.map(([x, y]) => { env.x = { v: x, r: false }; env.y = { v: y, r: false }; try { const r = evalExpr(sp.field, { vars: env, radians: rad }); return { value: r.value, dim: r.dim, rad: r.rad }; } catch (e) { return { err: e.message }; } });
+      let ms = 0; const pide = function* (P) { const r = yield { batch: P, local, field: sp.field }; ms += r.ms; return r.vals; };
+      yield* pide(Array.from({ length: 6 }, (_, k) => [x0 + (x1 - x0) * (k + 0.5) / 6, y0 + (y1 - y0) * (k + 0.5) / 6]));
+      const N = Math.min(140, Math.max(12, Math.round(Math.sqrt(1500 / Math.max(0.02, ms / 6)) * n / 100))), lin = (a, b) => Array.from({ length: N }, (_, i) => a + (b - a) * i / (N - 1));
+      m = rejilla(lin(x0, x1), lin(y0, y1)); yield 0.05;
+      const r = yield* pide(Array.from({ length: m.n }, (_, i) => [m.xy[2 * i], m.xy[2 * i + 1]])), bien = r.filter((q) => !q.err && Number.isFinite(q.value));
+      if (!bien.length) throw new Error('no se pudo calcular en ningún punto' + (r[0]?.err ? ': ' + r[0].err : ''));
+      const dim = bien.find((q) => q.dim)?.dim; u = unidad(sp.field, dim, tope(bien.map((q) => q.value)));
+      z = r.map((q) => (q.err || !Number.isFinite(q.value) ? NaN : q.rad && dimless(q.dim) ? q.value * deg : (q.value - (u?.o ?? 0)) / (u?.f ?? 1)));
+      out.generic = out.field = true; if (!malla) out.genWin = [x0, x1];
+    }
+    if (lo === undefined) { lo = Infinity; hi = -Infinity; for (const v of z) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    let a = lo, b = hi;
+    if (!fem) { const t = Array.from(z).filter(Number.isFinite).sort((p, q) => p - q), at = (f) => t[Math.round(f * (t.length - 1))], d = 3 * (at(0.75) - at(0.25)); if (d > 0) { a = Math.max(lo, at(0.25) - d); b = Math.min(hi, at(0.75) + d); } } // los atípicos junto a una singularidad no aplastan al resto
+    let L; try { L = sp.levels ? nivelesDe(sp.levels, u).sort((p, q) => p - q) : sp.capa ? bandas(a, b) : autoLevels(a, b, 8); } catch (e) { throw new Error('niveles: ' + e.message); }
+    if (sp.capa && L.length < 2) throw new Error('los niveles de Map son los límites entre colores: escribe al menos dos');
+    yield 0.6;
+    const num = (v) => String(+v.toPrecision(4));
+    if (!sp.capa) { // curvas de nivel
+      const col = sp.style?.color ? (LINE_COLORS[sp.style.color] || sp.style.color) : null;
+      out.series.push({ ...serie, hide: false, label: name + (u ? ` (${u.name})` : ''), pts: caja, line: '', color: col || 'fg', soloNombre: true });
+      L.forEach((v, k) => { const l = nivel(m, z, v); if (!l.length) return; const s = labelSpot(l, 1 / (x1 - x0), 1 / (y1 - y0)); out.series.push({ ...serie, label: name + ' = ' + num(v), pts: l.flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line: sp.style?.line || '-', color: col || (L.length > 1 ? `hsl(${Math.round(240 - 240 * k / (L.length - 1))}, 70%, 45%)` : GRAPH_COLORS[0]), level: v, tags: s ? [{ x: s[0], y: s[1], text: num(v) }] : [] }); });
+      if (fem) bordes.push(null);
+      return;
+    }
+    let xy = m.xy;
+    if (sp.mueve) {
+      const { vals, dim } = yield* evalua(sp.mueve, m.n, (i) => enVert(m, i), true); if (dim && !dimless(dim) && !sameDim(dim, [1, 0, 0, 0, 0, 0, 0])) throw new Error(`la deformación «${sp.mueve}» debe ser una longitud`);
+      const f = dim && !dimless(dim) ? 1000 : 1; xy = Float64Array.from(m.xy); vals.forEach((v, i) => { if (v) { xy[2 * i] += v[0] * f; xy[2 * i + 1] += v[1] * f; } else z = Object.assign(Array.from(z), { [i]: NaN }); });
+    }
+    const m2 = { ...m, xy }, nb = L.length - 1, bs = [];
+    for (let k = 0; k < nb; k++) { bs.push({ color: colorDe(nb > 1 ? k / (nb - 1) : 0.5), lazos: zona(m2, z, k ? L[k] : -Infinity) }); yield 0.6 + 0.4 * k / nb; }
+    out.series.push({ ...serie, label: name, pts: caja, color: 'fg', mapa: { bandas: bs, L, lo, hi, nombre: sp.field, unidad: u?.name ?? '' } });
+    if (fem) bordes.push(sp.mueve ? xy : null);
+    if (sp.mueve && fem) ['x1', 'y1'].forEach((ax, j) => { let p = Infinity, q = -Infinity; for (let i = j; i < xy.length; i += 2) { p = Math.min(p, xy[i]); q = Math.max(q, xy[i]); } const e = (q - p) * 0.05; auto[ax] = [Math.min(auto[ax][0], p), Math.max(auto[ax][1], q + e)]; }); // que la deformada quepa
+  };
   for (const sp of fieldSpecs) {
     const name = sp.field + (sp.levels ? '=' + sp.levels : '');
-    if (('x' in base) || ('y' in base) || ('x' in acts) || ('y' in acts)) { out.error = `«${name}»: un campo necesita x e y sin definir (aquí ${('x' in base) || ('x' in acts) ? 'x' : 'y'} ya existe)`; return out; }
-    const bad = exprRefs(sp.field, known).find((r) => !known(r) && r !== 'x' && r !== 'y');
+    if (refsDe(sp).some((r) => r === 'x' || r === 'y') && (('x' in base) || ('y' in base) || ('x' in acts) || ('y' in acts))) { out.error = `«${name}»: un campo necesita x e y sin definir (aquí ${('x' in base) || ('x' in acts) ? 'x' : 'y'} ya existe)`; return out; }
+    const bad = refsDe(sp).find((r) => !known(r) && r !== 'x' && r !== 'y' && !campoRef(r));
     if (bad) { out.error = later.has(bad) ? `«${bad}» se define después de la gráfica (más abajo, o a su derecha en la misma fila): la gráfica ve solo lo que está antes en el orden de lectura` : 'No reconozco «' + bad + '»'; return out; }
-    if (exprRefs(sp.field).some(isTime)) { out.error = `«${name}»: un campo no se combina con t ni con actuadores`; return out; }
-    const [x0, x1] = genericRange(g, sp.ax), [y0, y1] = genericRange(g, sp.ay);
+    if (refsDe(sp).some(isTime)) { out.error = `«${name}»: un campo no se combina con t ni con actuadores`; return out; }
+    const conXY = ['x', 'y'].every((q) => exprRefs(sp.field).includes(q));
+    if (sp.capa || refsDe(sp).some((r) => campoRef(r))) { try { yield* capaGen(sp, sp.field); } catch (e) { out.error = `«${sp.capa ? sp.capa + '(' + sp.field + ')' : name}»: ${e.message}`; return out; } continue; }
+    if (!conXY) { out.error = `«${name}»: escribe «variable1 vs variable2», o una función de x e y`; return out; }
+    const [x0, x1] = ventana(sp.ax), [y0, y1] = ventana(sp.ay);
     const env = {};
     for (const [nm, v] of Object.entries(base)) env[nm] = v;
     // Los puntos se piden por lotes: «yield { batch, local }» y quien recorre el generador devuelve { vals, ms } (los resultados crudos de evalExpr y el tiempo de calculo).
@@ -510,6 +648,13 @@ function* graphGen(doc, g, solveFn) {
     });
     out.generic = true; out.field = true; out.genWin = [x0, x1];
   }
+  if (fieldSpecs.length && (malla || fieldSpecs.some((sp) => sp.capa))) {
+    const linea = (xy, line) => out.series.push({ label: '', pts: borde(malla, xy).flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line, marker: '', color: 'fg', ax: 'x1', ay: 'y1', hide: true, fina: true });
+    if (malla) { const mov = bordes.filter(Boolean); linea(malla.xy, mov.length ? '--' : '-'); mov.forEach((xy) => linea(xy, '-')); out.fem = true; out.auto = auto; }
+    out.win = { x1: ventana('x1'), y1: ventana('y1') };
+    out.series.sort((a, b) => !!b.mapa - !!a.mapa); // el color, debajo de todo
+  }
+  out.equal = !!malla || !!g.equal;
   // Una unidad por eje: las series de un mismo eje con la misma magnitud se muestran en la unidad de la primera (S_s en MPa y σ:38.2'ksi
   // en el mismo eje y se dibujaban cada una en su unidad, una escala para dos unidades).
   for (const [axK, sideK, col] of [['ax', 'sx', 0], ['ay', 'sy', 1]]) {

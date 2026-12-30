@@ -1,4 +1,4 @@
-<!-- es: 8c892e7d5c -->
+<!-- es: 1e17dd20be -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -145,6 +145,29 @@ A relation **without «vs»** that uses `x` and `y` (undefined) draws the **cont
 - **Gaps.** Where the function fails (an `ln` of a negative number) nothing is drawn; the rest continues.
 
 A relation of x and y can go next to other «y vs x» relations in the same graph. It cannot be combined with `t` or actuators, and `x` and `y` must not be defined in the drawing.
+
+### Color maps and arrows
+
+`Map` and `Arrows` draw a field: something that has a value at every point. They work with your formulas and with the [results of femsolve](11-archivo-y-exportacion.md#solving-without-leaving-a-cad).
+
+| You type | You see |
+|---|---|
+| `Map(x^2+y^2)` | Colors by value, with their scale next to them. |
+| `Arrows([-y; x])` | An arrow at each point, with the direction and magnitude of the vector. |
+| `Map(S.vm)` | The same map, with a femsolve result: stress, temperature, voltage… |
+| `Arrows(S.E_{c})` | An electric field, a current or a heat flux. |
+| `Map(S.vm; 50*S.u)` | The map on the deformed part. You choose the factor, here 50. The original shape stays dashed. |
+| `S.v=[0.2, 0.5, 0.8]` | Contour lines, as with any function. |
+
+- **Several layers.** Put one per line in the same graph. The color always stays at the bottom.
+- **Chosen colors.** With `=` you type the limits between one color and the next: `Map(S.vm)=0..50..300`. What falls outside takes the end color. Use it to compare two maps on the same scale.
+- **Color scale.** Above and below it shows the exact maximum and minimum of the field. They are the same as `max(vm)` and `min(vm)`.
+- **Arrows.** The legend says how much the longest one is worth. If it ends in «or more», the few that exceed it are drawn at that same length: next to a corner the field grows a lot and would leave the others invisible. *Samples* changes how many there are, and a style picks the color: `Arrows(S.E_{c}) "r"`.
+- **A vector has no single color.** Use its size, `Map(norm(S.u))`, or a component: `Map(S.u_x)`, `Map(S.σ_(1))`.
+- **Operations.** They combine with formulas of `x` and `y`, for example to see how far a result is from the exact solution. There, `x` and `y` are the numbers on the axes.
+- **Same scale in x and y.** With a femsolve result the part is never distorted, and its axes are in real millimeters, from the lower left corner of the part or from [the origin you choose](11-archivo-y-exportacion.md#the-origin-of-the-model). In other graphs you choose it in their properties.
+
+For now femsolve maps cover flat regions and `Steady`, `Iterate` or the last instant of `Transient`. Those of bars, `Harmonic` and `Modes` are only shown in ONELAB.
 
 ### Axes and window
 

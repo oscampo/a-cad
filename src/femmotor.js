@@ -5,7 +5,7 @@ import { exportOnelab } from './onelab.js';
 import { guardarFem, firmaFem, marcarFallo, falloFem, leerFem } from './femresult.js';
 
 function vigente(doc, datos) {
-  try { return leerFem(datos, doc.salidaFem); }
+  try { return doc.salidaFem?.mapas || !datos.resultados.some((r) => r.campo) ? leerFem(datos, doc.salidaFem) : null; } // guardado antes de que hubiera mapas: se calcula otra vez
   catch { return null; }
 }
 
@@ -60,7 +60,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
       if (firmaFem(actual) !== firma) { programar(); return; }
       try {
         if (res.error) throw Error(res.error);
-        guardarFem(doc, datos, actual, res.valores, res.metricas);
+        guardarFem(doc, datos, actual, res.valores, res.metricas, res.mapas);
         const deshacer = acomodar();
         if (deshacer && !sigueIgual(documento(), firma)) { // sin este corte volvería a calcular sin fin
           deshacer();

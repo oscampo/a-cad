@@ -55,7 +55,7 @@ function revisaCotas(doc, escTxt, mide) {
     const sale = k.vec || k.hidden ? null : mide(k); if (sale === null) continue;
     const un = k.du ? U.parseUnit(k.du) : null; if (un?.d && !U.sameDim(un.d, U.parseUnit('m').d)) continue;
     const dice = dimShown(doc, k) * (un ? un.f : 1 / U.unitsPerM());
-    if (Math.abs(dice / sale - 1) > 1e-4) falla(`La cota ${k.name} dice ${num(dice)} m, pero con la escala ${escTxt} se exportarían ${num(sale)} m. Revisa la escala, el último dato de FEModel.`);
+    if (Math.abs(dice / sale - 1) > 1e-4) falla(`La cota ${k.name} dice ${num(dice)} m, pero con la escala ${escTxt} se exportarían ${num(sale)} m. Revisa la escala, el cuarto dato de FEModel.`);
   }
 }
 

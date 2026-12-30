@@ -1,0 +1,118 @@
+// Mapas y flechas en una gráfica: fórmulas de x e y, y campos de femsolve.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { bandas, zona, rejilla, nivel, borde, ubica, colorDe } from '../src/campos.js';
+import { leePos, empacaMapas, mallaDe, campoDe } from '../src/femmapa.js';
+import { computeGraph, parseSeries, graphVarGroups } from '../src/graphs.js';
+import { exportOnelab } from '../src/onelab.js';
+import { guardarFem } from '../src/femresult.js';
+import { textVars } from '../src/params.js';
+import { evalExpr } from '../src/expr.js';
+import { newDoc } from '../src/model.js';
+
+const area = (l) => l.reduce((s, [x, y], i) => { const [a, b] = l[(i + 1) % l.length]; return s + (x * b - a * y) / 2; }, 0);
+const areas = (ls) => ls.reduce((s, l) => s + area(l), 0);
+const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+
+// --- geometría
+{
+  const m = rejilla(lin(0, 4, 5), lin(0, 2, 3)), z = Array.from({ length: m.n }, (_, i) => m.xy[2 * i]); // z = x
+  const todo = zona(m, z, -Infinity);
+  assert.equal(todo.length, 1, 'los lados interiores se cancelan: un solo lazo');
+  assert.ok(Math.abs(areas(todo) - 8) < 1e-12);
+  assert.ok(Math.abs(areas(zona(m, z, 1.5)) - 5) < 1e-12, 'lo que pasa de x = 1.5');
+  assert.deepEqual(zona(m, z, 9), []);
+  assert.ok(nivel(m, z, 1.5).flat().every(([x]) => Math.abs(x - 1.5) < 1e-12));
+  assert.equal(borde(m).length, 1);
+  z[7] = NaN; // un vértice interior sin valor: hueco de los seis triángulos que lo tocan
+  assert.ok(Math.abs(areas(zona(m, z, -Infinity)) - 5) < 1e-12);
+  const u = ubica(m, [0.25, 3.5, 9], [0.5, 1.5]);
+  assert.equal(u[2], null, 'fuera de la malla');
+  assert.ok(Math.abs(u[1].w.reduce((s, w, k) => s + w * m.xy[2 * u[1].T[k]], 0) - 3.5) < 1e-12);
+  const pico = rejilla(lin(-1, 1, 41), lin(-1, 1, 41)), r = Array.from({ length: pico.n }, (_, i) => pico.xy[2 * i] ** 2 + pico.xy[2 * i + 1] ** 2);
+  assert.ok(Math.abs(areas(zona(pico, r, 0.25)) - (4 - Math.PI / 4)) < 0.01, 'un agujero redondo, con su lazo al revés');
+}
+assert.deepEqual(bandas(4.5, 316.5), lin(0, 325, 14));
+assert.deepEqual(bandas(0, 1), [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
+assert.equal(bandas(3, 3).length, 2, 'un campo constante no se queda sin banda');
+for (const [a, b] of [[-3, 7], [1e-9, 5e-9], [99, 101], [-1e6, 2.3e7]]) { const L = bandas(a, b); assert.ok(L[0] <= a && L.at(-1) >= b * (1 - 1e-9) && L.length > 4 && L.length <= 16, `${a}..${b}: ${L}`); }
+assert.equal(colorDe(0), '#440154'); assert.equal(colorDe(1), '#fde725'); assert.equal(colorDe(NaN > 1 ? 1 : 5), '#fde725');
+
+// --- cómo se escribe
+assert.deepEqual(parseSeries('Map(S.vm; 50*S.u)=0..20..300'), { field: 'S.vm', capa: 'Map', mueve: '50*S.u', levels: '0..20..300', ax: 'x1', ay: 'y1' });
+assert.equal(parseSeries('Arrows(S.E_{c}) "r"').style.color, 'r');
+assert.equal(parseSeries('S.v=[1,2]').field, 'S.v');
+assert.throws(() => parseSeries('Arrows([-y; x]; 2)'), /un vector/);
+assert.throws(() => parseSeries('Map()'), /Map lleva/);
+assert.throws(() => parseSeries('MR1.v'), /variable1 vs variable2/);
+
+// --- con fórmulas, sin femsolve
+const grafica = (doc, series, mas = {}) => computeGraph(doc, { x: 0, y: -9000, w: 200, h: 100, n: 100, series, ...mas });
+const mapaDe = (D) => D.series.find((s) => s.mapa)?.mapa;
+{
+  const doc = newDoc(), D = grafica(doc, ['Arrows([-y; x])', 'Map(x^2+y^2)']);
+  assert.equal(D.error, null); assert.ok(D.series[0].mapa, 'el color va debajo aunque se escriba después');
+  const m = mapaDe(D); assert.equal(m.hi, 200); assert.ok(m.lo >= 0 && m.lo < 0.1); assert.equal(D.equal, false);
+  assert.ok(grafica(doc, ['Map(x)'], { equal: true }).equal);
+  const f = D.series.find((s) => s.flechas).flechas.l;
+  assert.ok(f.every(([x, y, a, b, r]) => Math.abs(a * x + b * y) < 1e-9 && r <= 1 && r > 0), 'cada flecha es perpendicular al radio');
+  assert.ok(D.field && D.generic, 'al mover la ventana se vuelve a calcular');
+  assert.deepEqual(mapaDe(grafica(doc, ['Map(x)=[5, -5, 0]'])).L, [-5, 0, 5]);
+  assert.match(grafica(doc, ['Map([x; y])']).error, /vector|matriz/);
+  assert.match(grafica(doc, ['Arrows(x)']).error, /se necesita un vector/);
+  assert.match(grafica(doc, ['Map(q*x)']).error, /No reconozco «q»/);
+  assert.match(grafica(doc, ['Map(x)=3']).error, /al menos dos/);
+  assert.equal(grafica(doc, ['Map(ln(x))']).error, null, 'donde no existe queda en blanco');
+  const D1 = grafica(doc, ['Map(x; [2*x; 0])']), xs = mapaDe(D1).bandas[0].lazos.flat().map((p) => p[0]);
+  assert.ok(Math.abs(Math.max(...xs) - 30) < 1e-9 && Math.abs(Math.min(...xs) + 30) < 1e-9, 'la deformación mueve los puntos');
+  assert.ok(grafica(doc, ['x*y']).series.length > 3, 'las curvas de nivel de una fórmula siguen igual');
+  assert.match(grafica(doc, ['p1.x']).error, /p1/);
+}
+
+// --- con un resultado de GetDP. Un .pos de dos regiones que comparten un borde: x sube hasta 10 a un lado y arranca en 50 al otro
+const pos = (nc, v) => `$MeshFormat\n4.2 0 4\n$EndMeshFormat\n$Nodes\n1 6 1 6\n2 1 0 6\n1\n2\n3\n4\n5\n6\n0.1 0 0\n0.2 0 0\n0.3 0 0\n0.1 0.1 0\n0.2 0.1 0\n0.3 0.1 0\n$EndNodes\n$Elements\n2 4 1 4\n2 1 2 2\n1 1 2 5\n2 1 5 4\n2 2 2 2\n3 2 3 6\n4 2 6 5\n$EndElements\n`
+  + [0, 1].map((t) => `$ElementNodeData\n1\n"x"\n1\n${t}\n4\n${t}\n${nc}\n4\n0\n1 4 1 4\n2 3 4\n1\n2\n3\n4\n${v(t).flat(2).join(' ')}\n$EndElementNodeData\n`).join('');
+const V = [[0, 9, 9], [11, 11, 0], [50, 60, 60], [50, 60, 50]];
+{
+  const p = leePos(pos(1, (t) => (t ? V : V.map((e) => e.map(() => 7)))));
+  assert.equal(p.elems.length, 4); assert.deepEqual(p.elems[1].v, [[11], [11], [0]], 'vale el último instante');
+  const M = empacaMapas([{ i: 1, n: 1, partes: [pos(1, () => V)] }]), m = mallaDe(M), [c] = campoDe(M, 1);
+  assert.equal(m.n, 8, 'en la frontera entre dos materiales hay un vértice de cada lado');
+  assert.deepEqual([c.lo, c.hi], [0, 60], 'los extremos son los de GetDP, sin promediar');
+  const en = (x, y) => [...c.v].filter((_, i) => Math.abs(m.xy[2 * i] - x) < 1e-3 && Math.abs(m.xy[2 * i + 1] - y) < 1e-3).map((q) => Math.round(q * 100) / 100).sort((a, b) => a - b);
+  assert.deepEqual(en(200, 100), [10, 50], 'se promedia dentro de cada material, no entre los dos');
+  assert.deepEqual(empacaMapas([]), { campos: {} });
+}
+{
+  const a = JSON.parse(readFileSync(new URL('../ejemplos/placa-fem.acad', import.meta.url))).doc, m = exportOnelab(a, 'modelo', { resolver: true });
+  assert.match(grafica(a, ['Map(S.vm)']).error, /Esperando el resultado de «S»/);
+  const c = m.resultados.map((r) => r.campo && [r.clave, r.campo.n, r.campo.junto]);
+  assert.deepEqual(c, [['σ', 3, false], ['vm', 1, false], undefined, undefined, ['u', 2, true]]);
+  const uno = pos(1, () => V), u = pos(3, () => V.map((e) => e.map((v) => [v / 100, 0, 0])));
+  const mapas = empacaMapas([{ i: 0, n: 3, partes: [uno, uno, uno] }, { i: 1, n: 1, partes: [uno] }, { i: 4, n: 2, partes: [u] }]);
+  guardarFem(a, m, m, { r3_1: 317.21, r3_2: 1.89, r3_3: 1.22, r4: 316.49, r4x: 216, r4y: -169.3 }, undefined, mapas);
+  const D = grafica(a, ['Map(S.vm)', 'Arrows(S.u)', 'S.vm=[5, 55]']);
+  assert.equal(D.error, null); assert.equal(D.equal, true); assert.equal(mapaDe(D).unidad, 'MPa'); assert.equal(mapaDe(D).hi, 60);
+  assert.deepEqual(D.win.x1.map(Math.round), [100, 310], 'sin margen a la izquierda: la esquina de la pieza es el cruce de los ejes');
+  assert.ok(D.series.find((s) => s.flechas).label.includes('mm'));
+  assert.equal(D.series.filter((s) => s.level !== undefined).length, 2);
+  const def = grafica(a, ['Map(S.vm; 50*S.u)']);
+  assert.ok(Math.abs(Math.max(...mapaDe(def).bandas[0].lazos.flat().map((p) => p[0])) - 330) < 0.05 /* el .pos de prueba va de 100 a 300 mm */, 'S.u en mm, por 50');
+  assert.deepEqual(def.series.filter((s) => s.fina).map((s) => s.line), ['--', '-']);
+  assert.ok(Math.abs(mapaDe(grafica(a, ['Map(norm(S.u))'])).hi - 0.6) < 0.05);
+  assert.equal(mapaDe(grafica(a, ['Map(S.u_x)'])).unidad, 'mm');
+  assert.equal(mapaDe(grafica(a, ["Map(S.vm/100'MPa)"])).unidad, '');
+  assert.equal(grafica(a, ['Map(S.vm)', 'Map(x)']).error, null, 'una fórmula al lado, en la misma ventana');
+  assert.match(grafica(a, ['Map(S.σ)']).error, /es un vector/);
+  assert.match(grafica(a, ['Map(S.vm; S.vm)']).error, /vector/);
+  assert.match(grafica(a, ['Map(S.vm; [S.vm; S.vm])']).error, /longitud/);
+  assert.match(grafica(a, ['S.vm vs t']).error, /es un mapa/);
+  const vars = textVars(a).vals;
+  assert.throws(() => evalExpr('S.vm', { vars }), /es un mapa.*Map\(S\.vm\).*max\(vm\)/);
+  assert.throws(() => evalExpr('S.u', { vars }), /Arrows\(S\.u\)/);
+  assert.deepEqual(graphVarGroups(a).fields, ['Map(S.σ_(1))', 'Map(S.σ_(2))', 'Map(S.σ_(3))', 'Map(S.vm)', 'Map(norm(S.u))', 'Arrows(S.u)']);
+  const b = JSON.parse(JSON.stringify(a)); assert.equal(grafica(b, ['Map(S.vm)']).error, null, 'se guarda con el dibujo');
+  b.salidaFem.mapas = { campos: {}, grande: true }; textVars(b);
+  assert.match(grafica(b, ['Map(S.vm)']).error, /demasiado fina/);
+}
+console.log('ok  campos: bandas, flechas y curvas de nivel, con fórmulas y con resultados de GetDP');

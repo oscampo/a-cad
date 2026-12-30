@@ -752,7 +752,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
   // La malla puede cambiar aunque ningún texto lea las coordenadas de sus puntos.
   // Esta clave solo decide si hay que volver a comparar el modelo, nunca si hay que resolver.
-  const geometriaFem = events.some(e => e.kind === 'def' && /^\s*femsolve\s*\(/.test(e.expr)) && (enPausaFem() ? 'pausa' : [doc.salidaFem, falloFem(doc), doc.pts, doc.cons, doc.lines, doc.circles,
+  const geometriaFem = events.some(e => e.kind === 'def' && /^\s*femsolve\s*\(/.test(e.expr)) && (enPausaFem() ? 'pausa' : [doc.salidaFem && { ...doc.salidaFem, mapas: !!doc.salidaFem.mapas }, falloFem(doc), doc.pts, doc.cons, doc.lines, doc.circles,
     doc.arcs, doc.ellipses, doc.splines, doc.hatches, doc.grps, doc.ctrs, doc.texts]);
   const key = JSON.stringify([geometriaFem, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && hasModelo(e.expr)) ? vecNames(doc) : 0]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (memo.has(key) && (!genActive() || memo.get(key).genLog)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); if (genActive()) genReplay(hit.genLog); return hit; } // con el dibujo generado activo, solo vale lo calculado con el (genLog: lo que le pidio al recolector, que se repite)
