@@ -22,7 +22,11 @@ export function elemento(doc, e) {
     const ends = el ? (isPartial(el) ? [el.p1, el.p2] : []) : doc.arcs[e] ? [c.a, c.b] : [], O = { x: g.cx, y: g.cy }, may = ellipsePoint(g, g.ra >= g.rb ? 0 : TAU / 4), n = Math.ceil(w.sweep / (TAU / (el ? 8 : 4)) - 0.6);
     const en = (t) => ({ ...ellipsePoint(g, w.t0 + t), r: ((g.ra * Math.sin(w.t0 + t)) ** 2 + (g.rb * Math.cos(w.t0 + t)) ** 2) ** 1.5 / (g.ra * g.rb) });
     const cerca = (q) => { let t = ellipseParam(g, q); for (let k = 0; k < 20 && el; k++) { const p = ellipsePoint(g, t), h = 1e-4, a = ellipsePoint(g, t + h), d = { x: (a.x - p.x) / h, y: (a.y - p.y) / h }; t += ((q.x - p.x) * d.x + (q.y - p.y) * d.y) / (d.x ** 2 + d.y ** 2); } t = (((t - w.t0) % TAU) + TAU) % TAU; return { t, d: t <= w.sweep + 1e-9 ? dist(q, en(t)) : Infinity }; };
-    return { T: w.sweep, ends, cierra: !ends.length, junto: 0.2, hitos: Array.from({ length: ends.length ? n - 1 : n }, (_, i) => ((i + (ends.length ? 1 : 0)) * w.sweep) / n), en, cerca, arma: () => (el ? { tipo: 'Ellipse', c: O, may } : { tipo: 'Circle', c: O }) };
+    const tangente = t => {
+      const x = -g.ra * Math.sin(w.t0 + t), y = g.rb * Math.cos(w.t0 + t);
+      return { x: x * g.ux - y * g.uy, y: x * g.uy + y * g.ux };
+    };
+    return { T: w.sweep, tangente, ends, cierra: !ends.length, junto: 0.2, hitos: Array.from({ length: ends.length ? n - 1 : n }, (_, i) => ((i + (ends.length ? 1 : 0)) * w.sweep) / n), en, cerca, arma: () => (el ? { tipo: 'Ellipse', c: O, may } : { tipo: 'Circle', c: O }) };
   }
   const B = splineBezier(s.pts.map(P), s.closed, s.ts).map((b) => [b.p0, b.c1, b.c2, b.p1]), n = B.length, cual = (t) => Math.min(n - 1, Math.floor(t + 1e-9));
   const en = (t) => { const i = cual(t), f = t - i, [a, b] = parte(B[i], f); return { ...a[3], r: f < 0.5 ? radio(b[0], b[1], b[2]) : radio(a[3], a[2], a[1]) }; };

@@ -1,12 +1,13 @@
 // La lectura de textos solo declara la solicitud. El editor la ejecuta al confirmar
 // un cambio. La vista previa de un texto y los redibujos no arrancan workers.
+import { VERSION_MAPAS } from './femmapa.js';
 import { textVars } from './params.js';
 import { exportOnelab } from './onelab.js';
 import { haySalidaFem, guardarFem, firmaFem, marcarFallo, falloFem, leerFem } from './femresult.js';
 
 function vigente(doc, datos) {
-  // Las versiones anteriores guardaban mapas sin los elementos de línea.
-  if (doc.salidaFem?.mapas?.version !== 2 && datos.resultados.some(r => r.campo?.lineal)) return null;
+  // Los mapas anteriores carecen de la identidad o tangencia de las piezas 1D.
+  if (doc.salidaFem?.mapas?.version !== VERSION_MAPAS && datos.resultados.some(r => r.campo?.lineal)) return null;
   try { return doc.salidaFem?.mapas || !datos.resultados.some((r) => r.campo) ? leerFem(datos, doc.salidaFem) : null; } // guardado antes de que hubiera mapas: se calcula otra vez
   catch { return null; }
 }

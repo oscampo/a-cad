@@ -114,13 +114,13 @@ export function ubica(m, xs, ys) {
 
 // Las líneas no se triangulan. Cada tramo conserva el sentido del elemento
 // y sus dos valores locales, sin coser los extremos de barras adyacentes.
-export function* tramos({ lineas, xy }, z) {
+export function* tramos({ lineas, xy, entidades }, z) {
   for (let i = 0; i < lineas?.length; i += 2) {
     const a = lineas[i], b = lineas[i + 1];
     if (z && !(Number.isFinite(z[a]) && Number.isFinite(z[b]))) continue;
     const x = xy[2 * a], y = xy[2 * a + 1], dx = xy[2 * b] - x, dy = xy[2 * b + 1] - y;
     const len = Math.hypot(dx, dy);
-    if (len > 0) yield { a, b, x, y, dx, dy, len };
+    if (len > 0) yield { a, b, x, y, dx, dy, len, pieza: entidades?.[i / 2] };
   }
 }
 
@@ -159,13 +159,20 @@ export function tiras(m, z) {
       nudos.get(k).push([i, fin]);
     }
   });
-  const vuelta = t => ({ a: t.b, b: t.a, x: m.xy[2*t.b], y: m.xy[2*t.b+1], dx: -t.dx, dy: -t.dy, len: t.len });
+  const vuelta = t => ({ a: t.b, b: t.a, x: m.xy[2*t.b], y: m.xy[2*t.b+1], dx: -t.dx, dy: -t.dy, len: t.len, pieza: t.pieza });
   const guarda = (l, invertir) => out.push(invertir ? l.map(vuelta).reverse() : l);
   const abierta = l => {
     const dx = m.xy[2*l.at(-1).b] - l[0].x, dy = m.xy[2*l.at(-1).b+1] - l[0].y;
     guarda(l, Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0);
   };
   const suave = (p, q) => p.dx * q.dx + p.dy * q.dy >= 0.866 * p.len * q.len;
+  // Dos piezas pueden tocarse en más de un punto. La tangencia es local.
+  const union = (a, b, nodo) => Math.min(a, b) + '/' + Math.max(a, b) + '/' + nodo;
+  const tangentes = new Set(m.uniones?.map(([a, b, x, y]) => union(a, b, x + ',' + y)));
+  function continua(p, q) {
+    if (p.pieza == null || q.pieza == null) return suave(p, q); // mapas antiguos
+    return p.pieza === q.pieza || tangentes.has(union(p.pieza, q.pieza, claveNodo(m, q.a)));
+  }
   let bordes;
   function esBorde(l) {
     if (!m.t?.length) return false;
@@ -186,7 +193,7 @@ export function tiras(m, z) {
     }
     if (!l.length) return;
     const ciclo = cerrada(m, l);
-    const esquina = ciclo ? l.findIndex((t, j) => !suave(l.at(j - 1), t)) : -1;
+    const esquina = ciclo ? l.findIndex((t, j) => !continua(l.at(j - 1), t)) : -1;
     if (ciclo && l.length > 2 && (esquina < 0 || esBorde(l))) {
       // En sentido horario la normal izquierda apunta hacia afuera.
       const { x, y } = l[0];
@@ -199,7 +206,7 @@ export function tiras(m, z) {
     let inicio = 0;
     for (let j = 1; j < cadena.length; j++) {
       const p = cadena[j - 1], q = cadena[j];
-      if (suave(p, q)) continue; // un arco mallado dobla un poco en cada nudo: sigue siendo una sola pieza
+      if (continua(p, q)) continue;
       abierta(cadena.slice(inicio, j));
       inicio = j;
     }

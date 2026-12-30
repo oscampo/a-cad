@@ -8,7 +8,8 @@ import { exportOnelab } from '../src/onelab.js';
 import { guardarFem } from '../src/femresult.js';
 import { textVars } from '../src/params.js';
 import { evalExpr } from '../src/expr.js';
-import { newDoc } from '../src/model.js';
+import { forma } from '../src/region.js';
+import { newDoc, addPoint, addLine, addArc } from '../src/model.js';
 
 const area = (l) => l.reduce((s, [x, y], i) => { const [a, b] = l[(i + 1) % l.length]; return s + (x * b - a * y) / 2; }, 0);
 const areas = (ls) => ls.reduce((s, l) => s + area(l), 0);
@@ -253,6 +254,36 @@ $EndElementNodeData
     const compresion = diagrama({ xy, lineas }, [-5, -5, 8, 8, 3, 3], 8);
     assert.ok(compresion.pts.some(([x, y]) => x === 0 && y === -5), 'la compresión sigue debajo al cerrar la armadura');
   }
+  // Dos barras casi alineadas siguen siendo piezas distintas. El mapa
+  // guardado conserva el tag geométrico aunque los nodos estén duplicados.
+  const posLineas = (nodos, elementos) => {
+    const n = nodos.length, m = elementos.length, ids = Array.from({ length: m }, (_, i) => i + 1);
+    return [
+      '$Nodes', '1 ' + n + ' 1 ' + n, '1 1 0 ' + n, nodos.map((_, i) => i + 1).join(' '),
+      ...nodos.map(([x, y]) => [x, y, 0].join(' ')), '$EndNodes',
+      '$Elements', [m, m, 1, m].join(' '),
+      ...elementos.map(([tag, a, b], i) => `1 ${tag} 1 1\n${i + 1} ${a} ${b}`), '$EndElements',
+      '$ElementNodeData', 1, '"campo"', 1, 0, 4, 0, 1, m, 0, '1 ' + m + ' 1 ' + m, '1 2 ' + m, ids.join(' '),
+      ...elementos.map(([, , , z]) => z + ' ' + z), '$EndElementNodeData'
+    ].join('\n');
+  };
+  const esbelta = posLineas([[0, 0], [0.02, 0.1], [0, 0.2]], [[9, 1, 2, 5], [70000, 2, 3, 8], [11, 3, 1, 3]]);
+  const guardado = JSON.parse(JSON.stringify(empacaMapas([{ i: 0, n: 1, partes: [esbelta, esbelta] }])));
+  const triangulo = mallaDe(guardado), valores = campoDe(guardado, 0)[0].v;
+  assert.deepEqual([...triangulo.entidades], [9, 70000, 11]);
+  const signosDe = (m, v) => diagrama(m, v, 8).tags.filter(t => t.text === '+');
+  const conjunto = diagrama(triangulo, valores, 8);
+  assert.equal(signosDe(triangulo, valores).length, 3);
+  for (let i = 0; i < 3; i++) {
+    const sola = { ...triangulo, lineas: triangulo.lineas.slice(2*i, 2*i+2), entidades: [triangulo.entidades[i]] };
+    assert.deepEqual(conjunto.pts.slice(5 * i, 5 * i + 4), diagrama(sola, valores, valores[2 * i]).pts, 'el lado de cada barra es el mismo que a solas');
+  }
+  delete guardado.malla.entidades;
+  assert.equal(signosDe(mallaDe(guardado), valores).length, 2, 'un mapa anterior conserva el criterio angular');
+  // Un arco de malla gruesa puede doblar más de 30° en un nodo interior.
+  const medioArco = posLineas([[0, 0], [1, 1], [2, 0]], [[1, 1, 2, 5], [2, 2, 3, 5]]);
+  const arco = empacaMapas([{ i: 0, n: 1, partes: [medioArco] }], [0, -1, -1]);
+  assert.equal(signosDe(mallaDe(arco), campoDe(arco, 0)[0].v).length, 1, 'dos curvas de Gmsh de un mismo arco');
   const partida = { xy: [...xy, 50, 0], lineas: [6, 1, 2, 3, 4, 5, 0, 6] };
   assert.equal(diagrama(partida, [5, 5, 8, 8, 3, 3, 5], 8).tags.filter(t => t.text === '+').length, 3, 'una barra subdividida conserva un solo signo');
   const nodos = [], cargas = [], vertices = [[0, 0], [100, 0], [50, 83.13]];
@@ -299,5 +330,43 @@ $EndElementNodeData
   const signos = diagrama({ xy: [0, 0, 100, 0], lineas: [0, 1] }, [-3, 1], 10).tags.slice(2); assert.deepEqual(signos.map((t) => t.text), ['−', '+']); assert.ok(signos[0].x < 75 && signos[0].y < 0 && signos[1].x > 75 && signos[1].y > 0, 'cada parte con su signo');
   assert.deepEqual(diagrama({ xy: [0, 0, 100, 0], lineas: [0, 1] }, [0, 0], 10).tags.map((t) => t.text), ['0']);
   assert.deepEqual(cortesLinea({ xy: [0, 0, 100, 0, 100, 0, 200, 0], lineas: [0, 1, 2, 3] }, [0, 10, 10, 20], 10).map((p) => p.slice(0, 2)), [[100, 0]], 'un nivel justo en un nodo se marca una vez');
+}
+// Las tangentes se obtienen del dibujo antes de elegir el paso de malla.
+{
+  const d = newDoc(), p = (x, y) => addPoint(d, x, y);
+  const a = p(0, 0), b = p(40, 0), c = p(40, 20), e = p(0, 20), o = p(40, 10), medio = p(50, 10);
+  const base = addLine(d, a, b), derecha = addArc(d, o, b, c, 10);
+  const ojal = [base, derecha, addLine(d, c, e), addArc(d, p(0, 10), e, a, 10)];
+  const cuartos = [addArc(d, o, b, medio, 10), addArc(d, o, medio, c, 10)];
+  const inclinada = addLine(d, p(0, 40 * Math.tan(25 * Math.PI / 180)), b);
+  const prepara = els => forma(d, { regs: [{ n: 'Perfil', dim: 1, els }], aM: 0.001, nombre: 'perfil', K: s => s, origen: { x: 0, y: 0 } });
+  const anillo = prepara(ojal), mitad = prepara(cuartos), lisa = prepara([base, derecha]), quiebre = prepara([inclinada, derecha]);
+  assert.equal(anillo.uniones.length, 4);
+  assert.equal(quiebre.uniones.length, 0);
+  for (const n of [4, 12, 24]) {
+    const semi = (x, s) => Array.from({ length: n + 1 }, (_, j) =>
+      [x + s * 10 * Math.sin(j * Math.PI / n), 10 - s * 10 * Math.cos(j * Math.PI / n)].map(v => +v.toFixed(9)));
+    const der = semi(40, 1), izq = semi(0, -1), recta = [[0, 0], [40, 0]];
+    function dibuja(f, ...partes) {
+      const xy = [], lineas = [], entidades = [];
+      partes.forEach(([tag, pts]) => {
+        for (let j = 1; j < pts.length; j++) {
+          lineas.push(xy.length / 2, xy.length / 2 + 1);
+          xy.push(...pts[j - 1], ...pts[j]);
+          entidades.push(f.piezas[tag]);
+        }
+      });
+      const { pts, tags } = diagrama({ xy, lineas, entidades, uniones: f.uniones }, Array(xy.length / 2).fill(1), 2);
+      return { signos: tags.filter(t => t.text === '+').length, puntas: pts.filter((_, i) => i % 5 === 1 || i % 5 === 2) };
+    }
+    const aro = dibuja(anillo, [1, recta], [2, der], [4, [[40, 20], [0, 20]]], [5, izq]);
+    assert.equal(aro.signos, 1);
+    assert.ok(aro.puntas.every(([x, y]) => Math.hypot(Math.max(0, -x, x - 40), y - 10) > 10), 'ojal hacia afuera');
+    const arco = dibuja(mitad, [1, der.slice(0, n / 2 + 1)], [2, der.slice(n / 2)]);
+    assert.equal(arco.signos, 1);
+    assert.ok(arco.puntas.every(([x, y]) => Math.hypot(x - 40, y - 10) < 10), 'sin salto entre cuartos');
+    assert.equal(dibuja(lisa, [1, recta], [2, der]).signos, 1);
+    assert.equal(dibuja(quiebre, [1, [[0, d.pts[d.lines[inclinada].a].y], [40, 0]]], [2, der]).signos, 2);
+  }
 }
 console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas y malla mixta');

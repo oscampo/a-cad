@@ -80,7 +80,7 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
       const a = l[i], n = e.arma(a.t, b.t).tipo === 'Line' ? 1 : 24, pol = Array.from({ length: n + 1 }, (_, k) => (k === 0 ? V[a.v] : k === n ? V[b.v] : e.en(a.t + ((b.t - a.t) * k) / n))), m = e.en((a.t + b.t) / 2), k = [a.v, b.v].sort((x, y) => x - y).join();
       const ya = (clave.get(k) ?? []).find((c) => dist(C[c].m, m) <= 4 * tol); if (ya !== undefined && rectas.has(id) && rectas.has(C[ya].el)) falla(`La barra ${nom(id)} está dibujada dos veces.`); if (ya !== undefined) return { c: ya, s: C[ya].a === a.v ? 1 : -1 };
       for (const [v, t] of [[a.v, a.t], [b.v, b.t]]) V[v].r = Math.min(V[v].r, e.en(t).r ?? Infinity);
-      const c = C.push({ el: id, a: a.v, b: b.v, pol, m, L: pol.slice(1).reduce((s, p, q) => s + dist(p, pol[q]), 0), caja: caja(pol), usada: false, ...e.arma(a.t, b.t) }) - 1; clave.set(k, [...(clave.get(k) ?? []), c]); return { c, s: 1 };
+      const c = C.push({ el: id, a: a.v, b: b.v, ta: a.t, tb: b.t, pol, m, L: pol.slice(1).reduce((s, p, q) => s + dist(p, pol[q]), 0), caja: caja(pol), usada: false, ...e.arma(a.t, b.t) }) - 1; clave.set(k, [...(clave.get(k) ?? []), c]); return { c, s: 1 };
     }));
   }
 
@@ -159,5 +159,37 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
   const geo = [`// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros, desde el origen del modelo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
     ...pts, ...curv, ...sup, ...dentroS, ...per, ...(una.length ? [`Transfinite Curve {${una.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
-  return { geo, datos, avisos, tam, V, co, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  // Índice de curva Gmsh (desde 1) → pieza original. Una curva del dibujo
+  // puede requerir varios arcos en .geo. El signo distingue curvas de rectas.
+  const piezas = [0], primera = new Map();
+  for (const c of C) {
+    if (!primera.has(c.el)) primera.set(c.el, c.tipo === 'Line' ? piezas.length : -piezas.length);
+    piezas.push(primera.get(c.el));
+  }
+  // En cada extremo, la tangente apunta hacia el interior de la pieza.
+  // Una unión suave tiene dos tangentes opuestas. Evaluarlas antes de mallar.
+  const extremos = V.map(() => []), uniones = [];
+  C.forEach((c, i) => {
+    const e = E.get(c.el), pieza = piezas[i + 1];
+    for (const fin of [false, true]) {
+      const v = fin ? c.b : c.a, p = V[v];
+      const q = c.med ? c.med[fin ? 1 : 0] : V[fin ? c.a : c.b];
+      const d = e.tangente ? e.tangente(fin ? c.tb : c.ta) : { x: q.x - p.x, y: q.y - p.y };
+      const largo = Math.hypot(d.x, d.y);
+      if (!largo) continue;
+      const factor = (fin && e.tangente ? -1 : 1) / largo;
+      extremos[v].push({ pieza, x: d.x * factor, y: d.y * factor });
+    }
+  });
+  extremos.forEach((lista, v) => {
+    for (let j = 1; j < lista.length; j++) for (let k = 0; k < j; k++) {
+      const a = lista[j], b = lista[k];
+      if (a.pieza === b.pieza || (a.pieza > 0 && b.pieza > 0)) continue;
+      if (Math.hypot(a.x + b.x, a.y + b.y) > 1e-6) continue;
+      // Mismas coordenadas que en .geo, en mm Float32 como en el mapa.
+      const [x, y] = co(V[v]).map(t => Math.fround(Number(num(t)) * 1000));
+      uniones.push([a.pieza, b.pieza, x, y]);
+    }
+  });
+  return { geo, piezas, uniones, datos, avisos, tam, V, co, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }
