@@ -8,7 +8,8 @@ import { exportOnelab } from '../src/onelab.js';
 import { guardarFem } from '../src/femresult.js';
 import { textVars } from '../src/params.js';
 import { evalExpr } from '../src/expr.js';
-import { newDoc } from '../src/model.js';
+import { forma } from '../src/region.js';
+import { newDoc, addPoint, addLine, addArc } from '../src/model.js';
 
 const area = (l) => l.reduce((s, [x, y], i) => { const [a, b] = l[(i + 1) % l.length]; return s + (x * b - a * y) / 2; }, 0);
 const areas = (ls) => ls.reduce((s, l) => s + area(l), 0);
@@ -329,5 +330,43 @@ $EndElementNodeData
   const signos = diagrama({ xy: [0, 0, 100, 0], lineas: [0, 1] }, [-3, 1], 10).tags.slice(2); assert.deepEqual(signos.map((t) => t.text), ['−', '+']); assert.ok(signos[0].x < 75 && signos[0].y < 0 && signos[1].x > 75 && signos[1].y > 0, 'cada parte con su signo');
   assert.deepEqual(diagrama({ xy: [0, 0, 100, 0], lineas: [0, 1] }, [0, 0], 10).tags.map((t) => t.text), ['0']);
   assert.deepEqual(cortesLinea({ xy: [0, 0, 100, 0, 100, 0, 200, 0], lineas: [0, 1, 2, 3] }, [0, 10, 10, 20], 10).map((p) => p.slice(0, 2)), [[100, 0]], 'un nivel justo en un nodo se marca una vez');
+}
+// Las tangentes se obtienen del dibujo antes de elegir el paso de malla.
+{
+  const d = newDoc(), p = (x, y) => addPoint(d, x, y);
+  const a = p(0, 0), b = p(40, 0), c = p(40, 20), e = p(0, 20), o = p(40, 10), medio = p(50, 10);
+  const base = addLine(d, a, b), derecha = addArc(d, o, b, c, 10);
+  const ojal = [base, derecha, addLine(d, c, e), addArc(d, p(0, 10), e, a, 10)];
+  const cuartos = [addArc(d, o, b, medio, 10), addArc(d, o, medio, c, 10)];
+  const inclinada = addLine(d, p(0, 40 * Math.tan(25 * Math.PI / 180)), b);
+  const prepara = els => forma(d, { regs: [{ n: 'Perfil', dim: 1, els }], aM: 0.001, nombre: 'perfil', K: s => s, origen: { x: 0, y: 0 } });
+  const anillo = prepara(ojal), mitad = prepara(cuartos), lisa = prepara([base, derecha]), quiebre = prepara([inclinada, derecha]);
+  assert.equal(anillo.uniones.length, 4);
+  assert.equal(quiebre.uniones.length, 0);
+  for (const n of [4, 12, 24]) {
+    const semi = (x, s) => Array.from({ length: n + 1 }, (_, j) =>
+      [x + s * 10 * Math.sin(j * Math.PI / n), 10 - s * 10 * Math.cos(j * Math.PI / n)].map(v => +v.toFixed(9)));
+    const der = semi(40, 1), izq = semi(0, -1), recta = [[0, 0], [40, 0]];
+    function dibuja(f, ...partes) {
+      const xy = [], lineas = [], entidades = [];
+      partes.forEach(([tag, pts]) => {
+        for (let j = 1; j < pts.length; j++) {
+          lineas.push(xy.length / 2, xy.length / 2 + 1);
+          xy.push(...pts[j - 1], ...pts[j]);
+          entidades.push(f.piezas[tag]);
+        }
+      });
+      const { pts, tags } = diagrama({ xy, lineas, entidades, uniones: f.uniones }, Array(xy.length / 2).fill(1), 2);
+      return { signos: tags.filter(t => t.text === '+').length, puntas: pts.filter((_, i) => i % 5 === 1 || i % 5 === 2) };
+    }
+    const aro = dibuja(anillo, [1, recta], [2, der], [4, [[40, 20], [0, 20]]], [5, izq]);
+    assert.equal(aro.signos, 1);
+    assert.ok(aro.puntas.every(([x, y]) => Math.hypot(Math.max(0, -x, x - 40), y - 10) > 10), 'ojal hacia afuera');
+    const arco = dibuja(mitad, [1, der.slice(0, n / 2 + 1)], [2, der.slice(n / 2)]);
+    assert.equal(arco.signos, 1);
+    assert.ok(arco.puntas.every(([x, y]) => Math.hypot(x - 40, y - 10) < 10), 'sin salto entre cuartos');
+    assert.equal(dibuja(lisa, [1, recta], [2, der]).signos, 1);
+    assert.equal(dibuja(quiebre, [1, [[0, d.pts[d.lines[inclinada].a].y], [40, 0]]], [2, der]).signos, 2);
+  }
 }
 console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas y malla mixta');

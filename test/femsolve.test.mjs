@@ -194,3 +194,20 @@ console.log('ok  femsolve: Harmonic, Transient, Modes e Iterate');
   assert.equal(v([0, '0'], [1, '0']), false); // sin carga
 }
 console.log('ok  femsolve: sistema sin solución única');
+
+// Tras abrir un .acad de la versión 2, solo los mapas lineales se regeneran.
+for (const nombre of ['grua-1d', 'placa-fem']) {
+  const a = ejemplo(nombre), datos = preparar(a), ws = [];
+  const valores = Object.fromEntries(datos.calculo.salidas.map(s => [s.nm, 1]));
+  guardarFem(a, datos, datos, valores, {}, { version: 2, campos: {} });
+  const abierto = JSON.parse(JSON.stringify(a));
+  const mot = motorFem({ documento: () => abierto, ocupado: () => false, actualizar() {}, avisar: assert.fail,
+    crear() { const w = { terminate() {}, postMessage() {} }; ws.push(w); return w; } });
+  mot.revisar();
+  assert.equal(ws.length, nombre === 'grua-1d' ? 1 : 0);
+  if (ws.length) {
+    ws[0].onmessage({ data: { valores, mapas: { version: 3, campos: {} } } });
+    mot.revisar();
+    assert.equal(ws.length, 1, 'el mapa actualizado se reutiliza');
+  }
+}

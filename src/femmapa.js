@@ -30,10 +30,11 @@ export function leePos(s) {
 const a64 = (a) => { const b = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
 const de64 = (s, T) => new T(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
 const HUECO = -32768;
+export const VERSION_MAPAS = 3;
 export const TOPE = 3e6; // letras: un .acad no debe crecer sin fin por una malla muy fina
 
 // lista: [{ i, partes: [texto .pos de cada componente], n }] -> { malla, campos: { [i]: … } }. lo y hi son los extremos sin promediar, los mismos que da max( ).
-export function empacaMapas(lista, piezas) {
+export function empacaMapas(lista, piezas, uniones) {
   const id = new Map(), xy = [], tris = [], lineas = [], entidades = [], ya = new Set(), campos = {};
   const vert = (r, p) => { const k = r + ':' + p[0] + ':' + p[1]; let v = id.get(k); if (v === undefined) { id.set(k, v = xy.length / 2); xy.push(p[0] * 1000, p[1] * 1000); } return v; };
   const crudos = [];
@@ -80,6 +81,7 @@ export function empacaMapas(lista, piezas) {
   const malla = { n: N, xy: a64(Float32Array.from(xy)), t: a64(Indices.from(tris)) };
   if (lineas.length) {
     malla.lineas = a64(Indices.from(lineas));
+    if (uniones?.length) malla.uniones = uniones;
     malla.entidades = a64(Int32Array.from(entidades));
   }
   const r = { malla, campos };
@@ -88,6 +90,6 @@ export function empacaMapas(lista, piezas) {
 
 export function mallaDe({ malla: m }) {
   const Indices = m.n < 65536 ? Uint16Array : Uint32Array;
-  return { n: m.n, xy: de64(m.xy, Float32Array), t: de64(m.t, Indices), lineas: de64(m.lineas || '', Indices), entidades: de64(m.entidades || '', Int32Array) };
+  return { n: m.n, uniones: m.uniones, xy: de64(m.xy, Float32Array), t: de64(m.t, Indices), lineas: de64(m.lineas || '', Indices), entidades: de64(m.entidades || '', Int32Array) };
 }
 export const campoDe = (mapas, i) => mapas.campos[i].map(({ lo, hi, v, real }) => ({ lo, hi, v: real ? de64(v, Float64Array) : Float64Array.from(de64(v, Int16Array), (q) => (q === HUECO ? NaN : lo + (q + 32767) / 65534 * (hi - lo))) }));

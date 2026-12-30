@@ -166,8 +166,13 @@ export function tiras(m, z) {
     guarda(l, Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0);
   };
   const suave = (p, q) => p.dx * q.dx + p.dy * q.dy >= 0.866 * p.len * q.len;
-  // En los mapas antiguos solo conocemos el ángulo entre elementos.
-  const continua = (p, q) => p.pieza == null || q.pieza == null ? suave(p, q) : p.pieza === q.pieza;
+  // Dos piezas pueden tocarse en más de un punto. La tangencia es local.
+  const union = (a, b, nodo) => Math.min(a, b) + '/' + Math.max(a, b) + '/' + nodo;
+  const tangentes = new Set(m.uniones?.map(([a, b, x, y]) => union(a, b, x + ',' + y)));
+  function continua(p, q) {
+    if (p.pieza == null || q.pieza == null) return suave(p, q); // mapas antiguos
+    return p.pieza === q.pieza || tangentes.has(union(p.pieza, q.pieza, claveNodo(m, q.a)));
+  }
   let bordes;
   function esBorde(l) {
     if (!m.t?.length) return false;
@@ -189,9 +194,7 @@ export function tiras(m, z) {
     if (!l.length) return;
     const ciclo = cerrada(m, l);
     const esquina = ciclo ? l.findIndex((t, j) => !continua(l.at(j - 1), t)) : -1;
-    // También un aro hecho de varios arcos tangentes se orienta como unidad.
-    const aro = ciclo && l.every((t, j) => t.pieza < 0 && suave(l.at(j - 1), t));
-    if (ciclo && l.length > 2 && (esquina < 0 || aro || esBorde(l))) {
+    if (ciclo && l.length > 2 && (esquina < 0 || esBorde(l))) {
       // En sentido horario la normal izquierda apunta hacia afuera.
       const { x, y } = l[0];
       const area2 = l.reduce((s, t) => s + (t.x - x) * t.dy - (t.y - y) * t.dx, 0);
