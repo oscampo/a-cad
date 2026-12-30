@@ -245,12 +245,41 @@ $EndElementNodeData
       assert.deepEqual(tags.slice(2).map(t => t.text).sort(), ['+', '−'], 'un signo por zona aunque atraviese el inicio del aro');
     }
   }
+  const xy = [0, 0, 100, 0, 100, 0, 50, 80, 50, 80, 0, 0];
+  for (const lineas of [[0, 1, 2, 3], [0, 1, 2, 3, 4, 5], [5, 4, 1, 0, 2, 3]]) {
+    const traccion = diagrama({ xy, lineas }, [5, 5, 8, 8, 3, 3], 8);
+    assert.equal(traccion.tags.filter(t => t.text === '+').length, lineas.length / 2);
+    assert.ok(traccion.tags.some(t => t.text === '+' && t.x === 25 && t.y === 2.5));
+    const compresion = diagrama({ xy, lineas }, [-5, -5, 8, 8, 3, 3], 8);
+    assert.ok(compresion.pts.some(([x, y]) => x === 0 && y === -5), 'la compresión sigue debajo al cerrar la armadura');
+  }
+  const partida = { xy: [...xy, 50, 0], lineas: [6, 1, 2, 3, 4, 5, 0, 6] };
+  assert.equal(diagrama(partida, [5, 5, 8, 8, 3, 3, 5], 8).tags.filter(t => t.text === '+').length, 3, 'una barra subdividida conserva un solo signo');
+  const nodos = [], cargas = [], vertices = [[0, 0], [100, 0], [50, 83.13]];
+  vertices.forEach(([x, y], i) => {
+    const [u, v] = vertices[(i + 1) % 3];
+    for (let j = 0; j < 100; j++) for (const k of [j, j + 1]) {
+      nodos.push(x + (u - x) * k / 100, y + (v - y) * k / 100);
+      cargas.push([5, 8, 3][i]);
+    }
+  });
+  const fina = { xy: Float32Array.from(nodos), lineas: cargas.map((_, i) => i) };
+  assert.equal(diagrama(fina, cargas, 8).tags.filter(t => t.text === '+').length, 3, 'tres barras con 100 elementos cada una en Float32');
+  for (const orden of [[0, 1, 3, 2], [3, 2, 0, 1]]) {
+    assert.ok(lados([[0, 0], [100, 0], [0, 0], [100, 0]], [1, 1, 1, 1], orden).every(([, y]) => y === 10), 'barras superpuestas');
+  }
   const cuadrado = [[0, 0], [100, 0], [100, 0], [100, 100], [100, 100], [0, 100], [0, 100], [0, 0]];
   for (const orden of [[0, 1, 2, 3, 4, 5, 6, 7], [5, 4, 0, 1, 7, 6, 3, 2]]) {
-    const fuera = lados(cuadrado, Array(8).fill(1), orden);
+    const marco = { xy: cuadrado.flat(), lineas: orden };
+    assert.equal(diagrama(marco, Array(8).fill(1), 10).tags.filter(t => t.text === '+').length, 4);
+    const ajena = { ...marco, xy: [...marco.xy, 200, 0, 300, 0, 200, 100], t: [8, 9, 10] };
+    assert.equal(diagrama(ajena, Array(8).fill(1), 10).tags.filter(t => t.text === '+').length, 4);
+    const placa = { ...marco, xy: [...marco.xy, 0, 0, 100, 0, 100, 100, 0, 100], t: [8, 9, 10, 8, 10, 11] };
+    const puntas = signo => diagrama(placa, Array(8).fill(signo), 10).pts.filter((_, i) => i % 5 === 1 || i % 5 === 2);
+    const fuera = puntas(1);
     assert.equal(fuera.length, 8);
     assert.ok(fuera.every(([x, y]) => x < 0 || x > 100 || y < 0 || y > 100), 'positivo hacia afuera en las cuatro aristas');
-    const dentro = lados(cuadrado, Array(8).fill(-1), orden);
+    const dentro = puntas(-1);
     assert.ok(dentro.every(([x, y]) => x >= 0 && x <= 100 && y >= 0 && y <= 100), 'negativo hacia adentro');
   }
   assert.deepEqual(lados([[0, 100], [0, 0], [100, 0]], [1, 1, 1], [0, 1, 1, 2]),

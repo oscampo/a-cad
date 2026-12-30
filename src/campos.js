@@ -88,12 +88,16 @@ export function nivel(m, z, c) { // la curva z = c, como polilíneas
   return stitch(segs);
 }
 // El borde de cada región: los lados que son de un solo triángulo. En una frontera entre regiones salen dos veces, y se dibuja uno.
-export function borde(m, xy = m.xy) {
-  const { t } = m, lados = new Map(), segs = [], ya = new Set();
-  for (let i = 0; i < t.length; i += 3) for (let k = 0; k < 3; k++) { const a = t[i + k], b = t[i + (k + 1) % 3], q = a < b ? a * m.n + b : b * m.n + a; lados.set(q, lados.has(q) ? 0 : 1); }
+const claveLado = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+function ladosBorde(m, xy) {
+  const { t, n = m.xy.length / 2 } = m, lados = new Map(), segs = [], ya = new Set();
+  for (let i = 0; i < t.length; i += 3) for (let k = 0; k < 3; k++) { const a = t[i + k], b = t[i + (k + 1) % 3], q = a < b ? a * n + b : b * n + a; lados.set(q, lados.has(q) ? 0 : 1); }
   const p = (v) => [xy[2 * v], xy[2 * v + 1], m.xy[2 * v] + ',' + m.xy[2 * v + 1]];
-  for (const [q, s] of lados) { if (!s) continue; const a = p(Math.floor(q / m.n)), b = p(q % m.n), k = a[2] < b[2] ? a[2] + '|' + b[2] : b[2] + '|' + a[2]; if (!ya.has(k)) { ya.add(k); segs.push({ a, b }); } }
-  return stitch(segs);
+  for (const [q, s] of lados) { if (!s) continue; const a = p(Math.floor(q / n)), b = p(q % n), k = claveLado(a[2], b[2]); if (!ya.has(k)) { ya.add(k); segs.push({ a, b }); } }
+  return segs;
+}
+export function borde(m, xy = m.xy) {
+  return stitch(ladosBorde(m, xy));
 }
 // Para cada punto de una rejilla, el triángulo donde cae y sus pesos: null fuera de la malla.
 export function ubica(m, xs, ys) {
@@ -144,8 +148,8 @@ export function bandasLinea(m, z, L, colores) {
 const claveNodo = (m, i) => m.xy[2 * i] + ',' + m.xy[2 * i + 1];
 const cerrada = (m, l) => claveNodo(m, l[0].a) === claveNodo(m, l.at(-1).b);
 
-// Primero se recorre la conectividad, sin cortar en esquinas. Solo las
-// cadenas abiertas se separan al doblar más de 30°.
+// Un cierre puede ser una armadura. Solo orientamos hacia afuera los
+// anillos suaves y los polígonos que coinciden con un borde de superficie.
 export function tiras(m, z) {
   const T = Array.from(tramos(m, z)), nudos = new Map(), out = [];
   T.forEach((t, i) => {
@@ -161,6 +165,22 @@ export function tiras(m, z) {
     const dx = m.xy[2*l.at(-1).b] - l[0].x, dy = m.xy[2*l.at(-1).b+1] - l[0].y;
     guarda(l, Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0);
   };
+  const suave = (p, q) => p.dx * q.dx + p.dy * q.dy >= 0.866 * p.len * q.len;
+  function alineados(p, q) {
+    // La malla guarda coordenadas Float32. Comparar la distancia del nudo
+    // a la recta con el error de redondeo, que no depende del paso de malla.
+    const dx = p.dx + q.dx, dy = p.dy + q.dy;
+    const ex = Math.max(Math.abs(p.x), Math.abs(q.x), Math.abs(q.x + q.dx));
+    const ey = Math.max(Math.abs(p.y), Math.abs(q.y), Math.abs(q.y + q.dy));
+    return Math.abs(p.dx * dy - p.dy * dx) <= 2 ** -22 * (ex * Math.abs(dy) + ey * Math.abs(dx));
+  }
+  let bordes;
+  function esBorde(l) {
+    if (!m.t?.length) return false;
+    // Los nodos 1D y 2D tienen índices distintos aun cuando coinciden.
+    bordes ??= new Set(ladosBorde(m, m.xy).map(({ a, b }) => claveLado(a[2], b[2])));
+    return l.every(t => bordes.has(claveLado(claveNodo(m, t.a), claveNodo(m, t.b))));
+  }
   const usado = new Set();
   function recorre(i, fin) {
     const l = [];
@@ -173,21 +193,25 @@ export function tiras(m, z) {
       [i, fin] = vecinos[0][0] === i ? vecinos[1] : vecinos[0];
     }
     if (!l.length) return;
-    if (cerrada(m, l)) {
+    const ciclo = cerrada(m, l);
+    const esquina = ciclo ? l.findIndex((t, j) => !suave(l.at(j - 1), t)) : -1;
+    if (ciclo && l.length > 2 && (esquina < 0 || esBorde(l))) {
       // En sentido horario la normal izquierda apunta hacia afuera.
       const { x, y } = l[0];
       const area2 = l.reduce((s, t) => s + (t.x - x) * t.dy - (t.y - y) * t.dx, 0);
       guarda(l, area2 > 0);
       return;
     }
+    // Empezar en una esquina para no partir una barra mallada en dos.
+    const cadena = esquina > 0 ? l.slice(esquina).concat(l.slice(0, esquina)) : l;
     let inicio = 0;
-    for (let j = 1; j < l.length; j++) {
-      const p = l[j - 1], q = l[j];
-      if (p.dx * q.dx + p.dy * q.dy > 0.866 * p.len * q.len) continue;
-      abierta(l.slice(inicio, j));
+    for (let j = 1; j < cadena.length; j++) {
+      const p = cadena[j - 1], q = cadena[j];
+      if (suave(p, q) && (!ciclo || alineados(p, q))) continue;
+      abierta(cadena.slice(inicio, j));
       inicio = j;
     }
-    abierta(l.slice(inicio));
+    abierta(cadena.slice(inicio));
   }
   // Desde extremos y bifurcaciones primero. Solo quedan anillos aislados.
   for (const vecinos of nudos.values()) if (vecinos.length !== 2) {
