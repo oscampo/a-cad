@@ -1,4 +1,4 @@
-<!-- es: 5bf5b090b2 -->
+<!-- es: 1955a3263a -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -235,7 +235,7 @@ This is experimental. Below the model write `S:femsolve(m)=`, where `m` is your 
 - Read the results as you asked for them in the `FEModel` list: `S.u(B)=`, `S.N_{BA}=` or `S.max(vm)=`. `S.time=` gives the seconds it took.
 - The first time it downloads the engine, about 8 MB. After that it works offline.
 - Maps are shown in a graph: `Map(S.vm)` for colors and `Arrows(S.u)` for arrows. Read [Color maps and arrows](09-simulaciones-graficas.md#color-maps-and-arrows). They are saved with the drawing.
-- Each drawing solves a single model. [Open the example](../../ejemplos/placa-fem.acad).
+- You can solve several models in a drawing with distinct names, for example `S1:femsolve(m1)=` and `S2:femsolve(m2)=`. A-CAD solves one at a time. Identical calls share a result. Removing its last call removes that result from the saved drawing. [Open the example](../../ejemplos/placa-fem.acad).
 - A calculation longer than 5 minutes is stopped. To stop it earlier, delete that line.
 
 ### What the drawing needs
@@ -264,7 +264,7 @@ This section and the next one explain bars. What changes for a plate is in [Plat
 - A support only counts if it is in the list of `FEModel`. If you define one and leave it out, the app warns you when exporting.
 - The scale is compared with the dimensions. If they disagree, nothing is exported.
 - `ε(u)` is the stretch of the bar per unit length. The equation also accepts temperature (`ε(u)-α*ΔT`), springs (`k*u(B)*w(B)`), distributed weight (`int_(Barras) (-q*w_y)`) and elastic support (`int_(Barras) (c*u*w)`).
-- The data have the values they had where `FEModel` was defined. There is only one model per drawing.
+- The data have the values they had where `FEModel` was defined. Exporting an ONELAB ZIP still requires a single model.
 
 ### The origin of the model
 

@@ -2,19 +2,17 @@
 // un cambio. La vista previa de un texto y los redibujos no arrancan workers.
 import { VERSION_MAPAS } from './femmapa.js';
 import { textVars } from './params.js';
-import { exportOnelab } from './onelab.js';
-import { haySalidaFem, guardarFem, firmaFem, marcarFallo, falloFem, leerFem } from './femresult.js';
+import { depurarFem, limpiarFallos, salidaDe, guardarFem, marcarFallo, falloFem, leerFem } from './femresult.js';
 
-function vigente(doc, datos) {
+function vigente(salida, datos) {
   // Los mapas anteriores carecen de la identidad o tangencia de las piezas 1D.
-  if (doc.salidaFem?.mapas?.version !== VERSION_MAPAS && datos.resultados.some(r => r.campo?.lineal)) return null;
-  try { return doc.salidaFem?.mapas || !datos.resultados.some((r) => r.campo) ? leerFem(datos, doc.salidaFem) : null; } // guardado antes de que hubiera mapas: se calcula otra vez
+  if (salida?.mapas?.version !== VERSION_MAPAS && datos.resultados.some(r => r.campo?.lineal)) return null;
+  try { return salida?.mapas || !datos.resultados.some((r) => r.campo) ? leerFem(datos, salida) : null; } // guardado antes de que hubiera mapas: se calcula otra vez
   catch { return null; }
 }
 
-function sigueIgual(doc, firma) {
-  try { return firmaFem(exportOnelab(doc, 'modelo', { resolver: true })) === firma; }
-  catch { return false; }
+function pedidos(doc) {
+  return textVars(doc).solicitudes ?? new Map();
 }
 
 export const LIMITE = 5; // minutos: un modelo enorme, o un dibujo ajeno, no debe dejar el equipo calculando sin fin
@@ -28,26 +26,14 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
     const doc = documento();
     if (activo && activo.doc !== doc) detener();
     if (ocupado()) { timer = setTimeout(revisar, 250); return; }
-    const solicitud = textVars(doc).fem;
-    if (!solicitud) { detener(); return; }
-    let datos;
-    try {
-      datos = exportOnelab(doc, 'modelo', { resolver: true });
-      if (!haySalidaFem(datos)) throw Error('Pide un valor o un mapa compatible en FEModel.');
-    } catch (e) {
-      detener();
-      if (falloFem(doc)?.error !== e.message) {
-        marcarFallo(doc, solicitud, e.message);
-        actualizar();
-      }
-      avisar(e.message);
-      return;
-    }
-    const firma = firmaFem(datos);
-    if (activo?.firma === firma) return;
+    const solicitudes = pedidos(doc);
+    depurarFem(doc, solicitudes);
+    limpiarFallos(doc, solicitudes);
+    if (activo && solicitudes.has(activo.firma)) return;
     detener();
-    if (vigente(doc, datos) || falloFem(doc)?.firma === firma) return;
-    marcarFallo(doc, datos, null);
+    const pendiente = [...solicitudes].find(([f, d]) => !falloFem(doc, f) && !vigente(salidaDe(doc, f), d));
+    if (!pendiente) return;
+    const [firma, datos] = pendiente;
     const tarea = { doc, datos, firma };
     activo = tarea;
     function terminar(res) {
@@ -56,19 +42,16 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
       if (ocupado()) { setTimeout(() => terminar(res), 250); return; }
       detener();
       // No aplicar una respuesta anterior a una edición, aunque llegue durante la espera.
-      if (!textVars(doc).fem) return;
-      let actual;
-      try { actual = exportOnelab(doc, 'modelo', { resolver: true }); }
-      catch { return; }
-      if (firmaFem(actual) !== firma) { programar(); return; }
+      const actual = pedidos(doc).get(firma);
+      if (!actual) { programar(); return; }
       try {
         if (res.error) throw Error(res.error);
         guardarFem(doc, datos, actual, res.valores, res.metricas, res.mapas);
         const deshacer = acomodar();
-        if (deshacer && !sigueIgual(documento(), firma)) { // sin este corte volvería a calcular sin fin
+        if (deshacer && !pedidos(documento()).has(firma)) { // sin este corte volvería a calcular sin fin
           deshacer();
           const d = documento();
-          delete d.salidaFem;
+          depurarFem(d, new Set([...pedidos(d).keys()].filter(f => f !== firma)));
           marcarFallo(d, datos, LAZO);
           avisar(LAZO);
         }
@@ -77,6 +60,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
         avisar(e.message);
       }
       actualizar();
+      if (solicitudes.size > 1 || pedidos(documento()).size > 1) programar();
     }
     try {
       const worker = crear();
@@ -90,7 +74,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
   }
   function programar() {
     clearTimeout(timer);
-    if (!activo && !Object.values(documento().texts).some(t => /femsolve\s*\(/.test(t.text))) return;
+    if (!activo && !documento().salidaFem && !Object.values(documento().texts).some(t => /femsolve\s*\(/.test(t.text))) return;
     timer = setTimeout(revisar, 180);
   }
   return { programar, revisar };
