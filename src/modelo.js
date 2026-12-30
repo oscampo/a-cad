@@ -38,7 +38,7 @@ let MALOS = new Set();
 const noRec = (n) => falla(MALOS.has(X.normName(n)) ? `«${n}» tiene un error: corrígelo primero` : `No reconozco «${n}» (no hay una variable con ese nombre)`);
 
 // ---- 1. Los objetos
-const OBJ = ['UnknownFun', 'TestFun', 'FEModel', 'RegionFun', 'InfiniteShell', 'Steady', 'Harmonic', 'Transient', 'Modes', 'Iterate'], INI = /^\s*(UnknownFun|Unknown|TestFun|FEModel|RegionFun|InfiniteShell|Steady|Harmonic|Transient|Modes|Iterate)\s*\(/i; // «Unknown» fue el nombre de UnknownFun por unas horas: se reconoce para decirlo
+const OBJ = ['Mesh', 'UnknownFun', 'TestFun', 'FEModel', 'RegionFun', 'InfiniteShell', 'Steady', 'Harmonic', 'Transient', 'Modes', 'Iterate'], INI = /^\s*(Mesh|UnknownFun|Unknown|TestFun|FEModel|RegionFun|InfiniteShell|Steady|Harmonic|Transient|Modes|Iterate)\s*\(/i; // «Unknown» fue el nombre de UnknownFun por unas horas: se reconoce para decirlo
 export const isModelo = (v) => v?.gen?.nat === true && v.gen.cls === 'FEModel';
 export const hasModelo = (expr) => /^\s*FEModel\s*\(/.test(String(expr ?? ''));
 // Lo que cambia la lectura de un modelo y no esta en el texto: que cotas son la magnitud de una flecha, y que rellenos hay (para la memoria de tvars.js)
@@ -64,6 +64,24 @@ export function modelDef(doc, expr, cur, malos, name = 'u') {
   if (!cls) falla(`«${ini[1]}» ahora se llama «UnknownFun», por ejemplo u:${EJ.UnknownFun}`);
   if (cls !== ini[1]) falla(`«${ini[1]}» se escribe «${cls}»: las mayúsculas cuentan.`);
   const obj = (f, mas) => ({ str: expr.trim(), gen: { k: 'ob', cls, nat: true, f, arg: a.map((x) => x.trim()), ...mas } });
+  if (cls === 'Mesh') {
+    const lista = s => wholeBracket(s) ? splitArgs(s.slice(1, -1), true) : [s];
+    if (a.length !== 2 || !a.every(Boolean)) falla("Usa Mesh(Placa; 5'mm) o Mesh(Viga; Divisions(20)).");
+    const zonas = lista(a[0]), medidas = lista(a[1]);
+    if (zonas.length !== medidas.length) falla('Mesh necesita una medida por cada zona.');
+    const reglas = zonas.map((zona, i) => {
+      const div = /^Divisions\s*\((.*)\)$/s.exec(medidas[i]);
+      const { value, dim } = X.evalExpr(div ? div[1] : medidas[i], { vars: cur });
+      if (div) {
+        if (dim || !Number.isSafeInteger(value) || value < 1) falla('Divisions necesita un entero positivo sin unidad.');
+        return { zona, divisiones: value };
+      }
+      if (dim?.[0] !== 1 || dim.slice(1).some(Boolean) || !Number.isFinite(value) || value <= 0)
+        falla("Mesh necesita una longitud positiva con unidad, por ejemplo 5'mm. Para dividir una línea usa Divisions(20).");
+      return { zona, longitud: value };
+    });
+    return obj({ regions: { str: a[0] }, sizes: { str: a[1] } }, { reglas });
+  }
   if (OBJ_GEN.includes(cls)) { if (!a.length || !a[0]) falla(`${cls} necesita sus datos entre paréntesis.`); return obj(Object.fromEntries(a.map((x, i) => [`arg${i + 1}`, { str: x.trim() }]))); }
   if (cls === 'UnknownFun') {
     if (a.length < 2 || a.length > 3 || !a[0] || !a[1]) falla(`UnknownFun lleva la región y la unidad, por ejemplo u:${EJ.UnknownFun}`);
@@ -86,7 +104,7 @@ export function modelDef(doc, expr, cur, malos, name = 'u') {
 }
 // «N:E_{al}*ε(u)» con un solo «:»: el evaluador no sabe qué es ε(u) y su motivo despista. Devuelve el motivo real, o null si la definicion no usa una incógnita.
 export function modelHint(name, expr, cur) {
-  if (INI.test(expr)) return null;
+  if (INI.test(expr) || /^\s*femsolve\s*\(/.test(expr)) return null;
   for (const t of String(expr).match(/[\p{L}_][\p{L}\p{N}_]*/gu) || []) for (const n of [t, t.replace(/_[xy]$/, '')]) {
     if (own(cur, n) && cur[n].gen?.nat && cur[n].gen.cls !== 'FEModel') return `«${n}» todavía no tiene un valor. Una fórmula con ella se define con dos veces «:», así: ${name}::${String(expr).trim()}`;
   }

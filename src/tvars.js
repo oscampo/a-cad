@@ -921,17 +921,19 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
     else if (e.params) val = { fn: { params: e.params, ...(e.fvars ? { fvars: e.fvars } : {}), body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib, ...(e.scope ? { scope: true } : {}) } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
-        const llamada = !e.script && !e.pick && !e.unit && !('femsolve' in cur) && /^femsolve\s*\(\s*([^()\s;,]+)\s*\)$/.exec(e.expr.trim());
+        const llamada = !e.script && !e.pick && !e.unit && !('femsolve' in cur) && /^femsolve\s*\(\s*([^()\s;,]+)\s*(?:[;,]\s*([^()\s;,]+)\s*)?\)$/.exec(e.expr.trim());
         let solucion;
         if (llamada) {
           const modelo = normName(llamada[1]);
+          const malla = llamada[2] && cur[normName(llamada[2])]?.gen;
+          if (llamada[2] && malla?.cls !== 'Mesh') throw Error('El segundo argumento de femsolve debe ser una malla definida con Mesh.');
           if (!isModelo(cur[modelo])) throw Error('femsolve necesita un FEModel definido antes en el dibujo.');
           if (!st.models.has(modelo)) throw Error('Usa el nombre de la definición de FEModel.');
           st.antesFem ??= new Map(st.errs); // los errores de lo que va antes: los únicos que importan para armar el modelo
           const previa = ultimaFem.lee(doc, e.name);
           if (previa) { st.solicitudes.set(firmaFem(previa.datos), previa.datos); solucion = previa.solucion; }
           else {
-            const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo));
+            const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo), undefined, undefined, malla?.reglas);
             if (!haySalidaFem(datos)) throw Error('Pide un valor o un mapa compatible en FEModel.');
             const choca = datos.resultados.find((r) => PROPIOS.includes(r.clave)); if (choca) throw Error(`El resultado «${choca.clave}» se llama como un atributo de femsolve: cámbiale el nombre.`);
             const firma = firmaFem(datos);

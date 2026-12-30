@@ -61,9 +61,9 @@ function revisaCotas(doc, escTxt, mide) {
 
 // Reutilizable al leer S:femsolve(m). No llama a textVars (ya estamos leyendo el texto).
 // El cálculo interno mantiene un idioma fijo aunque cambie el de la interfaz.
-export function compilarFem(doc, modelo, args, vars, nombre = 'modelo', K = ascii) {
+export function compilarFem(doc, modelo, args, vars, nombre = 'modelo', K = ascii, reglas) {
   const avisos = [];
-  const salida = exportFem({ doc, args, cur: vars, esc: escalaDe(args[3], vars), escTxt: args[3] || '1', nombre, avisos, lit0: leeGetdp(doc, avisos), K, datos: (M) => datos(doc, vars, M, K), revisaCotas });
+  const salida = exportFem({ doc, reglas, args, cur: vars, esc: escalaDe(args[3], vars), escTxt: args[3] || '1', nombre, avisos, lit0: leeGetdp(doc, avisos), K, datos: (M) => datos(doc, vars, M, K), revisaCotas });
   salida.calculo.modelo = modelo;
   return salida;
 }

@@ -255,6 +255,65 @@ for (const nombre of ['grua-1d', 'placa-fem']) {
   assert.equal(textVars(a).vals.S2.v, 1);
 }
 
+// La geometría generada distingue las mallas, sin invalidar la solución anterior.
+{
+  const a = ejemplo('placa-fem'), p = preparar(a);
+  a.texts.t93.text += "\n$M1:Mesh([Placa; T]; [5'mm; 0.2'mm])$\n$S2:femsolve(m; M1)=$\n$S3:femsolve(m; M1)=$";
+  const st = textVars(a);
+  assert.equal(st.errs.size, 0);
+  assert.equal(st.solicitudes.size, 2);
+  const [normal, fina] = st.solicitudes.values();
+  assert.equal(firmaFem(normal), firmaFem(p));
+  assert.notEqual(firmaFem(normal), firmaFem(fina));
+  assert.match(fina.geo, /MeshSize .*0\.005/);
+  assert.match(fina.geo, /0\.0002.*Sqrt/);
+  assert.equal(fina.pro, normal.pro);
+}
+function conMesh(nombre, regla) {
+  const a = ejemplo(nombre), t = Object.values(a.texts).find(t => t.text.includes('S:femsolve(m)'));
+  t.text = t.text.replace('$S:femsolve(m)', '$M1:Mesh(' + regla + ')$\n$S:femsolve(m; M1)');
+  return a;
+}
+for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisions(1.5)', /entero positivo/],
+  ["Barras; Divisions(5'mm)", /entero positivo/], ['BA; Divisions(2)', /sueltos de lado/], ["Barras; 2'mm", /sueltos de lado/]]) {
+  const st = textVars(conMesh('grua-1d', regla));
+  assert.equal(st.solicitudes.size, 0);
+  assert.match([...st.errs.values()].join(), re);
+}
+{
+  const a = conMesh('placa-fem', "Placa; 0.1'mm");
+  let aviso, creado = false;
+  motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar() {},
+    confirmar(n, estimado) { aviso = estimado && n; return false; }, crear() { creado = true; } }).revisar();
+  assert.ok(aviso > 30000);
+  assert.equal(creado, false);
+  assert.match(textVars(a).vals['S.error'].str, /cancelado/);
+}
+
+// Una línea con incógnita escalar admite divisiones. El segundo control se
+// activa si Gmsh produce más elementos de los que se estimaron.
+{
+  const { newDoc, addPoint, addLine, addText } = await import('../src/model.js');
+  const a = newDoc(), inicio = addPoint(a, 0, 0), fin = addPoint(a, 1000, 0);
+  a.pts[inicio].name = 'Inicio'; a.pts[fin].name = 'Fin';
+  addLine(a, inicio, fin, { name: 'Tramo' });
+  addText(a, addPoint(a, 0, -10), ["R_a:1000'N", "P:1'N", "u:UnknownFun(Tramo; 1'mm)", 'w:TestFun(u)',
+    'Ec::int_(Tramo) (R_a*grad(u)·grad(w)) == P*w(Fin)', 'c1::u(Inicio)==0',
+    'm:FEModel(Steady(Ec); [c1]; [u(Fin)])', 'n1:20', 'M1:Mesh(Tramo; Divisions(n1))', 'S:femsolve(m; M1)=']
+    .map(q => '$' + q + '$').join('\n'), {});
+  const st = textVars(a);
+  assert.equal(st.errs.size, 0, [...st.errs.values()].join());
+  const [p] = st.solicitudes.values();
+  assert.match(p.geo, /Transfinite Curve \{1\} = 21;/);
+  const mensajes = [], w = { postMessage(q) { mensajes.push(q); }, terminate() {} };
+  motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar() {}, crear: () => w,
+    confirmar(n, estimado) { return n === 31000 && !estimado; } }).revisar();
+  w.onmessage({ data: { elementos: 31000 } });
+  assert.deepEqual(mensajes[1], { continuar: true });
+  w.onmessage({ data: { valores: { r1: 1 } } });
+  assert.equal(textVars(a).vals.S.v, 1);
+}
+
 // Un error transitorio impide identificar la firma, pero no equivale a borrar la solicitud.
 {
   const a = ejemplo('grua-1d'), p = preparar(a);
@@ -272,4 +331,91 @@ for (const nombre of ['grua-1d', 'placa-fem']) {
   t.text = original;
   mot.revisar();
   assert.equal(textVars(a).vals.S.v, 1);
+}
+
+// Conteos de referencia medidos con Gmsh. Afinar un borde no afina toda la superficie.
+{
+  const micro = ejemplo('microcinta-onelab');
+  micro.texts.t37.text += "\n$M1:Mesh([Aire; Sustrato; Linea]; [0.4'mm; 0.24'mm; 0.01'mm])$\n$S:femsolve(m; M1)=$";
+  for (const [a, real] of [[micro, 21165], [ejemplo('placa-fem'), 3220], [conMesh('placa-fem', "Der; 1'mm"), 12916]]) {
+    const [p] = textVars(a).solicitudes.values();
+    assert.ok(p.estimacion > real / 2 && p.estimacion < Math.min(30000, real * 2), String(p.estimacion));
+  }
+  const a = conMesh('placa-fem', "Placa; 0.01'mm");
+  let avisos = 0, visible, creado = 0;
+  const w = { postMessage() {}, terminate() {} };
+  const motor = motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar() {},
+    mostrarReintento(v) { visible = v; }, confirmar() { return ++avisos > 1; }, crear() { creado++; return w; } });
+  motor.revisar(); motor.revisar();
+  assert.equal(avisos, 1);
+  assert.equal(visible, true);
+  motor.reintentar();
+  assert.equal(creado, 1);
+  assert.equal(visible, false);
+  w.onmessage({ data: { valores } });
+  assert.equal(textVars(a).vals.S.v, 1);
+}
+{
+  const { ajustarGraficosFem, guardarConCuota, salidasFem } = await import('../src/femresult.js');
+  const caso = n => ({ firma: String(n), valores: { r1: n }, mapas: { version: 3, campos: {}, malla: { xy: 'x'.repeat(400) }, red: { xy: 'y'.repeat(300) } } });
+  const a = { salidaFem: caso(2), salidasFem: [caso(1)] }, b = { ...a };
+  ajustarGraficosFem(b, 1300);
+  assert.ok(b.salidaFem.mapas.red);
+  assert.equal(b.salidasFem[0].mapas.sinRed, true);
+  assert.ok(b.salidasFem[0].mapas.malla);
+  ajustarGraficosFem(b, 650);
+  assert.ok(b.salidaFem.mapas.malla);
+  assert.equal(b.salidasFem[0].mapas.sinMapas, true);
+  assert.equal(b.salidaFem.mapas.sinRed, true);
+  const copias = [];
+  guardarConCuota(a, JSON.stringify(a), s => {
+    copias.push(salidasFem(JSON.parse(s)));
+    if (s.length > 500) throw new DOMException('lleno', 'QuotaExceededError');
+  });
+  assert.equal(copias.length, 3);
+  assert.ok(copias[1].every(s => s.mapas.sinRed && s.mapas.malla));
+  assert.ok(copias[2].every(s => s.mapas.sinMapas && s.mapas.version === 3));
+  for (const c of copias) assert.deepEqual(c.map(s => s.valores.r1), [2, 1]);
+  assert.ok(salidasFem(a).every(s => s.mapas.red), 'el autoguardado no toca el original');
+}
+
+// Recuperar los gráficos omitidos es voluntario. La firma sigue siendo válida para los números.
+{
+  const a = ejemplo('placa-fem');
+  a.texts.t93.text += "\n$M1:Mesh(Placa; 2'mm)$\n$S2:femsolve(m; M1)=$\n$M2:Mesh(Placa; 3'mm)$\n$S3:femsolve(m; M2)=$";
+  const [p, q, completo] = textVars(a).solicitudes.values();
+  const mapas = { version: 3, campos: {}, red: { n: 3 } };
+  for (const [d, m] of [[p, { sinRed: true }], [q, { sinMapas: true }], [completo, mapas]])
+    guardarFem(a, d, d, valores, {}, { version: 3, campos: {}, ...m });
+  const doc = JSON.parse(JSON.stringify(a)), ws = [];
+  let visible;
+  const motor = motorFem({ documento: () => doc, ocupado: () => false, actualizar() {}, avisar() {},
+    mostrarReintento(v) { visible = v; }, crear() {
+      const w = { postMessage(d) { this.geo = d.geo; }, terminate() { this.stop = true; } };
+      ws.push(w); return w;
+    } });
+  motor.revisar();
+  assert.equal(visible, true);
+  assert.equal(ws.length, 0);
+  motor.reintentar(); motor.reintentar();
+  assert.equal(visible, false);
+  assert.equal(ws.length, 1);
+  assert.equal(ws[0].geo, p.geo);
+  assert.equal(textVars(doc).vals.S.v, 1);
+  ws[0].onmessage({ data: { valores, mapas } });
+  motor.revisar();
+  assert.ok(ws[0].stop);
+  assert.equal(ws[1].geo, q.geo);
+  ws[1].onmessage({ data: { error: 'Fallo temporal' } });
+  motor.revisar();
+  assert.equal(visible, true);
+  assert.equal(ws.length, 2);
+  assert.equal(textVars(doc).vals.S2.v, 1);
+  motor.reintentar();
+  assert.equal(ws[2].geo, q.geo);
+  ws[2].onmessage({ data: { valores, mapas } });
+  motor.revisar();
+  assert.equal(visible, false);
+  assert.equal(ws.length, 3);
+  assert.equal(textVars(doc).vals.S2.gen.mesh.n, 3);
 }

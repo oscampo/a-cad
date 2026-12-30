@@ -1,5 +1,5 @@
 // Corre Gmsh y GetDP como dos programas aparte: solo reciben argumentos y archivos, como en una terminal (tools/motor/README.md).
-import { empacaMapas, VERSION_MAPAS } from './femmapa.js';
+import { redGmsh, AVISO_MALLA, empacaMapas, VERSION_MAPAS } from './femmapa.js';
 // Un worker por resolución. Al terminarlo se descartan también los archivos virtuales.
 const DIM = { 15: 0, 1: 1, 8: 1, 26: 1, 27: 1, 28: 1, 4: 3, 5: 3, 6: 3, 7: 3, 11: 3, 12: 3, 13: 3, 14: 3, 17: 3, 18: 3, 19: 3 }; // tipos de elemento de Gmsh: lo demás es plano
 
@@ -32,7 +32,7 @@ export function vigilaResiduo() {
   };
 }
 
-export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, resultados = [], mas = [] }) {
+export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, resultados = [], mas = [], autorizado = false }, confirmar) {
   const inicio = performance.now();
   const [gmsh, getdp] = await Promise.all(['gmsh', 'getdp'].map(async (x) => (await import(/* @vite-ignore */ `${runtime}${x}/${x}.js`)).default));
   // GetDP va sin la biblioteca de Gmsh: por sí solo lee la malla en el formato 2.2
@@ -40,6 +40,8 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
   const filas = malla.split('\n'), n = filas.indexOf('$Nodes'), m = filas.indexOf('$Elements');
   const nodes = Number(filas[n + 1]);
   const elements = filas.slice(m + 2, filas.indexOf('$EndElements')).filter((l) => (DIM[l.split(' ')[1]] ?? 2) === calculo.dimension).length;
+  if (!autorizado && elements > AVISO_MALLA && confirmar) await confirmar(elements);
+  const red = redGmsh(filas, n, m);
   const residuo = vigilaResiduo();
   const fs = await correr(getdp, 'GetDP', ['modelo.pro', '-msh', 'modelo.msh', '-solve', 'Resolver', '-pos', ...calculo.operaciones],
     [['modelo.msh', malla], ['modelo.pro', pro], ...mas], residuo.mira); // mas: eigen.par, lo que pide Modes
@@ -61,10 +63,15 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
     const partes = (c.junto || c.n === 1 ? [''] : Array.from({ length: c.n }, (_, j) => `_${j + 1}`)).map((j) => `r${i + 1}${j}.pos`);
     return partes.every((f) => fs.analyzePath(f).exists) ? [{ i, n: c.n, partes: partes.map((f) => fs.readFile(f, { encoding: 'utf8' })) }] : [];
   });
-  return { valores, mapas: { ...empacaMapas(lista, piezas, uniones), version: VERSION_MAPAS }, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
+  const mapas = empacaMapas(lista, piezas, uniones);
+  return { valores, mapas: { ...mapas, ...(red && !mapas.grande ? { red } : { sinRed: true }), version: VERSION_MAPAS }, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
 }
 
-if (typeof self !== 'undefined') self.onmessage = ({ data }) => resolver(data).then(
+if (typeof self !== 'undefined') self.onmessage = ({ data }) => resolver(data, elementos => new Promise(resolve => {
+  // El editor termina el worker si se cancela.
+  self.onmessage = resolve;
+  self.postMessage({ elementos });
+})).then(
   respuesta => self.postMessage(respuesta),
   error => self.postMessage({ error: error.message || String(error) })
 );

@@ -101,7 +101,7 @@ function mecanismo(tramos, nodos, F, fijo, falta) {
   }
 }
 
-export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K, datos, revisaCotas }) {
+export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos, lit0, K, datos, revisaCotas }) {
   const M = leeGeneral(doc, args, cur), aM = 1 / U.unitsPerM() / esc, regs = [...M.regs.values()], usa = (l, n) => l.some((x) => x === n);
   // --- la forma. Un punto con una carga o una condición tiene que ser un nodo; uno donde solo se mide, no
   const nodos = new Set([...M.cond.map((c) => c.r), ...M.sis.flatMap((x) => x.piezas.filter((p) => p.glob).map((p) => p.r)), ...M.campos.flatMap((u) => u.comps.flatMap((c) => [...(c?.glob ?? [])])), ...M.sis.flatMap((x) => x.piezas.map((p) => p.r))]);
@@ -109,7 +109,7 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
   const val = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   const una = new Set([...barras].filter((el) => { const l = doc.lines[el]; if (!l) return true; const [a, b] = [doc.pts[l.a], doc.pts[l.b]], L = Math.hypot(b.x - a.x, b.y - a.y); return !M.campos.some((u) => u.vec && u.tipo === 'node' && deLado(u, u.sis.ter.filter((t) => t.p.r && !t.p.glob && M.regs.get(t.p.r).els?.includes(el)), [(b.x - a.x) / L, (b.y - a.y) / L], val)); }));
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
-  const F = forma(doc, { regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
+  const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {
@@ -164,6 +164,6 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
   // Un resultado se lee como se pidió, por su nombre (S.vmax) o por su fórmula (S.u(B)), no por su lugar en la lista. ceros: las componentes que el .pro omite por ser cero.
   const resultados = M.res.map((r) => ({ nombre: r.n, clave: ES_NOMBRE.test(r.n) ? X.normName(r.n) : r.n.replace(/\s+/g, ''), mapa: r.mapa, unidad: r.un.n, ceros: r.l[0].e.v?.map((e) => !!e.z) ?? null,
     ...(r.mapa ? { campo: { lineal: r.l.some(x => M.regs.get(x.r)?.dim === 1), n: r.l[0].e.v?.length ?? 1, junto: r.geo && r.vec, factor: r.un.f, tipo: r.sis.tipo, d: r.l.flatMap((x) => (x.e.s ? [x.e.s] : x.e.v)).find((e) => !e.z)?.d } } : {}) }));
-  return { resultados, piezas: F.piezas, uniones: F.uniones, calculo: { tipo: M.raiz.tipo, dimension: Math.max(...regs.map(r => r.dim)), operaciones: r.ver, salidas: r.salidas },
+  return { estimacion: F.estimacion, resultados, piezas: F.piezas, uniones: F.uniones, calculo: { tipo: M.raiz.tipo, dimension: Math.max(...regs.map(r => r.dim)), operaciones: r.ver, salidas: r.salidas },
     geo: F.geo, pro: r.pro.replace('@DATOS@', () => cab), avisos, ...(M.raiz.tipo === 'Modes' ? { mas: [['eigen.par', '0.0001\n0\n50\n']] } : {}) };
 }

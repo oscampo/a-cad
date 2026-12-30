@@ -110,9 +110,13 @@ export function parseSeries(s) {
   const m = /^\s*(.+?)\s+vs\.?\s+(.+?)\s*$/i.exec(src);
   if (!m) { // sin «vs»: una funcion de x e y, f(x,y) o f(x,y)=niveles, se dibuja como curvas de nivel
     const [fx, lv] = splitLevels(src);
-    const capa = /^(Map|Arrows|Diagram)\s*\((.*)\)$/s.exec(fx);
+    const capa = /^(Map|Arrows|Diagram|MeshPlot)\s*\((.*)\)$/s.exec(fx);
     if (capa) { // Map(campo) o Map(campo; deformación): bandas de color. Arrows(vector): flechas
       const args = splitArgs(capa[2]), mapa = capa[1] === 'Map';
+      if (capa[1] === 'MeshPlot') {
+        if (lv || args.length !== 1 || !/^[^.\s]+\.mesh$/.test(args[0])) throw Error('Usa MeshPlot(S.mesh).');
+        return { field: args[0], capa: 'MeshPlot', ax, ay, style };
+      }
       if (capa[1] === 'Diagram') {
         if (lv || args.length > 2 || args.some(q => !q) || !args.length) throw Error('Usa Diagram(S.N) o Diagram(S.N; 100).');
         return { field: args[0], capa: 'Diagram', amplitud: args[1], ax, ay, ...(style ? { style } : {}) };
@@ -179,6 +183,7 @@ export function graphVarGroups(doc) {
   const allVars = Object.fromEntries(all);
   for (const [n, x] of all) {
     const g = x.gen;
+    if (g?.mesh) out.fields.push(`MeshPlot(${n}.mesh)`);
     if (g?.campos) for (const [k, c] of Object.entries(g.campos)) if (c.mapas?.campos[c.i]) for (const f of c.junto ? [`Map(norm(${n}.${k}))`, `Arrows(${n}.${k})`] : c.n > 1 ? Array.from({ length: c.n }, (_, j) => `Map(${n}.${k}_(${j + 1}))`) : [`Map(${n}.${k})`, ...(c.lineal ? [`Diagram(${n}.${k})`] : [])]) out.fields.push(f);
     if (n.includes('.') || (g?.k !== 'ob' && g?.k !== 'obl')) continue;
     const gi = g.k === 'obl' ? g.items[0]?.gen : g, o = { name: n, cls: gi?.cls || '', list: g.k === 'obl' ? g.items.length : 0, vals: [], texts: [], methods: gi ? methodsOf(allVars, gi) : [] };
@@ -440,13 +445,21 @@ function* graphGen(doc, g, solveFn) {
     return k ? { k: m[1] + '.' + k, c: C[k] } : null;
   };
   const refsDe = (sp) => [...exprRefs(sp.field), ...(sp.mueve ? exprRefs(sp.mueve) : [])], campos = new Map();
-  let malla = null, origenMalla;
+  let malla = null, origenMalla, red;
   try {
     for (const sp of fieldSpecs) for (const r of refsDe(sp)) {
       const s = base[r.split('.')[0]]; if (s?.pendienteFem) throw new Error(`Esperando el resultado de «${r.split('.')[0]}»…`);
+      if (sp.capa === 'MeshPlot') {
+        if (s?.gen?.sinRed) throw Error('Se omitió la malla para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.');
+        if (!s?.gen?.mesh) throw Error('Falta la malla de Gmsh. Vuelve a calcular con una malla de tamaño moderado.');
+        if (red && red !== s.gen.mesh) throw Error('Dibuja cada malla en una gráfica separada.');
+        red = s.gen.mesh;
+        continue;
+      }
       const q = campoRef(r); if (!q || campos.has(q.k)) continue;
       const { c, k } = q;
       if (c.tipo === 'Harmonic' || c.tipo === 'Modes') throw new Error(`«${k}»: los mapas de ${c.tipo} todavía no se dibujan aquí. Míralos con Exportar, ONELAB.`);
+      if (c.mapas?.sinMapas) throw Error('Se omitieron los mapas para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.');
       if (c.mapas?.grande) throw new Error(`«${k}»: la malla es demasiado fina para guardar sus mapas con el dibujo. Usa una más gruesa.`);
       if (!c.mapas?.campos[c.i]) throw new Error(`«${k}»: falta calcular su mapa.`);
       origenMalla ??= c.mapas.malla;
@@ -456,6 +469,12 @@ function* graphGen(doc, g, solveFn) {
       malla ??= mallaDe(c.mapas); campos.set(k, { ...c, comps: campoDe(c.mapas, c.i) });
     }
   } catch (e) { out.error = e.message; return out; }
+  if (red && origenMalla && [...campos.values()].some(c => c.mapas.red !== red)) {
+    out.error = 'Dibuja cada malla en una gráfica separada.'; return out;
+  }
+  const redDibujo = red && mallaDe({ malla: red });
+  const soloRed = !malla && redDibujo;
+  malla ??= redDibujo;
   const auto = {};
   if (malla) for (const [k, j] of [['x1', 0], ['y1', 1]]) { let lo = Infinity, hi = -Infinity; for (let i = j; i < malla.xy.length; i += 2) { lo = Math.min(lo, malla.xy[i]); hi = Math.max(hi, malla.xy[i]); } const e = (hi - lo) * 0.05 || 1; auto[k] = [lo, hi + e]; } // sin margen abajo ni a la izquierda: la esquina del modelo es el cruce de los ejes
   const tam = malla && Math.max(auto.x1[1] - auto.x1[0], auto.y1[1] - auto.y1[0]) / 1.05;
@@ -623,6 +642,24 @@ function* graphGen(doc, g, solveFn) {
     if (sp.mueve && fem) ['x1', 'y1'].forEach((ax, j) => { let p = Infinity, q = -Infinity; for (let i = j; i < xy.length; i += 2) { p = Math.min(p, xy[i]); q = Math.max(q, xy[i]); } const e = (q - p) * 0.05; auto[ax] = [Math.min(auto[ax][0], p), Math.max(auto[ax][1], q + e)]; }); // que la deformada quepa
   };
   for (const sp of fieldSpecs) {
+    if (sp.capa === 'MeshPlot') {
+      const { xy, t, lineas, n } = redDibujo, pts = [], vistos = new Set();
+      const punto = i => [xy[2 * i], xy[2 * i + 1]];
+      const lado = (a, b) => {
+        const clave = Math.min(a, b) * n + Math.max(a, b);
+        if (vistos.has(clave)) return;
+        vistos.add(clave);
+        pts.push(punto(a), punto(b), [NaN, NaN]);
+      };
+      for (let i = 0; i < t.length; i += 3) {
+        lado(t[i], t[i + 1]); lado(t[i + 1], t[i + 2]); lado(t[i + 2], t[i]);
+      }
+      for (let i = 0; i < lineas.length; i += 2) lado(lineas[i], lineas[i + 1]);
+      const st = sp.style;
+      out.series.push({ pts, label: '', line: st?.line || '-', marker: st?.marker || (t.length ? '' : 'o'),
+        color: LINE_COLORS[st?.color] || st?.color || 'fg', ax: 'x1', ay: 'y1', hide: true, fina: true });
+      continue;
+    }
     const name = sp.field + (sp.levels ? '=' + sp.levels : '');
     if (refsDe(sp).some((r) => r === 'x' || r === 'y') && (('x' in base) || ('y' in base) || ('x' in acts) || ('y' in acts))) { out.error = `«${name}»: un campo necesita x e y sin definir (aquí ${('x' in base) || ('x' in acts) ? 'x' : 'y'} ya existe)`; return out; }
     const bad = refsDe(sp).find((r) => !known(r) && r !== 'x' && r !== 'y' && !campoRef(r));
@@ -730,14 +767,14 @@ function* graphGen(doc, g, solveFn) {
   if (fieldSpecs.length && (malla || fieldSpecs.some((sp) => sp.capa))) {
     const linea = (xy, line) => out.series.push({ label: '', pts: borde(malla, xy).flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line, marker: '', color: 'fg', ax: 'x1', ay: 'y1', hide: true, fina: true });
     if (malla) {
-      if (malla.t.length) {
+      if (!soloRed && malla.t.length) {
         const mov = bordes.filter(Boolean);
         linea(malla.xy, mov.length ? '--' : '-');
         mov.forEach(xy => linea(xy, '-'));
       }
       out.fem = true; out.auto = auto;
     }
-    if (malla?.lineas.length && (!barrasPintadas || deformada1D)) {
+    if (!soloRed && malla?.lineas.length && (!barrasPintadas || deformada1D)) {
       const pts = [];
       for (const { x, y, dx, dy } of tramos(malla)) pts.push([x, y], [x + dx, y + dy], [NaN, NaN]);
       out.series.push({ pts, line: deformada1D ? '--' : '-', marker: '', color: 'fg', ax: 'x1', ay: 'y1', hide: true, fina: true });

@@ -1,4 +1,4 @@
-<!-- es: 1955a3263a -->
+<!-- es: d05e6f746d -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -237,6 +237,29 @@ This is experimental. Below the model write `S:femsolve(m)=`, where `m` is your 
 - Maps are shown in a graph: `Map(S.vm)` for colors and `Arrows(S.u)` for arrows. Read [Color maps and arrows](09-simulaciones-graficas.md#color-maps-and-arrows). They are saved with the drawing.
 - You can solve several models in a drawing with distinct names, for example `S1:femsolve(m1)=` and `S2:femsolve(m2)=`. A-CAD solves one at a time. Identical calls share a result. Removing its last call removes that result from the saved drawing. [Open the example](../../ejemplos/placa-fem.acad).
 - A calculation longer than 5 minutes is stopped. To stop it earlier, delete that line.
+
+### Choosing and viewing a mesh
+
+`S:femsolve(m)=` uses automatic meshing. To compare two meshes of the same model, keep that line and add
+
+```
+M1:Mesh([Placa; T]; [5'mm; 0.2'mm])
+S2:femsolve(m; M1)=
+```
+
+Give each region a target size with units. This requests 5 mm on the plate and local refinement to 0.2 mm near point T. Gmsh adjusts the size to curves and neighboring regions. For one region use `M1:Mesh(Placa; 5'mm)`.
+
+To request exactly 20 elements on a line with no internal splits, write `M1:Mesh(Viga; Divisions(20))`. In a group the count applies to each line. A bare number such as `20` raises an error. An axial-only bar needs a single element because intermediate nodes would be free to move sideways.
+
+Enter `MeshPlot(S2.mesh)` in a graph to see the actual mesh edges. You can add `Map(S2.vm)` in the same graph. Use another graph for the mesh of S. The mesh is for plotting only. Read counts with `S2.nodes=` and `S2.elements=`.
+
+If the estimate exceeds 30,000 elements, A-CAD asks for confirmation before meshing. If the actual count exceeds this limit without a prior warning, it asks before running GetDP. If you cancel, press **Retry FEM** in the status bar to request the calculation again with the same inputs.
+
+If saved maps or meshes were omitted due to limited space, **Retry FEM** recalculates the affected solutions one at a time. Numerical results remain available. The size limit applies again when saving.
+
+Maps and meshes across all solutions share a limit of two million characters per drawing. If they exceed this limit, A-CAD omits meshes first and then maps, starting with the oldest solutions. The graph identifies missing data. Numerical results are preserved. If the browser has less space available, autosave may omit additional graphics from the recovery copy.
+
+Older results open without recomputing. If they lack mesh edges, solve with a different mesh to see it.
 
 ### What the drawing needs
 

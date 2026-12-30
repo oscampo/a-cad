@@ -66,7 +66,7 @@ import { onSymReady, setSymLoader } from './symbolic.js';
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
 import { exportSVG, exportSVGLaser, exportDXF, extraExtents, laserClasses } from './export.js';
 import { motorFem } from './femmotor.js';
-import { pausaFem, depurarFem, enPausaFem } from './femresult.js';
+import { guardarConCuota, ajustarGraficosFem, pausaFem, depurarFem, enPausaFem } from './femresult.js';
 import { exportOnelab, onelabBase, zipStore } from './onelab.js';
 import { SvgCtx } from './svgctx.js';
 import { iconSvg, ICONS } from './icons.js';
@@ -300,9 +300,10 @@ const blobsReady = loadAllBlobs().then((es) => { blobLoad(es); dataChanged(); })
 // el dibujo como se guarda: con lo que lee incrustado; con la simulacion en curso se guarda la copia previa, no el dibujo movido con sus restricciones conductoras
 function docOut(d) {
   const out = docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
-  if (!out.salidaFem || enPausaFem()) return out;
+  if (!out.salidaFem) return out;
   const copia = { ...out };
-  depurarFem(copia, textVars(d));
+  if (!enPausaFem()) depurarFem(copia, textVars(d));
+  ajustarGraficosFem(copia);
   return copia;
 }
 setSoundCatalog((n) => (blobHas(n, 'audio') ? 1 : 0));
@@ -501,7 +502,13 @@ function persist() {
   if (sim) return; // no se guarda el dibujo movido por la simulacion
   saveTimer = setTimeout(() => {
     autosaveAt = Date.now();
-    try { const dj = JSON.stringify(docOut(doc)); sigNow = sigOf(dj); updateFileTag(); localStorage.setItem(STORE, '{"doc":' + dj + ',"view":' + JSON.stringify(view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}'); quotaWarned = false; } catch { if (!quotaWarned) { quotaWarned = true; toast(doc.images && Object.keys(doc.images).length ? 'Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios' : 'El guardado automático no funciona (almacenamiento del navegador lleno o bloqueado): guarda el archivo (.acad) para no perder cambios', 9000); } }
+    try {
+      const copia = docOut(doc), dj = JSON.stringify(copia);
+      sigNow = sigOf(dj); updateFileTag();
+      const escribe = json => localStorage.setItem(STORE, '{"doc":' + json + ',"view":' + JSON.stringify(view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}');
+      guardarConCuota(copia, dj, escribe);
+      quotaWarned = false;
+    } catch { if (!quotaWarned) { quotaWarned = true; toast(doc.images && Object.keys(doc.images).length ? 'Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios' : 'El guardado automático no funciona (almacenamiento del navegador lleno o bloqueado): guarda el archivo (.acad) para no perder cambios', 9000); } }
   }, 300);
 }
 // afterChange tambien mantiene al dia las cotas que leen medidas (si no se estabilizan, se deja como estaba)
@@ -6531,7 +6538,7 @@ function buildGraphPicker() {
   const group = (label, items) => { if (!items.length) return; const g = document.createElement('optgroup'); g.label = label; for (const [l, v] of items) add(g, l, v); sel.append(g); };
   sel.textContent = ''; asel.textContent = ''; asel.hidden = true;
   add(sel, 'Insertar…', '');
-  group('Campos: color, flechas y diagramas', [...G.fields.map((f) => [f, 't:' + f]), ['Map(…)', 'f:Map'], ['Arrows(…)', 'f:Arrows'], ['Diagram(…)', 'f:Diagram']]);
+  group('Campos: color, flechas y diagramas', [...G.fields.map((f) => [f, 't:' + f]), ['Map(…)', 'f:Map'], ['Arrows(…)', 'f:Arrows'], ['Diagram(…)', 'f:Diagram'], ['MeshPlot(…)', 'f:MeshPlot']]);
   group('Tiempo y actuadores', [...G.time, ...G.acts].map((n) => [n, 't:' + n]));
   group('Variables', G.vars.map((n) => [n, 't:' + n]));
   group('Vectores y matrices', G.vecs.map((n) => [n + ' (vector)', 't:' + n]));
@@ -8837,6 +8844,10 @@ $('libIns').onclick = insertLibraryCmd;
 $('dataMgr').onclick = openDataDlg;
 pausaFem(() => !!(sim || drag));
 const fem = import.meta.env.MODE === 'fem' ? motorFem({
+  mostrarReintento: visible => { $('retryFem').hidden = !visible; },
+  confirmar: (n, estimado) => confirm(estimado
+    ? `Se estiman unos ${n} elementos. La malla puede agotar la memoria del dispositivo. ¿Continuar?`
+    : `La malla tiene ${n} elementos. El cálculo puede agotar la memoria del dispositivo. ¿Continuar?`),
   acomodar: () => {
     if (!usesTextVars(doc) && !hasReactive(doc)) return null;
     const bak = snapshot(), st = settle(doc, solve, []);
@@ -8850,6 +8861,7 @@ const fem = import.meta.env.MODE === 'fem' ? motorFem({
   crear: () => new Worker(new URL('./femworker.js', import.meta.url), { type: 'module' }),
   runtime: new URL(`motor/${__MOTOR__}/`, document.baseURI).href
 }) : null;
+$('retryFem').onclick = () => fem?.reintentar();
 $('traceChip').onclick = openTraceDlg;
 $('ghSave').onclick = ghSaveCmd;
 $('ghOpen').onclick = ghOpenCmd;
