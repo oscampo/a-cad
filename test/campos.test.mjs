@@ -268,6 +268,13 @@ $EndElementNodeData
   for (const orden of [[0, 1, 3, 2], [3, 2, 0, 1]]) {
     assert.ok(lados([[0, 0], [100, 0], [0, 0], [100, 0]], [1, 1, 1, 1], orden).every(([, y]) => y === 10), 'barras superpuestas');
   }
+  // Un medio aro cerrado con su diámetro: el arco es una pieza, no una por elemento, y queda del mismo lado que cuando está abierto
+  const medio = Array.from({ length: 25 }, (_, i) => [Math.round(1e5 * Math.cos(Math.PI * (i / 24 - 0.5))) / 1e3, Math.round(1e5 * Math.sin(Math.PI * (i / 24 - 0.5))) / 1e3]), pares = Array.from({ length: 24 }, (_, i) => [i, i + 1]);
+  for (const orden of [pares, pares.slice().reverse(), pares.map(([a, b], i) => (i % 2 ? [b, a] : [a, b]))]) {
+    const solo = diagrama({ xy: medio.flat(), lineas: orden.flat() }, medio.map(() => 5), 10), con = diagrama({ xy: medio.flat(), lineas: [...orden.flat(), 24, 0] }, medio.map(() => 5), 10);
+    assert.equal(solo.tags.filter((t) => t.text === '+').length, 1); assert.equal(con.tags.filter((t) => t.text === '+').length, 2, 'un signo en el arco y otro en el diámetro');
+    const puntos = (d) => new Set(d.pts.filter((p) => Number.isFinite(p[0])).map((p) => p.map((v) => v.toFixed(3)).join())), P = puntos(con); assert.ok([...puntos(solo)].every((p) => P.has(p)), 'cerrar la figura no voltea el arco');
+  }
   const cuadrado = [[0, 0], [100, 0], [100, 0], [100, 100], [100, 100], [0, 100], [0, 100], [0, 0]];
   for (const orden of [[0, 1, 2, 3, 4, 5, 6, 7], [5, 4, 0, 1, 7, 6, 3, 2]]) {
     const marco = { xy: cuadrado.flat(), lineas: orden };

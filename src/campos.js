@@ -166,14 +166,6 @@ export function tiras(m, z) {
     guarda(l, Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0);
   };
   const suave = (p, q) => p.dx * q.dx + p.dy * q.dy >= 0.866 * p.len * q.len;
-  function alineados(p, q) {
-    // La malla guarda coordenadas Float32. Comparar la distancia del nudo
-    // a la recta con el error de redondeo, que no depende del paso de malla.
-    const dx = p.dx + q.dx, dy = p.dy + q.dy;
-    const ex = Math.max(Math.abs(p.x), Math.abs(q.x), Math.abs(q.x + q.dx));
-    const ey = Math.max(Math.abs(p.y), Math.abs(q.y), Math.abs(q.y + q.dy));
-    return Math.abs(p.dx * dy - p.dy * dx) <= 2 ** -22 * (ex * Math.abs(dy) + ey * Math.abs(dx));
-  }
   let bordes;
   function esBorde(l) {
     if (!m.t?.length) return false;
@@ -207,7 +199,7 @@ export function tiras(m, z) {
     let inicio = 0;
     for (let j = 1; j < cadena.length; j++) {
       const p = cadena[j - 1], q = cadena[j];
-      if (suave(p, q) && (!ciclo || alineados(p, q))) continue;
+      if (suave(p, q)) continue; // un arco mallado dobla un poco en cada nudo: sigue siendo una sola pieza
       abierta(cadena.slice(inicio, j));
       inicio = j;
     }

@@ -1,4 +1,4 @@
-<!-- es: df58040d8c -->
+<!-- es: a7e04e03a9 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -177,7 +177,7 @@ In the [two-bar crane](../../ejemplos/grua-1d.acad), `Map(S.N) "coolwarm 9px"` s
 
 - **Width.** Choose between 1 and 40 pixels in the graph styles. The default is 6 and stays fixed while zooming. This setting only affects lines. A thin outline separates them from the background, so a white color is also visible.
 - **Color and deformation.** Color bands use linear interpolation between consecutive samples. `Map(norm(S.u); 100*S.u) "jet"` magnifies displacement by a factor of 100. The original shape is dashed. `Arrows(S.u)` places arrows along the elements.
-- **Diagram.** `Diagram(S.N)` plots a scalar field perpendicular to each element. Positive values go up, to the left on a vertical line and outward on a smooth loop or a closed outline that follows a surface boundary in the mesh. In a triangular truss or a square frame without a surface, each bar keeps its own side and sign even when you close the shape. Each positive or negative zone gets a `+` or `-` sign. The diagram labels the overall maximum and minimum. The automatic maximum height is 15% of the model size. `Diagram(S.N; 120) "r"` sets this height to 120 mm and uses red. A negative height flips the side.
+- **Diagram.** `Diagram(S.N)` plots a scalar field perpendicular to each element. Positive values go up, to the left on a vertical line and outward on a smooth loop or a closed outline that follows a surface boundary in the mesh. In a triangular truss or a square frame without a surface, each bar keeps its own side and sign even when you close the shape. A new piece starts where the line turns by more than 30°: an arc is a single piece. Each positive or negative zone gets a `+` or `-` sign. The diagram labels the overall maximum and minimum. The automatic maximum height is 15% of the model size. `Diagram(S.N; 120) "r"` sets this height to 120 mm and uses red. A negative height flips the side.
 - **Levels.** `S.T=[50, 70]` marks with a circle the points of the line that have those values.
 - **Other fields.** You can also plot the temperature along a conductor with `Map(S.T) "hot"` or `Diagram(S.T)` if the model requests the field `T`. The results list may contain maps alone.
 
