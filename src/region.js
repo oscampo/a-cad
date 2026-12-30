@@ -2,6 +2,7 @@
 // Dos regiones que se tocan tienen que compartir los nodos de la malla: cada borde se parte donde toca un vértice de otro, y los pedazos que quedan iguales se escriben una sola vez.
 // Lo que no se puede unir (bordes que se cruzan, regiones encimadas) se rechaza: exportado así, GetDP daría un resultado malo sin avisar.
 import { hatchLoops, grpLeaves, ctrMembers } from './model.js';
+import { tiras } from './campos.js';
 import { TAU, dist, enSeg, adentro, area, elemento } from './curvas.js';
 import { num, falla, ascii, idDe } from './modelo.js';
 
@@ -23,7 +24,7 @@ export function parteDe(doc, n) {
 
 // regs: [{ n, dim, els, aro?, clava? }]: lo que nombra el modelo (clava: un punto que tiene que ser un nodo). rectas: los elementos que van en una sola pieza (barras); una: las que además llevan un solo elemento. pares: [[a, b]] bordes periódicos, a es la copia.
 // Devuelve { geo, datos: Map(n -> { id, pts, trozos, xyz, centro, radios }), V, nomV(i), entrantes(regiones), traslado(a, b), toca(p), porEl, avisos, tam }; trozos: los vértices de cada pedazo de la región
-export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pares = [], aM, nombre, K, origen = null }) {
+export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pares = [], aM, nombre, K, origen = null, sentido = [] }) {
   const avisos = [], P = (i) => doc.pts[i], nom = (e) => nomEl(doc, e), nomH = (h) => doc.hatches[h].name ?? regs.find((r) => r.dim === 2 && r.els.includes(h))?.n ?? h;
   const hs = [...new Set(regs.filter((r) => r.dim === 2).flatMap((r) => r.els))], cs = [...new Set(regs.filter((r) => r.dim === 1).flatMap((r) => r.els))];
 
@@ -82,6 +83,53 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
       for (const [v, t] of [[a.v, a.t], [b.v, b.t]]) V[v].r = Math.min(V[v].r, e.en(t).r ?? Infinity);
       const c = C.push({ el: id, a: a.v, b: b.v, ta: a.t, tb: b.t, pol, m, L: pol.slice(1).reduce((s, p, q) => s + dist(p, pol[q]), 0), caja: caja(pol), usada: false, ...e.arma(a.t, b.t) }) - 1; clave.set(k, [...(clave.get(k) ?? []), c]); return { c, s: 1 };
     }));
+  }
+
+  // Índice de curva Gmsh (desde 1) → pieza original. Una curva del dibujo
+  // puede requerir varios arcos en .geo. El signo distingue curvas de rectas.
+  // uniones: [pieza, pieza, vértice] donde dos se tocan sin quiebre, y al menos una es curva.
+  const suaves = () => {
+    const piezas = [0], primera = new Map();
+    for (const c of C) {
+      if (!primera.has(c.el)) primera.set(c.el, c.tipo === 'Line' ? piezas.length : -piezas.length);
+      piezas.push(primera.get(c.el));
+    }
+    // En cada extremo, la tangente apunta hacia el interior de la pieza.
+    // Una unión suave tiene dos tangentes opuestas. Evaluarlas antes de mallar.
+    const extremos = V.map(() => []), uniones = [];
+    C.forEach((c, i) => {
+      const e = E.get(c.el), pieza = piezas[i + 1];
+      for (const fin of [false, true]) {
+        const v = fin ? c.b : c.a, p = V[v];
+        const q = c.med ? c.med[fin ? 1 : 0] : V[fin ? c.a : c.b];
+        const t = fin ? c.tb : c.ta, d = e.tangente ? e.tangente(t) : { x: q.x - p.x, y: q.y - p.y };
+        const largo = Math.hypot(d.x, d.y);
+        if (!largo) continue;
+        const factor = (e.tangente && t === Math.max(c.ta, c.tb) ? -1 : 1) / largo;
+        extremos[v].push({ pieza, x: d.x * factor, y: d.y * factor });
+      }
+    });
+    extremos.forEach((lista, v) => {
+      for (let j = 1; j < lista.length; j++) for (let k = 0; k < j; k++) {
+        const a = lista[j], b = lista[k];
+        if (a.pieza === b.pieza || (a.pieza > 0 && b.pieza > 0)) continue;
+        if (Math.hypot(a.x + b.x, a.y + b.y) > 1e-6) continue;
+        uniones.push([a.pieza, b.pieza, v]);
+      }
+    });
+    return { piezas, uniones };
+  };
+  // --- el sentido: donde el modelo usa κ o γ, cada línea se escribe en el sentido en que Diagram la dibuja, y no en el que se trazó.
+  // Así el signo de un momento no depende de por dónde se empezó a dibujar.
+  if (sentido.length) {
+    const { piezas, uniones } = suaves(), hechas = new Set();
+    for (const els of sentido) {
+      const m = { xy: [], lineas: [], entidades: [], uniones: uniones.map(([a, b, v]) => [a, b, V[v].x, V[v].y]) }, de = [];
+      for (const c of new Set(els.flatMap((e) => porEl.get(e).map((x) => x.c)))) C[c].pol.forEach((p, k) => { m.xy.push(p.x, p.y); if (k) { m.lineas.push(de.length - 1, de.length); m.entidades.push(piezas[c + 1]); } de.push(c); if (k && k < C[c].pol.length - 1) { m.xy.push(p.x, p.y); de.push(c); } });
+      const gira = new Set(); for (const t of tiras(m).flat()) if (t.a > t.b) gira.add(de[t.a]);
+      for (const c of gira) if (!hechas.has(c)) { const q = C[c]; Object.assign(q, { a: q.b, b: q.a, ta: q.tb, tb: q.ta, pol: [...q.pol].reverse(), ...(q.med ? { med: [...q.med].reverse() } : {}) }); for (const l of porEl.values()) for (const x of l) if (x.c === c) x.s = -x.s; }
+      for (const c of new Set(de)) hechas.add(c);
+    }
   }
 
   // --- cruces: después de partir, dos curvas solo pueden tocarse en un vértice
@@ -165,38 +213,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
   const geo = [`// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros, desde el origen del modelo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
     ...pts, ...curv, ...sup, ...dentroS, ...per, ...instrucciones, ...(solos.length ? [`Transfinite Curve {${solos.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
-  // Índice de curva Gmsh (desde 1) → pieza original. Una curva del dibujo
-  // puede requerir varios arcos en .geo. El signo distingue curvas de rectas.
-  const piezas = [0], primera = new Map();
-  for (const c of C) {
-    if (!primera.has(c.el)) primera.set(c.el, c.tipo === 'Line' ? piezas.length : -piezas.length);
-    piezas.push(primera.get(c.el));
-  }
-  // En cada extremo, la tangente apunta hacia el interior de la pieza.
-  // Una unión suave tiene dos tangentes opuestas. Evaluarlas antes de mallar.
-  const extremos = V.map(() => []), uniones = [];
-  C.forEach((c, i) => {
-    const e = E.get(c.el), pieza = piezas[i + 1];
-    for (const fin of [false, true]) {
-      const v = fin ? c.b : c.a, p = V[v];
-      const q = c.med ? c.med[fin ? 1 : 0] : V[fin ? c.a : c.b];
-      const d = e.tangente ? e.tangente(fin ? c.tb : c.ta) : { x: q.x - p.x, y: q.y - p.y };
-      const largo = Math.hypot(d.x, d.y);
-      if (!largo) continue;
-      const factor = (fin && e.tangente ? -1 : 1) / largo;
-      extremos[v].push({ pieza, x: d.x * factor, y: d.y * factor });
-    }
-  });
-  extremos.forEach((lista, v) => {
-    for (let j = 1; j < lista.length; j++) for (let k = 0; k < j; k++) {
-      const a = lista[j], b = lista[k];
-      if (a.pieza === b.pieza || (a.pieza > 0 && b.pieza > 0)) continue;
-      if (Math.hypot(a.x + b.x, a.y + b.y) > 1e-6) continue;
-      // Mismas coordenadas que en .geo, en mm Float32 como en el mapa.
-      const [x, y] = co(V[v]).map(t => Math.fround(Number(num(t)) * 1000));
-      uniones.push([a.pieza, b.pieza, x, y]);
-    }
-  });
+  const { piezas, uniones: tangencias } = suaves(), uniones = tangencias.map(([a, b, v]) => [a, b, ...co(V[v]).slice(0, 2).map((t) => Math.fround(Number(num(t)) * 1000))]); // mismas coordenadas que en .geo, en mm Float32 como en el mapa
   return { geo, estimacion, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }
 

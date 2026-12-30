@@ -278,6 +278,24 @@ t('las vigas se reconocen igual al repartir la ecuacion, girar el dibujo o junta
   for (const [a, b] of [[0, 90], [90, 180], [180, 270], [-90, 0], [30, 75], [0, 180], [0, 270]]) { arco(a, b, ['v(A)', 'θ(A)']); assert.throws(() => arco(a, b, ['v(A)']), /mecanismo/, `arco ${a} a ${b}`); }
 });
 
+t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su valor lleva la correccion por equilibrio', () => {
+  const hace = (A, B, reves, { K = 'κ(θ)*κ(ψ)', G = 'γ(u;θ)*γ(w;ψ)', paso = 'Steady(Ec)', mas = [], masa = '', M = 'D_{f}*κ(θ)' } = {}) => {
+    const d = newDoc(), p = (q, n) => { const i = addPoint(d, ...q, true); d.pts[i].name = n; return i; }, a = p(A, 'A'), b = p(B, 'B'), l = reves ? addLine(d, b, a) : addLine(d, a, b); d.lines[l].name = 'Viga';
+    addText(d, addPoint(d, 0, -9000, true), ["D_{f}:57'N*m^2", "G_{s}:2e6'N", "E_{x}:7e6'N", "r_{o}:0.3'kg/m", ...mas, "u:UnknownFun(Viga; [1'mm; 1'mm])", 'w:TestFun(u)', 'θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)', `Ec::int_(Viga) (E_{x}*ε(u)*ε(w)+D_{f}*${K}+G_{s}*${G}${masa}) == ${masa ? '0' : "[0;-10]'N*w(B)"}`, 'c1::u(A) == 0', 'c2::θ(A) == 0', `M::${M}'(N*m)`, 'a::max(M)', 'b::M(A)', `m:FEModel(${paso}; [c1; c2]; [${masa ? 'u' : 'M; a; b'}]; 1)`].map((x) => `$${x}$`).join('\n'), { h: 3 });
+    return exportOnelab(d);
+  };
+  const sentido = (x) => { const P = [...x.geo.matchAll(/^Point\(\d+\) = \{([^,]*), ([^,]*),/gm)].map((q) => [+q[1], +q[2]]), [i, j] = x.geo.match(/^Line\(1\) = \{(.*?)\}/m)[1].split(', ').map((n) => P[n - 1]); return [j[0] - i[0], j[1] - i[1]]; };
+  for (const [A, B] of [[[0, 0], [1000, 0]], [[0, 0], [600, 800]], [[0, 1000], [0, 0]], [[900, 0], [0, 300]]]) {
+    const s = sentido(hace(A, B, false)); assert.deepEqual(sentido(hace(A, B, true)), s); assert.ok(s[0] > 1e-9 || (Math.abs(s[0]) < 1e-9 && s[1] > 0), s.join());
+  }
+  const p = hace([0, 0], [1000, 0]).pro;
+  assert.match(p, /Name H_zz_medio;.*BF_Node_2E/); assert.match(p, /Name m\d+; Value .*\{d zz_medio\}/); assert.match(p, /Print\[ m\d+, OnElementsOf .*Depth 4/, 'el mayor puede caer dentro de un elemento');
+  assert.match(hace([0, 0], [1000, 0], false, { K: 'grad(θ)·grad(ψ)', M: 'D_{f}*grad(θ)·[1;0]' }).pro, /\{d zz_medio\}/, 'tambien si la ecuacion se escribe con grad');
+  assert.doesNotMatch(hace([0, 0], [1000, 0], false, { paso: 'Modes(Ec; 2)', masa: '+r_{o}*deriv(u; t; 2)·w' }).pro, /zz_medio/);
+  assert.throws(() => hace([0, 0], [1000, 0], false, { mas: ["γ:3'N"] }), /«γ» ya tiene un valor/);
+  assert.throws(() => hace([0, 0], [1000, 0], false, { G: 'γ(u)*γ(w)' }), /γ\(u; θ\)/);
+});
+
 // una malla con todos los nodos en una vertical es para GetDP un problema en x: S.T(B) daba 0 sin avisar
 t('un modelo de una sola linea vertical lleva un punto auxiliar; los demas no', () => {
   const geo = (x, y) => { const d = newDoc(), p = (a, b, n) => { const q = addPoint(d, a, b, true); d.pts[q].name = n; return q; }, l = addLine(d, p(300, 0, 'A'), p(300 + x, y, 'B')); d.lines[l].name = 'Varilla'; addText(d, addPoint(d, 0, -900, true), ["T:UnknownFun(Varilla; 1'K)", 'w:TestFun(T)', "k:200'(W/(m*K))", "g:1e5'W/m^3", 'Ec::int_(Varilla) (k*grad(T)·grad(w)) == int_(Varilla) (g*w)', 'c1::T(A) == 0', 'm:FEModel(Steady(Ec); [c1]; [T(B)]; 1)'].map((z) => `$${z}$`).join('\n'), {}); return exportOnelab(d).geo; };

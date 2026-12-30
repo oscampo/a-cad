@@ -10,6 +10,7 @@ import { toAst } from './symbolic.js';
 import { splitArgs, wholeBracket } from './tvars.js';
 import { revisaGeneral, revisaIncognita, OBJ_GEN } from './femdoc.js';
 
+export const KAPPA = new Set(['κ', 'ϰ', 'kappa', 'varkappa']), GAMMA = new Set(['γ', 'gamma']); // la curvatura de una viga y su deformación por cortante
 export const EPS = new Set(['ε', 'ɛ', 'ϵ', 'eps', 'epsilon', 'varepsilon']);
 // GetDP lee un entero sin punto como int de 32 bits y lo desborda sin avisar (69000000000 Pa -> 280523264): desde diez cifras lleva punto
 export const conPunto = (s) => (/^-?\d{10,}$/.test(s) ? s + '.' : s);

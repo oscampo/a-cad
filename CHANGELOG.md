@@ -6,6 +6,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 
 ### Nuevo
 - **Modelos, vigas**: una línea con su desplazamiento y su giro `θ` se calcula como viga, corta o esbelta, inclinada, unida a barras o a otras vigas, sobre resortes o suelo elástico. Antes se rechazaba, y si el desplazamiento era un número y no un vector, salía demasiado rígida sin avisar. El control de mecanismos cuenta también el giro.
+- **Modelos, momento y cortante de una viga**: `κ(θ)` y `γ(u; θ)` escriben la curvatura y la deformación por cortante, con cualquier inclinación. `Diagram` dibuja el momento sin escalones, y su signo no depende de por qué extremo se empezó la línea. `max(M)` y `M(C)` usan ese mismo valor. El calor en una aleta también sale sin escalones.
 - **Modelos, varias cargas**: la ecuación acepta una suma de fuerzas en puntos distintos, `== F_{1}*w(B)+F_{2}*w(C)`, o de una fuerza y una carga repartida.
 - **Gráficas, mapas de color y flechas**: `Map(…)` colorea un campo y `Arrows(…)` dibuja un vector con flechas, con una fórmula de x e y o con un resultado de `femsolve`: esfuerzo, voltaje, temperatura, desplazamiento. `Map(S.vm; 50*S.u)` lo muestra sobre la pieza deformada. Las gráficas tienen además la opción **Misma escala en x e y**. Ejemplo: `placa-fem.acad`.
 - **Gráficas, mapas en líneas**: `Map(…)` y `Arrows(…)` dibujan también los resultados de barras, aletas y bordes, y `Diagram(S.N)` dibuja su diagrama, con el signo de cada barra. El grosor se elige: `Map(S.N) "coolwarm 9px"`. Ejemplo: `grua-1d.acad`.

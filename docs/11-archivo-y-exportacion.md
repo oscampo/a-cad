@@ -308,19 +308,22 @@ Una barra solo se estira. Una viga también se dobla, y para eso la ecuación ne
 | Desplazamiento | `u:UnknownFun(Barras; [1'mm; 1'mm])` | En todas las líneas, sean barras o vigas. |
 | Giro | `θ:UnknownFun(CB; 1)`, `ψ:TestFun(θ)` | Solo en las vigas, aquí la línea `CB`. Positivo en sentido antihorario. |
 | Estirarse | `int_(Barras) (E_{a}*A_{b}*ε(u)*ε(w))` | Igual que en las barras. |
-| Doblarse | `int_(CB) (E_{a}*I_{z}*grad(θ)·grad(ψ))` | `I_{z}` es el momento de inercia de la sección. |
-| Cortante | `int_(CB) (5/6*G_{a}*A_{b}*(grad(u_y)·[1;0]-θ)*(grad(w_y)·[1;0]-ψ))` | `5/6` es el de una sección rectangular. |
+| Doblarse | `int_(CB) (E_{a}*I_{z}*κ(θ)*κ(ψ))` | `κ(θ)` es la curvatura e `I_{z}`, el momento de inercia de la sección. |
+| Cortante | `int_(CB) (5/6*G_{a}*A_{b}*γ(u; θ)*γ(w; ψ))` | `γ(u; θ)` es la pendiente de la viga menos su giro. `5/6` es el de una sección rectangular. |
 | Empotramiento | `c1::u(C) == 0`, `c2::θ(C) == 0` | Sin `c2`, la viga puede girar en `C`: es un pasador. |
 | Momento en el apoyo | `M_{C}::reaction(θ; C)` | Es exacto con cualquier malla. |
 
 La ecuación es la suma de los tres términos y al otro lado va la carga, por ejemplo `== F*w(B)`, o `== int_(CB) (-q*w_y)` si está repartida. Un momento en un punto se escribe `M_{o}*ψ(B)`.
 
-- **Viga inclinada un ángulo `α`**: la pendiente es `grad(-sin(α)*u_x+cos(α)*u_y)·[cos(α); sin(α)]`, y con `w` igual. En una vertical queda `grad(-u_x)·[0;1]`. Usa el mismo sentido en `u` y en `w`.
+- **Viga inclinada, vertical o en marco**: la ecuación no cambia. `κ` y `γ` siguen la línea.
 - **Unir una viga con una barra**: comparten el punto. Como la barra no tiene `θ`, la unión es articulada.
 - **Unir dos vigas**: con la misma `θ` la unión es rígida. Para una articulación entre ellas, usa dos giros, `θ_{1}` en una y `θ_{2}` en la otra.
 - **Viga sin fuerza a lo largo**: basta el desplazamiento de lado, `v:UnknownFun(CB; 1'mm)`, y sobra el término de estirarse.
 - **Exactitud**: con 4 elementos la flecha de un voladizo queda 1.6 % corta; con 8, 0.4 %. Se elige con `Mesh(CB; Divisions(8))`.
-- **El momento a lo largo de la viga**, `E_{a}*I_{z}*grad(θ)·[1;0]`, es constante en cada elemento y por eso se ve en escalones. Para el valor en un apoyo usa `reaction`.
+- **Momento y cortante a lo largo de la viga**: `M::E_{a}*I_{z}*κ(θ)'(N*m)` y `V::5/6*G_{a}*A_{b}*γ(u; θ)`. Pídelos en el modelo y dibújalos con `Diagram(S.M)`. También puedes pedir `M(C)`, `max(M)` y `min(M)`.
+- **Signos**: siguen el sentido en que `Diagram` recorre la línea, de izquierda a derecha, y de abajo hacia arriba en una vertical. En una viga horizontal, `M` es positivo si se dobla como una U. No importa por qué extremo empezaste a dibujarla. En una esquina el signo puede cambiar de una línea a la otra, porque cada una tiene su propio sentido, y `M(C)` da el valor de una sola de ellas. El diagrama muestra las dos.
+- **Precisión del momento**: A-CAD lo ajusta en cada elemento con el equilibrio de la propia ecuación, y por eso sale sin escalones. El ajuste solo se hace con `Steady`. Con `Harmonic`, `Transient`, `Modes` e `Iterate` el momento es constante en cada elemento.
+- **También con `grad`**: la curvatura de una viga horizontal es `grad(θ)·[1;0]`, y su cortante, `grad(u_y)·[1;0]-θ`.
 
 ### Placas
 
