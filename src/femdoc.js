@@ -39,6 +39,18 @@ export const revisaIncognita = (doc, n, gen, cur) => leeFem({ cur: { ...cur, [n]
 
 const valorDe = (e, par) => (e.z ? 0 : e.k === 'n' ? e.v : e.k === 's' ? par.get(e.s) ?? NaN : e.k === '*' ? e.a.reduce((p, x) => p * valorDe(x, par), 1) : e.k === '+' ? e.a.reduce((p, x) => p + valorDe(x, par), 0) : e.k === '^' ? valorDe(e.a, par) ** e.n : NaN);
 
+// ¿La ecuación se opone a que una recta se mueva de lado? ter: los términos que valen en ella; [tx, ty]: su dirección.
+// Una armadura solo resiste estirarse. Un cable tenso, una viga o un suelo elástico también resisten de lado, y ahí hacen falta puntos intermedios.
+const aprox = (e, par) => (e.z ? 0 : e.k === '*' ? e.a.reduce((p, x) => p * aprox(x, par), 1) : e.k === '+' ? e.a.reduce((p, x) => p + aprox(x, par), 0) : e.k === '^' ? aprox(e.a, par) ** e.n : e.k === 'n' ? e.v : (e.k === 's' && par.get(e.s)) || 1); // una propiedad que cambia con x cuenta como 1
+function deLado(u, ter, [tx, ty], par) {
+  const v = new Map([...par, ['CompX[Tangent[]]', tx], ['CompY[Tangent[]]', ty], ['CompZ[Tangent[]]', 0]]), K = [[0, 0], [0, 0]], t = [tx, ty];
+  for (const x of ter) {
+    if (!x.l || (x.l.u.de ?? x.l.u) !== u || (x.w.u.de ?? x.w.u) !== u || x.w.i > 1 || x.l.i > 1) continue;
+    const de = (l) => (l.op === 'v' ? 1 : l.op === 'g' ? t[l.j] ?? 0 : 0); if (x.w.op === x.l.op) K[x.w.i][x.l.i] += aprox(x.c, v) * de(x.w) * de(x.l);
+  }
+  const s = Math.abs(K[0][0]) + Math.abs(K[1][1]); return s > 0 && Math.abs(K[0][0] * K[1][1] - K[0][1] * K[1][0]) > 1e-10 * s * s;
+}
+
 // ---- ¿Está bien sujeto? Un movimiento que la ecuación no nota (deslizarse o girar entero) tiene que impedirlo una condición; si no, el sistema no tiene una sola solución.
 // Se prueba en la propia ecuación, así que no supone que sea la de un sólido: resortes, masa o un suelo elástico también sujetan.
 function sujeto(M, F, par, falta) {
@@ -47,7 +59,7 @@ function sujeto(M, F, par, falta) {
     if (!u.vec || u.tipo !== 'node' || u.sis.tipo === 'Modes' || M.cond.some((c) => c.u === u && c.tipo === 'link')) continue;
     const ter = u.sis.ter.filter((t) => t.l && t.l.u === u), regs = u.regs.map((r) => M.regs.get(r)), fijas = M.cond.filter((c) => c.u === u && c.tipo === 'fijo');
     const fijo = [0, 1].map((i) => (u.comps[i] ? new Set(fijas.filter((c) => c.c.i === i).flatMap((c) => M.regs.get(c.r).pts)) : new Set(regs.flatMap((r) => r.pts))));
-    if (regs.every((r) => r.dim === 1) && !ter.some((t) => t.l.op === 'v') && !u.comps.some((c) => c?.rigido.size)) { mecanismo([...new Map(ter.flatMap((t) => M.regs.get(t.p.r).trozos).map((t) => [t.join(), t])).values()], [...new Set(regs.flatMap((r) => r.pts))], F, fijo, falta); continue; }
+    if (regs.every((r) => r.dim === 1) && !ter.some((t) => t.l.op === 'v') && !u.comps.some((c) => c?.rigido.size)) { mecanismo(tramosDe(M, F, u, ter, par), [...new Set(regs.flatMap((r) => r.pts))], F, fijo, falta); continue; }
     const vale = (l, m) => (l.op === 'v' ? [l.i === 0, l.i === 1, l.i === 0 ? -0.71 : l.i === 1 ? 0.37 : 0][m] * 1 : l.op === 'g' && m === 2 ? (l.i === 0 && l.j === 1 ? -1 : l.i === 1 && l.j === 0 ? 1 : 0) : 0);
     const nota = (m) => { const g = new Map(); for (const t of ter) { const k = `${clave(t.w)}|${t.p.r}|${t.p.glob}`, v = vale(t.l, m); if (!v) continue; const x = valorDe(t.c, muestra) * v, s = g.get(k) ?? [0, 0]; g.set(k, [s[0] + x, s[1] + Math.abs(x)]); } return [...g.values()].some(([s, a]) => !(Math.abs(s) <= 1e-9 * a)); };
     const libres = [0, 1, 2].filter((m) => !nota(m)); if (!libres.length) continue;
@@ -62,10 +74,24 @@ function sujeto(M, F, par, falta) {
     }
   }
 }
-// Unas barras: ¿se mueve algún nodo sin que ninguna se estire? Con todas iguales a 1, la rigidez de los nodos libres tiene que ser invertible.
-function mecanismo(trozos, nodos, F, fijo, falta) {
+// Los tramos de una estructura, y si cada uno resiste también de lado (un cable tenso). Una viga con su giro aparte necesita otra aproximación:
+// con esta saldría demasiado rígida sin que se note, así que se rechaza.
+function tramosDe(M, F, u, ter, par) {
+  const todos = u.sis.ter.filter((t) => t.p.r && !t.p.glob).map((t) => ({ ...t, en: new Set((M.regs.get(t.p.r).trozos ?? []).map((x) => x.join())) })), de = (l) => l.u.de ?? l.u;
+  return [...new Map(ter.flatMap((t) => M.regs.get(t.p.r).trozos).map((t) => [t.join(), t])).values()].map((t) => {
+    const a = F.V[t[0]], b = F.V[t[1]], L = Math.hypot(b.x - a.x, b.y - a.y), aqui = todos.filter((x) => x.en.has(t.join())), lado = deLado(u, aqui, [(b.x - a.x) / L, (b.y - a.y) / L], par);
+    const cruza = (w, ow, l, ol) => aqui.some((x) => x.l && de(x.w) === w && x.w.op === ow && de(x.l) === l && x.l.op === ol), z = lado && M.campos.find((z) => z !== u && !z.vec && z.tipo === 'node' && cruza(u, 'g', z, 'v') && cruza(z, 'v', u, 'g'));
+    if (z) falla(`Las vigas con giro propio («${z.n}» junto con «${u.n}») todavía no se pueden calcular: saldrían demasiado rígidas.`);
+    return { t, lado };
+  });
+}
+// ¿Se mueve algún nodo sin que ningún tramo se oponga? Con todas las rigideces iguales a 1, la de los nodos libres tiene que ser invertible.
+function mecanismo(tramos, nodos, F, fijo, falta) {
   const n = 2 * nodos.length, K = Array.from({ length: n }, () => new Float64Array(n));
-  for (const [i, j] of trozos) { const a = F.V[i], b = F.V[j], L = Math.hypot(b.x - a.x, b.y - a.y), c = (b.x - a.x) / L, s = (b.y - a.y) / L, p = 2 * nodos.indexOf(i), q = 2 * nodos.indexOf(j), g = [[p, -c], [p + 1, -s], [q, c], [q + 1, s]]; for (const [r, x] of g) for (const [k, y] of g) K[r][k] += x * y; }
+  for (const { t: [i, j], lado } of tramos) {
+    const a = F.V[i], b = F.V[j], L = Math.hypot(b.x - a.x, b.y - a.y), c = (b.x - a.x) / L, s = (b.y - a.y) / L, p = 2 * nodos.indexOf(i), q = 2 * nodos.indexOf(j);
+    for (const g of [[[p, -c], [p + 1, -s], [q, c], [q + 1, s]], ...(lado ? [[[p, s], [p + 1, -c], [q, -s], [q + 1, c]]] : [])]) for (const [r, x] of g) for (const [k, y] of g) K[r][k] += x * y;
+  }
   const lib = [...Array(n).keys()].filter((i) => !fijo[i & 1].has(nodos[i >> 1])), S = lib.map((r) => lib.map((c) => K[r][c]));
   for (let i = 0; i < S.length; i++) {
     let p = i; for (let r = i; r < S.length; r++) if (Math.abs(S[r][i]) > Math.abs(S[p][i])) p = r;
@@ -80,8 +106,10 @@ export function exportFem({ doc, args, cur, esc, escTxt, nombre, avisos, lit0, K
   // --- la forma. Un punto con una carga o una condición tiene que ser un nodo; uno donde solo se mide, no
   const nodos = new Set([...M.cond.map((c) => c.r), ...M.sis.flatMap((x) => x.piezas.filter((p) => p.glob).map((p) => p.r)), ...M.campos.flatMap((u) => u.comps.flatMap((c) => [...(c?.glob ?? [])])), ...M.sis.flatMap((x) => x.piezas.map((p) => p.r))]);
   const barras = new Set(M.campos.filter((u) => u.vec && u.tipo === 'node').flatMap((u) => u.regs.map((r) => M.regs.get(r)).filter((r) => r.dim === 1).flatMap((r) => r.els)));
+  const val = new Map([...M.par.values()].map((p) => [p.id, p.v]));
+  const una = new Set([...barras].filter((el) => { const l = doc.lines[el]; if (!l) return true; const [a, b] = [doc.pts[l.a], doc.pts[l.b]], L = Math.hypot(b.x - a.x, b.y - a.y); return !M.campos.some((u) => u.vec && u.tipo === 'node' && deLado(u, u.sis.ter.filter((t) => t.p.r && !t.p.glob && M.regs.get(t.p.r).els?.includes(el)), [(b.x - a.x) / L, (b.y - a.y) / L], val)); }));
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
-  const F = forma(doc, { regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, pares, aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
+  const F = forma(doc, { regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {

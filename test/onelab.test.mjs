@@ -226,4 +226,22 @@ t('el .zip: firmas, tamaños, CRC conocido y contenido', () => {
   assert.equal(v.getUint32(v.getUint32(dir + 51 + 42, true), true), 0x04034b50, 'el segundo archivo empieza donde dice el indice');
 });
 
+// con un solo elemento, un cable con los dos extremos fijos no tiene ningun punto que pueda bajar: la flecha salia 0 sin aviso (exacta: qL^2/8T)
+t('una linea que resiste de lado lleva varios elementos; una barra, uno solo; una viga con giro se rechaza', () => {
+  const linea = (ec, mas = [], conds = ['c1::u(A) == 0', 'c2::u(B) == 0'], al = 0) => {
+    const d = newDoc(), p = (x, y, n) => { const q = addPoint(d, x, y, true); d.pts[q].name = n; return q; }, l = addLine(d, p(0, 0, 'A'), p(1000 * Math.cos(al), 1000 * Math.sin(al), 'B')); d.lines[l].name = 'Cable';
+    addText(d, addPoint(d, 0, -900, true), ["T_{0}:1000'N", "K_{a}:1e6'N", "q:100'N/m", "F_{b}:10'N", "u:UnknownFun(Cable; [1'mm; 1'mm])", 'w:TestFun(u)', ...mas, `Ec::${ec}`, ...conds, `m:FEModel(Steady(Ec); [${conds.map((c) => c.split('::')[0]).join('; ')}]; [u]; 1)`].map((x) => `$${x}$`).join('\n'), {});
+    return exportOnelab(d);
+  };
+  const ax = 'K_{a}*ε(u)*ε(w)', ten = 'T_{0}*(grad(u_x)·grad(w_x)+grad(u_y)·grad(w_y))';
+  for (const al of [0, 0.5, Math.PI / 2]) {
+    assert.doesNotMatch(linea(`int_(Cable) (${ax}+${ten}+q*w_y) == 0`, [], undefined, al).geo, /Transfinite/, 'cable a ' + al);
+    assert.match(linea(`int_(Cable) (${ax}) == F_{b}*w_x(B)`, [], undefined, al).geo, /Transfinite Curve \{1\} = 2;/, 'barra a ' + al);
+  }
+  assert.doesNotMatch(linea(`int_(Cable) (${ax}+${ten}) == -F_{b}*w_y(B)`, [], ['c1::u(A) == 0']).geo, /Transfinite/); // tenso y suelto en B: no es un mecanismo
+  assert.throws(() => linea(`int_(Cable) (${ax}) == -F_{b}*w_y(B)`, [], ['c1::u(A) == 0']), /mecanismo/);
+  const viga = ["D_{f}:57'N*m^2", "G_{s}:2e6'N", 'θ:UnknownFun(Cable; 1)', 'ψ:TestFun(θ)'], ev = `int_(Cable) (${ax}+D_{f}*grad(θ)·grad(ψ)+G_{s}*(grad(u_y)·[1;0]-θ)*(grad(w_y)·[1;0]-ψ)) == -F_{b}*w_y(B)`;
+  assert.throws(() => linea(ev, viga, ['c1::u(A) == 0', 'c2::θ(A) == 0']), /vigas con giro propio/i);
+});
+
 console.log(`\n${passed} pruebas de ONELAB pasaron`);

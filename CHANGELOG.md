@@ -111,6 +111,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Modelos, líneas que resisten de lado**: un cable tenso o una línea sobre un suelo elástico, con `u` de dos componentes, se calculaba con un solo elemento y podía dar flecha cero sin aviso. Ahora lleva varios. Tampoco se toma por mecanismo. Las barras de una armadura siguen con uno. Una viga con su giro como incógnita aparte se rechaza con su propio mensaje, porque saldría demasiado rígida.
 - **Texto y cálculo**: una unidad entre paréntesis con partes de dos letras o más, como `'(pF/m)` o `'(V/mm)`, se dibujaba con cuadros vacíos.
 - **Texto y cálculo**: `f'(m)`, con `f` una función del dibujo, se calculaba como derivada pero se dibujaba «f m», como si `m` fuera la unidad. Ahora se dibuja como se calcula.
 - **Copiar como LaTeX**: ∇ salía como carácter y no como `\nabla`.

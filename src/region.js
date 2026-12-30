@@ -21,9 +21,9 @@ export function parteDe(doc, n) {
   return els.length ? { dim: 1, els } : falla(`«${n}» no tiene líneas ni rellenos.`);
 }
 
-// regs: [{ n, dim, els, aro?, clava? }]: lo que nombra el modelo (clava: un punto que tiene que ser un nodo). rectas: los elementos que van en una sola pieza (barras). pares: [[a, b]] bordes periódicos, a es la copia.
+// regs: [{ n, dim, els, aro?, clava? }]: lo que nombra el modelo (clava: un punto que tiene que ser un nodo). rectas: los elementos que van en una sola pieza (barras); una: las que además llevan un solo elemento. pares: [[a, b]] bordes periódicos, a es la copia.
 // Devuelve { geo, datos: Map(n -> { id, pts, trozos, xyz, centro, radios }), V, nomV(i), entrantes(regiones), traslado(a, b), toca(p), porEl, avisos, tam }; trozos: los vértices de cada pedazo de la región
-export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K, origen = null }) {
+export function forma(doc, { regs, rectas = new Set(), una = rectas, pares = [], aM, nombre, K, origen = null }) {
   const avisos = [], P = (i) => doc.pts[i], nom = (e) => nomEl(doc, e), nomH = (h) => doc.hatches[h].name ?? regs.find((r) => r.dim === 2 && r.els.includes(h))?.n ?? h;
   const hs = [...new Set(regs.filter((r) => r.dim === 2).flatMap((r) => r.els))], cs = [...new Set(regs.filter((r) => r.dim === 1).flatMap((r) => r.els))];
 
@@ -155,10 +155,10 @@ export function forma(doc, { regs, rectas = new Set(), pares = [], aM, nombre, K
   const otro = (p) => pts.push(`Point(${pts.length + 1}) = {${co(p).map(num).join(', ')}, 1};`), cen = new Map(), centro = (c) => { const k = co(c).join(); if (!cen.has(k)) cen.set(k, otro(c)); return cen.get(k); };
   const curv = C.map((c, i) => `${c.tipo}(${i + 1}) = {${[c.a + 1, ...(c.c ? [centro(c.c)] : []), ...(c.may ? [centro(c.may)] : []), ...(c.med ?? []).map(otro), c.b + 1].join(', ')}}; // ${ascii(nom(c.el))}`);
   let nl = 0; const sup = S.flatMap((s, i) => { const ids = s.lz.map((l) => { nl++; return [nl, `Curve Loop(${nl}) = {${l.ps.map((x) => x.s * (x.c + 1)).join(', ')}};`]; }); return [...ids.map((x) => x[1]), `Plane Surface(${i + 1}) = {${ids.map((x) => x[0]).join(', ')}}; // ${ascii(nomH(s.h))}`]; });
-  const una = C.flatMap((c, i) => (rectas.has(c.el) ? [i + 1] : []));
+  const solos = C.flatMap((c, i) => (una.has(c.el) ? [i + 1] : []));
   const geo = [`// ${nombre}: ${K('hecho desde el dibujo de A-CAD')}. ${K('Medidas en metros, desde el origen del modelo. Para cambiar la forma, cambia el dibujo y vuelve a exportar.')}`,
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
-    ...pts, ...curv, ...sup, ...dentroS, ...per, ...(una.length ? [`Transfinite Curve {${una.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
+    ...pts, ...curv, ...sup, ...dentroS, ...per, ...(solos.length ? [`Transfinite Curve {${solos.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
   // Índice de curva Gmsh (desde 1) → pieza original. Una curva del dibujo
   // puede requerir varios arcos en .geo. El signo distingue curvas de rectas.
   const piezas = [0], primera = new Map();
