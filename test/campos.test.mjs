@@ -246,6 +246,13 @@ $EndElementNodeData
       assert.deepEqual(tags.slice(2).map(t => t.text).sort(), ['+', '−'], 'un signo por zona aunque atraviese el inicio del aro');
     }
   }
+  { // el borde de un relleno con cada lado en su sentido: el signo cambia donde cambia el sentido, y no donde empieza el recorrido
+    const xy = [0, 0, 100, 0, 100, 100, 0, 100], lados = [[0, 1], [1, 2], [3, 2], [0, 3]], t = [0, 1, 2, 0, 2, 3];
+    for (const orden of [[0, 1, 2, 3], [1, 2, 3, 0], [2, 3, 0, 1], [3, 0, 1, 2], [3, 2, 1, 0]]) {
+      const { tags } = diagrama({ xy, lineas: orden.flatMap((i) => lados[i]), t, n: 4, sentido: true }, [1, 1, 1, 1], 8);
+      assert.equal(tags.filter((q) => /^[+−]$/.test(q.text)).length, 2, orden.join());
+    }
+  }
   const xy = [0, 0, 100, 0, 100, 0, 50, 80, 50, 80, 0, 0];
   for (const lineas of [[0, 1, 2, 3], [0, 1, 2, 3, 4, 5], [5, 4, 1, 0, 2, 3]]) {
     const traccion = diagrama({ xy, lineas }, [5, 5, 8, 8, 3, 3], 8);

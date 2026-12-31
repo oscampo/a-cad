@@ -301,7 +301,9 @@ t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su 
     const con = hace([0, 0], [-1000, 0]), sin = hace([0, 0], [-1000, 0], false, { pide: 'c' }), quita = (g) => g.split('\n').filter((l) => !l.startsWith('Physical Curve')).join('\n');
     assert.match(con.pro, /zz_/); assert.doesNotMatch(sin.pro, /zz_/); assert.match(sin.pro, /GeoElement Line; NumberOfPoints 10;/); assert.equal(quita(con.geo), quita(sin.geo));
   }
-  assert.match(p, /_falta; Value \{ Integral .*Integration Iv;/, 'el residuo se mira con otros puntos'); assert.match(p, /zz_pendiente\[\] = \(Fabs/, 'una rigidez que se anula'); assert.match(p, /zz_P8\[\]/, 'la carga, hasta el grado 7'); assert.match(p, /StoreMaxInRegister \d+ \];[\s\S]*Comprobacion\/Lo que falta de la carga/, 'y lo que falte se mide');
+  assert.match(p, /_falta; Value \{ Integral .*Integration Iv;/, 'el residuo se mira con otros puntos'); assert.match(p, /_pico, [^;]*Depth 5,/); assert.match(p, /> 0 \? 1 : 0\)/, 'sin flujo pero con carga perdida, avisa');
+  assert.match(hace([0, 0], [-1000, 0], false, { pide: 'u' }).pro, /Depth 4/, 'los mapas y extremos miran dentro del elemento aunque no se pida M');
+  assert.match(p, /zz_pendiente\[\] = \(Fabs/, 'una rigidez que se anula'); assert.match(p, /zz_P8\[\]/, 'la carga, hasta el grado 7'); assert.match(p, /StoreMaxInRegister \d+ \];[\s\S]*Comprobacion\/Lo que falta de la carga/, 'y lo que falte se mide');
   assert.throws(() => hace([0, 0], [1000, 0], false, { mas: ["γ:3'N"] }), /«γ» ya tiene un valor/);
   assert.throws(() => hace([0, 0], [1000, 0], false, { G: 'γ(u)*γ(w)' }), /γ\(u; θ\)/);
 });

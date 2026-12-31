@@ -574,7 +574,7 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
 
   // los resultados
   const PP = new Map(sis.map((x) => [x, { q: [], op: [] }])), vistas = [], archivos = [], salidas = []; let nr = 0; const hechas = new Set();
-  const HONDO = '@HONDO@'; // si algún resultado lleva el ajuste, los mapas y extremos de las líneas miran también dentro de cada elemento, todos en los mismos puntos
+  const HONDO = '@HONDO@'; // si la solución cambia dentro de un elemento de línea, los mapas y extremos de las líneas miran también dentro de cada elemento, todos en los mismos puntos
   const local = (e, l, cx) => `Term { [ ${e} ]; In ${l}; Jacobian JV; }`;
   res.forEach((r, i) => {
     const x = r.sis, cx = x.tipo === 'Harmonic', { q, op } = PP.get(x), f = r.un.f === 1 ? (e) => e : (e) => por(N(1 / r.un.f), e), rot = ascii(K(r.n)), rotJ = (j) => rot.replace(/^([^()]+?)(\([^()]+\))?$/, (z, q, w) => `${q}_${j + 1}${w ?? ''}`), ud = r.un.n ? ` [${ascii(r.un.n)}]` : '';
@@ -630,10 +630,11 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
     // Es un indicador, como parte del mayor flujo. No mide el error de toda la solución.
     let nz = medidas.length; for (const [z, m] of rec) {
       const n = ajuste(z), { q, op } = PP.get(z.sis), R = `Sop_${z.id}`, mia = J(z.regs[0]), por1 = new Map(); for (const [id, y] of m) { const k = y.ter.map((t) => `${clave(t.c)}|${t.w.op}${t.w.j ?? ''}|${t.l ? clave(t.l) : ''}`).join(' '); if (!por1.has(k)) por1.set(k, { ...y, ids: [] }); por1.get(k).ids.push(id); }
-      const falta = [], picos = [], tam = []; for (const { ter, ids } of por1.values()) { const s = ter.filter((t) => t.w.op === 'v').map((t) => pr(t.l ? por(t.c, t.l) : t.c, false)); const resto = `${s.length ? s.join(' + ') : '0'} - (${GRADOS.map((k) => `${2 * k + 1}*{${n}_${k}}*zz_P${k}[${AVANCE}]`).join(' + ')})`; falta.push(`Integral { [ ElementVol[]*SquNorm[${resto}] ]; In ${un(ids)}; Jacobian ${mia}; Integration Iv; }`); picos.push(`Term { [ ElementVol[]/16*Fabs[${resto}] ]; In ${un(ids)}; Jacobian ${mia}; }`); }
-      tam.push(`Term { [ Fabs[zz_flujo[${['a', ...GRADOS].map((k) => `{${n}_${k}}`).join(', ')}, ${AVANCE}]] + ElementVol[]*Fabs[{${n}_0}] ]; In Con_${n}; Jacobian ${mia}; }`);
-      const reg0 = [1, 2, 3].map((k) => 20 + 3 * (nz + k)); nz += 3; q.push(`{ Name ${n}_falta; Value { ${falta.join(' ')} } }`, `{ Name ${n}_pico; Value { ${picos.join(' ')} } }`, `{ Name ${n}_tam; Value { ${tam.join(' ')} } }`, `{ Name ${n}_error; Value { Term { Type Global; [ (#${reg0[1]} > 0 ? (Sqrt[#${reg0[0]}] > #${reg0[2]} ? Sqrt[#${reg0[0]}] : #${reg0[2]})/#${reg0[1]} : 0) ]; In ${R}; } } }`);
-      [['falta', ''], ['tam', HONDO], ['pico', 'Depth 4, ']].forEach(([k, h], j) => op.push(`Print[ ${n}_${k}, OnElementsOf Con_${n}, Format Table, ${h}File "${n}_${k}.txt", LastTimeStepOnly, StoreMaxInRegister ${reg0[j]} ];`));
+      const tamano = (e) => (e.k === '+' ? `(${e.a.map(tamano).join(' + ')})` : e.k === '*' ? e.a.map(tamano).join('*') : `Fabs[${pr(e, false)}]`); // el de cada sumando, aunque el total se anule
+      const falta = [], picos = [], tam = [], sumas = []; for (const { ter, ids } of por1.values()) { const f = ter.filter((t) => t.w.op === 'v').map((t) => (t.l ? por(t.c, t.l) : t.c)), s = f.map((e) => pr(e, false)); const resto = `${s.length ? s.join(' + ') : '0'} - (${GRADOS.map((k) => `${2 * k + 1}*{${n}_${k}}*zz_P${k}[${AVANCE}]`).join(' + ')})`; falta.push(`Integral { [ ElementVol[]*SquNorm[${resto}] ]; In ${un(ids)}; Jacobian ${mia}; Integration Iv; }`); picos.push(`Term { [ ElementVol[]/16*Fabs[${resto}] ]; In ${un(ids)}; Jacobian ${mia}; }`); if (s.length) sumas.push(`Term { [ 1e-9*ElementVol[]*(${f.map(tamano).join(' + ')}) ]; In ${un(ids)}; Jacobian ${mia}; }`); } // sumas: dos cargas que se anulan dejan un resto de redondeo, y no es un error
+      tam.push(`Term { [ Fabs[zz_flujo[${['a', ...GRADOS].map((k) => `{${n}_${k}}`).join(', ')}, ${AVANCE}]] + ElementVol[]*Fabs[{${n}_0}] ]; In Con_${n}; Jacobian ${mia}; }`, ...sumas);
+      const reg0 = [1, 2, 3].map((k) => 20 + 3 * (nz + k)); nz += 3; const peor = `(Sqrt[#${reg0[0]}] > #${reg0[2]} ? Sqrt[#${reg0[0]}] : #${reg0[2]})`; q.push(`{ Name ${n}_falta; Value { ${falta.join(' ')} } }`, `{ Name ${n}_pico; Value { ${picos.join(' ')} } }`, `{ Name ${n}_tam; Value { ${tam.join(' ')} } }`, `{ Name ${n}_error; Value { Term { Type Global; [ (#${reg0[1]} > 0 ? ${peor}/#${reg0[1]} : ${peor} > 0 ? 1 : 0) ]; In ${R}; } } }`); // sin flujo pero con carga perdida: 1
+      [['falta', ''], ['tam', HONDO], ['pico', 'Depth 5, ']].forEach(([k, h], j) => op.push(`Print[ ${n}_${k}, OnElementsOf Con_${n}, Format Table, ${h}File "${n}_${k}.txt", LastTimeStepOnly, StoreMaxInRegister ${reg0[j]} ];`));
       op.push(`Print[ ${n}_error, OnRegion ${R}, Format Table, File "${n}_error.txt", LastTimeStepOnly, SendToServer "${K('Comprobación')}/${K('Lo que falta de la carga dentro de un elemento, debe ser casi 0')}"{0} ];`); salidas.push({ nm: `${n}_error`, prop: 'ajuste', factor: 1 });
     }
     const usa = new Set(); for (const z of rec.keys()) for (const l of eqs[eqs.findIndex((y) => y.startsWith(`{ Name E${z.sis.i};`)) + 1].match(/\{ Name [^}]*\}/g)) usa.add(l);
@@ -642,13 +643,14 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
     R1[1] = R1[1].replace(/ \}$/, ' { Name S_zz; NameOfFormulation E_zz; } }'); R1.splice(-2, 0, '    Generate[S_zz]; Solve[S_zz]; SaveSolution[S_zz];');
   }
   const usados = [...PP].filter(([, p]) => p.op.length);
-  const hondo = !rec.size ? '' : trozos <= 250 ? 'Depth 4, ' : trozos <= 1000 ? 'Depth 3, ' : trozos <= 2500 ? 'Depth 2, ' : '';
+  // Los puntos de integración y los puntos donde se mira cada línea salen de la ecuación y de la malla, no de los resultados: pedir uno no puede cambiar la solución ni los demás.
+  // fino: el flujo cambia dentro del elemento. curvo: alguna incógnita de línea lleva el segundo grado.
+  const lineal = campos.filter((z) => z.tipo === 'node' && z.regs.every((r) => reg(r).dim === 1)), fino = lineal.some((z) => z.regs.some((r) => [].concat(reg(r).id).some((id) => ajusta(z, id)))), curvo = lineal.some((z) => giros(M, z).length);
+  const hondo = !fino && !curvo ? '' : trozos <= 250 ? 'Depth 4, ' : trozos <= 1000 ? 'Depth 3, ' : trozos <= 2500 ? 'Depth 2, ' : '';
   for (const [, p] of usados) p.op = p.op.filter((y) => hondo || !y.startsWith(HONDO)).map((y) => y.replace(new RegExp('^' + HONDO), '').replace(HONDO, hondo)); // el .pos subdividido no dice de qué línea es cada pedazo: la app lee la tabla
   sec('Function', [...ft, ...(lit.function ?? [])]);
   sec('Constraint', [...C, ...(lit.constraint ?? [])]);
   sec('Jacobian', [`{ Name JV; Case { ${JC.join(' ')} } }`, '{ Name JS; Case { { Region All; Jacobian Sur; } } }', '{ Name JL; Case { { Region All; Jacobian Lin; } } }']);
-  // Los puntos de integración salen de la ecuación y no de los resultados: pedir M no puede cambiar la solución
-  const fino = campos.some((z) => z.tipo === 'node' && z.regs.every((r) => reg(r).dim === 1) && z.regs.some((r) => [].concat(reg(r).id).some((id) => ajusta(z, id))));
   sec('Integration', [`{ Name Ig; Case { { Type Gauss; Case { { GeoElement Point; NumberOfPoints 1; } { GeoElement Line; NumberOfPoints ${fino ? 10 : 4}; } { GeoElement Triangle; NumberOfPoints 7; } { GeoElement Quadrangle; NumberOfPoints 7; } { GeoElement Tetrahedron; NumberOfPoints 15; } } } } }`, ...(rec.size ? ['{ Name Iv; Case { { Type Gauss; Case { { GeoElement Line; NumberOfPoints 19; } } } } }'] : [])]);
   sec('FunctionSpace', FS); sec('Formulation', eqs); sec('Resolution', [...R1, ...R2]);
   sec('PostProcessing', usados.flatMap(([x, p], i) => [`{ Name P${x.i}; NameOfFormulation E${x.i}; Quantity {`, ...p.q.map((y) => '  ' + y), ...(i === 0 ? lit.quantity ?? [] : []), '} }']));
