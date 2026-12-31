@@ -303,6 +303,14 @@ t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su 
   }
   assert.match(p, /_falta; Value \{ Integral .*Integration Iv;/, 'el residuo se mira con otros puntos'); assert.match(p, /_pico, [^;]*Depth 5,/); assert.match(p, /> 0 \? 1 : 0\)/, 'sin flujo pero con carga perdida, avisa');
   assert.match(hace([0, 0], [-1000, 0], false, { pide: 'u' }).pro, /Depth 4/, 'los mapas y extremos miran dentro del elemento aunque no se pida M');
+  { // una línea aparte con muchos elementos no cambia cómo se mira la viga: los extremos, igual; el mapa, nunca sin el medio
+    const viga = (n) => { const d = newDoc(), q = (x, y, m) => { const i = addPoint(d, x, y, true); d.pts[i].name = m; return i; }; for (const [m, y, a, b] of [['Viga', 0, 'A', 'B'], ['Otra', 500, 'C', 'D']]) d.lines[addLine(d, q(0, y, a), q(1000, y, b))].name = m;
+      addText(d, addPoint(d, 0, -9000, true), ["D_{f}:57'N*m^2", "G_{s}:2e6'N", "q_{o}:3'N/m", "u:UnknownFun(Viga; 1'mm)", 'w:TestFun(u)', 'θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)', 'T:UnknownFun(Otra; 1)', 'τ:TestFun(T)', 'Ec::int_(Viga) (D_{f}*κ(θ)*κ(ψ)+G_{s}*γ(u;θ)*γ(w;ψ)) == int_(Viga) (q_{o}*w)', 'Et::int_(Otra) (grad(T)·grad(τ)) == 0', 'c1::u(A) == 0', 'c2::u(B) == 0', 'c3::T(C) == 0', 'c4::T(D) == 1', 'M::D_{f}*κ(θ)', 'a::max(M)', 'b::max(T)', 'm:FEModel(Steady([Ec; Et]); [c1; c2; c3; c4]; [a; b; M; T])', `Ma:Mesh([Viga; Otra]; [Divisions(1); Divisions(${n})])`, 'S:femsolve(m; Ma)'].map((x) => `$${x}$`).join('\n'), { h: 3 });
+      return [...textVars(d).solicitudes.values()][0].pro.match(/Print\[ (?:m|r)\d+, OnElementsOf.*/g); };
+    const pocos = viga(9), muchos = viga(3000), de = (l, k) => l.filter((x) => x.startsWith(`Print[ m`)).map((x) => /Depth \d/.exec(x)?.[0])[k];
+    assert.deepEqual([de(pocos, 0), de(muchos, 0)], ['Depth 4', 'Depth 4']); assert.deepEqual([de(pocos, 1), de(muchos, 1)], [undefined, undefined], 'una recta entre dos nodos no lo necesita');
+    assert.ok(muchos.some((x) => /^Print\[ r.*Depth 2/.test(x)));
+  }
   assert.match(p, /zz_pendiente\[\] = \(Fabs/, 'una rigidez que se anula'); assert.match(p, /zz_P8\[\]/, 'la carga, hasta el grado 7'); assert.match(p, /StoreMaxInRegister \d+ \];[\s\S]*Comprobacion\/Lo que falta de la carga/, 'y lo que falte se mide');
   assert.throws(() => hace([0, 0], [1000, 0], false, { mas: ["γ:3'N"] }), /«γ» ya tiene un valor/);
   assert.throws(() => hace([0, 0], [1000, 0], false, { G: 'γ(u)*γ(w)' }), /γ\(u; θ\)/);
