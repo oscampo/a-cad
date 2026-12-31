@@ -323,6 +323,8 @@ Número de elementos por línea en Mesh.	Number of elements per line in Mesh.
 Mesh(zona; tamaño)	Mesh(region; size)
 femsolve(m) · femsolve(m; M1)	femsolve(m) · femsolve(m; M1)
 Reintentar FEM	Retry FEM
+«{0}» es parte de un borde periódico, y su pareja es una barra que solo resiste esfuerzo axial: los dos llevan un solo elemento.	«{0}» is part of a periodic edge, and its pair is a bar that only resists axial force: both take a single element.
+No se puede integrar «{0}» en «{1}»: esa línea no está en la región de «{2}».	«{0}» cannot be integrated on «{1}»: that line is not in the region of «{2}».
 «{0}» es parte de un borde periódico: lleva las mismas divisiones que su pareja, {1} y no {2}.	«{0}» is part of a periodic edge: it takes the same divisions as its pair, {1} and not {2}.
 Se omitió la malla para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.	The mesh was omitted to fit the saved drawing. Numerical results are preserved.
 Se omitieron los mapas para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.	Maps were omitted to fit the saved drawing. Numerical results are preserved.

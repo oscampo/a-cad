@@ -74,6 +74,27 @@ t('la malla pedida en un borde periodico vale para la pareja', () => {
   assert.throws(() => geo('[Abajo; Arriba]; [Divisions(8); Divisions(5)]'), /mismas divisiones que su pareja, 8 y no 5/);
   assert.equal(pide(geo("Arriba; 2'mm")).v, 4, 'un tamaño tambien pasa a los dos extremos del original');
 });
+t('una barra axial deja en un solo elemento a su pareja periodica', () => {
+  const caso = (barra, regla) => {
+    const [p, q] = barra === 'Abajo' ? ['A', 'B'] : ['D', 'C'], h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo', arr: 'Arriba' })); h.pt(0, 0, 'A'); h.pt(10, 0, 'B'); h.pt(10, 10, 'C'); h.pt(0, 10, 'D');
+    h.tx(`v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nb:UnknownFun(${barra}; [1; 1]'mm)\nz:TestFun(b)\nR_{o}:1'N\nEc::int_(Med) (grad(v)·grad(w)) == 0\nEb::int_(${barra}) (R_{o}*ε(b)·ε(z)) == 0\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::v(Arriba) == v(Abajo)\nc4::b(${p}) == 0\nc5::b(${q}) == 0\nm:FEModel([Steady(Ec); Steady(Eb)]; [c1; c2; c3; c4; c5]; [v])${regla ? `\nM1:Mesh(${regla})` : ''}\nS:femsolve(m${regla ? '; M1' : ''})`);
+    const r = textVars(h.d); assert.equal(errs(h.d), ''); return [...r.solicitudes.values()][0].geo;
+  };
+  for (const b of ['Abajo', 'Arriba']) {
+    const g = caso(b), [, copia, orig] = g.match(/Periodic Curve \{(\d+)\} = \{-?(\d+)\}/), solas = g.match(/Transfinite Curve \{([\d, ]+)\} = 2;/)[1].split(', ');
+    assert.deepEqual(solas.sort(), [copia, orig].sort()); const otra = b === 'Abajo' ? 'Arriba' : 'Abajo';
+    assert.throws(() => caso(b, `${otra}; Divisions(8)`), /su pareja es una barra/); assert.throws(() => caso(b, `${b}; Divisions(8)`), /sueltos de lado/);
+    assert.doesNotMatch(caso(b, `${otra}; Divisions(1)`), /= 9;/);
+  }
+});
+// GetDP toma por 0 una incógnita fuera de su espacio: la integral en un borde sin condiciones, o en una línea interior, salía 0
+t('la integral a lo largo de una linea de la superficie cubre esa linea, sin mas incognitas', () => {
+  const pro = (linea) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der' })); h.ln([3, 2], [7, 6], 'Corte'); h.ha('Sus', h.rect(20, 0, 30, 10, { ab: 'Fuera', der: 'Fin' }));
+    h.tx(`v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nT:UnknownFun(Sus; 1'K)\ns:TestFun(T)\nEt::int_(Sus) (grad(T)·grad(s)) == 0\nc1::v(Izq) == 0\nc2::T(Fin) == 0\nm:FEModel([Steady(Ec); Steady(Et)]; [c1; c2]; [v${linea ? `; int_(${linea}) (v)` : ''}])`); return sale(h).pro; };
+  for (const l of ['Der', 'Corte']) { const p = pro(l); assert.match(p, new RegExp(`Mide_v = Region\\[\\{Sop_v, ${l}\\}\\]`)); assert.match(p, /Support Mide_v; Entity NodesOf\[Sop_v\]/); }
+  for (const l of ['Izq', null]) assert.doesNotMatch(pro(l), /Mide_/, 'lo que ya estaba cubierto no cambia');
+  assert.throws(() => pro('Fuera'), /no está en la región/);
+});
 t('un valor en un punto de una linea se busca en las lineas, y uno de la superficie sigue igual', () => {
   const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo' })); h.pt(5, 0, 'Q');
   h.tx("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nT:UnknownFun(Abajo; 1'K)\ns:TestFun(T)\nq:3'(K/m^2)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nEt::int_(Abajo) (grad(T)·grad(s)) == int_(Abajo) (q*s)\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::T(Izq) == 0\nm:FEModel([Steady(Ec); Steady(Et)]; [c1; c2; c3]; [T(Q); v(Q)])".replace('T(Izq)', 'T(E)')); h.d.pts[Object.keys(h.d.pts).find((k) => h.d.pts[k].x === 0 && h.d.pts[k].y === 0)].name = 'E';

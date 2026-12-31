@@ -3,7 +3,7 @@ import * as X from './expr.js';
 import * as U from './units.js';
 import { textDefs } from './tvars.js';
 import { num, falla, ascii, verMapas, idDe } from './modelo.js';
-import { leeFem, proDe, clave, giros } from './fem.js';
+import { algun, leeFem, proDe, clave, giros } from './fem.js';
 import { parteDe, forma } from './region.js';
 import { vecArrow } from './vectors.js';
 
@@ -188,6 +188,7 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
   const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
+  for (const m of M.medidas) if (m.tipo === 'int' && M.regs.get(m.r).dim === 1) for (const u of M.campos) if (u.regs.every((r) => M.regs.get(r).dim === 2) && algun(m.a, (l) => (l.u.de ?? l.u) === u) && !F.dentro(M.regs.get(m.r).els, u.regs.flatMap((r) => M.regs.get(r).els))) falla(`No se puede integrar «${u.n}» en «${m.r}»: esa línea no está en la región de «${u.n}».`);
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {
     Object.assign(r, F.datos.get(r.n));

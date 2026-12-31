@@ -1,4 +1,4 @@
-<!-- es: 20753c8579 -->
+<!-- es: 47907eb631 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -363,7 +363,7 @@ Nothing is tied to one kind of physics: the regions, the unit of the unknown and
 | Operators | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` is the dot product and `×` the cross product. `grad(v)` is drawn ∇v. |
 | Conditions | `v(Der) == 1'V`, `v(Der) == const` | `const` is a value equal along the whole edge, which is calculated. `v(Arriba) == v(Abajo)` repeats one edge on the other. `T(Pieza; 0) == 293'K` is the initial value. |
 | To infinity | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | A fill between two circles with the same center. It is used as one more region. The radii are compared with the drawing. |
-| Results | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` gives the total that enters through an edge with a fixed value: the current, the charge, the heat or the force. |
+| Results | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` gives the total that enters through an edge with a fixed value: the current, the charge, the heat or the force. On a line, `int_(Der) (v)` adds up the value of `v`; of `grad(v)` only the part along the line is known there: for what goes across it use `reaction`. |
 
 The first argument of `FEModel` says how it is solved. It is always written:
 

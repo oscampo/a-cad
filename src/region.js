@@ -152,14 +152,17 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     for (const s of S) if (de.has(s.h)) s.lz.forEach((l, k) => { const g0 = Math.sign(area(l.pol)) * (k ? -1 : 1), Q = l.pol; Q.forEach((p, j) => { const a = Q[(j + Q.length - 1) % Q.length], b = Q[(j + 1) % Q.length], g = Math.atan2(lado(a, p, b), (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y)) * g0; if (g >= -0.35) return; const v = V.findIndex((x) => dist(x, p) <= tol); if (v >= 0 && C.every((c) => (c.a !== v && c.b !== v) || !c.usada || c.S.size === 1)) out.add(v); }); });
     return [...out].map((v) => V[v].n ?? co(V[v]).slice(0, 2).map((x) => num(Number((x * 1000).toPrecision(6)))).join('; ') + ' mm'); };
 
-  const { instrucciones, estimacion } = mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co, copia });
+  // Un borde copia y su original llevan la misma malla. Si uno es una barra de un solo elemento, el otro también.
+  const original = (c) => { const ya = new Set(); while (copia.has(c) && !ya.has(c)) { ya.add(c); c = copia.get(c); } return c; };
+  const conBarra = new Set(C.flatMap((c, i) => (una.has(c.el) ? [original(i)] : []))), sola = (i) => (una.has(C[i].el) ? 'suya' : conBarra.has(original(i)) ? 'pareja' : null);
+  const { instrucciones, estimacion } = mallado(doc, reglas, { C, V, S, porEl, h, aM, original, sola, co });
 
   // --- .geo
   const pts = V.map((v, i) => `Point(${i + 1}) = {${co(v).map(num).join(', ')}, ${v.r < Infinity ? `Min(${num(h[i] * aM)}*f, ${num(TAU * v.r * aM)}/n)` : `${num(h[i] * aM)}*f`}};${v.n ? ' // ' + ascii(v.n) : ''}`);
   const otro = (p) => pts.push(`Point(${pts.length + 1}) = {${co(p).map(num).join(', ')}, 1};`), cen = new Map(), centro = (c) => { const k = co(c).join(); if (!cen.has(k)) cen.set(k, otro(c)); return cen.get(k); };
   const curv = C.map((c, i) => `${c.tipo}(${i + 1}) = {${[c.a + 1, ...(c.c ? [centro(c.c)] : []), ...(c.may ? [centro(c.may)] : []), ...(c.med ?? []).map(otro), c.b + 1].join(', ')}}; // ${ascii(nom(c.el))}`);
   let nl = 0; const sup = S.flatMap((s, i) => { const ids = s.lz.map((l) => { nl++; return [nl, `Curve Loop(${nl}) = {${l.ps.map((x) => x.s * (x.c + 1)).join(', ')}};`]; }); return [...ids.map((x) => x[1]), `Plane Surface(${i + 1}) = {${ids.map((x) => x[0]).join(', ')}}; // ${ascii(nomH(s.h))}`]; });
-  const solos = C.flatMap((c, i) => (una.has(c.el) ? [i + 1] : []));
+  const solos = C.flatMap((c, i) => (sola(i) ? [i + 1] : []));
   // Si toda la malla es una vertical, GetDP la toma como un problema en x, no encuentra ningún punto en ella y S.T(B) da 0 sin avisar: un punto suelto la deja en el plano
   const xs = V.map((v) => num(co(v)[0])), vertical = !S.length && C.every((c) => c.tipo === 'Line') && xs.every((x) => x === xs[0]);
   if (vertical) { const p = co(V[0]), q = Math.max(...V.map((v) => Math.abs(co(v)[1] - p[1]))) / 1000; pts.push(`Point(${pts.length + 1}) = {${num(p[0] + q)}, ${num(p[1])}, 0, 1}; // ${K('auxiliar: con una sola línea vertical, GetDP no encuentra los puntos')}`); fis.push(`Physical Point(9999) = {${pts.length}};`); }
@@ -198,14 +201,15 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
       uniones.push([a.pieza, b.pieza, x, y]);
     }
   });
-  return { geo, estimacion, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  // ¿Está toda la línea en el borde o adentro de esos rellenos?
+  const dentro = (lin, zonas) => lin.every((e) => porEl.get(e).every(({ c }) => S.some((s) => zonas.includes(s.h) && (C[c].S?.has(s) || s.lz.some((l) => l.ps.some((x) => x.c === c))))));
+  return { geo, dentro, estimacion, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }
 
 // Tamaños objetivo en metros. En un vértice compartido gana el menor.
 // Las divisiones son exactas y se aplican a cada línea del grupo.
-function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co, copia }) {
+function mallado(doc, reglas, { C, V, S, porEl, h, aM, original, sola, co }) {
   const instrucciones = [], tamanos = new Map(), cortes = new Map(), campos = [];
-  const original = (c) => { const ya = new Set(); while (copia.has(c) && !ya.has(c)) { ya.add(c); c = copia.get(c); } return c; }; // lo que se pide en un borde copia se cumple en el original
   const tamano = (v, l) => tamanos.set(v, Math.min(l, tamanos.get(v) ?? Infinity));
   for (const { zona, longitud, divisiones } of reglas ?? []) {
     const parte = parteDe(doc, zona);
@@ -223,9 +227,10 @@ function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co, copia }) {
       if (!curvas?.length) falla(`«${zona}» no pertenece a la geometría del modelo.`);
       if (divisiones && curvas.length !== 1) falla('Para usar Divisions elige una línea sin cortes interiores.');
       for (const { c } of curvas) {
-        const { L, el } = C[c];
-        if (una.has(el) && (divisiones > 1 || longitud < L * aM * (1 - 1e-10)))
-          falla(`«${zona}» solo resiste esfuerzo axial. Al dividir la barra, los nodos intermedios quedarían sueltos de lado. Usa un solo elemento.`);
+        const { L } = C[c], barra = sola(c);
+        if (barra && (divisiones > 1 || longitud < L * aM * (1 - 1e-10)))
+          falla(barra === 'suya' ? `«${zona}» solo resiste esfuerzo axial. Al dividir la barra, los nodos intermedios quedarían sueltos de lado. Usa un solo elemento.`
+            : `«${zona}» es parte de un borde periódico, y su pareja es una barra que solo resiste esfuerzo axial: los dos llevan un solo elemento.`);
         if (divisiones) {
           const o = original(c);
           if (cortes.has(c) && cortes.get(c) !== divisiones) falla('Una línea tiene dos cantidades de divisiones distintas.');
@@ -244,8 +249,8 @@ function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co, copia }) {
   // El tamaño varía a lo largo de cada curva. Incluir el límite por radio
   // que se escribió en el .geo, también cuando no hay Mesh explícito.
   const talla = v => Math.min(tamanos.get(v) ?? h[v] * aM, TAU * V[v].r * aM / 60);
-  const tramos = C.map(({ a, b, L, el }, i) => {
-    const longitud = L * aM, n = una.has(el) ? 1 : cortes.get(original(i));
+  const tramos = C.map(({ a, b, L }, i) => {
+    const longitud = L * aM, n = sola(i) ? 1 : cortes.get(original(i));
     if (n) return { longitud, cantidad: n, peso: Math.sqrt(n * longitud) };
     const x = talla(a), y = talla(b);
     // Integrales de 1/h y de 1/√h con h lineal entre extremos.
