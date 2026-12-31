@@ -28,7 +28,7 @@ export function prueba({ documento, dibuja }) {
 #prueba3d pre{white-space:pre-wrap;margin:8px 0 0;font:12px/1.45 ui-monospace,monospace}#prueba3d input{width:100%;min-height:32px}#prueba3d p{margin:6px 0}</style>
 <header><span>Prueba del núcleo 3D</span><button data-b="chico">Ocultar</button></header>
 <canvas></canvas><label><span data-t="da">Abertura: 7 mm</span><input type="range" min="6" max="9" step="0.05" value="7"></label><p data-t="err"></p>
-<p>1. Abre tu dibujo más pesado. 2. Corre la prueba (cerca de un minuto, sin cambiar de app). 3. Prepara el uso sin conexión.</p>
+<p>1. Abre tu dibujo más pesado. 2. Corre la prueba (uno o dos minutos: no cambies de app ni apagues la pantalla, y espera a que diga «Terminó»). 3. Prepara el uso sin conexión.</p>
 <button data-b="corre">Correr la prueba</button><button data-b="guarda">Preparar sin conexión</button><button data-b="copia">Copiar resultados</button><button data-b="quita">Borrar lo guardado</button><pre></pre>`;
   document.body.append(caja0);
   const $ = (s) => caja0.querySelector(s), b = (n) => $(`[data-b=${n}]`), pre = $('pre');
@@ -39,19 +39,21 @@ export function prueba({ documento, dibuja }) {
   const di = (t) => { lineas.push(t); guarda(); }, va = (t) => { paso = t; guarda(); };
   guarda();
 
+  let oculta = false; // con la pantalla apagada o en otra app el navegador detiene los cuadros: la medida no sirve
+  document.addEventListener('visibilitychange', () => { if (document.hidden) oculta = true; });
   let perdidas = 0, oye = () => {}, encuadra = true;
   const vista = vista3d($('canvas'), { alPerder: () => { perdidas++; di('✗ Se perdió la vista 3D (memoria gráfica)'); } });
   vista.resalta('s1.tejido');
   const nuevo = () => nucleo3d({ crear: () => new Worker(new URL('./nucleo3dworker.js', import.meta.url), { type: 'module' }), llega: (m, r) => { if (r.res?.tri) { vista.pon(r.res.tri, { encuadra }); encuadra = false; } $('[data-t=err]').textContent = r.error ? '⚠ ' + r.error : ''; oye(m, r); } });
   let n = nuevo();
-  const una = (receta) => new Promise((si, no) => { const t = performance.now(); oye = (_, r) => { if (!r.vigente) return; oye = () => {}; if (r.error) no(Error(r.error)); else si({ ...r.res, total: performance.now() - t }); }; n.olvida('m'); n.pide('m', receta); });
+  const una = (receta) => new Promise((si, no) => { const t = performance.now(), tope = setTimeout(() => { oye = () => {}; no(Error('el núcleo no respondió en 60 s')); }, 60000); oye = (_, r) => { if (!r.vigente) return; clearTimeout(tope); oye = () => {}; if (r.error) no(Error(r.error)); else si({ ...r.res, total: performance.now() - t }); }; n.olvida('m'); n.pide('m', receta); });
 
   $('input').oninput = (e) => { const Da = +e.target.value; $('[data-t=da]').textContent = `Abertura: ${Da} mm`; n.pide('m', camara(Da)); };
   b('chico').onclick = () => { b('chico').textContent = caja0.toggleAttribute('data-chico') ? 'Mostrar' : 'Ocultar'; };
-  b('copia').onclick = async () => { const t = pre.textContent; try { await navigator.clipboard.writeText(t); b('copia').textContent = 'Copiado'; } catch { getSelection().selectAllChildren(pre); } };
+  b('copia').onclick = async () => { const t = (paso ? '(copiado antes de terminar)\n' : '') + pre.textContent; try { await navigator.clipboard.writeText(t); b('copia').textContent = 'Copiado'; } catch { getSelection().selectAllChildren(pre); } };
 
   async function corre() {
-    lineas = []; perdidas = 0; encuadra = true;
+    lineas = []; perdidas = 0; encuadra = true; oculta = false;
     const d = documento();
     di(`Núcleo 3D dentro de A-CAD ${typeof __BUILD__ === 'undefined' ? '' : __BUILD__}`);
     di(navigator.userAgent.replace(/^Mozilla\/5\.0 /, '') + (navigator.standalone || matchMedia('(display-mode: standalone)').matches ? ' · app' : ' · navegador') + (navigator.onLine ? '' : ' · SIN CONEXIÓN'));
@@ -77,12 +79,14 @@ export function prueba({ documento, dibuja }) {
       const Da = DaDe(r.firma); if (!cerca(r.res.caras.Tejido.area, pi * Da * Da / 4)) malas++;
       tarda.push(t - pedida.get(r.firma)); if (ult) huecos.push(t - ult); ult = t; mem = r.res.mem; mem0 ||= mem;
     };
-    const t0 = performance.now(); let tq = t0, i = 0;
+    const t0 = performance.now(); let tq = t0, i = 0, seg = 0;
     for (let t = t0; t - t0 < SEG * 1000; t = performance.now()) {
       const Da = Math.round((7.5 + 1.5 * Math.sin((t - t0) / 700)) * 1000) / 1000, f = n.pide('m', camara(Da)); pedida.set(f, t);
       if (i++ % 10 === 0) { const q = performance.now(); dibuja(); vista0 = Math.max(vista0, performance.now() - q); }
       await cuadro(); const q = performance.now(); cuadros.push(q - tq); tq = q;
-      if (document.hidden) { di('✗ La app pasó a segundo plano: repite la prueba'); break; }
+      if (oculta) throw Error('La app pasó a segundo plano o se apagó la pantalla: repite la prueba.');
+      if (q - (ult || t0) > 15000) throw Error(`El núcleo dejó de responder en el segundo ${Math.round((q - t0) / 1000)}, después de ${tarda.length} piezas.`);
+      if (Math.floor((q - t0) / 1000) > seg) { seg = Math.floor((q - t0) / 1000); va(`cambiar una medida: ${seg} de ${SEG} s · ${tarda.length} piezas · ${ms(cuantil(tarda, 0.5) || 0)} · ${mb(mem)}`); }
     }
     // al soltar: lo último pedido debe ser lo que queda
     const fin = await una(camara(7)), k = n.cuenta, hechas = k.hechas - antes.hechas;
@@ -100,7 +104,7 @@ export function prueba({ documento, dibuja }) {
       di(`Cerrar y volver a cargar, 8 veces: ${ms(cuantil(cs, 0.5))} (peor: ${ms(Math.max(...cs))}), ${mb(z.mem)} ${bien ? '✓' : '✗'}`); }
     va(''); di(perdidas ? `✗ Vista 3D perdida ${perdidas} veces` : '✓ Terminó completa');
   }
-  b('corre').onclick = async () => { b('corre').disabled = true; try { await corre(); } catch (e) { paso = ''; di('✗ ' + e.message); } b('corre').disabled = false; };
+  b('corre').onclick = async () => { b('corre').disabled = true; let luz; try { luz = await navigator.wakeLock?.request('screen'); } catch { /* sin permiso para mantener la pantalla encendida */ } try { await corre(); } catch (e) { paso = ''; di('✗ ' + e.message); } luz?.release().catch(() => {}); b('corre').disabled = false; };
 
   // Una vista previa no registra su service worker (scope-boot.js). Aquí sí, para poder medir el uso sin conexión; «Borrar lo guardado» lo quita
   b('guarda').onclick = async () => {
