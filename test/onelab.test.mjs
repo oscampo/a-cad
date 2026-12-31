@@ -309,7 +309,7 @@ t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su 
       return [...textVars(d).solicitudes.values()][0].pro.match(/Print\[ (?:m|r)\d+, OnElementsOf.*/g); };
     const pocos = viga(9), muchos = viga(3000), de = (l, k) => l.filter((x) => x.startsWith(`Print[ m`)).map((x) => /Depth \d/.exec(x)?.[0])[k];
     assert.deepEqual([de(pocos, 0), de(muchos, 0)], ['Depth 4', 'Depth 4']); assert.deepEqual([de(pocos, 1), de(muchos, 1)], [undefined, undefined], 'una recta entre dos nodos no lo necesita');
-    assert.ok(muchos.some((x) => /^Print\[ r.*Depth 2/.test(x)));
+    assert.ok(muchos.some((x) => /^Print\[ r.*Depth 4/.test(x)), 'los mapas miran igual en una malla grande');
     assert.match(viga(9, 'max(T*(1-T))').find((x) => /^Print\[ m2,/.test(x)) ?? '', /Depth 4/, 'el mayor de b*(1-b) cae adentro, aunque b sea una recta');
   }
   for (const r of ['min(abs(M))', 'min(M^2)', 'max(min(M; -M))']) assert.match(hace([0, 0], [1000, 0], false, { pide: r }).pro, /zz_cruce\d+_1_1\[\] = /, `${r}: el lugar donde el momento cambia de signo se busca aparte`);

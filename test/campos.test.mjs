@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { diagrama, cortesLinea, bandas, zona, rejilla, nivel, borde, ubica, escalaMapa, colorDe } from '../src/campos.js';
-import { leePos, leeTabla, empacaMapas, mallaDe, campoDe } from '../src/femmapa.js';
+import { leePos, leeTabla, conPicos, empacaMapas, mallaDe, campoDe } from '../src/femmapa.js';
 import { computeGraph, withSpec, parseSeries, graphVarGroups } from '../src/graphs.js';
 import { exportOnelab } from '../src/onelab.js';
 import { guardarFem } from '../src/femresult.js';
@@ -435,4 +435,30 @@ console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas 
   assert.equal(va.entidades.length, 2);
   for (const m of [va, viene]) assert.ok(Math.max(...alto(m, false)) > 99, 'sin sentido, lo positivo va arriba');
   assert.ok(Math.max(...alto(va, true)) > 99); assert.ok(Math.min(...alto(viene, true)) < -99, 'con sentido, a la izquierda de la malla');
+}
+
+// El pico de una curva cae entre dos muestras: el dibujo tiene que llegar hasta él, y una esquina no puede inventar uno
+{
+  const linea = (n, f, k = 8, el0 = 0, x0 = 0) => Array.from({ length: n * k }, (_, i) => { const a = x0 + i / (n * k), b = x0 + (i + 1) / (n * k); return `1 ${el0 + Math.floor(i / k)}  ${a} 0 0  ${b} 0 0  0 0 0   ${[].concat(f(a - x0)).join(' ')}  ${[].concat(f(b - x0)).join(' ')}  `; }).join('\n');
+  const curva = new Map(Array.from({ length: 5000 }, (_, i) => [String(i), '1'])), lee = (s) => leeTabla(s, curva);
+  const hi = (T, c = 0) => T.elems.reduce((m, e) => Math.max(m, e.v[0][c], e.v[1][c]), -Infinity), lo = (T, c = 0) => T.elems.reduce((m, e) => Math.min(m, e.v[0][c], e.v[1][c]), Infinity);
+  const seguida = (T) => T.elems.every((e, k) => !k || (e.xy[0][0] === T.elems[k - 1].xy[1][0]));
+  const cubica = (x) => x - x ** 3, pico = 2 / 3 / Math.sqrt(3);
+  for (const n of [1, 2, 3]) { const T = lee(linea(n, cubica)), [R] = conPicos([T]); assert.ok(Math.abs(hi(R) - pico) < 1e-9 && hi(T) < pico - 1e-6, `${n} elementos`); assert.ok(seguida(R)); }
+  assert.ok(Math.abs(lo(conPicos([lee(linea(1, (x) => -cubica(x)))])[0]) + pico) < 1e-9, 'y un mínimo');
+  { // el punto agregado no pone otra raya en el diagrama
+    const M = empacaMapas([{ i: 0, n: 1, partes: conPicos([lee(linea(1, cubica))]) }], [0, 1], []), m = mallaDe(M), [z] = campoDe(M, 0), d = diagrama(m, z.v, 100);
+    assert.equal(m.lineas.length, 18); assert.equal(d.pts.filter((p) => Number.isNaN(p[0])).length, 7); assert.ok(Math.abs(Math.max(...d.pts.map((p) => p[1]).filter(Number.isFinite)) - 100) < 1e-6); assert.ok(d.tags.some((t) => t.text === String(+pico.toPrecision(5))));
+  }
+  // junto a una punta, y dos curvas con picos en lugares distintos: los mismos puntos en las dos
+  assert.ok(Math.abs(hi(conPicos([lee(linea(1, (x) => -((x - 0.03) ** 2)))])[0])) < 1e-9);
+  { const [A, B] = conPicos([lee(linea(1, cubica)), lee(linea(1, (x) => [-((x - 0.2) ** 2), 3 * x]))]); assert.deepEqual(A.elems.map((e) => e.xy), B.elems.map((e) => e.xy)); assert.equal(A.elems.length, 10); assert.ok(Math.abs(hi(B)) < 1e-9); assert.ok(B.elems.every((e) => Math.abs(e.v[0][1] - 3 * e.xy[0][0]) < 1e-9), 'y la recta sigue recta'); }
+  // esquinas y saltos: nada que la fórmula no dé
+  for (const c of [0.3, 0.44, 0.5, 0.61, 0.97]) for (const [f, a, b] of [[(x) => Math.abs(x - c), 0, Math.max(c, 1 - c)], [(x) => -Math.abs(x - c), -Math.max(c, 1 - c), 0], [(x) => Math.abs(x * x - c * c), 0, Math.max(c * c, 1 - c * c)], [(x) => (x < c ? 0 : 1), 0, 1], [(x) => Math.min(x, c), 0, c]]) { const [R] = conPicos([lee(linea(1, f))]); assert.ok(lo(R) >= a - 1e-9 && hi(R) <= b + 1e-9, `${f} con ${c}: ${lo(R)} a ${hi(R)}`); }
+  assert.equal(conPicos([lee(linea(1, (x) => 5 + 1e-12 * Math.sin(40 * x)))])[0].elems.length, 8, 'el redondeo no es un pico');
+  // una malla de miles, con una línea de un solo elemento al lado
+  const f = (x) => cubica(x), s = linea(1, f) + '\n' + linea(3000, f, 8, 1, 5), [G, H] = conPicos([lee(s), lee(s.replace(/ {3}(\S+) {2}(\S+) {2}$/gm, (z, u, v) => `   ${-u}  ${-v}  `))]);
+  assert.ok(G.elems.length < 3600, String(G.elems.length)); assert.deepEqual(G.elems.map((e) => e.xy), H.elems.map((e) => e.xy));
+  const gruesa = G.elems.filter((e) => e.el === '0'); assert.ok(gruesa.length >= 8); assert.ok(Math.abs(hi({ elems: gruesa }) - pico) < 1e-9); assert.ok(seguida({ elems: gruesa })); assert.ok(seguida({ elems: G.elems.filter((e) => e.el !== '0') }));
+  for (const e of G.elems) if (e.el !== '0') assert.ok(Math.abs((e.v[0][0] + e.v[1][0]) / 2 - f((e.xy[0][0] + e.xy[1][0]) / 2 - 5)) < 3e-5 * pico, 'quitar puntos no cambia la curva');
 }

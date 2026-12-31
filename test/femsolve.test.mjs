@@ -10,6 +10,7 @@ import { dataChanged } from '../src/datastore.js';
 import { textVars } from '../src/params.js';
 import { exportOnelab } from '../src/onelab.js';
 import { guardarFem, firmaFem, leerFem } from '../src/femresult.js';
+import { VERSION_MAPAS } from '../src/femmapa.js';
 
 const ejemplo = nombre => JSON.parse(readFileSync(new URL('../ejemplos/' + nombre + '.acad', import.meta.url))).doc;
 const preparar = doc => exportOnelab(doc, 'modelo', { resolver: true });
@@ -206,7 +207,7 @@ for (const nombre of ['grua-1d', 'placa-fem']) {
   mot.revisar();
   assert.equal(ws.length, nombre === 'grua-1d' ? 1 : 0);
   if (ws.length) {
-    ws[0].onmessage({ data: { valores, mapas: { version: 3, campos: {} } } });
+    ws[0].onmessage({ data: { valores, mapas: { version: VERSION_MAPAS, campos: {} } } });
     mot.revisar();
     assert.equal(ws.length, 1, 'el mapa actualizado se reutiliza');
   }
@@ -326,7 +327,7 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
 {
   const a = ejemplo('grua-1d'), p = preparar(a);
   const v = Object.fromEntries(p.calculo.salidas.map(s => [s.nm, 1]));
-  guardarFem(a, p, p, v, {}, { version: 3, campos: {} });
+  guardarFem(a, p, p, v, {}, { version: VERSION_MAPAS, campos: {} });
   const t = Object.values(a.texts).find(x => x.text.includes('m:FEModel(')), original = t.text;
   const mot = motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar: assert.fail, crear: assert.fail });
   t.text = original.replace('m:FEModel(', 'm:FEModell(');
@@ -365,7 +366,7 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
 }
 {
   const { ajustarGraficosFem, guardarConCuota, salidasFem } = await import('../src/femresult.js');
-  const caso = n => ({ firma: String(n), valores: { r1: n }, mapas: { version: 3, campos: {}, malla: { xy: 'x'.repeat(400) }, red: { xy: 'y'.repeat(300) } } });
+  const caso = n => ({ firma: String(n), valores: { r1: n }, mapas: { version: VERSION_MAPAS, campos: {}, malla: { xy: 'x'.repeat(400) }, red: { xy: 'y'.repeat(300) } } });
   const a = { salidaFem: caso(2), salidasFem: [caso(1)] }, b = { ...a };
   ajustarGraficosFem(b, 1300);
   assert.ok(b.salidaFem.mapas.red);
@@ -382,7 +383,7 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
   });
   assert.equal(copias.length, 3);
   assert.ok(copias[1].every(s => s.mapas.sinRed && s.mapas.malla));
-  assert.ok(copias[2].every(s => s.mapas.sinMapas && s.mapas.version === 3));
+  assert.ok(copias[2].every(s => s.mapas.sinMapas && s.mapas.version === VERSION_MAPAS));
   for (const c of copias) assert.deepEqual(c.map(s => s.valores.r1), [2, 1]);
   assert.ok(salidasFem(a).every(s => s.mapas.red), 'el autoguardado no toca el original');
 }
@@ -392,9 +393,9 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
   const a = ejemplo('placa-fem');
   a.texts.t93.text += "\n$M1:Mesh(Placa; 2'mm)$\n$S2:femsolve(m; M1)=$\n$M2:Mesh(Placa; 3'mm)$\n$S3:femsolve(m; M2)=$";
   const [p, q, completo] = textVars(a).solicitudes.values();
-  const mapas = { version: 3, campos: {}, red: { n: 3 } };
+  const mapas = { version: VERSION_MAPAS, campos: {}, red: { n: 3 } };
   for (const [d, m] of [[p, { sinRed: true }], [q, { sinMapas: true }], [completo, mapas]])
-    guardarFem(a, d, d, valores, {}, { version: 3, campos: {}, ...m });
+    guardarFem(a, d, d, valores, {}, { version: VERSION_MAPAS, campos: {}, ...m });
   const doc = JSON.parse(JSON.stringify(a)), ws = [];
   let visible;
   const motor = motorFem({ documento: () => doc, ocupado: () => false, actualizar() {}, avisar() {},

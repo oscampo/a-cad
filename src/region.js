@@ -205,7 +205,8 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pla
   atomos(2, (r) => S.flatMap((s, i) => (r.els.includes(s.h) ? [i] : [])), 0); atomos(1, (r) => new Set(r.els.flatMap((e) => porEl.get(e).map((x) => x.c))), 1000);
   const co = (p) => [p.x - O.x, p.y - O.y].map((v) => (Math.abs(v) < 1e-9 * tam ? 0 : v * aM)).concat(0);
   for (const r of regs) {
-    if (r.dim === 0) { const t = ++nPt, i = puntos.find((x) => x !== r && x.v !== undefined && x.v === r.v && datos.has(x.n)); datos.set(r.n, i ? { ...datos.get(i.n) } : { id: [t], pts: r.v === undefined ? [] : [r.v], xyz: co(r.v === undefined ? P(r.els[0]) : V[r.v]) }); if (!i && r.v !== undefined) fis.push(`Physical Point("${ascii(r.n)}", ${t}) = {${r.v + 1}};`); continue; }
+    if (r.dim === 0) { const zonas = new Set(r.v === undefined ? [S.find((s) => enS(s, P(r.els[0]))).h] : [V[r.v].S?.h, ...C.filter((c) => c.a === r.v || c.b === r.v).flatMap((c) => [c.el, ...[...(c.S ?? [])].map((s) => s.h)])]); // las líneas y los rellenos donde está
+      const t = ++nPt, i = puntos.find((x) => x !== r && x.v !== undefined && x.v === r.v && datos.has(x.n)); datos.set(r.n, i ? { ...datos.get(i.n) } : { id: [t], zonas, pts: r.v === undefined ? [] : [r.v], xyz: co(r.v === undefined ? P(r.els[0]) : V[r.v]) }); if (!i && r.v !== undefined) fis.push(`Physical Point("${ascii(r.n)}", ${t}) = {${r.v + 1}};`); continue; }
     const cu = r.dim === 1 ? r.els.flatMap((e) => porEl.get(e).map((x) => x.c)) : S.filter((s) => r.els.includes(s.h)).flatMap((s) => s.lz.flatMap((l) => l.ps.map((x) => x.c)));
     datos.get(r.n).pts = [...new Set(cu.flatMap((c) => [C[c].a, C[c].b]))];
     datos.get(r.n).curvas = r.dim === 1 ? cu : [];
@@ -226,7 +227,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pla
   const original = (c) => { const ya = new Set(); while (copia.has(c) && !ya.has(c)) { ya.add(c); c = copia.get(c); } return c; };
   const suelta = (c) => una.has(c.el) && ![...(c.S ?? [])].some((s) => placas.get(c.el)?.has(s.h)); // nada la sostiene de lado
   const conBarra = new Set(C.flatMap((c, i) => (suelta(c) ? [original(i)] : []))), sola = (i) => (suelta(C[i]) ? 'suya' : conBarra.has(original(i)) ? 'pareja' : null);
-  const { instrucciones, estimacion, trozos } = mallado(doc, reglas, { C, V, S, porEl, h, aM, original, sola, co });
+  const { instrucciones, estimacion } = mallado(doc, reglas, { C, V, S, porEl, h, aM, original, sola, co });
 
   // --- .geo
   const pts = V.map((v, i) => `Point(${i + 1}) = {${co(v).map(num).join(', ')}, ${v.r < Infinity ? `Min(${num(h[i] * aM)}*f, ${num(TAU * v.r * aM)}/n)` : `${num(h[i] * aM)}*f`}};${v.n ? ' // ' + ascii(v.n) : ''}`);
@@ -248,7 +249,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pla
     const { a, b, tipo, ta, tb } = C[c], e = E.get(C[c].el), de = (p, q, m) => { const L = Math.hypot(q.x - p.x, q.y - p.y); return { p: [...co(m), 0].slice(0, 3).map(Number), t: [(q.x - p.x) / L, (q.y - p.y) / L, 0] }; };
     return [0.0731, 0.2893, 0.4519, 0.6637, 0.8971].map((f) => { if (tipo === 'Line') return de(V[a], V[b], { x: V[a].x + f * (V[b].x - V[a].x), y: V[a].y + f * (V[b].y - V[a].y) }); const t = ta + f * (tb - ta), h = 1e-5 * (tb - ta); return de(e.en(t - h), e.en(t + h), e.en(t)); });
   }));
-  return { geo, dentro, muestras, estimacion, trozos, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  return { geo, dentro, muestras, estimacion, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }
 
 // Tamaños objetivo en metros. En un vértice compartido gana el menor.
@@ -313,5 +314,5 @@ function mallado(doc, reglas, { C, V, S, porEl, h, aM, original, sola, co }) {
     }
     total += 2.31 * s.A * aM ** 2 * (peso / perimetro) ** 4;
   }
-  return { instrucciones, estimacion: Math.ceil(total), trozos: tramos.reduce((n, t, i) => n + (C[i].usada ? 0 : t.cantidad), 0) };
+  return { instrucciones, estimacion: Math.ceil(total) };
 }

@@ -246,9 +246,13 @@ export function diagrama(m, z, amplitud) {
   const mayor = pico || 1, escala = amplitud / mayor;
   const en = (t, f, h) => [t.x + t.dx * f - t.dy / t.len * h, t.y + t.dy * f + t.dx / t.len * h], punta = (t, i) => en(t, i === t.b ? 1 : 0, escala * z[i]);
   const pts = [], tags = [];
-  for (const t of barras) {
+  // Una raya entre un tramo y el siguiente. El pico de una curva parte un tramo en dos: ahí no va otra, para que no se amontonen.
+  for (const l of T) for (let i = 0; i < l.length; i++) {
+    const t = l[i], antes = i ? l[i - 1].len : 0; let largo = t.len, u = t;
     if (pts.length) pts.push([NaN, NaN]);
-    pts.push([t.x, t.y], punta(t, t.a), punta(t, t.b), [t.x + t.dx, t.y + t.dy]);
+    pts.push([t.x, t.y], punta(t, t.a), punta(t, t.b));
+    for (let v; (v = l[i + 1]) && z[v.a] === z[u.b] && Math.hypot(v.x - u.x - u.dx, v.y - u.y - u.dy) <= 1e-6 * u.len && u.dx * v.dx + u.dy * v.dy > (1 - 1e-6) * u.len * v.len && largo + v.len <= 1.001 * Math.max(antes, l[i + 2]?.len ?? 0); i++) { largo += v.len; pts.push(punta(v, v.b)); u = v; }
+    pts.push([u.x + u.dx, u.y + u.dy]);
   }
   for (const { t, i } of z[min.i] === z[max.i] ? [min] : [min, max]) {
     // Para un valor constante, colocar la etiqueta lejos de las uniones.

@@ -213,8 +213,21 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
     const t = pierdeEcuacion(ter, lugar(r), ajena(r), val); if (t) { const l = []; if (t.l) l.push(t.l); hojas(t.c, (y) => l.push(y)); l.push(t.w); pierde(r, l.find((y) => ajena(r)(y) && (y.op !== 'v' || (y.u.de ?? y.u).tipo === 'edge')) ?? t.w); }
   }
   // Fuera de su región, GetDP toma una incógnita por 0 sin avisar. Un término de su propia ecuación en otra región la lleva hasta allá.
-  const vive = (r, u) => { const q = M.regs.get(r); if (!q.dim) return true; const l = [...new Set([...u.regs, ...M.sis.flatMap((x) => x.ter.filter((t) => t.p.r && ((t.w.u.de ?? t.w.u) === u || t.l?.u === u)).map((t) => t.p.r))])].map((x) => M.regs.get(x)), mismos = new Set(l.filter((x) => x.dim === q.dim).flatMap((x) => x.els)), zonas = l.filter((x) => x.dim > q.dim).flatMap((x) => x.els); return q.els.every((el) => mismos.has(el) || (zonas.length && F.dentro([el], zonas))); };
-  for (const { r, e } of usos(M)) hojas(e, (l) => { const u = l.u.de ?? l.u; if (l.g === undefined && !vive(r, u)) falla(`«${u.n}» no se conoce en «${r}», que no es parte de su región: el resultado saldría mal.`); });
+  for (const u of M.campos) u.donde = [...new Set([...u.regs, ...M.sis.flatMap((x) => x.ter.filter((t) => t.p.r && !t.p.glob && ((t.w.u.de ?? t.w.u) === u || t.l?.u === u)).map((t) => t.p.r))])];
+  const pisa = (r, z) => M.regs.get(z).els.some((el) => F.datos.get(r).zonas.has(el)); // ¿está el punto r en esa región?
+  const vive = (r, u) => {
+    const q = M.regs.get(r); if (!q.dim) return u.donde.some((z) => pisa(r, z));
+    const l = u.donde.map((x) => M.regs.get(x)), mismos = new Set(l.filter((x) => x.dim === q.dim).flatMap((x) => x.els)), zonas = l.filter((x) => x.dim > q.dim).flatMap((x) => x.els);
+    return q.els.every((el) => mismos.has(el) || (zonas.length && F.dentro([el], zonas)));
+  };
+  const QUE = { valor: (n, r) => `«${n}» no se conoce en «${r}», que no es parte de su región: el resultado saldría mal.`, condicion: (n, r) => `«${n}» no se conoce en «${r}», que no es parte de su región: la condición no tendría efecto.`, carga: (n, r) => `«${n}» no se conoce en «${r}», que no es parte de su región: la carga no tendría efecto.` };
+  const exige = (r, u, que) => { if (!vive(r, u)) falla(QUE[que](u.n, r)); };
+  const lee = (r, e) => hojas(e, (l) => { if (l.g === undefined) exige(r, l.u.de ?? l.u, 'valor'); });
+  for (const { r, e } of usos(M)) lee(r, e);
+  for (const m of M.medidas) if (m.tipo === 'pt') { if (!m.l) lee(m.r, m.a); else if (!m.l.some((y) => pisa(m.r, y.r))) falla(`«${m.r}» no está en ninguna región donde vale ese resultado.`); }
+  // Una condición o una carga puesta donde la incógnita no existe se pierde sin avisar
+  for (const c of M.cond) for (const r of [c.r, c.r2]) if (r) exige(r, c.u.de ?? c.u, 'condicion');
+  for (const x of M.sis) for (const t of x.ter) if (t.p.r && t.p.glob) { exige(t.p.r, t.w.u.de ?? t.w.u, 'carga'); const l = t.l ? [t.l] : []; hojas(t.c, (y) => l.push(y)); for (const y of l) exige(t.p.r, y.u.de ?? y.u, 'valor'); }
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {
     Object.assign(r, F.datos.get(r.n));
@@ -261,7 +274,7 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   if (hechas.length) avisos.push(`${hechas.map((n) => '«' + n + '»').join(', ')} se exporta con sus números: para cambiar en el panel de ONELAB los datos de los que sale, defínela con dos veces «:».`);
   const vistas = (vs) => verMapas(vs.map((v) => (v.deforma ? { op: ['VectorType = 5', 'IntervalsType = 3', 'NbIso = 12'], deforma: num(0.05 * F.tam * aM) } : { op: v.vec ? ['VectorType = 4', 'GlyphLocation = 1'] : ['IntervalsType = 3', 'NbIso = 12'], })).map((v) => ({ ...v, op: [...v.op, ...(M.enTiempo || M.sis.some((x) => x.tipo !== 'Steady') ? ['ShowTime = 1'] : [])] })), lit0.operation, K('quita los mapas de la corrida anterior y ajusta los nuevos'), ['Mesh.SurfaceEdges = 0;']);
   const lit = Object.fromEntries(Object.entries(lit0).map(([k, s]) => [k, [`// ---- ${K('escrito en A-CAD, tal cual')}`, ...s.split('\n')]]));
-  const r = proDe(M, { nombre, K, lit, vistas, trozos: F.trozos, datos: () => ['@DATOS@'] });
+  const r = proDe(M, { nombre, K, lit, vistas, datos: () => ['@DATOS@'] });
   const sirve = (id) => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`).test(r.pro); for (const [k, p] of pone) if (!sirve(p.id)) pone.delete(k);
   const D = datos({ par: pone });
   const cab = ['DefineConstant[', ...D.en, '  R_ = {"Resolver", Name "GetDP/1ResolutionChoices", Visible 0},', `  P_ = {"${r.ver[0] ?? ''}", Name "GetDP/2PostOperationChoices", Visible 0},`, `  C_ = {"-solve Resolver${r.ver.length ? ' -pos ' + r.ver.join(' ') : ''}", Name "GetDP/9ComputeCommand", Visible 0}`, '];', `// ${K('Los mismos datos en el SI')}`, ...D.si, ...fijos.filter((p) => sirve(p.id)).map((p) => `${p.id} = ${num(p.v)};`)].join('\n');
