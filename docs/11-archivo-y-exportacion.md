@@ -251,7 +251,7 @@ for i in 1..3:
     S_(i; j): femsolve(m_(i; j))
 ```
 
-- `S_(2; 3).W=` lee un caso: la segunda área con la tercera fuerza. `S.W=` los reúne en una matriz, con una fila por área. Con un solo índice, `S_(k)`, da una columna. Si lo pedido es un vector, como `u(B)`, sale una fila por caso.
+- `S_(2; 3).W=` lee un caso: la segunda área con la tercera fuerza. `S.W=` los reúne en una matriz, con una fila por área. Con un solo índice, `S_(k)`, da una columna. Si lo pedido es un vector, como `u(B)`, sale una fila por caso. Con dos índices, cada posición guarda su vector: `S.u(B)=` los muestra todos y `(S.u(B)_(2,3))_(1)=` lee una componente. Para una tabla de una sola componente, pide `u_x(B)` en `FEModel` y lee `S.u_x(B)=`.
 - También sirve en una gráfica: `Diagram(S_(2; 3).M)`.
 - `S_1` es lo mismo que `S_(1)`, así que puedes escribir los casos uno por uno en la hoja y leer `S.W=`.
 - El bloque sigue los pasos en orden, como si los escribieras en la hoja. Debajo de él, `A_{b}` y `F` quedan con su último valor.

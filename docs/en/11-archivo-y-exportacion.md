@@ -1,4 +1,4 @@
-<!-- es: 61051e5a0c -->
+<!-- es: 556b8923b9 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -252,7 +252,7 @@ for i in 1..3:
     S_(i; j): femsolve(m_(i; j))
 ```
 
-- `S_(2; 3).W=` reads one case: the second area with the third force. `S.W=` gathers them in a matrix, with one row per area. With a single index, `S_(k)`, it gives a column. If the result is a vector, such as `u(B)`, there is one row per case.
+- `S_(2; 3).W=` reads one case: the second area with the third force. `S.W=` gathers them in a matrix, with one row per area. With a single index, `S_(k)`, it gives a column. If the result is a vector, such as `u(B)`, there is one row per case. With two indices, each position holds its vector: `S.u(B)=` shows them all and `(S.u(B)_(2,3))_(1)=` reads one component. For a table of a single component, ask for `u_x(B)` in `FEModel` and read `S.u_x(B)=`.
 - It also works in a graph: `Diagram(S_(2; 3).M)`.
 - `S_1` is the same as `S_(1)`, so you can write the cases one by one on the sheet and read `S.W=`.
 - The block follows its steps in order, as if you wrote them on the sheet. Below it, `A_{b}` and `F` keep their last value.

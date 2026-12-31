@@ -46,6 +46,10 @@ t('dos índices dan una matriz: una fila por el primero', () => {
   const d = barra(`%\nfor i in 1..3:\n  A_{b}: Areas_(i)\n  for j in 1..2:\n    F: Fuerza_(j)\n    m_(i; j): ${MOD}\n    S_(i; j): femsolve(m_(i; j))`, '$c:S.W$ $a:S_(3; 1).W$');
   const f = resuelve(d); assert.equal(err(f), ''); assert.equal(f.solicitudes.size, 6);
   assert.deepEqual([f.vals.c.mat.length, f.vals.c.mat[0].length], [3, 2]); assert.equal(f.vals.a.v, f.vals.c.mat[2][0]);
+  const g = resuelve(barra(`%\nfor i in 1..3:\n  A_{b}: Areas_(i)\n  for j in 1..2:\n    F: Fuerza_(j)\n    m_(i; j): ${MOD}\n    S_(i; j): femsolve(m_(i; j))`, '$a:S.u(B)$ $b:(S.u(B)_(3,1))_(1)$ $c:S.u(B)_(3,:)$ $h:S_(3; 1).u(B)_(1)$'));
+  assert.equal(err(g), ''); assert.deepEqual([g.vals.a.cells.length, g.vals.a.cells[0].length, g.vals.c.cells[0].length], [3, 2, 2], 'un vector en cada posición');
+  assert.deepEqual(g.vals.a.cells[2][0].obj.m, g.vals['S_{3,1}'].gen.f['u(B)'].mat); assert.equal(g.vals.b.v, g.vals.h.v);
+  assert.match(err(resuelve(barra(uno.replace('1..3', '[1, 3]'), '$a:S.u(B)$'))), /«S.u\(B\)» no se puede reunir/, 'el motivo real, no «u todavía no tiene un valor»');
   assert.match(err(resuelve(barra(uno, '$a:S_(1; 2).W$'))), /«S» lleva un índice/);
 });
 t('en la hoja, S_1 y S_(1) son el mismo elemento', () => {
@@ -81,5 +85,10 @@ t('una gráfica elige el caso por su índice', () => {
   resuelve(d); assert.match(computeGraph(d, g).error, /«S_2.σ»/, 'pide el mapa del caso 2');
   assert.match(computeGraph(d, { ...g, series: ['Map(S_(9).σ)'] }).error, /No hay «S_\(9\)»/);
   assert.deepEqual(exprRefs('norm(S_2.u)'), ['S_2.u']);
+});
+t('al cambiar lo que se pide, una fórmula ya leída da su motivo', () => {
+  const T = [`$m:${MOD}$ $S:femsolve(m)$`, '$a:S.u(B)$'];
+  assert.equal(err(resuelve(barra(...T))), '');
+  const m = err(resuelve(barra(T[0].replace('u(B); ', ''), T[1]))); assert.match(m, /«S»|«u»/); assert.doesNotMatch(m, /Cannot read/);
 });
 console.log(`${n} pruebas de listas de soluciones pasaron`);

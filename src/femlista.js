@@ -13,9 +13,11 @@ export function listaDe(casos) {
     const x = items.map((o) => o.gen.f[k]), u = x[0]; if (!x.every((q) => q && igual(q.d, u.d))) continue;
     const un = { ...(u.d ? { d: u.d } : {}), ...(u.pu && x.every((q) => q.pu === u.pu && q.pf === u.pf) ? { pu: u.pu, pf: u.pf } : {}) };
     const filas = (v) => Array.from({ length: nf }, (_, i) => v.slice(i * nc, (i + 1) * nc));
-    if (x.every((q) => typeof q.str === 'string')) { if (!dos) f[k] = { strs: x.map((q) => q.str), col: true }; }
+    const una = (q) => (typeof q.str === 'string' ? { str: q.str } : { obj: { m: q.mat, ...(q.mi ? { mi: q.mi } : {}), ...(q.d ? { d: q.d } : {}), ...(q.pu ? { pu: q.pu, pf: q.pf } : {}) } }); // con dos índices, cada posición guarda su vector o su texto
+    if (x.every((q) => typeof q.str === 'string')) f[k] = dos ? { cells: filas(x.map(una)) } : { strs: x.map((q) => q.str), col: true };
     else if (x.every((q) => !q.mat && !q.strs && Number.isFinite(q.v))) f[k] = { ...un, mat: filas(x.map((q) => q.v)), ...(x.some((q) => q.im) ? { mi: filas(x.map((q) => q.im ?? 0)) } : {}) };
     else if (!dos && x.every((q) => q.mat?.length === u.mat?.length && q.mat?.every((z) => z.length === 1))) f[k] = { ...un, mat: x.map((q) => q.mat.flat()), ...(x.some((q) => q.mi) ? { mi: x.map((q) => q.mi?.flat() ?? q.mat.map(() => 0)) } : {}) }; // un vector por solución: una fila por cada una
+    else if (x.every((q) => q.mat)) f[k] = { cells: filas(x.map(una)) }; // un vector o una matriz en cada posición
   }
   return { str: '[' + filasTxt(items, nc) + ']', gen: { k: 'obl', fem: true, numeric: true, items, nf, nc, dos, f } };
 }

@@ -106,7 +106,8 @@ export function modelDef(doc, expr, cur, malos, name = 'u') {
 // «N:E_{al}*ε(u)» con un solo «:»: el evaluador no sabe qué es ε(u) y su motivo despista. Devuelve el motivo real, o null si la definicion no usa una incógnita.
 export function modelHint(name, expr, cur) {
   if (INI.test(expr) || /^\s*femsolve\s*\(/.test(expr)) return null;
-  for (const t of String(expr).match(/[\p{L}_][\p{L}\p{N}_]*/gu) || []) for (const n of [t, t.replace(/_[xy]$/, '')]) {
+  const sueltos = String(expr).replace(/\.\s*[\p{L}_][\p{L}\p{N}_{}]*(?:\([^()]*\))?/gu, ' '); // «S.u(B)» lee un resultado: no usa la incógnita u
+  for (const t of sueltos.match(/[\p{L}_][\p{L}\p{N}_]*/gu) || []) for (const n of [t, t.replace(/_[xy]$/, '')]) {
     if (own(cur, n) && cur[n].gen?.nat && cur[n].gen.cls !== 'FEModel') return `«${n}» todavía no tiene un valor. Una fórmula con ella se define con dos veces «:», así: ${name}::${String(expr).trim()}`;
   }
   return null;
