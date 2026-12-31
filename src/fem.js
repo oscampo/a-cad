@@ -574,10 +574,13 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
 
   // los resultados
   const PP = new Map(sis.map((x) => [x, { q: [], op: [] }])), vistas = [], archivos = [], salidas = []; let nr = 0; const hechas = new Set();
-  // Dónde se integra y dónde se mira cada línea sale de la ecuación, no de los resultados ni de otras líneas: pedir uno, o agregar un problema aparte, no cambia los demás.
-  // fino: algún flujo cambia dentro del elemento. interior: las incógnitas de línea que cambian de otra forma que una recta entre dos nodos, por el flujo o por el segundo grado.
-  const lineal = campos.filter((z) => z.tipo === 'node' && z.regs.every((r) => reg(r).dim === 1)), ajustables = lineal.filter((z) => z.regs.some((r) => [].concat(reg(r).id).some((id) => ajusta(z, id)))), fino = ajustables.length > 0;
-  const interior = new Set([...ajustables, ...lineal.filter((z) => giros(M, z).length)]), adentro = (l) => l.every((y) => reg(y.r).dim === 1) && l.some((y) => todas(y.e.k ? { s: y.e } : y.e).some((e) => algun(e, (h) => interior.has(h.u.de ?? h.u))));
+  // Dónde se mira cada línea sale de la fórmula y de su ecuación, no de los resultados ni de otras líneas: pedir uno, o agregar un problema aparte, no cambia los demás. Por eso también se integra siempre con los mismos puntos.
+  // interior: las incógnitas de línea que no son una recta entre dos nodos, por el flujo o por el segundo grado.
+  const interior = new Set(campos.filter((z) => z.tipo === 'node' && z.regs.every((r) => reg(r).dim === 1) && (z.regs.some((r) => [].concat(reg(r).id).some((id) => ajusta(z, id))) || giros(M, z).length))), fijos = new Set([...M.par.values()].map((p) => p.id));
+  // el grado de una fórmula dentro de un elemento: 0 o 1 si sus extremos están en los nodos, 2 si pueden estar adentro, como en b*(1-b)
+  const grado = (e) => { const a = [].concat(e.a ?? []).map((x) => (typeof x === 'object' ? grado(x) : 0)), m = Math.max(0, ...a); return e.k === 'l' ? (e.g !== undefined || e.op === 'r' ? 0 : interior.has(e.u.de ?? e.u) ? 2 : (e.u.de ?? e.u).tipo !== 'node' || (e.u.de ?? e.u).regs.some((r) => reg(r).dim > 1) ? 2 : e.op === 'v' ? 1 : 0)
+    : e.k === 's' ? (/^[XYZ]\[\]$/.test(e.s) ? 1 : fijos.has(e.s) || /^(Pi|\$Time|Comp[XYZ]\[Tangent\[\]\])$/.test(e.s) ? 0 : 2) : e.k === '+' ? m : e.k === '*' ? a.reduce((x, y) => x + y, 0) : e.k === 'n' || e.k === 'M' || e.k === 'I' ? 0 : m ? 2 : 0; };
+  const adentro = (l) => l.every((y) => reg(y.r).dim === 1) && l.some((y) => todas(y.e.k ? { s: y.e } : y.e).some((e) => grado(e) > 1));
   // Los extremos y el aviso miran siempre 8 partes por elemento. Los mapas, menos si hay muchos elementos, para no agrandar el dibujo guardado, pero nunca sin el medio: en una viga de un elemento, los extremos pueden valer 0.
   const HONDO = '@HONDO@', FIJO = 'Depth 4, ', hondo = trozos <= 250 ? FIJO : trozos <= 1000 ? 'Depth 3, ' : 'Depth 2, ';
   const local = (e, l, cx) => `Term { [ ${e} ]; In ${l}; Jacobian JV; }`;
@@ -652,7 +655,7 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
   sec('Function', [...ft, ...(lit.function ?? [])]);
   sec('Constraint', [...C, ...(lit.constraint ?? [])]);
   sec('Jacobian', [`{ Name JV; Case { ${JC.join(' ')} } }`, '{ Name JS; Case { { Region All; Jacobian Sur; } } }', '{ Name JL; Case { { Region All; Jacobian Lin; } } }']);
-  sec('Integration', [`{ Name Ig; Case { { Type Gauss; Case { { GeoElement Point; NumberOfPoints 1; } { GeoElement Line; NumberOfPoints ${fino ? 10 : 4}; } { GeoElement Triangle; NumberOfPoints 7; } { GeoElement Quadrangle; NumberOfPoints 7; } { GeoElement Tetrahedron; NumberOfPoints 15; } } } } }`, ...(rec.size ? ['{ Name Iv; Case { { Type Gauss; Case { { GeoElement Line; NumberOfPoints 19; } } } } }'] : [])]);
+  sec('Integration', [`{ Name Ig; Case { { Type Gauss; Case { { GeoElement Point; NumberOfPoints 1; } { GeoElement Line; NumberOfPoints 10; } { GeoElement Triangle; NumberOfPoints 7; } { GeoElement Quadrangle; NumberOfPoints 7; } { GeoElement Tetrahedron; NumberOfPoints 15; } } } } }`, ...(rec.size ? ['{ Name Iv; Case { { Type Gauss; Case { { GeoElement Line; NumberOfPoints 19; } } } } }'] : [])]);
   sec('FunctionSpace', FS); sec('Formulation', eqs); sec('Resolution', [...R1, ...R2]);
   sec('PostProcessing', usados.flatMap(([x, p], i) => [`{ Name P${x.i}; NameOfFormulation E${x.i}; Quantity {`, ...p.q.map((y) => '  ' + y), ...(i === 0 ? lit.quantity ?? [] : []), '} }']));
   sec('PostOperation', usados.flatMap(([x, p], i) => [`{ Name Ver${x.i}; NameOfPostProcessing P${x.i}; Operation {`, ...p.op.map((y) => '  ' + y), ...(i === usados.length - 1 ? [...(lit.operation ?? []), ...(alFinal?.(vistas) ?? [])] : []), '} }']));
