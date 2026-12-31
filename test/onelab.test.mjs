@@ -312,6 +312,7 @@ t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su 
     assert.ok(muchos.some((x) => /^Print\[ r.*Depth 2/.test(x)));
     assert.match(viga(9, 'max(T*(1-T))').find((x) => /^Print\[ m2,/.test(x)) ?? '', /Depth 4/, 'el mayor de b*(1-b) cae adentro, aunque b sea una recta');
   }
+  for (const r of ['min(abs(M))', 'min(M^2)', 'max(min(M; -M))']) assert.match(hace([0, 0], [1000, 0], false, { pide: r }).pro, /zz_cruce\d+_1_1\[\] = /, `${r}: el lugar donde el momento cambia de signo se busca aparte`);
   assert.match(p, /zz_flujo\[\] = [\s\S]*zz_busca(\d+)_1\[\] = [\s\S]*CompX\[\$zz_en\1\]/, 'el mayor y su lugar se buscan dentro de cada tramo, con la formula');
   assert.match(p, /zz_pendiente\[\] = \(Fabs/, 'una rigidez que se anula'); assert.match(p, /zz_P8\[\]/, 'la carga, hasta el grado 7'); assert.match(p, /StoreMaxInRegister \d+ \];[\s\S]*Comprobacion\/Lo que falta de la carga/, 'y lo que falte se mide');
   assert.throws(() => hace([0, 0], [1000, 0], false, { mas: ["γ:3'N"] }), /«γ» ya tiene un valor/);
