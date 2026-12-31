@@ -459,3 +459,14 @@ for (const [regla, re] of [['Barras; 5', /longitud positiva/], ['Barras; Divisio
   assert.match(error(con(llaves('u_{p}_x(Izq)', '(u_{p})_y(A)'))), /se escribe con paréntesis: \(u_\{p\}\)_x/);
   assert.match(error(con(llaves('(u_{p})_z(Izq)', '(u_{p})_y(A)'))), /no tiene componente z/);
 }
+
+// Los ejemplos de vigas se leen sin errores y piden sus cálculos; «S1.v_{B}» espera su resultado igual que «S.v_{B}»
+{
+  for (const [nombre, n] of [['portico', 1], ['viga-y-tirante', 2], ['convergencia-viga', 5]]) {
+    const s = textVars(ejemplo(nombre));
+    assert.deepEqual([...s.errs], [], nombre); assert.equal(s.solicitudes.size, n, nombre);
+  }
+  const { exprRefs } = await import('../src/expr.js');
+  assert.deepEqual(exprRefs('2*S1.v_{B}+S2.Δθ-p1.x'), ['S1.v_{B}', 'S2.Δθ', 'p1.x']);
+}
+console.log('ok  femsolve: ejemplos de vigas y resultados de «S1»');

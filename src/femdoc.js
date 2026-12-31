@@ -195,8 +195,11 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   const barras = new Set(M.campos.filter((u) => u.vec && u.tipo === 'node').flatMap((u) => u.regs.map((r) => M.regs.get(r)).filter((r) => r.dim === 1).flatMap((r) => r.els)));
   const val = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   const una = new Set([...barras].filter((el) => { const l = doc.lines[el]; if (!l) return true; const [a, b] = [doc.pts[l.a], doc.pts[l.b]], L = Math.hypot(b.x - a.x, b.y - a.y); return !M.campos.some((u) => u.vec && u.tipo === 'node' && deLado(u, u.sis.ter.filter((t) => t.p.r && !t.p.glob && M.regs.get(t.p.r).els?.includes(el)), [(b.x - a.x) / L, (b.y - a.y) / L], val)); }));
+  // Una barra pegada a una placa con la misma incógnita: la placa sostiene de lado sus nodos, así que puede llevar varios elementos
+  const placas = new Map([...una].map((el) => [el, new Set(M.campos.filter((u) => u.vec && u.tipo === 'node' && u.regs.some((r) => M.regs.get(r).dim === 1 && M.regs.get(r).els.includes(el)))
+    .flatMap((u) => u.sis.ter.filter((t) => t.l && t.p.r && !t.p.glob && [t.l.u, t.w.u].every((x) => (x.de ?? x) === u)).map((t) => M.regs.get(t.p.r)).filter((r) => r.dim === 2).flatMap((r) => r.els)))]));
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
-  const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, sentido: sentidoDe(M), aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
+  const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, placas, pares, sentido: sentidoDe(M), aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
   // Un borde donde «u» no está declarada: traza.js dice qué se pierde ahí. Si u se declara también en la línea, como UnknownFun([Med; Der]; 1), su pendiente en ella es la de la línea.
   const ajena = (r) => (l) => { const u = l.u.de ?? l.u; return !u.regs.includes(r) && u.regs.some((q) => M.regs.get(q).dim > M.regs.get(r).dim); };

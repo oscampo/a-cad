@@ -253,6 +253,8 @@ function tokenize(src, vars = null, loose = false) {
       const eid = vars && Object.prototype.hasOwnProperty.call(vars, raw) ? undefined : nid(raw);
       const propNext = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]\w*)/.exec(src.slice(i + L));
       let dm = (/^[A-Za-z]+\d+$/.test(raw) || eid) ? propNext : null; // solo nombres como p12, l3, c1 (o el nombre de un elemento)
+      // «S1.v_{B}», «S1.Δθ»: el nombre sigue después de lo leído, así que no es una propiedad (.x, .len): lo lee la regla general de abajo
+      if (dm && (/^[α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]/.test(src.slice(i + L + dm[0].length)) || (dm[0].endsWith('_') && /^[{(]/.test(src.slice(i + L + dm[0].length))))) dm = null;
       if (eid && dm && !loose) { raw = eid; name = raw.toLowerCase(); } // «ini.x» se lee como «p3.x»
       else if (eid && !dm && inGenArgs(toks)) { raw = eid; name = raw.toLowerCase(); } // «ini» como valor de una funcion o de typeof: el elemento
       if (dm) {

@@ -21,9 +21,9 @@ export function parteDe(doc, n) {
   return els.length ? { dim: 1, els } : falla(`«${n}» no tiene líneas ni rellenos.`);
 }
 
-// regs: [{ n, dim, els, aro?, clava? }]: lo que nombra el modelo (clava: un punto que tiene que ser un nodo). rectas: los elementos que van en una sola pieza (barras); una: las que además llevan un solo elemento. pares: [[a, b]] bordes periódicos, a es la copia.
+// regs: [{ n, dim, els, aro?, clava? }]: lo que nombra el modelo (clava: un punto que tiene que ser un nodo). rectas: los elementos que van en una sola pieza (barras); una: las que además llevan un solo elemento. placas: por barra, los rellenos que la sostienen de lado si está en ellos. pares: [[a, b]] bordes periódicos, a es la copia.
 // Devuelve { geo, datos: Map(n -> { id, pts, trozos, xyz, centro, radios }), V, nomV(i), entrantes(regiones), traslado(a, b), toca(p), porEl, avisos, tam }; trozos: los vértices de cada pedazo de la región
-export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pares = [], aM, nombre, K, origen = null, sentido = null }) {
+export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, placas = new Map(), pares = [], aM, nombre, K, origen = null, sentido = null }) {
   const avisos = [], P = (i) => doc.pts[i], nom = (e) => nomEl(doc, e), nomH = (h) => doc.hatches[h].name ?? regs.find((r) => r.dim === 2 && r.els.includes(h))?.n ?? h;
   const hs = [...new Set(regs.filter((r) => r.dim === 2).flatMap((r) => r.els))], cs = [...new Set(regs.filter((r) => r.dim === 1).flatMap((r) => r.els))];
 
@@ -224,7 +224,8 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
 
   // Un borde copia y su original llevan la misma malla. Si uno es una barra de un solo elemento, el otro también.
   const original = (c) => { const ya = new Set(); while (copia.has(c) && !ya.has(c)) { ya.add(c); c = copia.get(c); } return c; };
-  const conBarra = new Set(C.flatMap((c, i) => (una.has(c.el) ? [original(i)] : []))), sola = (i) => (una.has(C[i].el) ? 'suya' : conBarra.has(original(i)) ? 'pareja' : null);
+  const suelta = (c) => una.has(c.el) && ![...(c.S ?? [])].some((s) => placas.get(c.el)?.has(s.h)); // nada la sostiene de lado
+  const conBarra = new Set(C.flatMap((c, i) => (suelta(c) ? [original(i)] : []))), sola = (i) => (suelta(C[i]) ? 'suya' : conBarra.has(original(i)) ? 'pareja' : null);
   const { instrucciones, estimacion, trozos } = mallado(doc, reglas, { C, V, S, porEl, h, aM, original, sola, co });
 
   // --- .geo
