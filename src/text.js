@@ -3,7 +3,7 @@
 // de measureText; en las pruebas puede ser una aproximacion).
 import { evalExpr, setAngleMode, rngSet, rngMix, rngReset, approxTol, cellsPlain } from './expr.js';
 import { varsOf, textVars } from './params.js';
-import { IT0, IT1, VB0, VB1, NM0, NM1, parseRange, runsOf, calcParse, calcStmts, contBack, showFlat, scriptStmt, shownSig, clearCall, solveCall, unitDefOf, UDEF_ERR } from './tvars.js';
+import { IT0, IT1, VB0, VB1, NM0, NM1, parseRange, runsOf, calcParse, calcStmts, contBack, showFlat, scriptStmt, shownSig, clearCall, solveCall, unitDefOf, UDEF_ERR, esperaA } from './tvars.js';
 import { normName, exprRefs } from './expr.js';
 import { parseUnit, sameDim, autoUnit } from './units.js';
 import { prefUnit, gridOf } from './cells.js';
@@ -362,7 +362,7 @@ function textValue1(doc, t) {
       const r = evalExpr(p.expr, { vars: env, allowMat: true, allowCplx: true });
       if (r.str !== undefined || r.strs || r.cells) return showStr(r, math);
       return r.mat ? matQ(r.mat, r.dim, env, p.expr, p.unit, math, r.mi) : qty(r, env, p.expr, p.unit, math);
-    } catch (e) { return st?.esperandoFem?.size && exprRefs(p.expr).some((n) => st.esperandoFem.has(n.split('.')[0])) ? '…' : '⚠'; } // «…»: espera el resultado de femsolve
+    } catch (e) { return st?.esperandoFem && esperaA(st.esperandoFem, p.expr) ? '…' : '⚠'; } // «…»: espera el resultado de femsolve
   };
   // La magnitud de un vector («$D3=$», ver vectors.js) muestra solo el valor, como texto.
   if (t.vecOf && toks.length === 1 && pieces.length === 1 && pieces[0].k === 'out') return outVal(pieces[0], false);
@@ -395,7 +395,7 @@ function textValue1(doc, t) {
       return p.pre + IT0 + '[' + names + ']:=' + IT1 + rhs + un + (p.eq !== undefined && !t.preview && ok && !lit ? '=' + vec : '') + p.post; // un literal ya muestra su valor; si algo falla, el ⚠ ya va tras la formula
     }
     const name = normName(p.name), shown = name.includes('_(') || name.includes('_{') || name.includes('^{') ? NM0 + name + NM1 : name; // x:valor -> x:=valor (en cursiva)
-    const dk = tid + ':' + idx++, bad = st.bad.has(dk);
+    const dk = tid + ':' + idx++, bad = st.bad.has(dk) && !st.esperaFem?.has(dk); // esperar un resultado no es un error
     const val = !bad ? st.defVal.get(dk) : null, vm = val?.vec ? [val.vec] : val?.mat; // un vector o una matriz
     // escrito a mano («v:[1, 2, 3]») o un rango («a:1..5») se dibuja como vector; el resultado de una funcion («juego:mancala(…)»,
     // «v:linspace(…)»), su formula (como en SMath; con «v:expr=» tambien su valor)

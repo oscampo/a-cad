@@ -237,6 +237,28 @@ Es experimental. Debajo del modelo escribe `S:femsolve(m)=`, donde `m` es tu `FE
 - Puedes resolver varios modelos en el mismo dibujo con nombres distintos, por ejemplo `S1:femsolve(m1)=` y `S2:femsolve(m2)=`. A-CAD calcula uno por vez. Las llamadas idénticas comparten el resultado. Al quitar la última llamada que lo usa, el resultado deja de guardarse. [Abrir el ejemplo](../ejemplos/placa-fem.acad).
 - Un cálculo de más de 5 minutos se detiene. Para detenerlo antes, borra esa línea.
 
+### Comparar varios casos
+
+Para ver cómo cambia un resultado con el área y con la fuerza, arma los modelos en un bloque `%`. Con `Areas:[100, 200, 300]'mm^2` y `Fuerza:[10, 20, 30]'kN`, y una ecuación que use `A_{b}` y `F`:
+
+```
+%
+for i in 1..3:
+  A_{b}: Areas_(i)
+  for j in 1..3:
+    F: Fuerza_(j)
+    m_(i; j): FEModel(Steady(Ec); [c1; c2]; [u(B); σ(A); W]; 1/10)
+    S_(i; j): femsolve(m_(i; j))
+```
+
+- `S_(2; 3).W=` lee un caso: la segunda área con la tercera fuerza. `S.W=` los reúne en una matriz, con una fila por área. Con un solo índice, `S_(k)`, da una columna. Si lo pedido es un vector, como `u(B)`, sale una fila por caso.
+- También sirve en una gráfica: `Diagram(S_(2; 3).M)`.
+- `S_1` es lo mismo que `S_(1)`, así que puedes escribir los casos uno por uno en la hoja y leer `S.W=`.
+- El bloque sigue los pasos en orden, como si los escribieras en la hoja. Debajo de él, `A_{b}` y `F` quedan con su último valor.
+- Admite `for`, `if` y asignaciones. `FEModel` y `femsolve` no van dentro de una función.
+- Una cota no se puede cambiar en el bloque. Si la carga es una flecha llamada `P`, multiplícala en la ecuación, `λ*P*w(B)`, y cambia `λ`.
+- Cada bloque resuelve hasta 100 casos, uno por vez. Cada mapa ocupa espacio en el dibujo: si comparas muchos casos, pide números.
+
 ### Elegir y ver la malla
 
 Con `S:femsolve(m)=` se usa la malla automática. Para comparar dos mallas del mismo modelo, conserva esa línea y añade debajo

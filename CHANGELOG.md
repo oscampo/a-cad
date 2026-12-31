@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Modelos, varios casos a la vez**: `FEModel` y `femsolve` se pueden escribir en un bloque `%` con `for`, como `S_(i; j): femsolve(m_(i; j))`. `S_(2; 3).W` lee un caso y `S.W` los reúne en una matriz. Las gráficas también aceptan el índice.
 - **Modelos, vigas**: una línea con su desplazamiento y su giro `θ` se calcula como viga, corta o esbelta, inclinada, unida a barras o a otras vigas, sobre resortes o suelo elástico. Antes se rechazaba, y si el desplazamiento era un número y no un vector, salía demasiado rígida sin avisar. El control de mecanismos cuenta también el giro.
 - **Ejemplos nuevos, vigas**: `portico.acad`, `viga-y-tirante.acad` (una viga y una barra en la misma ecuación) y `convergencia-viga.acad` (el error con 1, 2, 4, 8 y 16 elementos).
 - **Modelos, momento y cortante de una viga**: `κ(θ)` y `γ(u; θ)` escriben la curvatura y la deformación por cortante, con cualquier inclinación. `Diagram` dibuja el momento sin escalones, y su signo no depende de por qué extremo se empezó la línea. `max(M)` y `M(C)` usan ese mismo valor. En una línea, `max` y `min` se buscan dentro de cada elemento. El calor en una aleta también sale sin escalones.
@@ -115,6 +116,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Modelos, espera del resultado**: una definición que usa una solución, como `a:S.W`, ya no muestra ⚠ mientras se calcula.
+- **Gráficas, soluciones con subíndice**: `Map(S_2.u)` y `Diagram(S_2.M)` no reconocían el nombre `S_2`.
 - **Diagram y Map en líneas**: el pico que cae dentro de un elemento se dibuja y se rotula completo, igual que lo da `max( )`. Antes, con más de 1000 elementos en el modelo, una viga de un solo elemento podía salir 16 % por debajo. Las mallas grandes ocupan menos en el dibujo guardado. Los resultados guardados se recalculan una vez.
 - **Modelos, puntos fuera de la región**: pedir `v(Q)` donde `v` no existe avisa; antes daba 0. También avisa una condición o una carga puesta ahí, que antes se perdía. Si la ecuación lleva `v` a otra región, `v(Q)` da su valor en ella; antes daba 0.
 - **Gráficas, `Map` con `coolwarm`**: una barra sin fuerza sale blanca. Antes el redondeo del cálculo, del orden de 1e-14, podía pintarla de celeste o rosado. `Diagram` aplica el mismo criterio, también con mallas finas.
