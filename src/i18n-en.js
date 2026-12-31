@@ -2769,6 +2769,8 @@ export const EN = {
   "γ( ) lleva el desplazamiento y el giro de la viga: γ(u; θ).": "γ( ) takes the displacement and the rotation of the beam: γ(u; θ).",
   "«{0}» ya tiene un valor en el dibujo: para usar {1}( ) de una viga, dale otro nombre a ese valor.": "«{0}» already has a value in the drawing: to use {1}( ) for a beam, give that value another name.",
   "el flujo de cada elemento, sacado del equilibrio: el momento de una viga sin escalones": "the flux of each element, taken from equilibrium: the moment of a beam without steps",
+  "Error posible dentro de un elemento, debe ser casi 0": "Possible error inside an element, must be almost 0",
+  "Una carga cambia mucho dentro de un elemento, y su curvatura puede salir mal entre los nudos: usa más elementos en esa línea.": "A load changes a lot inside an element, and its curvature may be wrong between the nodes: use more elements on that line.",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

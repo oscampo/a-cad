@@ -46,7 +46,7 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
   const fs = await correr(getdp, 'GetDP', ['modelo.pro', '-msh', 'modelo.msh', '-solve', 'Resolver', '-pos', ...calculo.operaciones],
     [['modelo.msh', malla], ['modelo.pro', pro], ...mas], residuo.mira); // mas: eigen.par, lo que pide Modes
   if (residuo.malo()) throw Error('El sistema de ecuaciones no tiene solución única: revisa que los apoyos o valores conocidos alcancen para fijar la incógnita.');
-  const valores = {};
+  const valores = {}; let aviso;
   for (const { nm, cx, prop } of calculo.salidas) {
     const ruta = nm + '.txt';
     if (!fs.analyzePath(ruta).exists) throw Error('GetDP no produjo ' + ruta);
@@ -55,6 +55,7 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
     const c = fila.split(/\s+/).map(Number), v = cx ? c.slice(-2) : [c[1]];
     if (!v.every(Number.isFinite) || fila.includes('\n')) throw Error('Se esperaba un escalar en ' + ruta);
     if (prop === 'fallas' && v[0] > 0) throw Error('Iterate no convergió: sube el número de vueltas o revisa la ecuación.');
+    if (prop === 'ajuste' && v[0] > 0.01) aviso = 'Una carga cambia mucho dentro de un elemento, y su curvatura puede salir mal entre los nudos: usa más elementos en esa línea.';
     valores[nm] = cx ? v : v[0];
   }
   // los mapas: un .pos por resultado, o uno por componente. De Harmonic y Modes habría que elegir qué instante o qué modo se ve: todavía no
@@ -65,7 +66,7 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
     return partes.every((f) => fs.analyzePath(f).exists) ? [{ i, n: c.n, partes: partes.map((f) => { const t = f.replace('.pos', '_linea.txt'), lee = (q) => fs.readFile(q, { encoding: 'utf8' }); return fs.analyzePath(t).exists ? leeTabla(lee(t), curva) : lee(f); }) }] : [];
   });
   const mapas = empacaMapas(lista, piezas, uniones);
-  return { valores, mapas: { ...mapas, ...(red && !mapas.grande ? { red } : { sinRed: true }), version: VERSION_MAPAS }, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
+  return { ...(aviso ? { aviso } : {}), valores, mapas: { ...mapas, ...(red && !mapas.grande ? { red } : { sinRed: true }), version: VERSION_MAPAS }, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
 }
 
 if (typeof self !== 'undefined') self.onmessage = ({ data }) => resolver(data, elementos => new Promise(resolve => {

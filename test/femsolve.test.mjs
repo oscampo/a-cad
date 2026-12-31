@@ -212,6 +212,14 @@ for (const nombre of ['grua-1d', 'placa-fem']) {
   }
 }
 
+// Un aviso del motor se muestra, y la solución se guarda igual.
+{
+  const a = ejemplo('placa-fem'), avisos = []; let w, valores;
+  motorFem({ documento: () => a, ocupado: () => false, actualizar() {}, avisar: (m) => avisos.push(m), crear: () => (w = { terminate() {}, postMessage(p) { valores = Object.fromEntries(p.calculo.salidas.map((x) => [x.nm, 1])); } }) }).revisar();
+  w.onmessage({ data: { valores, aviso: 'usa más elementos' } });
+  assert.deepEqual(avisos, ['usa más elementos']); assert.equal(textVars(a).vals.S.v, 1);
+}
+
 // Dos firmas, tres llamadas. El segundo worker solo nace al terminar el primero.
 {
   let a = ejemplo('placa-fem');

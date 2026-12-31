@@ -2,7 +2,6 @@
 // Dos regiones que se tocan tienen que compartir los nodos de la malla: cada borde se parte donde toca un vértice de otro, y los pedazos que quedan iguales se escriben una sola vez.
 // Lo que no se puede unir (bordes que se cruzan, regiones encimadas) se rechaza: exportado así, GetDP daría un resultado malo sin avisar.
 import { hatchLoops, grpLeaves, ctrMembers } from './model.js';
-import { tiras } from './campos.js';
 import { TAU, dist, enSeg, adentro, area, elemento } from './curvas.js';
 import { num, falla, ascii, idDe } from './modelo.js';
 
@@ -24,7 +23,7 @@ export function parteDe(doc, n) {
 
 // regs: [{ n, dim, els, aro?, clava? }]: lo que nombra el modelo (clava: un punto que tiene que ser un nodo). rectas: los elementos que van en una sola pieza (barras); una: las que además llevan un solo elemento. pares: [[a, b]] bordes periódicos, a es la copia.
 // Devuelve { geo, datos: Map(n -> { id, pts, trozos, xyz, centro, radios }), V, nomV(i), entrantes(regiones), traslado(a, b), toca(p), porEl, avisos, tam }; trozos: los vértices de cada pedazo de la región
-export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pares = [], aM, nombre, K, origen = null, sentido = [] }) {
+export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pares = [], aM, nombre, K, origen = null, sentido = null }) {
   const avisos = [], P = (i) => doc.pts[i], nom = (e) => nomEl(doc, e), nomH = (h) => doc.hatches[h].name ?? regs.find((r) => r.dim === 2 && r.els.includes(h))?.n ?? h;
   const hs = [...new Set(regs.filter((r) => r.dim === 2).flatMap((r) => r.els))], cs = [...new Set(regs.filter((r) => r.dim === 1).flatMap((r) => r.els))];
 
@@ -85,6 +84,23 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     }));
   }
 
+  // En cada extremo, la tangente apunta hacia el interior de la pieza. k: la curvatura, con signo según el lado hacia donde dobla
+  const finales = () => {
+    const extremos = V.map(() => []);
+    C.forEach((c, i) => {
+      const e = E.get(c.el);
+      for (const fin of [false, true]) {
+        const v = fin ? c.b : c.a, p = V[v];
+        const q = c.med ? c.med[fin ? 1 : 0] : V[fin ? c.a : c.b];
+        const t = fin ? c.tb : c.ta, d = e.tangente ? e.tangente(t) : { x: q.x - p.x, y: q.y - p.y };
+        const largo = Math.hypot(d.x, d.y);
+        if (!largo) continue;
+        const factor = (e.tangente && t === Math.max(c.ta, c.tb) ? -1 : 1) / largo, x = d.x * factor, y = d.y * factor, r = c.tipo === 'Line' ? Infinity : e.en(t).r ?? Infinity;
+        extremos[v].push({ c: i, fin, x, y, k: Math.sign(x * (c.pol[fin ? c.pol.length - 2 : 1].y - p.y) - y * (c.pol[fin ? c.pol.length - 2 : 1].x - p.x)) / r });
+      }
+    });
+    return extremos;
+  };
   // Índice de curva Gmsh (desde 1) → pieza original. Una curva del dibujo
   // puede requerir varios arcos en .geo. El signo distingue curvas de rectas.
   // uniones: [pieza, pieza, vértice] donde dos se tocan sin quiebre, y al menos una es curva.
@@ -94,21 +110,8 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
       if (!primera.has(c.el)) primera.set(c.el, c.tipo === 'Line' ? piezas.length : -piezas.length);
       piezas.push(primera.get(c.el));
     }
-    // En cada extremo, la tangente apunta hacia el interior de la pieza.
     // Una unión suave tiene dos tangentes opuestas. Evaluarlas antes de mallar.
-    const extremos = V.map(() => []), uniones = [];
-    C.forEach((c, i) => {
-      const e = E.get(c.el), pieza = piezas[i + 1];
-      for (const fin of [false, true]) {
-        const v = fin ? c.b : c.a, p = V[v];
-        const q = c.med ? c.med[fin ? 1 : 0] : V[fin ? c.a : c.b];
-        const t = fin ? c.tb : c.ta, d = e.tangente ? e.tangente(t) : { x: q.x - p.x, y: q.y - p.y };
-        const largo = Math.hypot(d.x, d.y);
-        if (!largo) continue;
-        const factor = (e.tangente && t === Math.max(c.ta, c.tb) ? -1 : 1) / largo;
-        extremos[v].push({ pieza, x: d.x * factor, y: d.y * factor });
-      }
-    });
+    const extremos = finales().map((l) => l.map((p) => ({ ...p, pieza: piezas[p.c + 1] }))), uniones = [];
     extremos.forEach((lista, v) => {
       for (let j = 1; j < lista.length; j++) for (let k = 0; k < j; k++) {
         const a = lista[j], b = lista[k];
@@ -120,15 +123,32 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     return { piezas, uniones };
   };
   // --- el sentido: si el modelo usa κ o γ, cada línea se escribe en un sentido que sale de la forma, y no de cómo se trazó: así el signo de un momento no depende de por dónde se empezó.
-  // Hay uno solo por línea, el mismo para todas las incógnitas y resultados. Primero se orientan juntas las líneas de la ecuación, y luego las que solo aparecen en un resultado: pedir otro resultado no cambia las primeras.
-  if (sentido.length) {
-    const { piezas, uniones } = suaves(), hechas = new Set();
-    for (const els of sentido) {
-      const m = { xy: [], lineas: [], entidades: [], uniones: uniones.map(([a, b, v]) => [a, b, V[v].x, V[v].y]) }, de = [];
-      for (const c of [...new Set(els.flatMap((e) => porEl.get(e).map((x) => x.c)))].filter((c) => !hechas.has(c)).sort((a, b) => a - b)) C[c].pol.forEach((p, k) => { m.xy.push(p.x, p.y); if (k) { m.lineas.push(de.length - 1, de.length); m.entidades.push(piezas[c + 1]); } de.push(c); if (k && k < C[c].pol.length - 1) { m.xy.push(p.x, p.y); de.push(c); } });
-      const gira = new Set(); for (const t of tiras(m).flat()) if (t.a > t.b) gira.add(de[t.a]);
-      for (const c of gira) { const q = C[c]; Object.assign(q, { a: q.b, b: q.a, ta: q.tb, tb: q.ta, pol: [...q.pol].reverse(), ...(q.med ? { med: [...q.med].reverse() } : {}) }); for (const l of porEl.values()) for (const x of l) if (x.c === c) x.s = -x.s; }
-      for (const c of new Set(de)) hechas.add(c);
+  // Hay uno solo por línea, el mismo para todas las incógnitas y resultados. Un recorrido sigue mientras la línea siga sin quiebre, también a través de un cruce: una rama que sale de un aro no lo parte.
+  // sentido.grupos: las líneas de cada problema. Dos que no comparten ninguno no se siguen una a la otra: agregar un problema ajeno no cambia nada.
+  // sentido.mas: las que solo aparecen en un resultado, después y aparte: pedir otro resultado no cambia las primeras.
+  if (sentido) {
+    const puntas = finales(), hechas = new Set(), curvasDe = (els) => [...new Set(els.flatMap((e) => porEl.get(e).map((x) => x.c)))];
+    const cruz = (a, b) => a.x * b.y - a.y * b.x;
+    for (const grupos of [sentido.grupos, [sentido.mas]]) {
+      const de = new Map(); grupos.forEach((els, g) => { for (const c of curvasDe(els)) if (!hechas.has(c)) (de.get(c) ?? de.set(c, new Set()).get(c)).add(g); });
+      // la que sigue en cada punta: tangente, y si hay varias, la de la misma curvatura
+      const elige = (p, l) => { const s = l.filter((q) => q !== p && [...de.get(p.c)].some((g) => de.get(q.c).has(g)) && Math.hypot(p.x + q.x, p.y + q.y) <= 1e-6), k = s.filter((q) => Math.abs(p.k + q.k) <= 1e-6 * Math.max(Math.abs(p.k), Math.abs(q.k))); return s.length === 1 ? s[0] : k.length === 1 ? k[0] : null; };
+      const sigue = new Map(); puntas.forEach((todas) => { const l = todas.filter((p) => de.has(p.c)), m = new Map(l.map((p) => [p, elige(p, l)])); for (const [p, q] of m) if (q && m.get(q) === p) sigue.set(p.c + '|' + p.fin, q); });
+      const listas = new Set();
+      for (const c0 of [...de.keys()].sort((a, b) => a - b)) {
+        if (listas.has(c0)) continue;
+        // hacia atrás hasta el comienzo, o hasta dar la vuelta; y de ahí hacia adelante
+        let c = c0, inv = false, vuelta = false; for (;;) { const q = sigue.get(c + '|' + inv); if (!q) break; if (q.c === c0) { vuelta = true; break; } c = q.c; inv = !q.fin; }
+        if (vuelta) { c = c0; inv = false; }
+        const l = []; for (;;) { l.push({ c, inv }); listas.add(c); const q = sigue.get(c + '|' + !inv); if (!q || listas.has(q.c)) break; c = q.c; inv = q.fin; }
+        const pol = l.flatMap((y) => (y.inv ? [...C[y.c].pol].reverse() : C[y.c].pol)), a = pol[0], z = pol.at(-1), dx = z.x - a.x, dy = z.y - a.y, lejos = Math.hypot(dx, dy);
+        const area2 = pol.reduce((s, p, k) => (k ? s + cruz({ x: pol[k - 1].x - a.x, y: pol[k - 1].y - a.y }, { x: p.x - a.x, y: p.y - a.y }) : s), 0), b = caja(pol), grande = Math.hypot(b.x1 - b.x0, b.y1 - b.y0);
+        // un aro, como las agujas del reloj; lo abierto, de izquierda a derecha, y si no avanza, de abajo hacia arriba
+        let al = lejos <= 4 * tol ? (Math.abs(area2) > 1e-6 * grande * grande ? area2 > 0 : null) : Math.abs(dx) > 1e-6 * lejos ? dx < 0 : dy < 0;
+        if (al === null) { const y = l.reduce((p, q) => (C[q.c].m.x - C[p.c].m.x || C[q.c].m.y - C[p.c].m.y) < 0 ? q : p), o = C[y.c], ex = o.pol.at(-1).x - o.pol[0].x, ey = o.pol.at(-1).y - o.pol[0].y; al = (Math.abs(ex) > 1e-6 * Math.hypot(ex, ey) ? ex < 0 : ey < 0) !== y.inv; } // un ocho: no tiene un lado de afuera
+        for (const y of l) if (y.inv !== al) { const q = C[y.c]; Object.assign(q, { a: q.b, b: q.a, ta: q.tb, tb: q.ta, pol: [...q.pol].reverse(), ...(q.med ? { med: [...q.med].reverse() } : {}) }); for (const o of porEl.values()) for (const x of o) if (x.c === y.c) x.s = -x.s; }
+      }
+      for (const c of de.keys()) hechas.add(c);
     }
   }
 

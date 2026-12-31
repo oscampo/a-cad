@@ -78,7 +78,7 @@ export function motorFem({ documento, ocupado, actualizar, avisar, crear, runtim
           descartarFem(d, firma);
           marcarFallo(d, datos, LAZO);
           avisar(LAZO);
-        }
+        } else if (res.aviso) avisar(res.aviso);
       } catch (e) {
         marcarFallo(doc, datos, e.message);
         avisar(e.message);

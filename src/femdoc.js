@@ -3,7 +3,7 @@ import * as X from './expr.js';
 import * as U from './units.js';
 import { textDefs } from './tvars.js';
 import { num, falla, ascii, verMapas, idDe } from './modelo.js';
-import { leeFem, proDe, conSentido, clave, giros } from './fem.js';
+import { leeFem, proDe, conSentido, clave, giros, hojas } from './fem.js';
 import { parteDe, forma } from './region.js';
 import { vecArrow } from './vectors.js';
 
@@ -178,6 +178,15 @@ function suelto(S) {
   return -1;
 }
 
+// Las líneas de cada problema, para darles sentido: las incógnitas que se juntan en una ecuación, en un vínculo o en un coeficiente son un solo problema
+function sentidoDe(M) {
+  if (!M.sentido.size) return null;
+  const de = (u) => u.de ?? u, raiz = new Map(M.campos.map((u) => [u, u])), cual = (u) => { while (raiz.get(u) !== u) u = raiz.get(u); return u; }, junta = (a, b) => raiz.set(cual(a), cual(b));
+  const els = (rs) => [...new Set(rs)].map((r) => M.regs.get(r)).filter((r) => r?.dim === 1).flatMap((r) => r.els), zonas = new Map(M.campos.map((u) => [u, [...u.regs]]));
+  for (const x of M.sis) for (const t of x.ter) { const w = de(t.w.u); if (t.l) junta(w, de(t.l.u)); hojas(t.c, (l) => junta(w, de(l.u))); if (t.p.r) zonas.get(w).push(t.p.r); }
+  const g = new Map(); for (const u of M.campos) g.set(cual(u), [...(g.get(cual(u)) ?? []), ...zonas.get(u)]);
+  return { grupos: [...g.values()].map(els), mas: els([...M.sentido]) };
+}
 export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos, lit0, K, datos, revisaCotas }) {
   const M = leeGeneral(doc, args, cur), aM = 1 / U.unitsPerM() / esc, regs = [...M.regs.values()], usa = (l, n) => l.some((x) => x === n);
   // --- la forma. Un punto con una carga o una condición tiene que ser un nodo; uno donde solo se mide, no
@@ -186,7 +195,7 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   const val = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   const una = new Set([...barras].filter((el) => { const l = doc.lines[el]; if (!l) return true; const [a, b] = [doc.pts[l.a], doc.pts[l.b]], L = Math.hypot(b.x - a.x, b.y - a.y); return !M.campos.some((u) => u.vec && u.tipo === 'node' && deLado(u, u.sis.ter.filter((t) => t.p.r && !t.p.glob && M.regs.get(t.p.r).els?.includes(el)), [(b.x - a.x) / L, (b.y - a.y) / L], val)); }));
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
-  const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, sentido: M.sentido.size ? [M.campos.flatMap((u) => u.regs).concat(M.sis.flatMap((x) => x.piezas.map((p) => p.r))), [...M.sentido]].map((l) => l.map((r) => M.regs.get(r)).filter((r) => r?.dim === 1).flatMap((r) => r.els)) : [], aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
+  const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, sentido: sentidoDe(M), aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {
