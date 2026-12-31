@@ -6,6 +6,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 
 ### Nuevo
 - **Modelos, vigas**: una línea con su desplazamiento y su giro `θ` se calcula como viga, corta o esbelta, inclinada, unida a barras o a otras vigas, sobre resortes o suelo elástico. Antes se rechazaba, y si el desplazamiento era un número y no un vector, salía demasiado rígida sin avisar. El control de mecanismos cuenta también el giro.
+- **Ejemplos nuevos, vigas**: `portico.acad`, `viga-y-tirante.acad` (una viga y una barra en la misma ecuación) y `convergencia-viga.acad` (el error con 1, 2, 4, 8 y 16 elementos).
 - **Modelos, momento y cortante de una viga**: `κ(θ)` y `γ(u; θ)` escriben la curvatura y la deformación por cortante, con cualquier inclinación. `Diagram` dibuja el momento sin escalones, y su signo no depende de por qué extremo se empezó la línea. `max(M)` y `M(C)` usan ese mismo valor. En una línea, `max` y `min` se buscan dentro de cada elemento. El calor en una aleta también sale sin escalones.
 - **Modelos, varias cargas**: la ecuación acepta una suma de fuerzas en puntos distintos, `== F_{1}*w(B)+F_{2}*w(C)`, o de una fuerza y una carga repartida.
 - **Gráficas, mapas de color y flechas**: `Map(…)` colorea un campo y `Arrows(…)` dibuja un vector con flechas, con una fórmula de x e y o con un resultado de `femsolve`: esfuerzo, voltaje, temperatura, desplazamiento. `Map(S.vm; 50*S.u)` lo muestra sobre la pieza deformada. Las gráficas tienen además la opción **Misma escala en x e y**. Ejemplo: `placa-fem.acad`.
@@ -114,6 +115,9 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Gráficas, `Map` con `coolwarm`**: una barra sin fuerza sale blanca. Antes el redondeo del cálculo, del orden de 1e-14, podía pintarla de celeste o rosado. `Diagram` aplica el mismo criterio, también con mallas finas.
+- **Modelos, barra pegada a una placa**: puede llevar varios elementos. Antes quedaba en uno solo, que dejaba gruesa la malla de ese borde, y `Mesh(Placa; 5'mm)` daba error.
+- **Fórmulas, `S1.v_{B}`**: un resultado con subíndice entre llaves se lee también cuando el nombre termina en cifra. Antes daba «no es una instancia de una clase» mientras se esperaba el cálculo.
 - **Modelos, un valor en un punto de una línea**: si el modelo tenía también superficies, el valor en un punto de una incógnita que vive en una línea, como `S.T(B)`, daba 0 sin avisar. Los mapas y los máximos salían bien.
 - **Modelos, integral a lo largo de una línea**: `int_(Der) (v)` de una incógnita de una superficie daba 0 sin avisar, si `Der` no llevaba una condición. Una línea por fuera de la superficie da ahora un error.
 - **Modelos, pasos seguidos**: con `[Steady(Ea); Steady(Eb)]`, una incógnita de superficie de `Ea` usada en `Eb` en una línea valía 0 sin avisar.

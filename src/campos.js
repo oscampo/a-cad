@@ -228,6 +228,10 @@ export function tiras(m, z) {
   return out;
 }
 
+// El residuo de un cálculo no debe generar altura, extremos, signos ni color. Crece con la malla: 4e-12 del pico con 500 elementos por línea.
+// Solo afecta a la gráfica y no depende de las unidades.
+export const sinResiduo = (z, pico) => (pico ? z.map((v) => (Math.abs(v) <= pico * 1e-9 ? 0 : v)) : z);
+
 // La amplitud elegida (mm) corresponde al mayor valor absoluto de la serie. Cada parte con un solo signo lleva su + o su -.
 export function diagrama(m, z, amplitud) {
   const T = tiras(m, z), barras = T.flat();
@@ -238,10 +242,7 @@ export function diagrama(m, z, amplitud) {
     if (!max || z[i] > z[max.i]) max = { t, i };
   }
   const pico = Math.max(Math.abs(z[min.i]), Math.abs(z[max.i]));
-  // El residuo del cálculo no debe generar altura, extremos ni signos.
-  // La tolerancia solo afecta a esta gráfica y no depende de las unidades.
-  const umbral = pico * 1e-12;
-  if (pico) z = z.map(v => Math.abs(v) <= umbral ? 0 : v);
+  z = sinResiduo(z, pico);
   const mayor = pico || 1, escala = amplitud / mayor;
   const en = (t, f, h) => [t.x + t.dx * f - t.dy / t.len * h, t.y + t.dy * f + t.dx / t.len * h], punta = (t, i) => en(t, i === t.b ? 1 : 0, escala * z[i]);
   const pts = [], tags = [];

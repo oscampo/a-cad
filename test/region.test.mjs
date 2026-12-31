@@ -87,6 +87,16 @@ t('una barra axial deja en un solo elemento a su pareja periodica', () => {
     assert.doesNotMatch(caso(b, `${otra}; Divisions(1)`), /= 9;/);
   }
 });
+t('una barra pegada a una placa con su misma incognita puede llevar varios elementos', () => {
+  const caso = (inc, regla) => {
+    const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', ab: 'Barra' }));
+    h.tx(`E_{m}:2'Pa\nR_{o}:1'N\nu:UnknownFun([Med${inc === 'u' ? '; Barra' : ''}]; [1'mm; 1'mm])\nw:TestFun(u)\n${inc === 'u' ? '' : "b:UnknownFun(Barra; [1'mm; 1'mm])\nz:TestFun(b)\n"}Ec::int_(Med) (E_{m}*ε(w)^T*ε(u)*1'm)${inc === 'u' ? '+int_(Barra) (R_{o}*ε(u)*ε(w))' : ''} == 0\n${inc === 'u' ? '' : 'Eb::int_(Barra) (R_{o}*ε(b)*ε(z)) == 0\n'}c1::u(Izq) == 0\n${inc === 'u' ? '' : 'c2::b(P) == 0\nc3::b(Q) == 0\n'}m:FEModel(${inc === 'u' ? 'Steady(Ec); [c1]' : '[Steady(Ec); Steady(Eb)]; [c1; c2; c3]'}; [u])\nM1:Mesh(${regla})\nS:femsolve(m; M1)`);
+    h.pt(0, 0, 'P'); h.pt(10, 0, 'Q');
+    const r = textVars(h.d); assert.equal(errs(h.d), ''); return [...r.solicitudes.values()][0].geo;
+  };
+  assert.doesNotMatch(caso('u', "Med; 2'mm"), /un solo elemento/); assert.match(caso('u', 'Barra; Divisions(7)'), /Transfinite Curve \{\d+\} = 8;/);
+  assert.throws(() => caso('b', 'Barra; Divisions(7)'), /sueltos de lado/, 'con otra incógnita la placa no la sostiene');
+});
 // GetDP toma por 0 una incógnita fuera de su espacio: la integral en un borde sin condiciones, o en una línea interior, salía 0
 t('la integral a lo largo de una linea de la superficie cubre esa linea, sin mas incognitas', () => {
   const pro = (linea) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der' })); h.ln([3, 2], [7, 6], 'Corte'); h.ha('Sus', h.rect(20, 0, 30, 10, { ab: 'Fuera', der: 'Fin' }));

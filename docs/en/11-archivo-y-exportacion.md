@@ -1,4 +1,4 @@
-<!-- es: 4343b91574 -->
+<!-- es: 4e5653d327 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -249,7 +249,7 @@ S2:femsolve(m; M1)=
 
 Give each region a target size with units. This requests 5 mm on the plate and local refinement to 0.2 mm near point T. Gmsh adjusts the size to curves and neighboring regions. For one region use `M1:Mesh(Placa; 5'mm)`.
 
-To request exactly 20 elements on a line with no internal splits, write `M1:Mesh(Viga; Divisions(20))`. In a group the count applies to each line. In a pair of periodic edges it is enough to ask for it on one: both take the same mesh. A bare number such as `20` raises an error. An axial-only bar needs a single element because intermediate nodes would be free to move sideways.
+To request exactly 20 elements on a line with no internal splits, write `M1:Mesh(Viga; Divisions(20))`. In a group the count applies to each line. In a pair of periodic edges it is enough to ask for it on one: both take the same mesh. A bare number such as `20` raises an error. An axial-only bar needs a single element because intermediate nodes would be free to move sideways. If it is attached to a plate with the same unknown, the plate holds those nodes and it can take several.
 
 Enter `MeshPlot(S2.mesh)` in a graph to see the actual mesh edges. You can add `Map(S2.vm)` in the same graph. Use another graph for the mesh of S. The mesh is for plotting only. Read counts with `S2.nodes=` and `S2.elements=`.
 
@@ -326,6 +326,12 @@ The equation is the sum of the three terms, and the load goes on the other side,
 - **Accuracy of the moment**: A-CAD takes it from the equilibrium of each element, with the same equation that GetDP solved. It comes out without steps, and at a support it gives the same value as `reaction`, also if the section changes along the beam. If the load changes a lot inside an element, A-CAD tells you to use more elements. The warning only looks at the moment between nodes, not at the error of the whole solution: for that, compare with a finer mesh. A very narrow load can fall between the points it looks at: give it a mesh with several elements inside it.
 - **`max` and `min` on a line**: they are also searched inside each element, with the formula, and `S.max_x` gives the place. In a bar, `min(norm(u))` finds the point that barely moves even if the bar is a single element. A formula that goes up and down several times inside an element needs more elements. `Map` and `Diagram` look at fewer points: their largest or smallest value can differ a little. This is only done with `Steady` and a linear equation, on lines without a condition along their whole length, such as `θ(Viga) == const`. In the other cases the curvature is constant in each element, and the moment comes out in steps.
 - **With `grad` too**: the curvature of a horizontal beam is `grad(θ)·[1;0]`, and its shear is `grad(u_y)·[1;0]-θ`.
+
+Three drawings to start from (their text is in Spanish):
+
+- [Fixed portal frame](../../ejemplos/portico.acad): two columns and a beam with rigid corners, a distributed load and a push. It compares with the hand solution and checks equilibrium.
+- [Beam with a tie](../../ejemplos/viga-y-tirante.acad): a beam and a bar in the same equation, with the beam pinned or fixed at the wall.
+- [Convergence](../../ejemplos/convergencia-viga.acad): a cantilever with 1, 2, 4, 8 and 16 elements against the exact solution.
 
 ### Plates
 

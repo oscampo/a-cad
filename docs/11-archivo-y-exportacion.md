@@ -248,7 +248,7 @@ S2:femsolve(m; M1)=
 
 Cada zona lleva su tamaño objetivo con unidad. Aquí se piden 5 mm en la placa y un refinamiento local de 0.2 mm cerca del punto T. Gmsh adapta el tamaño a las curvas y las zonas vecinas. Para una sola zona basta `M1:Mesh(Placa; 5'mm)`.
 
-Para pedir exactamente 20 elementos en una línea sin cortes interiores escribe `M1:Mesh(Viga; Divisions(20))`. En un grupo se aplica a cada línea. En un par de bordes periódicos basta pedirlo en uno: los dos llevan la misma malla. Un número solo, como `20`, da error. Una barra que solo resiste esfuerzo axial necesita un único elemento porque los nodos intermedios quedarían libres de lado.
+Para pedir exactamente 20 elementos en una línea sin cortes interiores escribe `M1:Mesh(Viga; Divisions(20))`. En un grupo se aplica a cada línea. En un par de bordes periódicos basta pedirlo en uno: los dos llevan la misma malla. Un número solo, como `20`, da error. Una barra que solo resiste esfuerzo axial necesita un único elemento porque los nodos intermedios quedarían libres de lado. Si está pegada a una placa con la misma incógnita, la placa sostiene esos nodos y puede llevar varios.
 
 En una gráfica escribe `MeshPlot(S2.mesh)` para ver las aristas que usó Gmsh. Puedes añadir `Map(S2.vm)` en la misma gráfica. Usa otra gráfica para la malla de S. La malla solo se dibuja. Para consultar cantidades usa `S2.nodes=` y `S2.elements=`.
 
@@ -325,6 +325,12 @@ La ecuación es la suma de los tres términos y al otro lado va la carga, por ej
 - **Precisión del momento**: A-CAD lo saca del equilibrio de cada elemento, con la misma ecuación que resolvió GetDP. Sale sin escalones y en un apoyo da el mismo valor que `reaction`, también si la sección cambia a lo largo de la viga. Si la carga cambia mucho dentro de un elemento, A-CAD avisa que uses más elementos. El aviso mira solo el momento entre los nudos, no el error de toda la solución: para eso compara con una malla más fina. Una carga muy angosta puede quedar entre los puntos que mira: ponle una malla con varios elementos dentro de ella.
 - **`max` y `min` en una línea**: se buscan también dentro de cada elemento, con la fórmula, y `S.max_x` da su lugar. En una barra, `min(norm(u))` encuentra el punto que casi no se mueve aunque la barra sea un solo elemento. Una fórmula que sube y baja varias veces dentro de un elemento necesita más elementos. `Map` y `Diagram` miran menos puntos: su mayor o su menor valor puede diferir un poco. Esto solo se hace con `Steady` y una ecuación lineal, en líneas sin una condición en toda su longitud, como `θ(Viga) == const`. En los demás casos la curvatura es constante en cada elemento, y el momento sale en escalones.
 - **También con `grad`**: la curvatura de una viga horizontal es `grad(θ)·[1;0]`, y su cortante, `grad(u_y)·[1;0]-θ`.
+
+Tres dibujos para empezar:
+
+- [Pórtico empotrado](../ejemplos/portico.acad): dos columnas y una viga con esquinas rígidas, carga repartida y empuje. Compara con la solución a mano y comprueba el equilibrio.
+- [Viga con tirante](../ejemplos/viga-y-tirante.acad): una viga y una barra en la misma ecuación, con la viga articulada o empotrada en la pared.
+- [Convergencia](../ejemplos/convergencia-viga.acad): un voladizo con 1, 2, 4, 8 y 16 elementos frente a la solución exacta.
 
 ### Placas
 
