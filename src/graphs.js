@@ -12,7 +12,7 @@ import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } 
 import { actDisp, simBegin, simStep } from './actuators.js';
 import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
 import { parseRange, rangeValues, splitArgs } from './tvars.js';
-import { bandas, bandasLinea, diagrama, tiras, cortesLinea, muestrasLinea, tramos, escalaMapa, PALETAS, rejilla, zona, nivel, borde, ubica } from './campos.js';
+import { bandas, bandasLinea, diagrama, tiras, cortesLinea, muestrasLinea, tramos, escalaMapa, sinResiduo, PALETAS, rejilla, zona, nivel, borde, ubica } from './campos.js';
 import { mallaDe, campoDe } from './femmapa.js';
 import { autoUnit, sameDim } from './units.js';
 import { methodsOf } from './complete.js';
@@ -593,6 +593,7 @@ function* graphGen(doc, g, solveFn) {
         line: st?.line ?? '-', marker: st?.marker || '', color: st?.color ? LINE_COLORS[st.color] || st.color : GRAPH_COLORS[0] });
       return;
     }
+    if (fem && sp.capa) { const pico = Math.max(Math.abs(lo), Math.abs(hi)); z = sinResiduo(z, pico); [lo, hi] = sinResiduo([lo, hi], pico); } // un cero con residuo no toma el color de un signo
     let a = lo, b = hi;
     if (!fem) { const t = Array.from(z).filter(Number.isFinite).sort((p, q) => p - q), at = (f) => t[Math.round(f * (t.length - 1))], d = 3 * (at(0.75) - at(0.25)); if (d > 0) { a = Math.max(lo, at(0.25) - d); b = Math.min(hi, at(0.75) + d); } } // los atípicos junto a una singularidad no aplastan al resto
     let L; try { L = sp.levels ? nivelesDe(sp.levels, u).sort((p, q) => p - q) : sp.capa ? bandas(a, b) : autoLevels(a, b, 8); } catch (e) { throw new Error('niveles: ' + e.message); }

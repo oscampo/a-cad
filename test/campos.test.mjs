@@ -208,6 +208,12 @@ $EndElementNodeData
   assert.ok(mov.series.some(s => s.line === '--'));
   const flechas = mov.series.find(s => s.flechas).flechas.l;
   assert.ok(flechas.length > 2 && flechas.every(([x, y]) => x === 1000 || y === 0));
+  { // una barra descargada sale blanca aunque el cálculo le deje un residuo, y un esfuerzo de un solo signo no gana una banda del otro
+    const g = JSON.parse(JSON.stringify(a)), pinta = (v) => { guardarFem(g, m, m, {}, undefined, empacaMapas([{ i: 0, n: 2, partes: [u] }, { i: 1, n: 1, partes: [v] }, { i: 2, n: 1, partes: [variable] }])); return mapaDe(grafica(g, ['Map(S.N) "coolwarm"'])); };
+    for (const e of [-3e-14, 3e-14, -8e-11]) assert.equal(pinta(barras(1, [-20, -20], [e, e])).trazos.at(-1).color, '#ffffff');
+    assert.notEqual(pinta(barras(1, [-20, -20], [-0.01, -0.01])).trazos.at(-1).color, '#ffffff', 'una fuerza pequeña, pero real, conserva su color');
+    const uno = pinta(barras(1, [20, 20], [-3e-14, -3e-14])); assert.equal(uno.lo, 0); assert.ok(uno.L.every((x) => x >= 0));
+  }
   const sig = map('Map(S.σ)=[-2,0,2] "coolwarm"');
   assert.deepEqual(sig.trazos[0].b, [500, 0]);
   assert.equal(sig.cruces[0][0], 500);
@@ -388,8 +394,8 @@ $EndElementNodeData
     assert.deepEqual(pts.slice(6, 8), [[0, 1], [1, 1]]);
   }
   const signos = z => diagrama(m, z, 12).tags.slice(2).map(t => t.text);
-  assert.deepEqual(signos([-10, -10, 1e-11, 1e-11]), ['−']);
-  assert.deepEqual(signos([-10, -10, 2e-11, 2e-11]), ['−', '+']);
+  assert.deepEqual(signos([-10, -10, 4e-11, 4e-11]), ['−'], 'el residuo medido con 500 elementos por línea');
+  assert.deepEqual(signos([-10, -10, 2e-8, 2e-8]), ['−', '+']);
   assert.deepEqual(signos([1e-15, 1e-15, -1e-15, -1e-15]), ['+', '−']);
 }
 console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas y malla mixta');
