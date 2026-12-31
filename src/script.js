@@ -102,7 +102,7 @@ function parseScriptImpl(src) {
       if (parent || hasStr) ctor.push({ n: 1, ind: 1, s: 'self:objstr(self)' }); // el texto con que se muestra: el del metodo str de la clase (o de una madre)
       ctor.push({ n: 1, ind: 1, s: 'self' });
     }
-    const out = { name: '', params: null, block: true, lib: {}, sig };
+    const out = { name: '', params: null, block: true, clase: true, lib: {}, sig };
     const r = translate([...ctor, ...hid, ...body], out, -1);
     if (r.err) return r;
     return { ...r, names: Object.keys(r.lib), sig };
@@ -147,38 +147,43 @@ function parseBlock(raw) {
   if (!names.length) return { ...r, err: 'el bloque no asigna ninguna variable: lo que se calcula en él se pierde (asigna con «nombre:valor»)' };
   return { ...r, names, sig: names.join(', ') };
 }
+// Un bloque que arma o resuelve modelos no se calcula como un programa: cada paso vale como si estuviera escrito en la hoja, uno tras otro (ver «despliega» en tvars.js).
+export const CON_MODELOS = /(?:^|[^\p{L}\p{N}_.])(?:FEModel|femsolve)\s*\(/u;
 // Las lineas con sangria -> la formula del motor. min: la sangria minima del cuerpo (0 en un script con firma: va con sangria; -1 en un bloque)
 function translate(lines, out, min0) {
   const assigned = [], counters = [];
+  let hijos = []; // los pasos del último bloque leído, para el que arma modelos (ver PASOS)
   const fail = (ln, msg) => { const e = new Error(`línea ${ln.n}: ${msg}`); e.script = true; throw e; };
   let i = 0;
   // un bloque: las lineas con la sangria de la primera (top: el nivel principal, donde van las funciones locales)
   function block(min, top) {
     const first = lines[i];
     if (!first || first.ind <= min) return null;
-    const ind = first.ind, stmts = [];
+    const ind = first.ind, stmts = [], pasos = [];
+    const paso = (ln, t, mas) => pasos.push({ t, n: ln.n, ...mas });
     while (i < lines.length && lines[i].ind >= ind) {
       const ln = lines[i];
       if (ln.ind > ind) fail(ln, 'sangría de más: solo después de una línea que termina en «:» (for, while, if)');
       i++;
       let m;
       const sub = (what) => { const b = block(ind, false); if (!b) fail(ln, `falta el cuerpo de ${what} (las líneas de debajo, con más sangría)`); return b; };
-      if ((m = FOR_RE.exec(ln.s))) { counters.push(normName(m[1])); stmts.push(`for(${normName(m[1])}${S}${m[2]}${S}${sub('for')})`); }
-      else if ((m = WHILE_RE.exec(ln.s))) stmts.push(`while(${m[1]}${S}${sub('while')})`);
+      if ((m = FOR_RE.exec(ln.s))) { counters.push(normName(m[1])); const c = sub('for'); stmts.push(`for(${normName(m[1])}${S}${m[2]}${S}${c})`); paso(ln, 'for', { v: normName(m[1]), en: m[2], pasos: hijos }); }
+      else if ((m = WHILE_RE.exec(ln.s))) { stmts.push(`while(${m[1]}${S}${sub('while')})`); paso(ln, 'no', { s: 'while' }); }
       else if ((m = IF_RE.exec(ln.s))) {
-        const arms = [[m[1], sub('if')]];
+        const arms = [[m[1], sub('if')]], ramas = [{ si: m[1], pasos: hijos }];
         let other = '0';
         while (i < lines.length && lines[i].ind === ind) {
           const nx = lines[i];
-          if ((m = ELIF_RE.exec(nx.s))) { i++; arms.push([m[1], block(ind, false) || fail(nx, 'falta el cuerpo de elif')]); continue; }
-          if (/^else\s*:$/.test(nx.s)) { i++; other = block(ind, false) || fail(nx, 'falta el cuerpo de else'); }
+          if ((m = ELIF_RE.exec(nx.s))) { i++; arms.push([m[1], block(ind, false) || fail(nx, 'falta el cuerpo de elif')]); ramas.push({ si: m[1], pasos: hijos }); continue; }
+          if (/^else\s*:$/.test(nx.s)) { i++; other = block(ind, false) || fail(nx, 'falta el cuerpo de else'); ramas.push({ si: null, pasos: hijos }); }
           break;
         }
         stmts.push(arms.reduceRight((acc, [c, b]) => `if(${c}${S}${b}${S}${acc})`, other));
+        paso(ln, 'if', { ramas });
       } else if (/^(elif\b|else\s*:)/.test(ln.s)) fail(ln, '«elif» y «else» van después de un «if», con la misma sangría');
       else if (/^(for|while|if)(\s|$)/.test(ln.s)) fail(ln, `«${ln.s.split(/\s/)[0]}» lleva la forma ${ln.s.startsWith('for') ? '«for i in 1..n:»' : ln.s.startsWith('while') ? '«while condición:»' : '«if condición:»'}`);
-      else if (/^(break|continue)$/.test(ln.s)) stmts.push(ln.s + '()'); // sale del for/while, o pasa a la vuelta siguiente
-      else if ((m = /^return(?:\s+(.+))?$/.exec(ln.s))) stmts.push(`return(${m[1] ?? 0})`); // el valor del script, sin seguir
+      else if (/^(break|continue)$/.test(ln.s)) { stmts.push(ln.s + '()'); paso(ln, 'no', { s: ln.s }); } // sale del for/while, o pasa a la vuelta siguiente
+      else if ((m = /^return(?:\s+(.+))?$/.exec(ln.s))) { stmts.push(`return(${m[1] ?? 0})`); paso(ln, 'no', { s: 'return' }); } // el valor del script, sin seguir
       else if ((m = FN_RE.exec(ln.s)) && !/^\s*=/.test(m[3])) { // funcion local: g(x): expr (o con el cuerpo debajo)
         if (!top) fail(ln, 'las funciones locales van en el nivel principal del script, no dentro de un for, while o if');
         const gn = normName(m[1]), ps = splitParams(m[2]);
@@ -192,15 +197,18 @@ function translate(lines, out, min0) {
         const names = splitFields(m[1]).map(normName), n = names.length;
         if (!m[2].trim()) fail(ln, `a «[${names.join(', ')}]» le falta el valor ([${names.join(', ')}]:valor)`);
         const why = `[${names.join(', ')}]: la expresión debe dar ${n} valores (uno por variable)`;
+        paso(ln, 'no', { s: `[${names.join(', ')}]:` });
         stmts.push(`zzm:${m[2].trim()}`, 'if(numel(zzm) == ' + n + S + '0' + S + 'error("' + why + '"))');
         names.forEach((nm, j) => { assigned.push(nm); stmts.push(`${nm}:zzm_(${j + 1})`); });
       } else if ((m = ASG_RE.exec(ln.s)) && !/^=/.test(m[2])) {
         if (!m[2].trim()) fail(ln, `a «${normName(m[1])}» le falta el valor (${normName(m[1])}:valor)`);
         assigned.push(normName(m[1]));
         stmts.push(`${normName(m[1])}:${m[2].trim()}`);
+        paso(ln, ':', { v: normName(m[1]), e: m[2].trim() });
       } else if (/:\s*$/.test(ln.s)) fail(ln, 'una línea que termina en «:» abre un bloque: for i in …:, while …:, if …: o una función g(x):');
       else stmts.push(ln.s);
     }
+    hijos = pasos;
     if (!stmts.length && top && out.block && Object.keys(out.lib).length) return '0'; // un bloque que solo define funciones: no hay pasos que ejecutar, las funciones son lo que crea
     if (!stmts.length) return top ? fail(lines[i - 1] || first, out.block ? 'el bloque no tiene ningún paso' : 'el script no tiene ningún paso que dé un valor (la última línea es el valor)') : null;
     return stmts.length === 1 ? stmts[0] : `seq(${stmts.join(S)})`;
@@ -208,6 +216,7 @@ function translate(lines, out, min0) {
   try {
     const body = block(min0, true);
     if (i < lines.length) fail(lines[i], 'esta línea queda fuera del programa: revisa la sangría (el programa va con sangría, debajo de la firma)');
+    if (out.block && !out.clase && CON_MODELOS.test(body)) out.pasos = hijos;
     out.body = body; out.assigned = assigned; out.counters = counters;
     // las funciones locales se ven entre ellas (no enumerable: el estado del dibujo se compara con JSON.stringify y esto haria un ciclo)
     for (const g of Object.values(out.lib)) Object.defineProperty(g.fn, 'lib', { value: out.lib, enumerable: false });

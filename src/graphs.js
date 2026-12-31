@@ -14,6 +14,7 @@ import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './cont
 import { parseRange, rangeValues, splitArgs } from './tvars.js';
 import { bandas, bandasLinea, diagrama, tiras, cortesLinea, muestrasLinea, tramos, escalaMapa, sinResiduo, PALETAS, rejilla, zona, nivel, borde, ubica } from './campos.js';
 import { mallaDe, campoDe } from './femmapa.js';
+import { nombreDe, casoDe } from './femlista.js';
 import { autoUnit, sameDim } from './units.js';
 import { methodsOf } from './complete.js';
 
@@ -447,7 +448,13 @@ function* graphGen(doc, g, solveFn) {
   const refsDe = (sp) => [...exprRefs(sp.field), ...(sp.mueve ? exprRefs(sp.mueve) : [])], campos = new Map();
   // «(S.u_{k})_y», la componente como en la ecuación, es «S.u_{k}_y»
   const eje = (t) => t?.replace(/(?<![\p{L}\p{N}_}])\(\s*([^\s()+*/^;,[\]-]+)\s*\)_([xyz])(?![\p{L}\p{N}_])/gu, (q, r, e) => (campoRef(`${r}_${e}`) ? `${r}_${e}` : q));
-  for (const sp of fieldSpecs) { sp.field = eje(sp.field); sp.mueve = eje(sp.mueve); }
+  // «Map(S_(2; 3).M)»: el caso que dicen los índices, por su nombre
+  const caso = (t) => t?.replace(/([\p{L}_][\p{L}\p{N}_]*?)_(?:\(([^()]+)\)|([\p{L}\p{N}]+))(?=\.)/gu, (q, b, a, c) => {
+    if (base[b]?.pendienteFem) return b;
+    if (!base[b]?.gen?.fem) return q;
+    const ix = (a ?? c).split(/[;,]/).map((s) => evalExpr(s, { vars: base }).value); casoDe(b, base[b].gen, ix); return nombreDe(b, ix);
+  });
+  try { for (const sp of fieldSpecs) { sp.field = eje(caso(sp.field)); sp.mueve = eje(caso(sp.mueve)); } } catch (e) { out.error = e.message; return out; }
   let malla = null, origenMalla, red;
   try {
     for (const sp of fieldSpecs) for (const r of refsDe(sp)) {

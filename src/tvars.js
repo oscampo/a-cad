@@ -6,7 +6,8 @@ import { compilarFem } from './femcompila.js';
 import { dataVersion, takeExports } from './datastore.js';
 import { argChar, decimalMode, elemChar, rowChar } from './locale.js';
 const paramSep = () => (decimalMode() === ',' ? /;/ : /[;,]/); // parametros de una funcion: con coma decimal solo «;»
-import { setTraceSink, evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, noteFvarsFn, genActive, genRecord, genReplay, genAt, genAsg, takeMembers, genProps, GEN_RE } from './expr.js';
+import { setTraceSink, evalExpr, convertExpr, setAngleMode, angleRad, emptyIsStr, exprRefs, isReservedName, reservedWhy, TEXT_NAME_RE, NAME_RE, normName, rngReset, rngState, rngMix, noteFvarsFn, genActive, genRecord, genReplay, genAt, genAsg, takeMembers, genProps, GEN_RE, indexParts } from './expr.js';
+import { listaDe, nombreDe } from './femlista.js';
 import { nameToId, listNames } from './names.js';
 import { splitMath } from './mathlayout.js';
 import { parseUnit, sameDim, unitMsg, setUserUnits, addUserUnit, onDocUnits, unitsVersion, UNIT_NAME_RE } from './units.js';
@@ -229,7 +230,7 @@ export function scriptStmt(s) {
       const S = '; ', lib = q.lib && Object.keys(q.lib).length ? { lib: q.lib } : {};
       const defs = q.err ? [{ k: 'def', script: true, block: true, name: '', expr: '0', err: q.err }] : q.names.map((n) => q.lib[n]
         ? { k: 'def', script: true, name: n, params: q.lib[n].fn.params.join(';'), expr: q.lib[n].fn.body, ...lib } // una funcion local del bloque: del dibujo
-        : { k: 'def', script: true, block: true, name: n, expr: `seq(${q.body}${S}${n})`, bnames: q.names.filter((x) => !q.lib[x]), ...lib });
+        : { k: 'def', script: true, block: true, name: n, expr: `seq(${q.body}${S}${n})`, bnames: q.names.filter((x) => !q.lib[x]), ...(q.pasos ? { pasos: q.pasos } : {}), ...lib });
       r = { k: 'def', script: true, block: true, name: '', sig: q.sig, expr: '0', defs, ...(q.desc ? { desc: q.desc } : {}), ...(q.err ? { err: q.err } : {}) };
       if (SCRIPTS.size > 500) SCRIPTS.clear();
       SCRIPTS.set(s, r);
@@ -426,7 +427,7 @@ function readingEvents(doc, probes = []) {
     if (it.t.lib) { out.push({ kind: 'lib', tid: it.tid, idx: 0, lib: it.t.lib }); continue; }
     let di = 0, oi = 0;
     for (const p of calcStmts(it.t.text)) {
-      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true, bnames: p.bnames } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.scope ? { scope: true } : {}), ...(p.fvars ? { fvars: p.fvars } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}), ...(p.pick ? { pick: p.pick } : {}) });
+      if (p.k === 'def') out.push({ kind: 'def', tid: it.tid, idx: di++, name: normName(p.name), expr: p.expr.trim(), params: p.params === undefined ? null : p.params.split(paramSep()).map((q) => normName(q.trim())), ...(p.eq !== undefined && p.params !== undefined ? { eq: true } : {}), ...(p.unit ? { unit: p.unit } : {}), ...(p.script ? { script: true } : {}), ...(p.block ? { block: true, bnames: p.bnames } : {}), ...(p.pasos ? { pasos: p.pasos } : {}), ...(p.lib ? { lib: p.lib } : {}), ...(p.scope ? { scope: true } : {}), ...(p.fvars ? { fvars: p.fvars } : {}), ...(p.err ? { err: p.err } : {}), ...(p.symq ? { sym: true } : {}), ...(p.formula ? { formula: true } : {}), ...(p.pick ? { pick: p.pick } : {}) });
       else out.push({ kind: 'out', tid: it.tid, idx: oi++, expr: p.expr, ...(p.sym ? { sym: true } : {}) });
     }
   }
@@ -732,6 +733,11 @@ const libSig = (lib) => {
   return s;
 };
 const libReplacer = (k, v) => (k === 'lib' && v && typeof v === 'object' && Array.isArray(v.defs) ? libSig(v) : v);
+// ¿La fórmula espera una solución? «S_(2).W» y «S.W» esperan a la lista S
+export const esperaA = (set, expr) => set.size > 0 && (exprRefs(expr).some((n) => { const b = n.split('.')[0]; return set.has(b) || set.has(indexParts(b)?.base); })
+  || [...set].some((n) => new RegExp('(?<![\\p{L}\\p{N}_.}])' + n.replace(/[{}()^]/g, '\\$&') + '(?=\\.|_\\(|_[\\p{L}\\p{N}]+\\.)', 'u').test(String(expr)))); // «S_2.W» no se separa sin conocer S_2
+const armado = new Map(); let armadoDe = ''; // lo que ya se armó con la misma hoja (ver yaArmado)
+const OBJETO = /^\s*(?:femsolve|FEModel|Mesh)\s*\(/;
 function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) {
   setAngleMode(doc);
   const st = { vals: {}, errs: new Map(), bad: new Set(), names: new Set(), defs: [], win: new Map(), byName: new Map(), defVal: new Map(), outEnv: new Map(), fnEnv: new Map(), dimEnv: new Map(), clearRes: new Map(), outRng: new Map(), rngOut: new Map(), cleared: new Set(), dimHide: new Map(), openEnd: new Set(), at: new Map(), solveRes: new Map(), symRes: new Map(), goals: [] };
@@ -753,9 +759,9 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const opt = [doc.decimal ?? null, doc.approxTol ?? null, doc.sciAt ?? null, doc.units ?? null, doc.calc ?? null, doc.subs ?? null];
   // La malla puede cambiar aunque ningún texto lea las coordenadas de sus puntos.
   // Esta clave solo decide si hay que volver a comparar el modelo, nunca si hay que resolver.
-  const geometriaFem = events.some(e => e.kind === 'def' && /^\s*femsolve\s*\(/.test(e.expr)) && (enPausaFem() ? 'pausa' : [estadoFem(doc), doc.pts, doc.cons, doc.lines, doc.circles,
+  const geometriaFem = events.some(e => e.kind === 'def' && (e.pasos || /^\s*femsolve\s*\(/.test(e.expr))) && (enPausaFem() ? 'pausa' : [doc.pts, doc.cons, doc.lines, doc.circles,
     doc.arcs, doc.ellipses, doc.splines, doc.hatches, doc.grps, doc.ctrs, doc.texts]);
-  const key = JSON.stringify([geometriaFem, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && hasModelo(e.expr)) ? vecNames(doc) : 0]); // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
+  const base0 = JSON.stringify([geometriaFem, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && (e.pasos || hasModelo(e.expr))) ? vecNames(doc) : 0]), key = Array.isArray(geometriaFem) ? JSON.stringify(estadoFem(doc)) + base0 : base0; // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (memo.has(key) && (!genActive() || memo.get(key).genLog)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); if (genActive()) genReplay(hit.genLog); return hit; } // con el dibujo generado activo, solo vale lo calculado con el (genLog: lo que le pidio al recolector, que se repite)
   // // (se vuelve a poner al final: el que menos se usa sale primero) // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
@@ -799,14 +805,103 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const libAliases = new Set(events.filter((e) => e.kind === 'lib').map((e) => String(e.lib?.alias || ''))); // bibliotecas insertadas (su alias)
   const hint = (msg) => {
     const m = /No reconozco «(.+?)»/.exec(msg);
+    if (m && /^(FEModel|femsolve)$/.test(m[1])) return `«${m[1]}» va solo a la derecha de una definición, en la hoja o en un bloque «%» sin nombre. No va dentro de una función ni de otra fórmula.`;
     if (!m || m[1] in cur) return msg;
     if (pend.has(m[1])) return `«${m[1]}» es una cota que se lee desde el lugar de su etiqueta, más abajo (antes se borró con clear())`;
     if (st.cleared.has(m[1])) return `«${m[1]}» se borró con clear() antes de este punto: vuelve a definirla o quita el clear`;
     if (libAliases.has(m[1])) return [...st.cleared].some((n) => n.startsWith(m[1] + '.')) ? `la biblioteca «${m[1]}» se borró con clear() antes de este punto` : `«${m[1]}» es una biblioteca que está más abajo: en el orden de lectura debe insertarse antes de usarla`;
     return later.has(m[1]) ? `«${m[1]}» se define más abajo o más a la derecha: en el orden de lectura debe definirse antes` : msg;
   };
-  for (const e of events) {
+  // Con muchos casos, cada resultado que llega vuelve a leer la hoja. Lo armado para los demás modelos sirve si nada cambió, y si lo que lee de una solución tampoco: eso se va sumando en «lee».
+  if (base0 !== armadoDe) { armado.clear(); armadoDe = base0; }
+  let lee = '', reFem = null; const fems = new Set();
+  const esFem = (n) => { const b = conIndice(n)?.base; for (const q of [n, b]) if (q && !fems.has(q)) { fems.add(q); reFem = new RegExp('(?<![\\p{L}\\p{N}_.}])(?:' + [...fems].map((x) => x.replace(/[{}()^]/g, '\\$&')).join('|') + ')(?![\\p{L}\\p{N}])', 'gu'); } };
+  const usaFem = (expr) => { if (reFem) for (const n of new Set(String(expr ?? '').match(reFem))) lee += n + JSON.stringify(cur[n] ?? null); };
+  const yaArmado = (q, f) => { if (!Array.isArray(geometriaFem)) return f(); const k = JSON.stringify([lee, ...q]); let v = armado.get(k); if (!v) armado.set(k, v = f()); return v; };
+  // Un bloque que arma o resuelve modelos se despliega aquí: cada paso sale como una definición de la hoja, con lo que valen las variables en ese momento.
+  const casos = new Map(); // base -> Map(nombre del elemento -> { ix, val })
+  const texto = (e, m) => { const k = e.tid + ':' + e.idx; st.bad.add(k); blockErr(e.tid, m); st.errs.set(e.name || 'bloque', m); };
+  const enteros = (s, base) => splitArgs(s).map((q) => { const v = evalExpr(q, { vars: cur }).value; if (!Number.isInteger(v) || v < 1 || v > 1000) throw new Error(`El índice «${q.trim()}» de «${base}» debe ser un entero desde 1.`); return v; });
+  const conIndice = (n, contadores) => { const p = indexParts(n); return p && !p.base.endsWith('}') && (n.endsWith(')') || /^\d+$/.test(p.src) || contadores?.has(p.src)) ? p : null; };
+  const deLista = (n, contadores) => { const p = conIndice(normName(n.trim()), contadores); return p && casos.has(p.base) ? nombreDe(p.base, enteros(p.src, p.base)) : n.trim(); };
+  // Un paso «m_(i; j): FEModel(…)» o «S_(k): femsolve(m_(k))»: la variable es m_{1,2} o S_1, y la lista se rehace con ella
+  function* conLista(e, p, contadores) {
+    const ix = enteros(p.src, p.base), n = nombreDe(p.base, ix), f = /^\s*femsolve\s*\((.*)\)\s*$/s.exec(e.expr);
+    if (ix.length > 2) throw new Error(`«${p.base}» lleva uno o dos índices.`);
+    if (p.base in dimVars || (p.base in cur && !cur[p.base].gen?.fem && !cur[p.base].pendienteFem)) throw new Error(`«${p.base}» ya tiene otro valor: usa otro nombre para la lista.`);
+    const C = casos.get(p.base) ?? new Map(), otro = C.values().next().value;
+    if (otro && otro.ix.length !== ix.length) throw new Error(`«${p.base}» lleva siempre el mismo número de índices.`);
+    casos.set(p.base, C);
+    const q = { ...e, name: n, ...(f ? { expr: `femsolve(${splitArgs(f[1]).map((x) => deLista(x, contadores)).join('; ')})` } : {}) };
+    yield q;
+    C.set(n, { ix, val: cur[n], espera: esperandoFem.has(n) });
+    for (const o of [cur, env]) { delete o[p.base]; for (const k2 of genKeys.get(p.base) || []) delete o[k2]; }
+    genKeys.delete(p.base);
+    if ([...C.values()].some((c) => c.espera)) { esperandoFem.add(p.base); cur[p.base] = env[p.base] = { str: '…', pendienteFem: true }; return; }
+    esperandoFem.delete(p.base);
+    if (![...C.values()].some((c) => c.val?.gen)) return;
+    const L = listaDe(C), ks = [p.base]; cur[p.base] = env[p.base] = L; st.names.add(p.base);
+    for (const [a, v] of Object.entries(L.gen.f)) { const k2 = p.base + '.' + a; cur[k2] = env[k2] = v; ks.push(k2); }
+    genKeys.set(p.base, ks.slice(1));
+  }
+  const MAX_SOL = 100, MAX_PASOS = 5000;
+  function* corre(e) {
+    let n = 0, sol = 0; const contadores = new Set();
+    const en = (p, m) => Object.assign(new Error(`línea ${p.n}: ${m}`), { linea: true });
+    function* sigue(pasos) {
+      for (const p of pasos) {
+        try {
+          if (++n > MAX_PASOS) throw en(p, `el bloque pasó de ${MAX_PASOS} pasos y se detuvo.`);
+          if (p.t === 'no') throw en(p, `«${p.s}» no va en un bloque que arma modelos: usa for, if y asignaciones, y deja lo demás en otro bloque.`);
+          if (p.t !== ':') for (const x of [p.en, ...(p.ramas ?? []).map((q) => q.si)]) usaFem(x);
+          if (p.t === 'if') { const a = p.ramas.find((q) => q.si === null || evalExpr(q.si, { vars: cur }).value); if (a) yield* sigue(a.pasos); continue; }
+          if (p.t === 'for') {
+            const vuelta = (q, fin) => valOf(evalDef(`seq(zzn:0; for(${p.v}; ${p.en}; seq(${q})); ${fin})`, undefined, cur)); // el rango, con las reglas de for
+            if (!vuelta('zzn:zzn+1', 'zzn').v) continue;
+            const x = vuelta(`zzn:zzn+1; zzl_(zzn):${p.v}`, 'zzl'), l = x.vec ?? x.mat?.flat() ?? [x.v]; if (x.strs || x.str !== undefined) throw new Error('El for de un bloque que arma modelos recorre números.');
+            const tenia = Object.hasOwn(cur, p.v), antes = cur[p.v]; contadores.add(p.v);
+            try { for (const v of l) { cur[p.v] = { v, r: false, ...(x.d ? { d: x.d } : {}) }; yield* sigue(p.pasos); } }
+            finally { if (tenia) cur[p.v] = antes; else delete cur[p.v]; contadores.delete(p.v); }
+            continue;
+          }
+          const f = p.e.startsWith(':'), q = { kind: 'def', tid: e.tid, idx: `${e.idx}b${n}`, name: p.v, expr: f ? p.e.slice(1).trim() : p.e, params: null, ...(f ? { formula: true } : {}) };
+          if (/^femsolve\s*\(/.test(q.expr) && ++sol > MAX_SOL) throw en(p, `el bloque pide más de ${MAX_SOL} soluciones. Divídelo o usa menos casos.`);
+          const ip = OBJETO.test(q.expr) ? conIndice(q.name, contadores) : null;
+          if (ip) yield* conLista(q, ip, contadores);
+          else { q.why = check(q) ?? (contadores.has(q.name) ? `«${q.name}» es el contador de un for: usa otro nombre.` : null); if (!q.why && dimNames.has(q.name) && !gone.has(q.name)) q.why = `«${q.name}» ya es el nombre de una cota: usa otro nombre en el bloque.`; yield q; }
+          const k = q.tid + ':' + q.idx; if (!st.bad.has(k) || st.esperaFem?.has(k)) continue;
+          st.femIncompleto = true;
+          const m = `línea ${p.n}: ${[...st.errs].findLast(([a]) => a === q.name || (ip && a.startsWith(ip.base + '_')))?.[1] ?? 'no se pudo calcular'}`;
+          if (!q.expr.startsWith('femsolve')) throw Object.assign(new Error(m), { linea: true }); // un dato malo detiene el bloque
+          blockErr(e.tid, m); // un caso que no se resuelve no detiene los demás
+        } catch (err) { throw err.linea ? err : en(p, hint(err.message)); }
+      }
+    }
+    yield* sigue(e.pasos);
+  }
+  function* despliega() {
+    const hechos = new Set(), malos = new Set();
+    for (const e of events) {
+      if (e.kind === 'def' && e.pasos && !e.why) {
+        if (!hechos.has(e.tid)) {
+          hechos.add(e.tid);
+          const del = events.filter((q) => q.tid === e.tid && q.kind === 'def'), mal = del.find((q) => q.why);
+          for (const q of del) if (q.params && !q.why) { hechos.add(q); yield q; } // las funciones del bloque, antes que sus pasos
+          try { if (!mal) yield* corre(e); else malos.add(e.tid); } catch (err) { malos.add(e.tid); texto(e, err.message); }
+          if (malos.has(e.tid)) st.femIncompleto = true;
+        }
+        const k = e.tid + ':' + e.idx, v = cur[e.name]; st.at.set(k, { live: new Set(Object.keys(env)), expr: e.expr });
+        if (v && !malos.has(e.tid)) st.defVal.set(k, v); else if (esperandoFem.has(e.name)) (st.esperaFem ??= new Set()).add(k); else st.bad.add(k);
+        continue;
+      }
+      if (hechos.has(e)) continue;
+      const ip = e.kind === 'def' && !e.why && !e.script && !e.params && OBJETO.test(e.expr) ? conIndice(e.name) : null; // «S_(2):femsolve(m_(2))» en la hoja, que es lo mismo que «S_2:femsolve(m_2)»
+      if (ip && (e.name.endsWith(')') || !(ip.base in dimVars || (ip.base in cur && !cur[ip.base].gen?.fem && !cur[ip.base].pendienteFem)))) { try { yield* conLista(e, ip); } catch (err) { yield { ...e, why: hint(err.message) }; } } else yield e;
+    }
+  }
+  for (const e of despliega()) {
     const k = e.tid + ':' + e.idx;
+    if (e.kind !== 'def' || !/^\s*femsolve/.test(e.expr)) usaFem(e.expr);
     if (e.kind === 'dim') {
       if (e.name) { dimLater.delete(e.name); if (pend.delete(e.name) && !hid.has(e.name) && !(e.name in env)) cur[e.name] = dimVars[e.name]; } // llego el lugar de la cota: vuelve a leerse
       st.dimEnv.set(e.id, { ...env }); st.dimHide.set(e.id, new Set([...hid, ...pend])); continue;
@@ -921,9 +1016,10 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
     else if (e.params) val = { fn: { params: e.params, ...(e.fvars ? { fvars: e.fvars } : {}), body: selfFormula(e.name, (symBody && e.params) ? symBody : e.expr, cur), ...(e.lib ? { lib: e.lib, ...(e.scope ? { scope: true } : {}) } : {}) } }; // una funcion no se calcula: se calcula al llamarla (con las variables de ese punto)
     else {
       try {
-        const llamada = !e.script && !e.pick && !e.unit && !('femsolve' in cur) && /^femsolve\s*\(\s*([^()\s;,]+)\s*(?:[;,]\s*([^()\s;,]+)\s*)?\)$/.exec(e.expr.trim());
+        const llamada = !e.script && !e.pick && !e.unit && !('femsolve' in cur) && /^femsolve\s*\(\s*((?:[^(){}\s;,]|\{[^{}]*\})+)\s*(?:[;,]\s*((?:[^(){}\s;,]|\{[^{}]*\})+)\s*)?\)$/.exec(e.expr.trim());
         let solucion;
         if (llamada) {
+          esFem(e.name);
           const modelo = normName(llamada[1]);
           const malla = llamada[2] && cur[normName(llamada[2])]?.gen;
           if (llamada[2] && malla?.cls !== 'Mesh') throw Error('El segundo argumento de femsolve debe ser una malla definida con Mesh.');
@@ -933,7 +1029,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
           const previa = ultimaFem.lee(doc, e.name);
           if (previa) { st.solicitudes.set(firmaFem(previa.datos), previa.datos); solucion = previa.solucion; }
           else {
-            const datos = compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo), undefined, undefined, malla?.reglas);
+            const datos = yaArmado(['s', k, modelo, llamada[2]], () => compilarFem(doc, modelo, cur[modelo].gen.arg, st.models.get(modelo), undefined, undefined, malla?.reglas));
             if (!haySalidaFem(datos)) throw Error('Pide un valor o un mapa compatible en FEModel.');
             const choca = datos.resultados.find((r) => PROPIOS.includes(r.clave)); if (choca) throw Error(`El resultado «${choca.clave}» se llama como un atributo de femsolve: cámbiale el nombre.`);
             const firma = firmaFem(datos);
@@ -950,7 +1046,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
             ultimaFem.pone(doc, e.name, { datos, solucion });
           }
         }
-        const mo = solucion || (e.script || e.pick || e.unit ? null : modelDef(doc, e.expr, cur, failed, e.name)); // UnknownFun(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
+        const mo = solucion || (e.script || e.pick || e.unit ? null : hasModelo(e.expr) ? yaArmado(['m', k, e.name, e.expr], () => modelDef(doc, e.expr, cur, failed, e.name)) : modelDef(doc, e.expr, cur, failed, e.name)); // UnknownFun(…), TestFun(…) y FEModel(…): reciben nombres y formulas sin calcularlos
         const rg = e.script || mo ? null : parseRange(e.expr); // un script puede llevar «1..n» de un for: no es un rango
         genAsg(e.name); takeMembers(); takeExports(); // descartan los de una llamada anterior
         const evalOne = () => (rg ? evalRangeDef(rg, e.unit, cur) : evalDef(e.expr, e.unit, e.lib ? { ...ecur, ...e.lib } : ecur)); // las funciones locales de un script
@@ -992,11 +1088,11 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
           try { symEval(body, { vars: ecur }); asFormula = true; } catch (e2) { asFormula = !!e2.pending; if (!asFormula && /^No reconozco/.test(why) && !String(e2.message).includes(why)) why = `${why}. Como fórmula tampoco se puede: ${e2.message}`; }
         }
         if (asFormula) val = { fn: { params: [], body, ...(e.lib ? { lib: e.lib } : {}) }, formula: true };
-        else { val = null; ixfull = null; st.bad.add(k); if (!(st.errs.has(e.name) && String(why).startsWith(`No reconozco «${e.name}»`))) st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); /* releer la propia definicion que ya fallo no es la causa: se conserva el primer motivo */ if (e.block) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
+        else { val = null; ixfull = null; st.bad.add(k); if (!(st.errs.has(e.name) && String(why).startsWith(`No reconozco «${e.name}»`))) st.errs.set(e.name, `«${e.name}»: ${hint(why)}`); /* releer la propia definicion que ya fallo no es la causa: se conserva el primer motivo */ if (e.block && !esperaA(esperandoFem, e.expr)) blockErr(e.tid, `«${e.name}»: ${hint(why)}`); }
       }
     }
     // Solo cambia la presentación. No introducir números provisionales en las fórmulas.
-    if (val?.pendienteFem || (!val && esperandoFem.size && exprRefs(e.expr).some(n => esperandoFem.has(n.split('.')[0])))) {
+    if (val?.pendienteFem || (!val && esperandoFem.size && esperaA(esperandoFem, e.expr))) {
       esperandoFem.add(e.name); st.errs.delete(e.name); // espera un resultado: no es un error
       (st.esperaFem ??= new Set()).add(k);
     } else esperandoFem.delete(e.name);
@@ -1014,7 +1110,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   }
   genAsg(null);
   // Sin todas las firmas no sabemos qué soluciones han dejado de usarse.
-  st.femIncompleto = events.some(e => e.kind === 'def' && /^\s*femsolve\s*\(/.test(e.expr) && st.bad.has(e.tid + ':' + e.idx));
+  st.femIncompleto ||= events.some(e => e.kind === 'def' && /^\s*femsolve\s*\(/.test(e.expr) && st.bad.has(e.tid + ':' + e.idx));
   memo.set(key, st); if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value);
   return st;
 }

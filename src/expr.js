@@ -4,6 +4,7 @@
 // Variables: las cotas con nombre (D1, A1, R2, O3 o el que les des) se pueden usar en las formulas: vars = { nombre: { v, r } }.
 // Un angulo vale su medida en radianes (r = true), igual que π: sin(A1) funciona y R*A1 es la longitud de arco.
 
+import { casoDe, atributosDe } from './femlista.js';
 import { parseUnit, sameDim, mulDim, powDim, unitMsg, setUnitSystem, setDrawUnit, unitsPerM, docUnitsHook, autoUnit, userUnitNames, unitsVersion } from './units.js';
 import { solveEqs } from './nsolve.js';
 import { dataRead, dataWrite, dataName, valueText, isEntered, isSimEnding, soundPlay, exportVar } from './datastore.js';
@@ -163,9 +164,9 @@ const numRe = (depth) => { const m = decimalMode(); return m === '.' ? RE_DOT : 
 // una unidad («Se'=», «Se'*2», «Se':»); si puede, la ultima comilla es la de la unidad («Se'MPa» es Se en MPa, como siempre).
 // «f'(3)» es la funcion f' si ya existe; si no, «'(…)» sigue siendo una unidad entre parentesis. Devuelve cuantas primas son del nombre.
 // El atributo con paréntesis de un resultado de femsolve que empieza en s: el más largo, sin contar los espacios
-const femAttr = (f, s) => {
+const femAttr = (f, s, todos = false) => {
   let r = null;
-  for (const k of Object.keys(f)) { if (!k.includes('(')) continue; const m = new RegExp('^' + [...k].map((c) => c.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&')).join('\\s*') + '(?![\\p{L}\\p{N}])', 'u').exec(s); if (m && m[0].length > (r?.len ?? 0)) r = { k, len: m[0].length }; }
+  for (const k of Object.keys(f)) { if (!todos && !k.includes('(')) continue; const m = new RegExp('^' + [...k].map((c) => c.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&')).join('\\s*') + '(?![\\p{L}\\p{N}])', 'u').exec(s); if (m && m[0].length > (r?.len ?? 0)) r = { k, len: m[0].length }; }
   return r;
 };
 const IDX_TAIL = { exec: (s) => { if (s.startsWith('_(')) { const e = closeParen(s, 2); return e > 3 ? [s.slice(0, e)] : null; } return /^_[A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]+/.exec(s); } }; // indice despues de un nombre con subindice: «_(1,2)», «_(i+(1))» o «_k»
@@ -200,13 +201,19 @@ function tokenize(src, vars = null, loose = false) {
     // separador de argumentos: «;», o una coma tras un valor («max(a, 5)»); «2,5» ya lo tomo el numero como decimal
     if (c === ';' || (c === ',' && afterValue && decimalMode() !== ',')) { // con coma decimal la coma no separa: los argumentos van con «;»
       toks.push({ t: 'sep', c, d: depth, i, j: i + 1 }); i++; continue; }
-    if (c === '_' && src[i + 1] === '(' && last?.t === 'op' && (last.v === ')' || last.v === ']')) { // «H(1,1)_(2,1)»: un elemento del resultado de una llamada o de una matriz
+    if (c === '_' && src[i + 1] === '(' && (last?.fem || (last?.t === 'op' && (last.v === ')' || last.v === ']')))) { // «H(1,1)_(2,1)»: un elemento del resultado de una llamada o de una matriz
       let q = i + 2, d = 1; for (; q < src.length && d; q++) { if (src[q] === '(') d++; else if (src[q] === ')') d--; }
       if (d) throw new Error('Falta cerrar un paréntesis');
       toks.push({ t: 'pidx', src: src.slice(i + 2, q - 1), i, j: q }); i = q; continue;
     }
-    { const pm = c === '_' && last?.t === 'op' && (last.v === ')' || last.v === ']') ? /^_(\d+)(?![\w.])/.exec(src.slice(i)) : null; // «(A/2)_1»: como «(A/2)_(1)»
+    { const pm = c === '_' && (last?.fem || (last?.t === 'op' && (last.v === ')' || last.v === ']'))) ? /^_(\d+)(?![\w.])/.exec(src.slice(i)) : null; // «(A/2)_1»: como «(A/2)_(1)»
       if (pm) { toks.push({ t: 'pidx', src: pm[1], i, j: i + pm[0].length }); i += pm[0].length; continue; } }
+    if (c === '.' && last?.t === 'idx' && vars?.[last.base]?.gen?.fem) { // «S_(2).u(B)», de una lista de soluciones
+      const g = vars[last.base].gen, at = femAttr(atributosDe(g), src.slice(i + 1), true);
+      if (at) { toks.push({ t: 'pattr', v: at.k, fem: true, i, j: i + 1 + at.len }); i += 1 + at.len; continue; }
+      const n = /^[\p{L}\p{N}_{}]*/u.exec(src.slice(i + 1))[0], u = g.items.find(Boolean); sinMapa(u, `${last.base}_(${last.src})`, n);
+      throw new Error(`«${last.base}_(${last.src})» no tiene «${n}» (atributos: ${Object.keys(u?.gen.f ?? {}).join(', ')})`);
+    }
     if (c === '.' && last && ((last.t === 'op' && last.v === ')') || last.t === 'pattr' || (last.t === 'idx' && vars?.[last.base]?.gen?.k === 'obl') || (last.t === 'var' && vars && Object.prototype.hasOwnProperty.call(vars, last.v) && !vars[last.v]?.fn && /^\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*\(/.test(src.slice(i))))) { // «Pelota.update(o0; 0.5).p»: un atributo del objeto que devolvio la llamada (y «.q.k» encadenado); «o0.update(0.5)» y «….update(0.5)»: un metodo
       const am = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)(?![A-Za-z0-9_])/.exec(src.slice(i));
       if (am) { toks.push({ t: 'pattr', v: am[1], call: src[i + am[0].length] === '(', i, j: i + am[0].length }); i += am[0].length; continue; }
@@ -270,9 +277,11 @@ function tokenize(src, vars = null, loose = false) {
           if (ex) toks.push({ t: 'idx', base: raw + '.' + m2.k, src: ex[0].slice(2, -1), i, j: i + n + ex[0].length }); else toks.push({ t: 'var', v: raw + '.' + m2.k, i, j: i + n });
           i += n + (ex ? ex[0].length : 0); continue;
         }
+        const p2 = vars[raw].gen.fem && femAttr(atributosDe(vars[raw].gen), src.slice(i + L + 1), true);
+        if (p2 && !(p2.k in vars[raw].gen.f)) throw new Error(`«${raw}.${p2.k}» no se puede reunir: falta algún caso o los casos no tienen la misma forma. Léelos uno por uno, por ejemplo ${raw}_(${vars[raw].gen.dos ? '1; 1' : 1}).${p2.k}`);
       }
       // nombre de una biblioteca insertada: «UF.C_(surf)», «UF.S_e'», «UF.b_k» (alias + «.» + nombre; ver qualify.js y tvars.js)
-      if ((/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || (loose && raw.endsWith('}')) || vars?.[raw]?.gen?.k === 'ob' || vars?.[raw]?.gen?.k === 'obl') && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
+      if ((/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || (loose && (raw.endsWith('}') || /^\p{L}[\p{L}\p{N}]*_[\p{L}\p{N}]+$/u.test(raw))) || vars?.[raw]?.gen?.k === 'ob' || vars?.[raw]?.gen?.k === 'obl') && src[i + L] === '.' && /[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]/.test(src[i + L + 1] || '')) {
         let m2 = BRACE_RE.exec(src.slice(i + L + 1)) || SUB_RE.exec(src.slice(i + L + 1)) || ID_RE.exec(src.slice(i + L + 1));
         if (m2 && /[)}]$/.test(m2[0])) { const ex = IDX_TAIL.exec(src.slice(i + L + 1 + m2[0].length)); if (ex) m2 = [m2[0] + ex[0]]; }
         if (m2 && !m2[0].endsWith(')')) { // primas: «UF.S_e'(…)» es la funcion S_e' de la biblioteca si existe
@@ -1355,6 +1364,7 @@ function sinMapa(x, S, n) {
 }
 export function genProps(g) {
   const num = (v) => ({ v, r: false });
+  if (g?.fem) return g.f; // una lista de soluciones: ya reunidos (femlista.js)
   if (g?.k === 'obl') { // una lista de instancias: cada atributo comun es un vector columna (L.x), de numeros con la misma unidad o de cadenas
     const its = g.items, out = {};
     if (!its.length) return out;
@@ -3317,6 +3327,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     if (k.t === 'unit') return { v: k.u.f, r: !!k.u.r, d: k.u.d, ...(k.u.o ? { ab: 1 } : {}) }; // 'N, 'mm: vale su factor al SI, con su dimension
     if (k.t === 'idx' && vars[k.base]?.gen?.k === 'obl') { // L_i: la i-esima instancia de una lista (end es la ultima)
       const L = vars[k.base].gen.items, ix = splitIdx(k.src);
+      if (vars[k.base].gen.fem) return { ...casoDe(k.base, vars[k.base].gen, ix.map((q) => evalExpr(q, { vars, depth: depth + 1, globals }).value)) };
       if (ix.length !== 1) throw new Error(`«${k.base}» es una lista: lleva un índice, ${k.base}_i`);
       const q = evalExpr(ix[0], { vars: endEnv(ix[0], L.length), depth: depth + 1, globals }).value;
       if (!(Number.isInteger(q) && q >= 1 && q <= L.length)) throw new Error(`Pides «${k.base}_${q}», pero la lista «${k.base}» tiene ${L.length} instancias`);
@@ -3436,7 +3447,7 @@ function evalExpr1b(src, { radians = DEF_RAD, vars = null, allowMat = false, all
     }
     if (k.t === 'var') {
       const x = vars[k.v];
-      if (x.gen?.numeric) return { v: x.v, r: false, gen: x.gen };
+      if (x.gen?.numeric && !x.gen.fem) return { v: x.v, r: false, gen: x.gen };
       if (x.unset) throw new Error(`«${k.v}» se usa antes de darle un valor (dentro del programa: ${k.v}:valor)`);
       if (typeof x.str === 'string') return x.gen ? { str: x.str, gen: x.gen } : { str: x.str };
       if (x.strs) return { strs: x.strs, ...(x.col ? { col: true } : {}) };

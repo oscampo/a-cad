@@ -1,4 +1,4 @@
-<!-- es: 1a4f9a9f59 -->
+<!-- es: 61051e5a0c -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -237,6 +237,28 @@ This is experimental. Below the model write `S:femsolve(m)=`, where `m` is your 
 - Maps are shown in a graph: `Map(S.vm)` for colors and `Arrows(S.u)` for arrows. Read [Color maps and arrows](09-simulaciones-graficas.md#color-maps-and-arrows). They are saved with the drawing.
 - You can solve several models in a drawing with distinct names, for example `S1:femsolve(m1)=` and `S2:femsolve(m2)=`. A-CAD solves one at a time. Identical calls share a result. Removing its last call removes that result from the saved drawing. [Open the example](../../ejemplos/placa-fem.acad).
 - A calculation longer than 5 minutes is stopped. To stop it earlier, delete that line.
+
+### Comparing several cases
+
+To see how a result changes with the area and the force, build the models in a `%` block. With `Areas:[100, 200, 300]'mm^2` and `Fuerza:[10, 20, 30]'kN`, and an equation that uses `A_{b}` and `F`:
+
+```
+%
+for i in 1..3:
+  A_{b}: Areas_(i)
+  for j in 1..3:
+    F: Fuerza_(j)
+    m_(i; j): FEModel(Steady(Ec); [c1; c2]; [u(B); σ(A); W]; 1/10)
+    S_(i; j): femsolve(m_(i; j))
+```
+
+- `S_(2; 3).W=` reads one case: the second area with the third force. `S.W=` gathers them in a matrix, with one row per area. With a single index, `S_(k)`, it gives a column. If the result is a vector, such as `u(B)`, there is one row per case.
+- It also works in a graph: `Diagram(S_(2; 3).M)`.
+- `S_1` is the same as `S_(1)`, so you can write the cases one by one on the sheet and read `S.W=`.
+- The block follows its steps in order, as if you wrote them on the sheet. Below it, `A_{b}` and `F` keep their last value.
+- It accepts `for`, `if` and assignments. `FEModel` and `femsolve` do not go inside a function.
+- A dimension cannot be changed in the block. If the load is an arrow called `P`, multiply it in the equation, `λ*P*w(B)`, and change `λ`.
+- Each block solves up to 100 cases, one at a time. Each map takes space in the drawing: if you compare many cases, ask for numbers.
 
 ### Choosing and viewing a mesh
 
