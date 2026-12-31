@@ -2757,6 +2757,7 @@ export const EN = {
   "Mesh(zona; tamaño)": "Mesh(region; size)",
   "femsolve(m) · femsolve(m; M1)": "femsolve(m) · femsolve(m; M1)",
   "Reintentar FEM": "Retry FEM",
+  "«{0}» es parte de un borde periódico: lleva las mismas divisiones que su pareja, {1} y no {2}.": "«{0}» is part of a periodic edge: it takes the same divisions as its pair, {1} and not {2}.",
   "Se omitió la malla para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.": "The mesh was omitted to fit the saved drawing. Numerical results are preserved.",
   "Se omitieron los mapas para que el dibujo quepa en el guardado. Los resultados numéricos se conservan.": "Maps were omitted to fit the saved drawing. Numerical results are preserved.",
   "La componente de un nombre con llaves se escribe con paréntesis: ({0})_{1}.": "The component of a name with braces is written with parentheses: ({0})_{1}.",

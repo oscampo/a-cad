@@ -1,4 +1,4 @@
-<!-- es: b33630a7da -->
+<!-- es: 20753c8579 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -249,7 +249,7 @@ S2:femsolve(m; M1)=
 
 Give each region a target size with units. This requests 5 mm on the plate and local refinement to 0.2 mm near point T. Gmsh adjusts the size to curves and neighboring regions. For one region use `M1:Mesh(Placa; 5'mm)`.
 
-To request exactly 20 elements on a line with no internal splits, write `M1:Mesh(Viga; Divisions(20))`. In a group the count applies to each line. A bare number such as `20` raises an error. An axial-only bar needs a single element because intermediate nodes would be free to move sideways.
+To request exactly 20 elements on a line with no internal splits, write `M1:Mesh(Viga; Divisions(20))`. In a group the count applies to each line. In a pair of periodic edges it is enough to ask for it on one: both take the same mesh. A bare number such as `20` raises an error. An axial-only bar needs a single element because intermediate nodes would be free to move sideways.
 
 Enter `MeshPlot(S2.mesh)` in a graph to see the actual mesh edges. You can add `Map(S2.vm)` in the same graph. Use another graph for the mesh of S. The mesh is for plotting only. Read counts with `S2.nodes=` and `S2.elements=`.
 

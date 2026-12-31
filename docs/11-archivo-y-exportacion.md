@@ -248,7 +248,7 @@ S2:femsolve(m; M1)=
 
 Cada zona lleva su tamaño objetivo con unidad. Aquí se piden 5 mm en la placa y un refinamiento local de 0.2 mm cerca del punto T. Gmsh adapta el tamaño a las curvas y las zonas vecinas. Para una sola zona basta `M1:Mesh(Placa; 5'mm)`.
 
-Para pedir exactamente 20 elementos en una línea sin cortes interiores escribe `M1:Mesh(Viga; Divisions(20))`. En un grupo se aplica a cada línea. Un número solo, como `20`, da error. Una barra que solo resiste esfuerzo axial necesita un único elemento porque los nodos intermedios quedarían libres de lado.
+Para pedir exactamente 20 elementos en una línea sin cortes interiores escribe `M1:Mesh(Viga; Divisions(20))`. En un grupo se aplica a cada línea. En un par de bordes periódicos basta pedirlo en uno: los dos llevan la misma malla. Un número solo, como `20`, da error. Una barra que solo resiste esfuerzo axial necesita un único elemento porque los nodos intermedios quedarían libres de lado.
 
 En una gráfica escribe `MeshPlot(S2.mesh)` para ver las aristas que usó Gmsh. Puedes añadir `Map(S2.vm)` en la misma gráfica. Usa otra gráfica para la malla de S. La malla solo se dibuja. Para consultar cantidades usa `S2.nodes=` y `S2.elements=`.
 

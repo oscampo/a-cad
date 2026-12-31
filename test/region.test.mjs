@@ -62,6 +62,24 @@ t('bordes periódicos: la malla se copia', () => {
   h.tx("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::v(Arriba) == v(Abajo)\nm:FEModel(Steady(Ec); [c1; c2; c3]; [v])");
   assert.match(sale(h).geo, /Periodic Curve \{.*\} = \{.*\} Translate \{0, 0\.01, 0\};/);
 });
+// Gmsh copia los nodos del borde original: lo pedido solo en la copia se perdía sin avisar
+t('la malla pedida en un borde periodico vale para la pareja', () => {
+  const geo = (regla) => {
+    const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo', arr: 'Arriba' }));
+    h.tx(`v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::v(Arriba) == v(Abajo)\nm:FEModel(Steady(Ec); [c1; c2; c3]; [v])\nM1:Mesh(${regla})\nS:femsolve(m; M1)`);
+    const r = textVars(h.d); assert.equal(errs(h.d), ''); return [...r.solicitudes.values()][0].geo;
+  };
+  const pide = (g) => { const [, copia, orig] = g.match(/Periodic Curve \{(\d+)\} = \{-?(\d+)\}/); return { copia, orig, n: [...g.matchAll(/Transfinite Curve \{(\d+)\} = (\d+);/g)].map((x) => [x[1], x[2]]), v: [...g.matchAll(/MeshSize \{(\d+)\}/g)].length }; };
+  for (const r of ['Arriba; Divisions(8)', 'Abajo; Divisions(8)', '[Abajo; Arriba]; [Divisions(8); Divisions(8)]']) { const q = pide(geo(r)); assert.deepEqual(q.n, [[q.orig, '9']], r); }
+  assert.throws(() => geo('[Abajo; Arriba]; [Divisions(8); Divisions(5)]'), /mismas divisiones que su pareja, 8 y no 5/);
+  assert.equal(pide(geo("Arriba; 2'mm")).v, 4, 'un tamaño tambien pasa a los dos extremos del original');
+});
+t('un valor en un punto de una linea se busca en las lineas, y uno de la superficie sigue igual', () => {
+  const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo' })); h.pt(5, 0, 'Q');
+  h.tx("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nT:UnknownFun(Abajo; 1'K)\ns:TestFun(T)\nq:3'(K/m^2)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nEt::int_(Abajo) (grad(T)·grad(s)) == int_(Abajo) (q*s)\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::T(Izq) == 0\nm:FEModel([Steady(Ec); Steady(Et)]; [c1; c2; c3]; [T(Q); v(Q)])".replace('T(Izq)', 'T(E)')); h.d.pts[Object.keys(h.d.pts).find((k) => h.d.pts[k].x === 0 && h.d.pts[k].y === 0)].name = 'E';
+  const l = sale(h).pro.match(/Print\[ m\d+, OnPoint.*/g).reverse(); assert.equal(l.length, 2);
+  assert.match(l[0], /Dimension 1, /); assert.doesNotMatch(l[1], /Dimension/);
+});
 const una = (cola) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der' })); h.pt(5, 5, 'Q'); h.tx(cola); return h; };
 t('modos: una frecuencia por modo, y los datos de búsqueda en el .zip', () => {
   const r = sale(una("c:1'(m/s)\nu:UnknownFun(Med; 1'mm)\nw:TestFun(u)\nEc::int_(Med) (deriv(u; t; 2)*w+c^2*grad(u)·grad(w)) == 0\nc1::u(Izq) == 0\nm:FEModel(Modes(Ec; 3); [c1]; [u])"));

@@ -126,7 +126,8 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
   const h = V.map(() => tam / 40); V.forEach((v, i) => { const t = [...(v.S ? [v.S] : []), ...C.filter((c) => c.a === i || c.b === i).flatMap((c) => [...(c.S ?? [])])].map((s) => s.t); if (t.length) h[i] = Math.min(...t); });
 
   // --- bordes periódicos: los dos lados con los mismos nodos
-  const per = pares2.map(({ a, b, A, B, t }) => { const l = [], de = (r) => [...new Set(r.els.flatMap((e) => porEl.get(e).map((x) => x.c)))], bs = de(B); for (const i of de(A)) { const c = C[i], en = (v) => ({ x: V[v].x - t.x, y: V[v].y - t.y }), m = { x: c.m.x - t.x, y: c.m.y - t.y }, j = bs.find((k) => dist(C[k].m, m) <= 8 * tol && [C[k].a, C[k].b].some((v) => dist(V[v], en(c.a)) <= 4 * tol)); if (j === undefined) falla(`«${a}» y «${b}» no son iguales: en un borde periódico, uno es la copia del otro corrida, sin girar.`); l.push([i + 1, (dist(V[C[j].a], en(c.a)) <= 4 * tol ? 1 : -1) * (j + 1)]); } if (l.length !== bs.length) falla(`«${a}» y «${b}» no son iguales: en un borde periódico, uno es la copia del otro corrida, sin girar.`); return `Periodic Curve {${l.map((x) => x[0]).join(', ')}} = {${l.map((x) => x[1]).join(', ')}} Translate {${num(t.x * aM)}, ${num(t.y * aM)}, 0};`; });
+  const copia = new Map(); // curva de un borde periódico → la original: Gmsh le copia sus nodos
+  const per = pares2.map(({ a, b, A, B, t }) => { const l = [], de = (r) => [...new Set(r.els.flatMap((e) => porEl.get(e).map((x) => x.c)))], bs = de(B); for (const i of de(A)) { const c = C[i], en = (v) => ({ x: V[v].x - t.x, y: V[v].y - t.y }), m = { x: c.m.x - t.x, y: c.m.y - t.y }, j = bs.find((k) => dist(C[k].m, m) <= 8 * tol && [C[k].a, C[k].b].some((v) => dist(V[v], en(c.a)) <= 4 * tol)); if (j === undefined) falla(`«${a}» y «${b}» no son iguales: en un borde periódico, uno es la copia del otro corrida, sin girar.`); copia.set(i, j); l.push([i + 1, (dist(V[C[j].a], en(c.a)) <= 4 * tol ? 1 : -1) * (j + 1)]); } if (l.length !== bs.length) falla(`«${a}» y «${b}» no son iguales: en un borde periódico, uno es la copia del otro corrida, sin girar.`); return `Periodic Curve {${l.map((x) => x[0]).join(', ')}} = {${l.map((x) => x[1]).join(', ')}} Translate {${num(t.x * aM)}, ${num(t.y * aM)}, 0};`; });
 
   // --- los números de cada parte: un pedazo que está en dos partes lleva uno solo, porque Gmsh lo escribiría dos veces en la malla
   const datos = new Map(), fis = []; let nPt = 5000;
@@ -151,7 +152,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     for (const s of S) if (de.has(s.h)) s.lz.forEach((l, k) => { const g0 = Math.sign(area(l.pol)) * (k ? -1 : 1), Q = l.pol; Q.forEach((p, j) => { const a = Q[(j + Q.length - 1) % Q.length], b = Q[(j + 1) % Q.length], g = Math.atan2(lado(a, p, b), (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y)) * g0; if (g >= -0.35) return; const v = V.findIndex((x) => dist(x, p) <= tol); if (v >= 0 && C.every((c) => (c.a !== v && c.b !== v) || !c.usada || c.S.size === 1)) out.add(v); }); });
     return [...out].map((v) => V[v].n ?? co(V[v]).slice(0, 2).map((x) => num(Number((x * 1000).toPrecision(6)))).join('; ') + ' mm'); };
 
-  const { instrucciones, estimacion } = mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co });
+  const { instrucciones, estimacion } = mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co, copia });
 
   // --- .geo
   const pts = V.map((v, i) => `Point(${i + 1}) = {${co(v).map(num).join(', ')}, ${v.r < Infinity ? `Min(${num(h[i] * aM)}*f, ${num(TAU * v.r * aM)}/n)` : `${num(h[i] * aM)}*f`}};${v.n ? ' // ' + ascii(v.n) : ''}`);
@@ -202,8 +203,9 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
 
 // Tamaños objetivo en metros. En un vértice compartido gana el menor.
 // Las divisiones son exactas y se aplican a cada línea del grupo.
-function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co }) {
+function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co, copia }) {
   const instrucciones = [], tamanos = new Map(), cortes = new Map(), campos = [];
+  const original = (c) => { const ya = new Set(); while (copia.has(c) && !ya.has(c)) { ya.add(c); c = copia.get(c); } return c; }; // lo que se pide en un borde copia se cumple en el original
   const tamano = (v, l) => tamanos.set(v, Math.min(l, tamanos.get(v) ?? Infinity));
   for (const { zona, longitud, divisiones } of reglas ?? []) {
     const parte = parteDe(doc, zona);
@@ -221,13 +223,15 @@ function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co }) {
       if (!curvas?.length) falla(`«${zona}» no pertenece a la geometría del modelo.`);
       if (divisiones && curvas.length !== 1) falla('Para usar Divisions elige una línea sin cortes interiores.');
       for (const { c } of curvas) {
-        const { a, b, L, el } = C[c];
+        const { L, el } = C[c];
         if (una.has(el) && (divisiones > 1 || longitud < L * aM * (1 - 1e-10)))
           falla(`«${zona}» solo resiste esfuerzo axial. Al dividir la barra, los nodos intermedios quedarían sueltos de lado. Usa un solo elemento.`);
         if (divisiones) {
+          const o = original(c);
           if (cortes.has(c) && cortes.get(c) !== divisiones) falla('Una línea tiene dos cantidades de divisiones distintas.');
-          cortes.set(c, divisiones);
-        } else { tamano(a, longitud); tamano(b, longitud); }
+          if (cortes.has(o) && cortes.get(o) !== divisiones) falla(`«${zona}» es parte de un borde periódico: lleva las mismas divisiones que su pareja, ${cortes.get(o)} y no ${divisiones}.`);
+          cortes.set(o, divisiones);
+        } else for (const q of [C[c], C[original(c)]]) { tamano(q.a, longitud); tamano(q.b, longitud); }
       }
     }
   }
@@ -241,7 +245,7 @@ function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co }) {
   // que se escribió en el .geo, también cuando no hay Mesh explícito.
   const talla = v => Math.min(tamanos.get(v) ?? h[v] * aM, TAU * V[v].r * aM / 60);
   const tramos = C.map(({ a, b, L, el }, i) => {
-    const longitud = L * aM, n = una.has(el) ? 1 : cortes.get(i);
+    const longitud = L * aM, n = una.has(el) ? 1 : cortes.get(original(i));
     if (n) return { longitud, cantidad: n, peso: Math.sqrt(n * longitud) };
     const x = talla(a), y = talla(b);
     // Integrales de 1/h y de 1/√h con h lineal entre extremos.
