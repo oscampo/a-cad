@@ -2,7 +2,7 @@
 
 # P01 · ¿Cuánto se alarga una barra?
 
-**Prototipo · EX + LAB + VER** · 10 minutos para explorar y 20 para justificar. Se requiere conocer fuerza y área. Puedes empezar sin conocer la formulación débil.
+**P01 v4 aprobada · EX + LAB + VER** · 10 minutos para explorar y 20 para justificar. Se requiere conocer fuerza y área. Puedes empezar sin conocer la formulación débil.
 
 ## Antes de calcular
 
@@ -28,6 +28,14 @@ Si S vale 0, consulta `S.error=` y el [manual](../../../docs/11-archivo-y-export
 
 Con E = 200 GPa, la rigidez es k = EA/L. El esfuerzo es P/A y el alargamiento es P/k. En el primer ensayo la deformación unitaria es 0,0005. Al aplicar gradualmente la carga, la fuerza media es P/2. Por eso la energía U = P²/(2k) se cuadruplica cuando duplicas P. Al duplicar el área manteniendo P, la rigidez se duplica y la energía se reduce a la mitad.
 
+## Nueve escenarios y un reto de diseño
+
+En la página 2, el bloque de programación combina tres áreas (100, 200 y 300 mm²) con tres fuerzas (10, 20 y 30 kN). Cada fila corresponde a un área y cada columna a una carga. Edita los valores en el bloque y conserva tres entradas por lista. La primera página mantiene su propio caso inicial.
+
+Lee las diagonales de las tablas. El esfuerzo y el alargamiento se mantienen en 100 MPa y 0,5 mm. ¿Por qué la energía cambia de 2,5 a 5 y 7,5 J? En la página 3, compara los puntos FEM con las líneas analíticas.
+
+Para 30 kN, busca la menor sección que cumpla a la vez 150 MPa y 0,6 mm como máximos. Entre las tres opciones solo cumple 300 mm². Prueba 250 mm² en la fila central. Debes obtener 120 MPa, 0,6 mm y 9 J. El alargamiento determina el área mínima en este caso.
+
 ## Del cálculo manual al modelo
 
 **Rigidez matricial.** Escribe los desplazamientos axiales en el orden A, B. La matriz elemental es k multiplicado por `[1, -1; -1, 1]`. Sustituye el desplazamiento nulo de A antes de resolver. La segunda fila da k·uB = P y la primera da una reacción de −P. La matriz completa es singular si dejas la barra libre.
@@ -38,7 +46,7 @@ $$
 \int_0^L EA\,\varepsilon(u)\,\varepsilon(w)\,dx = P\,w_x(B)
 $$
 
-En el dibujo, `UnknownFun` representa el desplazamiento, `TestFun` la prueba y `F*w(B)` el producto escalar de la fuerza y el desplazamiento virtual. El grupo Barras contiene una línea. Las condiciones fijan A e impiden el movimiento transversal de B. Esta última restricción elimina un movimiento libre en el modelo 2D.
+En el dibujo, `UnknownFun` representa el desplazamiento, `TestFun` la prueba y `P*w(B)` el producto escalar de la fuerza y el desplazamiento virtual. El grupo Barra contiene una línea. Las condiciones fijan A e impiden el movimiento transversal de B. Esta última restricción elimina un movimiento libre en el modelo 2D.
 
 **Por qué basta un elemento.** El esfuerzo es constante y el desplazamiento varía linealmente. Un elemento axial lineal representa esa solución exactamente, salvo redondeo. Subdividir sin controlar los movimientos transversales introduce mecanismos. Aquí se supone área uniforme, carga axial estática, elasticidad lineal y pequeñas deformaciones. Se excluyen flexión, pandeo y concentraciones locales en los extremos.
 
@@ -46,6 +54,6 @@ En el dibujo, `UnknownFun` representa el desplazamiento, `TestFun` la prueba y `
 
 ## Registro de verificación
 
-A-CAD 3.1.0, base ca353ad, motor oficial motor-1. Se exportó cada variante con exportOnelab en modo de resolución, se malló con Gmsh y se resolvió con GetDP. La tabla da los valores analíticos y los tres ensayos coincidieron dentro de 0,000001 en las unidades indicadas. El desplazamiento transversal fue cero. La comparación matricial se desarrolla arriba a mano.
+P01 v4 se verificó con A-CAD c8a05e4 y el motor Gmsh y GetDP. Los nueve escenarios aportan 27 valores de esfuerzo, alargamiento y energía. Todos coincidieron con las curvas analíticas dentro de 0,000001 en las unidades indicadas. También se verificó la sección de 250 mm² a 30 kN. Para recalcular el estudio se necesita una versión que admita FEModel y femsolve en bloques con dos índices.
 
-Pendientes para publicación · repetir el recorrido táctil en tableta, guardar y reabrir una variante desde la interfaz y probar las instrucciones con un lector nuevo.
+Quedan pendientes la simplificación de las leyendas, la prueba táctil y el guardado y reapertura de una variante en tableta.
