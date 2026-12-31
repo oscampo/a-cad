@@ -29,15 +29,67 @@ export function leePos(s) {
 
 // Lo mismo desde una tabla de GetDP, con las líneas subdivididas (Depth): «1 elemento  x y z  x y z  0 0 0  valores en cada extremo». curva: de qué curva es cada elemento de la malla.
 export function leeTabla(s, curva) {
-  const elems = []; let nc = 1;
-  s.split('\n').forEach((f, k) => { const c = f.trim().split(/\s+/); if (c.length < 13 || c[0] !== '1') return; const v = c.slice(11).map(Number); nc = v.length / 2; elems.push({ reg: '1/' + curva.get(c[1]), tipo: 1, tag: c[1] + ':' + k, xy: [[+c[2], +c[3]], [+c[5], +c[6]]], v: [v.slice(0, nc), v.slice(nc)] }); });
+  const elems = [], van = new Map(); let nc = 1;
+  for (const f of s.split('\n')) { const c = f.trim().split(/\s+/); if (c.length < 13 || c[0] !== '1') continue; const v = c.slice(11).map(Number), k = van.get(c[1]) ?? 0; van.set(c[1], k + 1); nc = v.length / 2; elems.push({ reg: '1/' + curva.get(c[1]), tipo: 1, el: c[1], tag: c[1] + ':' + k, xy: [[+c[2], +c[3]], [+c[5], +c[6]]], v: [v.slice(0, nc), v.slice(nc)] }); }
   return { nc, elems };
+}
+
+// El pico de una curva suele caer entre dos muestras: se le agrega un punto ahí, para que el dibujo llegue hasta lo que dan max( ) y min( ).
+// Todas las tablas parten igual cada elemento: la deformada de un mapa se lee en los mismos puntos que su color.
+const lagrange = (f, k, m, t) => { let r = 0; for (let i = k; i <= k + m; i++) { let w = f[i]; for (let j = k; j <= k + m; j++) if (j !== i) w *= (t - j) / (i - j); r += w; } return r; };
+const GANA = 1e-6; // lo que un pico debe sobresalir, frente al mayor valor del campo
+function curvaEn(f, j) { // entre las muestras j y j+1: el polinomio de grado 4 por las 5 más cercanas, y dos de grado 3 para saber si la curva es suave ahí
+  const n = f.length - 1, k = Math.max(0, Math.min(n - 4, j - 1)), g = (t) => lagrange(f, k, 4, t), duda = (t) => Math.max(...[k, k + 1].map((q) => Math.abs(lagrange(f, q, 3, t) - g(t))));
+  return { g, duda };
+}
+export function conPicos(tablas) {
+  const elementos = new Map();
+  tablas.forEach((T, q) => { T.elems.forEach((e) => { if (!elementos.has(e.el)) elementos.set(e.el, new Map()); const m = elementos.get(e.el); if (!m.has(q)) m.set(q, []); m.get(q).push(e); }); });
+  const tope = tablas.map((T) => Array.from({ length: T.nc }, (_, c) => T.elems.reduce((m, e) => Math.max(m, Math.abs(e.v[0][c]), Math.abs(e.v[1][c])), 0)));
+  for (const porTabla of elementos.values()) {
+    const L = [...porTabla.values()], n = L[0].length, igual = (a, b) => a[0] === b[0] && a[1] === b[1];
+    if (n < 4 || L.some((l) => l.length !== n || l.some((e, k) => !igual(e.xy[0], L[0][k].xy[0]) || (k && !igual(e.xy[0], l[k - 1].xy[1]))))) continue;
+    const S = [...porTabla].flatMap(([q, l]) => tope[q].map((m, c) => ({ m, f: [l[0].v[0][c], ...l.map((e) => e.v[1][c])] }))), nuevos = Array.from({ length: n }, () => []);
+    for (const { m, f } of S) for (let j = 0; j < n; j++) {
+      const { g, duda } = curvaEn(f, j), d = (t) => g(t + 1e-4) - g(t - 1e-4), signo = Math.sign(d(j));
+      if (!signo || signo * d(j + 1) >= 0) continue;
+      let a = j, b = j + 1; for (let k = 0; k < 40; k++) { const t = (a + b) / 2; if (signo * d(t) > 0) a = t; else b = t; }
+      const gana = signo * (g(a) - (signo > 0 ? Math.max : Math.min)(f[j], f[j + 1]));
+      if (gana > GANA * m && duda(a) < 0.1 * gana && !nuevos[j].some((t) => Math.abs(t - a) < 1e-3)) nuevos[j].push(a);
+    }
+    for (const [q, l] of porTabla) l.forEach((e, j) => {
+      if (!nuevos[j].length) return;
+      const fs = e.v[0].map((_, c) => [l[0].v[0][c], ...l.map((x) => x.v[1][c])]), en = nuevos[j].sort((a, b) => a - b).map((t) => ({ xy: e.xy[0].map((x, i) => x + (t - j) * (e.xy[1][i] - x)), v: fs.map((f) => { const { g, duda } = curvaEn(f, j), recta = f[j] + (t - j) * (f[j + 1] - f[j]), y = g(t); return duda(t) <= 0.1 * Math.abs(y - recta) ? y : recta; }) })); // en una esquina, como abs(M), la curva no es de fiar: queda la recta
+      const P = [{ xy: e.xy[0], v: e.v[0] }, ...en, { xy: e.xy[1], v: e.v[1] }];
+      e.partes = P.slice(1).map((b, k) => ({ ...e, tag: `${e.tag}.${k}`, xy: [P[k].xy, b.xy], v: [P[k].v, b.v] }));
+    });
+  }
+  const r = tablas.map((T) => ({ ...T, elems: T.elems.flatMap((e) => e.partes ?? [e]) }));
+  return r.some((T) => T.elems.length > SOBRAN) ? sinSobrantes(r, tope) : r;
+}
+// En una malla fina casi todos los puntos caen en la recta entre sus vecinos: se quitan los que nadie echaría de menos, los mismos en todas las tablas, y los picos se quedan.
+const SOBRAN = 2000, CERCA = 1e-5;
+function sinSobrantes(tablas, tope) {
+  const grupos = new Map();
+  tablas.forEach((T, q) => T.elems.forEach((e) => { if (!grupos.has(e.el)) grupos.set(e.el, new Map()); const m = grupos.get(e.el); if (!m.has(q)) m.set(q, []); m.get(q).push(e); }));
+  const sale = tablas.map(() => []);
+  for (const m of grupos.values()) {
+    const L = [...m], n = L[0][1].length;
+    if (L.some(([, l]) => l.length !== n || l.some((e, k) => e.xy[1][0] !== L[0][1][k].xy[1][0] || e.xy[1][1] !== L[0][1][k].xy[1][1]))) { for (const [q, l] of L) sale[q].push(...l); continue; }
+    const P = [L[0][1][0].xy[0], ...L[0][1].map((e) => e.xy[1])], t = P.map((p) => Math.hypot(p[0] - P[0][0], p[1] - P[0][1]));
+    const F = L.flatMap(([q, l]) => tope[q].map((M, c) => ({ M, f: [l[0].v[0][c], ...l.map((e) => e.v[1][c])] })));
+    const pico = (k) => F.some(({ M, f }) => (f[k] - f[k - 1]) * (f[k + 1] - f[k]) < 0 && Math.min(Math.abs(f[k] - f[k - 1]), Math.abs(f[k + 1] - f[k])) > 1e-9 * M);
+    const cabe = (a, b) => { for (let k = a + 1; k < b; k++) { const w = (t[k] - t[a]) / (t[b] - t[a]); if (F.some(({ M, f }) => Math.abs(f[a] + w * (f[b] - f[a]) - f[k]) > CERCA * M)) return false; } return true; };
+    const queda = [0]; for (let b = 2; b <= n; b++) if (pico(b - 1) || !cabe(queda.at(-1), b)) queda.push(b - 1); queda.push(n);
+    for (const [q, l] of L) for (let k = 1; k < queda.length; k++) { const a = l[queda[k - 1]], b = l[queda[k] - 1]; sale[q].push({ ...a, xy: [a.xy[0], b.xy[1]], v: [a.v[0], b.v[1]] }); }
+  }
+  return tablas.map((T, q) => ({ ...T, elems: sale[q] }));
 }
 
 const a64 = (a) => { const b = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
 const de64 = (s, T) => new T(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
 const HUECO = -32768;
-export const VERSION_MAPAS = 3;
+export const VERSION_MAPAS = 4; // 4: los picos dentro de un elemento, también en mallas grandes
 export const TOPE = 2e6; // letras: un .acad no debe crecer sin fin por una malla muy fina
 
 // lista: [{ i, partes: [texto .pos de cada componente, o lo que devuelve leeTabla], n }] -> { malla, campos: { [i]: … } }. lo y hi son los extremos sin promediar, los mismos que da max( ).

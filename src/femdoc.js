@@ -274,7 +274,7 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   if (hechas.length) avisos.push(`${hechas.map((n) => '«' + n + '»').join(', ')} se exporta con sus números: para cambiar en el panel de ONELAB los datos de los que sale, defínela con dos veces «:».`);
   const vistas = (vs) => verMapas(vs.map((v) => (v.deforma ? { op: ['VectorType = 5', 'IntervalsType = 3', 'NbIso = 12'], deforma: num(0.05 * F.tam * aM) } : { op: v.vec ? ['VectorType = 4', 'GlyphLocation = 1'] : ['IntervalsType = 3', 'NbIso = 12'], })).map((v) => ({ ...v, op: [...v.op, ...(M.enTiempo || M.sis.some((x) => x.tipo !== 'Steady') ? ['ShowTime = 1'] : [])] })), lit0.operation, K('quita los mapas de la corrida anterior y ajusta los nuevos'), ['Mesh.SurfaceEdges = 0;']);
   const lit = Object.fromEntries(Object.entries(lit0).map(([k, s]) => [k, [`// ---- ${K('escrito en A-CAD, tal cual')}`, ...s.split('\n')]]));
-  const r = proDe(M, { nombre, K, lit, vistas, trozos: F.trozos, datos: () => ['@DATOS@'] });
+  const r = proDe(M, { nombre, K, lit, vistas, datos: () => ['@DATOS@'] });
   const sirve = (id) => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`).test(r.pro); for (const [k, p] of pone) if (!sirve(p.id)) pone.delete(k);
   const D = datos({ par: pone });
   const cab = ['DefineConstant[', ...D.en, '  R_ = {"Resolver", Name "GetDP/1ResolutionChoices", Visible 0},', `  P_ = {"${r.ver[0] ?? ''}", Name "GetDP/2PostOperationChoices", Visible 0},`, `  C_ = {"-solve Resolver${r.ver.length ? ' -pos ' + r.ver.join(' ') : ''}", Name "GetDP/9ComputeCommand", Visible 0}`, '];', `// ${K('Los mismos datos en el SI')}`, ...D.si, ...fijos.filter((p) => sirve(p.id)).map((p) => `${p.id} = ${num(p.v)};`)].join('\n');

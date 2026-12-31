@@ -447,7 +447,7 @@ const alReves = (e) => clave(cambia(e, (l) => (l.k === 's' && /^Comp[XYZ]\[Tange
 export const conSentido = (r) => r.l.some((x) => (x.e.s ? [x.e.s] : x.e.v).some(alReves));
 
 // ---- 3. La escritura: las diez secciones de un .pro
-export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {}, vistas: alFinal = null, trozos = 0 } = {}) {
+export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {}, vistas: alFinal = null } = {}) {
   const { reg, campos, sis, cond, res, medidas, esp } = M, o = [], gl = (u, c, r) => `${c.s}_en_${reg(r).g}`;
   // una expresión escrita para un sistema real o complejo. arranque: las incógnitas que valen cero en la primera vuelta de Newton: GetDP empieza con los valores de borde puestos
   // y lo demás en cero, y desde ese salto no siempre converge. Con un valor inicial dado no hace falta.
@@ -620,8 +620,8 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
     def(`zz_ve${n}[]`, `zz_nada[$zz_d = $zz_c0-$zz_p0, $zz_n = 1-$zz_n, $zz_u = zz_f${n}[1]] + zz_mira${n}[1, $zz_u] + ($zz_n > 0 ? 0 : zz_dentro${n}[]) ${menor ? '+' : '-'} $zz_u`);
     return `${datos.map((t, i) => `zz_guarda${i}[${t}]`).join(' + ')} + zz_ve${n}[]`;
   };
-  // Los extremos y el aviso miran siempre 8 partes por elemento. Los mapas, menos si hay muchos elementos, para no agrandar el dibujo guardado, pero nunca sin el medio: en una viga de un elemento, los extremos pueden valer 0.
-  const HONDO = '@HONDO@', FIJO = 'Depth 4, ', hondo = trozos <= 250 ? FIJO : trozos <= 1000 ? 'Depth 3, ' : 'Depth 2, ';
+  // Los extremos, el aviso y los mapas miran 8 partes por elemento, porque una malla de miles puede tener uno solo en otra línea. femmapa.js quita después los puntos que sobran.
+  const HONDO = '@HONDO@', FIJO = 'Depth 4, ';
   const local = (e, l, cx) => `Term { [ ${e} ]; In ${l}; Jacobian JV; }`;
   res.forEach((r, i) => {
     const x = r.sis, cx = x.tipo === 'Harmonic', { q, op } = PP.get(x), f = r.un.f === 1 ? (e) => e : (e) => por(N(1 / r.un.f), e), rot = ascii(K(r.n)), rotJ = (j) => rot.replace(/^([^()]+?)(\([^()]+\))?$/, (z, q, w) => `${q}_${j + 1}${w ?? ''}`), ud = r.un.n ? ` [${ascii(r.un.n)}]` : '';
@@ -691,7 +691,7 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
     R1[1] = R1[1].replace(/ \}$/, ' { Name S_zz; NameOfFormulation E_zz; } }'); R1.splice(-2, 0, '    Generate[S_zz]; Solve[S_zz]; SaveSolution[S_zz];');
   }
   const usados = [...PP].filter(([, p]) => p.op.length);
-  for (const [, p] of usados) p.op = p.op.map((y) => y.replace(new RegExp('^' + HONDO), '').replace(HONDO, hondo)); // el .pos subdividido no dice de qué línea es cada pedazo: la app lee la tabla
+  for (const [, p] of usados) p.op = p.op.map((y) => y.replace(new RegExp('^' + HONDO), '').replace(HONDO, FIJO)); // el .pos subdividido no dice de qué línea es cada pedazo: la app lee la tabla
   sec('Function', [...ft, ...finos, ...(lit.function ?? [])]);
   sec('Constraint', [...C, ...(lit.constraint ?? [])]);
   sec('Jacobian', [`{ Name JV; Case { ${JC.join(' ')} } }`, '{ Name JS; Case { { Region All; Jacobian Sur; } } }', '{ Name JL; Case { { Region All; Jacobian Lin; } } }']);

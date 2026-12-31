@@ -1,5 +1,5 @@
 // Corre Gmsh y GetDP como dos programas aparte: solo reciben argumentos y archivos, como en una terminal (tools/motor/README.md).
-import { redGmsh, AVISO_MALLA, empacaMapas, leeTabla, VERSION_MAPAS } from './femmapa.js';
+import { redGmsh, AVISO_MALLA, empacaMapas, leeTabla, conPicos, VERSION_MAPAS } from './femmapa.js';
 // Un worker por resolución. Al terminarlo se descartan también los archivos virtuales.
 const DIM = { 15: 0, 1: 1, 8: 1, 26: 1, 27: 1, 28: 1, 4: 3, 5: 3, 6: 3, 7: 3, 11: 3, 12: 3, 13: 3, 14: 3, 17: 3, 18: 3, 19: 3 }; // tipos de elemento de Gmsh: lo demás es plano
 
@@ -65,6 +65,8 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
     const partes = (c.junto || c.n === 1 ? [''] : Array.from({ length: c.n }, (_, j) => `_${j + 1}`)).map((j) => `r${i + 1}${j}.pos`);
     return partes.every((f) => fs.analyzePath(f).exists) ? [{ i, n: c.n, partes: partes.map((f) => { const t = f.replace('.pos', '_linea.txt'), lee = (q) => fs.readFile(q, { encoding: 'utf8' }); return fs.analyzePath(t).exists ? leeTabla(lee(t), curva) : lee(f); }) }] : [];
   });
+  const tablas = lista.flatMap((r) => r.partes).filter((x) => typeof x !== 'string'), afinadas = new Map(conPicos(tablas).map((t, k) => [tablas[k], t]));
+  for (const r of lista) r.partes = r.partes.map((x) => afinadas.get(x) ?? x);
   const mapas = empacaMapas(lista, piezas, uniones);
   return { ...(aviso ? { aviso } : {}), valores, mapas: { ...mapas, ...(red && !mapas.grande ? { red } : { sinRed: true }), version: VERSION_MAPAS }, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
 }
