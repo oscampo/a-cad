@@ -279,12 +279,12 @@ t('las vigas se reconocen igual al repartir la ecuacion, girar el dibujo o junta
 });
 
 t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su valor lleva la correccion por equilibrio', () => {
-  const hace = (A, B, reves, { K = 'κ(θ)*κ(ψ)', G = 'γ(u;θ)*γ(w;ψ)', paso = 'Steady(Ec)', mas = [], masa = '', M = 'D_{f}*κ(θ)', origen = '', cond = 'θ(A)', rigido = false } = {}) => {
+  const hace = (A, B, reves, { K = 'κ(θ)*κ(ψ)', G = 'γ(u;θ)*γ(w;ψ)', paso = 'Steady(Ec)', mas = [], masa = '', M = 'D_{f}*κ(θ)', origen = '', cond = 'θ(A)', rigido = false, pide = 'M; a; b' } = {}) => {
     const d = newDoc(), p = (q, n) => { const i = addPoint(d, ...q, true); d.pts[i].name = n; return i; }, a = p(A, 'A'), b = p(B, 'B'), l = reves ? addLine(d, b, a) : addLine(d, a, b); d.lines[l].name = 'Viga';
-    addText(d, addPoint(d, 0, -9000, true), ["D_{f}:57'N*m^2", "G_{s}:2e6'N", "E_{x}:7e6'N", "r_{o}:0.3'kg/m", ...mas, "u:UnknownFun(Viga; [1'mm; 1'mm])", 'w:TestFun(u)', 'θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)', `Ec::int_(Viga) (E_{x}*ε(u)*ε(w)+D_{f}*${K}+G_{s}*${G}${masa}) == ${masa ? '0' : "[0;-10]'N*w(B)"}`, 'c1::u(A) == 0', `c2::${rigido ? 'θ(Viga) == const' : cond + ' == 0'}`, `M::${M}'(N*m)`, 'a::max(M)', 'b::M(A)', `m:FEModel(${paso}; [c1; c2]; [${masa ? 'u' : 'M; a; b'}]; 1${origen})`].map((x) => `$${x}$`).join('\n'), { h: 3 });
+    addText(d, addPoint(d, 0, -9000, true), ["D_{f}:57'N*m^2", "G_{s}:2e6'N", "E_{x}:7e6'N", "r_{o}:0.3'kg/m", ...mas, "u:UnknownFun(Viga; [1'mm; 1'mm])", 'w:TestFun(u)', 'θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)', `Ec::int_(Viga) (E_{x}*ε(u)*ε(w)+D_{f}*${K}+G_{s}*${G}${masa}) == ${masa ? '0' : "[0;-10]'N*w(B)"}`, 'c1::u(A) == 0', `c2::${rigido ? 'θ(Viga) == const' : cond + ' == 0'}`, `M::${M}'(N*m)`, 'a::max(M)', 'b::M(A)', 'c::u(B)', `m:FEModel(${paso}; [c1; c2]; [${masa ? 'u' : pide}]; 1${origen})`].map((x) => `$${x}$`).join('\n'), { h: 3 });
     return exportOnelab(d);
   };
-  const sentido = (x) => { const P = [...x.geo.matchAll(/^Point\(\d+\) = \{([^,]*), ([^,]*),/gm)].map((q) => [+q[1], +q[2]]), [i, j] = x.geo.match(/^Line\(1\) = \{(.*?)\}/m)[1].split(', ').map((n) => P[n - 1]); return [j[0] - i[0], j[1] - i[1]]; };
+  const sentido = (x) => { const P = [...x.geo.matchAll(/^Point\(\d+\) = \{([^,]*), ([^,]*),/gm)].map((q) => [+q[1], +q[2]]), [i, j] = x.geo.match(/^Line\(1\) = \{(.*?)\}/m)[1].split(', ').map((n) => P[n - 1]); const k = /^Physical Curve.*\{-1\};/m.test(x.geo) ? -1 : 1; return [k * (j[0] - i[0]) + 0, k * (j[1] - i[1]) + 0]; };
   for (const [A, B] of [[[0, 0], [1000, 0]], [[0, 0], [600, 800]], [[0, 1000], [0, 0]], [[900, 0], [0, 300]]]) {
     const s = sentido(hace(A, B, false)); assert.deepEqual(sentido(hace(A, B, true)), s); assert.ok(s[0] > 1e-9 || (Math.abs(s[0]) < 1e-9 && s[1] > 0), s.join());
   }
@@ -296,7 +296,12 @@ t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su 
   assert.doesNotMatch(hace([0, 0], [1000, 0], false, { paso: 'Modes(Ec; 2)', masa: '+r_{o}*deriv(u; t; 2)·w' }).pro, /zz_/);
   assert.doesNotMatch(hace([0, 0], [1000, 0], false, { cond: 'θ(Viga)' }).pro, /zz_/, 'un giro impuesto en toda la linea es una carga que la ecuacion no nombra');
   { const p = hace([0, 0], [1000, 0], false, { rigido: true }).pro; assert.match(p, /GroupOfNodesOf|GroupsOfNodesOf/); assert.doesNotMatch(p, /zz_/, 'un giro uniforme pero desconocido, tambien'); }
-  assert.match(p, /GeoElement Line; NumberOfPoints 10;/); assert.match(p, /zz_P8\[\]/, 'la carga, hasta el grado 7'); assert.match(p, /StoreMaxInRegister \d+ \];[\s\S]*Comprobacion\/Error posible/, 'y lo que falte se mide');
+  assert.match(p, /GeoElement Line; NumberOfPoints 10;/);
+  { // pedir un resultado no cambia ni la ecuación, ni los puntos de integración, ni la geometría
+    const con = hace([0, 0], [-1000, 0]), sin = hace([0, 0], [-1000, 0], false, { pide: 'c' }), quita = (g) => g.split('\n').filter((l) => !l.startsWith('Physical Curve')).join('\n');
+    assert.match(con.pro, /zz_/); assert.doesNotMatch(sin.pro, /zz_/); assert.match(sin.pro, /GeoElement Line; NumberOfPoints 10;/); assert.equal(quita(con.geo), quita(sin.geo));
+  }
+  assert.match(p, /_falta; Value \{ Integral .*Integration Iv;/, 'el residuo se mira con otros puntos'); assert.match(p, /zz_pendiente\[\] = \(Fabs/, 'una rigidez que se anula'); assert.match(p, /zz_P8\[\]/, 'la carga, hasta el grado 7'); assert.match(p, /StoreMaxInRegister \d+ \];[\s\S]*Comprobacion\/Lo que falta de la carga/, 'y lo que falte se mide');
   assert.throws(() => hace([0, 0], [1000, 0], false, { mas: ["γ:3'N"] }), /«γ» ya tiene un valor/);
   assert.throws(() => hace([0, 0], [1000, 0], false, { G: 'γ(u)*γ(w)' }), /γ\(u; θ\)/);
 });
@@ -309,7 +314,8 @@ t('el sentido de una linea sale de la forma, no de que resultado se pide primero
     if (ramas) { d.grps.h = { name: 'Ramas' }; for (const [a, b] of [[P[0], q(2000, 0, 'E')], [P[2], q(-2000, 0, 'F')]]) { const l = addLine(d, ...(ramas === 1 ? [a, b] : [b, a])); d.lines[l].grp = 'h'; } }
     addText(d, addPoint(d, 0, -9000, true), [...(ramas ? ['α:UnknownFun(Ramas; 1)', 'ρ:TestFun(α)', 'Eb::int_(Ramas) (grad(α)·grad(ρ)) == 0', 'c5::α(E) == 0', 'c6::α(F) == 0'] : []), "L_{o}:1'm", 'θ:UnknownFun(Aro; 1)', 'ψ:TestFun(θ)', 'β:UnknownFun(Tres; 1)', 'η:TestFun(β)', 'Ec::int_(Aro) (grad(θ)·grad(ψ))+int_(Tres) (grad(β)·grad(η)) == 0', 'c1::θ(C) == 0', 'c2::θ(D) == 1', 'c3::β(C) == 0', 'c4::β(D) == 1', 'K::L_{o}*κ(θ)', 'Q::L_{o}*κ(β)', `m:FEModel(${ramas ? '[Steady(Ec); Steady(Eb)]' : 'Steady(Ec)'}; [c1; c2; c3; c4${ramas ? '; c5; c6' : ''}]; [${res}]; 1; O)`].map((x) => `$${x}$`).join('\n'), { h: 3 });
     const g = exportOnelab(d).geo, p = Object.fromEntries([...g.matchAll(/^Point\((\d+)\) = \{([^,]+, [^,]+),/gm)].map((x) => [x[1], x[2]]));
-    return [...g.matchAll(/^Circle\(\d+\) = \{(\d+),.* (\d+)\}/gm)].map((x) => `${p[x[1]]} a ${p[x[2]]}`).sort();
+    const gira = new Set([...g.matchAll(/^Physical Curve.*\{(.*)\};/gm)].flatMap((x) => x[1].split(', ').filter((y) => y < 0).map((y) => String(-y))));
+    return [...g.matchAll(/^Circle\((\d+)\) = \{(\d+),.* (\d+)\}/gm)].map((x) => (gira.has(x[1]) ? `${p[x[3]]} a ${p[x[2]]}` : `${p[x[2]]} a ${p[x[3]]}`)).sort();
   };
   assert.deepEqual(geo('K; Q'), geo('Q; K')); assert.deepEqual(geo('K; Q'), geo('Q')); assert.ok(geo('K').length >= 4);
   for (const r of [1, 2]) assert.deepEqual(geo('K', r), geo('K'), 'dos ramas de otro problema no parten el aro');

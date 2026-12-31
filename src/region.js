@@ -122,10 +122,12 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     });
     return { piezas, uniones };
   };
-  // --- el sentido: si el modelo usa κ o γ, cada línea se escribe en un sentido que sale de la forma, y no de cómo se trazó: así el signo de un momento no depende de por dónde se empezó.
+  // --- el sentido: si el modelo usa κ o γ, los elementos de cada línea van en un sentido que sale de la forma, y no de cómo se trazó: así el signo de un momento no depende de por dónde se empezó.
   // Hay uno solo por línea, el mismo para todas las incógnitas y resultados. Un recorrido sigue mientras la línea siga sin quiebre, también a través de un cruce: una rama que sale de un aro no lo parte.
   // sentido.grupos: las líneas de cada problema. Dos que no comparten ninguno no se siguen una a la otra: agregar un problema ajeno no cambia nada.
   // sentido.mas: las que solo aparecen en un resultado, después y aparte: pedir otro resultado no cambia las primeras.
+  // Solo cambia el sentido de los elementos, con un signo en el grupo físico. La geometría y la malla quedan iguales: pedir κ no cambia la solución.
+  const gira = new Set();
   if (sentido) {
     const puntas = finales(), hechas = new Set(), curvasDe = (els) => [...new Set(els.flatMap((e) => porEl.get(e).map((x) => x.c)))];
     const cruz = (a, b) => a.x * b.y - a.y * b.x;
@@ -146,7 +148,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
         // un aro, como las agujas del reloj; lo abierto, de izquierda a derecha, y si no avanza, de abajo hacia arriba
         let al = lejos <= 4 * tol ? (Math.abs(area2) > 1e-6 * grande * grande ? area2 > 0 : null) : Math.abs(dx) > 1e-6 * lejos ? dx < 0 : dy < 0;
         if (al === null) { const y = l.reduce((p, q) => (C[q.c].m.x - C[p.c].m.x || C[q.c].m.y - C[p.c].m.y) < 0 ? q : p), o = C[y.c], ex = o.pol.at(-1).x - o.pol[0].x, ey = o.pol.at(-1).y - o.pol[0].y; al = (Math.abs(ex) > 1e-6 * Math.hypot(ex, ey) ? ex < 0 : ey < 0) !== y.inv; } // un ocho: no tiene un lado de afuera
-        for (const y of l) if (y.inv !== al) { const q = C[y.c]; Object.assign(q, { a: q.b, b: q.a, ta: q.tb, tb: q.ta, pol: [...q.pol].reverse(), ...(q.med ? { med: [...q.med].reverse() } : {}) }); for (const o of porEl.values()) for (const x of o) if (x.c === y.c) x.s = -x.s; }
+        for (const y of l) if (y.inv !== al) gira.add(y.c);
       }
       for (const c of de.keys()) hechas.add(c);
     }
@@ -198,7 +200,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
 
   // --- los números de cada parte: un pedazo que está en dos partes lleva uno solo, porque Gmsh lo escribiría dos veces en la malla
   const datos = new Map(), fis = []; let nPt = 5000;
-  const atomos = (dim, piezas, base) => { const m = new Map(); for (const r of regs.filter((x) => x.dim === dim)) for (const i of piezas(r)) { if (!m.has(i)) m.set(i, new Set()); m.get(i).add(r.n); } const g = new Map(); for (const [i, ns] of m) { const k = [...ns].join('\n'); if (!g.has(k)) g.set(k, { ns, l: [] }); g.get(k).l.push(i); } let t = base; for (const { ns, l } of g.values()) { t++; fis.push(`Physical ${dim === 2 ? 'Surface' : 'Curve'}("${ascii([...ns].join(' + '))}", ${t}) = {${l.map((i) => i + 1).join(', ')}};`); for (const n of ns) { if (!datos.has(n)) datos.set(n, { id: [], pts: [] }); datos.get(n).id.push(t); } } };
+  const atomos = (dim, piezas, base) => { const m = new Map(); for (const r of regs.filter((x) => x.dim === dim)) for (const i of piezas(r)) { if (!m.has(i)) m.set(i, new Set()); m.get(i).add(r.n); } const g = new Map(); for (const [i, ns] of m) { const k = [...ns].join('\n'); if (!g.has(k)) g.set(k, { ns, l: [] }); g.get(k).l.push(i); } let t = base; for (const { ns, l } of g.values()) { t++; fis.push(`Physical ${dim === 2 ? 'Surface' : 'Curve'}("${ascii([...ns].join(' + '))}", ${t}) = {${l.map((i) => (dim === 1 && gira.has(i) ? -1 : 1) * (i + 1)).join(', ')}};`); for (const n of ns) { if (!datos.has(n)) datos.set(n, { id: [], pts: [] }); datos.get(n).id.push(t); } } };
   atomos(2, (r) => S.flatMap((s, i) => (r.els.includes(s.h) ? [i] : [])), 0); atomos(1, (r) => new Set(r.els.flatMap((e) => porEl.get(e).map((x) => x.c))), 1000);
   const co = (p) => [p.x - O.x, p.y - O.y].map((v) => (Math.abs(v) < 1e-9 * tam ? 0 : v * aM)).concat(0);
   for (const r of regs) {
