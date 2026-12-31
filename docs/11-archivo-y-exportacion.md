@@ -248,7 +248,7 @@ S2:femsolve(m; M1)=
 
 Cada zona lleva su tamaño objetivo con unidad. Aquí se piden 5 mm en la placa y un refinamiento local de 0.2 mm cerca del punto T. Gmsh adapta el tamaño a las curvas y las zonas vecinas. Para una sola zona basta `M1:Mesh(Placa; 5'mm)`.
 
-Para pedir exactamente 20 elementos en una línea sin cortes interiores escribe `M1:Mesh(Viga; Divisions(20))`. En un grupo se aplica a cada línea. Un número solo, como `20`, da error. Una barra que solo resiste esfuerzo axial necesita un único elemento porque los nodos intermedios quedarían libres de lado.
+Para pedir exactamente 20 elementos en una línea sin cortes interiores escribe `M1:Mesh(Viga; Divisions(20))`. En un grupo se aplica a cada línea. En un par de bordes periódicos basta pedirlo en uno: los dos llevan la misma malla. Un número solo, como `20`, da error. Una barra que solo resiste esfuerzo axial necesita un único elemento porque los nodos intermedios quedarían libres de lado.
 
 En una gráfica escribe `MeshPlot(S2.mesh)` para ver las aristas que usó Gmsh. Puedes añadir `Map(S2.vm)` en la misma gráfica. Usa otra gráfica para la malla de S. La malla solo se dibuja. Para consultar cantidades usa `S2.nodes=` y `S2.elements=`.
 
@@ -362,7 +362,7 @@ Nada está atado a una física: cambian las regiones, la unidad de la incógnita
 | Operadores | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` es el producto punto y `×` el producto cruz. `grad(v)` se dibuja ∇v. |
 | Condiciones | `v(Der) == 1'V`, `v(Der) == const` | `const` es un valor igual en todo el borde, que se calcula. `v(Arriba) == v(Abajo)` repite un borde en el otro. `T(Pieza; 0) == 293'K` es el valor inicial. |
 | Hasta el infinito | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | Un relleno entre dos círculos con el mismo centro. Se usa como una región más. Los radios se comparan con el dibujo. |
-| Resultados | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` da el total que entra por un borde con valor fijo: la corriente, la carga, el calor o la fuerza. |
+| Resultados | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` da el total que entra por un borde con valor fijo: la corriente, la carga, el calor o la fuerza. En una línea, `int_(Der) (v)` suma el valor de `v`. De `grad(v)` solo se conoce ahí la parte a lo largo de la línea: si la fórmula usa la que la atraviesa, da un error. Para el flujo por un borde con valor fijo usa `reaction`. Si `v` se declara también en la línea, como `UnknownFun([Placa; Der]; 1)`, en `Der` su `grad` es solo lo que cambia a lo largo de ella. |
 
 El primer dato de `FEModel` dice cómo se resuelve. Siempre se escribe:
 

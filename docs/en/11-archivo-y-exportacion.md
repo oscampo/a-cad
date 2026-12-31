@@ -1,4 +1,4 @@
-<!-- es: b33630a7da -->
+<!-- es: 480f205ec9 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -249,7 +249,7 @@ S2:femsolve(m; M1)=
 
 Give each region a target size with units. This requests 5 mm on the plate and local refinement to 0.2 mm near point T. Gmsh adjusts the size to curves and neighboring regions. For one region use `M1:Mesh(Placa; 5'mm)`.
 
-To request exactly 20 elements on a line with no internal splits, write `M1:Mesh(Viga; Divisions(20))`. In a group the count applies to each line. A bare number such as `20` raises an error. An axial-only bar needs a single element because intermediate nodes would be free to move sideways.
+To request exactly 20 elements on a line with no internal splits, write `M1:Mesh(Viga; Divisions(20))`. In a group the count applies to each line. In a pair of periodic edges it is enough to ask for it on one: both take the same mesh. A bare number such as `20` raises an error. An axial-only bar needs a single element because intermediate nodes would be free to move sideways.
 
 Enter `MeshPlot(S2.mesh)` in a graph to see the actual mesh edges. You can add `Map(S2.vm)` in the same graph. Use another graph for the mesh of S. The mesh is for plotting only. Read counts with `S2.nodes=` and `S2.elements=`.
 
@@ -363,7 +363,7 @@ Nothing is tied to one kind of physics: the regions, the unit of the unknown and
 | Operators | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` is the dot product and `×` the cross product. `grad(v)` is drawn ∇v. |
 | Conditions | `v(Der) == 1'V`, `v(Der) == const` | `const` is a value equal along the whole edge, which is calculated. `v(Arriba) == v(Abajo)` repeats one edge on the other. `T(Pieza; 0) == 293'K` is the initial value. |
 | To infinity | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | A fill between two circles with the same center. It is used as one more region. The radii are compared with the drawing. |
-| Results | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` gives the total that enters through an edge with a fixed value: the current, the charge, the heat or the force. |
+| Results | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` gives the total that enters through an edge with a fixed value: the current, the charge, the heat or the force. On a line, `int_(Der) (v)` adds up the value of `v`. Of `grad(v)` only the part along the line is known there: if the formula uses the part across it, it gives an error. For the flux through an edge with a fixed value use `reaction`. If `v` is also declared on the line, as in `UnknownFun([Placa; Der]; 1)`, on `Der` its `grad` is only the change along it. |
 
 The first argument of `FEModel` says how it is solved. It is always written:
 

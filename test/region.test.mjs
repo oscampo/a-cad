@@ -62,6 +62,83 @@ t('bordes periódicos: la malla se copia', () => {
   h.tx("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::v(Arriba) == v(Abajo)\nm:FEModel(Steady(Ec); [c1; c2; c3]; [v])");
   assert.match(sale(h).geo, /Periodic Curve \{.*\} = \{.*\} Translate \{0, 0\.01, 0\};/);
 });
+// Gmsh copia los nodos del borde original: lo pedido solo en la copia se perdía sin avisar
+t('la malla pedida en un borde periodico vale para la pareja', () => {
+  const geo = (regla) => {
+    const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo', arr: 'Arriba' }));
+    h.tx(`v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::v(Arriba) == v(Abajo)\nm:FEModel(Steady(Ec); [c1; c2; c3]; [v])\nM1:Mesh(${regla})\nS:femsolve(m; M1)`);
+    const r = textVars(h.d); assert.equal(errs(h.d), ''); return [...r.solicitudes.values()][0].geo;
+  };
+  const pide = (g) => { const [, copia, orig] = g.match(/Periodic Curve \{(\d+)\} = \{-?(\d+)\}/); return { copia, orig, n: [...g.matchAll(/Transfinite Curve \{(\d+)\} = (\d+);/g)].map((x) => [x[1], x[2]]), v: [...g.matchAll(/MeshSize \{(\d+)\}/g)].length }; };
+  for (const r of ['Arriba; Divisions(8)', 'Abajo; Divisions(8)', '[Abajo; Arriba]; [Divisions(8); Divisions(8)]']) { const q = pide(geo(r)); assert.deepEqual(q.n, [[q.orig, '9']], r); }
+  assert.throws(() => geo('[Abajo; Arriba]; [Divisions(8); Divisions(5)]'), /mismas divisiones que su pareja, 8 y no 5/);
+  assert.equal(pide(geo("Arriba; 2'mm")).v, 4, 'un tamaño tambien pasa a los dos extremos del original');
+});
+t('una barra axial deja en un solo elemento a su pareja periodica', () => {
+  const caso = (barra, regla) => {
+    const [p, q] = barra === 'Abajo' ? ['A', 'B'] : ['D', 'C'], h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo', arr: 'Arriba' })); h.pt(0, 0, 'A'); h.pt(10, 0, 'B'); h.pt(10, 10, 'C'); h.pt(0, 10, 'D');
+    h.tx(`v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nb:UnknownFun(${barra}; [1; 1]'mm)\nz:TestFun(b)\nR_{o}:1'N\nEc::int_(Med) (grad(v)·grad(w)) == 0\nEb::int_(${barra}) (R_{o}*ε(b)·ε(z)) == 0\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::v(Arriba) == v(Abajo)\nc4::b(${p}) == 0\nc5::b(${q}) == 0\nm:FEModel([Steady(Ec); Steady(Eb)]; [c1; c2; c3; c4; c5]; [v])${regla ? `\nM1:Mesh(${regla})` : ''}\nS:femsolve(m${regla ? '; M1' : ''})`);
+    const r = textVars(h.d); assert.equal(errs(h.d), ''); return [...r.solicitudes.values()][0].geo;
+  };
+  for (const b of ['Abajo', 'Arriba']) {
+    const g = caso(b), [, copia, orig] = g.match(/Periodic Curve \{(\d+)\} = \{-?(\d+)\}/), solas = g.match(/Transfinite Curve \{([\d, ]+)\} = 2;/)[1].split(', ');
+    assert.deepEqual(solas.sort(), [copia, orig].sort()); const otra = b === 'Abajo' ? 'Arriba' : 'Abajo';
+    assert.throws(() => caso(b, `${otra}; Divisions(8)`), /su pareja es una barra/); assert.throws(() => caso(b, `${b}; Divisions(8)`), /sueltos de lado/);
+    assert.doesNotMatch(caso(b, `${otra}; Divisions(1)`), /= 9;/);
+  }
+});
+// GetDP toma por 0 una incógnita fuera de su espacio: la integral en un borde sin condiciones, o en una línea interior, salía 0
+t('la integral a lo largo de una linea de la superficie cubre esa linea, sin mas incognitas', () => {
+  const pro = (linea) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der' })); h.ln([3, 2], [7, 6], 'Corte'); h.ha('Sus', h.rect(20, 0, 30, 10, { ab: 'Fuera', der: 'Fin' }));
+    h.tx(`v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nT:UnknownFun(Sus; 1'K)\ns:TestFun(T)\nEt::int_(Sus) (grad(T)·grad(s)) == 0\nc1::v(Izq) == 0\nc2::T(Fin) == 0\nm:FEModel([Steady(Ec); Steady(Et)]; [c1; c2]; [v${linea ? `; int_(${linea}) (v)` : ''}])`); return sale(h).pro; };
+  for (const l of ['Der', 'Corte']) { const p = pro(l); assert.match(p, new RegExp(`Mide_v = Region\\[\\{Sop_v, ${l}\\}\\]`)); assert.match(p, /Support Mide_v; Entity NodesOf\[Sop_v\]/); }
+  for (const l of ['Izq', null]) assert.doesNotMatch(pro(l), /Mide_/, 'lo que ya estaba cubierto no cambia');
+  assert.throws(() => pro('Fuera'), /no es parte de su región/);
+});
+t('una incognita de superficie en la ecuacion de una linea, resuelta en otro paso, no se toma por 0', () => {
+  const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', arr: 'Arr' }));
+  h.tx(`L_{o}:1'm\nv:UnknownFun(Med; 1)\nw:TestFun(v)\nβ:UnknownFun(Arr; 1)\nρ:TestFun(β)\nEa::int_(Med) (grad(v)·grad(w)) == int_(Med) (w/L_{o}^2)\nEb::int_(Arr) (grad(β)·grad(ρ)+β*ρ/L_{o}^2) == int_(Arr) (v*ρ/L_{o}^2)\nc1::v(Izq) == 0\nm:FEModel([Steady(Ea); Steady(Eb)]; [c1]; [β])`);
+  assert.match(sale(h).pro, /Mide_\w+ = Region\[\{Sop_\w+, Arr\}\]/);
+});
+t('la pendiente que atraviesa una linea de la superficie no se conoce: se rechaza', () => {
+  const caso = (mas, res) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der' }));
+    h.tx(`L_{o}:1'm\nv:UnknownFun(Med; 1)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w))${mas} == 0\nc1::v(Izq) == 0\nm:FEModel(Steady(Ec); [c1]; [v${res}])`); return sale(h).pro; };
+  for (const [m, r] of [['', '; int_(Der) ((grad(v))_x)'], ['', '; int_(Der) (norm(grad(v)))'], ['-int_(Der) ((grad(v))_x*w)', ''], ['+int_(Der) (v*(grad(w))_x)', '']]) assert.throws(() => caso(m, r), /atraviesa la línea/, m + r);
+  assert.match(caso('+int_(Der) (L_{o}*grad(v)·grad(w))', '; int_(Med) ((grad(v))_x/L_{o})'), /In Der/, 'una pelicula sobre el borde vale');
+});
+t('en una linea se acepta la formula que solo usa la pendiente a lo largo, en rectas y arcos', () => {
+  const caso = (mas, res = 'v', v = '1') => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', arr: 'Arr' })); h.ci(5, 5, 2, 'Aro'); h.pt(5, 5, 'O');
+    h.tx(`L_{o}:1'm\nv:UnknownFun(Med; ${v})\nw:TestFun(v)\nEc::int_(Med) (${v === '1' ? 'grad(v)·grad(w)' : 'v*w/L_{o}^2'})${mas} == int_(Med) (w/L_{o}^2)\n${v === '1' ? 'c1::v(Izq) == 0\n' : ''}m:FEModel(Steady(Ec); [${v === '1' ? 'c1' : ''}]; [${res}]; 1; O)`); return sale(h).pro; };
+  const gx = '(grad(v))_x', gy = '(grad(v))_y', wx = '(grad(w))_x', wy = '(grad(w))_y';
+  for (const [m, r] of [[`+int_(Der) (L_{o}*${gx}*${wy})`], [`+int_(Der) (L_{o}*${gx}*${wx})`], [`+int_(Aro) (L_{o}*(${gx}*${wx}+2*${gy}*${wy}))`], ['', `int_(Der) (${gx})`], ['', `int_(Aro) (x*${gx}+y*${gy})`]]) assert.throws(() => caso(m, r), /atraviesa la línea/, m + r);
+  for (const [m, r] of [[`+int_(Der) (L_{o}*${gy}*${wy})`], [`+int_(Aro) (L_{o}*grad(v)·grad(w))`], [`+int_(Der) (${gy}*w)`], ['', `int_(Arr) (${gx})`], ['', `int_(Aro) (x*${gy}-y*${gx})`]]) assert.ok(caso(m, r), m + r);
+  // lo que se anula justo donde se mira, o lleva una escala muy chica, también se pierde
+  for (const r of [`int_(Der) ((y/L_{o})^2*${gx})`, `int_(Der) (1e-12*${gx})`, `int_(Der) (${gy}+exp(-1e7*(y/L_{o}-0.123)^2)*${gx})`]) assert.throws(() => caso('', r), /atraviesa la línea/, r);
+  assert.throws(() => caso(`+int_(Der) (1e-12*L_{o}*${gx}*${wy})`), /atraviesa la línea/); assert.ok(caso('', `int_(Arr) (1e-12*${gx})`));
+  assert.throws(() => caso('', 'int_(Arr) (v)', '1; "region"'), /un valor por región/); assert.throws(() => caso('+int_(Arr) (v*w/L_{o})', 'v', '1; "region"'), /un valor por región/);
+});
+t('una incognita "edge" en una linea: solo su parte a lo largo, tambien en un arco', () => {
+  const caso = (res) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { der: 'Der', arr: 'Arr' })); h.ci(5, 5, 2, 'Aro'); h.pt(5, 5, 'O');
+    h.tx(`L_{o}:1'm\nv:UnknownFun(Med; [1; 1; 1]; "edge")\nw:TestFun(v)\nEc::int_(Med) (v·w) == int_(Med) ([1;2;0]·w)\nm:FEModel(Steady(Ec); []; [${res}]; 1; O)`); return sale(h).pro; };
+  for (const r of ['int_(Der) (v_x)', 'int_(Arr) (v_y)', 'int_(Aro) (x*v_x+y*v_y)']) assert.throws(() => caso(r), /solo conoce la parte/, r);
+  for (const r of ['int_(Der) (v_y)', 'int_(Arr) (v_x)', 'int_(Aro) (x*v_y-y*v_x)']) assert.ok(caso(r), r);
+});
+t('un termino propio en otra superficie lleva la incognita hasta alla', () => {
+  const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10)); h.ha('Sus', h.rect(10, 0, 20, 10));
+  h.tx(`v:UnknownFun(Med; 1)\nw:TestFun(v)\nu:UnknownFun(Sus; 1)\nz:TestFun(u)\nEa::int_(Med) (v*w)+int_(Sus) (v*w) == int_(Med) (2*w)+int_(Sus) (2*w)\nEb::int_(Sus) (u*z) == int_(Sus) (v*z)\nm:FEModel([Steady(Ea); Steady(Eb)]; []; [u])`); assert.ok(sale(h).pro);
+});
+t('una incognita usada en otra superficie donde no vive no se toma por 0', () => {
+  const caso = (eb, res) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { der: 'Medio' })); h.ha('Sus', h.rect(10, 0, 20, 10));
+    h.tx(`L_{o}:1'm\nv:UnknownFun(Med; 1)\nw:TestFun(v)\nu:UnknownFun(Sus; 1)\nz:TestFun(u)\nEa::int_(Med) (v*w) == int_(Med) (3*w)\nEb::int_(Sus) (u*z) == ${eb}\nm:FEModel([Steady(Ea); Steady(Eb)]; []; [${res}])`); return sale(h).pro; };
+  assert.throws(() => caso('int_(Sus) (v*z)', 'u'), /no es parte de su región/); assert.throws(() => caso('int_(Sus) (2*z)', 'int_(Sus) (v)'), /no es parte de su región/);
+  assert.ok(caso('int_(Medio) (L_{o}*v*z)', 'int_(Medio) (v)'));
+});
+t('un valor en un punto de una linea se busca en las lineas, y uno de la superficie sigue igual', () => {
+  const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo' })); h.pt(5, 0, 'Q');
+  h.tx("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nT:UnknownFun(Abajo; 1'K)\ns:TestFun(T)\nq:3'(K/m^2)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nEt::int_(Abajo) (grad(T)·grad(s)) == int_(Abajo) (q*s)\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::T(Izq) == 0\nm:FEModel([Steady(Ec); Steady(Et)]; [c1; c2; c3]; [T(Q); v(Q)])".replace('T(Izq)', 'T(E)')); h.d.pts[Object.keys(h.d.pts).find((k) => h.d.pts[k].x === 0 && h.d.pts[k].y === 0)].name = 'E';
+  const l = sale(h).pro.match(/Print\[ m\d+, OnPoint.*/g).reverse(); assert.equal(l.length, 2);
+  assert.match(l[0], /Dimension 1, /); assert.doesNotMatch(l[1], /Dimension/);
+});
 const una = (cola) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der' })); h.pt(5, 5, 'Q'); h.tx(cola); return h; };
 t('modos: una frecuencia por modo, y los datos de búsqueda en el .zip', () => {
   const r = sale(una("c:1'(m/s)\nu:UnknownFun(Med; 1'mm)\nw:TestFun(u)\nEc::int_(Med) (deriv(u; t; 2)*w+c^2*grad(u)·grad(w)) == 0\nc1::u(Izq) == 0\nm:FEModel(Modes(Ec; 3); [c1]; [u])"));
