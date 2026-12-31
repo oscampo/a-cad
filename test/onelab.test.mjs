@@ -39,7 +39,7 @@ t('la grua: puntos en metros, datos en el SI, ecuacion, apoyos y resultados', ()
   assert.equal((r.geo.match(/^Line\(/gm) || []).length, 2);
   const esta = (x) => assert.ok(r.pro.includes(x), 'falta en el .pro: ' + x);
   esta('F_d = {1000, Name "Datos/03 F [N]"}'); // cada dato, en el panel de ONELAB
-  esta('GeoElement Line; NumberOfPoints 4;'); // con 2, GetDP 3.6 integra mal x^2
+  esta('GeoElement Line; NumberOfPoints 10;'); // con 2, GetDP 3.6 integra mal x^2
   esta(' N_BA [N]"'); esta(' u(B), y [mm]"'); esta(' W_i [N.m]"');
   assert.ok(!r.pro.includes('Comprobacion/'), 'solo sale lo que pide el dibujo');
   assert.ok(sale(conCodigo()).pro.includes('File "forma.pos"'), 'el bloque de GetDP del dibujo pasa tal cual');
@@ -276,6 +276,62 @@ t('las vigas se reconocen igual al repartir la ecuacion, girar el dibujo o junta
   assert.throws(() => recta([0, 1000], uno, `int_(Viga) (${G('θ', 'ψ')}) == P*η(B)`, ['v(A)', 'θ(A)']), /mecanismo/, 'sin el termino de doblarse');
   const arco = (g0, g1, conds) => { const d = newDoc(), q = (g, n, r = 1000) => { const p = addPoint(d, r * Math.cos(g * Math.PI / 180), r * Math.sin(g * Math.PI / 180), true); d.pts[p].name = n; return p; }, e = addArc(d, q(0, 'O', 0), q(g0, 'A'), q(g1, 'B'), 1000); d.arcs[e].name = 'Viga'; return sale(d, uno, `int_(Viga) (${D('θ', 'ψ')}+${G('θ', 'ψ', (f) => `grad(${f})·([-y;x]/L_{o})`)}) == P*η(B)`, conds, '; O'); };
   for (const [a, b] of [[0, 90], [90, 180], [180, 270], [-90, 0], [30, 75], [0, 180], [0, 270]]) { arco(a, b, ['v(A)', 'θ(A)']); assert.throws(() => arco(a, b, ['v(A)']), /mecanismo/, `arco ${a} a ${b}`); }
+});
+
+t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su valor lleva la correccion por equilibrio', () => {
+  const hace = (A, B, reves, { K = 'κ(θ)*κ(ψ)', G = 'γ(u;θ)*γ(w;ψ)', paso = 'Steady(Ec)', mas = [], masa = '', M = 'D_{f}*κ(θ)', origen = '', cond = 'θ(A)', rigido = false, pide = 'M; a; b' } = {}) => {
+    const d = newDoc(), p = (q, n) => { const i = addPoint(d, ...q, true); d.pts[i].name = n; return i; }, a = p(A, 'A'), b = p(B, 'B'), l = reves ? addLine(d, b, a) : addLine(d, a, b); d.lines[l].name = 'Viga';
+    addText(d, addPoint(d, 0, -9000, true), ["D_{f}:57'N*m^2", "G_{s}:2e6'N", "E_{x}:7e6'N", "r_{o}:0.3'kg/m", ...mas, "u:UnknownFun(Viga; [1'mm; 1'mm])", 'w:TestFun(u)', 'θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)', `Ec::int_(Viga) (E_{x}*ε(u)*ε(w)+D_{f}*${K}+G_{s}*${G}${masa}) == ${masa ? '0' : "[0;-10]'N*w(B)"}`, 'c1::u(A) == 0', `c2::${rigido ? 'θ(Viga) == const' : cond + ' == 0'}`, `M::${M}'(N*m)`, 'a::max(M)', 'b::M(A)', 'c::u(B)', `m:FEModel(${paso}; [c1; c2]; [${masa ? 'u' : pide}]; 1${origen})`].map((x) => `$${x}$`).join('\n'), { h: 3 });
+    return exportOnelab(d);
+  };
+  const sentido = (x) => { const P = [...x.geo.matchAll(/^Point\(\d+\) = \{([^,]*), ([^,]*),/gm)].map((q) => [+q[1], +q[2]]), [i, j] = x.geo.match(/^Line\(1\) = \{(.*?)\}/m)[1].split(', ').map((n) => P[n - 1]); const k = /^Physical Curve.*\{-1\};/m.test(x.geo) ? -1 : 1; return [k * (j[0] - i[0]) + 0, k * (j[1] - i[1]) + 0]; };
+  for (const [A, B] of [[[0, 0], [1000, 0]], [[0, 0], [600, 800]], [[0, 1000], [0, 0]], [[900, 0], [0, 300]]]) {
+    const s = sentido(hace(A, B, false)); assert.deepEqual(sentido(hace(A, B, true)), s); assert.ok(s[0] > 1e-9 || (Math.abs(s[0]) < 1e-9 && s[1] > 0), s.join());
+  }
+  const p = hace([0, 0], [1000, 0]).pro;
+  assert.match(p, /Name m\d+; Value .*zz_flujo\[/); assert.match(p, /Solve\[S1\];[\s\S]*Generate\[S_zz\]; Solve\[S_zz\]/, 'el equilibrio se calcula despues, sin tocar la solucion');
+  for (const f of [/Print\[ m\d+, OnElementsOf .*Depth 4/, /Print\[ r1, OnElementsOf .*Depth 4, File "r1\.pos"/, /Print\[ r1, OnElementsOf .*Depth 4, .*"r1_linea\.txt"/]) assert.match(p, f, 'el mayor, el mapa y la tabla de la app miran los mismos puntos');
+  assert.match(hace([0, 0], [1000, 0], false, { K: "(1+x/(1'm))*κ(θ)*κ(ψ)", origen: '; A' }).pro, /zz_flujo/, 'seccion variable');
+  assert.match(hace([0, 0], [1000, 0], false, { K: 'grad(θ)·grad(ψ)', M: 'D_{f}*grad(θ)·[1;0]' }).pro, /zz_flujo/, 'tambien si la ecuacion se escribe con grad');
+  assert.doesNotMatch(hace([0, 0], [1000, 0], false, { paso: 'Modes(Ec; 2)', masa: '+r_{o}*deriv(u; t; 2)·w' }).pro, /zz_/);
+  assert.doesNotMatch(hace([0, 0], [1000, 0], false, { cond: 'θ(Viga)' }).pro, /zz_/, 'un giro impuesto en toda la linea es una carga que la ecuacion no nombra');
+  { const p = hace([0, 0], [1000, 0], false, { rigido: true }).pro; assert.match(p, /GroupOfNodesOf|GroupsOfNodesOf/); assert.doesNotMatch(p, /zz_/, 'un giro uniforme pero desconocido, tambien'); }
+  assert.match(p, /GeoElement Line; NumberOfPoints 10;/);
+  { // pedir un resultado no cambia ni la ecuación, ni los puntos de integración, ni la geometría
+    const con = hace([0, 0], [-1000, 0]), sin = hace([0, 0], [-1000, 0], false, { pide: 'c' }), quita = (g) => g.split('\n').filter((l) => !l.startsWith('Physical Curve')).join('\n');
+    assert.match(con.pro, /zz_/); assert.doesNotMatch(sin.pro, /zz_/); assert.match(sin.pro, /GeoElement Line; NumberOfPoints 10;/); assert.equal(quita(con.geo), quita(sin.geo));
+  }
+  assert.match(p, /_falta; Value \{ Integral .*Integration Iv;/, 'el residuo se mira con otros puntos'); assert.match(p, /_pico, [^;]*Depth 5,/); assert.match(p, /> 0 \? 1 : 0\)/, 'sin flujo pero con carga perdida, avisa');
+  assert.match(hace([0, 0], [-1000, 0], false, { pide: 'u' }).pro, /Depth 4/, 'los mapas y extremos miran dentro del elemento aunque no se pida M');
+  { // una línea aparte con muchos elementos no cambia cómo se mira la viga: los extremos, igual; el mapa, nunca sin el medio
+    const viga = (n, mayor = 'max(T)') => { const d = newDoc(), q = (x, y, m) => { const i = addPoint(d, x, y, true); d.pts[i].name = m; return i; }; for (const [m, y, a, b] of [['Viga', 0, 'A', 'B'], ['Otra', 500, 'C', 'D']]) d.lines[addLine(d, q(0, y, a), q(1000, y, b))].name = m;
+      addText(d, addPoint(d, 0, -9000, true), ["D_{f}:57'N*m^2", "G_{s}:2e6'N", "q_{o}:3'N/m", "u:UnknownFun(Viga; 1'mm)", 'w:TestFun(u)', 'θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)', 'T:UnknownFun(Otra; 1)', 'τ:TestFun(T)', 'Ec::int_(Viga) (D_{f}*κ(θ)*κ(ψ)+G_{s}*γ(u;θ)*γ(w;ψ)) == int_(Viga) (q_{o}*w)', 'Et::int_(Otra) (grad(T)·grad(τ)) == 0', 'c1::u(A) == 0', 'c2::u(B) == 0', 'c3::T(C) == 0', 'c4::T(D) == 1', 'M::D_{f}*κ(θ)', 'a::max(M)', `b::${mayor}`, 'm:FEModel(Steady([Ec; Et]); [c1; c2; c3; c4]; [a; b; M; T])', `Ma:Mesh([Viga; Otra]; [Divisions(1); Divisions(${n})])`, 'S:femsolve(m; Ma)'].map((x) => `$${x}$`).join('\n'), { h: 3 });
+      return [...textVars(d).solicitudes.values()][0].pro.match(/Print\[ (?:m|r)\d+, OnElementsOf.*/g); };
+    const pocos = viga(9), muchos = viga(3000), de = (l, k) => l.filter((x) => x.startsWith(`Print[ m`)).map((x) => /Depth \d/.exec(x)?.[0])[k];
+    assert.deepEqual([de(pocos, 0), de(muchos, 0)], ['Depth 4', 'Depth 4']); assert.deepEqual([de(pocos, 1), de(muchos, 1)], [undefined, undefined], 'una recta entre dos nodos no lo necesita');
+    assert.ok(muchos.some((x) => /^Print\[ r.*Depth 2/.test(x)));
+    assert.match(viga(9, 'max(T*(1-T))').find((x) => /^Print\[ m2,/.test(x)) ?? '', /Depth 4/, 'el mayor de b*(1-b) cae adentro, aunque b sea una recta');
+  }
+  for (const r of ['min(abs(M))', 'min(M^2)', 'max(min(M; -M))']) assert.match(hace([0, 0], [1000, 0], false, { pide: r }).pro, /zz_cruce\d+_1_1\[\] = /, `${r}: el lugar donde el momento cambia de signo se busca aparte`);
+  assert.match(p, /zz_flujo\[\] = [\s\S]*zz_busca(\d+)_1\[\] = [\s\S]*CompX\[\$zz_en\1\]/, 'el mayor y su lugar se buscan dentro de cada tramo, con la formula');
+  assert.match(p, /zz_pendiente\[\] = \(Fabs/, 'una rigidez que se anula'); assert.match(p, /zz_P8\[\]/, 'la carga, hasta el grado 7'); assert.match(p, /StoreMaxInRegister \d+ \];[\s\S]*Comprobacion\/Lo que falta de la carga/, 'y lo que falte se mide');
+  assert.throws(() => hace([0, 0], [1000, 0], false, { mas: ["γ:3'N"] }), /«γ» ya tiene un valor/);
+  assert.throws(() => hace([0, 0], [1000, 0], false, { G: 'γ(u)*γ(w)' }), /γ\(u; θ\)/);
+});
+
+// el primero en pedir κ elegía el sentido de una línea compartida: cambiar el orden de los resultados cambiaba su signo
+t('el sentido de una linea sale de la forma, no de que resultado se pide primero', () => {
+  const geo = (res, ramas = 0) => {
+    const d = newDoc(), q = (x, y, n) => { const p = addPoint(d, x, y, true); d.pts[p].name = n; return p; }, O = q(0, 0, 'O'), P = [q(1000, 0, 'A'), q(0, 1000, 'B'), q(-1000, 0, 'C'), q(0, -1000, 'D')]; d.grps = { g: { name: 'Aro' } };
+    P.forEach((a, i) => { const e = addArc(d, O, a, P[(i + 1) % 4], 1000); d.arcs[e].grp = 'g'; d.arcs[e].name = ['Uno', 'Dos', 'Tres', 'Cuatro'][i]; });
+    if (ramas) { d.grps.h = { name: 'Ramas' }; for (const [a, b] of [[P[0], q(2000, 0, 'E')], [P[2], q(-2000, 0, 'F')]]) { const l = addLine(d, ...(ramas === 1 ? [a, b] : [b, a])); d.lines[l].grp = 'h'; } }
+    addText(d, addPoint(d, 0, -9000, true), [...(ramas ? ['α:UnknownFun(Ramas; 1)', 'ρ:TestFun(α)', 'Eb::int_(Ramas) (grad(α)·grad(ρ)) == 0', 'c5::α(E) == 0', 'c6::α(F) == 0'] : []), "L_{o}:1'm", 'θ:UnknownFun(Aro; 1)', 'ψ:TestFun(θ)', 'β:UnknownFun(Tres; 1)', 'η:TestFun(β)', 'Ec::int_(Aro) (grad(θ)·grad(ψ))+int_(Tres) (grad(β)·grad(η)) == 0', 'c1::θ(C) == 0', 'c2::θ(D) == 1', 'c3::β(C) == 0', 'c4::β(D) == 1', 'K::L_{o}*κ(θ)', 'Q::L_{o}*κ(β)', `m:FEModel(${ramas ? '[Steady(Ec); Steady(Eb)]' : 'Steady(Ec)'}; [c1; c2; c3; c4${ramas ? '; c5; c6' : ''}]; [${res}]; 1; O)`].map((x) => `$${x}$`).join('\n'), { h: 3 });
+    const g = exportOnelab(d).geo, p = Object.fromEntries([...g.matchAll(/^Point\((\d+)\) = \{([^,]+, [^,]+),/gm)].map((x) => [x[1], x[2]]));
+    const gira = new Set([...g.matchAll(/^Physical Curve.*\{(.*)\};/gm)].flatMap((x) => x[1].split(', ').filter((y) => y < 0).map((y) => String(-y))));
+    return [...g.matchAll(/^Circle\((\d+)\) = \{(\d+),.* (\d+)\}/gm)].map((x) => (gira.has(x[1]) ? `${p[x[3]]} a ${p[x[2]]}` : `${p[x[2]]} a ${p[x[3]]}`)).sort();
+  };
+  assert.deepEqual(geo('K; Q'), geo('Q; K')); assert.deepEqual(geo('K; Q'), geo('Q')); assert.ok(geo('K').length >= 4);
+  for (const r of [1, 2]) assert.deepEqual(geo('K', r), geo('K'), 'dos ramas de otro problema no parten el aro');
 });
 
 // una malla con todos los nodos en una vertical es para GetDP un problema en x: S.T(B) daba 0 sin avisar

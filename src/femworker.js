@@ -1,5 +1,5 @@
 // Corre Gmsh y GetDP como dos programas aparte: solo reciben argumentos y archivos, como en una terminal (tools/motor/README.md).
-import { redGmsh, AVISO_MALLA, empacaMapas, VERSION_MAPAS } from './femmapa.js';
+import { redGmsh, AVISO_MALLA, empacaMapas, leeTabla, VERSION_MAPAS } from './femmapa.js';
 // Un worker por resolución. Al terminarlo se descartan también los archivos virtuales.
 const DIM = { 15: 0, 1: 1, 8: 1, 26: 1, 27: 1, 28: 1, 4: 3, 5: 3, 6: 3, 7: 3, 11: 3, 12: 3, 13: 3, 14: 3, 17: 3, 18: 3, 19: 3 }; // tipos de elemento de Gmsh: lo demás es plano
 
@@ -46,7 +46,7 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
   const fs = await correr(getdp, 'GetDP', ['modelo.pro', '-msh', 'modelo.msh', '-solve', 'Resolver', '-pos', ...calculo.operaciones],
     [['modelo.msh', malla], ['modelo.pro', pro], ...mas], residuo.mira); // mas: eigen.par, lo que pide Modes
   if (residuo.malo()) throw Error('El sistema de ecuaciones no tiene solución única: revisa que los apoyos o valores conocidos alcancen para fijar la incógnita.');
-  const valores = {};
+  const valores = {}; let aviso;
   for (const { nm, cx, prop } of calculo.salidas) {
     const ruta = nm + '.txt';
     if (!fs.analyzePath(ruta).exists) throw Error('GetDP no produjo ' + ruta);
@@ -55,16 +55,18 @@ export async function resolver({ runtime, geo, pro, calculo, piezas, uniones, re
     const c = fila.split(/\s+/).map(Number), v = cx ? c.slice(-2) : [c[1]];
     if (!v.every(Number.isFinite) || fila.includes('\n')) throw Error('Se esperaba un escalar en ' + ruta);
     if (prop === 'fallas' && v[0] > 0) throw Error('Iterate no convergió: sube el número de vueltas o revisa la ecuación.');
+    if (prop === 'ajuste' && v[0] > 0.01) aviso = 'Una carga cambia mucho dentro de un elemento, y su curvatura puede salir mal entre los nudos: usa más elementos en esa línea.';
     valores[nm] = cx ? v : v[0];
   }
   // los mapas: un .pos por resultado, o uno por componente. De Harmonic y Modes habría que elegir qué instante o qué modo se ve: todavía no
+  const curva = new Map(filas.slice(m + 2, filas.indexOf('$EndElements')).map((l) => l.split(' ')).filter((a) => a[1] === '1').map((a) => [a[0], a[4]]));
   const lista = resultados.flatMap(({ campo: c }, i) => {
     if (!c || c.tipo === 'Harmonic' || c.tipo === 'Modes') return [];
     const partes = (c.junto || c.n === 1 ? [''] : Array.from({ length: c.n }, (_, j) => `_${j + 1}`)).map((j) => `r${i + 1}${j}.pos`);
-    return partes.every((f) => fs.analyzePath(f).exists) ? [{ i, n: c.n, partes: partes.map((f) => fs.readFile(f, { encoding: 'utf8' })) }] : [];
+    return partes.every((f) => fs.analyzePath(f).exists) ? [{ i, n: c.n, partes: partes.map((f) => { const t = f.replace('.pos', '_linea.txt'), lee = (q) => fs.readFile(q, { encoding: 'utf8' }); return fs.analyzePath(t).exists ? leeTabla(lee(t), curva) : lee(f); }) }] : [];
   });
   const mapas = empacaMapas(lista, piezas, uniones);
-  return { valores, mapas: { ...mapas, ...(red && !mapas.grande ? { red } : { sinRed: true }), version: VERSION_MAPAS }, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
+  return { ...(aviso ? { aviso } : {}), valores, mapas: { ...mapas, ...(red && !mapas.grande ? { red } : { sinRed: true }), version: VERSION_MAPAS }, metricas: { nodes, elements, time: (performance.now() - inicio) / 1000 } };
 }
 
 if (typeof self !== 'undefined') self.onmessage = ({ data }) => resolver(data, elementos => new Promise(resolve => {

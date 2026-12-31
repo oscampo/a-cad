@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { diagrama, cortesLinea, bandas, zona, rejilla, nivel, borde, ubica, escalaMapa, colorDe } from '../src/campos.js';
-import { leePos, empacaMapas, mallaDe, campoDe } from '../src/femmapa.js';
+import { leePos, leeTabla, empacaMapas, mallaDe, campoDe } from '../src/femmapa.js';
 import { computeGraph, withSpec, parseSeries, graphVarGroups } from '../src/graphs.js';
 import { exportOnelab } from '../src/onelab.js';
 import { guardarFem } from '../src/femresult.js';
@@ -246,6 +246,13 @@ $EndElementNodeData
       assert.deepEqual(tags.slice(2).map(t => t.text).sort(), ['+', '−'], 'un signo por zona aunque atraviese el inicio del aro');
     }
   }
+  { // el borde de un relleno con cada lado en su sentido: el signo cambia donde cambia el sentido, y no donde empieza el recorrido
+    const xy = [0, 0, 100, 0, 100, 100, 0, 100], lados = [[0, 1], [1, 2], [3, 2], [0, 3]], t = [0, 1, 2, 0, 2, 3];
+    for (const orden of [[0, 1, 2, 3], [1, 2, 3, 0], [2, 3, 0, 1], [3, 0, 1, 2], [3, 2, 1, 0]]) {
+      const { tags } = diagrama({ xy, lineas: orden.flatMap((i) => lados[i]), t, n: 4, sentido: true }, [1, 1, 1, 1], 8);
+      assert.equal(tags.filter((q) => /^[+−]$/.test(q.text)).length, 2, orden.join());
+    }
+  }
   const xy = [0, 0, 100, 0, 100, 0, 50, 80, 50, 80, 0, 0];
   for (const lineas of [[0, 1, 2, 3], [0, 1, 2, 3, 4, 5], [5, 4, 1, 0, 2, 3]]) {
     const traccion = diagrama({ xy, lineas }, [5, 5, 8, 8, 3, 3], 8);
@@ -410,4 +417,16 @@ console.log('ok  líneas: saltos, interpolación, deformada, flechas, diagramas 
   ajustarGraficosFem(b, 0);
   assert.match(grafica(b, ['Map(S.vm)']).error, /omitieron los mapas/);
   assert.equal(textVars(b).vals.S.v, 1);
+}
+
+// líneas subdivididas: la tabla dice el elemento, y la malla de qué curva es. Un campo con sentido se dibuja por el lado que marca la malla, no por el de costumbre
+{
+  const fila = (x, y, u, v) => `1 7  ${x} 0 0  ${y} 0 0  0 0 0   ${u}  ${v}  `, curva = new Map([['7', '1']]);
+  const de = (filas) => mallaDe(empacaMapas([{ i: 0, n: 1, partes: [leeTabla(filas.join('\n') + '\n', curva)] }], [0, 1], []));
+  const T = leeTabla(fila(0, 0.5, 0, 3) + '\n' + fila(0.5, 1, 3, 0) + '\n', curva);
+  assert.equal(T.nc, 1); assert.equal(T.elems.length, 2); assert.equal(T.elems[1].reg, '1/1'); assert.deepEqual(T.elems[0].v, [[0], [3]]);
+  const alto = (m, sentido) => diagrama({ ...m, sentido }, Float64Array.from({ length: m.n }, () => 1), 100).pts.map((p) => p[1]).filter(Number.isFinite), va = de([fila(0, 0.5, 1, 1), fila(0.5, 1, 1, 1)]), viene = de([fila(1, 0.5, 1, 1), fila(0.5, 0, 1, 1)]);
+  assert.equal(va.entidades.length, 2);
+  for (const m of [va, viene]) assert.ok(Math.max(...alto(m, false)) > 99, 'sin sentido, lo positivo va arriba');
+  assert.ok(Math.max(...alto(va, true)) > 99); assert.ok(Math.min(...alto(viene, true)) < -99, 'con sentido, a la izquierda de la malla');
 }

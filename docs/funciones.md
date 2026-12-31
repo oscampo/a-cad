@@ -463,6 +463,8 @@ Para un mensaje de verificación: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`TestFun(incógnita)`**: La función de prueba de una incógnita: la función cualquiera que multiplica cada término de la ecuación. Se define así: `w:TestFun(u)`.
 
+- **`κ(θ)`, `γ(u; θ)`**: La curvatura de una viga y su deformación por cortante, dentro de la ecuación o de un resultado de un modelo: `M::E_{a}*I_{z}*κ(θ)'(N*m)`. `θ` es el giro de la sección y `u`, el desplazamiento. Siguen la línea, con cualquier inclinación.
+
 - **`RegionFun([regiones]; [valores])`**: Un dato que cambia de una región a otra, por ejemplo el material: `k:RegionFun([Aire; Sustrato]; [ε_{0}; 9.8*ε_{0}])`. Lleva un valor por región.
 
 - **`InfiniteShell(aro; R1; R2)`**: Un aro que representa todo lo que hay más allá, hasta el infinito. Es un relleno entre dos círculos con el mismo centro, de radios `R1` y `R2`: `Inf:InfiniteShell(Aro; 4'cm; 6'cm)`. Se usa como una región más.

@@ -159,8 +159,15 @@ export function tiras(m, z) {
       nudos.get(k).push([i, fin]);
     }
   });
-  const vuelta = t => ({ a: t.b, b: t.a, x: m.xy[2*t.b], y: m.xy[2*t.b+1], dx: -t.dx, dy: -t.dy, len: t.len, pieza: t.pieza });
-  const guarda = (l, invertir) => out.push(invertir ? l.map(vuelta).reverse() : l);
+  const vueltas = new Set(), vuelta = t => ({ a: t.b, b: t.a, x: m.xy[2*t.b], y: m.xy[2*t.b+1], dx: -t.dx, dy: -t.dy, len: t.len, pieza: t.pieza });
+  const guarda = (l, invertir, aro = false) => {
+    if (!m.sentido) return out.push(invertir ? l.map(vuelta).reverse() : l);
+    // El signo de este campo se midió en el sentido de la malla: seguirlo, y partir la tira donde cambie.
+    const partes = [];
+    for (const t of l) { const r = vueltas.has(t); if (partes.at(-1)?.r !== r) partes.push({ r, l: [] }); partes.at(-1).l.push(t); }
+    if (aro && partes.length > 1 && partes[0].r === partes.at(-1).r) partes[0].l.unshift(...partes.pop().l); // en un recorrido cerrado, el comienzo no es un borde
+    for (const q of partes) out.push(q.r ? q.l.map(vuelta).reverse() : q.l);
+  };
   const abierta = l => {
     const dx = m.xy[2*l.at(-1).b] - l[0].x, dy = m.xy[2*l.at(-1).b+1] - l[0].y;
     guarda(l, Math.abs(dx) > 1e-6 * Math.hypot(dx, dy) ? dx < 0 : dy < 0);
@@ -186,6 +193,7 @@ export function tiras(m, z) {
     while (!usado.has(i)) {
       usado.add(i);
       const t = fin ? vuelta(T[i]) : T[i];
+      if (fin) vueltas.add(t);
       l.push(t);
       const vecinos = nudos.get(claveNodo(m, t.b));
       if (vecinos.length !== 2) break;
@@ -198,7 +206,7 @@ export function tiras(m, z) {
       // En sentido horario la normal izquierda apunta hacia afuera.
       const { x, y } = l[0];
       const area2 = l.reduce((s, t) => s + (t.x - x) * t.dy - (t.y - y) * t.dx, 0);
-      guarda(l, area2 > 0);
+      guarda(l, area2 > 0, true);
       return;
     }
     // Empezar en una esquina para no partir una barra mallada en dos.

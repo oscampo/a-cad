@@ -464,6 +464,8 @@ For a check message: `if(σ<Sy, "Cumple", "No cumple")`.
 
 - **`TestFun(incógnita)`**: The test function of an unknown: the arbitrary function that multiplies each term of the equation. It is defined like this: `w:TestFun(u)`.
 
+- **`κ(θ)`, `γ(u; θ)`**: The curvature of a beam and its shear strain, inside the equation or a result of a model: `M::E_{a}*I_{z}*κ(θ)'(N*m)`. `θ` is the rotation of the section and `u`, the displacement. They follow the line, at any angle.
+
 - **`RegionFun([regiones]; [valores])`**: A value that changes from one region to another, for example the material: `k:RegionFun([Aire; Sustrato]; [ε_{0}; 9.8*ε_{0}])`. It takes one value per region.
 
 - **`InfiniteShell(aro; R1; R2)`**: A ring that stands for everything beyond it, up to infinity. It is a fill between two circles with the same center, with radii `R1` and `R2`: `Inf:InfiniteShell(Aro; 4'cm; 6'cm)`. It is used as one more region.

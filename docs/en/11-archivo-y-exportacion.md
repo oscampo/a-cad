@@ -1,4 +1,4 @@
-<!-- es: 480f205ec9 -->
+<!-- es: 4343b91574 -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -309,19 +309,23 @@ A bar only stretches. A beam also bends, and for that the equation needs another
 | Displacement | `u:UnknownFun(Barras; [1'mm; 1'mm])` | On every line, whether bar or beam. |
 | Rotation | `θ:UnknownFun(CB; 1)`, `ψ:TestFun(θ)` | Only on the beams, here the line `CB`. Positive counterclockwise. |
 | Stretching | `int_(Barras) (E_{a}*A_{b}*ε(u)*ε(w))` | Same as in bars. |
-| Bending | `int_(CB) (E_{a}*I_{z}*grad(θ)·grad(ψ))` | `I_{z}` is the second moment of area of the section. |
-| Shear | `int_(CB) (5/6*G_{a}*A_{b}*(grad(u_y)·[1;0]-θ)*(grad(w_y)·[1;0]-ψ))` | `5/6` is the factor of a rectangular section. |
+| Bending | `int_(CB) (E_{a}*I_{z}*κ(θ)*κ(ψ))` | `κ(θ)` is the curvature and `I_{z}` is the second moment of area of the section. |
+| Shear | `int_(CB) (5/6*G_{a}*A_{b}*γ(u; θ)*γ(w; ψ))` | `γ(u; θ)` is the slope of the beam minus its rotation. `5/6` is the factor of a rectangular section. |
 | Fixed end | `c1::u(C) == 0`, `c2::θ(C) == 0` | Without `c2`, the beam can rotate at `C`: it is a pin. |
 | Moment at the support | `M_{C}::reaction(θ; C)` | It is exact with any mesh. |
 
 The equation is the sum of the three terms, and the load goes on the other side, for example `== F*w(B)`, or `== int_(CB) (-q*w_y)` if it is distributed. A moment at a point is written `M_{o}*ψ(B)`.
 
-- **Beam at an angle `α`**: the slope is `grad(-sin(α)*u_x+cos(α)*u_y)·[cos(α); sin(α)]`, and the same with `w`. For a vertical one it becomes `grad(-u_x)·[0;1]`. Use the same direction in `u` and in `w`.
+- **Sloping or vertical beam, or a frame**: the equation does not change. `κ` and `γ` follow the line.
 - **Joining a beam and a bar**: they share the point. Since the bar has no `θ`, the joint is a pin.
 - **Joining two beams**: with the same `θ` the joint is rigid. For a pin between them, use two rotations, `θ_{1}` on one and `θ_{2}` on the other.
 - **Beam with no force along it**: the sideways displacement is enough, `v:UnknownFun(CB; 1'mm)`, and the stretching term is not needed.
 - **Accuracy**: with 4 elements the deflection of a cantilever comes out 1.6 % short; with 8, 0.4 %. You choose it with `Mesh(CB; Divisions(8))`.
-- **The moment along the beam**, `E_{a}*I_{z}*grad(θ)·[1;0]`, is constant in each element, so it looks stepped. For the value at a support use `reaction`.
+- **Moment and shear along the beam**: `M::E_{a}*I_{z}*κ(θ)'(N*m)` and `V::5/6*G_{a}*A_{b}*γ(u; θ)`. Ask for them in the model and draw them with `Diagram(S.M)`. You can also ask for `M(C)`, `max(M)` and `min(M)`.
+- **Signs**: they follow the direction in which `Diagram` travels along the line: left to right, bottom to top in a vertical one, and clockwise in a ring. In a horizontal beam, `M` is positive if it bends like a U. It does not matter which end you started drawing from. At a corner the sign can change from one line to the other, because each has its own direction, and `M(C)` gives the value of only one of them. The diagram shows both.
+- **Accuracy of the moment**: A-CAD takes it from the equilibrium of each element, with the same equation that GetDP solved. It comes out without steps, and at a support it gives the same value as `reaction`, also if the section changes along the beam. If the load changes a lot inside an element, A-CAD tells you to use more elements. The warning only looks at the moment between nodes, not at the error of the whole solution: for that, compare with a finer mesh. A very narrow load can fall between the points it looks at: give it a mesh with several elements inside it.
+- **`max` and `min` on a line**: they are also searched inside each element, with the formula, and `S.max_x` gives the place. In a bar, `min(norm(u))` finds the point that barely moves even if the bar is a single element. A formula that goes up and down several times inside an element needs more elements. `Map` and `Diagram` look at fewer points: their largest or smallest value can differ a little. This is only done with `Steady` and a linear equation, on lines without a condition along their whole length, such as `θ(Viga) == const`. In the other cases the curvature is constant in each element, and the moment comes out in steps.
+- **With `grad` too**: the curvature of a horizontal beam is `grad(θ)·[1;0]`, and its shear is `grad(u_y)·[1;0]-θ`.
 
 ### Plates
 
