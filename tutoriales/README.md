@@ -8,7 +8,7 @@ El dibujo reúne la pregunta, los datos, el cálculo y la comprobación. Quien e
 
 | ID | Tema | Estado | Próxima comprobación |
 |---|---|---|---|
-| P01 · 1.1 | [Barra a tracción](fem/01-traccion/README.md) | Prototipo | Tres ensayos verificados. Probar en tableta y reabrir una variante |
+| P01 · 1.1 | [Barra a tracción](fem/01-traccion/README.md) | En revisión · v4 aprobada | [P01.acad](fem/01-traccion/P01.acad) · 9 escenarios verificados. Pendientes las leyendas y la prueba en tableta |
 | P02 · 2.1 | Viga en voladizo | Pendiente | Variar esbeltez y comparar Euler-Bernoulli, Timoshenko y FEM |
 | P03 · 3.2 | Placa con agujero | Pendiente | Adaptar [placa-fem](../ejemplos/placa-fem.acad) y comprobar convergencia en T |
 | 1.2 | Barras en serie | Pendiente | Comparar con suma de flexibilidades |
