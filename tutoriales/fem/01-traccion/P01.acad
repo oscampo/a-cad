@@ -2,10 +2,695 @@
   "app": "a-cad",
   "version": "3.1.0",
   "doc": {
+    "n": 900,
+    "cons": {
+      "k22": {
+        "t": "H",
+        "refs": [
+          "l18"
+        ],
+        "n": 1
+      },
+      "k24": {
+        "t": "DIST",
+        "refs": [
+          "p14",
+          "p16"
+        ],
+        "v": 100,
+        "expr": "1000'mm",
+        "scale": 0.1,
+        "scaleExpr": "Escala",
+        "du": "mm",
+        "off": 11,
+        "name": "L",
+        "th": 3.700638888888889
+      },
+      "k37": {
+        "t": "MID",
+        "refs": [
+          "p16",
+          "p17",
+          "p36"
+        ],
+        "hidden": true
+      },
+      "k38": {
+        "t": "DIST",
+        "refs": [
+          "p16",
+          "p17"
+        ],
+        "v": 22,
+        "hidden": true,
+        "vec": "l20",
+        "name": "P",
+        "expr": "10'kN",
+        "du": "kN",
+        "scale": 0.0022,
+        "scaleExpr": "2.2'mm/kN",
+        "srep": true
+      },
+      "k23": {
+        "t": "H",
+        "refs": [
+          "l20"
+        ],
+        "n": 2
+      }
+    },
+    "hatches": {},
+    "ltypes": {},
+    "arcs": {},
+    "ellipses": {},
+    "texts": {
+      "t39": {
+        "pt": "p36",
+        "text": "$P=$",
+        "h": 3.7,
+        "ang": 0,
+        "anchor": "tc",
+        "color": "#ea580c",
+        "readable": true,
+        "vecOf": "l20",
+        "ref": "l20"
+      },
+      "t61": {
+        "pt": "p61",
+        "text": "A-CAD    /    LABORATORIO  01                         TRACCIÓN     /     1 DE 3",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t62": {
+        "pt": "p62",
+        "text": "¿Cuánto se alarga una barra?",
+        "h": 5.2,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t63": {
+        "pt": "p63",
+        "text": "Predice qué ocurre con el alargamiento y la energía si duplicas la fuerza.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t64": {
+        "pt": "p64",
+        "text": "A",
+        "h": 3.2,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t65": {
+        "pt": "p65",
+        "text": "B",
+        "h": 3.2,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t66": {
+        "pt": "p66",
+        "text": "01    DATOS   /   Edita la flecha para cambiar la carga axial.",
+        "h": 3.1,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t68": {
+        "pt": "p68",
+        "text": "02    LEY DE HOOKE   /   Barra uniforme, elástica y con deformaciones pequeñas.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#0b8063",
+        "readable": true
+      },
+      "t69": {
+        "pt": "p69",
+        "text": "Rigidez  $k:E_{b}*A_{b}/L'N/mm=$        Alargamiento  $δ:P/k'mm=$",
+        "h": 3.1,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t70": {
+        "pt": "p70",
+        "text": "Esfuerzo  $σ_{a}:P/A_{b}'MPa=$        Energía  $U:P*δ/2'J=$",
+        "h": 3.1,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t71": {
+        "pt": "p71",
+        "text": "03    ELEMENTOS FINITOS   /   Una barra, un elemento",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#8653aa",
+        "readable": true
+      },
+      "t72": {
+        "pt": "p72",
+        "text": "$u:UnknownFun(Barra, [1'mm; 1'mm])$        $w:TestFun(u)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t73": {
+        "pt": "p73",
+        "text": "$Ec::int_(Barra) (E_{b}*A_{b}*ε(u)*ε(w)) == P*w(B)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t74": {
+        "pt": "p74",
+        "text": "$c1::u(A) == 0$\n$c2::u_y(B) == 0$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t75": {
+        "pt": "p75",
+        "text": "$σ::E_{b}*ε(u)'MPa$        $W::int_(Barra) (E_{b}*A_{b}*ε(u)*ε(u))$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t76": {
+        "pt": "p76",
+        "text": "$m:FEModel(Steady(Ec), [c1; c2], [u(B); σ(A); W],Escala)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t77": {
+        "pt": "p77",
+        "text": "$S:femsolve(m)=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t78": {
+        "pt": "p78",
+        "text": "04    RESULTADOS   /   Movimiento de B, esfuerzo y energía almacenada",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#0b8063",
+        "readable": true
+      },
+      "t79": {
+        "pt": "p79",
+        "text": "$S.u(B)='mm$         $S.σ(A)='MPa$         $(S.W)/2='J$",
+        "h": 3.5,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#0b8063",
+        "readable": true
+      },
+      "t80": {
+        "pt": "p80",
+        "text": "05    EXPERIMENTA   /   Antes de cambiar los datos",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#b45309",
+        "readable": true
+      },
+      "t81": {
+        "pt": "p81",
+        "text": "Predice el resultado para 20 kN. Después vuelve a 10 kN y duplica solo el área.\n¿Qué cambia en cada ensayo? Compara tus respuestas con las tablas de la página 2.\nPara repetir el caso inicial, usa 10 kN y 100 mm².",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t202": {
+        "pt": "p201",
+        "text": "$$Escala:1/10$$",
+        "h": 3.100916666666666,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#ea580c",
+        "readable": false
+      },
+      "t206": {
+        "pt": "p205",
+        "text": "En el vector de B, lee primero el desplazamiento en x y luego en y. A la derecha aparecen el esfuerzo en A y la energía almacenada en la barra.",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#365467",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t212": {
+        "pt": "p211",
+        "text": "$E_{b}:200'GPa$        $A_{b}:100'mm^2$        $L=$        $P=$",
+        "h": 3.2,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t214": {
+        "pt": "p213",
+        "text": "La cota define la longitud L y la flecha, la fuerza P. Edita cada valor en el dibujo.",
+        "h": 2.9,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#365467",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t221": {
+        "pt": "p221",
+        "ang": 0,
+        "anchor": "tl",
+        "readable": true,
+        "text": "u es el desplazamiento que buscamos. w es un desplazamiento virtual de prueba.",
+        "h": 2.9,
+        "color": "#365467",
+        "bg": "#c6edfa"
+      },
+      "t222": {
+        "pt": "p222",
+        "ang": 0,
+        "anchor": "tl",
+        "readable": true,
+        "text": "En equilibrio, el trabajo virtual interno es igual al de la fuerza aplicada en B.",
+        "h": 2.9,
+        "color": "#365467",
+        "bg": "#c6edfa"
+      },
+      "t223": {
+        "pt": "p223",
+        "ang": 0,
+        "anchor": "tl",
+        "readable": true,
+        "text": "El esfuerzo se obtiene de la deformación unitaria. W es el doble de la energía almacenada.",
+        "h": 2.9,
+        "color": "#365467",
+        "bg": "#c6edfa"
+      },
+      "t224": {
+        "pt": "p224",
+        "ang": 0,
+        "anchor": "tl",
+        "readable": true,
+        "text": "FEModel reúne la ecuación, los apoyos, los resultados solicitados y la escala.",
+        "h": 2.9,
+        "color": "#365467",
+        "bg": "#c6edfa"
+      },
+      "t262": {
+        "pt": "p261",
+        "text": "femsolve resuelve el modelo y guarda la solución en S. Si S vale 1, el cálculo tuvo éxito.",
+        "h": 2.8998333333333335,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#365467",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t264": {
+        "pt": "p263",
+        "text": "A está fijo en ambas direcciones. B puede desplazarse en x, pero su desplazamiento en y es cero.",
+        "h": 2.8998333333333335,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#365467",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t461": {
+        "pt": "p461",
+        "text": "A-CAD    /    LABORATORIO  01                         TRACCIÓN     /     2 DE 3",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t462": {
+        "pt": "p462",
+        "text": "Tres áreas, tres cargas, nueve ensayos",
+        "h": 5,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": false
+      },
+      "t463": {
+        "pt": "p463",
+        "text": "Cada fila corresponde a un área y cada columna a una fuerza. Cambia un valor del bloque para repetir el estudio.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t464": {
+        "pt": "p464",
+        "text": "$clear(m,S,P)=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#79459a",
+        "readable": false
+      },
+      "t465": {
+        "pt": "p465",
+        "text": "Liberamos los nombres del caso inicial para reutilizarlos en el estudio.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t466": {
+        "pt": "p466",
+        "text": "%\nAreas: [100, 200, 300]'mm^2\nFuerza: [10, 20, 30]'kN\nfor i in 1..3:\n  A_{b}: Areas_(i)\n  for j in 1..3:\n    P: Fuerza_(j)\n    m_(i; j): FEModel(Steady(Ec); [c1; c2]; [u_x(B); σ(A); W]; Escala)\n    S_(i; j): femsolve(m_(i; j))",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true,
+        "open": true
+      },
+      "t467": {
+        "pt": "p467",
+        "text": "Elige tres áreas y tres fuerzas.\nConserva las unidades y el número\nde valores de cada lista.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t468": {
+        "pt": "p468",
+        "text": "Para cada área i, el ciclo j prueba\nlas tres fuerzas. Cada par guarda\nsu modelo y su solución.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t469": {
+        "pt": "p469",
+        "text": "06    COMPARA   /   Busca el caso inicial en la primera celda de cada tabla.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t470": {
+        "pt": "p470",
+        "text": "Esfuerzo en A   /   MPa",
+        "h": 3.25,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t471": {
+        "pt": "p471",
+        "text": "`S.σ(A)`",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#79459a",
+        "readable": false
+      },
+      "t472": {
+        "pt": "p472",
+        "text": "Recorre la diagonal. ¿Qué ocurre\ncon el cociente entre carga y área?\n¿Qué casos quedan por debajo\nde 150 MPa?",
+        "h": 2.95,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t473": {
+        "pt": "p473",
+        "text": "Alargamiento de la barra   /   mm",
+        "h": 3.25,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t474": {
+        "pt": "p474",
+        "text": "`S.u_x(B)`",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#79459a",
+        "readable": false
+      },
+      "t475": {
+        "pt": "p475",
+        "text": "Compara las dos primeras filas.\nCon la misma fuerza, ¿qué pasa\ncon el alargamiento al duplicar\nel área?",
+        "h": 2.95,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t476": {
+        "pt": "p476",
+        "text": "Energía almacenada   /   J",
+        "h": 3.25,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t477": {
+        "pt": "p477",
+        "text": "`S.W/2`",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#79459a",
+        "readable": false
+      },
+      "t478": {
+        "pt": "p478",
+        "text": "Compara la primera y la última\ncolumna. ¿Por cuánto se multiplica\nla energía al triplicar la carga?\n¿Por qué cambia en la diagonal?",
+        "h": 2.95,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t479": {
+        "pt": "p479",
+        "text": "$Rf:S.σ(A)$          $Rd:S.u_x(B)$          $Ru:S.W/2$          T indica teoría y F, elementos finitos.",
+        "h": 2.95,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#79459a",
+        "readable": false
+      },
+      "t480": {
+        "pt": "p480",
+        "text": "%\nCarga: linspace(0,32,65)\nCasos: Fuerza/(1'kN)\nSeccion: transpose(Areas)/(1'mm^2)\nModulo: E_{b}/(1'MPa)\nLongitud: L/(1'mm)\nTe: (1000 ./Seccion)*Carga\nTd: Te*Longitud/Modulo\nTu: (500 ./Seccion)*(Carga.^2)*Longitud/Modulo\nFe: Rf/(1'MPa)\nFd: Rd/(1'mm)\nFu: Ru/(1'J)",
+        "h": 2.65,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": true,
+        "open": false
+      },
+      "t481": {
+        "pt": "p481",
+        "text": "A-CAD    /    LABORATORIO  01                         TRACCIÓN     /     3 DE 3",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t482": {
+        "pt": "p482",
+        "text": "¿Qué se mantiene y qué cambia?",
+        "h": 5,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": false
+      },
+      "t483": {
+        "pt": "p483",
+        "text": "07    DESCUBRE   /   Las líneas muestran la predicción analítica y los símbolos, las soluciones FEM.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t484": {
+        "pt": "p484",
+        "text": "Círculo   $Areas_(1)='mm^2$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#126aa5",
+        "readable": false
+      },
+      "t485": {
+        "pt": "p485",
+        "text": "Cuadrado   $Areas_(2)='mm^2$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#ba500e",
+        "readable": false
+      },
+      "t486": {
+        "pt": "p486",
+        "text": "Triángulo   $Areas_(3)='mm^2$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t487": {
+        "pt": "p487",
+        "text": "Lee las tres curvas",
+        "h": 3.6,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t488": {
+        "pt": "p488",
+        "text": "¿Por qué dos gráficas son rectas y la tercera\nes una parábola? Prueba una carga intermedia\nen la página 2 y comprueba dónde cae el punto.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t489": {
+        "pt": "p489",
+        "text": "Compara los tres casos de la diagonal.\nSi el esfuerzo y el alargamiento coinciden,\n¿qué explica la diferencia de energía?",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t490": {
+        "pt": "p490",
+        "text": "08    DISEÑA   /   ¿Cuál es la menor sección que cumple ambos límites?",
+        "h": 3.3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#ad4b09",
+        "readable": false
+      },
+      "t491": {
+        "pt": "p491",
+        "text": "Usa la barra inicial de 1 m y 200 GPa. Para 30 kN, admite como máximo 150 MPa y 0,6 mm de alargamiento.\nElige entre 100, 200 y 300 mm². ¿Por qué falla una opción aunque cumpla el límite de esfuerzo?",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t492": {
+        "pt": "p492",
+        "text": "Afina tu elección. Sustituye el área central por un valor entre 200 y 300 mm². Conserva la carga de 30 kN.\nComprueba ambas tablas y busca el área que alcanza exactamente el límite de alargamiento.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t493": {
+        "pt": "p493",
+        "text": "$P_{d}:30'kN$        $σ_{lim}:150'MPa$        $δ_{lim}:0.6'mm$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t494": {
+        "pt": "p494",
+        "text": "Por esfuerzo   $A_{s}:P_{d}/σ_{lim}'mm^2=$      Por alargamiento   $A_{u}:P_{d}*L/(E_{b}*δ_{lim})'mm^2=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": false
+      },
+      "t495": {
+        "pt": "p495",
+        "text": "Elige el mayor de los dos mínimos. Este ejercicio solo considera tracción axial elástica.",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      }
+    },
+    "splines": {},
+    "traces": {},
+    "cn": {
+      "V": 2,
+      "H": 1
+    },
+    "layers": {},
+    "curLayer": null,
     "calc": 2,
     "subs": 1,
     "decimal": ".",
-    "n": 200,
     "pts": {
       "p14": {
         "x": 33,
@@ -29,7 +714,7 @@
       },
       "p36": {
         "x": 144,
-        "y": -55,
+        "y": -54.99999999999997,
         "fixed": false,
         "auto": true,
         "txOnly": true
@@ -72,13 +757,6 @@
       "p66": {
         "x": 21,
         "y": -72,
-        "fixed": false,
-        "auto": true,
-        "txOnly": true
-      },
-      "p67": {
-        "x": 21,
-        "y": -80,
         "fixed": false,
         "auto": true,
         "txOnly": true
@@ -127,7 +805,7 @@
       },
       "p74": {
         "x": 21,
-        "y": -162,
+        "y": -160.36645649432535,
         "fixed": false,
         "auto": true,
         "txOnly": true
@@ -180,6 +858,321 @@
         "fixed": false,
         "auto": true,
         "txOnly": true
+      },
+      "p201": {
+        "x": 20.14703656998739,
+        "y": -42.33600252206809,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p205": {
+        "x": 126.46349306431274,
+        "y": -220.27225725094576,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p211": {
+        "x": 21.099936948297604,
+        "y": -82.2216897856242,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p213": {
+        "x": 126.46349306431274,
+        "y": -77.95807061790667,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p221": {
+        "auto": true,
+        "txOnly": true,
+        "fixed": false,
+        "x": 126.46349306431274,
+        "y": -139.27225725094576
+      },
+      "p222": {
+        "auto": true,
+        "txOnly": true,
+        "fixed": false,
+        "x": 126.46349306431274,
+        "y": -150.27225725094576
+      },
+      "p223": {
+        "auto": true,
+        "txOnly": true,
+        "fixed": false,
+        "x": 126.46349306431274,
+        "y": -172.27225725094576
+      },
+      "p224": {
+        "auto": true,
+        "txOnly": true,
+        "fixed": false,
+        "x": 126.46349306431274,
+        "y": -186.27225725094576
+      },
+      "p261": {
+        "x": 126.46349306431274,
+        "y": -201.0619798234552,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p263": {
+        "x": 126.46349306431274,
+        "y": -159.54274905422443,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p461": {
+        "x": 20,
+        "y": -295.4,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p462": {
+        "x": 20,
+        "y": -303.4,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p463": {
+        "x": 20,
+        "y": -315,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p464": {
+        "x": 20,
+        "y": -325,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p465": {
+        "x": 68,
+        "y": -325,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p466": {
+        "x": 20,
+        "y": -336,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p467": {
+        "x": 136,
+        "y": -336,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p468": {
+        "x": 136,
+        "y": -352,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p469": {
+        "x": 20,
+        "y": -381,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p470": {
+        "x": 20,
+        "y": -392,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p471": {
+        "x": 128,
+        "y": -392,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p472": {
+        "x": 128,
+        "y": -402,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p473": {
+        "x": 20,
+        "y": -440,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p474": {
+        "x": 128,
+        "y": -440,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p475": {
+        "x": 128,
+        "y": -450,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p476": {
+        "x": 20,
+        "y": -488,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p477": {
+        "x": 128,
+        "y": -488,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p478": {
+        "x": 128,
+        "y": -498,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p479": {
+        "x": 20,
+        "y": -525,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p480": {
+        "x": 20,
+        "y": -537,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p481": {
+        "x": 20,
+        "y": -574.8,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p482": {
+        "x": 20,
+        "y": -582.8,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p483": {
+        "x": 20,
+        "y": -595,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p484": {
+        "x": 20,
+        "y": -605,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p485": {
+        "x": 80,
+        "y": -605,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p486": {
+        "x": 140,
+        "y": -605,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p487": {
+        "x": 114,
+        "y": -686,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p488": {
+        "x": 114,
+        "y": -696,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p489": {
+        "x": 114,
+        "y": -717,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p490": {
+        "x": 20,
+        "y": -749,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p491": {
+        "x": 20,
+        "y": -759,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p492": {
+        "x": 20,
+        "y": -776,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p493": {
+        "x": 20,
+        "y": -792,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p494": {
+        "x": 20,
+        "y": -803,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p495": {
+        "x": 20,
+        "y": -818,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
       }
     },
     "lines": {
@@ -209,311 +1202,6 @@
       }
     },
     "circles": {},
-    "arcs": {},
-    "ellipses": {},
-    "texts": {
-      "t39": {
-        "pt": "p36",
-        "text": "$F=$",
-        "h": 3.7,
-        "ang": 0,
-        "anchor": "tc",
-        "color": "#ea580c",
-        "readable": true,
-        "vecOf": "l20",
-        "ref": "l20"
-      },
-      "t61": {
-        "pt": "p61",
-        "text": "A-CAD    /    LABORATORIO  01                                     MECÁNICA  ·  TRACCIÓN",
-        "h": 2.7,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#1469a4",
-        "readable": true
-      },
-      "t62": {
-        "pt": "p62",
-        "text": "¿Cuánto se alarga una barra?",
-        "h": 5.2,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t63": {
-        "pt": "p63",
-        "text": "Predice qué ocurre con el alargamiento y la energía si duplicas la fuerza.",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t64": {
-        "pt": "p64",
-        "text": "A",
-        "h": 3.2,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#1469a4",
-        "readable": true
-      },
-      "t65": {
-        "pt": "p65",
-        "text": "B",
-        "h": 3.2,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#1469a4",
-        "readable": true
-      },
-      "t66": {
-        "pt": "p66",
-        "text": "01    DATOS   /   Edita la flecha para cambiar la carga axial.",
-        "h": 3.1,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#1469a4",
-        "readable": true
-      },
-      "t67": {
-        "pt": "p67",
-        "text": "$E_{b}:200'GPa$        $A_{b}:100'mm^2$        $L:D1=$        $P:F=$",
-        "h": 3.2,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#1469a4",
-        "readable": true
-      },
-      "t68": {
-        "pt": "p68",
-        "text": "02    LEY DE HOOKE   /   Barra uniforme, elástica y con deformaciones pequeñas.",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#0b8063",
-        "readable": true
-      },
-      "t69": {
-        "pt": "p69",
-        "text": "Rigidez  $k:E_{b}*A_{b}/L'N/mm=$        Alargamiento  $δ:P/k'mm=$",
-        "h": 3.1,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t70": {
-        "pt": "p70",
-        "text": "Esfuerzo  $σ_{a}:P/A_{b}'MPa=$        Energía  $U:P*δ/2'J=$",
-        "h": 3.1,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t71": {
-        "pt": "p71",
-        "text": "03    ELEMENTOS FINITOS   /   Un elemento entre A y B",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#8653aa",
-        "readable": true
-      },
-      "t72": {
-        "pt": "p72",
-        "text": "$u:UnknownFun(Barras; [1'mm; 1'mm])$        $w:TestFun(u)$",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t73": {
-        "pt": "p73",
-        "text": "$Ec::int_(Barras) (E_{b}*A_{b}*ε(u)*ε(w)) == F*w(B)$",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t74": {
-        "pt": "p74",
-        "text": "$c1::u(A) == 0$        $c2::u_y(B) == 0$        B queda libre en dirección axial.",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t75": {
-        "pt": "p75",
-        "text": "$σ::E_{b}*ε(u)'MPa$        $W::int_(Barras) (E_{b}*A_{b}*ε(u)*ε(u))$",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t76": {
-        "pt": "p76",
-        "text": "$m:FEModel(Steady(Ec); [c1; c2]; [u(B); σ(A); W]; 1/10)$",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t77": {
-        "pt": "p77",
-        "text": "$S:femsolve(m)=$       Cuando S vale 1, compara con la ley de Hooke.",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      },
-      "t78": {
-        "pt": "p78",
-        "text": "04    RESULTADOS   /   Movimiento de B, esfuerzo y energía almacenada",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#0b8063",
-        "readable": true
-      },
-      "t79": {
-        "pt": "p79",
-        "text": "$S.u(B)='mm$         $S.σ(A)='MPa$         $S.W/2='J$",
-        "h": 3.5,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#0b8063",
-        "readable": true
-      },
-      "t80": {
-        "pt": "p80",
-        "text": "05    EXPERIMENTA",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "#b45309",
-        "readable": true
-      },
-      "t81": {
-        "pt": "p81",
-        "text": "Prueba 20 kN. ¿Qué se duplica y qué se cuadruplica?\nVuelve a 10 kN y duplica solo el área. Explica el cambio con la rigidez.\nLa flecha representa la carga. El dibujo conserva la longitud inicial.",
-        "h": 3,
-        "ang": 0,
-        "anchor": "tl",
-        "color": "auto",
-        "readable": true
-      }
-    },
-    "splines": {},
-    "traces": {},
-    "cons": {
-      "k22": {
-        "t": "H",
-        "refs": [
-          "l18"
-        ],
-        "n": 1
-      },
-      "k24": {
-        "t": "DIST",
-        "refs": [
-          "p14",
-          "p16"
-        ],
-        "v": 100,
-        "expr": "1000'mm",
-        "scale": 0.1,
-        "scaleExpr": "1/10",
-        "du": "mm",
-        "off": 11,
-        "name": "D1"
-      },
-      "k37": {
-        "t": "MID",
-        "refs": [
-          "p16",
-          "p17",
-          "p36"
-        ],
-        "hidden": true
-      },
-      "k38": {
-        "t": "DIST",
-        "refs": [
-          "p16",
-          "p17"
-        ],
-        "v": 22,
-        "hidden": true,
-        "vec": "l20",
-        "name": "F",
-        "expr": "10'kN",
-        "du": "kN",
-        "scale": 0.0022,
-        "scaleExpr": "2.2'mm/kN",
-        "srep": true
-      },
-      "k23": {
-        "t": "H",
-        "refs": [
-          "l20"
-        ],
-        "n": 2
-      }
-    },
-    "hatches": {
-      "h13": {
-        "ids": [
-          "l9",
-          "l10",
-          "l11",
-          "l12"
-        ],
-        "kind": "solid",
-        "color": "#6b7280",
-        "alpha": 0.25
-      },
-      "h28": {
-        "ids": [
-          "c26"
-        ],
-        "kind": "solid",
-        "color": "#ffffff",
-        "alpha": 1
-      },
-      "h31": {
-        "ids": [
-          "c29"
-        ],
-        "kind": "solid",
-        "color": "#ffffff",
-        "alpha": 1
-      },
-      "h34": {
-        "ids": [
-          "c32"
-        ],
-        "kind": "solid",
-        "color": "#ffffff",
-        "alpha": 1
-      }
-    },
-    "ltypes": {},
-    "cn": {
-      "V": 2,
-      "H": 1
-    },
-    "layers": {},
-    "curLayer": null,
     "dimText": true,
     "dimH": 3.7,
     "angles": "rad",
@@ -529,25 +1217,474 @@
     },
     "grps": {
       "g35": {
-        "name": "Barras"
+        "name": "Barra"
       }
     },
     "salidaFem": {
-      "firma": "8648b39e.4/4e641199.276/c1de9f5e.1a25/1ff3daa2.180",
+      "firma": "8648b39e.4/5b6b452e.275/590760b7.18c2/82baa9eb.13c",
       "valores": {
-        "r1_1": 0.4999999999999999,
-        "r1_2": 0,
-        "r2": 99.99999999999999,
-        "r3": 4.999999999999999
+        "r1": 0.5000000000000002,
+        "r2": 100,
+        "r3": 15
+      },
+      "metricas": {
+        "nodes": 2,
+        "elements": 1
       },
       "mapas": {
         "campos": {}
       }
+    },
+    "salidasFem": [
+      {
+        "firma": "8648b39e.4/5b6b452e.275/a6611c7e.18c2/4293f592.13c",
+        "valores": {
+          "r1": 0.3333333333333335,
+          "r2": 66.6666666666667,
+          "r3": 6.666666666666671
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5b6b452e.275/5f34c999.18c2/f304d7e1.13c",
+        "valores": {
+          "r1": 0.1666666666666668,
+          "r2": 33.33333333333335,
+          "r3": 1.666666666666668
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5b6b452e.275/ef704f02.18c2/f7c32802.13c",
+        "valores": {
+          "r1": 0.7500000000000002,
+          "r2": 150.0000000000001,
+          "r3": 22.5
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5b6b452e.275/feee720b.18c2/36aca7db.13c",
+        "valores": {
+          "r1": 0.5000000000000002,
+          "r2": 100,
+          "r3": 10
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5b6b452e.275/70f9180c.18c2/c7439408.13c",
+        "valores": {
+          "r1": 0.2500000000000001,
+          "r2": 50.00000000000002,
+          "r3": 2.500000000000001
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5b6b452e.275/bf4709e5.18c2/8ba34749.13c",
+        "valores": {
+          "r1": 1.5,
+          "r2": 300.0000000000001,
+          "r3": 45.00000000000001
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5b6b452e.275/7f274124.18c2/ab50a1c0.13c",
+        "valores": {
+          "r1": 1,
+          "r2": 200.0000000000001,
+          "r3": 20.00000000000001
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5b6b452e.275/ba3b27c3.18c2/1ab9b593.13c",
+        "valores": {
+          "r1": 0.5000000000000002,
+          "r2": 100,
+          "r3": 5.000000000000002
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5b6b452e.275/ecb2b1bb.1a49/1ff3daa2.180",
+        "valores": {
+          "r1_1": 0.5000000000000002,
+          "r1_2": 0,
+          "r2": 100,
+          "r3": 5.000000000000002
+        },
+        "metricas": {
+          "nodes": 2,
+          "elements": 1
+        },
+        "mapas": {
+          "campos": {}
+        }
+      }
+    ],
+    "graphs": {
+      "g850": {
+        "x": 20,
+        "y": -675,
+        "w": 86,
+        "h": 59,
+        "title": "Esfuerzo",
+        "n": 100,
+        "series": [
+          "Te_(1,:) vs Carga \"#126aa5 -\"",
+          "Fe_(1,:) vs Casos \"#126aa5 o\"",
+          "Te_(2,:) vs Carga \"#ba500e --\"",
+          "Fe_(2,:) vs Casos \"#ba500e s\"",
+          "Te_(3,:) vs Carga \"#087961 -.\"",
+          "Fe_(3,:) vs Casos \"#087961 ^\""
+        ],
+        "axes": {
+          "x1": {
+            "name": "Fuerza [kN]",
+            "scale": "lin",
+            "min": 0,
+            "max": 32,
+            "major": 8,
+            "minor": 0
+          },
+          "y1": {
+            "name": "MPa",
+            "scale": "lin",
+            "min": 0,
+            "max": null,
+            "major": null,
+            "minor": 0
+          }
+        }
+      },
+      "g851": {
+        "x": 112,
+        "y": -675,
+        "w": 86,
+        "h": 59,
+        "title": "Alargamiento",
+        "n": 100,
+        "series": [
+          "Td_(1,:) vs Carga \"#126aa5 -\"",
+          "Fd_(1,:) vs Casos \"#126aa5 o\"",
+          "Td_(2,:) vs Carga \"#ba500e --\"",
+          "Fd_(2,:) vs Casos \"#ba500e s\"",
+          "Td_(3,:) vs Carga \"#087961 -.\"",
+          "Fd_(3,:) vs Casos \"#087961 ^\""
+        ],
+        "axes": {
+          "x1": {
+            "name": "Fuerza [kN]",
+            "scale": "lin",
+            "min": 0,
+            "max": 32,
+            "major": 8,
+            "minor": 0
+          },
+          "y1": {
+            "name": "mm",
+            "scale": "lin",
+            "min": 0,
+            "max": null,
+            "major": null,
+            "minor": 0
+          }
+        }
+      },
+      "g852": {
+        "x": 20,
+        "y": -740,
+        "w": 86,
+        "h": 59,
+        "title": "Energía",
+        "n": 100,
+        "series": [
+          "Tu_(1,:) vs Carga \"#126aa5 -\"",
+          "Fu_(1,:) vs Casos \"#126aa5 o\"",
+          "Tu_(2,:) vs Carga \"#ba500e --\"",
+          "Fu_(2,:) vs Casos \"#ba500e s\"",
+          "Tu_(3,:) vs Carga \"#087961 -.\"",
+          "Fu_(3,:) vs Casos \"#087961 ^\""
+        ],
+        "axes": {
+          "x1": {
+            "name": "Fuerza [kN]",
+            "scale": "lin",
+            "min": 0,
+            "max": 32,
+            "major": 8,
+            "minor": 0
+          },
+          "y1": {
+            "name": "J",
+            "scale": "lin",
+            "min": 0,
+            "max": null,
+            "major": null,
+            "minor": 0
+          }
+        }
+      }
+    },
+    "tables": {
+      "tb800": {
+        "x": 20,
+        "y": -431,
+        "w": 96,
+        "h": 30,
+        "sz": 2.25,
+        "src": "S.σ(A)",
+        "zones": {
+          "body": {
+            "al": "c",
+            "b": false,
+            "font": "",
+            "fg": "",
+            "bg": "",
+            "bg2": "#edf7f6",
+            "k": 1.5
+          },
+          "header": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubL": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubR": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5"
+          },
+          "footer": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5",
+            "font": "",
+            "k": 1.5,
+            "fg": "",
+            "bg2": ""
+          }
+        },
+        "frame": {
+          "border": 1,
+          "inb": 1,
+          "inner": "hv",
+          "padx": 0.4,
+          "pady": 0.15
+        },
+        "rules": [],
+        "cells": [],
+        "header": "Fuerza",
+        "stubL": "transpose(Areas)",
+        "stubR": "",
+        "footer": "",
+        "caption": "",
+        "note": "",
+        "maxR": 0,
+        "maxC": 0,
+        "font": ""
+      },
+      "tb801": {
+        "x": 20,
+        "y": -479,
+        "w": 96,
+        "h": 30,
+        "sz": 2.25,
+        "src": "S.u_x(B)",
+        "zones": {
+          "body": {
+            "al": "c",
+            "b": false,
+            "font": "",
+            "fg": "",
+            "bg": "",
+            "bg2": "#edf7f6",
+            "k": 1.5
+          },
+          "header": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubL": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubR": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5"
+          },
+          "footer": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5",
+            "font": "",
+            "k": 1.5,
+            "fg": "",
+            "bg2": ""
+          }
+        },
+        "frame": {
+          "border": 1,
+          "inb": 1,
+          "inner": "hv",
+          "padx": 0.4,
+          "pady": 0.15
+        },
+        "rules": [],
+        "cells": [],
+        "header": "Fuerza",
+        "stubL": "transpose(Areas)",
+        "stubR": "",
+        "footer": "",
+        "caption": "",
+        "note": "",
+        "maxR": 0,
+        "maxC": 0,
+        "font": ""
+      },
+      "tb802": {
+        "x": 20,
+        "y": -527,
+        "w": 96,
+        "h": 30,
+        "sz": 2.25,
+        "src": "S.W/(2'J)",
+        "zones": {
+          "body": {
+            "al": "c",
+            "b": false,
+            "font": "",
+            "fg": "",
+            "bg": "",
+            "bg2": "#edf7f6",
+            "k": 1.5
+          },
+          "header": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubL": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubR": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5"
+          },
+          "footer": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5",
+            "font": "",
+            "k": 1.5,
+            "fg": "",
+            "bg2": ""
+          }
+        },
+        "frame": {
+          "border": 1,
+          "inb": 1,
+          "inner": "hv",
+          "padx": 0.4,
+          "pady": 0.15
+        },
+        "rules": [],
+        "cells": [],
+        "header": "Fuerza",
+        "stubL": "transpose(Areas)",
+        "stubR": "",
+        "footer": "",
+        "caption": "",
+        "note": "",
+        "maxR": 0,
+        "maxC": 0,
+        "font": ""
+      }
     }
-  },
-  "view": {
-    "texts": true,
-    "dims": true,
-    "cons": false
   }
 }
