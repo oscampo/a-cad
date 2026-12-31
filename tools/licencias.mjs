@@ -16,10 +16,13 @@ const NOTA = {
 el código de A-CAD es público y se compila con «npm run build» (https://github.com/oscampo/a-cad).
 Código fuente de la biblioteca: https://github.com/Salusoft89/planegcs y https://github.com/FreeCAD/FreeCAD (src/Mod/Sketcher/App/planegcs).
 PlaneGCS usa además Eigen (licencia MPL 2.0, código en https://eigen.tuxfamily.org) y Boost (licencia BSL 1.0, https://www.boost.org).`,
-  'replicad-opencascadejs': `Es Open CASCADE Technology (© Open Cascade SAS) compilado a WebAssembly, con licencia LGPL 2.1 y la excepción de Open CASCADE.
-A-CAD lo usa sin modificarlo, en un archivo .wasm aparte. Puedes cambiarlo por otra versión: el código de A-CAD es público y se compila
-con «npm run build» (https://github.com/oscampo/a-cad).
-Código fuente: https://github.com/sgenoud/replicad (packages/replicad-opencascadejs) y https://github.com/Open-Cascade-SAS/OCCT.`,
+  'replicad-opencascadejs': `Es Open CASCADE Technology 8.0.1 (© Open Cascade SAS) compilado a WebAssembly, con licencia LGPL 2.1 y la excepción de Open CASCADE 1.0.
+La compilación lleva parches de taucad/opencascade.js y funciones añadidas por replicad. A-CAD la usa tal como viene en npm, en un archivo
+.wasm aparte. Puedes cambiarla por otra versión: el código de A-CAD es público y se compila con «npm run build» (https://github.com/oscampo/a-cad).
+Código fuente exacto:
+- Open CASCADE: https://github.com/Open-Cascade-SAS/OCCT/tree/b8f597c677811d1f9f4d8a97f5ae2825c0353a42
+- Parches y compilación: https://github.com/taucad/opencascade.js/tree/v3.1.0
+- Funciones añadidas y receta: https://github.com/sgenoud/replicad/tree/5e4ad9bb5a35bb9ae0571e91c25fa1897ba0570c/packages/replicad-opencascadejs`,
 };
 
 export function licencias() {

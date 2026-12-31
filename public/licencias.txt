@@ -922,10 +922,13 @@ SOFTWARE.
 ======================================================================
 replicad-opencascadejs 1.2.1 · LGPL-2.1-only
 ----------------------------------------------------------------------
-Es Open CASCADE Technology (© Open Cascade SAS) compilado a WebAssembly, con licencia LGPL 2.1 y la excepción de Open CASCADE.
-A-CAD lo usa sin modificarlo, en un archivo .wasm aparte. Puedes cambiarlo por otra versión: el código de A-CAD es público y se compila
-con «npm run build» (https://github.com/oscampo/a-cad).
-Código fuente: https://github.com/sgenoud/replicad (packages/replicad-opencascadejs) y https://github.com/Open-Cascade-SAS/OCCT.
+Es Open CASCADE Technology 8.0.1 (© Open Cascade SAS) compilado a WebAssembly, con licencia LGPL 2.1 y la excepción de Open CASCADE 1.0.
+La compilación lleva parches de taucad/opencascade.js y funciones añadidas por replicad. A-CAD la usa tal como viene en npm, en un archivo
+.wasm aparte. Puedes cambiarla por otra versión: el código de A-CAD es público y se compila con «npm run build» (https://github.com/oscampo/a-cad).
+Código fuente exacto:
+- Open CASCADE: https://github.com/Open-Cascade-SAS/OCCT/tree/b8f597c677811d1f9f4d8a97f5ae2825c0353a42
+- Parches y compilación: https://github.com/taucad/opencascade.js/tree/v3.1.0
+- Funciones añadidas y receta: https://github.com/sgenoud/replicad/tree/5e4ad9bb5a35bb9ae0571e91c25fa1897ba0570c/packages/replicad-opencascadejs
 
 GNU LESSER GENERAL PUBLIC LICENSE
                        Version 2.1, February 1999
