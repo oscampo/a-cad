@@ -367,7 +367,11 @@ El paso «{0}» no existe o va después.	Step «{0}» does not exist or comes la
 «{0}» no se pudo construir.	«{0}» could not be built.
 El radio de «{0}» debe ser mayor que cero.	The radius of «{0}» must be greater than zero.
 Las líneas del perfil no forman una cadena.	The lines of the profile do not form a chain.
-El relleno necesita un contorno cerrado.	The fill needs a closed outline.
+El relleno necesita un contorno cerrado, que no se cruce ni se toque.	The fill needs a closed outline that does not cross or touch itself.
+El contorno del relleno se cruza o se toca a sí mismo.	The outline of the fill crosses or touches itself.
+El perfil está sobre el eje de giro y no genera nada.	The profile lies on the rotation axis and generates nothing.
+Este paso da una pieza que se cruza o se toca a sí misma.	This step gives a part that crosses or touches itself.
+El resultado de esta operación no es una pieza válida.	The result of this operation is not a valid part.
 La altura de la extrusión no puede ser cero.	The height of the extrusion cannot be zero.
 No se pudo construir el sólido de este paso.	The solid of this step could not be built.
 La operación entre estos cuerpos falló.	The operation between these bodies failed.

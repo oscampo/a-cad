@@ -62,4 +62,21 @@ const mal = (pasos, re) => assert.throws(() => r(pasos), (e) => re.test(e.messag
   const c = r(op('cortar', H, S)); assert.equal(c.dim, 2); assert.ok(!('vol' in c)); cerca(c.area, 60 * pi, 'superficie recortada'); cerca(r(op('restar', H, S)).area, 180 * pi, 'lo que queda fuera');
   mal(op('restar', S, G), /nada/); mal(op('cortar', S, T), /nada/); // solo se tocan
 }
+{ // un contorno que se cruza o se toca: el núcleo le daba un volumen creíble (50 mm³ al segundo)
+  for (const ps of [[[0, 0], [10, 10], [0, 10], [10, 0]], [[0, 0], [10, 10], [0, 10], [8, 0]], [[0, 0], [10, 0], [10, 10], [5, 0], [0, 10]], [[0, 0], [10, 0], [10, 5], [5, -0.001], [0, 5]], [[0, 0], [9, 0], [9, 9], [0, 9], [0, 0.5], [8, 0.5], [8, 8], [1, 8]], [[0, 0], [10, 0], [5, 5], [10, 10], [0, 10], [5, 5]], [[0, 0], [10, 0], [5, 0]]]) mal([ext('s', pol(ps), 5)], /se cruc|se cruza/);
+  mal([ext('s', { relleno: true, lineas: [['a', [0, 0], [10, 0]], ['b', [10, 0], [10, 3]], ['c', [10, 3], [0, 3], [5, -2]], ['d', [0, 3], [0, 0]]] }, 5)], /se cruza/);
+  cerca(r([ext('s', pol([[0, 0], [9, 0], [9, 9], [5, 2], [0, 9]]), 5)]).vol, 247.5, 'cóncavo, pero válido');
+  for (const h of [[[18, 2], [23, 2], [23, 7], [18, 7]], [[0, 5], [4, 5], [4, 9], [0, 9]], [[2, 2], [8, 8], [2, 8], [8, 2]]]) mal([ext('s', { ...pol([[0, 0], [20, 0], [20, 20], [0, 20]]), huecos: [{ lineas: pol(h).lineas.map(([n, a, b]) => ['h' + n, a, b]) }] }, 5)], /huecos/);
+}
+{ // una línea sobre el eje no genera superficie; con otra al lado, sí
+  const linea = (ps) => ({ lineas: ps.slice(1).map((b, i) => ['l' + i, ps[i], b]) });
+  mal(gira(linea([[0, 0], [10, 0]])), /no genera/); mal(gira(linea([[0, 0], [10, 0]]), pi), /no genera/);
+  cerca(r(gira(linea([[0, 0], [10, 0], [10, 3]]))).area, 9 * pi, 'solo el disco');
+}
+{ // arcos: el cruce con el eje se calcula exacto. Este se mete 0.05 mm, entre dos muestras de las que se usaban antes
+  const R0 = 100, h = R0 - 0.05, f = 2.8125 * pi / 180, P = (a) => [R0 * Math.cos(a), h + R0 * Math.sin(a)];
+  const arco = (a, m, b) => ({ relleno: true, lineas: [['arco', P(a), P(b), P(m)], ['cuerda', P(b), P(a)]] });
+  mal(gira(arco(pi + f / 2, 1.5 * pi + f / 2, 2 * pi + f / 2)), /cruza el eje/); mal(gira(arco(2 * pi + f / 2, 1.5 * pi + f / 2, pi + f / 2)), /cruza el eje/); // en los dos sentidos
+  assert.ok(r(gira(arco(f, pi / 2, pi - f))).vol > 0); assert.ok(r(gira(arco(pi - f, pi / 2, f))).vol > 0); // el resto de la circunferencia cruza, este arco no
+}
 console.log('ok  piezas de referencia');
