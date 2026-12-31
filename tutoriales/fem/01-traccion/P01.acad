@@ -1,0 +1,553 @@
+{
+  "app": "a-cad",
+  "version": "3.1.0",
+  "doc": {
+    "calc": 2,
+    "subs": 1,
+    "decimal": ".",
+    "n": 200,
+    "pts": {
+      "p14": {
+        "x": 33,
+        "y": -55,
+        "fixed": true,
+        "auto": false,
+        "name": "A"
+      },
+      "p16": {
+        "x": 133,
+        "y": -55,
+        "fixed": false,
+        "auto": false,
+        "name": "B"
+      },
+      "p17": {
+        "x": 155,
+        "y": -55,
+        "fixed": false,
+        "auto": false
+      },
+      "p36": {
+        "x": 144,
+        "y": -55,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p61": {
+        "x": 21,
+        "y": -16,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p62": {
+        "x": 21,
+        "y": -23,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p63": {
+        "x": 21,
+        "y": -34,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p64": {
+        "x": 29,
+        "y": -57,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p65": {
+        "x": 130,
+        "y": -57,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p66": {
+        "x": 21,
+        "y": -72,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p67": {
+        "x": 21,
+        "y": -80,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p68": {
+        "x": 21,
+        "y": -91,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p69": {
+        "x": 21,
+        "y": -100,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p70": {
+        "x": 21,
+        "y": -114,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p71": {
+        "x": 21,
+        "y": -129,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p72": {
+        "x": 21,
+        "y": -138,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p73": {
+        "x": 21,
+        "y": -151,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p74": {
+        "x": 21,
+        "y": -162,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p75": {
+        "x": 21,
+        "y": -173,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p76": {
+        "x": 21,
+        "y": -184,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p77": {
+        "x": 21,
+        "y": -202,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p78": {
+        "x": 21,
+        "y": -212,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p79": {
+        "x": 21,
+        "y": -221,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p80": {
+        "x": 21,
+        "y": -237,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p81": {
+        "x": 21,
+        "y": -245,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      }
+    },
+    "lines": {
+      "l18": {
+        "a": "p14",
+        "b": "p16",
+        "color": "#247398",
+        "w": 4,
+        "ltype": "continua",
+        "ls": 1,
+        "name": "AB",
+        "grp": "g35"
+      },
+      "l20": {
+        "a": "p16",
+        "b": "p17",
+        "color": "#ea580c",
+        "w": 2,
+        "ltype": "continua",
+        "ls": 1,
+        "vec": {
+          "rev": false,
+          "m": "p36",
+          "t": "t39",
+          "d": "k38"
+        }
+      }
+    },
+    "circles": {},
+    "arcs": {},
+    "ellipses": {},
+    "texts": {
+      "t39": {
+        "pt": "p36",
+        "text": "$F=$",
+        "h": 3.7,
+        "ang": 0,
+        "anchor": "tc",
+        "color": "#ea580c",
+        "readable": true,
+        "vecOf": "l20",
+        "ref": "l20"
+      },
+      "t61": {
+        "pt": "p61",
+        "text": "A-CAD    /    LABORATORIO  01                                     MECÁNICA  ·  TRACCIÓN",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t62": {
+        "pt": "p62",
+        "text": "¿Cuánto se alarga una barra?",
+        "h": 5.2,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t63": {
+        "pt": "p63",
+        "text": "Predice qué ocurre con el alargamiento y la energía si duplicas la fuerza.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t64": {
+        "pt": "p64",
+        "text": "A",
+        "h": 3.2,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t65": {
+        "pt": "p65",
+        "text": "B",
+        "h": 3.2,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t66": {
+        "pt": "p66",
+        "text": "01    DATOS   /   Edita la flecha para cambiar la carga axial.",
+        "h": 3.1,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t67": {
+        "pt": "p67",
+        "text": "$E_{b}:200'GPa$        $A_{b}:100'mm^2$        $L:D1=$        $P:F=$",
+        "h": 3.2,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": true
+      },
+      "t68": {
+        "pt": "p68",
+        "text": "02    LEY DE HOOKE   /   Barra uniforme, elástica y con deformaciones pequeñas.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#0b8063",
+        "readable": true
+      },
+      "t69": {
+        "pt": "p69",
+        "text": "Rigidez  $k:E_{b}*A_{b}/L'N/mm=$        Alargamiento  $δ:P/k'mm=$",
+        "h": 3.1,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t70": {
+        "pt": "p70",
+        "text": "Esfuerzo  $σ_{a}:P/A_{b}'MPa=$        Energía  $U:P*δ/2'J=$",
+        "h": 3.1,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t71": {
+        "pt": "p71",
+        "text": "03    ELEMENTOS FINITOS   /   Un elemento entre A y B",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#8653aa",
+        "readable": true
+      },
+      "t72": {
+        "pt": "p72",
+        "text": "$u:UnknownFun(Barras; [1'mm; 1'mm])$        $w:TestFun(u)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t73": {
+        "pt": "p73",
+        "text": "$Ec::int_(Barras) (E_{b}*A_{b}*ε(u)*ε(w)) == F*w(B)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t74": {
+        "pt": "p74",
+        "text": "$c1::u(A) == 0$        $c2::u_y(B) == 0$        B queda libre en dirección axial.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t75": {
+        "pt": "p75",
+        "text": "$σ::E_{b}*ε(u)'MPa$        $W::int_(Barras) (E_{b}*A_{b}*ε(u)*ε(u))$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t76": {
+        "pt": "p76",
+        "text": "$m:FEModel(Steady(Ec); [c1; c2]; [u(B); σ(A); W]; 1/10)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t77": {
+        "pt": "p77",
+        "text": "$S:femsolve(m)=$       Cuando S vale 1, compara con la ley de Hooke.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      },
+      "t78": {
+        "pt": "p78",
+        "text": "04    RESULTADOS   /   Movimiento de B, esfuerzo y energía almacenada",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#0b8063",
+        "readable": true
+      },
+      "t79": {
+        "pt": "p79",
+        "text": "$S.u(B)='mm$         $S.σ(A)='MPa$         $S.W/2='J$",
+        "h": 3.5,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#0b8063",
+        "readable": true
+      },
+      "t80": {
+        "pt": "p80",
+        "text": "05    EXPERIMENTA",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#b45309",
+        "readable": true
+      },
+      "t81": {
+        "pt": "p81",
+        "text": "Prueba 20 kN. ¿Qué se duplica y qué se cuadruplica?\nVuelve a 10 kN y duplica solo el área. Explica el cambio con la rigidez.\nLa flecha representa la carga. El dibujo conserva la longitud inicial.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": true
+      }
+    },
+    "splines": {},
+    "traces": {},
+    "cons": {
+      "k22": {
+        "t": "H",
+        "refs": [
+          "l18"
+        ],
+        "n": 1
+      },
+      "k24": {
+        "t": "DIST",
+        "refs": [
+          "p14",
+          "p16"
+        ],
+        "v": 100,
+        "expr": "1000'mm",
+        "scale": 0.1,
+        "scaleExpr": "1/10",
+        "du": "mm",
+        "off": 11,
+        "name": "D1"
+      },
+      "k37": {
+        "t": "MID",
+        "refs": [
+          "p16",
+          "p17",
+          "p36"
+        ],
+        "hidden": true
+      },
+      "k38": {
+        "t": "DIST",
+        "refs": [
+          "p16",
+          "p17"
+        ],
+        "v": 22,
+        "hidden": true,
+        "vec": "l20",
+        "name": "F",
+        "expr": "10'kN",
+        "du": "kN",
+        "scale": 0.0022,
+        "scaleExpr": "2.2'mm/kN",
+        "srep": true
+      },
+      "k23": {
+        "t": "H",
+        "refs": [
+          "l20"
+        ],
+        "n": 2
+      }
+    },
+    "hatches": {
+      "h13": {
+        "ids": [
+          "l9",
+          "l10",
+          "l11",
+          "l12"
+        ],
+        "kind": "solid",
+        "color": "#6b7280",
+        "alpha": 0.25
+      },
+      "h28": {
+        "ids": [
+          "c26"
+        ],
+        "kind": "solid",
+        "color": "#ffffff",
+        "alpha": 1
+      },
+      "h31": {
+        "ids": [
+          "c29"
+        ],
+        "kind": "solid",
+        "color": "#ffffff",
+        "alpha": 1
+      },
+      "h34": {
+        "ids": [
+          "c32"
+        ],
+        "kind": "solid",
+        "color": "#ffffff",
+        "alpha": 1
+      }
+    },
+    "ltypes": {},
+    "cn": {
+      "V": 2,
+      "H": 1
+    },
+    "layers": {},
+    "curLayer": null,
+    "dimText": true,
+    "dimH": 3.7,
+    "angles": "rad",
+    "page": {
+      "w": 215.9,
+      "h": 279.4,
+      "m": 14,
+      "x0": 0,
+      "y0": 0
+    },
+    "cnd": {
+      "D": 2
+    },
+    "grps": {
+      "g35": {
+        "name": "Barras"
+      }
+    },
+    "salidaFem": {
+      "firma": "8648b39e.4/4e641199.276/c1de9f5e.1a25/1ff3daa2.180",
+      "valores": {
+        "r1_1": 0.4999999999999999,
+        "r1_2": 0,
+        "r2": 99.99999999999999,
+        "r3": 4.999999999999999
+      },
+      "mapas": {
+        "campos": {}
+      }
+    }
+  },
+  "view": {
+    "texts": true,
+    "dims": true,
+    "cons": false
+  }
+}
