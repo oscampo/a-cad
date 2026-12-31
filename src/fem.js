@@ -21,7 +21,7 @@ function llamada(s) {
 // ---- 1. Expresiones. n: número; s: algo ya escrito en GetDP; l: un campo (o su derivada); + * ^; q: |a|^2; f: función; ?: elección; I: integral en una región; M: valor medido en un resultado
 // Cada una lleva d (su magnitud). El cero (z) vale con cualquier magnitud.
 const N = (v, d) => ({ k: 'n', v, d, z: v === 0 }), CERO = N(0), UNO = N(1), S = (s, d, mas) => ({ k: 's', s, d, ...mas });
-export const clave = (e) => e._c ?? (e._c = e.k === 'n' ? num(e.v) : e.k === 's' ? e.s : e.k === 'l' ? `<${e.u.n}.${e.op}${e.i ?? ''}${e.j ?? ''}.${e.dt}.${e.g ?? ''}${e.tan ? 't' : ''}>` : e.k === '^' ? `(${clave(e.a)})^${e.n}` : e.k === 'I' ? `I_${e.r}(${clave(e.a)})` : e.k === 'M' ? `M${e.id}` : e.k === 'f' ? `${e.f}(${e.a.map(clave).join()}|${e.tab ?? ''})` : e.k === 'q' ? `q(${clave(e.a)})` : `(${e.a.map(clave).join(e.k)})`);
+export const clave = (e) => e._c ?? (e._c = e.k === 'n' ? num(e.v) : e.k === 's' ? e.s : e.k === 'l' ? `<${e.u.n}.${e.op}${e.i ?? ''}${e.j ?? ''}.${e.dt}.${e.g ?? ''}>` : e.k === '^' ? `(${clave(e.a)})^${e.n}` : e.k === 'I' ? `I_${e.r}(${clave(e.a)})` : e.k === 'M' ? `M${e.id}` : e.k === 'f' ? `${e.f}(${e.a.map(clave).join()}|${e.tab ?? ''})` : e.k === 'q' ? `q(${clave(e.a)})` : `(${e.a.map(clave).join(e.k)})`);
 const suma = (...xs) => {
   const l = xs.flatMap((x) => (x.k === '+' ? x.a : [x])).filter((x) => !x.z); if (!l.length) return CERO;
   for (const x of l) if (!U.sameDim(x.d, l[0].d)) falla(`Una suma mezcla ${dimTxt(l[0].d)} con ${dimTxt(x.d)}. Revisa las unidades.`);
@@ -144,8 +144,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   // la derivada de una expresión por regla de la cadena: h(hoja) dice cuánto vale la de cada campo
   const cadena = (e, h, extra = []) => { const l = new Map(); hojas(e, (x) => l.set(clave(x), x)); return suma(...[...l].map(([c, x]) => por(der(e, c), h(x))), ...extra.map(([c, v]) => por(der(e, c), v))); };
   const nd = (ctx) => (ctx.r ? Math.min(esp, 3) : esp);
-  const dx = (e, j, tan = false) => cadena( // tan: solo se usa su parte a lo largo de la línea
-    e, (x) => (x.op !== 'v' ? falla('Una segunda derivada no va en la forma débil: intégrala por partes.') : x.g !== undefined || x.u.tipo === 'region' ? CERO : x.u.tipo === 'edge' ? falla('De una incógnita "edge" solo se puede pedir curl( ).') : { ...x, _c: undefined, op: 'g', j, ...(tan ? { tan } : {}), d: U.mulDim(x.d, dM, -1)}), [[`${C3[j]}[]`, UNO]]);
+  const dx = (e, j) => cadena(e, (x) => (x.op !== 'v' ? falla('Una segunda derivada no va en la forma débil: intégrala por partes.') : x.g !== undefined || x.u.tipo === 'region' ? CERO : x.u.tipo === 'edge' ? falla('De una incógnita "edge" solo se puede pedir curl( ).') : { ...x, _c: undefined, op: 'g', j, d: U.mulDim(x.d, dM, -1)}), [[`${C3[j]}[]`, UNO]]);
   const grad = (e, ctx) => ({ v: [0, 1, 2].slice(0, nd(ctx)).map((j) => { const r = dx(e, j); return r.z ? r : { ...r, d: U.mulDim(e.d, dM, -1) }; }), geo: true });
   const arista = (v) => { const x = []; v.forEach((e) => hojas(e, (l) => { if ((l.u.de ?? l.u).tipo === 'edge') x.push(l); })); return x; };
   const curl = (e) => {
@@ -156,7 +155,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   };
   const eps = (e, ctx) => { // deformación: barra (número), plano [εx; εy; γxy], espacio [εx; εy; εz; γyz; γxz; γxy]
     if (!e.v) falla('ε( ) se aplica a un vector, como el desplazamiento.');
-    const lin = !!ctx.r && reg(ctx.r).dim === 1, g = (i, j) => dx(e.v[i] ?? CERO, j, lin);
+    const g = (i, j) => dx(e.v[i] ?? CERO, j);
     if (ctx.r && reg(ctx.r).dim === 1) { const t = [0, 1, 2].slice(0, esp).map((i) => S(`Comp${C3[i]}[Tangent[]]`)); return { s: suma(...t.flatMap((a, i) => t.map((b, j) => por(a, b, g(i, j))))) }; }
     return { v: esp === 2 ? [g(0, 0), g(1, 1), suma(g(0, 1), g(1, 0))] : [g(0, 0), g(1, 1), g(2, 2), suma(g(1, 2), g(2, 1)), suma(g(0, 2), g(2, 0)), suma(g(0, 1), g(1, 0))] };
   };

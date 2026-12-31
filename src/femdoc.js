@@ -3,6 +3,7 @@ import * as X from './expr.js';
 import * as U from './units.js';
 import { textDefs } from './tvars.js';
 import { num, falla, ascii, verMapas, idDe } from './modelo.js';
+import { depende, pierdeEcuacion } from './traza.js';
 import { algun, hojas, usos, leeFem, proDe, clave, giros } from './fem.js';
 import { parteDe, forma } from './region.js';
 import { vecArrow } from './vectors.js';
@@ -188,14 +189,20 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
   const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
-  // En una línea de una superficie, GetDP solo da la parte de la pendiente a lo largo de la línea, y pierde sin avisar la que la atraviesa.
-  // Vale si la ecuación multiplica dos pendientes, como una película sobre el borde: ahí la normal no cuenta. l.tan: la pide ε( ) de una barra, que es solo a lo largo.
-  const corta = (r) => (l) => { const u = l.u.de ?? l.u; return (l.op === 'g' || l.op === 'c') && !l.tan && M.regs.get(r).dim === 1 && !u.regs.includes(r) && u.regs.some((q) => M.regs.get(q).dim === 2); };
-  const pierde = (r, u) => falla(`En «${r}», una línea de la superficie, no se conoce la pendiente de «${u.n}» que atraviesa la línea: el resultado saldría mal. Para el flujo total usa reaction( ), o la ecuación sin ese término.`);
+  // Un borde donde «u» no está declarada: traza.js dice qué se pierde ahí. Si u se declara también en la línea, como UnknownFun([Med; Der]; 1), su pendiente en ella es la de la línea.
+  const ajena = (r) => (l) => { const u = l.u.de ?? l.u; return !u.regs.includes(r) && u.regs.some((q) => M.regs.get(q).dim > M.regs.get(r).dim); };
+  const enBorde = new Map(), lugar = (r) => { if (!enBorde.has(r)) { const q = M.regs.get(r); enBorde.set(r, q.dim === 1 ? F.muestras(q.els) : [{ p: null, t: null }]); } return enBorde.get(r); };
+  const pierde = (r, l) => { const u = l.u.de ?? l.u; falla(u.tipo === 'edge' ? `En «${r}», GetDP solo conoce la parte de «${u.n}» a lo largo de la línea, y la fórmula usa la que la atraviesa: el resultado saldría mal.` : `En «${r}» no se conoce la pendiente de «${u.n}» que atraviesa la línea: el resultado saldría mal. Para el flujo total usa reaction( ), o la ecuación sin ese término.`); };
+  const porRegion = (r, l) => { const u = l.u.de ?? l.u; if (u.tipo === 'region' && ajena(r)(l)) falla(`«${u.n}» tiene un valor por región y no se conoce en «${r}», que es de otra dimensión. Usa una incógnita sin "region", con la condición ${u.n}(${u.regs[0]}) == const.`); };
   const deEc = new Set(M.sis.flatMap((x) => x.ter.map((t) => t.c)));
-  for (const { r, e } of usos(M)) if (!deEc.has(e)) hojas(e, (l) => { if (corta(r)(l)) pierde(r, l.u.de ?? l.u); });
-  for (const x of M.sis) for (const t of x.ter) if (t.p.r && !t.p.glob) { const de = corta(t.p.r), l = []; if (t.l) l.push(t.l); hojas(t.c, (y) => l.push(y)); const otra = l.find(de); if (de(t.w) ? !l.some((y) => y.op === 'g' || y.op === 'c') : otra) pierde(t.p.r, (otra ?? t.w).u.de ?? (otra ?? t.w).u); }
-  for (const { r, e } of usos(M)) if (M.regs.get(r).dim === 1) for (const u of M.campos) if (u.regs.every((q) => M.regs.get(q).dim === 2) && algun(e, (l) => (l.u.de ?? l.u) === u) && !F.dentro(M.regs.get(r).els, u.regs.flatMap((q) => M.regs.get(q).els))) falla(`No se puede integrar «${u.n}» en «${r}»: esa línea no está en la región de «${u.n}».`);
+  for (const { r, e } of usos(M)) { hojas(e, (l) => porRegion(r, l)); let l0 = null; hojas(e, (l) => { if (ajena(r)(l) && (l.op !== 'v' || l.u.tipo === 'edge')) l0 ??= l; }); if (l0 && !deEc.has(e) && M.regs.get(r).dim < 2 && depende(e, lugar(r), ajena(r), val)) pierde(r, l0); }
+  for (const x of M.sis) for (const r of new Set(x.ter.filter((t) => t.p.r && !t.p.glob && M.regs.get(t.p.r).dim < 2).map((t) => t.p.r))) {
+    const ter = x.ter.filter((t) => t.p.r === r && !t.p.glob); for (const t of ter) { porRegion(r, t.w); if (t.l) porRegion(r, t.l); }
+    const t = pierdeEcuacion(ter, lugar(r), ajena(r), val); if (t) { const l = []; if (t.l) l.push(t.l); hojas(t.c, (y) => l.push(y)); l.push(t.w); pierde(r, l.find((y) => ajena(r)(y) && (y.op !== 'v' || (y.u.de ?? y.u).tipo === 'edge')) ?? t.w); }
+  }
+  // Fuera de su región, GetDP toma una incógnita por 0 sin avisar. Un término propio en otra región la lleva hasta allá (sop).
+  const vive = (r, u) => { const q = M.regs.get(r); if (!q.dim) return true; const l = [...new Set([...u.regs, ...(u.sop ?? [])])].map((x) => M.regs.get(x)), mismos = new Set(l.filter((x) => x.dim === q.dim).flatMap((x) => x.els)), zonas = l.filter((x) => x.dim > q.dim).flatMap((x) => x.els); return q.els.every((el) => mismos.has(el) || (zonas.length && F.dentro([el], zonas))); };
+  for (const { r, e } of usos(M)) hojas(e, (l) => { const u = l.u.de ?? l.u; if (l.g === undefined && !vive(r, u)) falla(`«${u.n}» no se conoce en «${r}», que no es parte de su región: el resultado saldría mal.`); });
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {
     Object.assign(r, F.datos.get(r.n));

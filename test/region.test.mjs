@@ -93,7 +93,7 @@ t('la integral a lo largo de una linea de la superficie cubre esa linea, sin mas
     h.tx(`v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nT:UnknownFun(Sus; 1'K)\ns:TestFun(T)\nEt::int_(Sus) (grad(T)·grad(s)) == 0\nc1::v(Izq) == 0\nc2::T(Fin) == 0\nm:FEModel([Steady(Ec); Steady(Et)]; [c1; c2]; [v${linea ? `; int_(${linea}) (v)` : ''}])`); return sale(h).pro; };
   for (const l of ['Der', 'Corte']) { const p = pro(l); assert.match(p, new RegExp(`Mide_v = Region\\[\\{Sop_v, ${l}\\}\\]`)); assert.match(p, /Support Mide_v; Entity NodesOf\[Sop_v\]/); }
   for (const l of ['Izq', null]) assert.doesNotMatch(pro(l), /Mide_/, 'lo que ya estaba cubierto no cambia');
-  assert.throws(() => pro('Fuera'), /no está en la región/);
+  assert.throws(() => pro('Fuera'), /no es parte de su región/);
 });
 t('una incognita de superficie en la ecuacion de una linea, resuelta en otro paso, no se toma por 0', () => {
   const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', arr: 'Arr' }));
@@ -105,6 +105,20 @@ t('la pendiente que atraviesa una linea de la superficie no se conoce: se rechaz
     h.tx(`L_{o}:1'm\nv:UnknownFun(Med; 1)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w))${mas} == 0\nc1::v(Izq) == 0\nm:FEModel(Steady(Ec); [c1]; [v${res}])`); return sale(h).pro; };
   for (const [m, r] of [['', '; int_(Der) ((grad(v))_x)'], ['', '; int_(Der) (norm(grad(v)))'], ['-int_(Der) ((grad(v))_x*w)', ''], ['+int_(Der) (v*(grad(w))_x)', '']]) assert.throws(() => caso(m, r), /atraviesa la línea/, m + r);
   assert.match(caso('+int_(Der) (L_{o}*grad(v)·grad(w))', '; int_(Med) ((grad(v))_x/L_{o})'), /In Der/, 'una pelicula sobre el borde vale');
+});
+t('en una linea se acepta la formula que solo usa la pendiente a lo largo, en rectas y arcos', () => {
+  const caso = (mas, res = 'v', v = '1') => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', arr: 'Arr' })); h.ci(5, 5, 2, 'Aro'); h.pt(5, 5, 'O');
+    h.tx(`L_{o}:1'm\nv:UnknownFun(Med; ${v})\nw:TestFun(v)\nEc::int_(Med) (${v === '1' ? 'grad(v)·grad(w)' : 'v*w/L_{o}^2'})${mas} == int_(Med) (w/L_{o}^2)\n${v === '1' ? 'c1::v(Izq) == 0\n' : ''}m:FEModel(Steady(Ec); [${v === '1' ? 'c1' : ''}]; [${res}]; 1; O)`); return sale(h).pro; };
+  const gx = '(grad(v))_x', gy = '(grad(v))_y', wx = '(grad(w))_x', wy = '(grad(w))_y';
+  for (const [m, r] of [[`+int_(Der) (L_{o}*${gx}*${wy})`], [`+int_(Der) (L_{o}*${gx}*${wx})`], [`+int_(Aro) (L_{o}*(${gx}*${wx}+2*${gy}*${wy}))`], ['', `int_(Der) (${gx})`], ['', `int_(Aro) (x*${gx}+y*${gy})`]]) assert.throws(() => caso(m, r), /atraviesa la línea/, m + r);
+  for (const [m, r] of [[`+int_(Der) (L_{o}*${gy}*${wy})`], [`+int_(Aro) (L_{o}*grad(v)·grad(w))`], [`+int_(Der) (${gy}*w)`], ['', `int_(Arr) (${gx})`], ['', `int_(Aro) (x*${gy}-y*${gx})`]]) assert.ok(caso(m, r), m + r);
+  assert.throws(() => caso('', 'int_(Arr) (v)', '1; "region"'), /un valor por región/); assert.throws(() => caso('+int_(Arr) (v*w/L_{o})', 'v', '1; "region"'), /un valor por región/);
+});
+t('una incognita usada en otra superficie donde no vive no se toma por 0', () => {
+  const caso = (eb, res) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { der: 'Medio' })); h.ha('Sus', h.rect(10, 0, 20, 10));
+    h.tx(`L_{o}:1'm\nv:UnknownFun(Med; 1)\nw:TestFun(v)\nu:UnknownFun(Sus; 1)\nz:TestFun(u)\nEa::int_(Med) (v*w) == int_(Med) (3*w)\nEb::int_(Sus) (u*z) == ${eb}\nm:FEModel([Steady(Ea); Steady(Eb)]; []; [${res}])`); return sale(h).pro; };
+  assert.throws(() => caso('int_(Sus) (v*z)', 'u'), /no es parte de su región/); assert.throws(() => caso('int_(Sus) (2*z)', 'int_(Sus) (v)'), /no es parte de su región/);
+  assert.ok(caso('int_(Medio) (L_{o}*v*z)', 'int_(Medio) (v)'));
 });
 t('un valor en un punto de una linea se busca en las lineas, y uno de la superficie sigue igual', () => {
   const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo' })); h.pt(5, 0, 'Q');
