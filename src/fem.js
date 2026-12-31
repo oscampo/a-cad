@@ -21,7 +21,7 @@ function llamada(s) {
 // ---- 1. Expresiones. n: número; s: algo ya escrito en GetDP; l: un campo (o su derivada); + * ^; q: |a|^2; f: función; ?: elección; I: integral en una región; M: valor medido en un resultado
 // Cada una lleva d (su magnitud). El cero (z) vale con cualquier magnitud.
 const N = (v, d) => ({ k: 'n', v, d, z: v === 0 }), CERO = N(0), UNO = N(1), S = (s, d, mas) => ({ k: 's', s, d, ...mas });
-export const clave = (e) => e._c ?? (e._c = e.k === 'n' ? num(e.v) : e.k === 's' ? e.s : e.k === 'l' ? `<${e.u.n}.${e.op}${e.i ?? ''}${e.j ?? ''}.${e.dt}.${e.g ?? ''}>` : e.k === '^' ? `(${clave(e.a)})^${e.n}` : e.k === 'I' ? `I_${e.r}(${clave(e.a)})` : e.k === 'M' ? `M${e.id}` : e.k === 'f' ? `${e.f}(${e.a.map(clave).join()}|${e.tab ?? ''})` : e.k === 'q' ? `q(${clave(e.a)})` : `(${e.a.map(clave).join(e.k)})`);
+export const clave = (e) => e._c ?? (e._c = e.k === 'n' ? num(e.v) : e.k === 's' ? e.s : e.k === 'l' ? `<${e.u.n}.${e.op}${e.i ?? ''}${e.j ?? ''}.${e.dt}.${e.g ?? ''}${e.tan ? 't' : ''}>` : e.k === '^' ? `(${clave(e.a)})^${e.n}` : e.k === 'I' ? `I_${e.r}(${clave(e.a)})` : e.k === 'M' ? `M${e.id}` : e.k === 'f' ? `${e.f}(${e.a.map(clave).join()}|${e.tab ?? ''})` : e.k === 'q' ? `q(${clave(e.a)})` : `(${e.a.map(clave).join(e.k)})`);
 const suma = (...xs) => {
   const l = xs.flatMap((x) => (x.k === '+' ? x.a : [x])).filter((x) => !x.z); if (!l.length) return CERO;
   for (const x of l) if (!U.sameDim(x.d, l[0].d)) falla(`Una suma mezcla ${dimTxt(l[0].d)} con ${dimTxt(x.d)}. Revisa las unidades.`);
@@ -38,8 +38,17 @@ const por = (...xs) => {
 const men = (x) => por(N(-1), x);
 const pot = (a, n) => (n === 0 ? UNO : n === 1 ? a : a.z ? (n > 0 ? CERO : falla('Una división por cero.')) : a.k === 'n' ? N(a.v ** n, U.powDim(a.d, n)) : a.k === '^' && Number.isInteger(n) ? pot(a.a, a.n * n) : a.k === '^' && a.n === 0.5 && n === 2 ? a.a : a.k === '*' && (Number.isInteger(n)) ? por(...a.a.map((x) => pot(x, n))) : { k: '^', a, n, d: U.powDim(a.d, n) });
 const fun = (f, a, d, mas) => ({ k: 'f', f, a, d, ...mas });
-const hojas = (e, f) => { if (e.k === 'l') f(e); else if (Array.isArray(e.a)) e.a.forEach((x) => hojas(x, f)); else if (e.a) hojas(e.a, f); };
+export const hojas = (e, f) => { if (e.k === 'l') f(e); else if (Array.isArray(e.a)) e.a.forEach((x) => hojas(x, f)); else if (e.a) hojas(e.a, f); };
 export const algun = (e, p) => { let r = false; hojas(e, (l) => { r ||= p(l); }); return r; };
+const todas = (e) => (e.s ? [e.s] : e.v ?? e.m.flat());
+// dónde se usa el valor de cada expresión: resultados (integral, máximo, punto, mapa) y coeficientes de las ecuaciones
+export const usos = (M) => {
+  const o = [], pon = (r, e) => { if (r && e && !e.z) o.push({ r, e }); };
+  for (const m of M.medidas) { if (m.tipo === 'int') pon(m.r, m.a); for (const y of m.l ?? []) for (const e of todas(y.e.k ? { s: y.e } : y.e)) pon(y.r, e); }
+  for (const r of M.res) for (const y of r.l) for (const e of todas(y.e)) pon(y.r, e);
+  for (const x of M.sis) for (const t of x.ter) if (t.p.r && !t.p.glob) pon(t.p.r, t.c);
+  return o;
+};
 const complejo = (e) => (e.k === 's' ? !!e.cx : Array.isArray(e.a) ? e.a.some(complejo) : e.a ? complejo(e.a) : false);
 const mod2 = (e) => (e.k === '*' ? por(...e.a.map(mod2)) : e.k === 'n' ? pot(e, 2) : e.z ? CERO : { k: 'q', a: e, d: U.powDim(e.d, 2) });
 const RAIZ = (a) => (a.k === 'q' ? raizQ(a) : a.k === '*' && a.a.every((x) => x.k === 'q' || (x.k === 'n' && x.v >= 0)) ? por(...a.a.map((x) => (x.k === 'n' ? N(Math.sqrt(x.v)) : raizQ(x)))) : pot(a, 0.5)), raizQ = (a) => ({ k: '^', a, n: 0.5, d: U.powDim(a.d, 0.5) });
@@ -135,7 +144,8 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   // la derivada de una expresión por regla de la cadena: h(hoja) dice cuánto vale la de cada campo
   const cadena = (e, h, extra = []) => { const l = new Map(); hojas(e, (x) => l.set(clave(x), x)); return suma(...[...l].map(([c, x]) => por(der(e, c), h(x))), ...extra.map(([c, v]) => por(der(e, c), v))); };
   const nd = (ctx) => (ctx.r ? Math.min(esp, 3) : esp);
-  const dx = (e, j) => cadena(e, (x) => (x.op !== 'v' ? falla('Una segunda derivada no va en la forma débil: intégrala por partes.') : x.g !== undefined || x.u.tipo === 'region' ? CERO : x.u.tipo === 'edge' ? falla('De una incógnita "edge" solo se puede pedir curl( ).') : { ...x, _c: undefined, op: 'g', j, d: U.mulDim(x.d, dM, -1)}), [[`${C3[j]}[]`, UNO]]);
+  const dx = (e, j, tan = false) => cadena( // tan: solo se usa su parte a lo largo de la línea
+    e, (x) => (x.op !== 'v' ? falla('Una segunda derivada no va en la forma débil: intégrala por partes.') : x.g !== undefined || x.u.tipo === 'region' ? CERO : x.u.tipo === 'edge' ? falla('De una incógnita "edge" solo se puede pedir curl( ).') : { ...x, _c: undefined, op: 'g', j, ...(tan ? { tan } : {}), d: U.mulDim(x.d, dM, -1)}), [[`${C3[j]}[]`, UNO]]);
   const grad = (e, ctx) => ({ v: [0, 1, 2].slice(0, nd(ctx)).map((j) => { const r = dx(e, j); return r.z ? r : { ...r, d: U.mulDim(e.d, dM, -1) }; }), geo: true });
   const arista = (v) => { const x = []; v.forEach((e) => hojas(e, (l) => { if ((l.u.de ?? l.u).tipo === 'edge') x.push(l); })); return x; };
   const curl = (e) => {
@@ -146,7 +156,7 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   };
   const eps = (e, ctx) => { // deformación: barra (número), plano [εx; εy; γxy], espacio [εx; εy; εz; γyz; γxz; γxy]
     if (!e.v) falla('ε( ) se aplica a un vector, como el desplazamiento.');
-    const g = (i, j) => dx(e.v[i] ?? CERO, j);
+    const lin = !!ctx.r && reg(ctx.r).dim === 1, g = (i, j) => dx(e.v[i] ?? CERO, j, lin);
     if (ctx.r && reg(ctx.r).dim === 1) { const t = [0, 1, 2].slice(0, esp).map((i) => S(`Comp${C3[i]}[Tangent[]]`)); return { s: suma(...t.flatMap((a, i) => t.map((b, j) => por(a, b, g(i, j))))) }; }
     return { v: esp === 2 ? [g(0, 0), g(1, 1), suma(g(0, 1), g(1, 0))] : [g(0, 0), g(1, 1), g(2, 2), suma(g(1, 2), g(2, 1)), suma(g(0, 2), g(2, 0)), suma(g(0, 1), g(1, 0))] };
   };
@@ -247,7 +257,6 @@ export function leeFem({ cur, args, esp = 2, region, traslado, solo }) {
   }).replace(/\)_([xyz])(?![\p{L}\p{N}_])/gu, ')_(zzeje$1)');
   const conLugar = (a) => { if (Array.isArray(a)) a.forEach(conLugar); else if (a && typeof a === 'object') { const m = a.k === 'call' && /^zzlugar(\d+)$/.exec(a.f); if (m) a.f = lugares[m[1] - 1]; Object.values(a).forEach(conLugar); } return a; };
   const ast = (s) => { if (/[^:]:[^:]/.test(String(s))) falla(`«${String(s).trim()}» lleva «:»: el producto de esfuerzo y deformación se escribe con vectores, σ·ε(w).`); try { return conLugar(toAst(ejes(String(s)).replace(NU, (_, n, t) => `(${n}*${uni(sinP(t))})`).replace(XU, (_, n, t) => `${n}*${uni(sinP(t))}`).replace(/\\cdot\b/g, '*').replace(/\\times\b/g, '×').replace(/×/g, '*cruz_*').replace(/∇(?=\s*\()/g, 'grad').replace(/∇\s*([\p{L}][\p{L}\p{N}_{}]*)/gu, 'grad($1)').replace(/\\([A-Za-z]+)/g, '$1'))); } catch (e) { const m = /([\p{L}][\p{L}\p{N}_]*\{[^{}]*\})_([xyz])(?![\p{L}\p{N}_])/u.exec(s); return falla(m ? `La componente de un nombre con llaves se escribe con paréntesis: (${m[1]})_${m[2]}.` : `No puedo leer «${String(s).trim()}»: ${e.message}`); } };
-  const todas = (e) => (e.s ? [e.s] : e.v ?? e.m.flat());
   const conUnidad = (src, ctx) => { // «q::-k*grad(T)'W/m^2»: la unidad en que se pide el resultado
     const m = /^([\s\S]*[)\]}])\s*'\s*([^\s'()=]+|\([^'()=]+\))\s*$/.exec(src), e = m && ev(ast(m[1]), ctx);
     if (!m || !todas(e).some((x) => algun(x, () => true) || x.k === 'M' || (Array.isArray(x.a) && x.a.some((y) => y.k === 'M')))) return { e: ev(ast(src), ctx), un: null };
@@ -442,8 +451,9 @@ export function proDe(M, { nombre = 'modelo', K = ascii, datos = null, lit = {},
   const gr = Rs.map((r) => `${r.g} = Region[{${[].concat(r.id).join(', ')}}];`);
   // si una parte está repetida (un grupo y uno de sus miembros), van los números sin repetir: GetDP suma los valores en un punto una vez por cada aparición
   for (const u of campos) { u.sop = [...new Set([...u.regs, ...u.bordes, ...u.comps.flatMap((c) => [...(c?.glob ?? [])])])]; for (const x of sis) for (const t of x.ter) if (t.p.r && (t.w.u.de === u || t.l?.u === u)) u.sop.push(t.p.r); u.sop = [...new Set(u.sop)]; u.id = u.comps.find(Boolean).s; const ids = u.sop.flatMap((r) => reg(r).id), solos = [...new Set(ids)]; gr.push(`Sop_${u.id} = Region[{${(solos.length < ids.length ? solos : u.sop.map((r) => reg(r).g)).join(', ')}}];`); }
-  // Una integral a lo largo de una línea de la superficie donde vive «u»: su espacio tiene que cubrir esa línea, o GetDP la toma por 0 sin avisar. Las incógnitas siguen siendo las de Sop_: medir no cambia la solución.
-  for (const u of campos) { const l = new Set(medidas.filter((m) => m.tipo === 'int' && !u.sop.includes(m.r) && u.regs.some((r) => reg(r).dim > reg(m.r).dim) && algun(m.a, (x) => (x.u.de ?? x.u) === u)).map((m) => m.r)); u.mide = l; if (l.size) gr.push(`Mide_${u.id} = Region[{Sop_${u.id}, ${[...l].map((r) => reg(r).g).join(', ')}}];`); }
+  // Una incógnita de superficie usada en una línea suya, en un resultado o en la ecuación de otro paso: su espacio tiene que cubrir esa línea, o GetDP la toma por 0 sin avisar. Las incógnitas siguen siendo las de Sop_: medir no cambia la solución.
+  const lugares = usos(M);
+  for (const u of campos) { const l = new Set(lugares.filter(({ r, e }) => !u.sop.includes(r) && u.regs.some((q) => reg(q).dim > reg(r).dim) && algun(e, (x) => (x.u.de ?? x.u) === u)).map(({ r }) => r)); u.mide = l; if (l.size) gr.push(`Mide_${u.id} = Region[{Sop_${u.id}, ${[...l].map((r) => reg(r).g).join(', ')}}];`); }
   // valores únicos: dos partes que se tocan no pueden tener cada una el suyo
   for (const u of campos) for (const c of u.comps.filter(Boolean)) { const g = [...c.glob]; g.forEach((a, i) => g.slice(0, i).forEach((b) => { if (u.tipo === 'node' && reg(a).pts?.some((p) => reg(b).pts?.includes(p))) falla(`«${a}» y «${b}» se tocan: «${u.n}» no puede tener un valor propio en cada una. Únelas en una sola.`); })); if (g.length && u.tipo === 'node') gr.push(`Uno_${c.s} = Region[{${g.map((r) => reg(r).g).join(', ')}}];`); }
   for (const u of campos) if (u.regs.every((r) => reg(r).dim === 1)) { const l = [...new Set(giros(M, u).map((x) => x.id))]; if (l.length) gr.push(`Dos_${u.id} = Region[{${l.join(', ')}}];`); }

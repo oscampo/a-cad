@@ -115,6 +115,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ### Corregido
 - **Modelos, un valor en un punto de una línea**: si el modelo tenía también superficies, el valor en un punto de una incógnita que vive en una línea, como `S.T(B)`, daba 0 sin avisar. Los mapas y los máximos salían bien.
 - **Modelos, integral a lo largo de una línea**: `int_(Der) (v)` de una incógnita de una superficie daba 0 sin avisar, si `Der` no llevaba una condición. Una línea por fuera de la superficie da ahora un error.
+- **Modelos, pasos seguidos**: con `[Steady(Ea); Steady(Eb)]`, una incógnita de superficie de `Ea` usada en `Eb` en una línea valía 0 sin avisar.
+- **Modelos, pendiente en una línea de una superficie**: `int_(Der) ((grad(v))_x)`, en un resultado o en la ecuación, perdía sin avisar la parte que atraviesa la línea. Ahora da un error. Una película sobre el borde, `int_(Der) (k*grad(v)·grad(w))`, sigue igual.
 - **Modelos, barra en un borde periódico**: si una barra que solo resiste esfuerzo axial está en uno de los dos bordes, el otro lleva también un solo elemento. Antes el cálculo fallaba, o se perdían las divisiones pedidas en la pareja.
 - **Modelos, malla de un borde periódico**: `Divisions(8)` o un tamaño pedidos en uno de los dos bordes ya valen para la pareja. Antes se perdían sin avisar si el borde era el copiado. Pedir cantidades distintas en cada uno da un error.
 - **Modelos, línea vertical**: si el modelo era una sola línea vertical, el resultado en un punto, como `S.T(B)`, daba 0 sin avisar. Los mapas y los máximos salían bien.

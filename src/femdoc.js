@@ -3,7 +3,7 @@ import * as X from './expr.js';
 import * as U from './units.js';
 import { textDefs } from './tvars.js';
 import { num, falla, ascii, verMapas, idDe } from './modelo.js';
-import { algun, leeFem, proDe, clave, giros } from './fem.js';
+import { algun, hojas, usos, leeFem, proDe, clave, giros } from './fem.js';
 import { parteDe, forma } from './region.js';
 import { vecArrow } from './vectors.js';
 
@@ -188,7 +188,14 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
   const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
-  for (const m of M.medidas) if (m.tipo === 'int' && M.regs.get(m.r).dim === 1) for (const u of M.campos) if (u.regs.every((r) => M.regs.get(r).dim === 2) && algun(m.a, (l) => (l.u.de ?? l.u) === u) && !F.dentro(M.regs.get(m.r).els, u.regs.flatMap((r) => M.regs.get(r).els))) falla(`No se puede integrar «${u.n}» en «${m.r}»: esa línea no está en la región de «${u.n}».`);
+  // En una línea de una superficie, GetDP solo da la parte de la pendiente a lo largo de la línea, y pierde sin avisar la que la atraviesa.
+  // Vale si la ecuación multiplica dos pendientes, como una película sobre el borde: ahí la normal no cuenta. l.tan: la pide ε( ) de una barra, que es solo a lo largo.
+  const corta = (r) => (l) => { const u = l.u.de ?? l.u; return (l.op === 'g' || l.op === 'c') && !l.tan && M.regs.get(r).dim === 1 && !u.regs.includes(r) && u.regs.some((q) => M.regs.get(q).dim === 2); };
+  const pierde = (r, u) => falla(`En «${r}», una línea de la superficie, no se conoce la pendiente de «${u.n}» que atraviesa la línea: el resultado saldría mal. Para el flujo total usa reaction( ), o la ecuación sin ese término.`);
+  const deEc = new Set(M.sis.flatMap((x) => x.ter.map((t) => t.c)));
+  for (const { r, e } of usos(M)) if (!deEc.has(e)) hojas(e, (l) => { if (corta(r)(l)) pierde(r, l.u.de ?? l.u); });
+  for (const x of M.sis) for (const t of x.ter) if (t.p.r && !t.p.glob) { const de = corta(t.p.r), l = []; if (t.l) l.push(t.l); hojas(t.c, (y) => l.push(y)); const otra = l.find(de); if (de(t.w) ? !l.some((y) => y.op === 'g' || y.op === 'c') : otra) pierde(t.p.r, (otra ?? t.w).u.de ?? (otra ?? t.w).u); }
+  for (const { r, e } of usos(M)) if (M.regs.get(r).dim === 1) for (const u of M.campos) if (u.regs.every((q) => M.regs.get(q).dim === 2) && algun(e, (l) => (l.u.de ?? l.u) === u) && !F.dentro(M.regs.get(r).els, u.regs.flatMap((q) => M.regs.get(q).els))) falla(`No se puede integrar «${u.n}» en «${r}»: esa línea no está en la región de «${u.n}».`);
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {
     Object.assign(r, F.datos.get(r.n));

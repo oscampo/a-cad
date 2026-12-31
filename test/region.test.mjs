@@ -95,6 +95,17 @@ t('la integral a lo largo de una linea de la superficie cubre esa linea, sin mas
   for (const l of ['Izq', null]) assert.doesNotMatch(pro(l), /Mide_/, 'lo que ya estaba cubierto no cambia');
   assert.throws(() => pro('Fuera'), /no está en la región/);
 });
+t('una incognita de superficie en la ecuacion de una linea, resuelta en otro paso, no se toma por 0', () => {
+  const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', arr: 'Arr' }));
+  h.tx(`L_{o}:1'm\nv:UnknownFun(Med; 1)\nw:TestFun(v)\nβ:UnknownFun(Arr; 1)\nρ:TestFun(β)\nEa::int_(Med) (grad(v)·grad(w)) == int_(Med) (w/L_{o}^2)\nEb::int_(Arr) (grad(β)·grad(ρ)+β*ρ/L_{o}^2) == int_(Arr) (v*ρ/L_{o}^2)\nc1::v(Izq) == 0\nm:FEModel([Steady(Ea); Steady(Eb)]; [c1]; [β])`);
+  assert.match(sale(h).pro, /Mide_\w+ = Region\[\{Sop_\w+, Arr\}\]/);
+});
+t('la pendiente que atraviesa una linea de la superficie no se conoce: se rechaza', () => {
+  const caso = (mas, res) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der' }));
+    h.tx(`L_{o}:1'm\nv:UnknownFun(Med; 1)\nw:TestFun(v)\nEc::int_(Med) (grad(v)·grad(w))${mas} == 0\nc1::v(Izq) == 0\nm:FEModel(Steady(Ec); [c1]; [v${res}])`); return sale(h).pro; };
+  for (const [m, r] of [['', '; int_(Der) ((grad(v))_x)'], ['', '; int_(Der) (norm(grad(v)))'], ['-int_(Der) ((grad(v))_x*w)', ''], ['+int_(Der) (v*(grad(w))_x)', '']]) assert.throws(() => caso(m, r), /atraviesa la línea/, m + r);
+  assert.match(caso('+int_(Der) (L_{o}*grad(v)·grad(w))', '; int_(Med) ((grad(v))_x/L_{o})'), /In Der/, 'una pelicula sobre el borde vale');
+});
 t('un valor en un punto de una linea se busca en las lineas, y uno de la superficie sigue igual', () => {
   const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { izq: 'Izq', der: 'Der', ab: 'Abajo' })); h.pt(5, 0, 'Q');
   h.tx("v:UnknownFun(Med; 1'V)\nw:TestFun(v)\nT:UnknownFun(Abajo; 1'K)\ns:TestFun(T)\nq:3'(K/m^2)\nEc::int_(Med) (grad(v)·grad(w)) == 0\nEt::int_(Abajo) (grad(T)·grad(s)) == int_(Abajo) (q*s)\nc1::v(Izq) == 0\nc2::v(Der) == 1'V\nc3::T(Izq) == 0\nm:FEModel([Steady(Ec); Steady(Et)]; [c1; c2; c3]; [T(Q); v(Q)])".replace('T(Izq)', 'T(E)')); h.d.pts[Object.keys(h.d.pts).find((k) => h.d.pts[k].x === 0 && h.d.pts[k].y === 0)].name = 'E';

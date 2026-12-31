@@ -362,7 +362,7 @@ Nada está atado a una física: cambian las regiones, la unidad de la incógnita
 | Operadores | `grad(v)`, `curl(a)`, `ε(u)`, `deriv(T; t)`, `norm(…)` | `·` es el producto punto y `×` el producto cruz. `grad(v)` se dibuja ∇v. |
 | Condiciones | `v(Der) == 1'V`, `v(Der) == const` | `const` es un valor igual en todo el borde, que se calcula. `v(Arriba) == v(Abajo)` repite un borde en el otro. `T(Pieza; 0) == 293'K` es el valor inicial. |
 | Hasta el infinito | `Inf:InfiniteShell(Aro; 4'cm; 6'cm)` | Un relleno entre dos círculos con el mismo centro. Se usa como una región más. Los radios se comparan con el dibujo. |
-| Resultados | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` da el total que entra por un borde con valor fijo: la corriente, la carga, el calor o la fuerza. En una línea, `int_(Der) (v)` suma el valor de `v`; de `grad(v)` solo se conoce ahí la parte a lo largo de la línea: para lo que la atraviesa usa `reaction`. |
+| Resultados | `v`, `T(Q)`, `max(T)`, `reaction(v; Der)`, `int_(Pieza) (q)` | `reaction` da el total que entra por un borde con valor fijo: la corriente, la carga, el calor o la fuerza. En una línea, `int_(Der) (v)` suma el valor de `v`. La de `grad(v)` da un error, porque ahí no se conoce la parte que atraviesa la línea: para el flujo por un borde con valor fijo usa `reaction`. |
 
 El primer dato de `FEModel` dice cómo se resuelve. Siempre se escribe:
 

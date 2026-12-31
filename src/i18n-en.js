@@ -2757,6 +2757,7 @@ export const EN = {
   "Mesh(zona; tamaño)": "Mesh(region; size)",
   "femsolve(m) · femsolve(m; M1)": "femsolve(m) · femsolve(m; M1)",
   "Reintentar FEM": "Retry FEM",
+  "En «{0}», una línea de la superficie, no se conoce la pendiente de «{1}» que atraviesa la línea: el resultado saldría mal. Para el flujo total usa reaction( ), o la ecuación sin ese término.": "On «{0}», a line of the surface, the slope of «{1}» across the line is not known: the result would be wrong. For the total flux use reaction( ), or the equation without that term.",
   "«{0}» es parte de un borde periódico, y su pareja es una barra que solo resiste esfuerzo axial: los dos llevan un solo elemento.": "«{0}» is part of a periodic edge, and its pair is a bar that only resists axial force: both take a single element.",
   "No se puede integrar «{0}» en «{1}»: esa línea no está en la región de «{2}».": "«{0}» cannot be integrated on «{1}»: that line is not in the region of «{2}».",
   "«{0}» es parte de un borde periódico: lleva las mismas divisiones que su pareja, {1} y no {2}.": "«{0}» is part of a periodic edge: it takes the same divisions as its pair, {1} and not {2}.",
