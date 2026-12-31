@@ -9003,6 +9003,7 @@ async function boot() {
     setTimeout(() => { if (failList.at(-1) === n) { lastTry = { at: Date.now(), antes, intento }; noteFail(OOM_MSG); } }, 0); // si la accion no dio su propio aviso
   }); } catch (err) { toast('No cargó el solver: ' + err.message); }
   syncPanel(); updateButtons(); updateFree(); resize(); fem?.programar();
+  if (new URLSearchParams(location.search).has('nucleo3d')) import('./prueba3d.js').then((m) => m.prueba({ documento: () => doc, dibuja: draw })); // etapa 0 del 3D: solo con ?nucleo3d
   if (graphHold) toast(`La página se cerró al calcular una gráfica (avance ${Math.round((graphHold.p || 0) * 100)} %, ${Math.round((graphHold.ms || 0) / 100) / 10} s). Las gráficas quedan en pausa: toca una para calcularla.`);
   if (!Object.keys(doc.pts).length) fitView();
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !PREVIEW) { // una vista previa no registra el suyo: comparte el cache con el de la version real

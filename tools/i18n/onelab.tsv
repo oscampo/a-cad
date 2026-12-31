@@ -363,3 +363,16 @@ El for de un bloque que arma modelos recorre números.	The for of a block that b
 el bloque pide más de {0} soluciones. Divídelo o usa menos casos.	the block asks for more than {0} solutions. Split it or use fewer cases.
 «{0}» es el contador de un for: usa otro nombre.	«{0}» is the counter of a for: use another name.
 «{0}» ya es el nombre de una cota: usa otro nombre en el bloque.	«{0}» is already the name of a dimension: use another name in the block.
+El paso «{0}» no existe o va después.	Step «{0}» does not exist or comes later.
+«{0}» no se pudo construir.	«{0}» could not be built.
+El radio de «{0}» debe ser mayor que cero.	The radius of «{0}» must be greater than zero.
+Las líneas del perfil no forman una cadena.	The lines of the profile do not form a chain.
+El relleno necesita un contorno cerrado.	The fill needs a closed outline.
+La altura de la extrusión no puede ser cero.	The height of the extrusion cannot be zero.
+No se pudo construir el sólido de este paso.	The solid of this step could not be built.
+La operación entre estos cuerpos falló.	The operation between these bodies failed.
+El paso «{0}» está repetido.	Step «{0}» is repeated.
+El núcleo no pudo con este paso.	The kernel could not build this step.
+No hay un cuerpo «{0}».	There is no body «{0}».
+No se pudo iniciar el núcleo 3D.	The 3D kernel could not start.
+Este navegador no da WebGL.	This browser does not provide WebGL.

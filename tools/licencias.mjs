@@ -16,6 +16,10 @@ const NOTA = {
 el código de A-CAD es público y se compila con «npm run build» (https://github.com/oscampo/a-cad).
 Código fuente de la biblioteca: https://github.com/Salusoft89/planegcs y https://github.com/FreeCAD/FreeCAD (src/Mod/Sketcher/App/planegcs).
 PlaneGCS usa además Eigen (licencia MPL 2.0, código en https://eigen.tuxfamily.org) y Boost (licencia BSL 1.0, https://www.boost.org).`,
+  'replicad-opencascadejs': `Es Open CASCADE Technology (© Open Cascade SAS) compilado a WebAssembly, con licencia LGPL 2.1 y la excepción de Open CASCADE.
+A-CAD lo usa sin modificarlo, en un archivo .wasm aparte. Puedes cambiarlo por otra versión: el código de A-CAD es público y se compila
+con «npm run build» (https://github.com/oscampo/a-cad).
+Código fuente: https://github.com/sgenoud/replicad (packages/replicad-opencascadejs) y https://github.com/Open-Cascade-SAS/OCCT.`,
 };
 
 export function licencias() {
