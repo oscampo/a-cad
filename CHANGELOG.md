@@ -116,6 +116,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Modelos, cambiar lo que se pide**: al quitar un resultado de `FEModel`, una fórmula que lo leía daba un error interno. Ahora dice qué falta.
+- **Modelos, varios casos**: con dos índices, `S.u(B)` daba ⚠ cuando `u(B)` es un vector. Ahora da una matriz con un vector en cada posición.
 - **Modelos, espera del resultado**: una definición que usa una solución, como `a:S.W`, ya no muestra ⚠ mientras se calcula.
 - **Gráficas, soluciones con subíndice**: `Map(S_2.u)` y `Diagram(S_2.M)` no reconocían el nombre `S_2`.
 - **Diagram y Map en líneas**: el pico que cae dentro de un elemento se dibuja y se rotula completo, igual que lo da `max( )`. Antes, con más de 1000 elementos en el modelo, una viga de un solo elemento podía salir 16 % por debajo. Las mallas grandes ocupan menos en el dibujo guardado. Los resultados guardados se recalculan una vez.

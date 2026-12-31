@@ -273,7 +273,7 @@ function tokenize(src, vars = null, loose = false) {
       if (src[i + L] === '.' && vars?.[raw]?.gen?.numeric) {
         const m2 = femAttr(vars[raw].gen.f, src.slice(i + L + 1));
         if (m2) {
-          const n = L + 1 + m2.len, ex = vars[raw].gen.f[m2.k].mat && src.startsWith('_(', i + n) ? IDX_TAIL.exec(src.slice(i + n)) : null;
+          const n = L + 1 + m2.len, ex = (vars[raw].gen.f[m2.k].mat || vars[raw].gen.f[m2.k].cells) && src.startsWith('_(', i + n) ? IDX_TAIL.exec(src.slice(i + n)) : null;
           if (ex) toks.push({ t: 'idx', base: raw + '.' + m2.k, src: ex[0].slice(2, -1), i, j: i + n + ex[0].length }); else toks.push({ t: 'var', v: raw + '.' + m2.k, i, j: i + n });
           i += n + (ex ? ex[0].length : 0); continue;
         }
@@ -378,10 +378,17 @@ const TOKCHECK = ENV.ACAD_TOKCHECK === '1';
 export const setTokCache = (on) => { TOKCACHE_ON = !!on; TOK_CACHE.clear(); };
 const TOK_CACHE = new Map(), TOK_MAX = 5000;
 export const tokCacheStats = { hits: 0, misses: 0 };
+const firmas = new WeakMap(); // resultado de femsolve -> sus atributos y su forma
+const firmaRes = (g) => {
+  let r = firmas.get(g);
+  if (!r) firmas.set(g, r = JSON.stringify([g.k, g.dos, Object.entries(g.f).map(([k, v]) => [k, v.mat ? 1 : v.cells ? 2 : 0]), g.fem ? Object.keys(atributosDe(g)) : 0, Object.keys(g.campos ?? {})]));
+  return r;
+};
 const sigOf = (vars, k) => {
   if (!vars || !Object.prototype.hasOwnProperty.call(vars, k)) return 0;
   const v = vars[k];
   if (!v || typeof v !== 'object') return 1;
+  if (v.gen?.numeric) return firmaRes(v.gen); // «S.u(B)» se lee según lo que se pidió en FEModel, y eso puede cambiar
   return 1 | (v.fn ? 2 : 0) | (v.vec ? 4 : 0) | (v.mat ? 8 : 0) | (v.cells ? 16 : 0) | (v.loc ? 32 : 0) | (v.strs ? 64 : 0) | (v.gen ? 128 : 0) | (v.args ? 256 : 0) | (v.gen?.list ? 512 : 0);
 };
 function recordTokens(src, vars, loose) {
