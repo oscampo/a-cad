@@ -27,8 +27,8 @@ export function prueba({ documento, dibuja }) {
 #prueba3d canvas{display:block;width:100%;height:200px;margin:8px 0;background:#8882;border-radius:6px}#prueba3d button{min-height:40px;padding:0 12px;margin:3px 4px 3px 0}
 #prueba3d pre{white-space:pre-wrap;margin:8px 0 0;font:12px/1.45 ui-monospace,monospace}#prueba3d input{width:100%;min-height:32px}#prueba3d p{margin:6px 0}</style>
 <header><span>Prueba del núcleo 3D</span><button data-b="chico">Ocultar</button></header>
-<canvas></canvas><label><span data-t="da">Abertura: 7 mm</span><input type="range" min="6" max="9" step="0.05" value="7"></label>
-<p>1. Abre tu dibujo más pesado. 2. Corre la prueba (unos 50 s, sin cambiar de app). 3. Prepara el uso sin conexión.</p>
+<canvas></canvas><label><span data-t="da">Abertura: 7 mm</span><input type="range" min="6" max="9" step="0.05" value="7"></label><p data-t="err"></p>
+<p>1. Abre tu dibujo más pesado. 2. Corre la prueba (cerca de un minuto, sin cambiar de app). 3. Prepara el uso sin conexión.</p>
 <button data-b="corre">Correr la prueba</button><button data-b="guarda">Preparar sin conexión</button><button data-b="copia">Copiar resultados</button><button data-b="quita">Borrar lo guardado</button><pre></pre>`;
   document.body.append(caja0);
   const $ = (s) => caja0.querySelector(s), b = (n) => $(`[data-b=${n}]`), pre = $('pre');
@@ -42,7 +42,7 @@ export function prueba({ documento, dibuja }) {
   let perdidas = 0, oye = () => {}, encuadra = true;
   const vista = vista3d($('canvas'), { alPerder: () => { perdidas++; di('✗ Se perdió la vista 3D (memoria gráfica)'); } });
   vista.resalta('s1.tejido');
-  const nuevo = () => nucleo3d({ crear: () => new Worker(new URL('./nucleo3dworker.js', import.meta.url), { type: 'module' }), llega: (m, r) => { if (r.res?.tri) { vista.pon(r.res.tri, { encuadra }); encuadra = false; } oye(m, r); } });
+  const nuevo = () => nucleo3d({ crear: () => new Worker(new URL('./nucleo3dworker.js', import.meta.url), { type: 'module' }), llega: (m, r) => { if (r.res?.tri) { vista.pon(r.res.tri, { encuadra }); encuadra = false; } $('[data-t=err]').textContent = r.error ? '⚠ ' + r.error : ''; oye(m, r); } });
   let n = nuevo();
   const una = (receta) => new Promise((si, no) => { const t = performance.now(); oye = (_, r) => { if (!r.vigente) return; oye = () => {}; if (r.error) no(Error(r.error)); else si({ ...r.res, total: performance.now() - t }); }; n.olvida('m'); n.pide('m', receta); });
 
@@ -60,7 +60,7 @@ export function prueba({ documento, dibuja }) {
     { let t = performance.now(); for (let i = 0; i < 5; i++) dibuja(); di(`Redibujar la hoja: ${ms((performance.now() - t) / 5)}`); }
     va('cargar el núcleo'); n.cierra(); n = nuevo();
     const c = await una(camara(7));
-    di(`Cargar el núcleo: ${ms(c.carga)} · primera pieza: ${ms(c.ms)} · memoria: ${mb(c.mem)}`);
+    di(`Cargar el núcleo: ${ms(c.carga)} · primera pieza: ${ms(c.ms)} · memoria del núcleo: ${mb(c.mem)}`);
 
     va('nombres de caras');
     const mal = [];
@@ -89,12 +89,15 @@ export function prueba({ documento, dibuja }) {
     di(`Medida cambiando ${SEG} s: ${k.pedidas - antes.pedidas} cambios, ${hechas} piezas, ${k.saltadas - antes.saltadas} saltadas`);
     di(`  de pedir a ver: ${ms(cuantil(tarda, 0.5))} (95 %: ${ms(cuantil(tarda, 0.95))}, peor: ${ms(Math.max(...tarda))})`);
     di(`  entre piezas: ${ms(cuantil(huecos, 0.5))} (peor: ${ms(Math.max(...huecos))}) · cuadros: ${ms(cuantil(cuadros, 0.5))} (peor: ${ms(Math.max(...cuadros))}, hoja: ${ms(vista0)})`);
-    di(`  memoria: ${mb(mem0)} → ${mb(fin.mem)} · última pieza: ${cerca(fin.vol, VOL7) ? '✓' : '✗ ' + fin.vol} · con área mala: ${malas} · errores: ${errores} · cargas: ${k.cargas}`);
+    di(`  memoria del núcleo: ${mb(mem0)} → ${mb(fin.mem)} · última pieza: ${cerca(fin.vol, VOL7) ? '✓' : '✗ ' + fin.vol} · con área mala: ${malas} · errores: ${errores} · cargas: ${k.cargas}`);
     di(cuantil(tarda, 0.95) < 300 && !malas && !errores && cerca(fin.vol, VOL7) && fin.mem <= mem0 * 1.05 ? '  ✓ cumple (menos de 300 ms, memoria estable)' : '  ✗ NO cumple');
 
     for (const q of [25, 100, 225]) { va(`placa con ${q} agujeros`); encuadra = true; const r = await una(placa(q)), l = 10 * Math.ceil(Math.sqrt(q)) + 2; di(`Placa con ${q} agujeros: ${ms(r.ms)}, ${mb(r.mem)} ${cerca(r.vol, 8 * (l * l - q * 4 * pi)) ? '✓' : '✗'}`); }
-    va('cerrar y volver a cargar el núcleo'); n.cierra(); n = nuevo(); encuadra = true; const z = await una(camara(7));
-    di(`Cerrar y volver a cargar: ${ms(z.carga)}, ${mb(z.mem)}`);
+    va('alternar una pieza pesada y una sencilla');
+    { const pes = [], sen = [], m = []; let bien = true; for (let q = 0; q < 6; q++) { encuadra = true; const a = await una(placa(100, 2 + q / 100)); encuadra = true; const z = await una(camara(7 + q / 10)); pes.push(a.ms); sen.push(z.ms); m.push(z.mem); bien &&= cerca(z.caras.Tejido.area, pi * (7 + q / 10) ** 2 / 4); }
+      di(`Alternar pesada y sencilla, 6 veces: ${ms(cuantil(pes, 0.5))} y ${ms(cuantil(sen, 0.5))} · memoria del núcleo: ${mb(m[0])} → ${mb(m.at(-1))} ${bien && m.at(-1) <= m[0] * 1.05 ? '✓' : '✗'}`); }
+    { const cs = []; let z, bien = true; for (let q = 1; q <= 8; q++) { va(`cerrar y volver a cargar el núcleo, ${q} de 8`); n.cierra(); n = nuevo(); encuadra = true; z = await una(camara(7)); cs.push(z.carga); bien &&= cerca(z.vol, VOL7); }
+      di(`Cerrar y volver a cargar, 8 veces: ${ms(cuantil(cs, 0.5))} (peor: ${ms(Math.max(...cs))}), ${mb(z.mem)} ${bien ? '✓' : '✗'}`); }
     va(''); di(perdidas ? `✗ Vista 3D perdida ${perdidas} veces` : '✓ Terminó completa');
   }
   b('corre').onclick = async () => { b('corre').disabled = true; try { await corre(); } catch (e) { paso = ''; di('✗ ' + e.message); } b('corre').disabled = false; };

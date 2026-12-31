@@ -33,5 +33,17 @@ n.pide('m', rec(10)); responde(ws[0], { error: 'La altura…', paso: 's1' }); as
 n.pide('m', rec(11)); n.pide('m', rec(12)); ws[0].onerror({ message: 'memoria' }); assert.ok(ws[0].muerto); assert.equal(ws.length, 2);
 c = llegados.length; ws[0].onmessage({ data: { id: ws[1].recibe[0].id, res: 0 } }); assert.equal(llegados.length, c);
 responde(ws[1]); assert.deepEqual([llegados.at(-1)[1].res, llegados.at(-1)[1].vigente], [12, true]);
-n.pide('m', rec(13)); n.cierra(); assert.ok(ws[1].muerto);
+
+// la misma pieza después de una caída se puede pedir otra vez, pero no sin fin; un error de la pieza no se repite
+let w = () => ws.at(-1), k = ws.length;
+n.pide('g', rec(1)); responde(w(), { error: 'sin red', grave: true }); assert.equal(llegados.at(-1)[1].grave, true);
+n.pide('g', rec(1)); assert.equal(ws.length, k + 1); assert.ok(n.espera('g')); n.pide('g', rec(1)); assert.equal(w().recibe.length, 1);
+responde(w(), { error: 'sin red', grave: true }); n.pide('g', rec(1)); responde(w(), { error: 'sin red', grave: true });
+k = ws.length; n.pide('g', rec(1)); assert.equal(ws.length, k); // van tres: espera
+n.reintenta('g', rec(1)); assert.equal(ws.length, k + 1); responde(w()); assert.equal(llegados.at(-1)[1].res, 1);
+c = w().recibe.length; n.pide('g', rec(1)); assert.equal(w().recibe.length, c);
+n.pide('g', rec(2)); responde(w(), { error: 'La altura…', paso: 's1' }); c = w().recibe.length; n.pide('g', rec(2)); assert.equal(w().recibe.length, c);
+n.pide('g', rec(3)); responde(w(), { error: 'x', grave: true }); n.pide('g', rec(4)); responde(w()); assert.equal(llegados.at(-1)[1].res, 4); // otra medida siempre se intenta
+
+n.pide('m', rec(13)); n.cierra(); assert.ok(w().muerto);
 console.log('ok  cola del núcleo 3D');

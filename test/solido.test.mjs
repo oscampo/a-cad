@@ -54,6 +54,16 @@ export const camara = (Da) => ({ pasos: [
   assert.equal(largo, tri.t.length); assert.equal(tri.v.length, tri.n.length); assert.ok(tri.grupos.every(([, c, de]) => c > 0 && de.length));
   const [i0, c] = tri.grupos.find((x) => x[2].includes('s1.tejido')); for (let i = i0; i < i0 + c; i++) assert.ok(Math.abs(tri.v[tri.t[i] * 3]) < 1e-6); // el disco está en x = 0
 }
+{ // todo objeto del núcleo se suelta: los que quedan vivos no se ven en unas pocas piezas, pero en 30 s de cambios sumaron 20 MB
+  const vivos = [], { create } = Object;
+  Object.create = (p, d) => { const x = d === undefined ? create(p) : create(p, d); if (d && !Object.hasOwn(d, 'constructor') && typeof p?.isDeleted === 'function') vivos.push([x, Error().stack.split('\n').find((l) => /solido\.js/.test(l))?.trim()]); return x; };
+  const cil = (id, c, a) => ({ id, op: 'extruir', perfil: c, a });
+  try {
+    resuelve(OC, camara(7)); resuelve(OC, { pasos: [{ id: 'g', op: 'girar', perfil: caja(9, 4), eje: [[0, 0], [1, 0]], ang: 1 }, cil('t', { ...circ(20), huecos: [{ circulo: ['h', [0, 0], 9] }] }, 5), { id: 'c', op: 'cortar', a: 'g', b: 't' }] });
+    assert.throws(() => r([cil('a', circ(5), 10), cil('b', circ(9), 10), { id: 'x', op: 'restar', a: 'a', b: 'b' }]), /nada/);
+  } finally { Object.create = create; }
+  assert.ok(vivos.length > 300, 'se están contando'); assert.deepEqual([...new Set(vivos.filter(([x]) => !x.isDeleted()).map(([, de]) => de))], []);
+}
 { // rehacer muchas veces no acumula memoria
   for (let i = 0; i < 40; i++) resuelve(OC, camara(6 + i / 20)); const m = OC.wasmMemory.buffer.byteLength; for (let i = 0; i < 160; i++) resuelve(OC, camara(6 + i / 80)); assert.equal(OC.wasmMemory.buffer.byteLength, m);
 }
