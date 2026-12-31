@@ -203,11 +203,10 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
   });
   // ¿Está toda la línea en el borde o adentro de esos rellenos?
   const dentro = (lin, zonas) => lin.every((e) => porEl.get(e).every(({ c }) => S.some((s) => zonas.includes(s.h) && (C[c].S?.has(s) || s.lz.some((l) => l.ps.some((x) => x.c === c))))));
-  // Puntos de unas líneas, como los ve GetDP (en m, desde el origen), y su dirección: el medio de una recta, y cinco en una curva
+  // Puntos de unas líneas, como los ve GetDP (en m, desde el origen), y su dirección. En sitios sin simetría: en el medio o en un extremo, un factor como y^2 puede valer 0
   const muestras = (els) => els.flatMap((id) => porEl.get(id).flatMap(({ c }) => {
     const { a, b, tipo, ta, tb } = C[c], e = E.get(C[c].el), de = (p, q, m) => { const L = Math.hypot(q.x - p.x, q.y - p.y); return { p: [...co(m), 0].slice(0, 3).map(Number), t: [(q.x - p.x) / L, (q.y - p.y) / L, 0] }; };
-    if (tipo === 'Line') return [de(V[a], V[b], { x: (V[a].x + V[b].x) / 2, y: (V[a].y + V[b].y) / 2 })];
-    return [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => { const t = ta + f * (tb - ta), h = 1e-5 * (tb - ta); return de(e.en(t - h), e.en(t + h), e.en(t)); });
+    return [0.0731, 0.2893, 0.4519, 0.6637, 0.8971].map((f) => { if (tipo === 'Line') return de(V[a], V[b], { x: V[a].x + f * (V[b].x - V[a].x), y: V[a].y + f * (V[b].y - V[a].y) }); const t = ta + f * (tb - ta), h = 1e-5 * (tb - ta); return de(e.en(t - h), e.en(t + h), e.en(t)); });
   }));
   return { geo, dentro, muestras, estimacion, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }

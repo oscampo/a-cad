@@ -200,8 +200,8 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
     const ter = x.ter.filter((t) => t.p.r === r && !t.p.glob); for (const t of ter) { porRegion(r, t.w); if (t.l) porRegion(r, t.l); }
     const t = pierdeEcuacion(ter, lugar(r), ajena(r), val); if (t) { const l = []; if (t.l) l.push(t.l); hojas(t.c, (y) => l.push(y)); l.push(t.w); pierde(r, l.find((y) => ajena(r)(y) && (y.op !== 'v' || (y.u.de ?? y.u).tipo === 'edge')) ?? t.w); }
   }
-  // Fuera de su región, GetDP toma una incógnita por 0 sin avisar. Un término propio en otra región la lleva hasta allá (sop).
-  const vive = (r, u) => { const q = M.regs.get(r); if (!q.dim) return true; const l = [...new Set([...u.regs, ...(u.sop ?? [])])].map((x) => M.regs.get(x)), mismos = new Set(l.filter((x) => x.dim === q.dim).flatMap((x) => x.els)), zonas = l.filter((x) => x.dim > q.dim).flatMap((x) => x.els); return q.els.every((el) => mismos.has(el) || (zonas.length && F.dentro([el], zonas))); };
+  // Fuera de su región, GetDP toma una incógnita por 0 sin avisar. Un término de su propia ecuación en otra región la lleva hasta allá.
+  const vive = (r, u) => { const q = M.regs.get(r); if (!q.dim) return true; const l = [...new Set([...u.regs, ...M.sis.flatMap((x) => x.ter.filter((t) => t.p.r && ((t.w.u.de ?? t.w.u) === u || t.l?.u === u)).map((t) => t.p.r))])].map((x) => M.regs.get(x)), mismos = new Set(l.filter((x) => x.dim === q.dim).flatMap((x) => x.els)), zonas = l.filter((x) => x.dim > q.dim).flatMap((x) => x.els); return q.els.every((el) => mismos.has(el) || (zonas.length && F.dentro([el], zonas))); };
   for (const { r, e } of usos(M)) hojas(e, (l) => { const u = l.u.de ?? l.u; if (l.g === undefined && !vive(r, u)) falla(`«${u.n}» no se conoce en «${r}», que no es parte de su región: el resultado saldría mal.`); });
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {

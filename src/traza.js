@@ -1,46 +1,59 @@
 // Lo que GetDP no conoce de una incógnita en un borde. En una línea de una superficie solo da la derivada a lo largo de la línea: la que la
 // atraviesa vale 0 sin avisar. De una incógnita "edge" pasa lo mismo con su valor, y su rotacional se pierde entero.
 // Aquí no se mira cómo está escrita la fórmula, sino si su valor cambia al cambiar la parte perdida. Se evalúa con números al azar, siempre los mismos,
-// en puntos de la línea y con su dirección: sirve para una recta inclinada, un arco, una matriz o una fórmula que depende de x e y.
+// en varios puntos de la línea y con su dirección: sirve para una recta inclinada, un arco, una matriz o una fórmula que depende de x e y.
 
 const azar = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); const u = ((h ^ (h >>> 16)) >>> 0) / 4294967296; return (u < 0.5 ? -1 : 1) * (0.5 + u); };
-const suave = (s, xs) => 1.5 + Math.sin(azar(s) + xs.reduce((q, x, i) => q + azar(s + i) * Math.asinh(x), 0)); // una función cualquiera de sus datos
-const FUN = { Sin: Math.sin, Cos: Math.cos, Tan: Math.tan, Exp: Math.exp, Log: (x) => Math.log(Math.abs(x)), Sinh: Math.sinh, Cosh: Math.cosh, Tanh: Math.tanh, Fabs: Math.abs, Sign: Math.sign, invraiz: (x) => 1 / Math.sqrt(Math.abs(x)) };
+// Solo estas se calculan de verdad: cos(30°) y sin(30°) son una dirección. Las demás pueden valer 0 justo donde se mira (un exponencial angosto, abs(y)+y) y esconder lo que multiplican:
+// cuentan como una función cualquiera de su dato, la misma si el dato es el mismo.
+const FUN = { Sin: Math.sin, Cos: Math.cos, Tan: Math.tan, invraiz: (x) => 1 / Math.sqrt(Math.abs(x)) };
 
-// q: { val: parámetros, p: punto o null, t: dirección o null (en un punto se pierde todo), hoja(l), n: número de la muestra, tope: el mayor número visto }
+// Cada número va con su error de redondeo: [valor, error]. Así, multiplicar la fórmula por 1e-12 no cambia lo que se decide.
+const EPS = 2.3e-16, mas = ([a, e], [b, f]) => [a + b, e + f + EPS * Math.abs(a + b)], por = ([a, e], [b, f]) => [a * b, Math.abs(a) * f + Math.abs(b) * e + e * f + EPS * Math.abs(a * b)];
+const aplica = (f, [x, e]) => { const y = f(x); return [y, Math.abs(f(x + e) - f(x - e)) + 4 * EPS * Math.abs(y)]; };
+const suave = (s, xs) => { let a = [azar(s), 0]; xs.forEach((x, i) => { a = mas(a, por([azar(s + i), 0], aplica(Math.asinh, x))); }); return aplica((x) => 1.5 + Math.sin(x), a); }; // una función cualquiera de sus datos
+
+// q: { val: parámetros, p: punto o null, t: dirección o null (en un punto se pierde todo), hoja(l), n: número de la muestra, libre: las funciones, como si no se conocieran }
 function numero(e, q) {
-  const v = e.k === 'n' ? e.v : e.k === 's' ? simbolo(e.s, q) : e.k === 'l' ? q.hoja(e)
-    : e.k === '+' ? e.a.reduce((s, x) => s + numero(x, q), 0) : e.k === '*' ? e.a.reduce((s, x) => s * numero(x, q), 1)
-      : e.k === '^' ? (Number.isInteger(e.n) ? numero(e.a, q) ** e.n : Math.abs(numero(e.a, q)) ** e.n) : e.k === 'q' ? numero(e.a, q) ** 2
-        : e.k === 'f' ? (FUN[e.f] ? FUN[e.f](numero(e.a[0], q)) : suave(e.f + (e.tab ?? '') + q.n, e.a.map((x) => numero(x, q))))
-          : e.k === '?' ? elige(e.a.map((x) => numero(x, q)), q) : azar(`${e.k}${e.id ?? e.r ?? ''}#${q.n}`);
-  q.tope = Math.max(q.tope, Math.abs(v)); return v;
+  if (e.k === 'n') return [e.v, 0]; if (e.k === 's') return [simbolo(e.s, q), 0]; if (e.k === 'l') return q.hoja(e);
+  if (e.k === '+') return e.a.map((x) => numero(x, q)).reduce(mas); if (e.k === '*') return e.a.map((x) => numero(x, q)).reduce(por);
+  if (e.k === '^') return aplica(Number.isInteger(e.n) ? (x) => x ** e.n : (x) => Math.abs(x) ** e.n, numero(e.a, q));
+  if (e.k === 'q') { const x = numero(e.a, q); return por(x, x); }
+  if (e.k === 'f') { const x = e.a.map((y) => numero(y, q)); return FUN[e.f] && !q.libre ? aplica(FUN[e.f], x[0]) : suave(e.f + (e.tab ?? '') + q.n, x); }
+  if (e.k === '?') { const [a, b, x, y] = e.a.map((z) => numero(z, q)), f = por(suave('?' + q.n, [a, b]), [1 / 3, 0]); return mas(por(x, f), por(y, mas([1, 0], [-f[0], f[1]]))); } // las dos salidas cuentan, y también la condición
+  return [azar(`${e.k}${e.id ?? e.r ?? ''}#${q.n}`), 0];
 }
-const elige = ([a, b, x, y], q) => { const f = suave('?' + q.n, [a, b]) / 3; return x * f + y * (1 - f); }; // las dos salidas cuentan, y también la condición
 const simbolo = (s, q) => {
   const c = /^Comp([XYZ])\[Tangent\[\]\]$/.exec(s); if (c) return q.t?.['XYZ'.indexOf(c[1])] ?? 0;
   if (q.p && /^[XYZ]\[\]$/.test(s)) return q.p['XYZ'.indexOf(s[0])];
   return s === 'Pi' ? Math.PI : typeof q.val.get(s) === 'number' ? q.val.get(s) : azar(`${s}#${q.n}`);
 };
 
-const campo = (l) => l.u.de ?? l.u, nombre = (l) => `${campo(l).n}${l.u.w ? "'" : ''}.${l.dt}.${l.i ?? ''}`;
-const deriva = (l) => l.op === 'g' || l.op === 'c';
-// Un campo en una muestra: a·t + b·(lo que atraviesa). b vale 0 si es lo que GetDP calcula; con giro, b va también a lo largo, para saber cuánto pesa la fórmula.
-const lector = (m, n, falta, nivel) => (l) => {
-  const k = `${nombre(l)}#${n}`, edge = campo(l).tipo === 'edge';
-  if (l.op !== 'g' && l.op !== 'c' && !(edge && l.op === 'v')) return azar(`${l.op}${l.g ?? ''}${k}`);
-  const j = l.op === 'g' ? l.j : l.i, [x, giro] = nivel(l), z = [azar('b' + k), azar('c' + k)], a = azar('a' + k);
-  if (l.op === 'c' || !m.t) return falta(l) ? x * azar(`r${j}${k}`) : azar(`r${j}${k}`);
-  const [c, s] = m.t, normal = [-s * z[0], c * z[0], z[1]], largo = [c, s, 0];
-  return largo[j] * (a + (falta(l) && giro ? x * z[0] : 0)) + (falta(l) && !giro ? x * normal[j] : 0);
+// El nombre de un campo en una muestra. El valor de una incógnita "edge" es un solo vector: sus componentes salen de la misma parte a lo largo y la misma que atraviesa.
+const campo = (l) => l.u.de ?? l.u, arista = (l) => campo(l).tipo === 'edge', nombre = (l) => `${campo(l).n}${l.u.w ? "'" : ''}.${l.dt}.${arista(l) ? '' : l.i ?? ''}.${l.op}`;
+const deriva = (l) => l.op === 'g' || l.op === 'c' || (arista(l) && l.op === 'v');
+// Un campo: a·t + b·(lo que atraviesa). b vale 0 si es lo que GetDP calcula; con giro, b va también a lo largo, para saber cuánto pesa la fórmula.
+const lector = (m, n, falta, x, giro) => (l) => {
+  const k = `${nombre(l)}#${n}`; if (!deriva(l)) return [azar(`${l.g ?? ''}${l.i ?? ''}${k}`), 0];
+  const j = l.op === 'g' ? l.j : l.i, z = [azar('b' + k), azar('c' + k)], a = azar('a' + k);
+  if (l.op === 'c' || !m.t) return [falta(l) ? x * azar(`r${j}${k}`) : azar(`r${j}${k}`), 0];
+  const [c, s] = m.t, normal = [-s * z[0], c * z[0], z[1]], largo = [c, s, 0], v = largo[j] * (a + (falta(l) && giro ? x * z[0] : 0)) + (falta(l) && !giro ? x * normal[j] : 0);
+  return [v, 4 * EPS * (Math.abs(largo[j] * a) + Math.abs(normal[j]) + Math.abs(largo[j] * z[0]))];
 };
+const VECES = [1, 2, 3], TOL = 1e-6; // TOL: una línea dibujada con esa desviación cuenta como derecha
 
-// ¿Depende e de lo que falta? muestras: [{ p, t }]
+// ¿Depende e de lo que falta? muestras: [{ p, t }]. Si no se ve nada en ningún punto, se decide sin mirar qué función es.
 export function depende(e, muestras, falta, val) {
-  return muestras.some((m) => [1, 2, 3].some((n) => {
-    const v = (x, giro) => { const q = { val, p: m.p, t: m.t, n, tope: 0, hoja: lector(m, n, falta, () => [x, giro]) }; return [numero(e, q), q.tope]; };
-    const [a, tope] = v(0, false), [b, t2] = v(1, false), [c] = v(1, true); return Math.abs(b - a) > 1e-6 * Math.abs(c - a) + 1e-11 * Math.max(tope, t2);
-  }));
+  for (const libre of [false, true]) {
+    let visto = false;
+    for (const m of muestras) for (const n of VECES) {
+      const v = (x, giro) => numero(e, { val, p: m.p, t: m.t, n, libre, hoja: lector(m, n, falta, x, giro) }), a = v(0, false), b = v(1, false), c = v(1, true), err = 8 * (a[1] + b[1]);
+      if (![a, b, c].flat().every(Number.isFinite)) continue;
+      const cruza = Math.abs(b[0] - a[0]), largo = Math.abs(c[0] - a[0]); if (cruza > TOL * largo + err) return true; if (largo > 8 * (a[1] + c[1])) visto = true;
+    }
+    if (visto) return false;
+  }
+  return false;
 }
 
 // Los términos de una ecuación en una línea: [{ w, l, c }]. Devuelve el primero de un grupo que pierde algo, o null.
@@ -48,15 +61,26 @@ export function depende(e, muestras, falta, val) {
 // conduce a lo largo de su línea, y la parte que atraviesa a las dos no cuenta. Si es lo único que hay, sí.
 export function pierdeEcuacion(ter, muestras, falta, val) {
   const g = new Map(); for (const t of ter) { const k = `${nombre(t.w)}|${t.l ? nombre(t.l) : ''}`; if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
-  for (const l of g.values()) for (const m of muestras) for (const n of [1, 2, 3]) {
-    let tope = 0;
-    const v = (xw, xl, xc, soloDos = false) => l.reduce((s, t) => {
-      if (soloDos && !(t.l && (deriva(t.l) || campo(t.l).tipo === 'edge') && (deriva(t.w) || campo(t.w).tipo === 'edge'))) return s;
-      const uno = (e, x) => { const q = { val, p: m.p, t: m.t, n, tope: 0, hoja: lector(m, n, falta, () => [x, false]) }, r = numero(e, q); return r; };
-      const p = uno(t.c, xc) * uno(t.w, xw) * (t.l ? uno(t.l, xl) : 1); tope = Math.max(tope, Math.abs(p)); return s + p;
-    }, 0);
-    const o = v(0, 0, 0), w = v(1, 0, 0), u = v(0, 1, 0), c = v(0, 0, 1), c2 = v(1, 1, 1), dos = v(1, 1, 0), nada = (x) => Math.abs(x) <= 1e-6 * tope;
-    if (!nada(w - o) || !nada(u - o) || !nada(c - o) || !nada(c2 - dos) || (!nada(dos - w - u + o) && nada(v(0, 0, 0, true)))) return l[0];
-  }
+  for (const l of g.values()) if (pierdeGrupo(l, muestras, falta, val)) return l[0];
   return null;
+}
+function pierdeGrupo(l, muestras, falta, val) {
+  const dos = l[0].l && deriva(l[0].l) && deriva(l[0].w);
+  for (const libre of [false, true]) {
+    let visto = false, junta = false, propia = false;
+    for (const m of muestras) for (const n of VECES) {
+      let tope = 0, err = 0;
+      const v = (xw, xl, xc) => l.reduce((s, t) => {
+        const uno = (e, x) => numero(e, { val, p: m.p, t: m.t, n, libre, hoja: lector(m, n, falta, x, false) }), p = [uno(t.w, xw), ...(t.l ? [uno(t.l, xl)] : [])].reduce(por, uno(t.c, xc));
+        tope = Math.max(tope, Math.abs(p[0])); err = Math.max(err, p[1]); return s + p[0];
+      }, 0);
+      const o = v(0, 0, 0), w = v(1, 0, 0), u = v(0, 1, 0), c = v(0, 0, 1), c2 = v(1, 1, 1), wu = v(1, 1, 0); if (![o, w, u, c, c2, wu, err].every(Number.isFinite)) continue;
+      const algo = (x) => Math.abs(x) > TOL * tope + 8 * l.length * err; if (tope > 0) visto = true;
+      if (algo(w - o) || algo(u - o) || algo(c - o) || algo(c2 - wu)) return true;
+      junta ||= algo(wu - w - u + o); propia ||= !!dos && algo(o);
+    }
+    if (junta && !propia) return true;
+    if (visto) return false;
+  }
+  return false;
 }

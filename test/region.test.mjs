@@ -112,7 +112,20 @@ t('en una linea se acepta la formula que solo usa la pendiente a lo largo, en re
   const gx = '(grad(v))_x', gy = '(grad(v))_y', wx = '(grad(w))_x', wy = '(grad(w))_y';
   for (const [m, r] of [[`+int_(Der) (L_{o}*${gx}*${wy})`], [`+int_(Der) (L_{o}*${gx}*${wx})`], [`+int_(Aro) (L_{o}*(${gx}*${wx}+2*${gy}*${wy}))`], ['', `int_(Der) (${gx})`], ['', `int_(Aro) (x*${gx}+y*${gy})`]]) assert.throws(() => caso(m, r), /atraviesa la línea/, m + r);
   for (const [m, r] of [[`+int_(Der) (L_{o}*${gy}*${wy})`], [`+int_(Aro) (L_{o}*grad(v)·grad(w))`], [`+int_(Der) (${gy}*w)`], ['', `int_(Arr) (${gx})`], ['', `int_(Aro) (x*${gy}-y*${gx})`]]) assert.ok(caso(m, r), m + r);
+  // lo que se anula justo donde se mira, o lleva una escala muy chica, también se pierde
+  for (const r of [`int_(Der) ((y/L_{o})^2*${gx})`, `int_(Der) (1e-12*${gx})`, `int_(Der) (${gy}+exp(-1e7*(y/L_{o}-0.123)^2)*${gx})`]) assert.throws(() => caso('', r), /atraviesa la línea/, r);
+  assert.throws(() => caso(`+int_(Der) (1e-12*L_{o}*${gx}*${wy})`), /atraviesa la línea/); assert.ok(caso('', `int_(Arr) (1e-12*${gx})`));
   assert.throws(() => caso('', 'int_(Arr) (v)', '1; "region"'), /un valor por región/); assert.throws(() => caso('+int_(Arr) (v*w/L_{o})', 'v', '1; "region"'), /un valor por región/);
+});
+t('una incognita "edge" en una linea: solo su parte a lo largo, tambien en un arco', () => {
+  const caso = (res) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { der: 'Der', arr: 'Arr' })); h.ci(5, 5, 2, 'Aro'); h.pt(5, 5, 'O');
+    h.tx(`L_{o}:1'm\nv:UnknownFun(Med; [1; 1; 1]; "edge")\nw:TestFun(v)\nEc::int_(Med) (v·w) == int_(Med) ([1;2;0]·w)\nm:FEModel(Steady(Ec); []; [${res}]; 1; O)`); return sale(h).pro; };
+  for (const r of ['int_(Der) (v_x)', 'int_(Arr) (v_y)', 'int_(Aro) (x*v_x+y*v_y)']) assert.throws(() => caso(r), /solo conoce la parte/, r);
+  for (const r of ['int_(Der) (v_y)', 'int_(Arr) (v_x)', 'int_(Aro) (x*v_y-y*v_x)']) assert.ok(caso(r), r);
+});
+t('un termino propio en otra superficie lleva la incognita hasta alla', () => {
+  const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10)); h.ha('Sus', h.rect(10, 0, 20, 10));
+  h.tx(`v:UnknownFun(Med; 1)\nw:TestFun(v)\nu:UnknownFun(Sus; 1)\nz:TestFun(u)\nEa::int_(Med) (v*w)+int_(Sus) (v*w) == int_(Med) (2*w)+int_(Sus) (2*w)\nEb::int_(Sus) (u*z) == int_(Sus) (v*z)\nm:FEModel([Steady(Ea); Steady(Eb)]; []; [u])`); assert.ok(sale(h).pro);
 });
 t('una incognita usada en otra superficie donde no vive no se toma por 0', () => {
   const caso = (eb, res) => { const h = hoja(); h.ha('Med', h.rect(0, 0, 10, 10, { der: 'Medio' })); h.ha('Sus', h.rect(10, 0, 20, 10));
