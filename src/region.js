@@ -205,7 +205,8 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, pla
   atomos(2, (r) => S.flatMap((s, i) => (r.els.includes(s.h) ? [i] : [])), 0); atomos(1, (r) => new Set(r.els.flatMap((e) => porEl.get(e).map((x) => x.c))), 1000);
   const co = (p) => [p.x - O.x, p.y - O.y].map((v) => (Math.abs(v) < 1e-9 * tam ? 0 : v * aM)).concat(0);
   for (const r of regs) {
-    if (r.dim === 0) { const t = ++nPt, i = puntos.find((x) => x !== r && x.v !== undefined && x.v === r.v && datos.has(x.n)); datos.set(r.n, i ? { ...datos.get(i.n) } : { id: [t], pts: r.v === undefined ? [] : [r.v], xyz: co(r.v === undefined ? P(r.els[0]) : V[r.v]) }); if (!i && r.v !== undefined) fis.push(`Physical Point("${ascii(r.n)}", ${t}) = {${r.v + 1}};`); continue; }
+    if (r.dim === 0) { const zonas = new Set(r.v === undefined ? [S.find((s) => enS(s, P(r.els[0]))).h] : [V[r.v].S?.h, ...C.filter((c) => c.a === r.v || c.b === r.v).flatMap((c) => [c.el, ...[...(c.S ?? [])].map((s) => s.h)])]); // las líneas y los rellenos donde está
+      const t = ++nPt, i = puntos.find((x) => x !== r && x.v !== undefined && x.v === r.v && datos.has(x.n)); datos.set(r.n, i ? { ...datos.get(i.n) } : { id: [t], zonas, pts: r.v === undefined ? [] : [r.v], xyz: co(r.v === undefined ? P(r.els[0]) : V[r.v]) }); if (!i && r.v !== undefined) fis.push(`Physical Point("${ascii(r.n)}", ${t}) = {${r.v + 1}};`); continue; }
     const cu = r.dim === 1 ? r.els.flatMap((e) => porEl.get(e).map((x) => x.c)) : S.filter((s) => r.els.includes(s.h)).flatMap((s) => s.lz.flatMap((l) => l.ps.map((x) => x.c)));
     datos.get(r.n).pts = [...new Set(cu.flatMap((c) => [C[c].a, C[c].b]))];
     datos.get(r.n).curvas = r.dim === 1 ? cu : [];
