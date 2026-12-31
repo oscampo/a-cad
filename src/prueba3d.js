@@ -36,7 +36,7 @@ export function prueba({ documento, dibuja }) {
   let lineas = [], paso = '';
   try { const g = JSON.parse(localStorage.getItem(MARCA) || 'null'); if (g) { lineas = g.lineas; if (g.paso) lineas.push(`✗ La página se cerró en: ${g.paso}`); } } catch { /* sin datos */ }
   const guarda = () => { try { localStorage.setItem(MARCA, JSON.stringify({ lineas, paso })); } catch { /* sin espacio */ } pre.textContent = lineas.join('\n') + (paso ? '\n… ' + paso : ''); };
-  const di = (t) => { lineas.push(t); guarda(); }, va = (t) => { paso = t; guarda(); };
+  const di = (t) => { lineas.push(t); guarda(); }, va = (t) => { paso = t; guarda(); $('header span').textContent = t ? '… ' + t : 'Prueba del núcleo 3D'; };
   guarda();
 
   let oculta = false; // con la pantalla apagada o en otra app el navegador detiene los cuadros: la medida no sirve
@@ -104,7 +104,7 @@ export function prueba({ documento, dibuja }) {
       di(`Cerrar y volver a cargar, 8 veces: ${ms(cuantil(cs, 0.5))} (peor: ${ms(Math.max(...cs))}), ${mb(z.mem)} ${bien ? '✓' : '✗'}`); }
     va(''); di(perdidas ? `✗ Vista 3D perdida ${perdidas} veces` : '✓ Terminó completa');
   }
-  b('corre').onclick = async () => { b('corre').disabled = true; let luz; try { luz = await navigator.wakeLock?.request('screen'); } catch { /* sin permiso para mantener la pantalla encendida */ } try { await corre(); } catch (e) { paso = ''; di('✗ ' + e.message); } luz?.release().catch(() => {}); b('corre').disabled = false; };
+  b('corre').onclick = async () => { b('corre').disabled = true; let luz; try { luz = await navigator.wakeLock?.request('screen'); } catch { /* sin permiso para mantener la pantalla encendida */ } try { await corre(); } catch (e) { paso = ''; di('✗ ' + e.message); } luz?.release().catch(() => {}); $('header span').textContent = /Terminó/.test(lineas.at(-1)) ? '✓ Terminó: copia los resultados' : '✗ Se detuvo: copia los resultados'; caja0.scrollTop = caja0.scrollHeight; b('corre').disabled = false; };
 
   // Una vista previa no registra su service worker (scope-boot.js). Aquí sí, para poder medir el uso sin conexión; «Borrar lo guardado» lo quita
   b('guarda').onclick = async () => {
