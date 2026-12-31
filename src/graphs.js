@@ -585,7 +585,7 @@ function* graphGen(doc, g, solveFn) {
         amplitud = r.value * (dimless(r.dim) ? 1 : 1000);
         if (!Number.isFinite(amplitud) || amplitud === 0) throw Error('La amplitud debe ser distinta de cero.');
       }
-      const { pts, tags } = diagrama(m, z, amplitud);
+      const { pts, tags } = diagrama({ ...m, sentido: exprRefs(sp.field).some((r) => campos.get(campoRef(r)?.k)?.sentido) }, z, amplitud);
       for (const [x, y] of pts) margen(x, y);
       for (const { x, y } of tags) margen(x, y);
       const st = sp.style;
@@ -605,7 +605,7 @@ function* graphGen(doc, g, solveFn) {
       const tono = (k) => col || (L.length > 1 ? `hsl(${Math.round(240 - 240 * k / (L.length - 1))}, 70%, 45%)` : GRAPH_COLORS[0]);
       L.forEach((v, k) => { const l = nivel(m, z, v); if (!l.length) return; const s = labelSpot(l, 1 / (x1 - x0), 1 / (y1 - y0)); out.series.push({ ...serie, label: name + ' = ' + num(v), pts: l.flatMap((q, i) => (i ? [[NaN, NaN], ...q] : q)), line: sp.style?.line || '-', color: tono(k), level: v, tags: s ? [{ x: s[0], y: s[1], text: num(v) }] : [] }); });
       if (fem && malla.lineas.length) { // en una línea, un nivel es un punto
-        const barras = tiras(m, z).flat();
+        const barras = tiras({ ...m, sentido: exprRefs(sp.field).some((r) => campos.get(campoRef(r)?.k)?.sentido) }, z).flat();
         const C = L.map((v) => cortesLinea(m, z, v, barras));
         if (!m.t.length && !C.flat().length) throw new Error('ningún nivel cae dentro de las líneas: usa Map o Diagram');
         C.forEach((l, k) => { if (!l.length) return; const d = tam * 0.045, tags = l.map(([x, y, nx, ny]) => ({ x: x + nx * d, y: y + ny * d, text: num(L[k]) })); tags.forEach((q) => margen(q.x, q.y)); out.series.push({ ...serie, label: name + ' = ' + num(L[k]), pts: l.map(([x, y]) => [x, y]), marker: sp.style?.marker || 'o', color: tono(k), level: L[k], tags }); });

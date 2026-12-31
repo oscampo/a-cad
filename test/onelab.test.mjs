@@ -279,9 +279,9 @@ t('las vigas se reconocen igual al repartir la ecuacion, girar el dibujo o junta
 });
 
 t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su valor lleva la correccion por equilibrio', () => {
-  const hace = (A, B, reves, { K = 'κ(θ)*κ(ψ)', G = 'γ(u;θ)*γ(w;ψ)', paso = 'Steady(Ec)', mas = [], masa = '', M = 'D_{f}*κ(θ)' } = {}) => {
+  const hace = (A, B, reves, { K = 'κ(θ)*κ(ψ)', G = 'γ(u;θ)*γ(w;ψ)', paso = 'Steady(Ec)', mas = [], masa = '', M = 'D_{f}*κ(θ)', origen = '', cond = 'θ(A)' } = {}) => {
     const d = newDoc(), p = (q, n) => { const i = addPoint(d, ...q, true); d.pts[i].name = n; return i; }, a = p(A, 'A'), b = p(B, 'B'), l = reves ? addLine(d, b, a) : addLine(d, a, b); d.lines[l].name = 'Viga';
-    addText(d, addPoint(d, 0, -9000, true), ["D_{f}:57'N*m^2", "G_{s}:2e6'N", "E_{x}:7e6'N", "r_{o}:0.3'kg/m", ...mas, "u:UnknownFun(Viga; [1'mm; 1'mm])", 'w:TestFun(u)', 'θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)', `Ec::int_(Viga) (E_{x}*ε(u)*ε(w)+D_{f}*${K}+G_{s}*${G}${masa}) == ${masa ? '0' : "[0;-10]'N*w(B)"}`, 'c1::u(A) == 0', 'c2::θ(A) == 0', `M::${M}'(N*m)`, 'a::max(M)', 'b::M(A)', `m:FEModel(${paso}; [c1; c2]; [${masa ? 'u' : 'M; a; b'}]; 1)`].map((x) => `$${x}$`).join('\n'), { h: 3 });
+    addText(d, addPoint(d, 0, -9000, true), ["D_{f}:57'N*m^2", "G_{s}:2e6'N", "E_{x}:7e6'N", "r_{o}:0.3'kg/m", ...mas, "u:UnknownFun(Viga; [1'mm; 1'mm])", 'w:TestFun(u)', 'θ:UnknownFun(Viga; 1)', 'ψ:TestFun(θ)', `Ec::int_(Viga) (E_{x}*ε(u)*ε(w)+D_{f}*${K}+G_{s}*${G}${masa}) == ${masa ? '0' : "[0;-10]'N*w(B)"}`, 'c1::u(A) == 0', `c2::${cond} == 0`, `M::${M}'(N*m)`, 'a::max(M)', 'b::M(A)', `m:FEModel(${paso}; [c1; c2]; [${masa ? 'u' : 'M; a; b'}]; 1${origen})`].map((x) => `$${x}$`).join('\n'), { h: 3 });
     return exportOnelab(d);
   };
   const sentido = (x) => { const P = [...x.geo.matchAll(/^Point\(\d+\) = \{([^,]*), ([^,]*),/gm)].map((q) => [+q[1], +q[2]]), [i, j] = x.geo.match(/^Line\(1\) = \{(.*?)\}/m)[1].split(', ').map((n) => P[n - 1]); return [j[0] - i[0], j[1] - i[1]]; };
@@ -289,11 +289,25 @@ t('el momento de una viga: κ y γ no dependen de como se dibujo la linea, y su 
     const s = sentido(hace(A, B, false)); assert.deepEqual(sentido(hace(A, B, true)), s); assert.ok(s[0] > 1e-9 || (Math.abs(s[0]) < 1e-9 && s[1] > 0), s.join());
   }
   const p = hace([0, 0], [1000, 0]).pro;
-  assert.match(p, /Name H_zz_medio;.*BF_Node_2E/); assert.match(p, /Name m\d+; Value .*\{d zz_medio\}/); assert.match(p, /Print\[ m\d+, OnElementsOf .*Depth 4/, 'el mayor puede caer dentro de un elemento');
-  assert.match(hace([0, 0], [1000, 0], false, { K: 'grad(θ)·grad(ψ)', M: 'D_{f}*grad(θ)·[1;0]' }).pro, /\{d zz_medio\}/, 'tambien si la ecuacion se escribe con grad');
-  assert.doesNotMatch(hace([0, 0], [1000, 0], false, { paso: 'Modes(Ec; 2)', masa: '+r_{o}*deriv(u; t; 2)·w' }).pro, /zz_medio/);
+  assert.match(p, /Name m\d+; Value .*zz_flujo\[/); assert.match(p, /Solve\[S1\];[\s\S]*Generate\[S_zz\]; Solve\[S_zz\]/, 'el equilibrio se calcula despues, sin tocar la solucion');
+  for (const f of [/Print\[ m\d+, OnElementsOf .*Depth 4/, /Print\[ r1, OnElementsOf .*Depth 4, File "r1\.pos"/, /Print\[ r1, OnElementsOf .*Depth 4, .*"r1_linea\.txt"/]) assert.match(p, f, 'el mayor, el mapa y la tabla de la app miran los mismos puntos');
+  assert.match(hace([0, 0], [1000, 0], false, { K: "(1+x/(1'm))*κ(θ)*κ(ψ)", origen: '; A' }).pro, /zz_flujo/, 'seccion variable');
+  assert.match(hace([0, 0], [1000, 0], false, { K: 'grad(θ)·grad(ψ)', M: 'D_{f}*grad(θ)·[1;0]' }).pro, /zz_flujo/, 'tambien si la ecuacion se escribe con grad');
+  assert.doesNotMatch(hace([0, 0], [1000, 0], false, { paso: 'Modes(Ec; 2)', masa: '+r_{o}*deriv(u; t; 2)·w' }).pro, /zz_/);
+  assert.doesNotMatch(hace([0, 0], [1000, 0], false, { cond: 'θ(Viga)' }).pro, /zz_/, 'un giro impuesto en toda la linea es una carga que la ecuacion no nombra');
   assert.throws(() => hace([0, 0], [1000, 0], false, { mas: ["γ:3'N"] }), /«γ» ya tiene un valor/);
   assert.throws(() => hace([0, 0], [1000, 0], false, { G: 'γ(u)*γ(w)' }), /γ\(u; θ\)/);
+});
+
+// el primero en pedir κ elegía el sentido de una línea compartida: cambiar el orden de los resultados cambiaba su signo
+t('el sentido de una linea sale de la forma, no de que resultado se pide primero', () => {
+  const geo = (res) => {
+    const d = newDoc(), q = (x, y, n) => { const p = addPoint(d, x, y, true); d.pts[p].name = n; return p; }, O = q(0, 0, 'O'), P = [q(1000, 0, 'A'), q(0, 1000, 'B'), q(-1000, 0, 'C'), q(0, -1000, 'D')]; d.grps = { g: { name: 'Aro' } };
+    P.forEach((a, i) => { const e = addArc(d, O, a, P[(i + 1) % 4], 1000); d.arcs[e].grp = 'g'; d.arcs[e].name = ['Uno', 'Dos', 'Tres', 'Cuatro'][i]; });
+    addText(d, addPoint(d, 0, -9000, true), ["L_{o}:1'm", 'θ:UnknownFun(Aro; 1)', 'ψ:TestFun(θ)', 'β:UnknownFun(Tres; 1)', 'η:TestFun(β)', 'Ec::int_(Aro) (grad(θ)·grad(ψ))+int_(Tres) (grad(β)·grad(η)) == 0', 'c1::θ(C) == 0', 'c2::θ(D) == 1', 'c3::β(C) == 0', 'c4::β(D) == 1', 'K::L_{o}*κ(θ)', 'Q::L_{o}*κ(β)', `m:FEModel(Steady(Ec); [c1; c2; c3; c4]; [${res}]; 1)`].map((x) => `$${x}$`).join('\n'), { h: 3 });
+    return exportOnelab(d).geo.match(/^Circle\(.*$/gm);
+  };
+  assert.deepEqual(geo('K; Q'), geo('Q; K')); assert.deepEqual(geo('K; Q'), geo('Q'));
 });
 
 // una malla con todos los nodos en una vertical es para GetDP un problema en x: S.T(B) daba 0 sin avisar

@@ -334,4 +334,4 @@ Lo que recibe κ( )	What κ( ) receives
 El giro	The rotation
 γ( ) lleva el desplazamiento y el giro de la viga: γ(u; θ).	γ( ) takes the displacement and the rotation of the beam: γ(u; θ).
 «{0}» ya tiene un valor en el dibujo: para usar {1}( ) de una viga, dale otro nombre a ese valor.	«{0}» already has a value in the drawing: to use {1}( ) for a beam, give that value another name.
-una función conocida: dónde queda la mitad de cada elemento	a known function: where the middle of each element is
+el flujo de cada elemento, sacado del equilibrio: el momento de una viga sin escalones	the flux of each element, taken from equilibrium: the moment of a beam without steps

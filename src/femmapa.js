@@ -27,13 +27,20 @@ export function leePos(s) {
   return { nc, elems };
 }
 
+// Lo mismo desde una tabla de GetDP, con las líneas subdivididas (Depth): «1 elemento  x y z  x y z  0 0 0  valores en cada extremo». curva: de qué curva es cada elemento de la malla.
+export function leeTabla(s, curva) {
+  const elems = []; let nc = 1;
+  s.split('\n').forEach((f, k) => { const c = f.trim().split(/\s+/); if (c.length < 13 || c[0] !== '1') return; const v = c.slice(11).map(Number); nc = v.length / 2; elems.push({ reg: '1/' + curva.get(c[1]), tipo: 1, tag: c[1] + ':' + k, xy: [[+c[2], +c[3]], [+c[5], +c[6]]], v: [v.slice(0, nc), v.slice(nc)] }); });
+  return { nc, elems };
+}
+
 const a64 = (a) => { const b = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
 const de64 = (s, T) => new T(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
 const HUECO = -32768;
 export const VERSION_MAPAS = 3;
 export const TOPE = 2e6; // letras: un .acad no debe crecer sin fin por una malla muy fina
 
-// lista: [{ i, partes: [texto .pos de cada componente], n }] -> { malla, campos: { [i]: … } }. lo y hi son los extremos sin promediar, los mismos que da max( ).
+// lista: [{ i, partes: [texto .pos de cada componente, o lo que devuelve leeTabla], n }] -> { malla, campos: { [i]: … } }. lo y hi son los extremos sin promediar, los mismos que da max( ).
 export function empacaMapas(lista, piezas, uniones) {
   const id = new Map(), xy = [], tris = [], lineas = [], entidades = [], ya = new Set(), campos = {};
   const vert = (r, p) => { const k = r + ':' + p[0] + ':' + p[1]; let v = id.get(k); if (v === undefined) { id.set(k, v = xy.length / 2); xy.push(p[0] * 1000, p[1] * 1000); } return v; };
@@ -41,7 +48,7 @@ export function empacaMapas(lista, piezas, uniones) {
   for (const { i, partes, n } of lista) {
     const comps = [];
     for (const s of partes) {
-      const { nc, elems } = leePos(s), usa = partes.length > 1 ? 1 : Math.min(n, nc);
+      const { nc, elems } = typeof s === 'string' ? leePos(s) : s, usa = partes.length > 1 ? 1 : Math.min(n, nc);
       const C = Array.from({ length: usa }, () => ({ s: [], c: [], lo: Infinity, hi: -Infinity }));
       for (const e of elems) {
         const T = PLANO[e.tipo], linea = e.reg.startsWith('1/');

@@ -1,4 +1,4 @@
-<!-- es: ee4efe93a0 -->
+<!-- es: e6e4cac42b -->
 # 11. File and export
 
 Learn to save and open drawings (also in a GitHub repository) and to export to PNG, PDF, SVG, DXF, SVG for laser cutting and ONELAB.
@@ -322,8 +322,8 @@ The equation is the sum of the three terms, and the load goes on the other side,
 - **Beam with no force along it**: the sideways displacement is enough, `v:UnknownFun(CB; 1'mm)`, and the stretching term is not needed.
 - **Accuracy**: with 4 elements the deflection of a cantilever comes out 1.6 % short; with 8, 0.4 %. You choose it with `Mesh(CB; Divisions(8))`.
 - **Moment and shear along the beam**: `M::E_{a}*I_{z}*κ(θ)'(N*m)` and `V::5/6*G_{a}*A_{b}*γ(u; θ)`. Ask for them in the model and draw them with `Diagram(S.M)`. You can also ask for `M(C)`, `max(M)` and `min(M)`.
-- **Signs**: they follow the direction in which `Diagram` travels along the line, left to right, and bottom to top in a vertical one. In a horizontal beam, `M` is positive if it bends like a U. It does not matter which end you started drawing from. At a corner the sign can change from one line to the other, because each has its own direction, and `M(C)` gives the value of only one of them. The diagram shows both.
-- **Accuracy of the moment**: A-CAD adjusts it in each element with the equilibrium of the equation itself, so it comes out without steps. The adjustment is only made with `Steady`. With `Harmonic`, `Transient`, `Modes` and `Iterate` the moment is constant in each element.
+- **Signs**: they follow the direction in which `Diagram` travels along the line: left to right, bottom to top in a vertical one, and clockwise in a ring. In a horizontal beam, `M` is positive if it bends like a U. It does not matter which end you started drawing from. At a corner the sign can change from one line to the other, because each has its own direction, and `M(C)` gives the value of only one of them. The diagram shows both.
+- **Accuracy of the moment**: A-CAD takes it from the equilibrium of each element, with the same equation that GetDP solved. It comes out without steps, and at a support it gives the same value as `reaction`, also if the section changes along the beam. This is only done with `Steady` and a linear equation. In the other cases the curvature is constant in each element, and the moment comes out in steps.
 - **With `grad` too**: the curvature of a horizontal beam is `grad(θ)·[1;0]`, and its shear is `grad(u_y)·[1;0]-θ`.
 
 ### Plates

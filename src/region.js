@@ -119,15 +119,15 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     });
     return { piezas, uniones };
   };
-  // --- el sentido: donde el modelo usa κ o γ, cada línea se escribe en el sentido en que Diagram la dibuja, y no en el que se trazó.
-  // Así el signo de un momento no depende de por dónde se empezó a dibujar.
+  // --- el sentido: si el modelo usa κ o γ, cada línea se escribe en un sentido que sale de la forma, y no de cómo se trazó: así el signo de un momento no depende de por dónde se empezó.
+  // Hay uno solo por línea, el mismo para todas las incógnitas y resultados. Primero se orientan juntas las líneas de la ecuación, y luego las que solo aparecen en un resultado: pedir otro resultado no cambia las primeras.
   if (sentido.length) {
     const { piezas, uniones } = suaves(), hechas = new Set();
     for (const els of sentido) {
       const m = { xy: [], lineas: [], entidades: [], uniones: uniones.map(([a, b, v]) => [a, b, V[v].x, V[v].y]) }, de = [];
-      for (const c of new Set(els.flatMap((e) => porEl.get(e).map((x) => x.c)))) C[c].pol.forEach((p, k) => { m.xy.push(p.x, p.y); if (k) { m.lineas.push(de.length - 1, de.length); m.entidades.push(piezas[c + 1]); } de.push(c); if (k && k < C[c].pol.length - 1) { m.xy.push(p.x, p.y); de.push(c); } });
+      for (const c of [...new Set(els.flatMap((e) => porEl.get(e).map((x) => x.c)))].filter((c) => !hechas.has(c)).sort((a, b) => a - b)) C[c].pol.forEach((p, k) => { m.xy.push(p.x, p.y); if (k) { m.lineas.push(de.length - 1, de.length); m.entidades.push(piezas[c + 1]); } de.push(c); if (k && k < C[c].pol.length - 1) { m.xy.push(p.x, p.y); de.push(c); } });
       const gira = new Set(); for (const t of tiras(m).flat()) if (t.a > t.b) gira.add(de[t.a]);
-      for (const c of gira) if (!hechas.has(c)) { const q = C[c]; Object.assign(q, { a: q.b, b: q.a, ta: q.tb, tb: q.ta, pol: [...q.pol].reverse(), ...(q.med ? { med: [...q.med].reverse() } : {}) }); for (const l of porEl.values()) for (const x of l) if (x.c === c) x.s = -x.s; }
+      for (const c of gira) { const q = C[c]; Object.assign(q, { a: q.b, b: q.a, ta: q.tb, tb: q.ta, pol: [...q.pol].reverse(), ...(q.med ? { med: [...q.med].reverse() } : {}) }); for (const l of porEl.values()) for (const x of l) if (x.c === c) x.s = -x.s; }
       for (const c of new Set(de)) hechas.add(c);
     }
   }
@@ -199,7 +199,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     for (const s of S) if (de.has(s.h)) s.lz.forEach((l, k) => { const g0 = Math.sign(area(l.pol)) * (k ? -1 : 1), Q = l.pol; Q.forEach((p, j) => { const a = Q[(j + Q.length - 1) % Q.length], b = Q[(j + 1) % Q.length], g = Math.atan2(lado(a, p, b), (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y)) * g0; if (g >= -0.35) return; const v = V.findIndex((x) => dist(x, p) <= tol); if (v >= 0 && C.every((c) => (c.a !== v && c.b !== v) || !c.usada || c.S.size === 1)) out.add(v); }); });
     return [...out].map((v) => V[v].n ?? co(V[v]).slice(0, 2).map((x) => num(Number((x * 1000).toPrecision(6)))).join('; ') + ' mm'); };
 
-  const { instrucciones, estimacion } = mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co });
+  const { instrucciones, estimacion, trozos } = mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co });
 
   // --- .geo
   const pts = V.map((v, i) => `Point(${i + 1}) = {${co(v).map(num).join(', ')}, ${v.r < Infinity ? `Min(${num(h[i] * aM)}*f, ${num(TAU * v.r * aM)}/n)` : `${num(h[i] * aM)}*f`}};${v.n ? ' // ' + ascii(v.n) : ''}`);
@@ -214,7 +214,7 @@ export function forma(doc, { reglas, regs, rectas = new Set(), una = rectas, par
     'DefineConstant[', `  f = {1, Name "${K('Malla')}/1 ${K('Tamaño de los elementos: 0.5 es la mitad')}"},`, `  n = {60, Name "${K('Malla')}/2 ${K('Elementos por vuelta en los arcos')}"}`, '];',
     ...pts, ...curv, ...sup, ...dentroS, ...per, ...instrucciones, ...(solos.length ? [`Transfinite Curve {${solos.join(', ')}} = 2; // ${K('una barra es un solo elemento')}`] : []), 'Mesh.ElementOrder = 1; // ' + K('lados rectos; el segundo grado lo pone GetDP'), ...fis, ''].join('\n');
   const { piezas, uniones: tangencias } = suaves(), uniones = tangencias.map(([a, b, v]) => [a, b, ...co(V[v]).slice(0, 2).map((t) => Math.fround(Number(num(t)) * 1000))]); // mismas coordenadas que en .geo, en mm Float32 como en el mapa
-  return { geo, estimacion, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
+  return { geo, estimacion, trozos, piezas, uniones, datos, avisos, tam, V, co, curvas: C, nomV, entrantes, traslado: (a, b) => { const p = pares2.find((x) => x.a === a && x.b === b); return [p.t.x * aM, p.t.y * aM, 0]; }, toca: (p) => V.some((v, i) => usados.has(i) && dist(v, p) <= tol), porEl };
 }
 
 // Tamaños objetivo en metros. En un vértice compartido gana el menor.
@@ -276,5 +276,5 @@ function mallado(doc, reglas, { C, V, S, porEl, h, aM, una, co }) {
     }
     total += 2.31 * s.A * aM ** 2 * (peso / perimetro) ** 4;
   }
-  return { instrucciones, estimacion: Math.ceil(total) };
+  return { instrucciones, estimacion: Math.ceil(total), trozos: tramos.reduce((n, t, i) => n + (C[i].usada ? 0 : t.cantidad), 0) };
 }

@@ -3,7 +3,7 @@ import * as X from './expr.js';
 import * as U from './units.js';
 import { textDefs } from './tvars.js';
 import { num, falla, ascii, verMapas, idDe } from './modelo.js';
-import { leeFem, proDe, clave, giros } from './fem.js';
+import { leeFem, proDe, conSentido, clave, giros } from './fem.js';
 import { parteDe, forma } from './region.js';
 import { vecArrow } from './vectors.js';
 
@@ -186,7 +186,7 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   const val = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   const una = new Set([...barras].filter((el) => { const l = doc.lines[el]; if (!l) return true; const [a, b] = [doc.pts[l.a], doc.pts[l.b]], L = Math.hypot(b.x - a.x, b.y - a.y); return !M.campos.some((u) => u.vec && u.tipo === 'node' && deLado(u, u.sis.ter.filter((t) => t.p.r && !t.p.glob && M.regs.get(t.p.r).els?.includes(el)), [(b.x - a.x) / L, (b.y - a.y) / L], val)); }));
   const pares = [...new Map(M.cond.filter((c) => c.tipo === 'link').map((c) => [`${c.r}\n${c.r2}`, [c.r, c.r2]])).values()];
-  const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, sentido: [...M.sentido].map((u) => u.regs.flatMap((r) => M.regs.get(r).els)), aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
+  const F = forma(doc, { reglas, regs: regs.map((r) => ({ n: r.n, dim: r.dim, els: r.els, aro: !!r.aro, clava: nodos.has(r.n) })), rectas: barras, una, pares, sentido: M.sentido.size ? [M.campos.flatMap((u) => u.regs).concat(M.sis.flatMap((x) => x.piezas.map((p) => p.r))), [...M.sentido]].map((l) => l.map((r) => M.regs.get(r)).filter((r) => r?.dim === 1).flatMap((r) => r.els)) : [], aM, nombre, K, origen: origenDe(doc, args[4], M.posicion || Object.values(lit0).some((s) => /\b(?:X|Y|XYZ)\[\]/.test(s))) });
   avisos.push(...F.avisos);
   const par = new Map([...M.par.values()].map((p) => [p.id, p.v]));
   for (const r of regs) {
@@ -234,13 +234,13 @@ export function exportFem({ doc, reglas, args, cur, esc, escTxt, nombre, avisos,
   if (hechas.length) avisos.push(`${hechas.map((n) => '«' + n + '»').join(', ')} se exporta con sus números: para cambiar en el panel de ONELAB los datos de los que sale, defínela con dos veces «:».`);
   const vistas = (vs) => verMapas(vs.map((v) => (v.deforma ? { op: ['VectorType = 5', 'IntervalsType = 3', 'NbIso = 12'], deforma: num(0.05 * F.tam * aM) } : { op: v.vec ? ['VectorType = 4', 'GlyphLocation = 1'] : ['IntervalsType = 3', 'NbIso = 12'], })).map((v) => ({ ...v, op: [...v.op, ...(M.enTiempo || M.sis.some((x) => x.tipo !== 'Steady') ? ['ShowTime = 1'] : [])] })), lit0.operation, K('quita los mapas de la corrida anterior y ajusta los nuevos'), ['Mesh.SurfaceEdges = 0;']);
   const lit = Object.fromEntries(Object.entries(lit0).map(([k, s]) => [k, [`// ---- ${K('escrito en A-CAD, tal cual')}`, ...s.split('\n')]]));
-  const r = proDe(M, { nombre, K, lit, vistas, datos: () => ['@DATOS@'] });
+  const r = proDe(M, { nombre, K, lit, vistas, trozos: F.trozos, datos: () => ['@DATOS@'] });
   const sirve = (id) => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`).test(r.pro); for (const [k, p] of pone) if (!sirve(p.id)) pone.delete(k);
   const D = datos({ par: pone });
   const cab = ['DefineConstant[', ...D.en, '  R_ = {"Resolver", Name "GetDP/1ResolutionChoices", Visible 0},', `  P_ = {"${r.ver[0] ?? ''}", Name "GetDP/2PostOperationChoices", Visible 0},`, `  C_ = {"-solve Resolver${r.ver.length ? ' -pos ' + r.ver.join(' ') : ''}", Name "GetDP/9ComputeCommand", Visible 0}`, '];', `// ${K('Los mismos datos en el SI')}`, ...D.si, ...fijos.filter((p) => sirve(p.id)).map((p) => `${p.id} = ${num(p.v)};`)].join('\n');
   // Un resultado se lee como se pidió, por su nombre (S.vmax) o por su fórmula (S.u(B)), no por su lugar en la lista. ceros: las componentes que el .pro omite por ser cero.
   const resultados = M.res.map((r) => ({ nombre: r.n, clave: ES_NOMBRE.test(r.n) ? X.normName(r.n) : r.n.replace(/\s+/g, ''), mapa: r.mapa, unidad: r.un.n, ceros: r.l[0].e.v?.map((e) => !!e.z) ?? null,
-    ...(r.mapa ? { campo: { lineal: r.l.some(x => M.regs.get(x.r)?.dim === 1), n: r.l[0].e.v?.length ?? 1, junto: r.geo && r.vec, factor: r.un.f, tipo: r.sis.tipo, d: r.l.flatMap((x) => (x.e.s ? [x.e.s] : x.e.v)).find((e) => !e.z)?.d } } : {}) }));
+    ...(r.mapa ? { campo: { lineal: r.l.some(x => M.regs.get(x.r)?.dim === 1), n: r.l[0].e.v?.length ?? 1, junto: r.geo && r.vec, factor: r.un.f, tipo: r.sis.tipo, ...(conSentido(r) ? { sentido: true } : {}), d: r.l.flatMap((x) => (x.e.s ? [x.e.s] : x.e.v)).find((e) => !e.z)?.d } } : {}) }));
   return { estimacion: F.estimacion, resultados, piezas: F.piezas, uniones: F.uniones, calculo: { tipo: M.raiz.tipo, dimension: Math.max(...regs.map(r => r.dim)), operaciones: r.ver, salidas: r.salidas },
     geo: F.geo, pro: r.pro.replace('@DATOS@', () => cab), avisos, ...(M.raiz.tipo === 'Modes' ? { mas: [['eigen.par', '0.0001\n0\n50\n']] } : {}) };
 }
