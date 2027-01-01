@@ -911,7 +911,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   // Los cuerpos de un modelo 3D, en el lugar de su ventana principal. El sólido llega después: mientras tanto esperan, como un femsolve
   const leeCuerpos = ({ m, modelo }) => {
     st.ext3d.set(m, { ...cur }); // lo que ven sus croquis
-    for (const s of sueltos3d(modelo)) { let c; try { c = croquis3d(doc, s, cur); } catch (err) { c = { id: s.id, error: hint(err.message) }; } st.croquis.push({ m, ...c }); }
+    for (const s of sueltos3d(modelo)) { let c; try { c = croquis3d(doc, modelo, s, cur); } catch (err) { c = { id: s.id, error: hint(err.message) }; } st.croquis.push({ m, ...c }); }
     for (const paso of cuerpos3d(modelo)) {
       const n = paso.body, partes = partes3d(modelo, paso);
       for (const k of genKeys.get(n) ?? []) { delete env[k]; delete cur[k]; } genKeys.delete(n);

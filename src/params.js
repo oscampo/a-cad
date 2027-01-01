@@ -3,7 +3,7 @@
 // Al cambiar una cota se recalculan en orden las que dependen de ella (grafo sin ciclos) y luego se resuelve la geometria.
 // Las cotas de referencia (solo lectura) tambien se pueden leer en una formula: su valor sale de la geometria, asi que
 // resolver y recalcular se repite hasta que ya nada cambia (settle). Si no se estabiliza se avisa y se deshace.
-import { pasos3d, croquisDe, cuerpos3d, partes3d } from './modelo3d.js';
+import { pasos3d, croquisDe, cuerpos3d, partes3d, medidasPlano } from './modelo3d.js';
 import { isNamedDim, dimLetter, DIM_KIND } from './model.js';
 import { dimPos, dimValue, angTrue, initAngle, trackAngles, dimUnit, dimShown, isLenDim, dimUnreadable } from './dims.js';
 import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, renameVar, isReservedName, reservedWhy, NAME_RE, TEXT_NAME_RE, normName, evalExpr } from './expr.js';
@@ -198,7 +198,7 @@ export function setDocDecimal(doc, to, convert = true) {
     for (const t of Object.values(doc.texts || {})) set(t, 'text', (s) => convertCalcText(s, from, to));
     for (const a of Object.values(doc.acts || {})) set(a, 'expr', (s) => convertExpr(s, from, to));
     for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { const v = convertSeries(s, from, to); if (v !== s) n++; return v; });
-    for (const p of pasos3d(doc)) { for (const q of ['from', 'to']) set(p, q, (s) => convertExpr(s, from, to)); if (p.plane) p.plane.origin.forEach((_, i) => set(p.plane.origin, i, (s) => convertExpr(s, from, to))); }
+    for (const p of pasos3d(doc)) { for (const q of ['from', 'to']) set(p, q, (s) => convertExpr(s, from, to)); for (const [o, q] of medidasPlano(p.plane)) set(o, q, (s) => convertExpr(s, from, to)); }
   }
   for (const c of croquisDe(doc)) n += setDocDecimal(c, to, convert);
   if (to) doc.decimal = to; else delete doc.decimal;
@@ -280,7 +280,7 @@ export function textVarErrors(doc, hastaFem = false) {
 // Un nombre de la hoja que cambia, en los modelos 3D: las medidas de sus pasos, sus planos y los croquis que lo leen
 function enPasos3d(doc, old, f) {
   const en = (o, q) => { if (typeof o[q] === 'string') o[q] = f(o[q]); };
-  for (const p of pasos3d(doc)) { en(p, 'from'); en(p, 'to'); p.plane?.origin.forEach((_, i) => en(p.plane.origin, i)); }
+  for (const p of pasos3d(doc)) { en(p, 'from'); en(p, 'to'); for (const [o, q] of medidasPlano(p.plane)) en(o, q); }
   for (const c of croquisDe(doc, old)) {
     for (const k of Object.values(c.cons)) for (const q of ['expr', 'scaleExpr', 'rexpr']) en(k, q);
     for (const t of Object.values(c.texts || {})) if (calcStmts(t.text).length) t.text = calcSrc(calcParse(t.text).map((tk) => (tk.t === 'math' ? { ...tk, lines: tk.lines.map((l) => l.map((p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: f(p.expr) } : p))) } : tk)));

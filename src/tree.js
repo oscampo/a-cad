@@ -1,5 +1,5 @@
 // Arbol de elementos del documento (sin DOM): cada elemento con sus puntos y sus relaciones.
-import { cuerpos3d, caras3d, etiqueta3d } from './modelo3d.js';
+import { cuerpos3d, caras3d, etiqueta3d, caraTxt } from './modelo3d.js';
 import { baseDe } from './solido.js';
 import { dist } from './geom.js';
 import { conRefs, conTag, ctrMembers, ctrName, grpMembers, grpLeaves, grpName } from './model.js';
@@ -313,7 +313,7 @@ export function buildTree(doc, { by = 'type', medida = () => null } = {}) { // m
   const PL = { frontal: 'frontal', superior: 'superior', lateral: 'lateral' };
   const tris = Object.entries(doc.windows3d || {}).map(([id, v], i) => {
     const m = doc.models3d?.[v.model] ?? { steps: [] }, num = (sid) => m.steps.filter((p) => p.type === 'sketch').findIndex((p) => p.id === sid) + 1;
-    const cro = m.steps.filter((p) => p.type === 'sketch').map((p) => ({ key: `c3:${id}:${p.id}`, d3: { w: id, k: 'croquis', id: p.id }, label: `Croquis ${num(p.id)} · ${PL[baseDe(p.plane)] ?? 'otro plano'}` }));
+    const cro = m.steps.filter((p) => p.type === 'sketch').map((p) => ({ key: `c3:${id}:${p.id}`, d3: { w: id, k: 'croquis', id: p.id }, label: `Croquis ${num(p.id)} · ${p.plane.face ? caraTxt(m, p.plane) : PL[baseDe(p.plane)] ?? 'otro plano'}` }));
     const carasDe = (p) => { // cada cara, con las aristas de su borde: una arista está en sus dos caras
       const cs = caras3d(m, p, medida(p.body)), et = (x, k) => etiqueta3d(m, p, x.id, k), lado = (c) => cs.find((x) => x.id === c);
       return cs.length ? [{ key: `cs:${id}:${p.id}`, sub: true, label: `Caras (${cs.length})`, children: cs.map((c) => ({ key: `f3:${id}:${c.id}`, d3: { w: id, k: 'cara', id: c.id, cuerpo: p.body }, label: et(c, 'cara'),

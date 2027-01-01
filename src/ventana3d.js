@@ -86,7 +86,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   }
   const faltan = (d, v, nombres) => cuerpos3d(d.models3d?.[v.model]).length > nombres.length;
   function imagen(id, tri, cam, W, H, mas = {}) {
-    const clave = [W, H, cam.g, cam.a, cam.r, cam.c, mas.clave].join(), h = copias.get(id);
+    const clave = [W, H, cam.g, cam.a, cam.R, cam.r, cam.c, mas.clave].join(), h = copias.get(id);
     if (h?.clave === clave && h.tri === tri) return h.lienzo;
     try { pintor ??= pintor3d({ alVolver: () => { copias.clear(); redibuja(); } }); } catch (e) { sinVista = e.message; return null; }
     const de = pintor.pinta(tri, cam, W, H, { trazo: mas.trazo?.(), elegido: mas.elegido }); if (!de) return null;
@@ -100,7 +100,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   const croquisDe = (st, m) => (st.croquis ?? []).filter((c) => c.m === m && c.doc).flatMap((c) => curvasDe(c.doc, c.plano));
 
   // Las paredes, los ejes, las aristas y los croquis sueltos. sel: lo elegido, { k: 'plano' | 'croquis' | 'cuerpo' | 'cara' | 'arista', id, cuerpo }
-  function traza(cam, W, H, k, { planos, sel, cros, paso, hasta, tri, nombres }) {
+  function traza(cam, W, H, k, { planos, sel, cros, paso, hasta, tri, nombres, borde = BORDE }) {
     const t = trazos(cam, W, H), R = ejesDe(cam), O = [0, 0, 0];
     const pt = (u, a, v, b) => { const p = [0, 0, 0]; p[u] = a; p[v] = b; return p; };
     if (planos) {
@@ -117,7 +117,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     }
     if (tri) {
       const { v, grupos } = tri.lineas, P = (i) => [v[3 * i], v[3 * i + 1], v[3 * i + 2]], es = ([, , q, a]) => sel?.k === 'arista' && sel.id === a && sel.cuerpo === nombres[q];
-      for (const g of [...grupos].sort((a, b) => es(a) - es(b))) { const s = es(g); for (let i = g[0]; i < g[0] + g[1]; i += 2) t.linea(s ? [...NARANJA, 1] : BORDE, (s ? 4 : 1.3) * k, P(i), P(i + 1)); } // la elegida, encima
+      for (const g of [...grupos].sort((a, b) => es(a) - es(b))) { const s = es(g); for (let i = g[0]; i < g[0] + g[1]; i += 2) t.linea(s ? [...NARANJA, 1] : borde, (s ? 4 : borde === BORDE ? 1.3 : 2) * k, P(i), P(i + 1)); } // la elegida, encima
     }
     for (const { id, lineas } of cros) { const es = sel?.k === 'croquis' && sel.id === id; for (const l of lineas) for (let i = 1; i < l.length; i++) t.linea([...NARANJA, 1], (es ? 4 : 2) * k, l[i - 1], l[i]); }
     if (planos) hasta.forEach((L, i) => t.flecha(EJES[i][1], 2.4 * k, O, [0, 1, 2].map((j) => (i === j ? L : 0)), 11 * k));
@@ -177,9 +177,11 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
       return mejor && { k: 'plano', id: mejor.id };
     },
     // La pieza de fondo mientras se edita un croquis, tenue y a la misma escala. hoja: el dibujo que la tiene; cam: la cámara de frente al plano
-    fondo(c, hoja, v, cam, W, H) {
-      const { tri } = juntaDe(hoja, v, { cuerpos: new Map() }), im = tri && W >= 1 && H >= 1 ? imagen('croquis', tri, cam, Math.round(W), Math.round(H)) : null;
-      if (im) { c.save(); c.globalAlpha = 0.22; c.drawImage(im, 0, 0, W, H); c.restore(); }
+    fondo(c, hoja, v, cam, W, H, k = 1, fg = '#000000') {
+      c.save(); c.fillStyle = fg; const rgb = /^#[0-9a-f]{6}$/.test(c.fillStyle) ? c.fillStyle : '#000000'; c.restore(); // el lienzo escribe cualquier color como #rrggbb
+      const { tri, nombres } = juntaDe(hoja, v, { cuerpos: new Map() }), aristas = { planos: false, sel: null, cros: [], tri, nombres, borde: [1, 3, 5].map((i) => parseInt(rgb.slice(i, i + 2), 16) / 255).concat(1) }; // las aristas se ven aunque la pieza quede tenue
+      const im = tri && W >= 1 && H >= 1 ? imagen('croquis', tri, cam, Math.round(W), Math.round(H), { clave: [k, rgb].join(), trazo: () => traza(cam, W, H, k, aristas) }) : null;
+      if (im) { c.save(); c.globalAlpha = 0.35; c.drawImage(im, 0, 0, W, H); c.restore(); }
     },
     // sel: lo elegido en esta ventana; planos: si se ven los planos; gira: otra cámara, mientras la vista gira
     // c: el lienzo de la hoja; x, y, W, H: la ventana, en píxeles de ese lienzo; k: píxeles del lienzo por píxel de pantalla
