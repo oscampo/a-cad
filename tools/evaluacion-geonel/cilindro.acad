@@ -1,0 +1,139 @@
+{
+ "app": "a-cad",
+ "version": "3.1.0",
+ "doc": {
+  "calc": 2,
+  "subs": 1,
+  "decimal": ".",
+  "n": 4,
+  "pts": {
+   "p3": {
+    "x": 0,
+    "y": -100,
+    "fixed": false,
+    "auto": false
+   }
+  },
+  "lines": {},
+  "circles": {},
+  "arcs": {},
+  "ellipses": {},
+  "texts": {
+   "t4": {
+    "pt": "p3",
+    "text": "$Cilindro.vol=$",
+    "h": 4,
+    "ang": 0,
+    "anchor": "bl",
+    "color": "auto",
+    "readable": true
+   }
+  },
+  "splines": {},
+  "traces": {},
+  "cons": {},
+  "hatches": {},
+  "ltypes": {},
+  "cn": {},
+  "layers": {},
+  "curLayer": null,
+  "models3d": {
+   "m3d1": {
+    "steps": [
+     {
+      "id": "s1",
+      "type": "sketch",
+      "plane": {
+       "origin": [
+        "0",
+        "0",
+        "0"
+       ],
+       "x": [
+        1,
+        0,
+        0
+       ],
+       "y": [
+        0,
+        0,
+        -1
+       ]
+      },
+      "doc": {
+       "calc": 2,
+       "subs": 1,
+       "decimal": ".",
+       "n": 4,
+       "pts": {
+        "p1": {
+         "x": 0,
+         "y": 0,
+         "fixed": true,
+         "auto": false
+        }
+       },
+       "lines": {},
+       "circles": {
+        "c2": {
+         "c": "p1",
+         "r": 20
+        }
+       },
+       "arcs": {},
+       "ellipses": {},
+       "texts": {},
+       "splines": {},
+       "traces": {},
+       "cons": {
+        "k4": {
+         "t": "RAD",
+         "refs": [
+          "c2"
+         ],
+         "v": 20,
+         "name": "O1"
+        }
+       },
+       "hatches": {
+        "h3": {
+         "ids": [
+          "c2"
+         ],
+         "kind": "solid"
+        }
+       },
+       "ltypes": {},
+       "cn": {},
+       "layers": {},
+       "curLayer": null,
+       "cnd": {
+        "O": 1
+       }
+      }
+     },
+     {
+      "id": "s2",
+      "type": "extrude",
+      "body": "Cilindro",
+      "sketch": "s1",
+      "region": "h3",
+      "from": "0",
+      "to": "80",
+      "op": "new"
+     }
+    ]
+   }
+  },
+  "windows3d": {
+   "v3d2": {
+    "model": "m3d1",
+    "main": true,
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 80
+   }
+  }
+ }
+}

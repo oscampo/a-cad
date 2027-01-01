@@ -460,3 +460,23 @@ Sin relleno, las líneas del croquis deben formar una sola cadena.	Without a fil
 El croquis no tiene líneas para extruir.	The sketch has no lines to extrude.
 Extrusión · de {0} a {1} · Croquis {2}	Extrusion · from {0} to {1} · Sketch {2}
 El relleno de esta extrusión ya no está en el croquis. Elige su perfil.	The fill of this extrusion is no longer in the sketch. Choose its profile.
+Procedencia ambigua en {0}	Ambiguous origin in {0}
+Cara sin procedencia verificable.	Face with no verifiable origin.
+Malla 3D inválida.	Invalid 3D mesh.
+Triángulo sin cara.	Triangle without a face.
+Índice fuera de la malla.	Index outside the mesh.
+Se esperaba un solo cuerpo en {0}	Expected a single body in {0}
+Extensión fuera del plano del croquis.	Unexpected extent normal to the sketch plane.
+La extrusión no coincide con el perfil.	The extrusion does not match the profile.
+Ángulo de giro inválido.	Invalid revolution angle.
+El perfil sobre el eje no genera nada.	A profile on the axis generates nothing.
+Geonel no admite este giro con huecos.	Geonel does not support this revolution with holes.
+Dimensión inesperada de la pieza.	Unexpected part dimension.
+Geonel solo admite {0} entre sólidos.	Geonel only supports {0} between solids.
+Resultado STEP incompleto.	Incomplete STEP result.
+Medidas incoherentes del cuerpo.	Inconsistent body measurements.
+Radio inválido.	Invalid radius.
+Perfil vacío.	Empty profile.
+El relleno necesita un contorno cerrado.	A fill requires a closed contour.
+El contorno se cruza o se toca a sí mismo.	The contour crosses or touches itself.
+El contorno se cruza o no tiene área.	The contour crosses itself or has zero area.

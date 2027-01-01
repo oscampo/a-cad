@@ -30,7 +30,9 @@ export function formulas3d(modelo, paso) {
 let resolver = (hoja, croquis) => croquis; // lo pone croquis3d.js, que lleva el solver
 export const usaResolver = (f) => { resolver = f; };
 export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body);
-export const firma3d = (firma) => 's1/' + sigOf(firma); // de la firma completa de una receta (firmaDe). s1: cambia si cambia cómo se construye o se mide
+// Los resultados de una compilación experimental no sustituyen los del motor estable.
+const versionMotor3d = import.meta.env?.MODE === 'geonel' ? 'geonel-0.2.0-v1/' : 's1/';
+export const firma3d = (firma) => versionMotor3d + sigOf(firma); // de la firma completa de una receta (firmaDe). s1: cambia si cambia cómo se construye o se mide
 
 export const pasoNuevo = (modelo) => { let i = 1; while (modelo.steps.some((p) => p.id === 's' + i)) i++; return 's' + i; };
 // Una ventana vacía, con un modelo sin pasos: solo se ven los tres planos

@@ -19,7 +19,7 @@ const HASH = 2147483647;
 const VUELTA = 2 * Math.PI, MIN = 1e-7;
 
 // A qué distancia con signo del eje quedan los puntos del perfil: si hay de los dos lados, el sólido se metería en sí mismo
-function lados(perfil, [a, b]) {
+export function lados(perfil, [a, b]) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = (p) => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l;
   if (perfil.circulo) { const [, c, r] = perfil.circulo; return [d(c) - r, d(c) + r]; }
   return perfil.lineas.flatMap(([, p, q, m]) => [d(p), d(q), ...(m ? topesDeArco(p, m, q, [(a[1] - b[1]) / l, (b[0] - a[0]) / l]).map(d) : [])]);

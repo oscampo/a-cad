@@ -4,8 +4,8 @@ import iniciar from 'replicad-opencascadejs';
 import { resuelve, PLANOS } from '../src/solido.js';
 const OC = await iniciar();
 const cerca = (a, b, m, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${m}: ${a} y no ${b}`);
-const caja = (w, h, x = 0, y = 0) => ({ relleno: true, lineas: [['ab', [x, y], [x + w, y]], ['de', [x + w, y], [x + w, y + h]], ['ar', [x + w, y + h], [x, y + h]], ['iz', [x, y + h], [x, y]]] });
-const circ = (r, c = [0, 0], relleno = true) => ({ relleno, circulo: ['c', c, r] });
+import { caja, circ, camara } from './piezas3d.mjs';
+export { camara };
 const pi = Math.PI, r = (pasos, caras, ver) => resuelve(OC, { pasos, caras, ver, vista: false });
 
 { // relleno: volumen; sin relleno: superficie
@@ -18,12 +18,6 @@ const pi = Math.PI, r = (pasos, caras, ver) => resuelve(OC, { pasos, caras, ver,
   for (const p of Object.values(PLANOS)) cerca(r([{ id: 's1', op: 'extruir', perfil: caja(10, 20), plano: p, de: 5, a: 12 }]).vol, 1400, 'rango');
   cerca(r([{ id: 's1', op: 'extruir', perfil: caja(10, 20), de: 5, a: -2 }]).vol, 1400, 'hacia el otro lado'); // siempre positivo
 }
-// media cámara de Ussing
-export const camara = (Da) => ({ pasos: [
-  { id: 's1', op: 'girar', perfil: { relleno: true, lineas: [['tejido', [0, 0], [0, Da / 2]], ['anillo', [0, Da / 2], [1.5, Da / 2]], ['escalon', [1.5, Da / 2], [1.5, 4]], ['tubo', [1.5, 4], [38.6, 4]], ['fondo', [38.6, 4], [38.6, 0]], ['eje', [38.6, 0], [0, 0]]] }, eje: [[0, 0], [1, 0]] },
-  { id: 's2', op: 'extruir', perfil: circ(2.1, [7, 0]), a: -12.5 }, { id: 's3', op: 'unir', a: 's1', b: 's2' },
-  { id: 'v', op: 'extruir', perfil: circ(0.5, [10, 0]), de: 1.4, a: 7 }, { id: 'i', op: 'extruir', perfil: circ(0.5, [17, 0]), de: 1.4, a: 7 },
-  { id: 's4', op: 'restar', a: 's3', b: ['v', 'i'] }], caras: { Tejido: 's1.tejido', Tubo: 's1.tubo', PinV: 'v.c', PuntaV: 'v.base', Escalon: 's1.escalon' } });
 {
   const s = r(camara(7).pasos, camara(7).caras);
   cerca(s.vol, 2038.25, 'volumen de la cámara', 5e-6); assert.equal(s.sinOrigen, 0);

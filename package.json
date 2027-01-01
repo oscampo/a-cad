@@ -9,6 +9,8 @@
     "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "vite --host",
     "build": "vite build",
+    "build:geonel": "vite build --mode geonel --outDir dist/geonel",
+    "test:geonel": "node test/geonel.test.mjs",
     "build:fem": "node tools/motor/instalar.mjs --trae && vite build --mode fem && node tools/motor/instalar.mjs",
     "licencias": "node tools/licencias.mjs",
     "docs": "node scripts/funcref-docs.mjs",
@@ -33,6 +35,7 @@
     "replicad-opencascadejs": "1.2.1"
   },
   "devDependencies": {
+    "geonel": "0.2.0",
     "lucide-static": "^1.70.0",
     "vite": "^8.3.7"
   }

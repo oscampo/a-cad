@@ -2,7 +2,24 @@
 
 **Decisión propuesta. Mantener Open CASCADE en producción. Evaluar Geonel en paralelo para operaciones concretas.** Geonel reduce el tamaño y resultó rápido en piezas pequeñas. El obstáculo principal es conservar la identidad de los objetos cuando cambia la topología. El segundo es respetar la interpretación que hace A-CAD de los perfiles.
 
-La rama solo añade esta evaluación. No activa un motor nuevo ni cambia archivos de usuario, dependencias de producción o despliegue.
+## Probar el adaptador en el editor
+
+La rama incluye una compilación experimental de A-CAD con Geonel 0.2.0 en el worker 3D. Usa una copia de tus dibujos y un puerto propio para aislar la caché y los documentos locales. Con Node 22.12 o posterior, desde la raíz del proyecto, ejecuta
+
+```sh
+npm ci
+npm run test:geonel
+npm run build:geonel
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/geonel
+```
+
+Abre http://127.0.0.1:8000/ y comprueba que la versión incluye «Geonel». Abre [cilindro.acad](cilindro.acad). Con radio de 20 mm y altura de 80 mm, `Cilindro.vol` equivale a 100 530,965 mm³. Cambia la extrusión a 100 mm y comprueba que sube a 125 663,706 mm³.
+
+La selección del motor se hace al compilar. La compilación habitual y la de FEM conservan OCCT. La experimental funciona en un hilo y sin el motor de FEM. Usa las ventanas y recetas existentes y separa las firmas de resultados para recalcular al cambiar de motor. Un fallo de Geonel se informa en el paso correspondiente, sin cambiar de motor.
+
+El [adaptador](../../src/geonel.js) valida los perfiles, construye extrusiones y revoluciones y devuelve medidas y mallas agrupadas por cara. Para operaciones entre sólidos usa STEP en memoria con `merge: 'none'` para conservar regiones coplanares. Los tiempos de la evaluación original que sigue excluyen este trabajo adicional. La [prueba del adaptador](../../test/geonel.test.mjs) incluye dos tapas solapadas, piezas separadas por un corte, reposición de material, la cámara de Ussing y 100 cambios de radio.
+
+**Límites.** La procedencia se infiere a partir de un punto de cada cara, su perfil y las fronteras intermedias. Puede equivocarse en coincidencias complejas. Antes de usar una referencia en cálculos de diseño, contrástala con OCCT. Quedan fuera las booleanas con superficies y los giros con huecos. Faltan pruebas en Safari de iPad y sin conexión.
 
 ## Alcance y versiones
 
@@ -112,7 +129,7 @@ python3 resumen.py
 
 ## Riesgos y costes de adopción
 
-**Web e iPad.** Ambos funcionan en workers. La [interfaz JS de Geonel](https://github.com/4kk11/geonel/blob/3cd878941c727f41e4dc634fdb95650012b3a9ea/bindings/js/README.md) requiere aislamiento de origen para varios hilos mediante SharedArrayBuffer. Para GitHub Pages partiría de un hilo. Preservaría carga diferida, caché por versión, liberación explícita y terminación del worker. [A-CAD](../../src/nucleo3d.js) observa el tamaño del heap WASM y puede cerrar el worker al quedar ocioso. El API de Geonel no expone la misma métrica. Medir en Safari/iPad con documentos reales, fuera de línea y con FEM activo es una condición de adopción.
+**Web e iPad.** Ambos funcionan en workers. La [interfaz JS de Geonel](https://github.com/4kk11/geonel/blob/3cd878941c727f41e4dc634fdb95650012b3a9ea/bindings/js/README.md) requiere aislamiento de origen para varios hilos mediante SharedArrayBuffer. Para GitHub Pages partiría de un hilo. Preservaría carga diferida, caché por versión, liberación explícita y terminación del worker. [A-CAD](../../src/nucleo3d.js) observa el tamaño del heap WASM y puede cerrar el worker al quedar ocioso. El adaptador usa la propiedad `memory` de Geonel para informar del tamaño de la memoria WASM al mismo controlador. Medir en Safari/iPad con documentos reales, fuera de línea y con FEM activo es una condición de adopción.
 
 **Licencias.** A-CAD es MIT. El paquete actual se declara LGPL-2.1-only. El proyecto ya dispone de un [procedimiento de fuentes y distribución](../nucleo/README.md). Geonel declara [Apache-2.0](https://github.com/4kk11/geonel/blob/3cd878941c727f41e4dc634fdb95650012b3a9ea/LICENSE), con concesión de patentes bajo sus términos. Facilita distribuir binarios sin una obligación equivalente de ofrecer el código fuente bajo esa licencia. Habría que conservar licencia, atribuciones y avisos aplicables, identificar modificaciones y revisar [THIRD_PARTY_NOTICES](https://unpkg.com/geonel@0.2.0/THIRD_PARTY_NOTICES). Mantener las fuentes correspondientes a versiones ya distribuidas. El cambio no altera las obligaciones de Gmsh y GetDP. Es una lectura técnica, pendiente de revisión legal antes de publicar.
 
