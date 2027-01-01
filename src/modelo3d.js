@@ -23,8 +23,9 @@ const calcTiene = (c, n) => Object.values(c.texts ?? {}).some((t) => calcStmts(t
 export const formulasCroquis = (c) => [...Object.values(c.cons ?? {}).flatMap((k) => [k.expr, k.scaleExpr, k.rexpr]), ...Object.values(c.texts ?? {}).map((t) => t.text)].filter((s) => typeof s === 'string');
 // De qué depende un paso: sus fórmulas y las de su croquis. Así una cota de la hoja que lee la pieza no puede darle una medida
 export function formulas3d(modelo, paso) {
-  const s = paso.type === 'sketch' ? paso : modelo.steps.find((p) => p.id === paso.sketch), suyas = new Set(Object.values(s?.doc.cons ?? {}).map((k) => k.name));
-  const libres = Object.values(s?.doc.cons ?? {}).flatMap((k) => [k.expr, k.scaleExpr]).filter((e) => typeof e === 'string' && e).map((e) => e.replace(/\p{L}[\p{L}\p{N}_]*/gu, (w) => (suyas.has(w) ? '1' : w)));
+  const s = paso.type === 'sketch' ? paso : modelo.steps.find((p) => p.id === paso.sketch), c = s?.doc ?? {}, cotas = Object.values(c.cons ?? {});
+  const calc = Object.values(c.texts ?? {}).flatMap((t) => calcStmts(t.text)), suyas = new Set([...cotas.map((k) => k.name), ...calc.filter((p) => p.k === 'def').map((p) => normName(p.name))]);
+  const libres = [...cotas.flatMap((k) => [k.expr, k.scaleExpr]), ...calc.map((p) => p.expr)].filter((e) => typeof e === 'string' && e).map((e) => e.replace(/\p{L}[\p{L}\p{N}_]*/gu, (w) => (suyas.has(w) ? '1' : w)));
   return [paso.from, paso.to, ...(s?.plane.origin ?? []), ...libres].filter((e) => typeof e === 'string' && e);
 }
 let resolver = (hoja, croquis) => croquis; // lo pone croquis3d.js, que lleva el solver

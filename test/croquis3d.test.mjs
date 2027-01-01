@@ -19,6 +19,10 @@ const cu = (d) => textVars(d).cuerpos.get('Cilindro'), radio = (d) => cu(d).rece
   const d = hoja(), k = addCon(d, { t: 'DIST', refs: [addPoint(d, 0, -100), addPoint(d, 80, -100)], v: 80, name: 'Largo' });
   cuerpos3d(modelo(d))[0].to = 'Largo'; assert.equal(cu(d).receta.pasos[0].a, 80); d.cons[k].v = 50; assert.equal(cu(d).receta.pasos[0].a, 50);
 }
+for (const [f, r] of [['D1', 30], ['P.x', 30], ['R', 30]]) { // una cota o un punto de la hoja que solo nombra el croquis, también a través de un texto suyo
+  const d = hoja(), a = addPoint(d, 0, -100), b = addPoint(d, 40, -100); d.pts[b].name = 'P'; const k = addCon(d, { t: 'DIST', refs: [a, b], v: 40, name: 'D1' });
+  if (f === 'R') texto(croquis(d), 90, '$R:D1$'); diam(d).expr = f; cerca(radio(d), 20, f); d.cons[k].v = 60; d.pts[b].x = 60; cerca(radio(d), r, f);
+}
 { // la cota del croquis lee una variable de la hoja, con su unidad; el dibujo guardado no cambia
   const d = hoja(), D = texto(d, 200, "$D:3'cm$"); diam(d).expr = '2*D'; const antes = JSON.stringify(croquis(d));
   cerca(radio(d), 30, 'radio'); d.texts[D].text = "$D:10'mm$"; cerca(radio(d), 10, 'radio'); assert.equal(JSON.stringify(croquis(d)), antes);
