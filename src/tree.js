@@ -317,9 +317,9 @@ export function buildTree(doc, { by = 'type', medida = () => null, sinArista = n
     const m = doc.models3d?.[v.model] ?? { steps: [] }, num = (sid) => m.steps.filter((p) => p.type === 'sketch').findIndex((p) => p.id === sid) + 1;
     const cro = m.steps.filter((p) => p.type === 'sketch').map((p) => ({ key: `c3:${id}:${p.id}`, d3: { w: id, k: 'croquis', id: p.id }, label: `Croquis ${num(p.id)} · ${p.plane.face ? caraTxt(m, p.plane) : PL[baseDe(p.plane)] ?? 'otro plano'}${sinArista.has(`${v.model} ${p.id}`) ? ' ⚠' : ''}` }));
     const carasDe = (p) => { // cada cara, con las aristas de su borde: una arista está en sus dos caras
-      const cs = caras3d(m, p, medida(p.body)), et = (x, k) => etiqueta3d(m, p, x.id, k), lado = (c) => cs.find((x) => x.id === c);
+      const cs = caras3d(m, p, medida(p.body)), et = (x, k) => etiqueta3d(m, p, x.id, k, medida(p.body)), lado = (c) => cs.find((x) => x.id === c);
       return cs.length ? [{ key: `cs:${id}:${p.id}`, sub: true, label: `Caras (${cs.length})`, children: cs.map((c) => ({ key: `f3:${id}:${c.id}`, d3: { w: id, k: 'cara', id: c.id, cuerpo: p.body }, label: et(c, 'cara'),
-        children: c.aristas.map((a) => ({ key: `e3:${id}:${c.id}:${a.id}`, d3: { w: id, k: 'arista', id: a.id, cuerpo: p.body }, label: a.nombre ? `Arista ${a.nombre}` : a.con && lado(a.con) ? `Arista con ${caraCorta(m, p, a.con)}` : bordeDe(a.id) ?? 'Arista libre' })) })) }] : [];
+        children: c.aristas.map((a) => ({ key: `e3:${id}:${c.id}:${a.id}`, d3: { w: id, k: 'arista', id: a.id, cuerpo: p.body }, label: a.nombre ? `Arista ${a.nombre}` : a.con && lado(a.con) ? `Arista con ${lado(a.con).nombre ?? caraCorta(m, p, a.con)}` : bordeDe(a.id) ?? 'Arista libre' })) })) }] : [];
     };
     const cue = cuerpos3d(m).map((p) => ({ key: `b3:${id}:${p.id}`, d3: { w: id, k: 'cuerpo', id: p.body }, label: p.body, children: [...pasosDe(m, p.body).map((q) => ({ key: `o3:${id}:${q.id}`, d3: q === p ? { w: id, k: 'cuerpo', id: p.body } : { w: id, k: 'paso', id: q.id }, label: (malo(p.body) === q.id ? '⚠ ' : '') + `${OPERACION[q.op] ?? 'Extrusión'} · de ${q.from} a ${q.to} · Croquis ${num(q.sketch)}` })), ...carasDe(p)] }));
     return { key: `v3:${id}`, d3: { w: id, k: 'ventana' }, label: `Ventana 3D ${i + 1}`, children: [...cro, ...cue] };

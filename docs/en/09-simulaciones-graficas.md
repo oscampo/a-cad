@@ -1,4 +1,4 @@
-<!-- es: dcf2faeccf -->
+<!-- es: aa1ccdf62b -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -385,8 +385,9 @@ The part keeps its name, and `$Part.vol=$` gives the volume of the result. In th
 
 - A face keeps its name even if a hole is opened in it or it is split in two. In that case its area is the sum of the pieces.
 - The faces of an operation can also be named and drawn on, such as the floor of a pocket. Without a name, they show the number of their sketch.
-- If the operation does not touch the part or removes nothing from it, the window warns you and the tree marks which one it is. It is almost always going the wrong way.
-- Two faces at the same level do not merge into one: you see the line between them.
+- If the operation does not touch the part or removes nothing from it, the window warns you, the tree marks which one it is and you still see the part as it was before. It is almost always going the wrong way.
+- Faces that end up at the same level merge into one. It shows the name of the oldest one and, in formulas, answers to both, with the whole area. Two equal cylinders, one after the other, merge too.
+- If you drew a side as two segments, its two faces stay separate.
 - In a sketch, the reference edges are those of each whole extrusion, even where another operation removed material.
 
 

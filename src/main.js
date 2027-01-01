@@ -86,7 +86,7 @@ import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addFail, failFile, isFailMsg } from './faillog.js';
-import { agregaVentana3d, quitaVentana3d, cuerpos3d, pasosDe, cambiaOp3d, pasoDeParte, pasoMalo3d, conSalida3d, sueltos3d, agregaExtrusion, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
+import { agregaVentana3d, quitaVentana3d, cuerpos3d, pasosDe, cambiaOp3d, pasoDeParte, pasoMalo3d, fallo3d, conSalida3d, sueltos3d, agregaExtrusion, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, conNombre3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
 import { ventanas3d, TIRA } from './ventana3d.js';
 import { ejesDe, DE_FRENTE, deFrente } from './vista3d.js';
 import { conAjustes, externasDe, resuelveCroquis, agregaCroquis, poneCroquis, baseDe, distanciaDe, planoDe, numeroDe, planoEnCara, BASES } from './croquis3d.js';
@@ -6114,10 +6114,11 @@ function editCro3(wid, sid) {
 // Una cara o una arista: su medida y su nombre. El de una cara lateral es el de su línea en el croquis, y el de una arista lateral, el de su punto
 function editParte(wid, k, id, cuerpo) {
   const m = doc.windows3d?.[wid]?.model, M = () => doc.models3d[m], paso = pasoCuerpo(wid, cuerpo); if (!paso) return;
-  const dlg = $('dlgCara'), s = medida3d(cuerpo), [v, partes] = (k === 'cara' ? s?.caras : s?.aristas)?.[id] ?? [], f = fuente3d(M(), paso, id), parte = partes3d(M(), paso).find((p) => p.id === id), antes = parte?.nombre ?? '';
+  const dlg = $('dlgCara'), s = medida3d(cuerpo); if (k === 'cara') id = conNombre3d(M(), paso, id, s);
+  const [v, partes] = (k === 'cara' ? s?.caras : s?.aristas)?.[id] ?? [], f = fuente3d(M(), paso, id), parte = partes3d(M(), paso).find((p) => p.id === id), antes = parte?.nombre ?? '';
   const us = doc.units === 'US', mm = us ? 25.4 : 1, u = us ? 'in' : 'mm', extremo = /^[^|]*\.(base|top)$/.exec(id)?.[1], suyo = pasoDeParte(M(), id) ?? paso, propio = suyo.id === paso.id, croN = numeroDe(M(), suyo.sketch), de = tr(etiqueta3d(M(), { ...paso, names: {} }, id, k, s));
   $('caTit').textContent = `${tr(k === 'cara' ? 'Cara' : 'Arista')} · ${cuerpo}`; $('caName').value = antes;
-  $('caMed').textContent = v === undefined ? tr('Preparando la pieza…') : `${tr(k === 'cara' ? 'Área' : 'Longitud')}: ${fmtNum(v / (k === 'cara' ? mm * mm : mm))} ${u}${k === 'cara' ? '²' : ''}${partes > 1 ? ` · ${tr(`en ${partes} partes`)}` : ''}`;
+  $('caMed').textContent = v === undefined ? tr(fallo3d(textVars(doc).cuerpos?.get(cuerpo)?.firma) ?? 'Preparando la pieza…') : `${tr(k === 'cara' ? 'Área' : 'Longitud')}: ${fmtNum(v / (k === 'cara' ? mm * mm : mm))} ${u}${k === 'cara' ? '²' : ''}${partes > 1 ? ` · ${tr(`en ${partes} partes`)}` : ''}`;
   $('caDe').textContent = tr(f ? (k === 'cara' ? `Sale de ${f.id} en el croquis ${croN} y lleva su nombre.` : `Sale del punto ${f.id} en el croquis ${croN} y lleva su nombre.`) : extremo ? (propio ? 'Es uno de los extremos de la extrusión.' : `Es uno de los extremos de la operación del croquis ${croN}.`) : de);
   const uso = () => { const n = normName($('caName').value.trim()) || (k === 'cara' && propio && extremo); $('caUso').textContent = n ? `$${cuerpo}.${n}.${k === 'cara' ? 'area' : 'L'}=$` : tr('Con un nombre, su medida se puede usar en las fórmulas.'); };
   $('caName').oninput = () => { error3d('caErr', null); uso(); }; uso(); error3d('caErr', parte?.mal ?? null);

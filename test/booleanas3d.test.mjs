@@ -5,10 +5,10 @@ import iniciar from 'replicad-opencascadejs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
 import { textVars, renameTextVar } from '../src/params.js';
 import { initSolver } from '../src/solver.js';
-import { agregaVentana3d, agregaExtrusion, guarda3d, quitaPaso3d, dependen3d, plano3d, cuerpos3d, pasosDe, cambiaOp3d, partes3d, etiqueta3d, caraTxt, receta3d, formulasCuerpo, firma3d, conAristas } from '../src/modelo3d.js';
+import { agregaVentana3d, agregaExtrusion, guarda3d, quitaPaso3d, dependen3d, plano3d, cuerpos3d, pasosDe, cambiaOp3d, partes3d, etiqueta3d, caraTxt, receta3d, formulasCuerpo, firma3d, conAristas, salida3d, caras3d, otras3d } from '../src/modelo3d.js';
 import { agregaCroquis, planoEnCara } from '../src/croquis3d.js';
 import { aristasDe } from '../src/aristas3d.js';
-import { resuelve } from '../src/solido.js';
+import { resuelve, antesDe } from '../src/solido.js';
 await initSolver?.();
 const OC = await iniciar(), pi = Math.PI, cerca = (a, b, m, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${m}: ${a} ≠ ${b}`);
 const texto = (d, y, s) => { const id = nextId(d, 't'); d.texts[id] = { pt: addPoint(d, 0, y), h: 5, text: s }; return id; };
@@ -71,6 +71,25 @@ const en = (H, cara, haz, dat, body = 'Caja') => { const s = agregaCroquis(H.d, 
   const H = hoja(); let cara = 's2.top'; for (let i = 0; i < 10; i++) { const a = en(H, cara, (c) => disco(c, 20, 10, 9 - i * 0.5), { to: '2', op: 'join' }); cara = `${a.id}.top`; const s = paso(H, a.s); s.doc = conAristas(H.d, H.M, s, {}, { todas: true }).d; }
   const t = performance.now(), r = receta3d(H.d, H.M, 'Caja', {}); const ms = performance.now() - t; assert.equal(r.pasos.length, 21); assert.ok(ms < 1500, `${ms} ms`); let v = 8000; for (let i = 0; i < 10; i++) v += 2 * pi * (9 - i * 0.5) ** 2; cerca(resuelve(OC, { ...r, vista: false }).vol, v, 'torre', 1e-4);
   console.log(`   torre de 10 pisos: receta en ${ms.toFixed(0)} ms`);
+}
+{ // las caras que una operación deja al mismo nivel son una sola, y responde a los dos nombres. El número de la más antigua es el que se ve
+  const H = hoja(), a = en(H, 's2.top', (c) => caja(c, 0, 0, 10, 20), { to: '-10', op: 'cut' }), b = en(H, 's2.top', (c) => caja(c, -5, 0, 15, 20), { to: '-10', op: 'join' }); let r = mide(H), c = r.partes.caras;
+  cerca(r.vol, 9000, 'placa más larga'); assert.equal(r.nCaras, 6); assert.equal(Object.values(r.partes.aristas).reduce((s, x) => s + x[1], 0), 12); assert.deepEqual(c['s2.top'], [900, 1]); assert.deepEqual(c[`${b.id}.base`], [900, 1, 's2.top']); assert.ok(a.id);
+  H.caja.names = { [`${b.id}.base`]: 'Apoyo', 's2.top': 'Arriba' }; texto(H.d, -300, '$q:Caja.Apoyo.area+Caja.Arriba.area$'); const k = textVars(H.d).cuerpos.get('Caja'); guarda3d(k.firma, resuelve(OC, { ...k.receta, vista: false })); cerca(textVars(H.d).vals.q.v * 1e6, 1800, 'los dos nombres');
+  const s = salida3d(H.d, k.firma), cs = caras3d(H.M, H.caja, s); assert.equal(cs.length, 6, 'en el árbol, una vez'); assert.ok(cs.every((x) => x.aristas.length === 4)); delete H.caja.names['s2.top']; H.caja.names[`${b.id}.${b.ls[0]}`] = 'x'; assert.ok(otras3d(s, 's2.top').includes(`${b.id}.base`));
+}
+{ // lo que ya estaba separado dentro de una pieza sigue separado: un lado que se dibujó en dos tramos son dos caras, también después de unir algo
+  const d = newDoc(), v = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }), M = d.models3d[d.windows3d[v].model], s = agregaCroquis(d, M, 'frontal', '0'), q = poli(M.steps[0].doc, [[0, 0], [15, 0], [40, 0], [40, 20], [0, 20]]); agregaExtrusion(M, { body: 'Caja', sketch: s, region: q.h, to: '10' });
+  const H = { d, M, caja: M.steps[1] }, b = en(H, `s2.${q.ls[2]}`, (c) => caja(c, -10, 0, 10, 20), { to: '5', op: 'join' }), r = mide(H), c = r.partes.caras; cerca(r.vol, 9000, 'volumen'); assert.equal(r.nCaras, 7); cerca(c[`s2.${q.ls[0]}`][0], 150, 'el primer tramo'); cerca(c[`s2.${q.ls[1]}`][0], 300, 'el segundo, con lo unido'); assert.ok(b.id);
+}
+{ // un cilindro sobre otro igual es uno solo; un tapón en su agujero deja la pieza como estaba
+  const C = (id, r, de, a) => ({ id, op: 'extruir', de, a, perfil: { relleno: true, circulo: ['c', [0, 0], r] } }), r = resuelve(OC, { pasos: [C('a', 5, 0, 10), C('b', 5, 10, 15), { id: 'b+', op: 'unir', a: 'a', b: ['b'], junta: true }] });
+  assert.equal(r.nCaras, 3); cerca(r.partes.caras['a.c'][0], 150 * pi, 'pared'); assert.equal(Object.keys(r.partes.aristas).length, 2); assert.equal(r.tri.grupos.length, 3); assert.equal(r.tri.lineas.grupos.length, 2);
+  const H = hoja(); en(H, 's2.top', (c) => disco(c, 20, 10, 4), { to: '-10', op: 'cut' }); en(H, 's2.top', (c) => disco(c, 20, 10, 4), { to: '-10', op: 'join' }); const t = mide(H); cerca(t.vol, 8000, 'tapado'); assert.equal(t.nCaras, 6); assert.equal(Object.keys(t.partes.aristas).length, 12);
+}
+{ // una operación que falla deja ver la pieza de antes; si falla el primer paso no hay nada que mostrar
+  const H = hoja(), a = en(H, 's2.top', (c) => disco(c, 20, 10, 4), { to: '-5', op: 'cut' }), n = pasosDe(H.M, 'Caja').length; en(H, 's2.top', (c) => disco(c, 5, 5, 2), { to: '5', op: 'cut' }); const R = textVars(H.d).cuerpos.get('Caja').receta; let e; try { resuelve(OC, R); } catch (x) { e = x; }
+  assert.match(e.paso, /\+$/); assert.equal(n, 2); const t = antesDe(OC, R, e.paso); assert.ok(t.grupos.some(([, , de]) => de[0] === `${a.id}.${a.ci}`)); assert.equal(antesDe(OC, R, 's2'), null);
 }
 { // la firma de una pieza sin operaciones es la de antes: los dibujos guardados no se vuelven a calcular
   const H = hoja(), r = receta3d(H.d, H.M, 'Caja', {}); assert.deepEqual(r.pasos.map((p) => [p.id, p.op]), [['s2', 'extruir']]); assert.equal(r.ver, 's2'); assert.ok(firma3d(JSON.stringify(r)));

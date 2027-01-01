@@ -3,7 +3,7 @@
 // receta = { pasos: [...], ver: 'Pieza', caras: { Tejido: 's1.l1' } }, todo en milímetros y radianes, ya sin fórmulas:
 //   { id, op: 'extruir', perfil, plano, de, a }      perfil sin relleno: superficie; con relleno: volumen
 //   { id, op: 'girar', perfil, plano, eje: [[x, y], [x, y]], ang }   ang: una vuelta si no está
-//   { id, op: 'unir' | 'restar' | 'cortar', a: 'id', b: ['id', …] }  cortar: lo que tienen en común
+//   { id, op: 'unir' | 'restar' | 'cortar', a: 'id', b: ['id', …], junta }  cortar: lo que tienen en común. junta: une las caras que quedan al mismo nivel
 // perfil = { relleno: true, lineas: [['l1', [x, y], [x, y]], …], puntas: ['p1', …] (donde empieza cada línea y, si no cierra, donde termina la última) } o { relleno, circulo: ['c1', [x, y], r] }. Un arco lleva un cuarto dato: un punto
 // por donde pasa. Un relleno puede traer huecos: [otro perfil, …]
 // plano = { o: [x, y, z], x: [..], y: [..] }: un origen y dos direcciones perpendiculares de largo 1
@@ -146,14 +146,67 @@ export function construye(OC, g, receta) {
     const forma = g(op.Shape());
     if (!tiene(forma, dim === 3 ? 'SOLID' : 'FACE')) throw Error('Esta operación no deja nada.'); // un cero pasaría por un resultado
     if (!sano(forma)) throw Error('El resultado de esta operación no es una pieza válida.');
-    // Sin SimplifyResult: juntaría dos caras al mismo nivel en una, y una cara con nombre crecería sin aviso
     // Una operación que no cambia nada casi siempre es una extrusión hacia el otro lado: pasaría por un resultado
     if (p.op === 'restar') { const mide = (s) => (dim === 3 ? volumen : area)(OC, g, s), v = mide(A.forma); if (v - mide(forma) < 1e-9 * v) throw Error('Esta operación no le quita nada a la pieza. Revisa hacia qué lado va.'); }
     const trozos = (s) => sub(s, 'SOLID').length;
     if (p.op === 'unir' && dim === 3 && trozos(forma) >= trozos(A.forma) + Bs.reduce((s, b) => s + trozos(b.forma), 0)) throw Error('Esta operación no toca la pieza. Revisa hacia qué lado va.');
-    const pares = [A, ...Bs].flatMap((c) => c.caras).flatMap(({ f, de }) => { if (!de.size) return []; const m = lista(op.Modified(f)); return (m.length ? m : op.IsDeleted(f) ? [] : [f]).map((q) => [q, de]); });
-    const marcas = [A, ...Bs].flatMap((c) => c.marcas).flatMap(([e, n]) => { const m = lista(op.Modified(e)); return (m.length ? m : op.IsDeleted(e) ? [] : [e]).map((q) => [q, n]); });
-    return { dim, marcas, ...reune(forma, pares) };
+    const queda = (s) => { const m = lista(op.Modified(s)); return m.length ? m : op.IsDeleted(s) ? [] : [s]; };
+    // viene: de qué cara de cada cuerpo sale, [cuerpo, cara]
+    const pares = [A, ...Bs].flatMap((c, i) => c.caras.flatMap(({ f, de }, j) => queda(f).map((q) => [q, de, `${i} ${j}`])));
+    const marcas = [A, ...Bs].flatMap((c) => c.marcas).flatMap(([e, n]) => queda(e).map((q) => [q, n])), r = { dim, marcas, ...reune(forma, pares) };
+    return (p.junta && juntas(r, pares)) || r;
+  }
+
+  // Dos caras en la misma superficie que esta operación puso una junto a la otra pasan a ser una, con las procedencias de las dos. Las que ya estaban separadas
+  // dentro de un mismo cuerpo siguen así: las separó quien dibujó. El núcleo no deja leer en qué quedó cada cara (su historia no está en esta versión), y se
+  // deduce: las aristas que no se quitan siguen siendo las mismas. Devuelve null si no hay nada que juntar o si no se puede saber qué cara es cada una.
+  function juntas({ dim, marcas, forma, caras: cs }, pares) {
+    const mapa = () => { const m = new Map(); return { de: (s) => m.get(clave(s))?.find(([q]) => q.IsSame(s))?.[1], pon: (s, v) => { const k = clave(s); m.set(k, [...(m.get(k) ?? []), [s, v]]); } }; };
+    const viene = cs.map(() => new Map()), nc = mapa(); cs.forEach((c, i) => nc.pon(c.f, i));
+    for (const [f, , t] of pares) { const i = nc.de(f); if (i === undefined) continue; const [k, j] = t.split(' '); viene[i].set(k, new Set([...(viene[i].get(k) ?? []), j])); }
+    // las aristas, con las caras a cada lado. Una costura está dos veces en la misma cara: no cuenta
+    const aristasDe = (fs) => { const m = mapa(), out = []; fs.forEach((f, i) => { for (const e of sub(f, 'EDGE')) { let a = m.de(e); if (!a) m.pon(e, a = { e, en: [] }), out.push(a); a.en.push(i); } }); return { de: m.de, l: out.filter((a) => new Set(a.en).size === a.en.length) }; };
+    const antes = aristasDe(cs.map((c) => c.f));
+    const separadas = ([i, j]) => [...viene[i]].some(([k, a]) => { const b = viene[j].get(k); return b && ![...a].some((x) => b.has(x)); });
+    const une = (s, aristas) => { const u = g(new OC.ShapeUpgrade_UnifySameDomain(s, aristas, !aristas, false)); return u; };
+    const u = une(forma, false); for (const a of antes.l) if (a.en.length > 2 || (a.en.length === 2 && separadas(a.en))) u.KeepShape(a.e);
+    u.Build(); let nueva = g(u.Shape()), fs = caras(nueva); if (fs.length === cs.length) return null;
+    // los grupos: caras unidas por una arista que ya no está
+    const padre = cs.map((_, i) => i), raiz = (i) => (padre[i] === i ? i : raiz(padre[i])), luego = aristasDe(fs), fijas = [];
+    for (const a of antes.l) if (luego.de(a.e)) fijas.push(a); else a.en.forEach((i) => { padre[raiz(i)] = raiz(a.en[0]); });
+    const firma = (l) => [...l].sort((a, b) => a - b).join(), lado = cs.map(() => []), lado2 = fs.map(() => []);
+    fijas.forEach((a, n) => { for (const i of a.en) lado[raiz(i)].push(n); for (const i of luego.de(a.e).en) lado2[i].push(n); });
+    const grupos = cs.map((_, i) => i).filter((i) => raiz(i) === i), de = fs.map((_, i) => { const q = grupos.filter((r) => firma(lado[r]) === firma(lado2[i])); return q.length === 1 && lado2[i].length ? q[0] : null; });
+    if (de.includes(null) || new Set(de).size !== grupos.length) return null;
+    const nombres = de.map((r) => new Set(pares.filter(([f]) => { const i = nc.de(f); return i !== undefined && raiz(i) === r; }).flatMap(([, q]) => [...q])));
+    let m2 = marcas;
+    // y las aristas que quedaron partidas por un vértice que ya no separa nada, entre las mismas dos caras
+    const v = une(nueva, true); for (const a of luego.l) if (a.en.length > 2) v.KeepShape(a.e); v.Build(); const otra = g(v.Shape()), fo = caras(otra);
+    if (fo.length === fs.length) { const ne = aristasDe(fo), c = (x) => sub(x, 'EDGE').length; if (ne.l.length < luego.l.length && c(otra) < c(nueva)) {
+      const q = empareja(luego.l, ne.l, fs.length); if (q) { nueva = otra; fs = q.caras.map((i) => fo[i]); m2 = marcas.flatMap(([e, n]) => { const i = luego.l.findIndex((a) => a.e.IsSame(e)); return i < 0 ? [[e, n]] : [[ne.l[q.aristas[i]].e, n]]; }); }
+    } }
+    if (!sano(nueva) || Math.abs((dim === 3 ? volumen : area)(OC, g, nueva) / (dim === 3 ? volumen : area)(OC, g, forma) - 1) > 1e-7) return null;
+    return { dim, marcas: m2, ...reune(nueva, fs.map((f, i) => [f, nombres[i]])) };
+  }
+  // Las aristas de antes y las de después de juntar tramos: { aristas: [cuál es ahora cada una], caras: [cuál es ahora cada una] }, o null si no es seguro
+  function empareja(l, n, nCaras) {
+    const pv = (v) => { const q = g(OC.BRep_Tool.Pnt(g(OC.TopoDS.Vertex(v)))); return [q.X(), q.Y(), q.Z()].map((x) => Math.round(x * 1e5) / 1e5 + 0).join(); };
+    const largo = (e) => { const q = g(new OC.GProp_GProps()); OC.BRepGProp.LinearProperties(e, q, false, false); return q.Mass(); };
+    const dat = (a) => ({ L: largo(a.e), p: sub(a.e, 'VERTEX').map(pv) }), A = l.map(dat), B = n.map(dat), libre = new Set(l.map((_, i) => i)), aristas = [];
+    const enc = (q, b) => q.length === b.p.length && [...q].sort().join(' ') === [...b.p].sort().join(' ');
+    B.forEach((b, j) => { const i = [...libre].filter((k) => enc(A[k].p, b) && Math.abs(A[k].L - b.L) < 1e-6 * (1 + b.L) && (l[k].e.IsSame(n[j].e) || B.filter((c) => enc(A[k].p, c) && Math.abs(c.L - b.L) < 1e-6 * (1 + b.L)).length === 1)); if (i.length === 1) { aristas[i[0]] = j; libre.delete(i[0]); } });
+    const faltan = B.map((_, j) => j).filter((j) => !aristas.includes(j));
+    while (libre.size) { // un tramo, y los que le siguen entre las mismas caras
+      const [i] = libre, t = [i], caras = [...l[i].en].sort().join(); libre.delete(i);
+      for (let hay = true; hay;) { hay = false; for (const k of libre) if ([...l[k].en].sort().join() === caras && t.some((h) => A[h].p.some((x) => A[k].p.includes(x)))) { t.push(k); libre.delete(k); hay = true; } }
+      const L = t.reduce((s, k) => s + A[k].L, 0), j = faltan.filter((k) => Math.abs(B[k].L - L) < 1e-6 * (1 + L) && B[k].p.every((x) => t.some((h) => A[h].p.includes(x)))); if (j.length !== 1) return null;
+      faltan.splice(faltan.indexOf(j[0]), 1); for (const k of t) aristas[k] = j[0];
+    }
+    if (faltan.length) return null;
+    const firma = (s) => [...s].sort((a, b) => a - b).join(), antes = Array.from({ length: nCaras }, () => new Set()), luego = Array.from({ length: nCaras }, () => new Set());
+    l.forEach((a, i) => a.en.forEach((c) => antes[c].add(aristas[i]))); n.forEach((a, j) => a.en.forEach((c) => luego[c].add(j)));
+    const caras = antes.map((s) => { const q = luego.flatMap((w, j) => (firma(w) === firma(s) ? [j] : [])); return s.size && q.length === 1 ? q[0] : null; });
+    return caras.includes(null) || new Set(caras).size !== nCaras ? null : { aristas, caras };
   }
 
   for (const p of receta.pasos) {
@@ -176,14 +229,14 @@ export function mideCaras(OC, g, cuerpo, nombres = {}) {
   return Object.fromEntries(Object.entries(nombres).map(([n, de]) => { const c = cuerpo.caras.filter((x) => x.de.has(de)); return [n, { area: c.reduce((s, x) => s + area(OC, g, x.f), 0), partes: c.length }]; }));
 }
 
-// Todas las caras y aristas, por su procedencia: caras { id: [área, cuántas] }, aristas { id: [largo, cuántas, caras si no las dice el id] }. La costura de un cilindro no es
-// una arista de la pieza: la pone el núcleo donde la cara se cierra, y se reconoce porque está dos veces en la misma cara
+// Todas las caras y aristas, por su procedencia: caras { id: [área, cuántas, principal] }, aristas { id: [largo, cuántas, caras si no las dice el id] }. La costura de un cilindro no es
+// una arista de la pieza (principal: la primera procedencia de esa cara, si esta es otra: dos caras que se juntaron responden a los dos nombres). La pone el núcleo donde la cara se cierra, y se reconoce porque está dos veces en la misma cara
 function censo(OC, g, { caras, marcas }) {
   const sub = partes(OC, g), clave = (s) => OC.ReplicadShapeHasher.HashCode(s, HASH), por = new Map(), cs = {}, as = {}, de = new Map(), R = (x) => +x.toPrecision(12);
   const busca = (e) => por.get(clave(e))?.find((q) => q.e.IsSame(e));
   for (const { f, de: ids } of caras) {
     const [id] = ids; if (!id) continue;
-    const c = cs[id] ??= [0, 0]; c[0] += area(OC, g, f); c[1]++;
+    const S = area(OC, g, f); for (const q of ids) { const c = cs[q] ??= [0, 0, id]; c[0] += S; c[1]++; if (q === id) c[2] = q; }
     for (const e of sub(f, 'EDGE')) {
       let a = busca(e); if (!a) { a = { e, caras: new Map(), marca: null }; por.set(clave(e), [...(por.get(clave(e)) ?? []), a]); }
       a.caras.set(f, { id, n: (a.caras.get(f)?.n ?? 0) + 1 });
@@ -195,6 +248,7 @@ function censo(OC, g, { caras, marcas }) {
     if (!(L > MIN) || fs.some((x) => x.n > 1)) continue;
     const id = a.marca ?? ids.join('|'), o = as[id] ??= [0, 0, []]; o[0] += L; o[1]++; o[2] = [...new Set([...o[2], ...ids])].sort(); de.set(clave(a.e), id);
   }
+  for (const [k, o] of Object.entries(cs)) if (o[2] === k) o.length = 2;
   for (const [k, o] of Object.entries(as)) if (o[2].join('|') === k) o.length = 2; // sus caras ya están en el id
   for (const o of [cs, as]) for (const k of Object.keys(o)) o[k][0] = R(o[k][0]);
   return { caras: cs, aristas: as, de };
@@ -220,4 +274,10 @@ export function resuelve(OC, receta) {
     // vol solo si hay material: OpenCascade da un número, incluso negativo, para una superficie abierta
     return { dim: c.dim, ...(c.dim === 3 ? { vol: volumen(OC, g, c.forma) } : {}), area: area(OC, g, c.forma), caras: mideCaras(OC, g, c, receta.caras), nCaras: c.caras.length, sinOrigen: c.caras.filter((x) => !x.de.size).length, partes: { caras, aristas }, ...(receta.vista === false ? {} : { tri: triangulos(OC, g, c, de) }) };
   });
+}
+
+// La pieza como estaba antes de la operación que falló, para mostrarla junto al aviso. null si falla desde el primer paso
+export function antesDe(OC, receta, paso) {
+  const pasos = receta.pasos.slice(0, receta.pasos.findIndex((p) => p.id === paso.replace('+', ''))); if (!pasos.length) return null;
+  try { return resuelve(OC, { pasos, ver: pasos.at(-1).id }).tri; } catch (e) { return null; }
 }

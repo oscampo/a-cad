@@ -384,8 +384,9 @@ La pieza conserva su nombre, y `$Pieza.vol=$` da el volumen del resultado. En el
 
 - Una cara conserva su nombre aunque se le abra un agujero o quede partida en dos. En ese caso, su área es la suma de los pedazos.
 - Las caras de una operación también se pueden nombrar y sirven para dibujar, como el fondo de un vaciado. Sin un nombre, se muestran con el número de su croquis.
-- Si la operación no toca la pieza o no le quita nada, la ventana avisa y el árbol marca cuál es. Casi siempre va hacia el lado contrario.
-- Dos caras al mismo nivel no se juntan en una: se ve la línea entre ellas.
+- Si la operación no toca la pieza o no le quita nada, la ventana avisa, el árbol marca cuál es y se sigue viendo la pieza de antes. Casi siempre va hacia el lado contrario.
+- Las caras que quedan al mismo nivel se juntan en una. Se muestra con el nombre de la más antigua y, en las fórmulas, responde a los dos, con el área completa. También se juntan dos cilindros iguales, uno a continuación del otro.
+- Si dibujaste un lado en dos tramos, sus dos caras siguen separadas.
 - En un croquis, las aristas de referencia son las de cada extrusión completa, también donde otra operación quitó material.
 
 
