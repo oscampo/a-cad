@@ -57,7 +57,7 @@ const ATTRS = ['title', 'aria-label', 'placeholder', 'data-hint'];
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'PRE', 'SVG', 'CANVAS']);
 const textOrig = new WeakMap(), attrOrig = new WeakMap();
 let obs = null;
-const inHelp = (el) => !!el.closest?.('#dlgH, [data-i18n="skip"]');
+const inHelp = (el) => !!el.closest?.('#dlgH, [data-i18n="skip"], [translate="no"]');
 const skipped = (el) => !el || el.nodeType !== 1 ? false : SKIP_TAGS.has(el.tagName.toUpperCase()) || inHelp(el); // para el texto
 const attrSkipped = (el) => !el || el.nodeType !== 1 ? true : ['SCRIPT', 'STYLE'].includes(el.tagName.toUpperCase()) || inHelp(el); // los atributos (title, placeholder...) tambien se traducen en campos de formulario
 

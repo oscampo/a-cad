@@ -627,7 +627,7 @@ function renderTree() {
     const head = document.createElement(kids ? 'summary' : 'div');
     head.className = 'row2' + (on ? ' on' : '') + (kids ? '' : ' leaf') + (n.link ? ' lnk' : '');
     const nm = document.createElement('span');
-    nm.className = 'nm'; nm.textContent = n.label; nm.title = n.label;
+    nm.className = 'nm'; if (n.d3?.k === 'cuerpo' && n.label === n.d3.id) nm.translate = false; /* el nombre de una pieza se escribe igual en las fórmulas */ nm.textContent = n.label; nm.title = n.label;
     head.appendChild(nm);
     if (n.act) nm.onclick = (e) => { e.preventDefault(); e.stopPropagation(); treeEditAct(n.act); };
     if (n.sel || n.selMany) {
