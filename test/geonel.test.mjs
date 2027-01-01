@@ -46,7 +46,9 @@ try {
   const dos = await r(piezas,{T:'a.top'});
   cerca(dos.vol,3200); assert.equal(dos.caras.T.partes,2); cerca(dos.caras.T.area,320); verificaTri(dos.tri);
   cerca((await r(piezas,{},'a')).vol,4000);
-  const repuesta = await r([...piezas,ex('n',caja(2,2,9,4)),op('u','unir','x','n')],{T:'a.top',N:'n.top'});
+  // En el centro de la ranura estaría aislada. En el borde se une al lado izquierdo.
+  await assert.rejects(r([...piezas,ex('n',caja(2,2,9,4)),op('u','unir','x','n')]), /no toca/);
+  const repuesta = await r([...piezas,ex('n',caja(2,2,8,4)),op('u','unir','x','n')],{T:'a.top',N:'n.top'});
   cerca(repuesta.caras.T.area,320); cerca(repuesta.caras.N.area,4);
   for (const Da of [6,6.5,7,7.9,8,8.1,9]) {
     const c = await resuelveGeonel(g,camara(Da));

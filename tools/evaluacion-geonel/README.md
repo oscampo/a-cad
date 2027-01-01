@@ -15,6 +15,12 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/geonel
 
 Abre http://127.0.0.1:8000/ y comprueba que la versión incluye «Geonel». Abre [cilindro.acad](cilindro.acad). Con radio de 20 mm y altura de 80 mm, `Cilindro.vol` equivale a 100 530,965 mm³. Cambia la extrusión a 100 mm y comprueba que sube a 125 663,706 mm³.
 
+### Booleanas de extrusión
+
+Abre [booleanas.acad](booleanas.acad). Una placa de 40 × 20 × 10 mm recibe un resalte de radio 7 mm y un agujero pasante de radio 3 mm. Cambia `Alt` de 5 a 8. El volumen debe pasar de 8345,575 a 8722,566 mm³ y el área de la pared interior de 282,743 a 339,292 mm².
+
+Esta versión incorpora las operaciones de `6af186b`. Las referencias del croquis proceden de los perfiles de cada extrusión y pueden extenderse fuera del material restante. Las caras coplanares se conservan separadas. La división en regiones y la unión de caras de versiones posteriores requieren otra adaptación.
+
 ### Selección y croquis en una cara
 
 Abre [caja.acad](caja.acad) y selecciona la ventana. Toca la esquina superior derecha para consultar el vértice (40, 20, 10) mm. Dos toques en el punto medio del borde superior muestran 40 mm. Dos toques en el centro muestran la cara `top` de 800 mm². Pulsa **Dibujar aquí**. Al variar la altura de la caja, el plano de ese croquis sigue a la cara.

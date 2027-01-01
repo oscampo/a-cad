@@ -520,3 +520,25 @@ Este croquis usa una arista que ya no está en la pieza. Quedó en rojo, donde e
 Un croquis usa una arista que ya no está en la pieza.	A sketch uses an edge that is no longer in the part.
 Este croquis usa una arista de una pieza que sale de él mismo.	This sketch uses an edge of a part that comes from the sketch itself.
 Borde en {0}	Rim at {0}
+Operación	Operation
+Pieza nueva	New part
+Unir a una pieza	Join to a part
+Restar de una pieza	Subtract from a part
+Intersecar con una pieza	Intersect with a part
+Unir	Join
+Restar	Subtract
+Intersecar	Intersect
+{0} del croquis {1}	{0} of sketch {1}
+Le agrega material a la pieza.	Adds material to the part.
+Le quita material a la pieza. En un croquis sobre una cara, un valor negativo entra en ella.	Removes material from the part. In a sketch on a face, a negative value goes into it.
+De la pieza queda solo lo que tiene en común con esta extrusión.	The part keeps only what it shares with this extrusion.
+Es uno de los extremos de la operación del croquis {0}.	It is one of the ends of the operation from sketch {0}.
+Esa pieza dejará de existir por separado. ¿Seguir?	That part will no longer exist on its own. Continue?
+Esta operación no le quita nada a la pieza. Revisa hacia qué lado va.	This operation removes nothing from the part. Check which way it goes.
+Esta operación no toca la pieza. Revisa hacia qué lado va.	This operation does not touch the part. Check which way it goes.
+La pieza de esta operación ya no está.	The part of this operation is no longer there.
+{0} · de {1} a {2} · Croquis {3}	{0} · from {1} to {2} · Sketch {3}
+⚠ Extrusión	⚠ Extrusion
+⚠ Unir	⚠ Join
+⚠ Restar	⚠ Subtract
+⚠ Intersecar	⚠ Intersect

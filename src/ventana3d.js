@@ -29,12 +29,12 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   let pintor = null, sinVista = null, avisa = 0, vueltas = 0;
   const nucleo = nucleo3d({ crear, llega });
 
-  function llega(n, { res, error, firma, vigente, grave }) {
+  function llega(n, { res, error, paso, firma, vigente, grave }) {
     const f = firma3d(firma);
     if (res) {
       if (res.tri) { res.tri.grupos = res.tri.grupos.map(([i0, c, de]) => [i0, c, 0, de[0]]); res.tri.lineas.grupos = res.tri.lineas.grupos.map(([i0, c, a]) => [i0, c, 0, a]); const p = piezas.get(n); if (p) pintor?.suelta(p.tri); piezas.set(n, { firma: f, tri: res.tri }); }
       guarda3d(f, res);
-    } else if (vigente) { falla3d(f, error); if (grave) graves.add(f); }
+    } else if (vigente) { falla3d(f, error, paso); if (grave) graves.add(f); }
     if (vigente) avisa = avisa || setTimeout(aplica, 0);
     redibuja();
   }
@@ -125,7 +125,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
       }
       for (const g of [...grupos].sort((a, b) => es(a) - es(b))) { const s = es(g); for (let i = g[0]; i < g[0] + g[1]; i += 2) t.linea(s ? [...NARANJA, 1] : borde, (s ? 4 : borde === BORDE ? 1.3 : 2) * k, P(i), P(i + 1)); } // la elegida, encima
     }
-    for (const { id, lineas } of cros) { const es = sel?.id === id && ['croquis', 'cara', 'arista'].includes(sel.k); for (const l of lineas) for (let i = 1; i < l.length; i++) t.linea([...NARANJA, 1], (es ? 4 : 2) * k, l[i - 1], l[i]); }
+    for (const { id, lineas } of cros) { const es = sel?.id === id && ['croquis', 'cara', 'arista', 'paso'].includes(sel.k); for (const l of lineas) for (let i = 1; i < l.length; i++) t.linea([...NARANJA, 1], (es ? 4 : 2) * k, l[i - 1], l[i]); }
     if (planos) hasta.forEach((L, i) => t.flecha(EJES[i][1], 2.4 * k, O, [0, 1, 2].map((j) => (i === j ? L : 0)), 11 * k));
     return t;
   }
@@ -135,7 +135,8 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   // El contorno de lo elegido, en el espacio. Se dibuja encima de la pieza, con el trazo «oculta»: así se ve aunque quede detrás
   function contorno(d, v, st, sel, tri, nombres) {
     const m = d.models3d?.[v.model];
-    if (sel?.k === 'croquis') { const s = m?.steps.find((p) => p.id === sel.id), vars = st.ext3d?.get(v.model); if (!s || !vars) return []; try { const c = croquis3d(d, m, s, vars); return curvasDe(c.doc, c.plano); } catch (e) { return []; } }
+    if (sel?.k === 'croquis' || sel?.k === 'paso') { const q = m?.steps.find((p) => p.id === sel.id), s = sel.k === 'paso' ? m.steps.find((p) => p.id === q?.sketch) : q, // de una operación, su croquis
+      vars = st.ext3d?.get(v.model); if (!s || !vars) return []; try { const c = croquis3d(d, m, s, vars); return curvasDe(c.doc, c.plano); } catch (e) { return []; } }
     if (!tri || (sel?.k !== 'cara' && sel?.k !== 'arista')) return [];
     const u = st.cuerpos?.get(sel.cuerpo), as = (u?.firma && salida3d(d, u.firma)?.aristas) || {}, suya = (a) => (sel.k === 'arista' ? a === sel.id : (as[a]?.[2] ?? a.split('|')).includes(sel.id));
     const { v: p, grupos } = tri.lineas, P = (i) => [p[3 * i], p[3 * i + 1], p[3 * i + 2]], out = [];
@@ -213,7 +214,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
       const falla = (n) => { const u = st.cuerpos?.get(n); return u?.error && !u.espera ? u.error : u?.firma ? fallo3d(u.firma) : null; }, malo = cs.find(falla), mal = malo && (cs.length > 1 ? `${malo}: ` : '') + tr(falla(malo));
       const alto = H - T, cros = (st.croquis ?? []).filter((q) => q.m === v.model && q.doc).map((q) => ({ id: q.id, lineas: curvasDe(q.doc, q.plano) })), ver = planos || v.planos || !cs.length;
       const marca = contorno(d, v, st, sel, tri, nombres), cam = gira ?? propia(v) ?? encuadre(d, v, tri, cros.flatMap((q) => q.lineas)), hasta = ejesHasta(cam, tri), vistos = marca.length && !cros.some((q) => q.id === sel.id) ? [...cros, { id: sel.id, lineas: marca }] : cros, opc = { planos: ver, sel, cros: vistos, paso: pasoDe(cam.r, mmuOf(d)), hasta, tri, nombres };
-      const im = W >= 1 && alto >= 1 && (tri || ver || vistos.length) ? imagen(id, tri, cam, Math.round(W), Math.round(alto), { clave: JSON.stringify([ver, sel, opc.paso, k, vistos]), trazo: () => traza(cam, W, alto, k, opc), elegido: sel?.k === 'cuerpo' ? (q) => nombres[q] === sel.id : sel?.k === 'cara' ? (q, cara) => cara === sel.id && nombres[q] === sel.cuerpo : null }) : null;
+      const im = W >= 1 && alto >= 1 && (tri || ver || vistos.length) ? imagen(id, tri, cam, Math.round(W), Math.round(alto), { clave: JSON.stringify([ver, sel, opc.paso, k, vistos]), trazo: () => traza(cam, W, alto, k, opc), elegido: sel?.k === 'cuerpo' ? (q) => nombres[q] === sel.id : sel?.k === 'cara' ? (q, cara) => cara === sel.id && nombres[q] === sel.cuerpo : sel?.k === 'paso' ? (q, cara) => !!cara?.startsWith(sel.id + '.') : null }) : null;
       c.save(); c.setLineDash([]); c.beginPath(); c.rect(x, y, W, H); c.clip();
       c.fillStyle = bg; c.fillRect(x, y, W, H);
       if (im) {

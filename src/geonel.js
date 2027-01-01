@@ -1,7 +1,7 @@
 // Adaptador experimental de recetas A-CAD. Una llamada posee todos los Shape
 // que crea, incluidas las curvas intermedias y las piezas de una partición.
 import { inventario } from './geonelaristas.js';
-import { PLANOS, lados } from './solido.js';
+import { PLANOS, lados, compruebaResta, compruebaUnion } from './solido.js';
 import { EPS, perfilValidado, material, sobre } from './geonelperfil.js';
 
 const vuelta = Math.PI * 2, grados = a => a * 360 / vuelta;
@@ -167,6 +167,8 @@ export async function resuelveGeonel(g, receta) {
     if (r.empty) throw Error('Esta operación no deja nada.');
     const formas = await ejecutar('open', r.step);
     if (formas.some(f => f.kind !== 'solid') || !igual(total(formas, f => f.volume), r.volume)) throw Error('Resultado STEP incompleto.');
+    if (p.op === 'restar') compruebaResta(total(a.formas, f => f.volume), total(formas, f => f.volume));
+    if (p.op === 'unir') compruebaUnion(a.formas.length + total(bs, b => b.formas.length), formas.length);
     return { formas, dim: 3, padres: [a, ...bs] };
   }
   // Una unión posterior puede reponer material que un corte había quitado.

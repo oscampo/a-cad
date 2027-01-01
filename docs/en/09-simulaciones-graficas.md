@@ -1,4 +1,4 @@
-<!-- es: 225c2c493d -->
+<!-- es: 0142c44319 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -344,7 +344,7 @@ A flat face also works as a plane: tap it twice and press **Draw here**. The fac
 
 - The sketch goes with its face. If the height of the part changes, the sketch moves with it, and so does whatever comes from it.
 - The point (0, 0) is the origin of the model projected onto the face, not a corner. That keeps the drawing from jumping when the profile changes.
-- An extrusion to a positive value comes out of the part and one to a negative value goes into it. For now it makes another part: it is not joined and does not open a hole.
+- An extrusion to a positive value comes out of the part and one to a negative value goes into it. Use it to add material or open a hole: see [Join, subtract and intersect](#join-subtract-and-intersect).
 - In the plane dialog, **Spacing** moves the sketch away from the face. It accepts formulas.
 - A curved face does not work. If you delete the line the face comes from, the sketch warns you. If you delete the part, the sketches on its faces and whatever comes from them are deleted too.
 
@@ -359,7 +359,7 @@ When you draw a sketch, the edges, corners and centers of earlier parts are alre
 - A fill can use them as its border. An extrusion with **Only the lines** does not take them.
 - If an edge you use no longer exists, the sketch keeps its last position, shows it in red and the window warns you.
 
-A circle or an arc seen from an inclined plane would be an ellipse, and for now it does not appear. Its center does.
+A circle or an arc seen from an inclined plane would be an ellipse, and for now it does not appear. Neither does an arc seen edge-on. Its center always does.
 
 ### Extrusion
 
@@ -370,7 +370,25 @@ A circle or an arc seen from an inclined plane would be an ellipse, and for now 
 
 **From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing. A negative value goes to the other side of the plane.
 
-A window can have several parts, each with its own name. For now they cannot be joined or subtracted.
+A window can have several parts, each with its own name.
+
+### Join, subtract and intersect
+
+In the extrusion dialog, **Operation** says what to do with it:
+
+- **New part**: it stays separate, with its own name.
+- **Join to a part**: adds material to it. This is what is suggested when the sketch is on a face.
+- **Subtract from a part**: removes material, for a hole, a slot or a pocket. In a sketch on a face, a negative value in **To** goes into the part.
+- **Intersect with a part**: keeps only what the two share.
+
+The part keeps its name, and `$Part.vol=$` gives the volume of the result. In the tree, each operation is under its part, in the order it was made. You can choose it, to see which region of the part came from it, edit it and delete it. You can also change the operation of an extrusion you already made, for example to join two parts. A part that already has operations cannot become a piece of another.
+
+- A face keeps its name even if a hole is opened in it or it is split in two. In that case its area is the sum of the pieces.
+- The faces of an operation can also be named and drawn on, such as the floor of a pocket. Without a name, they show the number of their sketch.
+- If the operation does not touch the part or removes nothing from it, the window warns you and the tree marks which one it is. It is almost always going the wrong way.
+- Two faces at the same level do not merge into one: you see the line between them.
+- In a sketch, the reference edges are those of each whole extrusion, even where another operation removed material.
+
 
 ### Faces and edges
 
@@ -384,7 +402,7 @@ The name of a face or an edge comes from the sketch:
 |---|---|---|
 | A line named `Tissue` | The face that line sweeps | `$Part.Tissue.area=$` |
 | A point named `Rim` | The edge that point sweeps | `$Part.Rim.L=$` |
-| The fill | The end faces, `base` and `top` | `$Part.top.area=$` |
+| The fill | The end faces, `base` and `top`. Those of an operation have no name until you give them one | `$Part.top.area=$` |
 
 `base` is the face at **From** and `top`, the face at **To**. You can rename them, and also name the edge between two faces. Changing the name in the box changes the one of the line or point in the sketch, and formulas follow. Only named ones can be used in formulas, and two in the same part cannot share a name.
 

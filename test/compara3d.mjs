@@ -30,3 +30,13 @@ export async function calcula(receta) {
   }
   return s;
 }
+
+// Un fallo esperado en OCCT no debe impedir que se ejecute la misma receta en Geonel.
+export async function compruebaRechazo(receta, mensaje) {
+  const fallo = e => e.paso === receta.ver && mensaje.test(e.message);
+  assert.throws(() => resuelve(OC, receta), fallo);
+  if (g) {
+    const { resuelveGeonel } = await import('../src/geonel.js');
+    await assert.rejects(resuelveGeonel(g, receta), fallo);
+  }
+}

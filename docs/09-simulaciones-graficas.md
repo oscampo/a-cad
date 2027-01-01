@@ -343,7 +343,7 @@ Una cara plana también sirve de plano: tócala dos veces y pulsa **Dibujar aqu�
 
 - El croquis va con su cara. Si cambia la altura de la pieza, el croquis sube o baja con ella, y también lo que salga de él.
 - El punto (0, 0) es el origen del modelo proyectado sobre la cara, no una esquina. Por eso el dibujo no salta cuando cambia el perfil.
-- Una extrusión hacia un valor positivo sale de la pieza y una hacia uno negativo entra en ella. Por ahora da otra pieza: no se une ni abre un agujero.
+- Una extrusión hacia un valor positivo sale de la pieza y una hacia uno negativo entra en ella. Con ella puedes agregar material o abrir un agujero: mira [Unir, restar e intersecar](#unir-restar-e-intersecar).
 - En el cuadro del plano, **Separación** aleja el croquis de la cara. Acepta fórmulas.
 - Una cara curva no sirve. Si borras la línea de la que sale la cara, el croquis avisa. Si borras la pieza, se borran también los croquis de sus caras y lo que salga de ellos.
 
@@ -358,7 +358,7 @@ Al dibujar un croquis, las aristas, los vértices y los centros de las piezas an
 - Un relleno puede usarlas como borde. Una extrusión con **Solo las líneas** no las toma.
 - Si una arista que usas deja de existir, el croquis conserva su último lugar, la muestra en rojo y la ventana avisa.
 
-Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Su centro sí.
+Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Tampoco un arco visto de canto. Su centro sí, siempre.
 
 ### Extrusión
 
@@ -369,7 +369,25 @@ Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ah
 
 **Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo. Un valor negativo va hacia el otro lado del plano.
 
-Una ventana puede tener varias piezas, cada una con su nombre. Por ahora no se pueden unir ni restar.
+Una ventana puede tener varias piezas, cada una con su nombre.
+
+### Unir, restar e intersecar
+
+En el cuadro de la extrusión, **Operación** dice qué hacer con ella:
+
+- **Pieza nueva**: queda aparte, con su nombre.
+- **Unir a una pieza**: le agrega material. Es lo que se propone cuando el croquis está en una cara.
+- **Restar de una pieza**: le quita material, para un agujero, una ranura o un vaciado. En un croquis sobre una cara, un valor negativo en **Hasta** entra en la pieza.
+- **Intersecar con una pieza**: deja solo lo que las dos tienen en común.
+
+La pieza conserva su nombre, y `$Pieza.vol=$` da el volumen del resultado. En el árbol, cada operación está debajo de su pieza, en el orden en que se hizo. Se puede elegir, para ver qué parte de la pieza salió de ella, editar y borrar. También puedes cambiar la operación de una extrusión que ya hiciste, por ejemplo para unir dos piezas. Una pieza que ya tiene operaciones no puede pasar a ser parte de otra.
+
+- Una cara conserva su nombre aunque se le abra un agujero o quede partida en dos. En ese caso, su área es la suma de los pedazos.
+- Las caras de una operación también se pueden nombrar y sirven para dibujar, como el fondo de un vaciado. Sin un nombre, se muestran con el número de su croquis.
+- Si la operación no toca la pieza o no le quita nada, la ventana avisa y el árbol marca cuál es. Casi siempre va hacia el lado contrario.
+- Dos caras al mismo nivel no se juntan en una: se ve la línea entre ellas.
+- En un croquis, las aristas de referencia son las de cada extrusión completa, también donde otra operación quitó material.
+
 
 ### Caras y aristas
 
@@ -383,7 +401,7 @@ El nombre de una cara o de una arista viene del croquis:
 |---|---|---|
 | Una línea llamada `Tejido` | La cara que esa línea recorre | `$Pieza.Tejido.area=$` |
 | Un punto llamado `Filo` | La arista que ese punto recorre | `$Pieza.Filo.L=$` |
-| El relleno | Las caras de los extremos, `base` y `top` | `$Pieza.top.area=$` |
+| El relleno | Las caras de los extremos, `base` y `top`. Las de una operación no tienen nombre hasta que se lo pongas | `$Pieza.top.area=$` |
 
 `base` es la cara en **Desde** y `top`, la cara en **Hasta**. Puedes cambiarles el nombre, y también ponerle uno a la arista entre dos caras. Cambiar el nombre en el cuadro cambia el de la línea o el punto del croquis, y las fórmulas lo siguen. Solo se usan en fórmulas las que tienen nombre, y dos de la misma pieza no pueden llamarse igual.
 

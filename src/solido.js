@@ -44,6 +44,14 @@ export function conNucleo(OC, haz) {
 // Las partes de una forma, de un tipo: 'FACE', 'EDGE', 'VERTEX'. Una que comparten dos sale dos veces
 const partes = (OC, g) => (s, tipo) => { const T = OC.TopAbs_ShapeEnum, out = [], e = g(new OC.TopExp_Explorer(s, T['TopAbs_' + tipo], T.TopAbs_SHAPE)); for (; e.More(); e.Next()) out.push(g(e.Current())); return out; };
 
+// Ambos motores aplican los mismos criterios a una extrusión de la hoja.
+export function compruebaResta(antes, despues) {
+  if (antes - despues < 1e-9 * antes) throw Error('Esta operación no le quita nada a la pieza. Revisa hacia qué lado va.');
+}
+export function compruebaUnion(trozosEntrada, trozosSalida) {
+  if (trozosSalida >= trozosEntrada) throw Error('Esta operación no toca la pieza. Revisa hacia qué lado va.');
+}
+
 export function construye(OC, g, receta) {
   const sub = partes(OC, g);
   const P = (p) => g(new OC.gp_Pnt(...p)), D = (d) => g(new OC.gp_Dir(...d));
@@ -147,6 +155,10 @@ export function construye(OC, g, receta) {
     if (!tiene(forma, dim === 3 ? 'SOLID' : 'FACE')) throw Error('Esta operación no deja nada.'); // un cero pasaría por un resultado
     if (!sano(forma)) throw Error('El resultado de esta operación no es una pieza válida.');
     // Sin SimplifyResult: juntaría dos caras al mismo nivel en una, y una cara con nombre crecería sin aviso
+    // Una operación que no cambia nada casi siempre es una extrusión hacia el otro lado: pasaría por un resultado
+    if (p.op === 'restar') { const mide = (s) => (dim === 3 ? volumen : area)(OC, g, s), v = mide(A.forma); compruebaResta(v, mide(forma)); }
+    const trozos = (s) => sub(s, 'SOLID').length;
+    if (p.op === 'unir' && dim === 3) compruebaUnion(trozos(A.forma) + Bs.reduce((s, b) => s + trozos(b.forma), 0), trozos(forma));
     const pares = [A, ...Bs].flatMap((c) => c.caras).flatMap(({ f, de }) => { if (!de.size) return []; const m = lista(op.Modified(f)); return (m.length ? m : op.IsDeleted(f) ? [] : [f]).map((q) => [q, de]); });
     const marcas = [A, ...Bs].flatMap((c) => c.marcas).flatMap(([e, n]) => { const m = lista(op.Modified(e)); return (m.length ? m : op.IsDeleted(e) ? [] : [e]).map((q) => [q, n]); });
     return { dim, marcas, ...reune(forma, pares) };
