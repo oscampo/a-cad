@@ -75,4 +75,12 @@ for (const [mmu, R, A] of [[undefined, 20, 80], [25.4, 19.05, 76.2], [1000, 20, 
   const otra = JSON.parse(JSON.stringify(conSalida3d(d, [f]))); assert.match(ve(otra, sale), /7/); // abierto en otro equipo
   assert.equal(f, firma3d(firmaDe(textVars(d).cuerpos.get('Cilindro').receta)));
 }
+// al cambiar una cota, la pieza cambia aunque nadie más en la hoja nombre lo que lee: por la cota, por un punto, y en los dos lados y el plano
+for (const [f, antes, luego] of [['2*D1', 80, 120], ['P.x', 40, 60]]) for (const en of ['to', 'from', 'origen']) {
+  const d = newDoc(), a = addPoint(d, 0, -100), b = addPoint(d, 40, -100); d.pts[b].name = 'P';
+  const k = addCon(d, { t: 'DIST', refs: [a, b], v: 40, name: 'D1' }); agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 });
+  const m = Object.values(d.models3d)[0], p = cuerpos3d(m)[0]; if (en === 'origen') m.steps[0].plane.origin[2] = f; else p[en] = f; if (en === 'from') p.to = '500';
+  const lee = () => { const x = textVars(d).cuerpos.get('Cilindro').receta.pasos[0]; return en === 'to' ? x.a : en === 'from' ? x.de : x.plano.o[2]; }, f0 = firma(d);
+  cerca(lee(), antes, f + ' ' + en); d.cons[k].v = 60; d.pts[b].x = 60; cerca(lee(), luego, f + ' ' + en); assert.notEqual(firma(d), f0);
+}
 console.log('ok  modelo 3D en la hoja');

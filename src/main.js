@@ -2770,7 +2770,16 @@ function tapSelect(p) {
   if (pickResolve && pickKind === 'member') return selectAt(p);
   const pz = tool === 'select' && !sim ? playZoneAt(p) : null;
   if (pz) { playText(pz.id); return; }
+  const g3 = tool === 'select' && !sim && !pickResolve && fkOn('ac') ? graphAt(p.x, p.y)?.id : null; // los dedos mueven la hoja, pero un toque sí elige la ventana 3D
+  if (doc.windows3d?.[g3]) { toca3d(g3, p); return; }
   if (tool === 'select') selectAt(p);
+}
+// Un toque en una ventana 3D la selecciona; el segundo abre sus propiedades
+function toca3d(id, p) {
+  const now = performance.now(), dbl = lastGraphTap && lastGraphTap.id === id && now - lastGraphTap.t < 450 && dist(lastGraphTap, p) < 24;
+  lastGraphTap = dbl ? null : { id, t: now, x: p.x, y: p.y };
+  selGraph = id; sel = []; selMulti = null;
+  const otra = vent3d.reintenta(); afterChange(); if (dbl && !otra) edit3d(id);
 }
 // Ejecuta una vez el texto de ejecucion manual: lo que pide se crea como elementos normales, en un grupo nuevo (cada pulsacion suma otro).
 function playText(id) {
