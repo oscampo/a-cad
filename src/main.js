@@ -1429,8 +1429,8 @@ const selOk = (x) => {
   const o = x.k === 'ln' ? doc.lines[x.id] : x.k === 'ci' ? doc.circles[x.id] : x.k === 'ar' ? doc.arcs[x.id] : x.k === 'sp' ? doc.splines[x.id] : x.k === 'el' ? doc.ellipses[x.id] : null;
   return !o || fltOk(o);
 };
-// Una arista que está detrás de la cara del croquis cede ante lo que tenga al lado
-const detras = (id) => (croq?.fotos && isGen(doc, id) && !croq.cerca.has(id) ? 5 : 0);
+// Una arista cede ante lo que tenga al lado si está detrás de la cara del croquis, y siempre ante lo dibujado encima de ella
+const detras = (id) => (croq?.fotos && isGen(doc, id) ? (croq.cerca.has(id) ? 1.5 : 5) : 0);
 // Lo que se puede tocar: lo visible y no bloqueado por su capa.
 const pickEntries = (key) => shownEntries(doc, key).filter(([, o]) => !isLocked(doc, o));
 function hitTest(sx, sy, noText = false) { // noText: lo que hay debajo de un texto (un toque no selecciona un texto)
@@ -1468,12 +1468,12 @@ function hitCurves(sx, sy, filt = false) {
     if (d < bd && (!filt || (fkOn('ln') && fltOk(l)))) { bd = d; best = { k: 'ln', id }; }
   }
   for (const [id, ci] of pickEntries('circles')) {
-    const d = Math.abs(dist(doc.pts[ci.c], m) - ci.r) * view.s;
+    const d = Math.abs(dist(doc.pts[ci.c], m) - ci.r) * view.s + detras(id);
     if (d < bd && (!filt || (fkOn('ci') && fltOk(ci)))) { bd = d; best = { k: 'ci', id }; }
   }
   for (const [id, ar] of pickEntries('arcs')) {
     const cp = doc.pts[ar.c];
-    const d = Math.abs(dist(cp, m) - ar.r) * view.s;
+    const d = Math.abs(dist(cp, m) - ar.r) * view.s + detras(id);
     const g = arcOf(doc, ar);
     if (d < bd && (!filt || (fkOn('ar') && fltOk(ar))) && inSweep(cp, g.a0, g.sweep, m, 8 / Math.max(ar.r * view.s, 1))) { bd = d; best = { k: 'ar', id }; }
   }
@@ -3184,7 +3184,7 @@ function finishBox(d, p) {
 function trimStep(p, d) {
   const h = hitCurves(p.x, p.y);
   if (!h) return;
-  if (isGen(doc, h.id)) { toast(genMsg()); return; }
+  if (isGen(doc, h.id)) { if (!d.trimmed) toast(genMsg()); return; } // después de recortar queda a la vista la arista de debajo: no es un error
   const bak = snapshot();
   if (!d.undone) { pushUndo(); d.undone = true; }
   const fail = (msg) => { doc = unsnap(bak, doc.assets); if (!d.trimmed) { undoStack.pop(); d.undone = false; } toast(msg); };
@@ -4872,7 +4872,7 @@ async function splitEqual(el) {
 }
 
 function splitSelected() {
-  const els = sel.filter((x) => x.k === 'ln' || x.k === 'ci' || x.k === 'ar');
+  const todos = sel.filter((x) => x.k === 'ln' || x.k === 'ci' || x.k === 'ar'), propios = todos.filter((x) => !isGen(doc, x.id)), els = propios.length ? propios : todos; // un cuadro toma también la arista de debajo
   const pts = sel.filter((x) => x.k === 'pt').map((x) => x.id);
   if (els.length !== 1) { toast('Selecciona 1 segmento, arco o círculo (y, si quieres, los puntos que lo dividen)'); return; }
   if (isGen(doc, els[0].id)) { toast(genMsg()); return; }
