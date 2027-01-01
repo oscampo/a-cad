@@ -1429,6 +1429,8 @@ const selOk = (x) => {
   const o = x.k === 'ln' ? doc.lines[x.id] : x.k === 'ci' ? doc.circles[x.id] : x.k === 'ar' ? doc.arcs[x.id] : x.k === 'sp' ? doc.splines[x.id] : x.k === 'el' ? doc.ellipses[x.id] : null;
   return !o || fltOk(o);
 };
+// Una arista que está detrás de la cara del croquis cede ante lo que tenga al lado
+const detras = (id) => (croq?.fotos && isGen(doc, id) && !croq.cerca.has(id) ? 5 : 0);
 // Lo que se puede tocar: lo visible y no bloqueado por su capa.
 const pickEntries = (key) => shownEntries(doc, key).filter(([, o]) => !isLocked(doc, o));
 function hitTest(sx, sy, noText = false) { // noText: lo que hay debajo de un texto (un toque no selecciona un texto)
@@ -1438,7 +1440,7 @@ function hitTest(sx, sy, noText = false) { // noText: lo que hay debajo de un te
   const shown = shownPoints(), locked = layerLockedPoints(doc);
   for (const [id, p] of Object.entries(doc.pts)) {
     if (!shown.has(id) || locked.has(id) || !fkOn('pt')) continue;
-    const d = dist(toScreen(p), { x: sx, y: sy });
+    const d = dist(toScreen(p), { x: sx, y: sy }) + detras(id);
     // un punto generado por un script (fijo) debajo de uno del usuario no lo tapa: el del usuario es el que se puede agarrar
     if (d < bd || (best?.k === 'pt' && isGen(doc, best.id) && !isGen(doc, id) && d < bd + 1.5)) { bd = Math.min(d, bd + 1.5); best = { k: 'pt', id }; }
   }
@@ -1462,7 +1464,7 @@ function hitCurves(sx, sy, filt = false) {
   let best = null, bd = 11;
   for (const [id, l] of pickEntries('lines')) {
     const c = closestOnSeg(m, doc.pts[l.a], doc.pts[l.b]);
-    const d = dist(toScreen(c), { x: sx, y: sy });
+    const d = dist(toScreen(c), { x: sx, y: sy }) + detras(id);
     if (d < bd && (!filt || (fkOn('ln') && fltOk(l)))) { bd = d; best = { k: 'ln', id }; }
   }
   for (const [id, ci] of pickEntries('circles')) {
@@ -1811,14 +1813,15 @@ export function render(c, W, H, v, o) {
   drawImages(c, o);
   // rellenos
   for (const [id, h] of shownEntries(doc, 'hatches')) drawHatch(c, id, h, o);
-  const usadas = croq && o.ui ? aristasUsadas(doc) : null, trazaArista = (e, id) => { c.strokeStyle = e.perdida ? theme.warn : usadas?.has(id) ? '#8b5cf6' : theme.muted; c.lineWidth = (usadas?.has(id) ? 2 : 1.2) * dpr; c.setLineDash([]); return []; }; // las aristas de otra pieza: tenues, y las que se usan, en violeta
+  const usadas = croq && o.ui ? aristasUsadas(doc) : null, trazaArista = (e, id) => { // las aristas de otra pieza: llenas en la cara del croquis y tenues, con el trazo «oculta», las de detrás. Las que se usan, en violeta
+    const usa = usadas?.has(id), aqui = croq?.cerca.has(id), dsh = applyStroke(c, 'auto', 1, aqui ? 'continua' : 'oculta', o); c.strokeStyle = e.perdida ? theme.warn : usa ? '#8b5cf6' : aqui ? '#0d9488' : theme.muted; c.globalAlpha = aqui || usa || e.perdida ? 1 : 0.65; c.lineWidth = (usa ? 2 : aqui ? 1.8 : 1) * dpr; return dsh; };
   // circulos y lineas
   for (const [id, ci] of shownEntries(doc, 'circles')) {
     const p = doc.pts[ci.c];
     const s = toScreen(p);
     if (o.ui && isSel('ci', id)) { c.setLineDash([]); c.strokeStyle = theme.sel + '88'; c.lineWidth = (ci.w + 6) * dpr; c.beginPath(); c.arc(s.x * dpr, s.y * dpr, ci.r * v.s * dpr, 0, 7); c.stroke(); }
     const dsh = ci.de3d ? trazaArista(ci, id) : applyStroke(c, ci.color, ci.w, ci.ltype, o, ci.ls);
-    strokeArc(c, s.x * dpr, s.y * dpr, ci.r * v.s * dpr, 0, Math.PI * 2, dsh);
+    strokeArc(c, s.x * dpr, s.y * dpr, ci.r * v.s * dpr, 0, Math.PI * 2, dsh); c.globalAlpha = 1;
   }
   for (const [id, ar] of shownEntries(doc, 'arcs')) {
     const sc = toScreen(doc.pts[ar.c]);
@@ -1826,7 +1829,7 @@ export function render(c, W, H, v, o) {
     const trace = () => { c.beginPath(); c.arc(sc.x * dpr, sc.y * dpr, ar.r * v.s * dpr, -a0, -(a0 + sweep), true); };
     if (o.ui && isSel('ar', id)) { c.setLineDash([]); c.strokeStyle = theme.sel + '88'; c.lineWidth = (ar.w + 6) * dpr; trace(); c.stroke(); }
     const dsh = ar.de3d ? trazaArista(ar, id) : applyStroke(c, ar.color, ar.w, ar.ltype, o, ar.ls);
-    strokeArc(c, sc.x * dpr, sc.y * dpr, ar.r * v.s * dpr, a0, sweep, ar.ltype === 'constructiva' ? constructionArcDash(ar.r * v.s * dpr * sweep, consDot(ar.ls), 3.5 * dpr) : dsh);
+    strokeArc(c, sc.x * dpr, sc.y * dpr, ar.r * v.s * dpr, a0, sweep, ar.ltype === 'constructiva' ? constructionArcDash(ar.r * v.s * dpr * sweep, consDot(ar.ls), 3.5 * dpr) : dsh); c.globalAlpha = 1;
   }
   for (const m of centerMarks(doc)) { // marcas de centro: cuatro brazos desde el centro, eje fino
     const s0 = toScreen({ x: m.cx, y: m.cy }), dsh = applyStroke(c, m.color, CM_W, 'eje', o, m.ls);
@@ -1841,7 +1844,7 @@ export function render(c, W, H, v, o) {
     if (isMarkAxis(l)) continue; // el eje de una marca de centro no se dibuja: la marca se dibuja a si misma (solo se ve su seleccion)
     const dsh = l.de3d ? trazaArista(l, id) : applyStroke(c, l.color, l.w, l.ltype, o, l.ls);
     if (l.ltype === 'constructiva') strokeConstruction(c, a.x * dpr, a.y * dpr, b.x * dpr, b.y * dpr, l.w, l.ls);
-    else strokeLine(c, a.x * dpr, a.y * dpr, b.x * dpr, b.y * dpr, dsh);
+    else strokeLine(c, a.x * dpr, a.y * dpr, b.x * dpr, b.y * dpr, dsh); c.globalAlpha = 1;
     const A = l.vec && vecArrow(doc, l); // cabeza de flecha del vector (en la cabeza; con rev, en el punto a)
     if (A) {
       const tp = toScreen(A.tip), ux = A.dir.x, uy = -A.dir.y, len = Math.min(11 + l.w * 2, dist(a, b) * 0.6), hw = len * 0.33;
@@ -1899,7 +1902,10 @@ export function render(c, W, H, v, o) {
       const selp = isSel('pt', id) || sel.some((x) => x.k === 'tx' && doc.texts[x.id]?.pt === id);
       if (!selp && fr?.free.has(id)) { freeRing(c, s); continue; }
       c.fillStyle = selp ? theme.sel : fr?.gray.has(id) ? theme.muted : p.color && p.color !== 'auto' ? p.color : o.fg;
-      if (p.de3d && !selp) { c.fillStyle = p.perdida ? theme.warn : usadas?.has(id) ? '#8b5cf6' : theme.muted; c.beginPath(); c.arc(s.x * dpr, s.y * dpr, (usadas?.has(id) ? 3.2 : 2) * dpr, 0, 7); c.fill(); continue; }
+      if (p.de3d && !selp) { // lleno en la cara del croquis; un aro pequeño, detrás
+        const usa = usadas?.has(id), aqui = croq?.cerca.has(id), col = p.perdida ? theme.warn : usa ? '#8b5cf6' : aqui ? '#0d9488' : theme.muted; c.beginPath(); c.arc(s.x * dpr, s.y * dpr, (aqui ? 3.4 : 2.4) * dpr, 0, 7);
+        if (aqui) { c.fillStyle = col; c.fill(); } else { c.fillStyle = theme.bg; c.fill(); c.strokeStyle = col; c.lineWidth = dpr; c.stroke(); } continue;
+      }
       if (isMark(doc, id)) { // marca de referencia: una x
         const r = (selp ? 5.5 : 4.5) * dpr, x0 = s.x * dpr, y0 = s.y * dpr;
         c.save(); c.strokeStyle = c.fillStyle; c.lineWidth = 2 * dpr; c.lineCap = 'round';
@@ -5987,12 +5993,12 @@ function entraCroquis(wid, sid, estreno = false) {
   endTextLive(); if (sim) stopSim();
   const ext = externasDe(textVars(doc).ext3d?.get(m) ?? {}), base = baseDe(paso.plane), plano = planoDe3d(wid, paso);
   let d;
-  const M = doc.models3d[m]; let malas = 0;
+  const M = doc.models3d[m]; let malas = 0, cerca = new Set();
   try { d = paso.doc; d = conAristas(doc, M, paso, vars3d(m)).d; d = conAjustes(resuelveCroquis(doc, d, ext), doc); } catch (e) { d = conAjustes(d, doc); toast(e.message); }
-  try { const r = conAristas(doc, { steps: M.steps.map((p) => (p === paso ? { ...p, doc: d } : p)) }, { ...paso, doc: d }, vars3d(m), { todas: true }); ({ d, malas } = r); } catch (e) { /* el plano no se sabe: se edita sin aristas */ }
+  try { const r = conAristas(doc, { steps: M.steps.map((p) => (p === paso ? { ...p, doc: d } : p)) }, { ...paso, doc: d }, vars3d(m), { todas: true }); ({ d, malas, cerca } = r); } catch (e) { /* el plano no se sabe: se edita sin aristas */ }
   if (malas) toast(tr('Este croquis usa una arista que ya no está en la pieza. Quedó en rojo, donde estaba'));
   d.cnd = { ...d.cnd }; for (const [l, n] of Object.entries(doc.cnd ?? {})) d.cnd[l] = Math.max(d.cnd[l] ?? 0, n); // una cota nueva no se llama como una de la hoja: la taparía
-  croq = { hoja: doc, wid, sid, m, plano, undo: undoStack, redo: redoStack, view, estreno, fotos: fotosDe(d) };
+  croq = { hoja: doc, wid, sid, m, plano, undo: undoStack, redo: redoStack, view, estreno, cerca, fotos: fotosDe(d) };
   $('croTit').textContent = `${tr('Croquis')} ${numeroDe(doc.models3d[m], sid)} · ${tr(paso.plane.face ? caraTxt(doc.models3d[m], paso.plane) : PLANO_TXT[base] ?? 'otro plano')}`; $('croBar').hidden = false;
   let cara = null; if (paso.plane.face && plano) try { cara = cara3d(doc, doc.models3d[m], doc.models3d[m].steps.find((p) => p.id === paso.plane.on), paso.plane.face, vars3d(m)).puntos.map((p) => [plano.x, plano.y].map((e) => e.reduce((s, q, i) => s + q * (p[i] - plano.o[i]), 0) / mmuOf(doc))); } catch (e) { /* se ve desde el origen */ }
   ponExternas(ext); doc = d; undoStack = []; redoStack = []; olvidaEdicion();

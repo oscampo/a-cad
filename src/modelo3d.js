@@ -16,7 +16,7 @@ import { firmaDe } from './nucleo3d.js';
 import { sigOf } from './ghsync.js';
 import { mmuOf } from './lenui.js';
 import { isValidElName } from './names.js';
-import { proyecta3d, ponAristas, pasosDeAristas } from './aristas3d.js';
+import { proyecta3d, ponAristas, pasosDeAristas, aristasDe } from './aristas3d.js';
 
 const falla = (m) => { throw new Error(m); };
 export const pasos3d = (doc) => Object.values(doc.models3d ?? {}).flatMap((m) => m.steps ?? []); // los que llevan fórmulas: para renombrar y cambiar el separador decimal
@@ -161,11 +161,12 @@ export const sueltos3d = (modelo) => (modelo.steps ?? []).filter((p) => p.type =
 // El croquis con las aristas de otras piezas en su lugar de hoy, todavía sin resolver. Solo ve las piezas de los pasos anteriores, así no hay vueltas.
 // todas: con las que podría usar, para editarlo. Una pieza con un error se salta si no se usa
 export function conAristas(doc, modelo, s, vars, { vistos = new Set(), todas = false } = {}) {
-  const usa = pasosDeAristas(s.doc); if (!todas && !usa.size) return { d: s.doc, malas: 0 };
+  const usa = pasosDeAristas(s.doc); if (!todas && !usa.size) return { d: s.doc, malas: 0, cerca: new Set() };
   if (vistos.has(s.id)) falla('Este croquis usa una arista de una pieza que sale de él mismo.');
   const v = new Set([...vistos, s.id]), d = structuredClone(s.doc), antes = modelo.steps.slice(0, modelo.steps.indexOf(s)), recetas = [];
   for (const p of antes) if (p.type === 'extrude' && (todas || usa.has(p.id))) try { recetas.push(pasoReceta(doc, modelo, p, modelo.steps.find((q) => q.id === p.sketch) ?? falla('Falta el croquis de esta extrusión.'), vars, v)); } catch (e) { if (usa.has(p.id) && !todas) throw e; }
-  return { malas: ponAristas(d, proyecta3d(recetas, plano3d(doc, modelo, s, vars, vistos), mmuOf(doc)), todas), d };
+  const hacia = s.plane.face ? largo(s.plane.offset ?? '0', vars, doc) : 0, pr = proyecta3d(recetas, plano3d(doc, modelo, s, vars, vistos), mmuOf(doc), hacia);
+  return { malas: ponAristas(d, pr, todas), d, cerca: new Set(aristasDe(d).filter(([c, , e]) => (c === 'pts' ? pr.pts : pr.cur).get(e.de3d)?.z < 1e-6).map(([, id]) => id)) }; // cerca: las que están en la cara o en el plano, y no detrás
 }
 const suDoc = (doc, modelo, s, vars, vistos) => resolver(doc, conAristas(doc, modelo, s, vars, { vistos }).d, vars);
 export const croquis3d = (doc, modelo, s, vars) => ({ id: s.id, doc: suDoc(doc, modelo, s, vars), plano: plano3d(doc, modelo, s, vars) });
@@ -229,10 +230,12 @@ export function caras3d(modelo, paso, salida) {
   return Object.keys(salida?.caras ?? {}).map((id) => ({ id, nombre: n(id), aristas: Object.entries(salida.aristas ?? {}).map(([a, [, , fs = a.split('|')]]) => [a, fs]).filter(([, fs]) => fs.includes(id)).map(([a, fs]) => ({ id: a, nombre: n(a), con: fs.find((f) => f !== id) ?? null })) }));
 }
 // Cómo se muestra una parte: su nombre o, sin él, de dónde sale
+// El borde de una superficie en uno de sus extremos, donde no hay cara
+export const bordeDe = (id) => { const e = /\.(base|top)(\||$)/.exec(id)?.[1]; return e && id.includes('|') ? `Borde en ${e}` : null; };
 export function etiqueta3d(modelo, paso, id, k, salida = null) {
   const n = partes3d(modelo, paso).find((p) => p.id === id)?.nombre; if (n) return n;
   if (k === 'cara') return `Cara de ${id.split('.')[1]}`;
-  const fs = (salida?.aristas?.[id]?.[2] ?? id.split('|')).map((f) => partes3d(modelo, paso).find((p) => p.id === f)?.nombre ?? f.split('.')[1]); return fs.length > 1 ? `Arista entre ${fs[0]} y ${fs[1]}` : 'Arista libre';
+  const cs = salida?.aristas?.[id]?.[2] ?? id.split('|'), fs = cs.map((f) => partes3d(modelo, paso).find((p) => p.id === f)?.nombre ?? f.split('.')[1]); return fs.length > 1 ? `Arista entre ${fs[0]} y ${fs[1]}` : bordeDe(id) ?? 'Arista libre';
 }
 // Dónde está un croquis hecho en una cara: «cara top de Caja»
 export function caraTxt(modelo, { face, on }) {

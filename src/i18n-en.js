@@ -2931,6 +2931,7 @@ export const EN = {
   "Este croquis usa una arista que ya no está en la pieza. Quedó en rojo, donde estaba": "This sketch uses an edge that is no longer in the part. It is shown in red, where it was",
   "Un croquis usa una arista que ya no está en la pieza.": "A sketch uses an edge that is no longer in the part.",
   "Este croquis usa una arista de una pieza que sale de él mismo.": "This sketch uses an edge of a part that comes from the sketch itself.",
+  "Borde en {0}": "Rim at {0}",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

@@ -9,10 +9,10 @@ export const esArista = (doc, id) => !!(doc.pts?.[id] ?? doc.lines?.[id] ?? doc.
 export const aristasDe = (doc) => ['pts', ...COL].flatMap((c) => Object.entries(doc[c] ?? {}).filter(([, e]) => e.de3d).map(([id, e]) => [c, id, e]));
 export const pasosDeAristas = (doc) => new Set(aristasDe(doc).map(([, , e]) => e.de3d.split('.')[0]));
 
-// recetas: los pasos en milímetros (modelo3d.js). { o, x, y }: el plano del croquis; k: milímetros por unidad. Devuelve puntos y curvas por su clave; z: lo lejos que están del plano
-export function proyecta3d(recetas, { o, x, y }, k) {
+// recetas: los pasos en milímetros (modelo3d.js). { o, x, y }: el plano del croquis; k: milímetros por unidad. Devuelve puntos y curvas por su clave; z: lo lejos que están del plano o, en un croquis separado de su cara (hacia), de la cara
+export function proyecta3d(recetas, { o, x, y }, k, hacia = 0) {
   const pts = new Map(), cur = new Map(), n = cruz(x, y);
-  const pon = (q, p) => { const d = p.map((v, i) => v - o[i]); pts.set(q, { x: dot(d, x) / k, y: dot(d, y) / k, z: Math.abs(dot(d, n)) }); return q; };
+  const pon = (q, p) => { const d = p.map((v, i) => v - o[i]); pts.set(q, { x: dot(d, x) / k, y: dot(d, y) / k, z: Math.abs(dot(d, n) + hacia) }); return q; };
   const une = (q, a, b) => cur.set(q, { t: 'lines', a, b, z: Math.max(pts.get(a).z, pts.get(b).z) });
   for (const { id, perfil, plano: pl, de, a } of recetas) {
     const e = cruz(pl.x, pl.y), en = ([u, v], h) => pl.o.map((q, i) => q + u * pl.x[i] + v * pl.y[i] + h * e[i]), frente = Math.abs(dot(e, n)) > 1 - 1e-9, canto = Math.abs(dot(e, n)) < 1e-9;

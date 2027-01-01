@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newDoc, addPoint, addCon, addLine, addCircle, nextId, deleteItems } from '../src/model.js';
 import { textVars } from '../src/params.js';
 import { initSolver, solve } from '../src/solver.js';
-import { agregaVentana3d, agregaExtrusion, conAristas, plano3d, quitaPaso3d, formulas3d } from '../src/modelo3d.js';
+import { agregaVentana3d, agregaExtrusion, conAristas, plano3d, quitaPaso3d, formulas3d, bordeDe } from '../src/modelo3d.js';
 import { agregaCroquis, planoEnCara, resuelveCroquis } from '../src/croquis3d.js';
 import { aristasDe, aristasUsadas, sinOciosas, fotosDe, cuidaAristas, esArista } from '../src/aristas3d.js';
 await initSolver();
@@ -62,6 +62,13 @@ const resuelve = (H, s) => resuelveCroquis(H.d, conAristas(H.d, H.M, s, H.vars()
 { // sin vueltas: una pieza no puede salir de un croquis que usa sus aristas
   const H = hoja(), s = encima(H), d = s.doc, L = de(d, `s2.${H.ls[0]}@top`), ci = addCircle(d, addPoint(d, 5, 5), 2, est); addCon(d, { t: 'TANLC', refs: [L, ci] }); s.plane = { origin: ['0', '0', '0'], x: [1, 0, 0], y: [0, 1, 0] };
   const h = nextId(d, 'h'); d.hatches[h] = { ids: [ci], kind: 'solid' }; H.caja.sketch = s.id; H.caja.region = h; assert.match(textVars(H.d).cuerpos.get('Caja').error, /sale de él mismo/);
+}
+{ // cuáles están en la cara y cuáles detrás: en una rampa, también con el croquis separado de la cara
+  const H = hoja([[0, 0], [90, 0], [90, 20], [20, 80], [0, 80]]), L = H.ls[2]; for (const sep of ['0', '7', '-3']) {
+    const s = encima(H, { ...planoEnCara(H.d, H.M, H.caja, `s2.${L}`, H.vars()), offset: sep }), r = conAristas(H.d, H.M, s, H.vars(), { todas: true }), q = [...r.cerca].map((id) => (r.d.lines[id] ?? r.d.pts[id]).de3d).sort();
+    assert.deepEqual(q, [`s2.${L}@base`, `s2.${L}@top`, `s2.${H.ps[2]}`, `s2.${H.ps[2]}@base`, `s2.${H.ps[2]}@top`, `s2.${H.ps[3]}`, `s2.${H.ps[3]}@base`, `s2.${H.ps[3]}@top`].sort(), sep); assert.ok(aristasDe(r.d).length > q.length); quitaPaso3d(H.M, s.id);
+  }
+  assert.equal(bordeDe('s4.base|s4.c3'), 'Borde en base'); assert.equal(bordeDe('s4.c3|s4.top'), 'Borde en top'); assert.equal(bordeDe('s4.p3'), null);
 }
 { // borrar la pieza no borra un croquis que solo usa sus aristas
   const H = hoja(), s = encima(H, 'frontal'), L = de(s.doc, `s2.${H.ls[0]}@base`), ci = addCircle(s.doc, addPoint(s.doc, 5, 5), 2, est); addCon(s.doc, { t: 'TANLC', refs: [L, ci] }); s.doc = sinOciosas(s.doc);

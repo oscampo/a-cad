@@ -1,5 +1,5 @@
 // Arbol de elementos del documento (sin DOM): cada elemento con sus puntos y sus relaciones.
-import { cuerpos3d, caras3d, etiqueta3d, caraTxt } from './modelo3d.js';
+import { cuerpos3d, caras3d, etiqueta3d, bordeDe, caraTxt } from './modelo3d.js';
 import { baseDe } from './solido.js';
 import { dist } from './geom.js';
 import { conRefs, conTag, ctrMembers, ctrName, grpMembers, grpLeaves, grpName } from './model.js';
@@ -317,7 +317,7 @@ export function buildTree(doc, { by = 'type', medida = () => null, sinArista = n
     const carasDe = (p) => { // cada cara, con las aristas de su borde: una arista está en sus dos caras
       const cs = caras3d(m, p, medida(p.body)), et = (x, k) => etiqueta3d(m, p, x.id, k), lado = (c) => cs.find((x) => x.id === c);
       return cs.length ? [{ key: `cs:${id}:${p.id}`, sub: true, label: `Caras (${cs.length})`, children: cs.map((c) => ({ key: `f3:${id}:${c.id}`, d3: { w: id, k: 'cara', id: c.id, cuerpo: p.body }, label: et(c, 'cara'),
-        children: c.aristas.map((a) => ({ key: `e3:${id}:${c.id}:${a.id}`, d3: { w: id, k: 'arista', id: a.id, cuerpo: p.body }, label: a.nombre ? `Arista ${a.nombre}` : a.con && lado(a.con) ? `Arista con ${lado(a.con).nombre ?? a.con.split('.')[1]}` : 'Arista libre' })) })) }] : [];
+        children: c.aristas.map((a) => ({ key: `e3:${id}:${c.id}:${a.id}`, d3: { w: id, k: 'arista', id: a.id, cuerpo: p.body }, label: a.nombre ? `Arista ${a.nombre}` : a.con && lado(a.con) ? `Arista con ${lado(a.con).nombre ?? a.con.split('.')[1]}` : bordeDe(a.id) ?? 'Arista libre' })) })) }] : [];
     };
     const cue = cuerpos3d(m).map((p) => ({ key: `b3:${id}:${p.id}`, d3: { w: id, k: 'cuerpo', id: p.body }, label: p.body, children: [{ key: `o3:${id}:${p.id}`, d3: { w: id, k: 'cuerpo', id: p.body }, label: `Extrusión · de ${p.from} a ${p.to} · Croquis ${num(p.sketch)}` }, ...carasDe(p)] }));
     return { key: `v3:${id}`, d3: { w: id, k: 'ventana' }, label: `Ventana 3D ${i + 1}`, children: [...cro, ...cue] };
