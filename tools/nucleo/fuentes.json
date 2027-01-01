@@ -1,0 +1,13 @@
+{
+  "release": "nucleo-3d-1",
+  "paquete": "replicad-opencascadejs",
+  "version": "1.2.1",
+  "integridad": "sha512-nFWkL5+24JiN1sv5fLGhdQr3FKCOLR3PIBkeZJcLm37p4eraEtD7Jueo8dP2BoqClJwb9hTSkf2QMli3GVqhpg==",
+  "fuentes": {
+    "occt": { "repo": "https://github.com/Open-Cascade-SAS/OCCT", "commit": "b8f597c677811d1f9f4d8a97f5ae2825c0353a42", "que": "Open CASCADE Technology 8.0.1" },
+    "opencascade.js": { "repo": "https://github.com/taucad/opencascade.js", "commit": "341fa789f49ce73db76a0209d89ae518cc64a52d", "que": "los parches de Open CASCADE y el sistema de compilación (v3.1.0)" },
+    "replicad": { "repo": "https://github.com/sgenoud/replicad", "commit": "5e4ad9bb5a35bb9ae0571e91c25fa1897ba0570c", "que": "las funciones añadidas y la receta (packages/replicad-opencascadejs)" },
+    "rapidjson": { "repo": "https://github.com/Tencent/rapidjson", "commit": "24b5e7a8b27f42fa16b96fc70aade9106cf7102f", "que": "RapidJSON, que pide la compilación" },
+    "freetype": { "repo": "https://github.com/freetype/freetype", "commit": "de8b92dd7ec634e9e2b25ef534c54a3537555c11", "que": "FreeType 2.13.0, que pide la compilación" }
+  }
+}

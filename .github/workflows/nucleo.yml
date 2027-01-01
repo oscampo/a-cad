@@ -1,0 +1,68 @@
+name: Núcleo 3D
+
+# Publica el código fuente exacto del núcleo 3D (tools/nucleo/README.md). La LGPL pide ofrecerlo junto al programa que lo lleva.
+# - En un PR que cambie tools/nucleo: solo lo reúne y comprueba.
+# - A mano, desde Actions → Núcleo 3D → «Run workflow»: además crea el release que dice tools/nucleo/fuentes.json. No reemplaza uno que ya exista.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/nucleo.yml
+      - tools/nucleo/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nucleo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  reunir:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Revisar que se pueda publicar
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "Se publica solo desde main." >&2; exit 1; }
+          R="$(node -p 'require("./tools/nucleo/fuentes.json").release')"
+          printf '%s' "$R" | grep -Eqx 'nucleo-3d-[0-9]{1,4}' || { echo "El release debe llamarse nucleo-3d-N." >&2; exit 1; }
+          if gh release view "$R" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$R ya existe: cambia el número en tools/nucleo/fuentes.json." >&2; exit 1; fi
+      - name: Reunir y comprobar
+        run: node tools/nucleo/reunir.mjs release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release
+          compression-level: 0
+          retention-days: 3
+
+  publicar:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: reunir
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Crear el release
+        run: |
+          (cd release && sha256sum -c SHA256SUMS)
+          R="$(node -p 'require("./tools/nucleo/fuentes.json").release')"
+          # Con archivos, gh crea un borrador, los sube y solo entonces lo publica: nunca queda a medias
+          gh release create "$R" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Núcleo 3D: Open CASCADE y su código fuente" --notes-file release/LEEME.md
