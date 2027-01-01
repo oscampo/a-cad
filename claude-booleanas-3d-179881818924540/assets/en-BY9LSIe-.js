@@ -1019,7 +1019,7 @@ var e={intro:`<p>A-CAD is a <b>parametric</b> 2D drawing editor for iOS, Android
 <p>A circle or an arc seen from an inclined plane would be an ellipse, and for now it does not appear. Neither does an arc seen edge-on. Its center always does.</p>
 <h4>Extrusion</h4>
 <p><b>Extrusion…</b> <span class="hi" data-icon="extrude" title="Extrusion"></span> gives height to a sketch, along the axis that crosses its plane.</p>
-<ul><li>With a <b>fill</b> it makes a solid. An outline inside the fill is a hole. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.</li><li>With <b>Only the lines</b> it makes a surface, without volume. The lines must form a single chain, open or closed.</li></ul>
+<ul><li>With a <b>fill</b> it makes a solid. An outline inside the fill is a hole. The outline may touch itself at a point, such as an arc tangent to the opposite side, but not cross itself. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.</li><li>With <b>Only the lines</b> it makes a surface, without volume. The lines must form a single chain, open or closed.</li></ul>
 <p><b>From</b> and <b>To</b> accept formulas, such as <code>2*D</code> or <code>8'cm</code>. A number without a unit is in the unit of the drawing. A negative value goes to the other side of the plane.</p>
 <p>A window can have several parts, each with its own name.</p>
 <h4>Join, subtract and intersect</h4>

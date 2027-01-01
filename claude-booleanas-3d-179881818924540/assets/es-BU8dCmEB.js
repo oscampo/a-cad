@@ -1017,7 +1017,7 @@ var e={intro:`<p>A-CAD es un editor de dibujo 2D <b>paramétrico</b> para iOS, A
 <p>Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Tampoco un arco visto de canto. Su centro sí, siempre.</p>
 <h4>Extrusión</h4>
 <p><b>Extrusión…</b> <span class="hi" data-icon="extrude" title="Extrusión"></span> da altura a un croquis, en la dirección del eje que atraviesa su plano.</p>
-<ul><li>Con un <b>relleno</b> sale un sólido. Un contorno dentro del relleno es un agujero. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el cuadro de la extrusión.</li><li>Con <b>Solo las líneas</b> sale una superficie, sin volumen. Las líneas deben formar una sola cadena, abierta o cerrada.</li></ul>
+<ul><li>Con un <b>relleno</b> sale un sólido. Un contorno dentro del relleno es un agujero. El contorno puede tocarse a sí mismo en un punto, como un arco tangente al lado de enfrente, pero no cruzarse. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el cuadro de la extrusión.</li><li>Con <b>Solo las líneas</b> sale una superficie, sin volumen. Las líneas deben formar una sola cadena, abierta o cerrada.</li></ul>
 <p><b>Desde</b> y <b>Hasta</b> aceptan fórmulas, como <code>2*D</code> o <code>8'cm</code>. Un número sin unidad está en la unidad del dibujo. Un valor negativo va hacia el otro lado del plano.</p>
 <p>Una ventana puede tener varias piezas, cada una con su nombre.</p>
 <h4>Unir, restar e intersecar</h4>
