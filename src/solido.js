@@ -233,6 +233,33 @@ export function construye(OC, g, receta) {
     return null;
   }
 
+  // Redondea o achaflana aristas: p.aristas = { e1: id, … }, p.r el radio o la distancia. La cara que sale de una arista se llama por su clave, «s5.e1», y la de una esquina,
+  // por las de las aristas que llegan a ella, «s5.e1_e2». El núcleo sigue de largo por las aristas tangentes: lo que hace en ellas también es de la que se eligió
+  function suaviza(p) {
+    const A = dame(p.a), no = (m) => { throw Error(m); }; if (A.dim !== 3) no('Solo se redondean las aristas de una pieza con volumen.'); if (!(p.r > MIN)) no('La medida debe ser mayor que cero.');
+    const aristas = (cs) => { const m = new Map(), out = []; for (const c of cs) for (const e of sub(c.f, 'EDGE')) { const k = clave(e), l = m.get(k) ?? []; let a = l.find((x) => x.e.IsSame(e)); if (!a) { a = { e: g(OC.TopoDS.Edge(e)), en: [] }; m.set(k, [...l, a]); out.push(a); } a.en.push(c); } return out; };
+    const es = aristas(A.caras), costura = (a) => new Set(a.en).size < a.en.length; for (const [e, n] of A.marcas) { const a = es.find((x) => x.e.IsSame(e)); if (a) a.marca ??= n; }
+    const entre = (a, [x, y]) => a.en.length === 2 && ((a.en[0].de.has(x) && a.en[1].de.has(y)) || (a.en[0].de.has(y) && a.en[1].de.has(x)));
+    const mk = g(p.op === 'redondear' ? new OC.BRepFilletAPI_MakeFillet(A.forma, OC.ChFi3d_FilletShape.ChFi3d_Rational) : new OC.BRepFilletAPI_MakeChamfer(A.forma));
+    const imposible = () => no(p.op === 'redondear' ? 'Este redondeo no cabe en la pieza. Prueba con un radio menor o con menos aristas.' : 'Este chaflán no cabe en la pieza. Prueba con una distancia menor o con menos aristas.');
+    for (const [k, id] of Object.entries(p.aristas)) {
+      const suyas = es.filter((a) => !costura(a) && largoDe(a.e) > MIN && (id.includes('|') ? !a.marca && entre(a, id.split('|')) : a.marca === id)); if (!suyas.length) no(`La arista «${id}» ya no está en la pieza.`);
+      for (const a of suyas) { a.k = k; try { mk.Add(p.r, a.e); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; imposible(); } if (!mk.Contour(a.e)) no(`La arista «${id}» no tiene filo: sus caras ya siguen una a la otra.`); }
+    }
+    try { mk.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; imposible(); } if (!mk.IsDone()) imposible();
+    const forma = g(mk.Shape()); if (!tiene(forma, 'SOLID') || !sano(forma) || !(volumen(OC, g, forma) > 0)) imposible();
+    const fs = caras(forma), esta = (s, l) => l.some((q) => q.IsSame(s)), pares = [], pon = (f, n) => { if (esta(f, fs)) pares.push([f, [n]]); };
+    for (const { f, de } of A.caras) for (const q of esta(f, fs) ? [f] : lista(mk.Modified(f))) pares.push([q, [...de]]);
+    const del = new Map(); for (const a of es) { const c = mk.Contour(a.e); if (c && a.k && !del.has(c)) del.set(c, a.k); a.c = c; }
+    for (const a of es) if (a.c) { a.k ??= del.get(a.c); for (const f of lista(mk.Generated(a.e))) pon(f, `${p.id}.${a.k}`); }
+    const vs = []; for (const a of es) if (a.k) for (const v of sub(a.e, 'VERTEX')) { const q = vs.find((x) => x.v.IsSame(v)); if (q) q.ks.add(a.k); else vs.push({ v, ks: new Set([a.k]) }); }
+    for (const { v, ks } of vs) for (const f of lista(mk.Generated(v))) if (!pares.some(([q]) => q.IsSame(f))) pon(f, `${p.id}.${[...ks].sort((x, y) => x.slice(1) - y.slice(1)).join('_')}`);
+    const r = reune(forma, pares), nuevas = aristas(r.caras), marcas = []; // una arista con nombre que quedó más corta sigue siendo ella: está encima de la de antes, entre las mismas caras
+    const en = (e, t) => { const c = g(new OC.BRepAdaptor_Curve(e)), q = g(c.Value(c.FirstParameter() + t * (c.LastParameter() - c.FirstParameter()))); return [q.X(), q.Y(), q.Z()]; }, lejos = (q, e) => { const d = g(new OC.BRepExtrema_DistShapeShape(g(g(new OC.BRepBuilderAPI_MakeVertex(P(q))).Vertex()), e)); return !d.IsDone() || d.Value() > 1e-6; };
+    for (const a of es) if (a.marca && !a.c) for (const b of nuevas) if (b.e.IsSame(a.e) || (b.en.length === a.en.length && b.en.every((c) => a.en.some((x) => [...c.de].some((n) => x.de.has(n)))) && ![0, 0.37, 1].some((t) => lejos(en(b.e, t), a.e)))) marcas.push([b.e, a.marca]);
+    return { dim: 3, marcas, ...r };
+  }
+
   function juntaCaras(p) {
     const A = dame(p.a), son = (c) => p.caras.some((id) => c.de.has(id)); if (p.caras.some((id) => !A.caras.some((c) => c.de.has(id)))) throw Error('Una de las caras que se unen ya no está en la pieza.');
     const r = juntas(A, A.caras.map((c, j) => [c.f, c.de, `0 ${j}`]), ([i, j]) => !(son(A.caras[i]) && son(A.caras[j])));
@@ -298,7 +325,7 @@ export function construye(OC, g, receta) {
   for (const p of receta.pasos) {
     try {
       if (cuerpos.has(p.id)) throw Error(`El paso «${p.id}» está repetido.`);
-      cuerpos.set(p.id, p.op === 'extruir' || p.op === 'girar' ? barre(p) : p.op === 'dividir' ? divide(p) : p.op === 'juntar' ? juntaCaras(p) : booleana(p));
+      cuerpos.set(p.id, p.op === 'extruir' || p.op === 'girar' ? barre(p) : p.op === 'dividir' ? divide(p) : p.op === 'juntar' ? juntaCaras(p) : p.op === 'redondear' || p.op === 'achaflanar' ? suaviza(p) : booleana(p));
     } catch (e) {
       if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) throw e; // el núcleo quedó dañado: no es culpa de la pieza
       throw Object.assign(Error(e instanceof Error ? e.message : 'El núcleo no pudo con este paso.'), { paso: p.id }); // lo que no es Error viene de C++
@@ -332,7 +359,7 @@ function censo(OC, g, { caras, marcas }) {
   for (const l of por.values()) for (const a of l) {
     const q = g(new OC.GProp_GProps()); OC.BRepGProp.LinearProperties(a.e, q, false, false); const L = q.Mass(), fs = [...a.caras.values()], ids = [...new Set(fs.map((x) => x.id))].sort();
     if (!(L > MIN) || fs.some((x) => x.n > 1)) continue;
-    const id = a.marca ?? ids.join('|'), o = as[id] ??= [0, 0, []]; o[0] += L; o[1]++; o[2] = [...new Set([...o[2], ...ids])].sort(); de.set(clave(a.e), id);
+    const id = a.marca ?? (ids.length === 1 && fs.length > 1 ? `${ids[0]}|${ids[0]}` : ids.join('|')), o = as[id] ??= [0, 0, []]; o[0] += L; o[1]++; o[2] = [...new Set([...o[2], ...ids])].sort(); de.set(clave(a.e), id);
   }
   for (const [k, o] of Object.entries(cs)) if (o[2] === k) o.length = 2;
   for (const [k, o] of Object.entries(as)) if (o[2].join('|') === k) o.length = 2; // sus caras ya están en el id

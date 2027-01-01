@@ -1,4 +1,4 @@
-<!-- es: 42cfa53c29 -->
+<!-- es: 703dc6e120 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -390,6 +390,18 @@ The part keeps its name, and `$Part.vol=$` gives the volume of the result. In th
 - If you drew a side as two segments, its two faces stay separate. See [Merge faces](#merge-faces).
 - In a sketch, the reference edges are those of each whole extrusion, even where another operation removed material.
 
+### Fillets and chamfers
+
+Tap an edge twice and press **Round** or **Chamfer**. Type the radius or the distance, which can be a formula, such as `R` or `t/2`. To use the same value on several edges, press **Choose edges**, tap each one in the window or in the tree and press **Done**. Another tap removes it.
+
+- Edges that continue one without a corner are included automatically, such as the whole rim of a plate with rounded corners.
+- The chamfer removes the same distance on both faces.
+- In the tree it appears as `Red1` or `Cha1`, under its part. There you can change its value, its edges or its type, and delete it. Each new face has a name, such as `$Pieza.Red1.C1.area=$`.
+- It takes its place among the features: what you add later is not rounded. Splits always go last, and the edges they make cannot be rounded for now.
+- If the value does not fit, the window warns you and still shows the previous part. A radius equal to half the width does not fit: for a fully rounded end, cut the part with **Subtract from a part**.
+- If another feature removes one of its edges, the window says which one is missing. Remove it in the fillet dialog.
+- A later sketch sees the original edges, without rounding. You cannot draw on the face of a chamfer yet.
+
 ### Split a part
 
 **Split a part**, in **Operation**, separates it into regions without removing material. Use it to give each region a different material, or to mark on a face the area where a load goes.
@@ -412,7 +424,7 @@ It stays in the tree as an operation. To separate them again, delete it. Two fac
 
 Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name, **Edit part** and, on a flat face, **Draw here**.
 
-Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, and `Div`, a split. They work in formulas, after the name of the part:
+Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, `Div`, a split, `Red`, a fillet, and `Cha`, a chamfer. They work in formulas, after the name of the part:
 
 | Formula | What it gives |
 |---|---|

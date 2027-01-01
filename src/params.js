@@ -198,7 +198,7 @@ export function setDocDecimal(doc, to, convert = true) {
     for (const t of Object.values(doc.texts || {})) set(t, 'text', (s) => convertCalcText(s, from, to));
     for (const a of Object.values(doc.acts || {})) set(a, 'expr', (s) => convertExpr(s, from, to));
     for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { const v = convertSeries(s, from, to); if (v !== s) n++; return v; });
-    for (const p of pasos3d(doc)) { for (const q of ['from', 'to']) set(p, q, (s) => convertExpr(s, from, to)); for (const [o, q] of medidasPlano(p.plane)) set(o, q, (s) => convertExpr(s, from, to)); }
+    for (const p of pasos3d(doc)) { for (const q of ['from', 'to', 'r']) set(p, q, (s) => convertExpr(s, from, to)); for (const [o, q] of medidasPlano(p.plane)) set(o, q, (s) => convertExpr(s, from, to)); }
   }
   for (const c of croquisDe(doc)) n += setDocDecimal(c, to, convert);
   if (to) doc.decimal = to; else delete doc.decimal;
@@ -280,7 +280,7 @@ export function textVarErrors(doc, hastaFem = false) {
 // Un nombre de la hoja que cambia, en los modelos 3D: las medidas de sus pasos, sus planos y los croquis que lo leen
 function enPasos3d(doc, old, f) {
   const en = (o, q) => { if (typeof o[q] === 'string') o[q] = f(o[q]); };
-  for (const p of pasos3d(doc)) { en(p, 'from'); en(p, 'to'); for (const [o, q] of medidasPlano(p.plane)) en(o, q); }
+  for (const p of pasos3d(doc)) { en(p, 'from'); en(p, 'to'); en(p, 'r'); for (const [o, q] of medidasPlano(p.plane)) en(o, q); }
   for (const c of croquisDe(doc, old)) {
     for (const k of Object.values(c.cons)) for (const q of ['expr', 'scaleExpr', 'rexpr']) en(k, q);
     for (const t of Object.values(c.texts || {})) if (calcStmts(t.text).length) t.text = calcSrc(calcParse(t.text).map((tk) => (tk.t === 'math' ? { ...tk, lines: tk.lines.map((l) => l.map((p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: f(p.expr) } : p))) } : tk)));

@@ -1,7 +1,7 @@
 // La 3D Window en la hoja: pide los cuerpos al núcleo, guarda lo que llega y dibuja las ventanas. Los gestos y el cuadro de propiedades van en main.js.
 import { textVars } from './params.js';
 import { curvasDe } from './croquis3d.js';
-import { cuerpos3d, guarda3d, falla3d, fallo3d, firma3d, salida3d, conSalida3d, croquis3d } from './modelo3d.js';
+import { cuerpos3d, guarda3d, falla3d, fallo3d, avisoCon3d, aristaPara3d, firma3d, salida3d, conSalida3d, croquis3d } from './modelo3d.js';
 import { BUILTIN_LTYPES } from './model.js';
 import { dashFromPattern } from './geom.js';
 import { mmuOf } from './lenui.js';
@@ -35,7 +35,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     if (res) {
       if (res.tri) muestra(res.tri);
       guarda3d(f, res);
-    } else if (vigente) { falla3d(f, error, paso); if (grave) graves.add(f); else if (tri) muestra(tri); }
+    } else if (vigente) { const m = Object.values(documento().models3d ?? {}).find((x) => x.steps.some((p) => p.body === n)); falla3d(f, m ? avisoCon3d(m, n, error) : error, paso); if (grave) graves.add(f); else if (tri) muestra(tri); }
     if (vigente) avisa = avisa || setTimeout(aplica, 0);
     redibuja();
   }
@@ -122,7 +122,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
       const { v, grupos } = tri.lineas, P = (i) => [v[3 * i], v[3 * i + 1], v[3 * i + 2]], es = ([, , q, a]) => sel?.k === 'arista' && sel.id === a && sel.cuerpo === nombres[q];
       for (const g of [...grupos].sort((a, b) => es(a) - es(b))) { const s = es(g); for (let i = g[0]; i < g[0] + g[1]; i += 2) t.linea(s ? [...NARANJA, 1] : borde, (s ? 4 : borde === BORDE ? 1.3 : 2) * k, P(i), P(i + 1)); } // la elegida, encima
     }
-    for (const { id, lineas } of cros) { const es = sel?.id === id && ['croquis', 'cara', 'arista', 'paso'].includes(sel.k); for (const l of lineas) for (let i = 1; i < l.length; i++) t.linea([...NARANJA, 1], (es ? 4 : 2) * k, l[i - 1], l[i]); }
+    for (const { id, lineas } of cros) { const es = sel?.id === id && ['croquis', 'cara', 'arista', 'aristas', 'paso'].includes(sel.k); for (const l of lineas) for (let i = 1; i < l.length; i++) t.linea([...NARANJA, 1], (es ? 4 : 2) * k, l[i - 1], l[i]); }
     if (planos) hasta.forEach((L, i) => t.flecha(EJES[i][1], 2.4 * k, O, [0, 1, 2].map((j) => (i === j ? L : 0)), 11 * k));
     return t;
   }
@@ -132,13 +132,21 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   // El contorno de lo elegido, en el espacio. Se dibuja encima de la pieza, con el trazo «oculta»: así se ve aunque quede detrás
   function contorno(d, v, st, sel, tri, nombres) {
     const m = d.models3d?.[v.model];
-    if (sel?.k === 'croquis' || sel?.k === 'paso') { const q = m?.steps.find((p) => p.id === sel.id), s = sel.k === 'paso' ? m.steps.find((p) => p.id === q?.sketch) : q, // de una operación, su croquis
+    if (sel?.k === 'croquis' || sel?.k === 'paso') { const q = m?.steps.find((p) => p.id === sel.id), s = sel.k === 'paso' ? m.steps.find((p) => p.id === q?.sketch) : q, // de una operación, su croquis. Un redondeo no tiene
       vars = st.ext3d?.get(v.model); if (!s || !vars) return []; try { const c = croquis3d(d, m, s, vars); return curvasDe(c.doc, c.plano); } catch (e) { return []; } }
-    if (!tri || (sel?.k !== 'cara' && sel?.k !== 'arista')) return [];
-    const u = st.cuerpos?.get(sel.cuerpo), as = (u?.firma && salida3d(d, u.firma)?.aristas) || {}, suya = (a) => (sel.k === 'arista' ? a === sel.id : (as[a]?.[2] ?? a.split('|')).includes(sel.id));
+    const redondeo = sel?.k === 'aristas' ? sel.paso : null, mira = new Set(sel?.ids); // las aristas que se eligen y, del redondeo que se edita, los bordes de sus caras
+    if (!tri || !['cara', 'arista', 'aristas'].includes(sel?.k)) return [];
+    const u = st.cuerpos?.get(sel.cuerpo), as = (u?.firma && salida3d(d, u.firma)?.aristas) || {}, deRed = (a) => { try { return aristaPara3d(m, sel.cuerpo, a, redondeo).some((x) => mira.has(x)); } catch (e) { return !!redondeo && a.split('|').some((f) => f.startsWith(redondeo + '.')); } }, suya = (a) => (sel.k === 'aristas' ? deRed(a) : sel.k === 'arista' ? a === sel.id : (as[a]?.[2] ?? a.split('|')).includes(sel.id));
     const { v: p, grupos } = tri.lineas, P = (i) => [p[3 * i], p[3 * i + 1], p[3 * i + 2]], out = [];
     for (const [i0, n, q, a] of grupos) if (nombres[q] === sel.cuerpo && suya(a)) { let l = null, fin = null; for (let i = i0; i < i0 + n; i += 2) { const [x, y] = [P(i), P(i + 1)]; if (!l || x.some((c, j) => c !== fin[j])) out.push(l = [x]); l.push(y); fin = y; } }
     return out;
+  }
+
+  // ¿Sus dos caras siguen una a la otra? Se comparan sus normales en un extremo de la arista, donde las dos tienen un vértice
+  function lisa(tri, [i0, , q], caras) {
+    if (caras.length !== 2) return false; if (caras[0] === caras[1]) return true; const p = [0, 1, 2].map((j) => tri.lineas.v[3 * i0 + j]);
+    const [a, b] = caras.map((id) => { let m = Infinity, n = null; for (const [t0, c, k, f] of tri.grupos) if (k === q && f === id) for (let i = t0; i < t0 + c; i++) { const v = 3 * tri.t[i], h = Math.hypot(tri.v[v] - p[0], tri.v[v + 1] - p[1], tri.v[v + 2] - p[2]); if (h < m) { m = h; n = [tri.n[v], tri.n[v + 1], tri.n[v + 2]]; } } return n; });
+    return !!a && !!b && a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.9998 * Math.hypot(...a) * Math.hypot(...b);
   }
 
   return {
@@ -149,8 +157,9 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     // null: la pieza no ha llegado y todavía no se sabe desde dónde se mira
     camara(v) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return propia(v) ?? (!tri && faltan(d, v, nombres) ? null : encuadre(d, v, tri, croquisDe(st, v.model))); },
     ajustada(v) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return !tri && faltan(d, v, nombres) ? null : encuadre(d, v, tri, croquisDe(st, v.model)); },
+    // radio: a cuántos píxeles del dedo puede estar una arista. conFilo: sin las que separan dos caras que siguen una a la otra, que no se pueden redondear
     // Qué hay en el punto (px, py) de la vista de W × H: un croquis suelto, una arista, una cara o un plano. null si nada
-    toca(v, px, py, W, H) {
+    toca(v, px, py, W, H, radio = 8, conFilo = false) {
       const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st), cam = this.camara(v); if (!cam) return null;
       const ve = proyecta(cam, W, H), R = ejesDe(cam);
       for (const c of st.croquis ?? []) if (c.m === v.model && c.doc) for (const l of curvasDe(c.doc, c.plano)) for (let i = 1, a = ve(l[0]); i < l.length; i++) {
@@ -174,10 +183,11 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
         // Las aristas cerca del dedo, de la más próxima a la más lejana, si ninguna cara las tapa
         const { v: L, grupos } = tri.lineas, cerca = [];
         for (const g of grupos) {
+          if (conFilo && lisa(tri, g, salida3d(d, st.cuerpos?.get(nombres[g[2]])?.firma)?.aristas?.[g[3]]?.[2] ?? g[3].split('|'))) continue;
           let m = null;
           for (let i = g[0]; i < g[0] + g[1]; i += 2) {
             const p = [L[3 * i], L[3 * i + 1], L[3 * i + 2]], q = [L[3 * i + 3], L[3 * i + 4], L[3 * i + 5]], a = ve(p), b = ve(q), x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * x + (py - a[1]) * y) / (x * x + y * y || 1)));
-            const c = [a[0] + t * x, a[1] + t * y], d = Math.hypot(c[0] - px, c[1] - py); if (d < 8 && (!m || d < m.d)) m = { d, c, z: z3(...p.map((u, j) => u + t * (q[j] - u))), g };
+            const c = [a[0] + t * x, a[1] + t * y], d = Math.hypot(c[0] - px, c[1] - py); if (d < radio && (!m || d < m.d)) m = { d, c, z: z3(...p.map((u, j) => u + t * (q[j] - u))), g };
           }
           if (m) cerca.push(m);
         }

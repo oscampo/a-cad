@@ -343,16 +343,16 @@ dialog.help a { color: var(--accent); }
 #simBar button.on { background: var(--accent, #2563eb); color: #fff; }
 #simBar select { min-height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--fg); }
 #simBar { flex-wrap: wrap; justify-content: center; }
-#simBar[hidden], #croBar[hidden] { display: none; }
-#croBar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: var(--panel); border: 2px solid #ea580c; border-radius: 12px; padding: 6px 10px; z-index: 5; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; }
-#croBar .primary { background: var(--accent, #2563eb); color: #fff; }
+#simBar[hidden], #croBar[hidden], #redBar[hidden] { display: none; }
+#croBar, #redBar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: var(--panel); border: 2px solid #ea580c; border-radius: 12px; padding: 6px 10px; z-index: 5; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; }
+#croBar .primary, #redBar .primary { background: var(--accent, #2563eb); color: #fff; }
 #v3Cro .row span { flex: 1 1 9em; min-width: 0; }
 #v3Cro .row { flex-wrap: wrap; }
 #v3Cro select { flex: 1 1 11em; min-width: 0; }
 #v3Cro .dist { display: flex; align-items: center; gap: 6px; flex: 1 1 7em; }
 #v3Cro .dist label { flex: none; white-space: nowrap; }
 #v3Cro .dist input { flex: 1; min-width: 0; width: 5em; }
-@media (max-width: 480px) { #croBar { gap: 6px; padding: 4px 8px; font-size: 13px; } #croBar button { padding: 6px 8px; } }
+@media (max-width: 480px) { #croBar, #redBar { gap: 6px; padding: 4px 8px; font-size: 13px; } #croBar button, #redBar button { padding: 6px 8px; } }
 #simBar input[type=range] { width: 38vw; min-width: 100px; }
 #simBar input:not([type=range]) { width: 4.5em; }
 #dlgAct label { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 13px; }
@@ -507,6 +507,7 @@ body.nopanel #panel { display: none; }
 <main>
   <div id="stage"><canvas id="cv"></canvas><div id="pgScroll" hidden title="Recorrer la página"><div id="pgThumb"></div></div><div id="txLiveBox" hidden><button id="txCc" type="button" title="Sugerencias: variables, funciones y bibliotecas (Ctrl+Espacio)" aria-label="Sugerencias">ƒx</button><textarea id="txLive" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Entrada de texto"></textarea></div><div id="ccPop" hidden><ul id="ccList" role="listbox" aria-label="Sugerencias"></ul><div id="ccDet"></div></div><div id="ccParam" hidden></div><div id="linkChip" hidden role="toolbar" aria-label="Enlaces del texto"></div><div id="toast"></div>
   <div id="croBar" hidden><b id="croTit"></b><button id="croNo" type="button">Cancelar</button><button id="croSi" type="button">Aceptar</button><button id="croExt" type="button" class="primary">Extruir…</button></div>
+  <div id="redBar" hidden><b id="redTit"></b><button id="redNo" type="button">Cancelar</button><button id="redSi" type="button" class="primary">Listo</button></div>
   <div id="simBar" hidden><button id="simBack" title="Paso atrás (1/100 del tiempo total)">◀|</button><button id="simPlay" title="Reproducir o pausar">▶</button><button id="simFwd" title="Paso adelante (1/100 del tiempo total)">|▶</button><input id="simRange" type="range" min="0" max="10" step="0.01" value="0" aria-label="Tiempo"><label>t <input id="simT" inputmode="decimal" size="5" value="0"></label><label>hasta <input id="simTmax" inputmode="decimal" size="4" value="10"></label><button id="simLoop" title="Repetir en ciclo (loop)">↻</button><button id="simPP" title="Vaivén (ping-pong)">⇄</button><select id="simSpeed" title="Velocidad de reproducción"><option value="0.5">0.5x</option><option value="1" selected>1.0x</option><option value="1.5">1.5x</option><option value="2">2.0x</option></select><button id="simStop" title="Detener la simulación y volver al dibujo">Detener</button></div>
   <button id="tLayers" data-icon="layers" title="Capas: crear, encender, apagar y borrar" aria-label="Capas"><i></i></button><div id="layerName" hidden></div><div id="relTag"></div><div id="fileTag"></div>
   <div id="ghNew" hidden role="status"><span id="ghNewMsg"></span><button id="ghNewGo" class="go"></button><button id="ghNewNo"></button></div>
@@ -791,15 +792,25 @@ body.nopanel #panel { display: none; }
   <p id="x3Err" class="hint" style="color:#dc2626"></p>
   <div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3Edit" type="button">Dibujar croquis</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aceptar</button></div>
 </form></dialog>
+<dialog id="dlgRed"><form method="dialog">
+  <h3 id="rdTit" translate="no">Redondeo</h3>
+  <div class="row"><label for="rdOp">Operación</label><select id="rdOp"><option value="fillet">Redondeo</option><option value="chamfer">Chaflán</option></select></div>
+  <div class="row"><label for="rdR" id="rdRL">Radio</label><input id="rdR" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="rdRotF"><label for="rdRot">Nombre de la operación</label><input id="rdRot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <p class="hint" style="margin-bottom:4px">Aristas:</p><div id="rdAr" style="max-height:30vh;overflow:auto"></div>
+  <p class="hint">Las aristas que siguen a una sin formar esquina se incluyen solas. La medida admite variables que estén antes de la ventana.</p>
+  <p id="rdErr" class="hint" style="color:#dc2626"></p>
+  <div class="actions"><button id="rdDel" type="button">Eliminar</button><button id="rdMas" type="button">Elegir aristas</button><button id="rdNo" type="button">Cancelar</button><button id="rdOk" type="submit" class="primary">Aceptar</button></div>
+</form></dialog>
 <dialog id="dlgCara"><form method="dialog">
-  <h3 id="caTit">Cara</h3>
+  <h3 id="caTit" translate="no">Cara</h3>
   <p id="caMed" style="margin:0 0 6px"></p>
   <div class="row"><label for="caName">Nombre</label><input id="caName" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <p id="caDe" class="hint"></p>
   <p id="caUso" class="hint" translate="no"></p>
   <div id="caUneF"><p class="hint" style="margin-bottom:4px">Caras vecinas en la misma superficie:</p><div id="caUne"></div></div>
   <p id="caErr" class="hint" style="color:#dc2626"></p>
-  <div class="actions"><button id="caDib" type="button">Dibujar aquí</button><button id="caJunta" type="button">Unir caras</button><button id="caPieza" type="button">Editar pieza</button><button id="caNo" type="button">Cancelar</button><button id="caOk" type="submit" class="primary">Aceptar</button></div>
+  <div class="actions"><button id="caDib" type="button">Dibujar aquí</button><button id="caJunta" type="button">Unir caras</button><button id="caRed" type="button">Redondear</button><button id="caCha" type="button">Chaflán</button><button id="caPieza" type="button">Editar pieza</button><button id="caNo" type="button">Cancelar</button><button id="caOk" type="submit" class="primary">Aceptar</button></div>
 </form></dialog>
 <dialog id="dlgTable"><form method="dialog">
   <p style="margin:0 0 6px"><b>Tabla</b></p>
