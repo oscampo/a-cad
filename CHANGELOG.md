@@ -127,6 +127,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Recortar, líneas tangentes**: un arco o un círculo que toca una línea sin cruzarla ahora la corta en ese punto. Antes podía borrarse la línea entera.
+- **Ventana 3D, líneas sobre una arista**: al tocar una línea dibujada encima de una arista se elige la línea. Antes se elegía la arista y no se podía recortar ni dividir.
 - **Ventana 3D, superficies**: una línea constructiva del croquis ya no entra en la extrusión con **Solo las líneas**.
 - **Variables, renombrar**: una fórmula con un nombre de dos puntos, como `o.q.k`, ya sigue a las otras variables que se renombran. Antes se quedaba con el nombre viejo sin avisar.
 - **Modelos, cambiar lo que se pide**: al quitar un resultado de `FEModel`, una fórmula que lo leía daba un error interno. Ahora dice qué falta.
