@@ -8,6 +8,7 @@ import { newDoc, addPoint, arcOf, isHidden, splinePolyline, ellipsePolyline } fr
 import { ID_LIKE, setNames } from './names.js';
 import { elementNames } from './geo.js';
 import { mmuOf } from './lenui.js';
+import { unitsVersion } from './units.js';
 import { PLANOS, baseDe } from './solido.js';
 
 const AJUSTES = ['decimal', 'angles', 'units', 'approxTol', 'sciAt', 'calc', 'subs'];
@@ -31,7 +32,7 @@ export function resuelveCroquis(hoja, croquis, vars) {
   // solo entran las que nombra: con todas, cada cambio de la hoja lo volvería a resolver. Una que ya no existe da su error
   const palabras = new Set(formulas.join(' ').match(/\p{L}[\p{L}\p{N}]*/gu) ?? []);
   const usadas = Object.entries(externasDe(vars)).filter(([n]) => palabras.has(/^\p{L}[\p{L}\p{N}]*/u.exec(n)?.[0]));
-  const clave = JSON.stringify([croquis, usadas, AJUSTES.map((k) => hoja[k])]);
+  const clave = JSON.stringify([croquis, usadas, AJUSTES.map((k) => hoja[k]), unitsVersion()]); // las unidades propias de la hoja también miden
   let r = hechos.get(clave);
   if (!r) {
     const d = conAjustes(croquis, hoja);
@@ -62,11 +63,16 @@ export function agregaCroquis(hoja, modelo, base, distancia) {
   modelo.steps.push({ id, type: 'sketch', plane: planoDe(base, distancia), doc: d });
   return id;
 }
-// Pone en el modelo un croquis editado. Si se borró el relleno de la pieza y quedó uno solo, ese es el nuevo
+// Pone en el modelo un croquis editado. Si se borró el relleno de una pieza, la pieza sigue a uno creado en esta edición: el del mismo contorno o, si solo
+// falta uno y solo hay uno nuevo, ese. Uno que ya estaba es de otra cosa y no se toma: la pieza avisa y se elige a mano
 export function poneCroquis(modelo, id, croquis) {
-  const p = modelo.steps.find((q) => q.id === id), rellenos = Object.keys(croquis.hatches ?? {});
+  const p = modelo.steps.find((q) => q.id === id), antes = p.doc.hatches ?? {}, hoy = croquis.hatches ?? {}, suyas = modelo.steps.filter((e) => e.sketch === id && e.region != null && !(e.region in hoy));
+  const nuevos = Object.keys(hoy).filter((h) => !(h in antes)), de = (h) => [...h.ids].sort().join(), por = new Map();
   p.doc = croquis;
-  for (const e of modelo.steps) if (e.sketch === id && e.region != null && !croquis.hatches?.[e.region] && rellenos.length === 1) e.region = rellenos[0];
+  const faltan = [...new Set(suyas.map((e) => e.region))];
+  for (const r of faltan) { const igual = antes[r] ? nuevos.filter((h) => de(hoy[h]) === de(antes[r])) : []; if (igual.length === 1) por.set(r, igual[0]); }
+  if (!por.size && faltan.length === 1 && nuevos.length === 1) por.set(faltan[0], nuevos[0]);
+  for (const e of suyas) e.region = por.get(e.region) ?? e.region;
 }
 
 // Las líneas de un croquis en el espacio, en milímetros: listas de puntos [x, y, z]. Sin las constructivas ni lo oculto

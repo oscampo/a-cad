@@ -2893,6 +2893,7 @@ export const EN = {
   "Sin relleno, las líneas del croquis deben formar una sola cadena.": "Without a fill, the lines of the sketch must form a single chain.",
   "El croquis no tiene líneas para extruir.": "The sketch has no lines to extrude.",
   "Extrusión · de {0} a {1} · Croquis {2}": "Extrusion · from {0} to {1} · Sketch {2}",
+  "El relleno de esta extrusión ya no está en el croquis. Elige su perfil.": "The fill of this extrusion is no longer in the sketch. Choose its profile.",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",
