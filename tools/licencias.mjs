@@ -11,11 +11,19 @@ const MIT = `Permission is hereby granted, free of charge, to any person obtaini
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+const NUCLEO = JSON.parse(lee('tools/nucleo/fuentes.json'));
 const NOTA = {
   '@salusoft89/planegcs': `Es una biblioteca LGPL y A-CAD la usa sin modificarla, en un archivo .wasm aparte. Puedes cambiarla por otra versión:
 el código de A-CAD es público y se compila con «npm run build» (https://github.com/oscampo/a-cad).
 Código fuente de la biblioteca: https://github.com/Salusoft89/planegcs y https://github.com/FreeCAD/FreeCAD (src/Mod/Sketcher/App/planegcs).
 PlaneGCS usa además Eigen (licencia MPL 2.0, código en https://eigen.tuxfamily.org) y Boost (licencia BSL 1.0, https://www.boost.org).`,
+  'replicad-opencascadejs': `Es Open CASCADE Technology 8.0.1 (© Open Cascade SAS) compilado a WebAssembly, con licencia LGPL 2.1 y la excepción de Open CASCADE 1.0.
+La compilación lleva parches de taucad/opencascade.js y funciones añadidas por replicad. A-CAD la usa tal como viene en npm, en un archivo
+.wasm aparte. Puedes cambiarla por otra versión: el código de A-CAD es público y se compila con «npm run build» (https://github.com/oscampo/a-cad).
+Código fuente exacto, con una copia en https://github.com/oscampo/a-cad/releases/tag/${NUCLEO.release}:
+- Open CASCADE: https://github.com/Open-Cascade-SAS/OCCT/tree/${NUCLEO.fuentes.occt.commit}
+- Parches y compilación: https://github.com/taucad/opencascade.js/tree/v3.1.0
+- Funciones añadidas y receta: https://github.com/sgenoud/replicad/tree/${NUCLEO.fuentes.replicad.commit}/packages/replicad-opencascadejs`,
 };
 
 export function licencias() {
