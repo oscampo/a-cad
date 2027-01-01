@@ -1,7 +1,7 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { cuerpos3d, receta3d, firma3d, salida3d, fallo3d, valor3d, version3d } from './modelo3d.js';
+import { cuerpos3d, receta3d, firma3d, salida3d, fallo3d, valor3d, version3d, formulas3d } from './modelo3d.js';
 import { firmaDe } from './nucleo3d.js';
 import { haySalidaFem, leerFem, salidaDe, estadoFem, falloFem, firmaFem, resultadoFem, conMotor, enPausaFem, ultimaFem, PROPIOS } from './femresult.js';
 import { compilarFem } from './femcompila.js';
@@ -535,7 +535,7 @@ const DYN_CALL = /\b(?:eval|str2num|typeof|isa|solve|point|line|circle|arc|ellip
 const ID_READ = () => /\b[plcaestgk]\d+\b/g;
 export function slimDims(events, dimVars, exists = null) {
   // el texto que se calcula (no los ids de los textos ni sus posiciones): una biblioteca insertada cuenta como lectura que no se ve
-  const src = events.map((e) => (e.lib ? 'eval(' : [e.expr, e.name, e.params && e.params.join(' '), e.fvars && JSON.stringify(e.fvars), e.bnames && JSON.stringify(e.bnames)].filter(Boolean).join(' '))).join(' ; ');
+  const src = events.map((e) => (e.kind === 'm3' ? e.modelo.steps.flatMap(formulas3d).join(' ') : e.lib ? 'eval(' : [e.expr, e.name, e.params && e.params.join(' '), e.fvars && JSON.stringify(e.fvars), e.bnames && JSON.stringify(e.bnames)].filter(Boolean).join(' '))).join(' ; ');
   if (DYN_CALL.test(src) || (exists ? (src.match(ID_READ()) || []).some(exists) : ID_READ().test(src))) return dimVars;
   const out = {};
   // «ini.x» cuenta si el texto nombra «ini» (aunque sea solo, sin la propiedad: un elemento puede llegar por su nombre a una funcion propia)

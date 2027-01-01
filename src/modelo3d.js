@@ -14,6 +14,8 @@ import { mmuOf } from './lenui.js';
 
 const falla = (m) => { throw new Error(m); };
 export const pasos3d = (doc) => Object.values(doc.models3d ?? {}).flatMap((m) => m.steps ?? []); // los que llevan fórmulas: para renombrar y cambiar el separador decimal
+// Las fórmulas de un paso: de qué depende lo que sale de él
+export const formulas3d = (p) => [p.from, p.to, ...(p.plane?.origin ?? [])].filter((e) => typeof e === 'string' && e);
 export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body);
 export const firma3d = (firma) => 's1/' + sigOf(firma); // de la firma completa de una receta (firmaDe). s1: cambia si cambia cómo se construye o se mide
 
