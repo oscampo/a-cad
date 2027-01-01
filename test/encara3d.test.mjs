@@ -46,7 +46,7 @@ const enCara = ({ d, M, caja }, id) => agregaCroquis(d, M, planoEnCara(d, M, caj
 }
 { // lo que no sirve se dice: caras curvas, la línea que ya no está, un croquis que sale de sí mismo
   const d = newDoc(), v = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }), M = d.models3d[d.windows3d[v].model], s = agregaCroquis(d, M, 'superior', '0'); agregaExtrusion(M, { body: 'Tubo', sketch: s, region: disco(M.steps[0].doc, 0, 0, 5), to: '10' });
-  assert.throws(() => planoEnCara(d, M, M.steps[1], `s2.${Object.keys(M.steps[0].doc.circles)[0]}`, {}), /curva/); const t = agregaCroquis(d, M, planoEnCara(d, M, M.steps[1], 's2.top', {})); cerca(plano3d(d, M, M.steps[2], {}).o, [0, 10, 0], 'disco'); assert.equal(caraTxt(M, M.steps[2].plane), 'cara top de Tubo');
+  assert.throws(() => planoEnCara(d, M, M.steps[1], `s2.${Object.keys(M.steps[0].doc.circles)[0]}`, {}), /curva/); const t = agregaCroquis(d, M, planoEnCara(d, M, M.steps[1], 's2.top', {})); cerca(plano3d(d, M, M.steps[2], {}).o, [0, 10, 0], 'disco'); assert.equal(caraTxt(M, M.steps[2].plane), 'cara Ext1.top de Tubo');
   M.steps[1].sketch = t; M.steps[1].region = disco(M.steps[2].doc, 0, 0, 2); assert.match(textVars(d).cuerpos.get('Tubo').error, /sale de él mismo/);
   const H = hoja(), c = enCara(H, `s2.${H.ls[1]}`), q = H.M.steps.find((p) => p.id === c); agregaExtrusion(H.M, { body: 'Tapon', sketch: c, region: disco(q.doc, 0, 5, 1), to: '2' });
   q.plane.face = 's2.l99'; assert.match(textVars(H.d).cuerpos.get('Tapon').error, /ya no está/);

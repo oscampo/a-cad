@@ -23,18 +23,19 @@ function pasoDe(r, mmu) { const q = r / 4 / mmu, p = 10 ** Math.floor(Math.log10
 // documento(): el dibujo abierto. ocupado(): hay una simulación o un arrastre. llego(): hay números nuevos. acomodar(): mueve las cotas que los leen y
 // devuelve cómo deshacerlo (o null)
 export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomodar = () => null }) {
-  const piezas = new Map(); // cuerpo -> { firma, tri }: lo último que se pudo mostrar
+  const piezas = new Map(); // cuerpo -> { firma, tri }: lo último que se pudo mostrar. Si una operación falla, la pieza antes de ella
   const copias = new Map(); // ventana -> { clave, lienzo }: para no usar WebGL si solo se mueve la hoja
   const graves = new Set(); // piezas que no se hicieron porque falló el núcleo (sin red, sin memoria), no por su forma
   let pintor = null, sinVista = null, avisa = 0, vueltas = 0;
   const nucleo = nucleo3d({ crear, llega });
 
-  function llega(n, { res, error, paso, firma, vigente, grave }) {
+  function llega(n, { res, error, paso, tri, firma, vigente, grave }) {
     const f = firma3d(firma);
+    const muestra = (t) => { t.grupos = t.grupos.map(([i0, c, de]) => [i0, c, 0, de[0]]); t.lineas.grupos = t.lineas.grupos.map(([i0, c, a]) => [i0, c, 0, a]); const p = piezas.get(n); if (p) pintor?.suelta(p.tri); piezas.set(n, { firma: f, tri: t }); };
     if (res) {
-      if (res.tri) { res.tri.grupos = res.tri.grupos.map(([i0, c, de]) => [i0, c, 0, de[0]]); res.tri.lineas.grupos = res.tri.lineas.grupos.map(([i0, c, a]) => [i0, c, 0, a]); const p = piezas.get(n); if (p) pintor?.suelta(p.tri); piezas.set(n, { firma: f, tri: res.tri }); }
+      if (res.tri) muestra(res.tri);
       guarda3d(f, res);
-    } else if (vigente) { falla3d(f, error, paso); if (grave) graves.add(f); }
+    } else if (vigente) { falla3d(f, error, paso); if (grave) graves.add(f); else if (tri) muestra(tri); }
     if (vigente) avisa = avisa || setTimeout(aplica, 0);
     redibuja();
   }
@@ -67,7 +68,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   // Todos los cuerpos de un modelo que ya se pueden mostrar, en un solo juego de triángulos y aristas. nombres: el de cada cuerpo
   const juntos = new Map();
   function juntaDe(d, v, st) {
-    const hay = cuerpos3d(d.models3d?.[v.model]).map((p) => p.body).filter((n) => piezas.has(n) && !(st.cuerpos?.get(n)?.error && !st.cuerpos.get(n).espera) && !fallo3d(st.cuerpos?.get(n)?.firma));
+    const hay = cuerpos3d(d.models3d?.[v.model]).map((p) => p.body).filter((n) => piezas.has(n)); // con una medida o una operación que falla se sigue viendo la última que se pudo hacer, y el aviso dice qué pasa
     if (!hay.length) return { tri: null, nombres: [] };
     const ps = hay.map((n) => piezas.get(n)), j = juntos.get(v.model);
     if (ps.length === 1) return { tri: ps[0].tri, nombres: hay };
@@ -214,7 +215,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
       const falla = (n) => { const u = st.cuerpos?.get(n); return u?.error && !u.espera ? u.error : u?.firma ? fallo3d(u.firma) : null; }, malo = cs.find(falla), mal = malo && (cs.length > 1 ? `${malo}: ` : '') + tr(falla(malo));
       const alto = H - T, cros = (st.croquis ?? []).filter((q) => q.m === v.model && q.doc).map((q) => ({ id: q.id, lineas: curvasDe(q.doc, q.plano) })), ver = planos || v.planos || !cs.length;
       const marca = contorno(d, v, st, sel, tri, nombres), cam = gira ?? propia(v) ?? encuadre(d, v, tri, cros.flatMap((q) => q.lineas)), hasta = ejesHasta(cam, tri), vistos = marca.length && !cros.some((q) => q.id === sel.id) ? [...cros, { id: sel.id, lineas: marca }] : cros, opc = { planos: ver, sel, cros: vistos, paso: pasoDe(cam.r, mmuOf(d)), hasta, tri, nombres };
-      const im = W >= 1 && alto >= 1 && (tri || ver || vistos.length) ? imagen(id, tri, cam, Math.round(W), Math.round(alto), { clave: JSON.stringify([ver, sel, opc.paso, k, vistos]), trazo: () => traza(cam, W, alto, k, opc), elegido: sel?.k === 'cuerpo' ? (q) => nombres[q] === sel.id : sel?.k === 'cara' ? (q, cara) => cara === sel.id && nombres[q] === sel.cuerpo : sel?.k === 'paso' ? (q, cara) => !!cara?.startsWith(sel.id + '.') : null }) : null;
+      const im = W >= 1 && alto >= 1 && (tri || ver || vistos.length) ? imagen(id, tri, cam, Math.round(W), Math.round(alto), { clave: JSON.stringify([ver, sel, opc.paso, k, vistos]), trazo: () => traza(cam, W, alto, k, opc), elegido: sel?.k === 'cuerpo' ? (q) => nombres[q] === sel.id : sel?.k === 'cara' ? (q, cara) => cara === sel.id && nombres[q] === sel.cuerpo : sel?.k === 'paso' ? (() => { const fs = d.models3d?.[v.model]?.steps.find((p) => p.id === sel.id)?.faces; return (q, cara) => !!cara && (fs ? fs.includes(cara) : cara.startsWith(sel.id + '.')); })() : sel?.k === 'region' ? (() => { const fs = salida3d(d, st.cuerpos?.get(sel.cuerpo)?.firma)?.regiones?.[sel.id]?.[2] ?? []; return (q, cara) => nombres[q] === sel.cuerpo && fs.includes(cara); })() : null }) : null;
       c.save(); c.setLineDash([]); c.beginPath(); c.rect(x, y, W, H); c.clip();
       c.fillStyle = bg; c.fillRect(x, y, W, H);
       if (im) {

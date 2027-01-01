@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import iniciar from 'replicad-opencascadejs';
 import { resuelve } from '../src/solido.js';
 
-const OC = await iniciar();
+export const OC = await iniciar();
 const g = process.argv.includes('--geonel') && await (await import('geonel')).load({threads:1});
 if (g) process.once('exit', () => g.close());
-export async function calcula(receta) {
+export async function calcula(receta, { costura } = {}) {
   const ref = resuelve(OC, receta);
   if (!g) return ref;
   const { resuelveGeonel } = await import('../src/geonel.js');
@@ -15,8 +15,20 @@ export async function calcula(receta) {
   assert.equal(s.dim,ref.dim);
   cerca(s.area,ref.area);
   if (s.dim === 3) cerca(s.vol,ref.vol);
-  for (const tipo of ['caras','aristas']) {
-    const a = s.partes[tipo], b = ref.partes[tipo];
+  assert.deepEqual(s.partes.gemelas,ref.partes.gemelas);
+  const esperado = structuredClone(ref.partes);
+  if (costura) {
+    // OCCT deja una costura al partir por segunda vez la pared de un aro.
+    // Verificar explícitamente la diferencia local, sin omitir las otras aristas.
+    assert.deepEqual(esperado.aristas[costura],[10,1]);
+    assert.equal(s.partes.aristas[costura],undefined);
+    assert.equal(esperado.caras[costura][1],2);
+    assert.equal(s.partes.caras[costura][1],1);
+    delete esperado.aristas[costura];
+    esperado.caras[costura][1]--;
+  }
+  for (const tipo of ['caras','aristas','regiones']) {
+    const a = s.partes[tipo] ?? {}, b = esperado[tipo] ?? {};
     assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort());
     for (const id in b) {
       cerca(a[id][0],b[id][0]);

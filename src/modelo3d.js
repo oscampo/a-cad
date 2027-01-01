@@ -5,11 +5,16 @@
 // Un paso es { id, type: 'sketch', plane, doc } (doc: un dibujo como el de la hoja) o
 // (plane = { origin, x, y }, o { face: 's2.top', on: 's2', up, offset }: una cara plana del paso on. Sigue a la pieza, y su origen es el del modelo proyectado en ella)
 // (sus cotas pueden leer las variables de la hoja que están antes de la ventana: croquis3d.js)
-//             { id, type: 'extrude', body, sketch, region, from, to, op, names } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
+//             { id, type: 'extrude', body, sketch, region, from, to, op, names, n, rotulo, num } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
 // op: 'new' hace el cuerpo body. 'join', 'cut' y 'common' le unen, le restan o le dejan solo lo que tiene en común con esta extrusión, en el orden de los pasos.
+//     'split' la divide en regiones. Las divisiones se hacen al final, sobre la pieza con todo lo demás: unir material después borraría la pared entre dos regiones
+//             { id, type: 'merge', body, op: 'merge', faces }: esas caras, en la misma superficie, pasan a ser una. También al final, en su orden con las divisiones
 // La identidad de una cara no cambia con las operaciones: «s2.top» sigue siéndolo con un agujero, y las del agujero son las del paso que lo hizo, «s4.c3»
 // Las caras y las aristas no se guardan: salen de la pieza. Se guarda su nombre. El de una cara lateral es el de su línea en el croquis y el de una arista
 // lateral, el de su punto; los demás van en names del paso que hace el cuerpo = { 's2.top': 'Tapa', 's2.l1|s2.top': 'Filo' } (cómo se identifican: solido.js).
+// Además, cada operación tiene un nombre automático, Ext1, y sus caras y aristas, C1 y A1: «Pieza.Ext1.C3». n es el número de la operación en su pieza, rotulo el nombre que
+// le puso alguien y num = { C: { l1: 1 }, A: { 's2.l1|s2.top': 1 }, c, a } los de sus partes y el último usado: un número no se corre ni se vuelve a usar. El paso que hace el
+// cuerpo guarda en cuentas = { Ext: 3 } el último de cada tipo de operación.
 // doc.salida3d = { firma: { dim, vol, area, caras, aristas } } guarda los números del núcleo, en mm, para leerlos sin volver a calcular.
 import { nextId, hatchLoops, arcOf } from './model.js';
 import { evalExpr, normName } from './expr.js';
@@ -41,10 +46,11 @@ let resolver = (hoja, croquis) => croquis; // lo pone croquis3d.js, que lleva el
 export const usaResolver = (f) => { resolver = f; };
 export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body && (p.op ?? 'new') === 'new'); // el paso que hace cada cuerpo
 export const pasosDe = (modelo, body) => (modelo?.steps ?? []).filter((p) => p.body === body); // ese y sus operaciones, en orden
-export const OPS = { join: 'unir', cut: 'restar', common: 'cortar' };
+export const OPS = { join: 'unir', cut: 'restar', common: 'cortar', split: 'dividir', merge: 'juntar' };
+const alFinal = (p) => p.op === 'split' || p.op === 'merge';
 // De qué depende un cuerpo: todos sus pasos
 export const formulasCuerpo = (modelo, paso) => [...new Set(pasosDe(modelo, paso.body).flatMap((p) => formulas3d(modelo, p)))];
-const versionMotor3d = import.meta.env?.MODE === 'geonel' ? 'geonel-0.2.0-v3/' : 's2/';
+const versionMotor3d = import.meta.env?.MODE === 'geonel' ? 'geonel-0.2.0-v4/' : 's2/';
 export const firma3d = (firma) => versionMotor3d + sigOf(firma); // de la firma completa de una receta (firmaDe). s2: cambia si cambia cómo se construye o se mide
 
 export const pasoNuevo = (modelo) => { let i = 1; while (modelo.steps.some((p) => p.id === 's' + i)) i++; return 's' + i; };
@@ -57,8 +63,12 @@ export function agregaVentana3d(doc, { x, y, w, h }) {
 }
 // Extruye un croquis: un relleno da un sólido; sin relleno (region null), sus líneas dan una superficie. Devuelve el id del paso
 export function agregaExtrusion(modelo, { body, sketch, region = null, from = '0', to, op = 'new' }) {
-  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'extrude', body, sketch, region, from, to, op }); return id;
+  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'extrude', body, sketch, region, from, to, op }); numera3d(modelo); return id;
 }
+// Junta caras de un cuerpo. Devuelve el id del paso
+export function agregaJunta(modelo, body, faces) { const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'merge', body, op: 'merge', faces }); return id; }
+// Las caras que se pueden unir con una: las vecinas en su misma superficie, y las vecinas de esas
+export function gemelas3d(salida, id) { const s = new Set([id]); let n; do { n = s.size; for (const [a, b] of salida?.gemelas ?? []) if (s.has(a) || s.has(b)) { s.add(a); s.add(b); } } while (s.size > n); s.delete(id); return [...s].sort(orden); }
 // El nombre que se propone para un cuerpo. ocupado: los que ya usa la hoja
 export function nombreCuerpo(croquis, region, ocupado = () => false) {
   const ids = region == null ? [] : croquis.hatches[region]?.ids ?? [], base = region == null ? 'Superficie' : ids.length && ids.every((i) => i in croquis.circles) ? 'Cilindro' : 'Pieza';
@@ -70,16 +80,21 @@ export function cambiaOp3d(modelo, paso, op, body) {
   if (op === (paso.op ?? 'new') && body === paso.body) return;
   const de = cuerpos3d(modelo).find((p) => p.body === paso.body), suyos = Object.entries(de?.names ?? {}).filter(([id]) => id.split('|').every((x) => x.startsWith(paso.id + '.')));
   for (const [id] of suyos) delete de.names[id]; if (de?.names && !Object.keys(de.names).length) delete de.names;
+  if (body !== paso.body || TIPO(paso) !== TIPO({ op })) for (const k of ['n', 'rotulo']) delete paso[k]; // en la otra pieza, el número que siga
+  if (op !== 'new') delete paso.cuentas;
   paso.op = op; paso.body = body; const a = cuerpos3d(modelo).find((p) => p.body === body); if (a && suyos.length) a.names = { ...a.names, ...Object.fromEntries(suyos) };
+  numera3d(modelo);
 }
+// De qué pasos es una cara: «s6.s2-l1», la parte de «s2.l1» que separó s6, es de los dos
+const pasosDeCara = (id) => (id ? id.split(/[.-]/).filter((x) => /^s\d+$/.test(x)) : []);
 // Los pasos que salen de uno: las piezas de un croquis, las operaciones de una pieza y los croquis dibujados en una de sus caras, y así sucesivamente
 export function dependen3d(modelo, id) {
-  const s = new Set([id]); let n; do { n = s.size; for (const p of modelo.steps) if (s.has(p.sketch) || s.has(p.plane?.on) || (p.body && cuerpos3d(modelo).some((q) => q.body === p.body && s.has(q.id)))) s.add(p.id); } while (s.size > n);
+  const s = new Set([id]); let n; do { n = s.size; for (const p of modelo.steps) if (s.has(p.sketch) || s.has(p.plane?.on) || pasosDeCara(p.plane?.face).some((q) => s.has(q)) || p.faces?.some((f) => pasosDeCara(f).some((q) => s.has(q))) || (p.body && cuerpos3d(modelo).some((q) => q.body === p.body && s.has(q.id)))) s.add(p.id); } while (s.size > n);
   s.delete(id); return s;
 }
 // Quita un paso y los que salen de él
 export function quitaPaso3d(modelo, id) { const s = dependen3d(modelo, id); modelo.steps = modelo.steps.filter((p) => p.id !== id && !s.has(p.id));
-  for (const p of modelo.steps) for (const q of Object.keys(p.names ?? {})) if (q.split('|').some((x) => !modelo.steps.some((t) => x.startsWith(t.id + '.')))) { delete p.names[q]; if (!Object.keys(p.names).length) delete p.names; }
+  for (const p of modelo.steps) for (const q of Object.keys(p.names ?? {})) if (q.split('|').some((x) => pasosDeCara(x).some((t) => !modelo.steps.some((y) => y.id === t)))) { delete p.names[q]; if (!Object.keys(p.names).length) delete p.names; }
 }
 // Borra la ventana y, con la principal, su modelo y las demás vistas
 export function quitaVentana3d(doc, id) {
@@ -161,10 +176,12 @@ const limpio = (v) => v.map((q) => { const r = Math.round(q); return Math.abs(q 
 // Un croquis en una cara de otro, y con aristas de ese otro, pide el mismo paso varias veces, y cada uno los de abajo: con cada nivel serían el doble o el triple.
 // Mientras se responde una consulta, cada paso se calcula una sola vez
 let memo = null;
-function conMemo(f) { if (memo) return f(); memo = new Map(); try { return f(); } finally { memo = null; } }
+export function conMemo(f) { if (memo) return f(); memo = new Map(); try { return f(); } finally { memo = null; } }
 // La cara de un cuerpo por su id, o un error si es curva o no está
 export function cara3d(doc, modelo, paso, id, vars, vistos = new Set()) {
   const s = modelo.steps.find((p) => p.id === paso?.sketch); if (!s) falla('La cara de este croquis ya no está en la pieza.');
+  const deOtra = /^[^.]+\.(s\d+)-(.+)$/.exec(id); // la parte que separó una división está en el plano de la cara entera
+  if (deOtra) return cara3d(doc, modelo, modelo.steps.find((p) => p.id === deOtra[1]), `${deOtra[1]}.${deOtra[2]}`, vars, vistos);
   return conMemo(() => { const c = caraPlana(pasoReceta(doc, modelo, paso, s, vars, vistos), id.split('.')[1]); return paso.op === 'cut' ? { ...c, n: c.n.map((q) => -q) } : c; }); // en un corte el material queda del otro lado
 }
 // El plano de un croquis, en milímetros: un origen y dos direcciones
@@ -203,12 +220,13 @@ function pasoReceta(doc, modelo, p, s, vars, vistos) {
 // Lo que recibe el núcleo para hacer un cuerpo: todo en milímetros y sin fórmulas. vars: lo que ve la hoja en el lugar de la ventana principal
 export const receta3d = (doc, modelo, body, vars) => conMemo(() => {
   const pasos = []; let ver = null;
-  for (const p of pasosDe(modelo, body)) {
-    const op = p.op ?? 'new'; if (p.type !== 'extrude' || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
+  const suyos = pasosDe(modelo, body); for (const p of [...suyos.filter((q) => !alFinal(q)), ...suyos.filter(alFinal)]) {
+    const op = p.op ?? 'new'; if (p.type !== (op === 'merge' ? 'merge' : 'extrude') || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
+    if (op === 'merge') { if (!ver) falla('La pieza de esta operación ya no está.'); pasos.push({ id: p.id, op: 'juntar', a: ver, caras: p.faces }); ver = p.id; continue; }
     const s = modelo.steps.find((q) => q.id === p.sketch); if (s?.type !== 'sketch') falla('Falta el croquis de esta extrusión.');
     if (op !== 'new' && !ver) falla('La pieza de esta operación ya no está.');
     pasos.push(pasoReceta(doc, modelo, p, s, vars));
-    if (op === 'new') ver = p.id; else { const id = `${p.id}+`; pasos.push({ id, op: OPS[op], a: ver, b: [p.id] }); ver = id; } // «+»: la pieza después de esta operación. Sus caras llevan el nombre de las extrusiones
+    if (op === 'new') ver = p.id; else { const id = `${p.id}+`; pasos.push(op === 'split' ? { id, op: 'dividir', a: ver, b: p.id } : { id, op: OPS[op], a: ver, b: [p.id], junta: true }); ver = id; } // «+»: la pieza después de esta operación. Sus caras llevan el nombre de las extrusiones
   }
   return { pasos, ver: ver ?? falla(`No hay un cuerpo «${body}».`) };
 });
@@ -222,7 +240,7 @@ const sirve = (s) => s && Number.isFinite(s.area) && s.area > 0 && (s.dim === 2 
 export const salida3d = (doc, f) => [memoria.get(f), doc.salida3d?.[f]].find(sirve) ?? null;
 export const fallo3d = (f) => fallos.get(f)?.msg ?? null;
 export const pasoMalo3d = (f) => fallos.get(f)?.paso ?? null; // el paso que no se pudo hacer: «s4+» es la operación de s4
-export function guarda3d(f, { dim, vol, area, partes: { caras, aristas } = {} }) { fallos.delete(f); pon(memoria, f, { dim, ...(dim === 3 ? { vol } : {}), area, ...(caras ? { caras, aristas } : {}) }); }
+export function guarda3d(f, { dim, vol, area, partes: { caras, aristas, regiones, gemelas } = {} }) { fallos.delete(f); pon(memoria, f, { dim, ...(dim === 3 ? { vol } : {}), area, ...(caras ? { caras, aristas, ...(regiones ? { regiones } : {}), ...(gemelas ? { gemelas } : {}) } : {}) }); }
 // Los cuerpos ya medidos, por nombre: lo que recibe un worker, que no lleva el solver
 export const medidos3d = (doc, cuerpos) => Object.fromEntries([...cuerpos ?? []].map(([n, c]) => [n, c.firma && salida3d(doc, c.firma)]).filter(([, s]) => s));
 export function falla3d(f, msg, paso = null) { if (msg) pon(fallos, f, { msg, paso: paso?.replace('+', '') ?? null }); else if (fallos.delete(f)) version++; }
@@ -241,54 +259,116 @@ export const pasoDeParte = (modelo, id) => modelo.steps.find((p) => p.id === id.
 const croquisDeParte = (modelo, id) => modelo.steps.find((p) => p.id === pasoDeParte(modelo, id)?.sketch);
 // De dónde sale el nombre de una parte: { croquis, id }, el elemento del croquis que la barre, o null si el nombre va en el paso
 export function fuente3d(modelo, paso, id) { const e = id.split('.')[1], c = croquisDeParte(modelo, id)?.doc; return !id.includes('|') && e !== 'base' && e !== 'top' && elemento(c, e) ? { croquis: c, id: e } : null; }
+// ---- los nombres automáticos
+export const AUTO = /^(Ext|Div|Rev|Imp|Com|Red|Cha|Vac|Bar|Rec|Sim|Mat)\d+$/; // los de hoy y los que usarán otras operaciones: nadie más puede llamarse así
+const TIPO = (p) => (p.op === 'split' ? 'Div' : 'Ext');
+const orden = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+// Los elementos del croquis que barren una cara
+const barren = (q, c) => (q.region == null ? Object.entries({ ...c.lines, ...c.arcs, ...c.circles }).filter(([, e]) => esTrazo(e)).map(([id]) => id) : (c.hatches?.[q.region]?.ids ?? []).filter((id) => c.lines?.[id] || c.arcs?.[id] || c.circles?.[id]));
+// Los números de una pieza: { cuentas, de: paso -> { n, rotulo, C, A, c, a } }. Los guardados y, para lo nuevo, los que siguen: la hoja puede leerlos antes de que se guarden.
+// salida: lo medido. Las aristas solo se conocen ahí; cada una es de la última operación que la toca
+export function numeros3d(modelo, body, salida = null) {
+  const clave = `# ${body}`, ya = memo?.get(clave); if (ya && ya.salida === salida && ya.modelo === modelo) return ya;
+  const ps = pasosDe(modelo, body).filter((p) => p.type !== 'merge'), cuentas = { ...ps[0]?.cuentas }, de = new Map();
+  for (const q of ps) if (q.n) cuentas[TIPO(q)] = Math.max(cuentas[TIPO(q)] ?? 0, q.n);
+  for (const q of ps) {
+    const n = q.n ?? (cuentas[TIPO(q)] = (cuentas[TIPO(q)] ?? 0) + 1), C = { ...q.num?.C }, A = { ...q.num?.A }; let c = q.num?.c ?? 0;
+    for (const e of barren(q, modelo.steps.find((p) => p.id === q.sketch)?.doc ?? {})) C[e] ??= ++c;
+    de.set(q.id, { n, rotulo: q.rotulo || `${TIPO(q)}${n}`, C, A, c, a: q.num?.a ?? 0 });
+  }
+  const lugar = new Map(ps.map((q, i) => [q.id, i]));
+  for (const id of Object.keys(salida?.aristas ?? {}).sort(orden)) { const r = de.get(duena(id, lugar)); if (r) r.A[id] ??= ++r.a; }
+  for (const id of Object.keys(salida?.caras ?? {}).filter((x) => x.includes('-')).sort(orden)) { const [s, e] = id.split('.'), q = de.get(s); if (q) q.C[e] ??= ++q.c; } // las que separó una división
+  const r = { modelo, salida, cuentas, de, lugar }; memo?.set(clave, r); return r;
+}
+const duena = (id, lugar) => id.split('|').map((x) => x.split('.')[0]).reduce((a, b) => ((lugar.get(b) ?? -1) > (lugar.get(a) ?? -1) ? b : a));
+// Guarda en el modelo los números que faltan. medida(body): lo medido, si ya está. Devuelve si cambió algo
+export function numera3d(modelo, medida = () => null) {
+  let cambio = false; const pon = (o, k, v) => { if (JSON.stringify(o[k]) !== JSON.stringify(v)) { o[k] = v; cambio = true; } };
+  for (const p of cuerpos3d(modelo)) {
+    const { cuentas, de } = numeros3d(modelo, p.body, medida(p.body)); pon(p, 'cuentas', cuentas);
+    for (const q of pasosDe(modelo, p.body).filter((x) => de.has(x.id))) { const { n, C, A, c, a } = de.get(q.id); pon(q, 'n', n); pon(q, 'num', { C, A, c, a }); }
+  }
+  return cambio;
+}
+// «Ext1.C3», «Ext1.top» o «Ext2.A5»: el nombre automático de una cara o una arista. null si esa arista no está en lo medido
+export function auto3d(modelo, body, id, salida = null) {
+  const { de, lugar } = numeros3d(modelo, body, salida), r = de.get(duena(id, lugar)), e = id.split('.')[1]; if (!r) return null;
+  if (r.A[id]) return `${r.rotulo}.A${r.A[id]}`; if (id.includes('|')) return null; if (/^R\d$/.test(e)) return `${r.rotulo}.${e}`;
+  return e === 'base' || e === 'top' ? `${r.rotulo}.${e}` : r.C[e] ? `${r.rotulo}.C${r.C[e]}` : null;
+}
+// Las partes de un cuerpo a las que una fórmula llama por su nombre automático: [{ id, k, op, parte }]. Solo esas entran a la hoja: una pieza puede tener cientos.
+// usa: lo que da menciones3d
+export function autos3d(modelo, body, usa, salida = null) {
+  const pide = usa.filter(([b]) => b === body); if (!pide.length) return [];
+  const { de } = numeros3d(modelo, body, salida), out = new Map();
+  for (const [, op, parte] of pide) for (const [s, r] of de) {
+    if (r.rotulo !== op) continue; if (/^R[12]$/.test(parte) && TIPO(modelo.steps.find((p) => p.id === s)) === 'Div') { out.set(`${op}.${parte}`, { id: `${s}.${parte}`, k: 'region', op, parte }); continue; }
+    const m = /^([CA])(\d+)$/.exec(parte), id = parte === 'base' || parte === 'top' ? `${s}.${parte}` : m && Object.keys(r[m[1]]).find((k) => r[m[1]][k] === +m[2]);
+    if (id) out.set(`${op}.${parte}`, { id: m?.[1] === 'C' ? `${s}.${id}` : id, k: m?.[1] === 'A' ? 'arista' : 'cara', op, parte });
+  }
+  return [...out.values()];
+}
+// Lo que las fórmulas del dibujo piden con tres nombres: [['Pieza', 'Ext1', 'C3'], …]
+export function menciones3d(doc) {
+  const s = [...Object.values(doc.texts ?? {}).map((t) => t.text), ...Object.values(doc.cons ?? {}).flatMap((k) => [k.expr, k.scaleExpr, k.rexpr]), ...Object.values(doc.acts ?? {}).map((a) => a.expr), ...Object.values(doc.graphs ?? {}).map((g) => JSON.stringify(g.series ?? '')), ...pasos3d(doc).flatMap((p) => [p.from, p.to, ...medidasPlano(p.plane).map(([o, k]) => o[k]), ...(p.type === 'sketch' ? formulasCroquis(p.doc) : [])])].filter((x) => typeof x === 'string').join('\n');
+  return [...s.matchAll(/(\p{L}[\p{L}\p{N}_]*)\.(\p{L}[\p{L}\p{N}_]*)\.(\p{L}[\p{L}\p{N}_]*)/gu)].map((m) => m.slice(1));
+}
+// Por qué una operación no se puede llamar así, o null
+export function malRotulo3d(modelo, paso, nombre) {
+  const suyo = `${TIPO(paso)}${paso.n}`, hace = cuerpos3d(modelo).find((p) => p.body === paso.body); if (!nombre || nombre === suyo) return null;
+  if (!isValidElName(nombre)) return 'Este nombre no se puede usar en una fórmula.'; if (AUTO.test(nombre)) return `«${nombre}» es un nombre automático: usa otro.`;
+  return PROPIAS.has(nombre) ? `«${nombre}» ya es una medida de la pieza: usa otro nombre.` : pasosDe(modelo, paso.body).some((q) => q !== paso && q.rotulo === nombre) || (hace && partes3d(modelo, hace).some((p) => p.nombre === nombre)) ? `Otra parte de la pieza se llama «${nombre}»: usa otro nombre.` : null;
+}
 // Las partes de un cuerpo que tienen nombre: [{ id, k: 'cara' | 'arista', nombre, mal }]. mal: por qué no se puede usar en una fórmula
 // paso: el que hace el cuerpo. Solo sus extremos se llaman base y top sin que nadie les ponga nombre: los de las operaciones se repetirían
 export function partes3d(modelo, paso) {
-  const out = [], pon = (id, k, nombre) => out.push({ id, k, nombre: normName(String(nombre)), mal: null });
+  const out = [], pon = (id, k, nombre, solo = false) => out.push({ id, k, nombre: normName(String(nombre)), mal: null, ...(solo ? { solo } : {}) }); // solo: nadie le puso ese nombre
   for (const q of pasosDe(modelo, paso.body)) {
     const c = modelo.steps.find((p) => p.id === q.sketch)?.doc ?? {};
-    if (q.region != null) for (const e of ['base', 'top']) { const id = `${q.id}.${e}`, n = paso.names?.[id] ?? (q.id === paso.id ? e : null); if (n) pon(id, 'cara', n); }
+    if (q.region != null) for (const e of ['base', 'top']) { const id = `${q.id}.${e}`, n = paso.names?.[id]; if (n) pon(id, 'cara', n); else if (q.id === paso.id) pon(id, 'cara', e, true); }
     const suyas = q.region == null ? Object.keys({ ...c.lines, ...c.arcs, ...c.circles }) : c.hatches?.[q.region]?.ids ?? [], puntas = new Set();
     for (const id of suyas) { const e = elemento(c, id); if (!e || !esTrazo(e)) continue; if (e.name) pon(`${q.id}.${id}`, 'cara', e.name); for (const r of [e.a, e.b]) if (r && c.pts[r]?.name) puntas.add(r); }
     for (const r of puntas) pon(`${q.id}.${r}`, 'arista', c.pts[r].name);
   }
   for (const [id, n] of Object.entries(paso.names ?? {})) if (id.includes('|')) pon(id, 'arista', n);
-  for (const p of out) p.mal = PROPIAS.has(p.nombre) ? `«${p.nombre}» ya es una medida de la pieza: usa otro nombre.` : out.some((q) => q !== p && q.nombre === p.nombre) ? `Otra cara o arista de la pieza se llama «${p.nombre}»: usa otro nombre.` : !isValidElName(p.nombre) ? 'Este nombre no se puede usar en una fórmula.' : null;
+  for (const p of out) p.mal = PROPIAS.has(p.nombre) ? `«${p.nombre}» ya es una medida de la pieza: usa otro nombre.` : AUTO.test(p.nombre) ? `«${p.nombre}» es un nombre automático: usa otro.` : pasosDe(modelo, paso.body).some((q) => q.rotulo === p.nombre) ? `Otra parte de la pieza se llama «${p.nombre}»: usa otro nombre.` : out.some((q) => q !== p && q.nombre === p.nombre) ? `Otra cara o arista de la pieza se llama «${p.nombre}»: usa otro nombre.` : !isValidElName(p.nombre) ? 'Este nombre no se puede usar en una fórmula.' : null;
   return out;
 }
+// Los otros ids de una cara: los de las que se juntaron con ella
+export const otras3d = (salida, id) => Object.entries(salida?.caras ?? {}).filter(([, c]) => c[2] === id).map(([q]) => q);
+// El id por el que una cara tiene nombre: el suyo o el de una que se juntó con ella
+export function conNombre3d(modelo, paso, id, salida) { const con = new Set(partes3d(modelo, paso).filter((p) => !p.solo).map((p) => p.id)); return [id, ...otras3d(salida, id)].find((q) => con.has(q)) ?? id; }
 // Las caras de una pieza medida y, en cada una, sus aristas: [{ id, nombre, aristas: [{ id, nombre, con }] }]. con: la cara del otro lado, o null en un borde libre
 export function caras3d(modelo, paso, salida) {
-  const de = new Map(partes3d(modelo, paso).map((p) => [p.id, p])), n = (id) => de.get(id)?.nombre ?? null;
-  return Object.keys(salida?.caras ?? {}).map((id) => ({ id, nombre: n(id), aristas: Object.entries(salida.aristas ?? {}).map(([a, [, , fs = a.split('|')]]) => [a, fs]).filter(([, fs]) => fs.includes(id)).map(([a, fs]) => ({ id: a, nombre: n(a), con: fs.find((f) => f !== id) ?? null })) }));
+  const de = new Map(partes3d(modelo, paso).filter((p) => !p.solo).map((p) => [p.id, p])), n = (id) => (de.get(id) ?? de.get(otras3d(salida, id).find((q) => de.has(q))))?.nombre ?? null;
+  return Object.entries(salida?.caras ?? {}).filter(([, c]) => !c[2]).map(([id]) => ({ id, nombre: n(id), aristas: Object.entries(salida.aristas ?? {}).map(([a, [, , fs = a.split('|')]]) => [a, fs]).filter(([, fs]) => fs.includes(id)).map(([a, fs]) => ({ id: a, nombre: n(a), con: fs.find((f) => f !== id) ?? null })) }));
 }
-// Cómo se llama una cara en los textos: su nombre o, sin él, el elemento que la barre. Si es de una operación dice su croquis, porque el id se repite
-export function caraCorta(modelo, paso, id) {
-  const n = partes3d(modelo, paso).find((p) => p.id === id)?.nombre, e = id.split('.')[1], s = croquisDeParte(modelo, id);
-  return n ?? (pasoDeParte(modelo, id)?.id === paso.id || !s ? e : `${e} del croquis ${modelo.steps.filter((p) => p.type === 'sketch').indexOf(s) + 1}`);
-}
-// El borde de una superficie en uno de sus extremos, donde no hay cara
-export const bordeDe = (id) => { const e = /\.(base|top)(\||$)/.exec(id)?.[1]; return e && id.includes('|') ? `Borde en ${e}` : null; };
-// Cómo se muestra una parte: su nombre o, sin él, de dónde sale
+// Cómo se llama una cara en los textos: el nombre que le pusieron o, sin él, el automático
+export function caraCorta(modelo, paso, id) { return partes3d(modelo, paso).find((p) => p.id === id && !p.solo)?.nombre ?? auto3d(modelo, paso.body, id) ?? id.split('.')[1]; }
+// Cómo se muestra una parte
 export function etiqueta3d(modelo, paso, id, k, salida = null) {
-  const n = partes3d(modelo, paso).find((p) => p.id === id)?.nombre; if (n) return n;
-  if (k === 'cara') return `Cara de ${caraCorta(modelo, paso, id)}`;
-  const cs = salida?.aristas?.[id]?.[2] ?? id.split('|'); return cs.length > 1 ? `Arista entre ${caraCorta(modelo, paso, cs[0])} y ${caraCorta(modelo, paso, cs[1])}` : bordeDe(id) ?? 'Arista libre';
+  if (k === 'region') return `Región ${auto3d(modelo, paso.body, id, salida)}`;
+  const q = conNombre3d(modelo, paso, id, salida), n = partes3d(modelo, paso).find((p) => p.id === q && !p.solo)?.nombre ?? auto3d(modelo, paso.body, id, salida); if (k === 'cara') return `Cara ${n ?? id.split('.')[1]}`;
+  return n ? `Arista ${n}` : 'Arista';
 }
 // Dónde está un croquis hecho en una cara: «cara top de Caja»
 export function caraTxt(modelo, { face, on }) {
   const p = modelo.steps.find((q) => q.id === on), c = p && cuerpos3d(modelo).find((q) => q.body === p.body); return c ? `cara ${caraCorta(modelo, c, face)} de ${p.body}` : 'otro plano';
 }
+const MEDIDA = { cara: 'area', arista: 'L', region: 'vol' };
 // Los nombres que una pieza agrega a la hoja, sin calcularla
-export const nombres3d = (modelo, paso) => [paso.body, `${paso.body}.vol`, `${paso.body}.area`, ...partes3d(modelo, paso).filter((p) => !p.mal).flatMap((p) => [`${paso.body}.${p.nombre}`, `${paso.body}.${p.nombre}.${p.k === 'cara' ? 'area' : 'L'}`])];
+export const nombres3d = (modelo, paso, usa = []) => [...autos3d(modelo, paso.body, usa).flatMap((p) => [`${paso.body}.${p.op}`, `${paso.body}.${p.op}.${p.parte}`, `${paso.body}.${p.op}.${p.parte}.${MEDIDA[p.k]}`]), paso.body, `${paso.body}.vol`, `${paso.body}.area`, ...partes3d(modelo, paso).filter((p) => !p.mal).flatMap((p) => [`${paso.body}.${p.nombre}`, `${paso.body}.${p.nombre}.${p.k === 'cara' ? 'area' : 'L'}`])];
 
-// El cuerpo como objeto de la hoja. Una superficie no tiene .vol: pedirlo avisa, no da cero. partes: las de partes3d
-export function valor3d(doc, { dim, vol, area, caras, aristas }, partes = []) {
+// El cuerpo como objeto de la hoja. Una superficie no tiene .vol: pedirlo avisa, no da cero. partes: las de partes3d; autos: las de autos3d
+export function valor3d(doc, { dim, vol, area, caras, aristas, regiones }, partes = [], autos = []) {
   const [u, mm] = doc.units === 'US' ? ['in', 25.4] : ['mm', 1];
   const con = (v, n) => ({ v: v * 1e-3 ** n, r: false, d: [n, 0, 0, 0, 0, 0, 0], pu: n > 1 ? `${u}^${n}` : u, pf: (mm * 1e-3) ** n });
+  const parte = (k, id) => { if (k === 'region') return regiones?.[id] ? { str: 'Región', gen: { k: 'ob', nat: true, cls: 'Region', f: { vol: con(regiones[id][0], 3) } } } : null; const m = (k === 'cara' ? caras : aristas)?.[id]; return m ? { str: k === 'cara' ? 'Cara' : 'Arista', gen: { k: 'ob', nat: true, cls: k === 'cara' ? 'Face' : 'Edge', f: k === 'cara' ? { area: con(m[0], 2) } : { L: con(m[0], 1) } } } : null; };
   const f = { ...(dim === 3 ? { vol: con(vol, 3) } : {}), area: con(area, 2) };
   for (const { id, k, nombre, mal } of partes) {
-    const m = (k === 'cara' ? caras : aristas)?.[id]; if (mal || !m) continue;
-    f[nombre] = { str: k === 'cara' ? 'Cara' : 'Arista', gen: { k: 'ob', nat: true, cls: k === 'cara' ? 'Face' : 'Edge', f: k === 'cara' ? { area: con(m[0], 2) } : { L: con(m[0], 1) } } };
+    const v = mal ? null : parte(k, id); if (v) f[nombre] = v;
   }
+  for (const { id, k, op, parte: p } of autos) { const v = parte(k, id); if (v) (f[op] ??= { str: 'Operación', gen: { k: 'ob', nat: true, cls: 'Feature', f: {} } }).gen.f[p] = v; }
   return { str: dim === 3 ? 'Sólido' : 'Superficie', gen: { k: 'ob', nat: true, cls: 'Body', f } };
 }

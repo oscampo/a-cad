@@ -8,7 +8,7 @@ const INTENTOS = 3; // caídas seguidas con la misma pieza antes de esperar a qu
 // un celular lento: se cierra solo, pero no mientras se está modelando
 const PESADO = 150 * 2 ** 20, OCIO = 20000;
 
-// llega(modelo, { res | error, firma, vigente }): con vigente false, la pieza ya cambió. Sirve para que la vista siga al dedo, no para calcular
+// llega(modelo, { res | error, paso, tri, firma, vigente }): con vigente false, la pieza ya cambió. Sirve para que la vista siga al dedo, no para calcular
 export function nucleo3d({ crear, llega, ocio = OCIO }) {
   let worker = null, activa = null, n = 0, reloj, pesado = false; // pesado: se queda así mientras viva el worker, aunque lo siguiente sea liviano o falle
   const pendientes = new Map(), ultima = new Map(), fallos = new Map(), cuenta = { pedidas: 0, hechas: 0, saltadas: 0, viejas: 0, cargas: 0 };
@@ -29,7 +29,7 @@ export function nucleo3d({ crear, llega, ocio = OCIO }) {
     }
     try { worker.postMessage({ id: tarea.id, receta: tarea.receta }); } catch (e) { falla(e, false); } // la receta no se puede enviar: el worker sigue bien
   }
-  function termina({ res, error, paso, grave, mem = res?.mem }) {
+  function termina({ res, error, paso, tri, grave, mem = res?.mem }) {
     const { modelo, firma } = activa, vigente = ultima.get(modelo) === firma;
     activa = null;
     if (mem > PESADO) pesado = true;
@@ -39,7 +39,7 @@ export function nucleo3d({ crear, llega, ocio = OCIO }) {
       cuenta.hechas++;
       // Un error de la pieza se repetiría igual. Una caída del núcleo (sin red, sin memoria) no: la misma pieza se puede volver a pedir
       if (vigente) { if (grave) fallos.set(modelo, (fallos.get(modelo) ?? 0) + 1); else fallos.delete(modelo); } else cuenta.viejas++;
-      llega(modelo, { ...(error ? { error, paso, grave: !!grave } : { res }), firma, vigente });
+      llega(modelo, { ...(error ? { error, paso, tri, grave: !!grave } : { res }), firma, vigente });
     }
     sigue();
   }

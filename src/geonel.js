@@ -1,5 +1,6 @@
 // Adaptador experimental de recetas A-CAD. Una llamada posee todos los Shape
 // que crea, incluidas las curvas intermedias y las piezas de una partición.
+import { dividir } from './geoneldivision.js';
 import { inventario } from './geonelaristas.js';
 import { PLANOS, lados, compruebaResta, compruebaUnion } from './solido.js';
 import { EPS, perfilValidado, material, sobre } from './geonelperfil.js';
@@ -57,7 +58,7 @@ async function clasifica(formas, origenes) {
         if (nombres.length) de.push(id + '.' + nombres[0]);
       }
       if (!de.length || !(f.area > 0 && Number.isFinite(f.area))) throw Error('Cara sin procedencia verificable.');
-      caras.push({ forma, indice: f.face, area: f.area, de });
+      caras.push({ forma, point:f.point, normal:f.normal, indice: f.face, area: f.area, de });
     }
   }
   return caras;
@@ -69,16 +70,17 @@ function triangula(formas, caras) {
   const t = new Uint32Array(total(mallas, m => m.triangles.length)), grupos = [];
   let pos = 0, it = 0;
   mallas.forEach((m, i) => {
-    const porCara = new Map(caras.filter(c => c.forma === formas[i]).map(c => [c.indice, c.de]));
+    const porCara = new Map(caras.filter(c => c.forma === formas[i]).map(c => [c.indice, c.omitir ? null : c.de]));
     if (!m.triangles.length || m.triangles.length !== 3 * m.faces.length || m.positions.length !== m.normals.length ||
         !m.positions.every(Number.isFinite) || !m.normals.every(Number.isFinite)) throw Error('Malla 3D inválida.');
     v.set(m.positions, pos); n.set(m.normals, pos);
-    let anterior;
+
     m.faces.forEach((id, j) => {
       const de = porCara.get(id);
+      if (de === null) return;
       if (!de) throw Error('Triángulo sin cara.');
-      if (id !== anterior) grupos.push([it, 0, de]);
-      anterior = id;
+      if (grupos.at(-1)?.[2] !== de) grupos.push([it, 0, de]);
+
       grupos.at(-1)[1] += 3;
       for (let k = 0; k < 3; k++) {
         const ix = m.triangles[3 * j + k];
@@ -88,7 +90,19 @@ function triangula(formas, caras) {
     });
     pos += m.positions.length;
   });
-  return { v, n, t, grupos };
+  // Los parches de una misma cara pueden venir separados en la malla STEP.
+  const porGrupo = new Map(), indices = new Uint32Array(it);
+  for (const [i,c,de] of grupos) {
+    if (!porGrupo.has(de)) porGrupo.set(de,[]);
+    porGrupo.get(de).push(t.subarray(i,i+c));
+  }
+  grupos.length = 0; it = 0;
+  for (const [de,bloques] of porGrupo) {
+    const i = it;
+    for (const bloque of bloques) { indices.set(bloque,it); it += bloque.length; }
+    grupos.push([i,it-i,de]);
+  }
+  return { v, n, t: indices, grupos };
 }
 
 export async function resuelveGeonel(g, receta) {
@@ -193,28 +207,40 @@ export async function resuelveGeonel(g, receta) {
     await visitar(cuerpo);
     return fuentes;
   }
+  const clasificar = c => c.caras ?? clasifica(c.formas, punto => origenes(c,punto));
+  const pasos = new Map(receta.pasos.map(p => [p.id,p]));
   try {
     for (const p of receta.pasos) {
       paso = p.id;
       if (cuerpos.has(paso)) throw Error('Paso repetido: ' + paso);
+      if (p.op === 'dividir') {
+        const a = dame(p.a), b = dame(p.b);
+        cuerpos.set(paso, await dividir({a,b,p:pasos.get(p.b),g,uno,ejecutar,vivos,clasificar}));
+        continue;
+      }
+      if (p.op === 'juntar') {
+        const a = dame(p.a);
+        cuerpos.set(paso,{...a,juntas:[...(a.juntas ?? []),p]});
+        continue;
+      }
       cuerpos.set(paso, p.op === 'extruir' || p.op === 'girar' ? await barrer(p) : await combinar(p));
     }
     paso = receta.ver ?? paso;
     const cuerpo = dame(paso), { formas, dim } = cuerpo;
-    const caras = await clasifica(formas, punto => origenes(cuerpo, punto));
+    const caras = await clasificar(cuerpo);
     const area = total(formas, f => f.area()), vol = total(formas, f => f.volume);
     if (!caras.length || !igual(total(caras, f => f.area), area) || (dim === 3 && !(vol > 0 && Number.isFinite(vol))))
       throw Error('Medidas incoherentes del cuerpo.');
+    const { partes, lineas, finales } = await inventario(formas, caras, receta, uno, cuerpo);
     const medidas = Object.fromEntries(Object.entries(receta.caras ?? {}).map(([k, origen]) => {
-      const partes = caras.filter(f => f.de.includes(origen));
+      const partes = finales.filter(f => f.de.includes(origen));
       return [k, { area: total(partes, f => f.area), partes: partes.length }];
     }));
-    const { partes, lineas } = await inventario(formas, caras, receta, uno);
-    return { partes, dim, area, ...(dim === 3 ? { vol } : {}), caras: medidas, nCaras: caras.length, sinOrigen: 0,
+    return { partes, dim, area: cuerpo.exterior ?? area, ...(dim === 3 ? { vol } : {}), caras: medidas, nCaras: finales.length, sinOrigen: 0,
       ...(receta.vista === false ? {} : { tri: { ...triangula(formas, caras), lineas } }) };
   } catch (error) {
     if (error instanceof WebAssembly.RuntimeError || error instanceof RangeError) throw error;
-    throw Object.assign(Error(error.message || String(error)), { paso });
+    throw Object.assign(Error(error.message || String(error)), { paso: error?.paso ?? paso });
   } finally {
     for (const forma of vivos) forma.delete();
   }

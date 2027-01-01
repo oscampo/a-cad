@@ -778,13 +778,14 @@ body.nopanel #panel { display: none; }
 </form></dialog>
 <dialog id="dlgExt"><form method="dialog">
   <h3>Extrusión</h3>
-  <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option></select></div>
+  <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option><option value="split">Dividir una pieza</option></select></div>
   <div class="row" id="x3EnF"><label for="x3En">Pieza</label><select id="x3En" translate="no"></select></div>
   <div class="row" id="x3NameF"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="row"><label for="x3Cro">Croquis</label><select id="x3Cro"></select></div>
   <div class="row"><label for="x3Reg">Perfil</label><select id="x3Reg"></select></div>
   <div class="row"><label for="x3From">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="row"><label for="x3To">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="x3RotF"><label for="x3Rot">Nombre de la operación</label><input id="x3Rot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <p id="x3Da" class="hint"></p>
   <p class="hint">Las medidas van desde el plano del croquis. Admiten variables que estén antes de la ventana, por ejemplo 2*D.</p>
   <p id="x3Err" class="hint" style="color:#dc2626"></p>
@@ -796,8 +797,9 @@ body.nopanel #panel { display: none; }
   <div class="row"><label for="caName">Nombre</label><input id="caName" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <p id="caDe" class="hint"></p>
   <p id="caUso" class="hint" translate="no"></p>
+  <div id="caUneF"><p class="hint" style="margin-bottom:4px">Caras vecinas en la misma superficie:</p><div id="caUne"></div></div>
   <p id="caErr" class="hint" style="color:#dc2626"></p>
-  <div class="actions"><button id="caDib" type="button">Dibujar aquí</button><button id="caPieza" type="button">Editar pieza</button><button id="caNo" type="button">Cancelar</button><button id="caOk" type="submit" class="primary">Aceptar</button></div>
+  <div class="actions"><button id="caDib" type="button">Dibujar aquí</button><button id="caJunta" type="button">Unir caras</button><button id="caPieza" type="button">Editar pieza</button><button id="caNo" type="button">Cancelar</button><button id="caOk" type="submit" class="primary">Aceptar</button></div>
 </form></dialog>
 <dialog id="dlgTable"><form method="dialog">
   <p style="margin:0 0 6px"><b>Tabla</b></p>

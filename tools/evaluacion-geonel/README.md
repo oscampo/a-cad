@@ -19,7 +19,13 @@ Abre http://127.0.0.1:8000/ y comprueba que la versión incluye «Geonel». Abre
 
 Abre [booleanas.acad](booleanas.acad). Una placa de 40 × 20 × 10 mm recibe un resalte de radio 7 mm y un agujero pasante de radio 3 mm. Cambia `Alt` de 5 a 8. El volumen debe pasar de 8345,575 a 8722,566 mm³ y el área de la pared interior de 282,743 a 339,292 mm².
 
-Esta versión incorpora las operaciones de `6af186b`. Las referencias del croquis proceden de los perfiles de cada extrusión y pueden extenderse fuera del material restante. Las caras coplanares se conservan separadas. La división en regiones y la unión de caras de versiones posteriores requieren otra adaptación.
+### Regiones y caras
+
+Abre [regiones.acad](regiones.acad). Una superficie cilíndrica de radio 4 mm divide la caja en dos regiones. Con `Alt` en 10 mm, `Caja.Div1.R1.vol` y `Caja.Div1.R2.vol` dan 502,655 y 7497,345 mm³. Cambia `Alt` a 15 mm. Los volúmenes suman 12 000 mm³ y el área exterior pasa de 2800 a 3400 mm². La pared compartida queda fuera del área exterior.
+
+El adaptador incorpora los cambios hasta `fabd965`. A-CAD agrupa caras planas y cilíndricas compatibles en la selección, las medidas y la visualización. Las superficies originales pueden seguir separadas en la geometría STEP. Los perfiles del croquis pueden extenderse fuera del material restante. Las regiones todavía no constituyen una malla FEM 3D.
+
+En la prueba de dos divisiones cruzadas, Open CASCADE mantiene una costura de 10 mm en media pared cilíndrica. Geonel devuelve esa mitad como una sola cara. Las pruebas comparan áreas y volúmenes y comprueban esa diferencia de topología.
 
 ### Selección y croquis en una cara
 

@@ -383,11 +383,29 @@ En el cuadro de la extrusión, **Operación** dice qué hacer con ella:
 La pieza conserva su nombre, y `$Pieza.vol=$` da el volumen del resultado. En el árbol, cada operación está debajo de su pieza, en el orden en que se hizo. Se puede elegir, para ver qué parte de la pieza salió de ella, editar y borrar. También puedes cambiar la operación de una extrusión que ya hiciste, por ejemplo para unir dos piezas. Una pieza que ya tiene operaciones no puede pasar a ser parte de otra.
 
 - Una cara conserva su nombre aunque se le abra un agujero o quede partida en dos. En ese caso, su área es la suma de los pedazos.
-- Las caras de una operación también se pueden nombrar y sirven para dibujar, como el fondo de un vaciado. Sin un nombre, se muestran con el número de su croquis.
-- Si la operación no toca la pieza o no le quita nada, la ventana avisa y el árbol marca cuál es. Casi siempre va hacia el lado contrario.
-- Dos caras al mismo nivel no se juntan en una: se ve la línea entre ellas.
+- Las caras de una operación también se pueden nombrar y sirven para dibujar, como el fondo de un vaciado. Sin un nombre, se muestran con el automático, como `Ext2.C1`.
+- Si la operación no toca la pieza o no le quita nada, la ventana avisa, el árbol marca cuál es y se sigue viendo la pieza de antes. Casi siempre va hacia el lado contrario.
+- Las caras que quedan al mismo nivel se juntan en una. Se muestra con el nombre de la más antigua y, en las fórmulas, responde a los dos, con el área completa. También se juntan dos cilindros iguales, uno a continuación del otro.
+- Si dibujaste un lado en dos tramos, sus dos caras siguen separadas. Ver [Unir caras](#unir-caras).
 - En un croquis, las aristas de referencia son las de cada extrusión completa, también donde otra operación quitó material.
 
+### Dividir una pieza
+
+**Dividir una pieza**, en **Operación**, la separa en regiones sin quitarle material. Sirve para dar a cada parte un material distinto, o para marcar en una cara el área donde va una carga.
+
+- Si la extrusión atraviesa la pieza, quedan dos regiones que comparten la pared. En el árbol son `Div1.R1`, la de adentro del perfil, y `Div1.R2`, la de afuera. Con una línea abierta, `R1` es la que queda a la izquierda al recorrerla.
+- Si solo toca una cara, o entra sin llegar al otro lado, se divide esa cara y el volumen sigue siendo uno. Con un relleno sí quedan dos regiones, porque también separa el fondo.
+- Una línea abierta tiene que cruzar la pieza de lado a lado. Si termina adentro, la ventana avisa: alárgala.
+
+`$Pieza.Div1.R1.vol=$` da el volumen de una región. El de la pieza y su área de afuera no cambian. La parte de una cara que queda afuera conserva su nombre, y la de adentro recibe uno nuevo.
+
+Las divisiones se hacen al final, sobre la pieza con todas sus otras operaciones, aunque estén antes en el árbol. Si después le agregas material, puede que la extrusión ya no la atraviese: cambia **Hasta**.
+
+### Unir caras
+
+Cuando una cara tiene vecinas en su misma superficie, su cuadro las muestra. Marca las que quieras y toca **Unir caras**: pasan a ser una, con el nombre de la más antigua, y las fórmulas que usan el otro siguen sirviendo. Por ejemplo, las dos caras de un lado dibujado en dos tramos.
+
+Queda en el árbol como una operación. Para separarlas otra vez, bórrala. Dos caras separadas por la pared de una división no se pueden unir: borra la división.
 
 ### Caras y aristas
 
@@ -395,17 +413,28 @@ Toca una esquina visible para consultar las coordenadas del vértice en la tira 
 
 Las caras y las aristas salen de la pieza: se miran, se nombran y se usan en las fórmulas, pero no se mueven ni se borran. Un toque elige la que está bajo el dedo y otro abre su cuadro, con su área o su longitud, su nombre, **Editar pieza** y, en una cara plana, **Dibujar aquí**.
 
-El nombre de una cara o de una arista viene del croquis:
+Cada cara y cada arista tiene un nombre automático, formado por la operación que la hizo y un número: `Ext1.C3` es la cara 3 de la primera extrusión y `Ext2.A1`, una arista de la segunda. `Ext` es una extrusión, también la que quita material, y `Div`, una división. Sirven en las fórmulas, después del nombre de la pieza:
+
+| Fórmula | Qué da |
+|---|---|
+| `$Pieza.Ext1.C3.area=$` | El área de una cara |
+| `$Pieza.Ext2.top.area=$` | El área de un extremo |
+| `$Pieza.Ext2.A1.L=$` | La longitud de una arista |
+| `$Pieza.Div1.R1.vol=$` | El volumen de una región |
+
+Los números no cambian al borrar otras caras u operaciones, y no se vuelven a usar. En el cuadro de la extrusión, **Nombre de la operación** cambia `Ext2` por otro, como `Soporte`, y las fórmulas lo siguen. Una arista entre dos operaciones es de la más reciente.
+
+Para un nombre más corto, ponle uno. Viene del croquis:
 
 | En el croquis | En la pieza | Ejemplo |
 |---|---|---|
 | Una línea llamada `Tejido` | La cara que esa línea recorre | `$Pieza.Tejido.area=$` |
 | Un punto llamado `Filo` | La arista que ese punto recorre | `$Pieza.Filo.L=$` |
-| El relleno | Las caras de los extremos, `base` y `top`. Las de una operación no tienen nombre hasta que se lo pongas | `$Pieza.top.area=$` |
+| El relleno | Las caras de los extremos, `base` y `top`. Las de una operación necesitan también el nombre de ella, como `Pieza.Ext2.top` | `$Pieza.top.area=$` |
 
-`base` es la cara en **Desde** y `top`, la cara en **Hasta**. Puedes cambiarles el nombre, y también ponerle uno a la arista entre dos caras. Cambiar el nombre en el cuadro cambia el de la línea o el punto del croquis, y las fórmulas lo siguen. Solo se usan en fórmulas las que tienen nombre, y dos de la misma pieza no pueden llamarse igual.
+`base` es la cara en **Desde** y `top`, la cara en **Hasta**. Puedes cambiarles el nombre, y también ponerle uno a la arista entre dos caras. Cambiar el nombre en el cuadro cambia el de la línea o el punto del croquis, y las fórmulas lo siguen. Dos de la misma pieza no pueden llamarse igual.
 
-El nombre se conserva al cambiar las medidas. Si borras la línea y dibujas otra, la cara nueva no lo tiene.
+El nombre se conserva al cambiar las medidas. Si borras la línea y dibujas otra, la cara nueva no lo tiene, y su número automático también es otro. Una fórmula que usaba la anterior avisa.
 
 ### El volumen en la hoja
 
