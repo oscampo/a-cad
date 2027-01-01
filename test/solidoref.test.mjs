@@ -16,14 +16,14 @@ const mal = (pasos, re) => assert.throws(() => r(pasos), (e) => re.test(e.messag
   assert.ok(!('vol' in r(gira(pol([[0, 0], [10, 0], [10, 4], [0, 4]], false))))); // cerrada, pero hueca: sigue siendo superficie
 }
 { // tubo: relleno con agujero, y con varios
-  const t = r([ext('s', { ...circ(20), huecos: [{ circulo: ['h', [0, 0], 12] }] }, 50)], { Dentro: 's.h', Tapa: 's.tapa' });
+  const t = r([ext('s', { ...circ(20), huecos: [{ circulo: ['h', [0, 0], 12] }] }, 50)], { Dentro: 's.h', Tapa: 's.top' });
   cerca(t.vol, pi * (400 - 144) * 50, 'tubo'); cerca(t.caras.Dentro.area, 2 * pi * 12 * 50, 'cara interior'); cerca(t.caras.Tapa.area, pi * 256, 'corona'); assert.equal(t.sinOrigen, 0);
   const cuadro = (x, y, n) => ({ lineas: [['a' + n, [x, y], [x + 2, y]], ['b' + n, [x + 2, y], [x + 2, y + 2]], ['c' + n, [x + 2, y + 2], [x, y + 2]], ['d' + n, [x, y + 2], [x, y]]] });
   for (const h of [cuadro(3, 3, 1), { lineas: [...cuadro(3, 3, 1).lineas].reverse().map(([n, a, b]) => [n, b, a]) }]) cerca(r([ext('s', { ...pol([[0, 0], [20, 0], [20, 10], [0, 10]]), huecos: [h, { circulo: ['h', [14, 5], 1] }] }, 3)]).vol, 3 * (200 - 4 - pi), 'dos huecos, en cualquier sentido');
   mal([ext('s', { ...circ(5), huecos: [{ circulo: ['h', [9, 0], 1] }] }, 5)], /huecos/);
 }
 { // giro parcial: la línea sobre el eje no barre nada, y base y tapa son las caras de inicio y final
-  const R = [[0, 0], [10, 0], [10, 4], [0, 4]], F = { eje: 's.l0', der: 's.l1', arr: 's.l2', izq: 's.l3', base: 's.base', tapa: 's.tapa' };
+  const R = [[0, 0], [10, 0], [10, 4], [0, 4]], F = { eje: 's.l0', der: 's.l1', arr: 's.l2', izq: 's.l3', base: 's.base', tapa: 's.top' };
   for (const ang of [undefined, 2 * pi, pi, pi / 3, -pi, 1.5 * pi]) {
     const q = ang === undefined ? 1 : Math.abs(ang) / 2 / pi, c = r(gira(pol(R), ang), F), entera = q === 1;
     cerca(c.vol, 160 * pi * q, 'volumen'); cerca(c.caras.der.area, 16 * pi * q, 'disco'); cerca(c.caras.izq.area, 16 * pi * q, 'disco'); cerca(c.caras.arr.area, 80 * pi * q, 'manto');
@@ -38,7 +38,7 @@ const mal = (pasos, re) => assert.throws(() => r(pasos), (e) => re.test(e.messag
 { // esfera, con un arco, y media esfera; toro, entero y en parte
   const media = { relleno: true, lineas: [['arco', [-6, 0], [6, 0], [0, 6]], ['eje', [6, 0], [-6, 0]]] };
   const e = r(gira(media), { S: 's.arco', E: 's.eje' }); cerca(e.vol, 288 * pi, 'esfera'); cerca(e.caras.S.area, 144 * pi, 'su área'); assert.equal(e.caras.E.partes, 0);
-  const h = r(gira(media, pi), { S: 's.arco', B: 's.base', T: 's.tapa', E: 's.eje' }); cerca(h.vol, 144 * pi, 'media esfera'); cerca(h.caras.S.area, 72 * pi, 'su casquete'); cerca(h.caras.B.area + h.caras.T.area, 36 * pi, 'su corte'); assert.equal(h.caras.E.partes, 0);
+  const h = r(gira(media, pi), { S: 's.arco', B: 's.base', T: 's.top', E: 's.eje' }); cerca(h.vol, 144 * pi, 'media esfera'); cerca(h.caras.S.area, 72 * pi, 'su casquete'); cerca(h.caras.B.area + h.caras.T.area, 36 * pi, 'su corte'); assert.equal(h.caras.E.partes, 0);
   const t = r(gira(circ(2, [0, 10])), { T: 's.c' }); cerca(t.vol, 2 * pi * 10 * 4 * pi, 'toro'); cerca(t.caras.T.area, 4 * pi * pi * 20, 'su área');
   cerca(r(gira(circ(2, [0, 10]), pi / 2)).vol, pi * 10 * 2 * pi, 'codo');
   mal(gira({ relleno: true, lineas: [['a', [-3, 1], [3, 1], [0, -1]], ['b', [3, 1], [-3, 1]]] }), /cruza/); // solo el arco pasa al otro lado

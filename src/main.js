@@ -24,7 +24,7 @@ import { STYLE_PROPS, styleState, applyStyleProp, styleObjects, layerState, appl
 import { alignBoxes, stackBoxes, distributeBoxes, distributeBoxesH, openSpaceBoxes, pageMoveBoxes } from './textarrange.js';
 import { regenerate, isGen, genOwners, runGen, adoptGen, runLabel } from './gen.js';
 import { CLINE_STYLE, circleThrough3, addRectangle, polygonVertices, addPolygon, arcIsClockwise, constructionArcDash } from './shapes.js';
-import { lblToField, fieldToLbl, layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, fsPx, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, newAngle, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
+import { fmtNum, lblToField, fieldToLbl, layoutDim, dragDim, dimValue, dimScale, splitScale, splitLabel, lblIsMath, DIM_FS, fsPx, dimH, ARROW, ARROW_HW, pointOnElement, endOfElement, leadBody, leadLabel, leadSpots, leadAtDefault, leadAnchorDefault, angSector, newAngle, angTrue, initAngle, trackAngles, DIAM, hasSyms, splitSyms, symOps, dimUnit, isLenDim, dimShown, dimUnreadable } from './dims.js';
 import { makeVector, unmakeVector, syncVectors, vecArrow, revForHead } from './vectors.js';
 import { addRotary, addLinear, addLinearOnLine, actName, actUnit, actError, parseTable, tableText, simBegin, simStep, simEnd, dropSimCons } from './actuators.js';
 import { TRACE_STYLE } from './curves.js';
@@ -60,7 +60,7 @@ import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad,
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
 import { lenUnit, toUi, fromUi, mmToUi, mmToUnits, mmuOf, pageLabel } from './lenui.js';
-import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, ponExternas, conExternas, freezeDimOrder, thawDimOrder, setDocDecimal, requireDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, ponExternas, conExternas, freezeDimOrder, thawDimOrder, sigueNombres3d, setDocDecimal, requireDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -84,7 +84,7 @@ import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addFail, failFile, isFailMsg } from './faillog.js';
-import { agregaVentana3d, quitaVentana3d, cuerpos3d, conSalida3d, sueltos3d, agregaExtrusion, nombreCuerpo, quitaPaso3d, pasos3d } from './modelo3d.js';
+import { agregaVentana3d, quitaVentana3d, cuerpos3d, conSalida3d, sueltos3d, agregaExtrusion, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, fuente3d, salida3d } from './modelo3d.js';
 import { ventanas3d, TIRA } from './ventana3d.js';
 import { PLANOS } from './solido.js';
 import { ejesDe, DE_FRENTE } from './vista3d.js';
@@ -608,7 +608,7 @@ function renderTree() {
   $('treeGroup').hidden = grpPlan(doc, sel).ok.length < 2; // dos o mas cosas que puedan agruparse (elementos, textos, cotas, contornos, grupos…)
   $('treeCtr').hidden = sel.filter((s) => ctrEligible(doc, s) && !(doc[s.k === 'ln' ? 'lines' : s.k === 'ar' ? 'arcs' : s.k === 'el' ? 'ellipses' : 'splines'][s.id].ctr)).length < 2;
   $('treeBy').setAttribute('aria-pressed', String(hasLayers && opts.treeBy === 'layer'));
-  const tree = buildTree(doc, { by: hasLayers && opts.treeBy === 'layer' ? 'layer' : 'type' });
+  const tree = buildTree(doc, { by: hasLayers && opts.treeBy === 'layer' ? 'layer' : 'type', medida: medida3d });
   // al cambiar la seleccion desde el lienzo, se abre la rama que lleva al elemento
   const key = sel.map((s) => s.k + s.id).join(',');
   const reveal = key !== treeSelKey && sel.length > 0;
@@ -621,7 +621,7 @@ function renderTree() {
   const mk = (n, path, depth) => {
     const kids = n.children && n.children.length ? n.children : null;
     const p = path + '/' + n.key;
-    const on = n.d3 ? selGraph === n.d3.w && (elegido3d(n.d3.w) ? n.d3.k === sel3d.k && n.d3.id === sel3d.id : n.d3.k === 'ventana') : !n.group && selMatch(n);
+    const on = n.d3 ? selGraph === n.d3.w && (elegido3d(n.d3.w) ? igual3d(n.d3, sel3d) : n.d3.k === 'ventana') : !n.group && selMatch(n);
     const head = document.createElement(kids ? 'summary' : 'div');
     head.className = 'row2' + (on ? ' on' : '') + (kids ? '' : ' leaf') + (n.link ? ' lnk' : '');
     const nm = document.createElement('span');
@@ -645,11 +645,11 @@ function renderTree() {
       if (k?.t === 'LEAD') act(iconSvg('ruler'), 'Editar etiqueta', () => editLeader(n.con));
     }
     if (n.d3) { // la ventana 3D, sus croquis y sus piezas
-      const { w, k, id } = n.d3;
-      nm.onclick = (e) => { e.preventDefault(); e.stopPropagation(); elige3d(w, k, id); };
+      const { w, k, id, cuerpo } = n.d3, parte = k === 'cara' || k === 'arista';
+      nm.onclick = (e) => { e.preventDefault(); e.stopPropagation(); elige3d(w, k, id, cuerpo); };
       if (k === 'croquis') act(iconSvg('pencil'), 'Dibujar', () => { elige3d(w, k, id); entraCroquis(w, id); });
-      act(iconSvg('props'), 'Editar', () => { elige3d(w, k, id); if (k === 'croquis') editCro3(w, id); else if (k === 'cuerpo') editExt(w, id); else edit3d(w); });
-      act(iconSvg('trash'), 'Borrar', () => borra3d(w, k, id));
+      act(iconSvg('props'), 'Editar', () => { elige3d(w, k, id, cuerpo); if (parte) editParte(w, k, id, cuerpo); else if (k === 'croquis') editCro3(w, id); else if (k === 'cuerpo') editExt(w, id); else edit3d(w); });
+      if (!parte) act(iconSvg('trash'), 'Borrar', () => borra3d(w, k, id));
     }
     if (n.act) { act(iconSvg('props'), 'Editar', () => treeEditAct(n.act)); act(iconSvg('trash'), 'Borrar', () => { pushUndo(); delete doc.acts?.[n.act]; delete doc.sims?.[n.act]; delete doc.graphs?.[n.act]; delete graphData[n.act]; afterChange(); }); }
     if (n.sel && !n.link && !String(n.key).startsWith('tr:')) act(iconSvg('trash'), 'Borrar', () => treeDelete(n.sel));
@@ -867,9 +867,9 @@ function treeToggleFix(id) {
   pushUndo(); p.fixed = !p.fixed; afterChange();
 }
 // Una ventana 3D, un croquis o una pieza elegidos en el árbol: se seleccionan, y la hoja va a la ventana si no se ve
-function elige3d(wid, k, id) {
+function elige3d(wid, k, id, cuerpo) {
   const w = doc.windows3d?.[wid]; if (!w || croq) return;
-  setTool('select'); sel = []; selMulti = null; selGraph = wid; sel3d = k === 'ventana' ? null : { w: wid, k, id };
+  setTool('select'); sel = []; selMulti = null; selGraph = wid; sel3d = k === 'ventana' ? null : { w: wid, k, id, ...(cuerpo ? { cuerpo } : {}) };
   const r = cv.getBoundingClientRect(), c = toScreen({ x: w.x + w.w / 2, y: w.y + w.h / 2 });
   if (c.x < 20 || c.y < 20 || c.x > r.width - 20 || c.y > r.height - 20) { view = { s: view.s, ox: view.ox + r.width / 2 - c.x, oy: view.oy + r.height / 2 - c.y }; clampPage(); }
   renderTree(); updateButtons(); draw();
@@ -5905,16 +5905,20 @@ function tool3d(p) {
   setTool('select'); sel = []; selMulti = null; selGraph = id; afterChange();
   toast('Arrastra dentro para girar, o la tira de arriba para mover la ventana', 3500);
 }
-// ---- lo elegido dentro de la ventana seleccionada: { w, k: 'plano' | 'croquis' | 'cuerpo', id }. No se guarda
+// ---- lo elegido dentro de la ventana seleccionada: { w, k: 'plano' | 'croquis' | 'cuerpo' | 'cara' | 'arista', id, cuerpo }. No se guarda
+const igual3d = (a, b) => a?.k === b?.k && a?.id === b?.id && a?.cuerpo === b?.cuerpo;
+const medida3d = (cuerpo) => { const f = textVars(doc).cuerpos?.get(cuerpo)?.firma; return f ? salida3d(doc, f) : null; };
+const pasoCuerpo = (wid, body) => cuerpos3d(doc.models3d?.[doc.windows3d?.[wid]?.model]).find((p) => p.body === body);
 let sel3d = null, giro3d = null; // giro3d: { id, cam }, mientras la vista gira hasta quedar de frente a un plano
 function elegido3d(wid) {
   if (sel3d?.w !== wid || selGraph !== wid) return null;
   const ps = doc.models3d?.[doc.windows3d?.[wid]?.model]?.steps ?? [];
-  return sel3d.k === 'plano' || ps.some((p) => (sel3d.k === 'croquis' ? p.type === 'sketch' && p.id === sel3d.id : p.body === sel3d.id)) ? sel3d : null;
+  return sel3d.k === 'plano' || ps.some((p) => (sel3d.k === 'croquis' ? p.type === 'sketch' && p.id === sel3d.id : p.body === (sel3d.cuerpo ?? sel3d.id))) ? sel3d : null;
 }
 function titulo3d(wid) { // la tira dice qué hace el próximo toque
   const s = elegido3d(wid), m = doc.models3d?.[doc.windows3d[wid].model];
   if (!s) return m?.steps.length ? null : tr('Toca un plano para dibujar');
+  if (s.cuerpo) return `${cuerpos3d(m).length > 1 ? s.cuerpo + ' · ' : ''}${tr(etiqueta3d(m, pasoCuerpo(wid, s.cuerpo), s.id, s.k, medida3d(s.cuerpo)))} · ${tr('toca otra vez para ver')}`;
   return s.k === 'plano' ? `${tr(PLANO_TXT[s.id]).replace(/^./, (c) => c.toUpperCase())} · ${tr('toca otra vez para dibujar')}` : `${s.k === 'croquis' ? `${tr('Croquis')} ${numeroDe(m, s.id)}` : s.id} · ${tr('toca otra vez para editar')}`;
 }
 function toque3d(id, p) {
@@ -5922,7 +5926,7 @@ function toque3d(id, p) {
   const h = hits3d.find((q) => q.id === id), w = doc.windows3d?.[id]; if (!h || !w || giro3d) return;
   const T = Math.min(TIRA, h.h / 2), q = vent3d.toca(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T), antes = elegido3d(id);
   sel3d = q && { w: id, ...q };
-  if (q && !sim && antes?.k === q.k && antes.id === q.id) { if (q.k === 'plano') giraHasta(id, q.id, () => croquisNuevo(id, q.id, '0')); else if (q.k === 'croquis') giraHasta(id, baseDe(pasoDe3d(id, q.id).plane), () => entraCroquis(id, q.id)); else editExt(id, q.id); }
+  if (q && !sim && igual3d(antes, q)) { if (q.cuerpo) editParte(id, q.k, q.id, q.cuerpo); else if (q.k === 'plano') giraHasta(id, q.id, () => croquisNuevo(id, q.id, '0')); else if (q.k === 'croquis') giraHasta(id, baseDe(pasoDe3d(id, q.id).plane), () => entraCroquis(id, q.id)); else editExt(id, q.id); }
   renderTree(); draw();
 }
 const pasoDe3d = (wid, sid) => doc.models3d?.[doc.windows3d?.[wid]?.model]?.steps.find((p) => p.id === sid);
@@ -5946,11 +5950,12 @@ function croquisNuevo(wid, base, dist) {
 // ¿Alguna fórmula, fuera de la pieza misma, usa este nombre?
 function usan3d(nombres) {
   const s = [...Object.values(doc.texts).map((t) => t.text), ...Object.values(doc.cons).flatMap((k) => [k.expr, k.scaleExpr, k.text]), ...Object.values(doc.graphs ?? {}).flatMap((g) => g.series ?? []), ...pasos3d(doc).flatMap((p) => [p.from, p.to, ...(p.plane?.origin ?? [])])].join('\n');
-  return nombres.filter((n) => new RegExp(`(^|[^\\p{L}\\p{N}_.])${n}(?![\\p{L}\\p{N}_])`, 'u').test(s));
+  return nombres.filter((n) => new RegExp(`(^|[^\\p{L}\\p{N}_.])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'u').test(s));
 }
 // Borra un croquis, un cuerpo o la ventana entera. Antes dice qué más se pierde. Devuelve si lo borró
 function borra3d(wid, k, id) {
   const w = doc.windows3d?.[wid], m = doc.models3d?.[w?.model]; if (!m) return false;
+  if (k === 'cara' || k === 'arista') { toast('Las caras y las aristas son parte de la pieza. Para borrarla, elígela en el árbol.'); return false; }
   const paso = k === 'croquis' ? id : k === 'cuerpo' ? cuerpos3d(m).find((p) => p.body === id)?.id : null, caen = cuerpos3d(m).filter((p) => (k === 'ventana' ? w.main : p.id === paso || p.sketch === paso)).map((p) => p.body), us = usan3d(caen), avisos = [];
   if (k === 'croquis' && caen.length) avisos.push(tr('También se borra la pieza que sale de este croquis:') + ' ' + caen.join(', '));
   if (us.length) avisos.push(tr('Hay fórmulas de la hoja que usan:') + ' ' + us.join(', '));
@@ -5962,7 +5967,10 @@ function borra3d(wid, k, id) {
 // ---- editar un croquis: pasa a ser el dibujo abierto, con todas las herramientas 2D y su propio deshacer. La hoja espera en croq.hoja.
 // Al aceptar, toda la edición es un solo paso del deshacer de la hoja
 const PLANO_TXT = { superior: 'plano superior', frontal: 'plano frontal', lateral: 'plano lateral' };
-const hojaCon = (c, croquis) => { const h = { ...c.hoja, models3d: structuredClone(c.hoja.models3d) }; poneCroquis(h.models3d[c.m], c.sid, limpiaCroquis(c, croquis)); return h; };
+function hojaCon(c, croquis) { // las fórmulas de la hoja siguen a las líneas y los puntos que cambiaron de nombre: se trabaja en copias
+  const h = { ...c.hoja }; for (const k of ['models3d', 'texts', 'cons', 'acts', 'graphs']) if (h[k]) h[k] = structuredClone(h[k]);
+  const nuevo = limpiaCroquis(c, croquis); conExternas(null, () => sigueNombres3d(h, c.m, () => poneCroquis(h.models3d[c.m], c.sid, nuevo))); return h;
+}
 function limpiaCroquis(c, croquis) { const d = structuredClone(croquis); setDocDecimal(d, c.hoja.decimal); delete d.page; delete d.assets; return d; }
 function olvidaEdicion() { free = { res: null, sig: null, ms: null, marks: null, stale: false }; freeJob = null; clearTimeout(freeTimer); gdl = { sig: null, v: null }; clearTimeout(gdlTimer); sel = []; selMulti = null; selGraph = null; pending = null; drag = null; }
 function entraCroquis(wid, sid, estreno = false) {
@@ -6075,6 +6083,32 @@ function editCro3(wid, sid) {
     pushUndo(); pasoDe3d(wid, sid).plane = planoDe(b, d);
     const suya = cuerpos3d(doc.models3d[doc.windows3d[wid].model]).find((p) => p.sketch === sid)?.body, mal = malo3d(suya) ?? textVars(doc).croquis.find((c) => c.id === sid && c.m === doc.windows3d[wid].model)?.error;
     if (mal) { rollback(); error3d('c3Err', mal); return; }
+    dlg.close(); afterChange();
+  };
+  dlg.showModal();
+}
+// Una cara o una arista: su medida y su nombre. El de una cara lateral es el de su línea en el croquis, y el de una arista lateral, el de su punto
+function editParte(wid, k, id, cuerpo) {
+  const m = doc.windows3d?.[wid]?.model, M = () => doc.models3d[m], paso = pasoCuerpo(wid, cuerpo); if (!paso) return;
+  const dlg = $('dlgCara'), s = medida3d(cuerpo), [v, partes] = (k === 'cara' ? s?.caras : s?.aristas)?.[id] ?? [], f = fuente3d(M(), paso, id), parte = partes3d(M(), paso).find((p) => p.id === id), antes = parte?.nombre ?? '';
+  const us = doc.units === 'US', mm = us ? 25.4 : 1, u = us ? 'in' : 'mm', extremo = /^[^|]*\.(base|top)$/.exec(id)?.[1], de = tr(etiqueta3d(M(), { ...paso, names: {} }, id, k, s));
+  $('caTit').textContent = `${tr(k === 'cara' ? 'Cara' : 'Arista')} · ${cuerpo}`; $('caName').value = antes;
+  $('caMed').textContent = v === undefined ? tr('Preparando la pieza…') : `${tr(k === 'cara' ? 'Área' : 'Longitud')}: ${fmtNum(v / (k === 'cara' ? mm * mm : mm))} ${u}${k === 'cara' ? '²' : ''}${partes > 1 ? ` · ${tr(`en ${partes} partes`)}` : ''}`;
+  $('caDe').textContent = tr(f ? (k === 'cara' ? `Sale de ${f.id} en el croquis ${numeroDe(M(), paso.sketch)} y lleva su nombre.` : `Sale del punto ${f.id} en el croquis ${numeroDe(M(), paso.sketch)} y lleva su nombre.`) : extremo ? 'Es uno de los extremos de la extrusión.' : de);
+  const uso = () => { const n = normName($('caName').value.trim()) || (k === 'cara' && extremo); $('caUso').textContent = n ? `$${cuerpo}.${n}.${k === 'cara' ? 'area' : 'L'}=$` : tr('Con un nombre, su medida se puede usar en las fórmulas.'); };
+  $('caName').oninput = () => { error3d('caErr', null); uso(); }; uso(); error3d('caErr', parte?.mal ?? null);
+  $('caPieza').onclick = () => { dlg.close(); editExt(wid, cuerpo); }; $('caNo').onclick = () => dlg.close();
+  $('caOk').onclick = (ev) => {
+    ev.preventDefault(); const crudo = $('caName').value.trim(), n = normName(crudo); if (n === antes) { dlg.close(); return; }
+    const ext = externasDe(textVars(doc).ext3d?.get(m) ?? {}), mal = (e) => { rollback(); error3d('caErr', e); };
+    const e0 = n && (f ? conExternas(ext, () => checkElName(f.croquis, crudo, f.id)) : checkElName(newDoc(), crudo)); if (e0) { error3d('caErr', e0); return; }
+    pushUndo();
+    const quitados = sigueNombres3d(doc, m, () => {
+      const p = pasoCuerpo(wid, cuerpo), g = fuente3d(M(), p, id);
+      if (g) renameElement(g.croquis, g.id, crudo); else { const ns = { ...p.names }; if (n && n !== extremo) ns[id] = n; else delete ns[id]; if (Object.keys(ns).length) p.names = ns; else delete p.names; }
+    });
+    const e1 = n && partes3d(M(), pasoCuerpo(wid, cuerpo)).find((p) => p.id === id)?.mal; if (e1) { mal(e1); return; }
+    const usados = usan3d(quitados); if (usados.length && !confirm(`${tr('Hay fórmulas de la hoja que usan:')} ${usados.join(', ')}\n\n${tr('¿Quitar el nombre de todos modos?')}`)) { rollback(); return; }
     dlg.close(); afterChange();
   };
   dlg.showModal();

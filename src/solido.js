@@ -4,12 +4,14 @@
 //   { id, op: 'extruir', perfil, plano, de, a }      perfil sin relleno: superficie; con relleno: volumen
 //   { id, op: 'girar', perfil, plano, eje: [[x, y], [x, y]], ang }   ang: una vuelta si no está
 //   { id, op: 'unir' | 'restar' | 'cortar', a: 'id', b: ['id', …] }  cortar: lo que tienen en común
-// perfil = { relleno: true, lineas: [['l1', [x, y], [x, y]], …] } o { relleno, circulo: ['c1', [x, y], r] }. Un arco lleva un cuarto dato: un punto
+// perfil = { relleno: true, lineas: [['l1', [x, y], [x, y]], …], puntas: ['p1', …] (donde empieza cada línea y, si no cierra, donde termina la última) } o { relleno, circulo: ['c1', [x, y], r] }. Un arco lleva un cuarto dato: un punto
 // por donde pasa. Un relleno puede traer huecos: [otro perfil, …]
 // plano = { o: [x, y, z], x: [..], y: [..] }: un origen y dos direcciones perpendiculares de largo 1
 //
 // El número de una cara cambia al rehacer el sólido. Por eso cada una lleva de dónde salió: «s1.l1» es la que barre la línea l1 en el paso s1,
-// «s1.base» y «s1.tapa» son las de los extremos. Una booleana dice en qué quedó cada cara (Modified, IsDeleted) y la procedencia pasa a esas.
+// «s1.base» y «s1.top» son las de los extremos. Una booleana dice en qué quedó cada cara (Modified, IsDeleted) y la procedencia pasa a esas.
+// Una arista se llama por las dos caras que la comparten, «s1.base|s1.l1», o por el punto del perfil que la barre, «s1.p3»: dos líneas pueden tocarse en
+// los dos extremos, y el extremo de una superficie tiene una sola cara. Así la identifica quien la use, también al pasar la pieza a otro programa.
 const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // Los tres planos, con y hacia arriba: el frontal es la hoja 2D. Cada uno se mira desde el lado positivo de su eje, hacia donde crece una extrusión
 export const PLANOS = { frontal: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0] }, superior: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1] }, lateral: { o: [0, 0, 0], x: [0, 0, -1], y: [0, 1, 0] } };
@@ -39,7 +41,11 @@ export function conNucleo(OC, haz) {
   try { return haz(g); } finally { for (const x of vivos.reverse()) if (!x.isDeleted?.()) x.delete(); }
 }
 
+// Las partes de una forma, de un tipo: 'FACE', 'EDGE', 'VERTEX'. Una que comparten dos sale dos veces
+const partes = (OC, g) => (s, tipo) => { const T = OC.TopAbs_ShapeEnum, out = [], e = g(new OC.TopExp_Explorer(s, T['TopAbs_' + tipo], T.TopAbs_SHAPE)); for (; e.More(); e.Next()) out.push(g(e.Current())); return out; };
+
 export function construye(OC, g, receta) {
+  const sub = partes(OC, g);
   const P = (p) => g(new OC.gp_Pnt(...p)), D = (d) => g(new OC.gp_Dir(...d));
   const lista = (l) => { g(l); const c = g(new OC.NCollection_List_TopoDS_Shape(l)), out = []; while (c.Size() > 0) { out.push(g(c.First())); c.RemoveFirst(); } return out; };
   const clave = (s) => OC.ReplicadShapeHasher.HashCode(s, HASH);
@@ -99,7 +105,7 @@ export function construye(OC, g, receta) {
     }
     if (!mk.IsDone()) throw Error('No se pudo construir el sólido de este paso.');
     const pares = [], mudas = [];
-    if (p.perfil.relleno && (p.op === 'extruir' || ang != null)) pares.push([g(mk.FirstShape()), [`${p.id}.base`]], [g(mk.LastShape()), [`${p.id}.tapa`]]);
+    if (p.perfil.relleno && (p.op === 'extruir' || ang != null)) pares.push([g(mk.FirstShape()), [`${p.id}.base`]], [g(mk.LastShape()), [`${p.id}.top`]]);
     for (const [nombre, e, medio] of bordes) { const fs = lista(mk.Generated(e)); for (const f of fs) pares.push([f, [`${p.id}.${nombre}`]]); if (!fs.length && medio) mudas.push([nombre, medio]); }
     // Solo en una vuelta completa el núcleo calla de qué línea sale cada disco plano. El punto medio de la línea está en la cara que ella barre y
     // en ninguna otra. Una línea sobre el eje no barre nada: no se busca.
@@ -112,10 +118,17 @@ export function construye(OC, g, receta) {
         pares.push([tocan[0], [`${p.id}.${nombre}`]]);
       }
     }
+    const marcas = [], orden = (...ids) => ids.map((i) => `${p.id}.${i}`).sort().join('|');
+    const vs = sub(base, 'VERTEX').map((v) => { const q = g(OC.BRep_Tool.Pnt(g(OC.TopoDS.Vertex(v)))); return [v, [q.X(), q.Y(), q.Z()]]; });
+    for (const { lineas = [], puntas = [] } of [p.perfil, ...(p.perfil.relleno ? p.perfil.huecos ?? [] : [])]) puntas.forEach((n, i) => {
+      const c = en(lineas[i]?.[1] ?? lineas.at(-1)[2]), v = vs.find(([, q]) => Math.hypot(...q.map((x, j) => x - c[j])) < 1e-6); if (!v) return;
+      for (const e of lista(mk.Generated(v[0]))) marcas.push([e, `${p.id}.${n}`]);
+    });
+    if (!p.perfil.relleno && p.op === 'extruir') for (const [nombre, e] of bordes) marcas.push([g(mk.FirstShape(e)), orden('base', nombre)], [g(mk.LastShape(e)), orden('top', nombre)]);
     const dim = p.perfil.relleno ? 3 : 2, forma = g(mk.Shape());
     if (!tiene(forma, dim === 3 ? 'SOLID' : 'FACE')) throw Error('El perfil está sobre el eje de giro y no genera nada.');
     if (!sano(forma)) throw Error('Este paso da una pieza que se cruza o se toca a sí misma.');
-    return { dim, ...reune(forma, pares) };
+    return { dim, marcas, ...reune(forma, pares) };
   }
 
   function booleana(p) {
@@ -135,7 +148,8 @@ export function construye(OC, g, receta) {
     if (!sano(forma)) throw Error('El resultado de esta operación no es una pieza válida.');
     // Sin SimplifyResult: juntaría dos caras al mismo nivel en una, y una cara con nombre crecería sin aviso
     const pares = [A, ...Bs].flatMap((c) => c.caras).flatMap(({ f, de }) => { if (!de.size) return []; const m = lista(op.Modified(f)); return (m.length ? m : op.IsDeleted(f) ? [] : [f]).map((q) => [q, de]); });
-    return { dim, ...reune(forma, pares) };
+    const marcas = [A, ...Bs].flatMap((c) => c.marcas).flatMap(([e, n]) => { const m = lista(op.Modified(e)); return (m.length ? m : op.IsDeleted(e) ? [] : [e]).map((q) => [q, n]); });
+    return { dim, marcas, ...reune(forma, pares) };
   }
 
   for (const p of receta.pasos) {
@@ -158,21 +172,48 @@ export function mideCaras(OC, g, cuerpo, nombres = {}) {
   return Object.fromEntries(Object.entries(nombres).map(([n, de]) => { const c = cuerpo.caras.filter((x) => x.de.has(de)); return [n, { area: c.reduce((s, x) => s + area(OC, g, x.f), 0), partes: c.length }]; }));
 }
 
+// Todas las caras y aristas, por su procedencia: caras { id: [área, cuántas] }, aristas { id: [largo, cuántas, caras si no las dice el id] }. La costura de un cilindro no es
+// una arista de la pieza: la pone el núcleo donde la cara se cierra, y se reconoce porque está dos veces en la misma cara
+function censo(OC, g, { caras, marcas }) {
+  const sub = partes(OC, g), clave = (s) => OC.ReplicadShapeHasher.HashCode(s, HASH), por = new Map(), cs = {}, as = {}, de = new Map(), R = (x) => +x.toPrecision(12);
+  const busca = (e) => por.get(clave(e))?.find((q) => q.e.IsSame(e));
+  for (const { f, de: ids } of caras) {
+    const [id] = ids; if (!id) continue;
+    const c = cs[id] ??= [0, 0]; c[0] += area(OC, g, f); c[1]++;
+    for (const e of sub(f, 'EDGE')) {
+      let a = busca(e); if (!a) { a = { e, caras: new Map(), marca: null }; por.set(clave(e), [...(por.get(clave(e)) ?? []), a]); }
+      a.caras.set(f, { id, n: (a.caras.get(f)?.n ?? 0) + 1 });
+    }
+  }
+  for (const [e, n] of marcas) { const a = busca(e); if (a) a.marca ??= n; }
+  for (const l of por.values()) for (const a of l) {
+    const q = g(new OC.GProp_GProps()); OC.BRepGProp.LinearProperties(a.e, q, false, false); const L = q.Mass(), fs = [...a.caras.values()], ids = [...new Set(fs.map((x) => x.id))].sort();
+    if (!(L > MIN) || fs.some((x) => x.n > 1)) continue;
+    const id = a.marca ?? ids.join('|'), o = as[id] ??= [0, 0, []]; o[0] += L; o[1]++; o[2] = [...new Set([...o[2], ...ids])].sort(); de.set(clave(a.e), id);
+  }
+  for (const [k, o] of Object.entries(as)) if (o[2].join('|') === k) o.length = 2; // sus caras ya están en el id
+  for (const o of [cs, as]) for (const k of Object.keys(o)) o[k][0] = R(o[k][0]);
+  return { caras: cs, aristas: as, de };
+}
+
 // Los triángulos para mostrar el sólido. No sirven para calcular: son muy alargados
-// grupos: [primer índice, cuántos, procedencias] de cada cara
-export function triangulos(OC, g, { forma, caras }, tol = 0.05, ang = 0.2) {
+// grupos: [primer índice, cuántos, procedencias] de cada cara. lineas: { v, grupos: [primer punto, cuántos, id] }, las aristas en tramos de dos puntos
+export function triangulos(OC, g, { forma, caras }, aristas = new Map(), tol = 0.05, ang = 0.2) {
   const m = g(OC.ReplicadMeshExtractor.extract(forma, tol, ang, false)), b = OC.wasmMemory.buffer; // se pide después de extraer: la memoria pudo crecer
   const copia = (T, p, n) => new T(b, p, n).slice();
   const por = new Map(caras.map((c) => [OC.ReplicadShapeHasher.HashCode(c.f, HASH), [...c.de]])), q = copia(Int32Array, m.getFaceGroupsPtr(), m.getFaceGroupsSize()), grupos = [];
   for (let i = 0; i < q.length; i += 3) grupos.push([q[i], q[i + 1], por.get(q[i + 2]) ?? []]);
-  return { grupos, v: copia(Float32Array, m.getVerticesPtr(), m.getVerticesSize()), n: copia(Float32Array, m.getNormalsPtr(), m.getNormalsSize()), t: copia(Uint32Array, m.getTrianglesPtr(), m.getTrianglesSize()) };
+  const l = g(OC.ReplicadEdgeMeshExtractor.extract(forma, tol, ang)), b2 = OC.wasmMemory.buffer, lg = new Int32Array(b2, l.getEdgeGroupsPtr(), l.getEdgeGroupsSize()), lineas = { v: new Float32Array(b2, l.getLinesPtr(), l.getLinesSize()).slice(), grupos: [] };
+  for (let i = 0; i < lg.length; i += 3) { const id = aristas.get(lg[i + 2]); if (id) lineas.grupos.push([lg[i], lg[i + 1], id]); }
+  return { grupos, lineas, v: copia(Float32Array, m.getVerticesPtr(), m.getVerticesSize()), n: copia(Float32Array, m.getNormalsPtr(), m.getNormalsSize()), t: copia(Uint32Array, m.getTrianglesPtr(), m.getTrianglesSize()) };
 }
 
 export function resuelve(OC, receta) {
   return conNucleo(OC, (g) => {
     const cs = construye(OC, g, receta), id = receta.ver ?? receta.pasos.at(-1).id, c = cs.get(id);
     if (!c) throw Error(`No hay un cuerpo «${id}».`);
+    const { caras, aristas, de } = censo(OC, g, c);
     // vol solo si hay material: OpenCascade da un número, incluso negativo, para una superficie abierta
-    return { dim: c.dim, ...(c.dim === 3 ? { vol: volumen(OC, g, c.forma) } : {}), area: area(OC, g, c.forma), caras: mideCaras(OC, g, c, receta.caras), nCaras: c.caras.length, sinOrigen: c.caras.filter((x) => !x.de.size).length, ...(receta.vista === false ? {} : { tri: triangulos(OC, g, c) }) };
+    return { dim: c.dim, ...(c.dim === 3 ? { vol: volumen(OC, g, c.forma) } : {}), area: area(OC, g, c.forma), caras: mideCaras(OC, g, c, receta.caras), nCaras: c.caras.length, sinOrigen: c.caras.filter((x) => !x.de.size).length, partes: { caras, aristas }, ...(receta.vista === false ? {} : { tri: triangulos(OC, g, c, de) }) };
   });
 }

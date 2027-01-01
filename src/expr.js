@@ -214,7 +214,7 @@ function tokenize(src, vars = null, loose = false) {
       const n = /^[\p{L}\p{N}_{}]*/u.exec(src.slice(i + 1))[0], u = g.items.find(Boolean); sinMapa(u, `${last.base}_(${last.src})`, n);
       throw new Error(`«${last.base}_(${last.src})» no tiene «${n}» (atributos: ${Object.keys(u?.gen.f ?? {}).join(', ')})`);
     }
-    if (c === '.' && last && ((last.t === 'op' && last.v === ')') || last.t === 'pattr' || (last.t === 'idx' && vars?.[last.base]?.gen?.k === 'obl') || (last.t === 'var' && vars && Object.prototype.hasOwnProperty.call(vars, last.v) && !vars[last.v]?.fn && /^\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*\(/.test(src.slice(i))))) { // «Pelota.update(o0; 0.5).p»: un atributo del objeto que devolvio la llamada (y «.q.k» encadenado); «o0.update(0.5)» y «….update(0.5)»: un metodo
+    if (c === '.' && last && ((last.t === 'op' && last.v === ')') || last.t === 'pattr' || (loose && !vars && last.t === 'var' && last.v.includes('.')) || (last.t === 'idx' && vars?.[last.base]?.gen?.k === 'obl') || (last.t === 'var' && vars && Object.prototype.hasOwnProperty.call(vars, last.v) && !vars[last.v]?.fn && /^\.[A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*\(/.test(src.slice(i))))) { // «Pelota.update(o0; 0.5).p»: un atributo del objeto que devolvio la llamada (y «.q.k» encadenado); «o0.update(0.5)» y «….update(0.5)»: un metodo
       const am = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_][A-Za-z0-9α-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ_]*)(?![A-Za-z0-9_])/.exec(src.slice(i));
       if (am) { toks.push({ t: 'pattr', v: am[1], call: src[i + am[0].length] === '(', i, j: i + am[0].length }); i += am[0].length; continue; }
     }
