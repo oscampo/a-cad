@@ -717,6 +717,7 @@ function build(doc, pos, extra, F) {
   out.push(...markAxisPrims(doc, axes));
   for (const [id, c] of Object.entries(doc.circles)) {
     out.push({ id, type: 'circle', c_id: c.c, radius: pos?.circles?.[id] ?? c.r });
+    if (c.de3d) out.push({ id: `${id}_r`, type: 'circle_radius', c_id: id, radius: c.r }); // el aro de otra pieza (aristas3d.js): su radio no se ajusta
   }
   for (const [id, a] of Object.entries(doc.arcs)) {
     if (F?.idleArcs.has(id)) continue;

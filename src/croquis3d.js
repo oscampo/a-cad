@@ -3,10 +3,11 @@
 // modelo3d.js no lo importa y los workers de las gráficas reciben las piezas ya medidas.
 import { settle, conExternas } from './params.js';
 import { solve } from './solver.js';
-import { usaResolver, formulasCroquis, pasoNuevo, arribaDe, cara3d } from './modelo3d.js';
+import { usaResolver, formulasCroquis, pasoNuevo, arribaDe, cara3d, esTrazo } from './modelo3d.js';
 import { newDoc, addPoint, arcOf, isHidden, splinePolyline, ellipsePolyline } from './model.js';
 import { ID_LIKE, setNames } from './names.js';
 import { elementNames } from './geo.js';
+import { aristasDe } from './aristas3d.js';
 import { mmuOf } from './lenui.js';
 import { unitsVersion } from './units.js';
 import { PLANOS, baseDe } from './solido.js';
@@ -28,7 +29,7 @@ export function externasDe(vars) {
 const hechos = new Map(), TOPE = 40;
 // El croquis con las medidas que dan hoy las variables de la hoja. Lanza un error si no hay solución
 export function resuelveCroquis(hoja, croquis, vars) {
-  const formulas = formulasCroquis(croquis); if (!formulas.length) return croquis;
+  const formulas = formulasCroquis(croquis); if (!formulas.length && !aristasDe(croquis).length) return croquis;
   // solo entran las que nombra: con todas, cada cambio de la hoja lo volvería a resolver. Una que ya no existe da su error
   const palabras = new Set(formulas.join(' ').match(/\p{L}[\p{L}\p{N}]*/gu) ?? []);
   const usadas = Object.entries(externasDe(vars)).filter(([n]) => palabras.has(/^\p{L}[\p{L}\p{N}]*/u.exec(n)?.[0]));
@@ -81,7 +82,7 @@ export function poneCroquis(modelo, id, croquis) {
 export function curvasDe(croquis, { o, x, y }) {
   const k = mmuOf(croquis), P = (i) => croquis.pts[i], out = [];
   const arco = (c, r, a0, w) => { const n = Math.max(8, Math.ceil(Math.abs(w) / (Math.PI / 36))); return Array.from({ length: n + 1 }, (_, i) => ({ x: c.x + r * Math.cos(a0 + w * i / n), y: c.y + r * Math.sin(a0 + w * i / n) })); };
-  const cada = (col, f) => { for (const e of Object.values(croquis[col] ?? {})) if (!e.cons && !isHidden(croquis, e)) out.push(f(e)); };
+  const cada = (col, f) => { for (const e of Object.values(croquis[col] ?? {})) if (esTrazo(e) && !isHidden(croquis, e)) out.push(f(e)); };
   cada('lines', (l) => [P(l.a), P(l.b)]);
   cada('circles', (c) => arco(P(c.c), c.r, 0, 2 * Math.PI));
   cada('arcs', (a) => { const { a0, sweep } = arcOf(croquis, a); return arco(P(a.c), a.r, a0, sweep); });

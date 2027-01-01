@@ -1,8 +1,9 @@
 // Reparar un contorno: aristas repetidas (el mismo elemento dibujado dos veces) y puntos coincidentes (dos puntos distintos en el mismo lugar,
 // que impiden que las aristas se encadenen por punto compartido). Sin DOM: lo prueba test/repair.test.mjs.
 import { ctrMembers, cleanup, deleteItems, conRefs, addPoint } from './model.js';
+import { esArista } from './aristas3d.js';
 // (no importa gen.js: expr.js -> geo.js -> tree.js -> repair.js cerraria un ciclo)
-const isGen = (doc, id) => !!doc.gen?.map && Object.values(doc.gen.map).includes(id);
+const isGen = (doc, id) => esArista(doc, id) || (!!doc.gen?.map && Object.values(doc.gen.map).includes(id));
 
 const TOL = 1e-3;
 const COLL = { ln: 'lines', ar: 'arcs', el: 'ellipses', sp: 'splines' };

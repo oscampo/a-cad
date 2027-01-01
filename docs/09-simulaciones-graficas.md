@@ -316,7 +316,7 @@ Primero selecciona la ventana, con un toque.
 - **Acercar**: con dos dedos dentro de la ventana, o con la rueda. Con dos dedos también se corre la pieza.
 - **Mover**: arrastra la tira de arriba.
 - **Cambiar el tamaño**: arrastra una esquina o un lado.
-- **Elegir**: toca un plano, un croquis, una cara o una arista. Otro toque lo abre. La pieza completa se elige en el árbol. **Borrar** quita el croquis o la pieza elegidos.
+- **Elegir**: toca un plano, un croquis, una cara o una arista. Otro toque lo abre. La pieza completa se elige en el árbol. Lo elegido se ve en naranja, y con el trazo «Oculta» lo que queda detrás de la pieza. **Borrar** quita el croquis o la pieza elegidos.
 - **Propiedades**: con doble toque en la tira ves todo lo que contiene, empiezas un croquis en un plano paralelo, ajustas la vista o eliminas la ventana.
 
 Los planos se ven cuando la ventana está seleccionada o vacía. **Mostrar siempre los planos** los deja fijos, también al imprimir.
@@ -347,7 +347,18 @@ Una cara plana también sirve de plano: tócala dos veces y pulsa **Dibujar aqu�
 - En el cuadro del plano, **Separación** aleja el croquis de la cara. Acepta fórmulas.
 - Una cara curva no sirve. Si borras la línea de la que sale la cara, el croquis avisa. Si borras la pieza, se borran también los croquis de sus caras y lo que salga de ellos.
 
-Las aristas del fondo todavía no se pueden usar para acotar.
+### Aristas de otras piezas
+
+Al dibujar un croquis, las aristas, los vértices y los centros de las piezas anteriores ya están en él como líneas y puntos fijos. Se usan como cualquier otra línea: tócala para acotar hasta ella, o elígela con lo que dibujas y pon una relación, como tangente o perpendicular.
+
+- Las de la cara en la que dibujas se ven en verde azulado, con línea llena. Las que están detrás se ven tenues y con el trazo «Oculta», y un toque prefiere las de la cara.
+- Las que usas se ven en violeta. Solo esas quedan en el croquis.
+- No se pueden mover, borrar ni cambiar de tamaño: siempre se mueve lo que dibujas. Se cambian en su pieza, y el croquis las sigue.
+- Un croquis ve las piezas que se hicieron antes que él.
+- Un relleno puede usarlas como borde. Una extrusión con **Solo las líneas** no las toma.
+- Si una arista que usas deja de existir, el croquis conserva su último lugar, la muestra en rojo y la ventana avisa.
+
+Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Su centro sí.
 
 ### Extrusión
 

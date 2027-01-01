@@ -3,9 +3,10 @@
 // Las restricciones redundantes las calcula el solver y las pasa main.js (redundant: {removable, dims}).
 import { pointsUsed, deleteItems, DIM_TYPES } from './model.js';
 import { dupEdges, removeDupEdges, coincidentPoints, mergeGroup } from './repair.js';
+import { esArista } from './aristas3d.js';
 import { conLabel } from './tree.js';
 
-const isGen = (doc, id) => !!doc.gen?.map && Object.values(doc.gen.map).includes(id);
+const isGen = (doc, id) => esArista(doc, id) || (!!doc.gen?.map && Object.values(doc.gen.map).includes(id));
 const SYM = new Set(['DIST', 'PAR', 'PERP', 'COL', 'EQL', 'EQR', 'ANG', 'COI', 'CONC']); // el orden de las referencias no importa
 const isDim = (k) => DIM_TYPES.includes(k.t) && !k.hidden;
 const conItem = (doc, id) => ({ text: conLabel(doc, doc.cons[id]) + ' (' + doc.cons[id].refs.join(', ') + ')', sel: [{ k: 'co', id }] });

@@ -1,7 +1,7 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { cuerpos3d, receta3d, firma3d, salida3d, fallo3d, valor3d, version3d, formulas3d, sueltos3d, croquis3d, partes3d, nombres3d } from './modelo3d.js';
+import { cuerpos3d, receta3d, firma3d, salida3d, fallo3d, valor3d, version3d, formulas3d, sueltos3d, croquis3d, conAristas, partes3d, nombres3d } from './modelo3d.js';
 import { firmaDe } from './nucleo3d.js';
 import { haySalidaFem, leerFem, salidaDe, estadoFem, falloFem, firmaFem, resultadoFem, conMotor, enPausaFem, ultimaFem, PROPIOS } from './femresult.js';
 import { compilarFem } from './femcompila.js';
@@ -755,7 +755,8 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const formulaStores = new Map(); // «T_(k)::expr»: los elementos (texto) de cada vector de formulas armado asi, para agregar el siguiente
   st.solicitudes = new Map();
   st.cuerpos = new Map(); // cuerpo 3D -> { m, receta, firma, clave } o { m, error }: lo que se pide al núcleo (ventana3d.js)
-  st.ext3d = new Map(); st.croquis = []; // modelo -> las variables que ve su ventana; croquis sueltos: { m, id, doc, plano } o { m, id, error }
+  st.ext3d = new Map(); st.croquis = []; st.sinArista = new Set(); // sinArista: los croquis que usan una arista que ya no está
+  // modelo -> las variables que ve su ventana; croquis sueltos: { m, id, doc, plano } o { m, id, error }
   st.models = new Map(); // variable que guarda un FEModel(…) (modelo.js) -> las variables que veia su definicion
   const esperandoFem = st.esperandoFem = new Set();
   const failed = new Set(); // nombres cuya definicion mas reciente en el orden de lectura fallo (quedan sin definir)
@@ -911,6 +912,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   // Los cuerpos de un modelo 3D, en el lugar de su ventana principal. El sólido llega después: mientras tanto esperan, como un femsolve
   const leeCuerpos = ({ m, modelo }) => {
     st.ext3d.set(m, { ...cur }); // lo que ven sus croquis
+    for (const s of modelo.steps ?? []) if (s.type === 'sketch') try { if (conAristas(doc, modelo, s, cur).malas) st.sinArista.add(`${m} ${s.id}`); } catch (err) { /* lo dice la pieza o el croquis */ }
     for (const s of sueltos3d(modelo)) { let c; try { c = croquis3d(doc, modelo, s, cur); } catch (err) { c = { id: s.id, error: hint(err.message) }; } st.croquis.push({ m, ...c }); }
     for (const paso of cuerpos3d(modelo)) {
       const n = paso.body, partes = partes3d(modelo, paso);

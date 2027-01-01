@@ -9,6 +9,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - **Ventana 3D, fórmulas**: las cotas del croquis y la altura aceptan variables de la hoja, como `2*D`. `Cilindro.vol` y `Cilindro.area` se usan como cualquier variable.
 - **Ventana 3D, caras y aristas**: la pieza se ve con sus aristas. Un toque elige una cara o una arista y otro abre su cuadro, con su medida y su nombre. El nombre viene de la línea o del punto del croquis, y los extremos son `base` y `top`. `Pieza.Tejido.area` y `Pieza.Filo.L` se usan en las fórmulas.
 - **Ventana 3D, croquis sobre una cara**: **Dibujar aquí**, en el cuadro de una cara plana, empieza un croquis en ella. El croquis va con la cara cuando la pieza cambia, también si está inclinada.
+- **Ventana 3D, aristas como referencia**: dentro de un croquis, las aristas de las piezas anteriores son líneas fijas. Sirven para acotar y para relaciones como tangente o perpendicular, y el croquis las sigue cuando la pieza cambia. Las de la cara en la que se dibuja se distinguen de las que están detrás.
+- **Ventana 3D, selección**: lo que se elige en el árbol, también un croquis con pieza, se resalta en la ventana aunque quede detrás de la pieza.
 - **Árbol, 3D**: cada ventana 3D aparece con sus croquis y sus piezas, que se eligen, editan y borran desde ahí.
 - **Modelos, varios casos a la vez**: `FEModel` y `femsolve` se pueden escribir en un bloque `%` con `for`, como `S_(i; j): femsolve(m_(i; j))`. `S_(2; 3).W` lee un caso y `S.W` los reúne en una matriz. Las gráficas también aceptan el índice.
 - **Modelos, vigas**: una línea con su desplazamiento y su giro `θ` se calcula como viga, corta o esbelta, inclinada, unida a barras o a otras vigas, sobre resortes o suelo elástico. Antes se rechazaba, y si el desplazamiento era un número y no un vector, salía demasiado rígida sin avisar. El control de mecanismos cuenta también el giro.
@@ -121,6 +123,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Ventana 3D, superficies**: una línea constructiva del croquis ya no entra en la extrusión con **Solo las líneas**.
 - **Variables, renombrar**: una fórmula con un nombre de dos puntos, como `o.q.k`, ya sigue a las otras variables que se renombran. Antes se quedaba con el nombre viejo sin avisar.
 - **Modelos, cambiar lo que se pide**: al quitar un resultado de `FEModel`, una fórmula que lo leía daba un error interno. Ahora dice qué falta.
 - **Modelos, varios casos**: con dos índices, `S.u(B)` daba ⚠ cuando `u(B)` es un vector. Ahora da una matriz con un vector en cada posición.
