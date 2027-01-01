@@ -4,14 +4,17 @@
 //   doc.windows3d[w] = { model, main, x, y, w, h, camera }: una vista. La principal (main) dice en qué lugar de la hoja se lee el modelo
 // Un paso es { id, type: 'sketch', plane, doc } (doc: un dibujo como el de la hoja) o
 // (sus cotas pueden leer las variables de la hoja que están antes de la ventana: croquis3d.js)
-//             { id, type: 'extrude', body, sketch, region, from, to, op: 'new' } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
-// doc.salida3d = { firma: { dim, vol, area } } guarda los números del núcleo, en mm, para leerlos sin volver a calcular.
+//             { id, type: 'extrude', body, sketch, region, from, to, op: 'new', names } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
+// Las caras y las aristas no se guardan: salen de la pieza. Se guarda su nombre. El de una cara lateral es el de su línea en el croquis y el de una arista
+// lateral, el de su punto; los demás van en names = { 's2.top': 'Tapa', 's2.l1|s2.top': 'Filo' } (cómo se identifican: solido.js).
+// doc.salida3d = { firma: { dim, vol, area, caras, aristas } } guarda los números del núcleo, en mm, para leerlos sin volver a calcular.
 import { nextId, hatchLoops, arcOf } from './model.js';
 import { evalExpr, normName } from './expr.js';
 import { calcStmts } from './tvars.js';
 import { firmaDe } from './nucleo3d.js';
 import { sigOf } from './ghsync.js';
 import { mmuOf } from './lenui.js';
+import { isValidElName } from './names.js';
 
 const falla = (m) => { throw new Error(m); };
 export const pasos3d = (doc) => Object.values(doc.models3d ?? {}).flatMap((m) => m.steps ?? []); // los que llevan fórmulas: para renombrar y cambiar el separador decimal
@@ -31,8 +34,8 @@ let resolver = (hoja, croquis) => croquis; // lo pone croquis3d.js, que lleva el
 export const usaResolver = (f) => { resolver = f; };
 export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body);
 // Los resultados de una compilación experimental no sustituyen los del motor estable.
-const versionMotor3d = import.meta.env?.MODE === 'geonel' ? 'geonel-0.2.0-v1/' : 's1/';
-export const firma3d = (firma) => versionMotor3d + sigOf(firma); // de la firma completa de una receta (firmaDe). s1: cambia si cambia cómo se construye o se mide
+const versionMotor3d = import.meta.env?.MODE === 'geonel' ? 'geonel-0.2.0-v2/' : 's2/';
+export const firma3d = (firma) => versionMotor3d + sigOf(firma); // de la firma completa de una receta (firmaDe). s2: cambia si cambia cómo se construye o se mide
 
 export const pasoNuevo = (modelo) => { let i = 1; while (modelo.steps.some((p) => p.id === 's' + i)) i++; return 's' + i; };
 // Una ventana vacía, con un modelo sin pasos: solo se ven los tres planos
@@ -91,7 +94,10 @@ function perfil(croquis, region) {
   const lazos = h ? hatchLoops(croquis, h) : [cadena(croquis)];
   if (h && (!lazos.length || lazos.some((l) => l.open))) falla('El relleno del croquis necesita un contorno cerrado.');
   const area = (l) => (l.c ? Math.PI * l.r ** 2 : Math.abs(l.pts.reduce((s, a, i) => { const b = l.pts[(i + 1) % l.pts.length]; return s + a.x * b.y - b.x * a.y; }, 0)) / 2);
-  const uno = (l) => (l.c ? { circulo: [l.ed[0].id, P(l.c), l.r * k] } : { lineas: l.ed.map(({ id, fwd }) => {
+  const punto = (e, fin) => { const q = croquis.lines[e.id] ?? croquis.arcs[e.id]; return q?.[(e.fwd === false) !== fin ? 'b' : 'a']; }, junto = (a, b) => Math.hypot(croquis.pts[a].x - croquis.pts[b].x, croquis.pts[a].y - croquis.pts[b].y) * k < 1e-4;
+  // dónde empieza cada línea. Dos puntos en el mismo lugar son una sola arista: manda el que tiene nombre
+  const puntasDe = (ed) => { const n = ed.length, ini = ed.map((e) => punto(e, false)), fin = punto(ed[n - 1], true), elige = (...ps) => ps.find((q) => croquis.pts[q].name) ?? ps.sort()[0]; if (!fin || ini.some((q) => !q)) return []; const cierra = junto(fin, ini[0]); return [...ini.map((q, i) => (i || cierra ? elige(q, i ? punto(ed[i - 1], true) : fin) : q)), ...(cierra ? [] : [fin])]; };
+  const uno = (l) => (l.c ? { circulo: [l.ed[0].id, P(l.c), l.r * k] } : { puntas: puntasDe(l.ed), lineas: l.ed.map(({ id, fwd }) => {
     const ln = croquis.lines[id], ar = croquis.arcs[id], e = ln ?? ar;
     if (!e) falla('Por ahora una extrusión solo admite líneas, arcos y círculos.');
     const a = P(croquis.pts[fwd ? e.a : e.b]), b = P(croquis.pts[fwd ? e.b : e.a]);
@@ -131,7 +137,7 @@ const pon = (m, k, v) => { m.delete(k); m.set(k, v); if (m.size > TOPE) m.delete
 const sirve = (s) => s && Number.isFinite(s.area) && s.area > 0 && (s.dim === 2 || (s.dim === 3 && Number.isFinite(s.vol) && s.vol > 0));
 export const salida3d = (doc, f) => [memoria.get(f), doc.salida3d?.[f]].find(sirve) ?? null;
 export const fallo3d = (f) => fallos.get(f) ?? null;
-export function guarda3d(f, { dim, vol, area }) { fallos.delete(f); pon(memoria, f, { dim, ...(dim === 3 ? { vol } : {}), area }); }
+export function guarda3d(f, { dim, vol, area, partes: { caras, aristas } = {} }) { fallos.delete(f); pon(memoria, f, { dim, ...(dim === 3 ? { vol } : {}), area, ...(caras ? { caras, aristas } : {}) }); }
 // Los cuerpos ya medidos, por nombre: lo que recibe un worker, que no lleva el solver
 export const medidos3d = (doc, cuerpos) => Object.fromEntries([...cuerpos ?? []].map(([n, c]) => [n, c.firma && salida3d(doc, c.firma)]).filter(([, s]) => s));
 export function falla3d(f, msg) { if (msg) pon(fallos, f, msg); else if (fallos.delete(f)) version++; }
@@ -142,9 +148,44 @@ export function conSalida3d(doc, firmas) {
   return antes ? resto : doc;
 }
 
-// El cuerpo como objeto de la hoja. Una superficie no tiene .vol: pedirlo avisa, no da cero
-export function valor3d(doc, { dim, vol, area }) {
+// ---- caras y aristas
+const PROPIAS = new Set(['vol', 'area', 'center', 'inertia', 'bbox']); // lo que ya dice, o dirá, la pieza misma
+const elemento = (c, id) => ['lines', 'arcs', 'circles', 'pts'].map((k) => c?.[k]?.[id]).find(Boolean);
+// De dónde sale el nombre de una parte: { croquis, id }, el elemento del croquis que la barre, o null si el nombre va en el paso
+export function fuente3d(modelo, paso, id) { const [s, e] = id.split('.'), c = modelo.steps.find((p) => p.id === paso.sketch)?.doc; return !id.includes('|') && s === paso.id && e !== 'base' && e !== 'top' && elemento(c, e) ? { croquis: c, id: e } : null; }
+// Las partes de un cuerpo que tienen nombre: [{ id, k: 'cara' | 'arista', nombre, mal }]. mal: por qué no se puede usar en una fórmula
+export function partes3d(modelo, paso) {
+  const c = modelo.steps.find((p) => p.id === paso.sketch)?.doc ?? {}, out = [], pon = (id, k, nombre) => out.push({ id, k, nombre: normName(String(nombre)), mal: null });
+  if (paso.region != null) for (const e of ['base', 'top']) pon(`${paso.id}.${e}`, 'cara', paso.names?.[`${paso.id}.${e}`] ?? e);
+  const suyas = paso.region == null ? Object.keys({ ...c.lines, ...c.arcs, ...c.circles }) : c.hatches?.[paso.region]?.ids ?? [], puntas = new Set();
+  for (const id of suyas) { const e = elemento(c, id); if (!e || e.cons) continue; if (e.name) pon(`${paso.id}.${id}`, 'cara', e.name); for (const q of [e.a, e.b]) if (q && c.pts[q]?.name) puntas.add(q); }
+  for (const q of puntas) pon(`${paso.id}.${q}`, 'arista', c.pts[q].name);
+  for (const [id, n] of Object.entries(paso.names ?? {})) if (id.includes('|')) pon(id, 'arista', n);
+  for (const p of out) p.mal = PROPIAS.has(p.nombre) ? `«${p.nombre}» ya es una medida de la pieza: usa otro nombre.` : out.some((q) => q !== p && q.nombre === p.nombre) ? `Otra cara o arista de la pieza se llama «${p.nombre}»: usa otro nombre.` : !isValidElName(p.nombre) ? 'Este nombre no se puede usar en una fórmula.' : null;
+  return out;
+}
+// Las caras de una pieza medida y, en cada una, sus aristas: [{ id, nombre, aristas: [{ id, nombre, con }] }]. con: la cara del otro lado, o null en un borde libre
+export function caras3d(modelo, paso, salida) {
+  const de = new Map(partes3d(modelo, paso).map((p) => [p.id, p])), n = (id) => de.get(id)?.nombre ?? null;
+  return Object.keys(salida?.caras ?? {}).map((id) => ({ id, nombre: n(id), aristas: Object.entries(salida.aristas ?? {}).map(([a, [, , fs = a.split('|')]]) => [a, fs]).filter(([, fs]) => fs.includes(id)).map(([a, fs]) => ({ id: a, nombre: n(a), con: fs.find((f) => f !== id) ?? null })) }));
+}
+// Cómo se muestra una parte: su nombre o, sin él, de dónde sale
+export function etiqueta3d(modelo, paso, id, k, salida = null) {
+  const n = partes3d(modelo, paso).find((p) => p.id === id)?.nombre; if (n) return n;
+  if (k === 'cara') return `Cara de ${id.split('.')[1]}`;
+  const fs = (salida?.aristas?.[id]?.[2] ?? id.split('|')).map((f) => partes3d(modelo, paso).find((p) => p.id === f)?.nombre ?? f.split('.')[1]); return fs.length > 1 ? `Arista entre ${fs[0]} y ${fs[1]}` : 'Arista libre';
+}
+// Los nombres que una pieza agrega a la hoja, sin calcularla
+export const nombres3d = (modelo, paso) => [paso.body, `${paso.body}.vol`, `${paso.body}.area`, ...partes3d(modelo, paso).filter((p) => !p.mal).flatMap((p) => [`${paso.body}.${p.nombre}`, `${paso.body}.${p.nombre}.${p.k === 'cara' ? 'area' : 'L'}`])];
+
+// El cuerpo como objeto de la hoja. Una superficie no tiene .vol: pedirlo avisa, no da cero. partes: las de partes3d
+export function valor3d(doc, { dim, vol, area, caras, aristas }, partes = []) {
   const [u, mm] = doc.units === 'US' ? ['in', 25.4] : ['mm', 1];
-  const con = (v, n) => ({ v: v * 1e-3 ** n, r: false, d: [n, 0, 0, 0, 0, 0, 0], pu: `${u}^${n}`, pf: (mm * 1e-3) ** n });
-  return { str: dim === 3 ? 'Sólido' : 'Superficie', gen: { k: 'ob', nat: true, cls: 'Body', f: { ...(dim === 3 ? { vol: con(vol, 3) } : {}), area: con(area, 2) } } };
+  const con = (v, n) => ({ v: v * 1e-3 ** n, r: false, d: [n, 0, 0, 0, 0, 0, 0], pu: n > 1 ? `${u}^${n}` : u, pf: (mm * 1e-3) ** n });
+  const f = { ...(dim === 3 ? { vol: con(vol, 3) } : {}), area: con(area, 2) };
+  for (const { id, k, nombre, mal } of partes) {
+    const m = (k === 'cara' ? caras : aristas)?.[id]; if (mal || !m) continue;
+    f[nombre] = { str: k === 'cara' ? 'Cara' : 'Arista', gen: { k: 'ob', nat: true, cls: k === 'cara' ? 'Face' : 'Edge', f: k === 'cara' ? { area: con(m[0], 2) } : { L: con(m[0], 1) } } };
+  }
+  return { str: dim === 3 ? 'Sólido' : 'Superficie', gen: { k: 'ob', nat: true, cls: 'Body', f } };
 }

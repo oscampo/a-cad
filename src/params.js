@@ -3,7 +3,7 @@
 // Al cambiar una cota se recalculan en orden las que dependen de ella (grafo sin ciclos) y luego se resuelve la geometria.
 // Las cotas de referencia (solo lectura) tambien se pueden leer en una formula: su valor sale de la geometria, asi que
 // resolver y recalcular se repite hasta que ya nada cambia (settle). Si no se estabiliza se avisa y se deshace.
-import { pasos3d, croquisDe } from './modelo3d.js';
+import { pasos3d, croquisDe, cuerpos3d, partes3d } from './modelo3d.js';
 import { isNamedDim, dimLetter, DIM_KIND } from './model.js';
 import { dimPos, dimValue, angTrue, initAngle, trackAngles, dimUnit, dimShown, isLenDim, dimUnreadable } from './dims.js';
 import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, renameVar, isReservedName, reservedWhy, NAME_RE, TEXT_NAME_RE, normName, evalExpr } from './expr.js';
@@ -367,6 +367,10 @@ export function renameTextVar(doc, old, raw) {
   // «Cilindro.vol» es un solo nombre: los atributos de un objeto cambian con él
   const isName = (v) => tv.names.has(v), suyos = [...tv.names].filter((n) => n.startsWith(old + '.'));
   const rv = (s) => suyos.reduce((t, n) => renameVar(t, n, to + n.slice(old.length), isName), renameVar(s, old, to, isName));
+  return cambiaNombre(doc, old, to, rv);
+}
+// Pone el nombre nuevo en todo lo que lo usa. rv: cómo cambia una fórmula
+function cambiaNombre(doc, old, to, rv) {
   let n = 0, scripts = 0, skipped = 0;
   const set = (o, key) => { if (typeof o[key] !== 'string') return; const s = rv(o[key]); if (s !== o[key]) { o[key] = s; n++; } };
   const ren = (p) => {
@@ -383,7 +387,7 @@ export function renameTextVar(doc, old, raw) {
       const local = q && !q.err ? [...(q.params || []), ...(q.block ? [] : q.assigned || []), ...(q.counters || []), ...Object.values(q.lib || {}).flatMap((f) => f.fn?.params || [])] : [];
       const uses = renameWord(t.text, old, to) !== t.text;
       if (!uses) continue;
-      if (local.includes(old)) { skipped++; continue; } // un nombre local del programa: no es la variable del dibujo
+      if (local.includes(old.split('.')[0])) { skipped++; continue; } // un nombre local del programa: no es la variable del dibujo
       t.text = renameWord(t.text, old, to); scripts++; n++;
       continue;
     }
@@ -396,6 +400,18 @@ export function renameTextVar(doc, old, raw) {
   enPasos3d(doc, old, (s) => { const r = rv(s); if (r !== s) n++; return r; });
   for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { if (typeof s !== 'string') return s; const r = renameWord(s, old, to); if (r !== s) n++; return r; });
   return { n, scripts, skipped };
+}
+
+// Hace un cambio en un modelo 3D que puede renombrar caras o aristas, y las fórmulas de la hoja siguen a los nombres nuevos. Un nombre que se quita no
+// se toca: la fórmula avisa. Devuelve las que se quitaron: ['Pieza.Tejido', …]
+export function sigueNombres3d(doc, m, cambio) {
+  const lee = () => new Map(cuerpos3d(doc.models3d[m]).map((p) => [p.body, new Map(partes3d(doc.models3d[m], p).filter((q) => !q.mal).map((q) => [q.id, q.nombre]))]));
+  const antes = lee(), names = new Set(textVars(doc).names), quitados = [], pares = []; cambio();
+  for (const [body, ps] of lee()) for (const [id, old] of antes.get(body) ?? []) { const to = ps.get(id); if (to === undefined) quitados.push(`${body}.${old}`); else if (to !== old) pares.push([`${body}.${old}`, `${body}.${to}`]); }
+  const pasa = (a, b) => { const isName = (v) => names.has(v), rv = (s) => ['', '.area', '.L'].reduce((t, k) => renameVar(t, a + k, b + k, isName), s); cambiaNombre(doc, a, b, rv); for (const k of ['', '.area', '.L']) names.add(b + k); };
+  const paso = (b, i) => `${b}QqZz${i}`; // por un nombre de paso: dos caras pueden intercambiar los suyos
+  pares.forEach(([a, b], i) => pasa(a, paso(b, i))); pares.forEach(([, b], i) => pasa(paso(b, i), b));
+  return quitados;
 }
 
 // Cambia el nombre de una cota y lo actualiza en las formulas de las demas.

@@ -7,6 +7,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ### Nuevo
 - **Ventana 3D, experimental**: el botón **3D** pone en la hoja una ventana con tres planos. Se toca un plano, se dibuja un croquis con las herramientas 2D y se extruye: con relleno sale un sólido y sin él, una superficie. La ventana se gira con el dedo o el ratón y se guarda con el dibujo. El núcleo que hace los sólidos se descarga la primera vez (unos 7 MB) y después funciona sin conexión.
 - **Ventana 3D, fórmulas**: las cotas del croquis y la altura aceptan variables de la hoja, como `2*D`. `Cilindro.vol` y `Cilindro.area` se usan como cualquier variable.
+- **Ventana 3D, caras y aristas**: la pieza se ve con sus aristas. Un toque elige una cara o una arista y otro abre su cuadro, con su medida y su nombre. El nombre viene de la línea o del punto del croquis, y los extremos son `base` y `top`. `Pieza.Tejido.area` y `Pieza.Filo.L` se usan en las fórmulas.
 - **Árbol, 3D**: cada ventana 3D aparece con sus croquis y sus piezas, que se eligen, editan y borran desde ahí.
 - **Modelos, varios casos a la vez**: `FEModel` y `femsolve` se pueden escribir en un bloque `%` con `for`, como `S_(i; j): femsolve(m_(i; j))`. `S_(2; 3).W` lee un caso y `S.W` los reúne en una matriz. Las gráficas también aceptan el índice.
 - **Modelos, vigas**: una línea con su desplazamiento y su giro `θ` se calcula como viga, corta o esbelta, inclinada, unida a barras o a otras vigas, sobre resortes o suelo elástico. Antes se rechazaba, y si el desplazamiento era un número y no un vector, salía demasiado rígida sin avisar. El control de mecanismos cuenta también el giro.
@@ -119,6 +120,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Variables, renombrar**: una fórmula con un nombre de dos puntos, como `o.q.k`, ya sigue a las otras variables que se renombran. Antes se quedaba con el nombre viejo sin avisar.
 - **Modelos, cambiar lo que se pide**: al quitar un resultado de `FEModel`, una fórmula que lo leía daba un error interno. Ahora dice qué falta.
 - **Modelos, varios casos**: con dos índices, `S.u(B)` daba ⚠ cuando `u(B)` es un vector. Ahora da una matriz con un vector en cada posición.
 - **Modelos, espera del resultado**: una definición que usa una solución, como `a:S.W`, ya no muestra ⚠ mientras se calcula.
