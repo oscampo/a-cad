@@ -1,4 +1,4 @@
-<!-- es: 8a17366b75 -->
+<!-- es: c814917900 -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -34,6 +34,7 @@ If you cannot find a button, tap its icon in the help. The help closes, the drop
 | [Copy and paste](#copy-and-paste) | Copy and Paste |
 | [Actuators and simulation](#actuators-and-simulation) | MR actuator, ML actuator, Graph and Simulation |
 | [File](#file) | Save, open, GitHub, insert, data and export |
+| [3D](#3d) | 3D window and Extrusion |
 
 ## Select
 
@@ -102,7 +103,6 @@ See [Copy / Paste](03-seleccionar-y-editar.md#copy--paste).
 - ![Linear actuator](../icons/act-l.svg) **ML actuator**: see [ML (linear)](09-simulaciones-graficas.md#ml-linear).
 - ![Graph](../icons/graph.svg) **Graph**: see [Graphs](09-simulaciones-graficas.md#graphs).
 - ![Table](../icons/table.svg) **Table**: tap where its top-left corner goes and type the data expression (for example `calendar(2026)`); the header, the label columns and the footer are separate, optional entries. A cell that holds a matrix is drawn as a sub-table with its cell's style.
-- ![3D window](../icons/win3d.svg) **3D window**: tap where its top-left corner goes. It shows a solid you can rotate with a finger and gives its volume and area to the formulas. See [3D window](09-simulaciones-graficas.md#3d-window).
 - ![Simulation](../icons/play.svg) **Simulation**: see [Simulation](09-simulaciones-graficas.md#simulation).
 
 ## File
@@ -120,3 +120,8 @@ The dropdown is arranged in sections:
 ---
 
 [← 1. Getting started](01-empezar.md) · [Index](README.md) · [2. Drawing →](02-dibujar.md)
+
+## 3D
+
+- ![3D window](../icons/win3d.svg) **3D window**: tap where its top-left corner goes. Then tap one of its three planes to draw on it. See [3D window](09-simulaciones-graficas.md#3d-window).
+- ![Extrusion](../icons/extrude.svg) **Extrusion…**: gives height to a sketch of the 3D window. With a fill it makes a solid and without one, a surface. It is an action. See [Extrusion](09-simulaciones-graficas.md#extrusion).

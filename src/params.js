@@ -3,7 +3,7 @@
 // Al cambiar una cota se recalculan en orden las que dependen de ella (grafo sin ciclos) y luego se resuelve la geometria.
 // Las cotas de referencia (solo lectura) tambien se pueden leer en una formula: su valor sale de la geometria, asi que
 // resolver y recalcular se repite hasta que ya nada cambia (settle). Si no se estabiliza se avisa y se deshace.
-import { pasos3d } from './modelo3d.js';
+import { pasos3d, croquisDe } from './modelo3d.js';
 import { isNamedDim, dimLetter, DIM_KIND } from './model.js';
 import { dimPos, dimValue, angTrue, initAngle, trackAngles, dimUnit, dimShown, isLenDim, dimUnreadable } from './dims.js';
 import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, renameVar, isReservedName, reservedWhy, NAME_RE, TEXT_NAME_RE, normName, evalExpr } from './expr.js';
@@ -11,7 +11,7 @@ import { isScript, parseScript } from './script.js';
 import { convertCalcText, textVarState, clearCall, esperaA, calcStmts, calcParse, calcSrc, evalDef, syncUserUnits, UDEF_ERR, GOAL_TOL } from './tvars.js';
 import { eqResiduals, lmRoots } from './nsolve.js';
 import { parseUnit, sameDim, autoUnit, mulDim, unitMsg, dimName, unitsPerM } from './units.js';
-import { geoVars, isGeoName, geoPoints, propOf, elementNames } from './geo.js';
+import { geoVars as propVars, isGeoName as esProp, geoPoints, propOf, elementNames } from './geo.js';
 import { isValidElName, ID_LIKE, NAMED, renameWord } from './names.js';
 import { setTopo } from './expr.js';
 import { elementValue } from './topo.js';
@@ -125,6 +125,13 @@ function textVars0(doc, exceptId) {
   for (const [id, k] of named(doc)) if (id !== exceptId) dimVars[k.name] = varValue(doc, k);
   return withTopo(doc, () => textVarState(doc, dimVars, new Set(named(doc).map(([, k]) => k.name)), probesOf(doc)));
 }
+// Un croquis 3D es un dibujo aparte que lee las variables de su hoja (croquis3d.js). Mientras se calcula o se edita, aquí están. Un nombre propio gana
+let EXT = null;
+export const ponExternas = (vars) => { EXT = vars; };
+export function conExternas(vars, fn) { const antes = EXT, marco = FRAME; EXT = vars; FRAME = null; try { return fn(); } finally { EXT = antes; FRAME = marco; } }
+const esExterna = (n) => EXT !== null && Object.prototype.hasOwnProperty.call(EXT, n);
+const geoVars = (doc) => (EXT ? { ...EXT, ...propVars(doc) } : propVars(doc));
+const isGeoName = (doc, n) => esProp(doc, n) || esExterna(n);
 const hasDefs = (doc) => !!doc.windows3d || Object.values(doc.texts || {}).some((t) => !!t.lib || calcStmts(t.text).some((p) => p.k === 'def' || (p.k === 'out' && (!!clearCall(p.expr) || /(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(p.expr))))); // rng() tambien: su resultado se fija en el orden de lectura // un clear() tambien pone en juego el orden de lectura (borra cotas)
 const NO_TV = { win: new Map(), byName: new Map(), names: new Set(), vals: {}, errs: new Map(), dimEnv: new Map() };
 const tvOf = (doc) => (hasDefs(doc) ? textVars(doc) : NO_TV);
@@ -168,6 +175,8 @@ export function varsInfo(doc, exceptId = null) {
   });
   const tv = hasDefs(doc) ? textVars(doc, exceptId).vals : {};
   for (const [n, x] of Object.entries(tv)) out.push({ name: n, text: x.fn ? `${n}(${x.fn.params.join('; ')}) = función` : x.vec ? `${n} = vector de ${x.vec.length}` : x.mat ? `${n} = matriz de ${x.mat.length}×${x.mat[0].length}` : `${n} = ${r3(x.v)}`, kind: 'var' });
+  const ya = new Set(out.map((x) => x.name));
+  for (const [n, x] of Object.entries(EXT ?? {})) if (!ya.has(n) && Number.isFinite(x?.v) && !n.includes('.')) out.push({ name: n, text: `${n} = ${r3(x.pf ? x.v / x.pf : x.v)}${x.pu ? ' ' + x.pu : ''} (hoja)`, kind: 'var' });
   return out;
 }
 // Nombres de las variables definidas en textos (las que alguna definicion valida usa).
@@ -189,8 +198,9 @@ export function setDocDecimal(doc, to, convert = true) {
     for (const t of Object.values(doc.texts || {})) set(t, 'text', (s) => convertCalcText(s, from, to));
     for (const a of Object.values(doc.acts || {})) set(a, 'expr', (s) => convertExpr(s, from, to));
     for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { const v = convertSeries(s, from, to); if (v !== s) n++; return v; });
-    for (const p of pasos3d(doc)) for (const q of ['from', 'to']) set(p, q, (s) => convertExpr(s, from, to));
+    for (const p of pasos3d(doc)) { for (const q of ['from', 'to']) set(p, q, (s) => convertExpr(s, from, to)); if (p.plane) p.plane.origin.forEach((_, i) => set(p.plane.origin, i, (s) => convertExpr(s, from, to))); }
   }
+  for (const c of croquisDe(doc)) n += setDocDecimal(c, to, convert);
   if (to) doc.decimal = to; else delete doc.decimal;
   return n;
 }
@@ -256,7 +266,7 @@ export function textProblems(doc, tid) {
 }
 
 export function textVarErrors(doc, hastaFem = false) {
-  syncUserUnits(doc);
+  if (!EXT) syncUserUnits(doc);
   const ue = [...UDEF_ERR].map(([s, msg]) => ({ key: 'u|' + s + '|' + msg, msg: `${s}: ${msg}` })); // definiciones de unidad que no valen
   const sv = Object.values(doc.texts || {}).some((t) => /solve\s*\(/i.test(String(t.text ?? '')));
   if (!hasDefs(doc) && !sv) return ue;
@@ -267,6 +277,15 @@ export function textVarErrors(doc, hastaFem = false) {
   return out;
 }
 
+// Un nombre de la hoja que cambia, en los modelos 3D: las medidas de sus pasos, sus planos y los croquis que lo leen
+function enPasos3d(doc, old, f) {
+  const en = (o, q) => { if (typeof o[q] === 'string') o[q] = f(o[q]); };
+  for (const p of pasos3d(doc)) { en(p, 'from'); en(p, 'to'); p.plane?.origin.forEach((_, i) => en(p.plane.origin, i)); }
+  for (const c of croquisDe(doc, old)) {
+    for (const k of Object.values(c.cons)) for (const q of ['expr', 'scaleExpr', 'rexpr']) en(k, q);
+    for (const t of Object.values(c.texts || {})) if (calcStmts(t.text).length) t.text = calcSrc(calcParse(t.text).map((tk) => (tk.t === 'math' ? { ...tk, lines: tk.lines.map((l) => l.map((p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: f(p.expr) } : p))) } : tk)));
+  }
+}
 // Cambia el nombre de un punto, linea, circulo, arco, grupo, contorno o relleno (vacio: lo quita) y actualiza las formulas que lo llamaban por el nombre viejo: las cotas, las
 // salidas y definiciones de los textos, los actuadores y las graficas. Sin nombre nuevo, las formulas vuelven a llamarlo por su id. Los programas (%f(x):…) no se
 // tocan solos: un nombre ahi puede ser una variable local; se cuentan para avisar. Devuelve { n: formulas cambiadas, scripts: programas que usan el nombre viejo }.
@@ -283,7 +302,7 @@ export function renameElement(doc, id, raw) {
   for (const k of Object.values(doc.cons)) { if (k.expr) k.expr = swap(k.expr); if (k.scaleExpr) k.scaleExpr = swap(k.scaleExpr); if (k.rexpr) k.rexpr = swap(k.rexpr); }
   for (const a of Object.values(doc.acts || {})) if (typeof a.expr === 'string') a.expr = swap(a.expr);
   for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => (typeof s === 'string' ? swap(s) : s));
-  for (const p of pasos3d(doc)) for (const q of ['from', 'to']) if (typeof p[q] === 'string') p[q] = swap(p[q]);
+  enPasos3d(doc, old, swap);
   const ren = (p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: swap(p.expr) } : p);
   for (const t of Object.values(doc.texts || {})) {
     if (typeof t.text !== 'string') continue;
@@ -374,7 +393,7 @@ export function renameTextVar(doc, old, raw) {
   }
   for (const k of Object.values(doc.cons || {})) { set(k, 'expr'); set(k, 'scaleExpr'); set(k, 'rexpr'); }
   for (const a of Object.values(doc.acts || {})) set(a, 'expr');
-  for (const p of pasos3d(doc)) { set(p, 'from'); set(p, 'to'); }
+  enPasos3d(doc, old, (s) => { const r = rv(s); if (r !== s) n++; return r; });
   for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { if (typeof s !== 'string') return s; const r = renameWord(s, old, to); if (r !== s) n++; return r; });
   return { n, scripts, skipped };
 }
@@ -385,7 +404,7 @@ export function renameDim(doc, id, raw) {
   if (!old || old === name) { k.name = name; return; }
   k.name = name;
   for (const o of Object.values(doc.cons)) { if (o.expr) o.expr = renameInExpr(o.expr, old, name); if (o.scaleExpr) o.scaleExpr = renameInExpr(o.scaleExpr, old, name); if (o.rexpr) o.rexpr = renameInExpr(o.rexpr, old, name); }
-  for (const p of pasos3d(doc)) for (const q of ['from', 'to']) if (typeof p[q] === 'string') p[q] = renameInExpr(p[q], old, name);
+  enPasos3d(doc, old, (s) => renameInExpr(s, old, name));
   // las salidas de los textos («D1=») y los valores de sus variables («x:2*D1») tambien siguen al nombre (los literales `...` no)
   const ren = (p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: renameInExpr(p.expr, old, name) } : p);
   for (const t of Object.values(doc.texts || {})) {
@@ -398,7 +417,7 @@ export function renameDim(doc, id, raw) {
 // toman de su formula. No cambia la geometria (2 cm siguen midiendo 20), solo lo que dice la etiqueta («2 cm»). Devuelve cuantas cambiaron.
 // all: tambien las que ya la tienen (al cambiar el sistema de unidades: «D2*2» toma la unidad habitual del nuevo sistema).
 export function fillDimUnits(doc, all = false) {
-  syncUserUnits(doc);
+  if (!EXT) syncUserUnits(doc);
   let n = 0;
   for (const [id, k] of drivers(doc)) {
     if (!k.expr || (k.du && !all) || k.t === 'ANG' || k.t === 'ANG4') continue;
@@ -432,7 +451,7 @@ export function refreshRatios(doc) {
   return { ok: true };
 }
 export function recompute(doc, omega = 1, hook = null) {
-  syncUserUnits(doc); // las unidades de usuario del dibujo («2'persona») antes de evaluar
+  if (!EXT) syncUserUnits(doc); // un croquis usa las de su hoja; si no, las unidades de usuario del dibujo («2'persona») antes de evaluar
   for (const [, k] of drivers(doc)) if (k.t === 'ANG' && k.expr && k.cur === undefined) initAngle(doc, k); // las angulares con formula usan valor continuo
   refScales(doc); // las de solo lectura con escala con formula («Escala: eF») siguen a sus variables
   const dr = drivers(doc), byName = new Map(named(doc).map(([id, k]) => [k.name, id])), f = dr.filter(([, k]) => k.expr);

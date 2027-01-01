@@ -1,7 +1,7 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { cuerpos3d, receta3d, firma3d, salida3d, fallo3d, valor3d, version3d, formulas3d } from './modelo3d.js';
+import { cuerpos3d, receta3d, firma3d, salida3d, fallo3d, valor3d, version3d, formulas3d, sueltos3d, croquis3d } from './modelo3d.js';
 import { firmaDe } from './nucleo3d.js';
 import { haySalidaFem, leerFem, salidaDe, estadoFem, falloFem, firmaFem, resultadoFem, conMotor, enPausaFem, ultimaFem, PROPIOS } from './femresult.js';
 import { compilarFem } from './femcompila.js';
@@ -535,7 +535,7 @@ const DYN_CALL = /\b(?:eval|str2num|typeof|isa|solve|point|line|circle|arc|ellip
 const ID_READ = () => /\b[plcaestgk]\d+\b/g;
 export function slimDims(events, dimVars, exists = null) {
   // el texto que se calcula (no los ids de los textos ni sus posiciones): una biblioteca insertada cuenta como lectura que no se ve
-  const src = events.map((e) => (e.kind === 'm3' ? e.modelo.steps.flatMap(formulas3d).join(' ') : e.lib ? 'eval(' : [e.expr, e.name, e.params && e.params.join(' '), e.fvars && JSON.stringify(e.fvars), e.bnames && JSON.stringify(e.bnames)].filter(Boolean).join(' '))).join(' ; ');
+  const src = events.map((e) => (e.kind === 'm3' ? e.modelo.steps.flatMap((p) => formulas3d(e.modelo, p)).join(' ') : e.lib ? 'eval(' : [e.expr, e.name, e.params && e.params.join(' '), e.fvars && JSON.stringify(e.fvars), e.bnames && JSON.stringify(e.bnames)].filter(Boolean).join(' '))).join(' ; ');
   if (DYN_CALL.test(src) || (exists ? (src.match(ID_READ()) || []).some(exists) : ID_READ().test(src))) return dimVars;
   const out = {};
   // «ini.x» cuenta si el texto nombra «ini» (aunque sea solo, sin la propiedad: un elemento puede llegar por su nombre a una funcion propia)
@@ -755,6 +755,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const formulaStores = new Map(); // «T_(k)::expr»: los elementos (texto) de cada vector de formulas armado asi, para agregar el siguiente
   st.solicitudes = new Map();
   st.cuerpos = new Map(); // cuerpo 3D -> { m, receta, firma, clave } o { m, error }: lo que se pide al núcleo (ventana3d.js)
+  st.ext3d = new Map(); st.croquis = []; // modelo -> las variables que ve su ventana; croquis sueltos: { m, id, doc, plano } o { m, id, error }
   st.models = new Map(); // variable que guarda un FEModel(…) (modelo.js) -> las variables que veia su definicion
   const esperandoFem = st.esperandoFem = new Set();
   const failed = new Set(); // nombres cuya definicion mas reciente en el orden de lectura fallo (quedan sin definir)
@@ -768,7 +769,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   // Esta clave solo decide si hay que volver a comparar el modelo, nunca si hay que resolver.
   const geometriaFem = events.some(e => e.kind === 'def' && (e.pasos || /^\s*femsolve\s*\(/.test(e.expr))) && (enPausaFem() ? 'pausa' : [doc.pts, doc.cons, doc.lines, doc.circles,
     doc.arcs, doc.ellipses, doc.splines, doc.hatches, doc.grps, doc.ctrs, doc.texts]);
-  const base0 = JSON.stringify([geometriaFem, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && (e.pasos || hasModelo(e.expr))) ? vecNames(doc) : 0, events.some((e) => e.kind === 'm3') ? [version3d(), doc.salida3d, doc.mmu] : 0]), key = Array.isArray(geometriaFem) ? JSON.stringify(estadoFem(doc)) + base0 : base0; // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
+  const base0 = JSON.stringify([geometriaFem, evJson, slimDims(events, dimVars, (n) => ELEM_COLS.some((c) => doc[c] && n in doc[c])), [...dimNames], listNames(), angleRad(), emptyIsStr(), opt, unitsVersion(), dataVersion(), symVersion(), events.some((e) => e.kind === 'def' && (e.pasos || hasModelo(e.expr))) ? vecNames(doc) : 0, events.some((e) => e.kind === 'm3') ? [version3d(), doc.salida3d, doc.mmu, doc.cuerpos3d] : 0]), key = Array.isArray(geometriaFem) ? JSON.stringify(estadoFem(doc)) + base0 : base0; // dataVersion: lo que lee rfile; symVersion: cambia al terminar de cargar el motor simbolico
   if (memo.has(key) && (!genActive() || memo.get(key).genLog)) { const hit = memo.get(key); memo.delete(key); memo.set(key, hit); if (genActive()) genReplay(hit.genLog); return hit; } // con el dibujo generado activo, solo vale lo calculado con el (genLog: lo que le pidio al recolector, que se repite)
   // // (se vuelve a poner al final: el que menos se usa sale primero) // las mismas definiciones, posiciones y cotas: el mismo resultado (salvo en la regeneracion, que debe ejecutar las llamadas)
   rngReset(); // rand, randn, randi: la misma secuencia en cada calculo del dibujo (ver expr.js)
@@ -800,7 +801,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   }
   for (const [n, es] of open) { st.openEnd.add(n); if (dimNames.has(n)) for (const d of es) if (!d.freed) d.why = `«${n}» ya es el nombre de una cota: para usarlo antes en un texto, bórralo con clear(${n}) más abajo`; }
   for (const d of defs) if (!d.why) st.names.add(d.name);
-  for (const e of events) if (e.kind === 'm3') for (const p of cuerpos3d(e.modelo)) for (const n of [p.body, `${p.body}.vol`, `${p.body}.area`]) { st.names.add(n); st.byName.set(n, [{ name: n, expr: `${p.from}+${p.to}` }]); } // también antes de calcularla: una cota que lee su volumen no pierde su fórmula al abrir
+  for (const e of events) if (e.kind === 'm3') for (const p of cuerpos3d(e.modelo)) for (const n of [p.body, `${p.body}.vol`, `${p.body}.area`]) { st.names.add(n); st.byName.set(n, formulas3d(e.modelo, p).map((expr) => ({ name: n, expr }))); } // también antes de calcularla: una cota que lee su volumen no pierde su fórmula al abrir
   st.defs = defs;
   const genKeys = new Map(); // variable -> sus propiedades (p2.x, s1.L…) cuando guarda un objeto que dibuja (ver genProps en expr.js)
   const cur = { ...dimVars }, env = st.vals; // cur: lo que ve una expresion en este punto de la lectura (cotas + variables de texto)
@@ -909,16 +910,21 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   }
   // Los cuerpos de un modelo 3D, en el lugar de su ventana principal. El sólido llega después: mientras tanto esperan, como un femsolve
   const leeCuerpos = ({ m, modelo }) => {
+    st.ext3d.set(m, { ...cur }); // lo que ven sus croquis
+    for (const s of sueltos3d(modelo)) { let c; try { c = croquis3d(doc, s, cur); } catch (err) { c = { id: s.id, error: hint(err.message) }; } st.croquis.push({ m, ...c }); }
     for (const { body: n } of cuerpos3d(modelo)) {
       for (const k of genKeys.get(n) ?? []) { delete env[k]; delete cur[k]; } genKeys.delete(n);
       let val = null;
       try {
         const mal = check({ name: n }) ?? (st.cuerpos.has(n) ? `Ya hay otro cuerpo llamado «${n}».` : n in dimVars && !hid.has(n) ? `«${n}» ya es el nombre de una cota.` : null); if (mal) falla3(mal);
-        const receta = receta3d(doc, modelo, n, cur), clave = firmaDe(receta), firma = firma3d(clave), s = salida3d(doc, firma);
-        st.cuerpos.set(n, { m, receta, firma, clave });
-        if (s) val = valor3d(doc, s); else if (fallo3d(firma)) falla3(fallo3d(firma)); else val = { str: '…', pendienteFem: true };
+        if (doc.cuerpos3d) val = doc.cuerpos3d[n] ? valor3d(doc, doc.cuerpos3d[n]) : { str: '…', pendienteFem: true }; // la copia de un worker: sin solver, las piezas vienen medidas
+        else {
+          const receta = receta3d(doc, modelo, n, cur), clave = firmaDe(receta), firma = firma3d(clave), s = salida3d(doc, firma);
+          st.cuerpos.set(n, { m, receta, firma, clave });
+          if (s) val = valor3d(doc, s); else if (fallo3d(firma)) falla3(fallo3d(firma)); else val = { str: '…', pendienteFem: true };
+        }
       } catch (err) { // la pieza puede depender de un femsolve o de otro cuerpo que todavía no llega
-        const espera = esperandoFem.size > 0 && cuerpos3d(modelo).some((p) => p.body === n && esperaA(esperandoFem, `${p.from}+${p.to}`));
+        const espera = esperandoFem.size > 0 && cuerpos3d(modelo).some((p) => p.body === n && formulas3d(modelo, p).some((f) => esperaA(esperandoFem, f)));
         if (!st.cuerpos.get(n)?.receta) { if (!st.cuerpos.has(n)) st.cuerpos.set(n, { m, espera, error: hint(err.message) }); }
         if (espera) val = { str: '…', pendienteFem: true }; else { st.errs.set(n, `«${n}»: ${hint(err.message)}`); failed.add(n); delete env[n]; delete cur[n]; }
       }

@@ -11,7 +11,10 @@
 // El número de una cara cambia al rehacer el sólido. Por eso cada una lleva de dónde salió: «s1.l1» es la que barre la línea l1 en el paso s1,
 // «s1.base» y «s1.tapa» son las de los extremos. Una booleana dice en qué quedó cada cara (Modified, IsDeleted) y la procedencia pasa a esas.
 const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const PLANOS = { frontal: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, 1] }, superior: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0] }, lateral: { o: [0, 0, 0], x: [0, 1, 0], y: [0, 0, 1] } };
+// Los tres planos, con y hacia arriba: el frontal es la hoja 2D. Cada uno se mira desde el lado positivo de su eje, hacia donde crece una extrusión
+export const PLANOS = { frontal: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0] }, superior: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1] }, lateral: { o: [0, 0, 0], x: [0, 0, -1], y: [0, 1, 0] } };
+// El nombre del plano al que es paralelo uno guardado, o null
+export const baseDe = (plano) => Object.keys(PLANOS).find((b) => String(PLANOS[b].x) === String(plano.x) && String(PLANOS[b].y) === String(plano.y)) ?? null;
 const HASH = 2147483647;
 const VUELTA = 2 * Math.PI, MIN = 1e-7;
 
@@ -55,7 +58,7 @@ export function construye(OC, g, receta) {
   const dame = (id) => cuerpos.get(id) ?? (() => { throw Error(`El paso «${id}» no existe o va después.`); })();
 
   function barre(p) {
-    const { o, x, y } = p.plano ?? PLANOS.superior, n = cruz(x, y), de = p.op === 'extruir' ? p.de ?? 0 : 0;
+    const { o, x, y } = p.plano ?? PLANOS.frontal, n = cruz(x, y), de = p.op === 'extruir' ? p.de ?? 0 : 0;
     const en = ([u, v]) => o.map((c, i) => c + u * x[i] + v * y[i] + de * n[i]);
     const ang = p.op === 'girar' && Math.abs(Math.abs(p.ang ?? VUELTA) - VUELTA) > 1e-9 ? p.ang : null; // null: la vuelta completa
     if (ang != null && !(Math.abs(ang) > MIN && Math.abs(ang) < VUELTA)) throw Error('El ángulo de giro debe ser distinto de cero y de una vuelta como máximo.');

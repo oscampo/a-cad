@@ -297,20 +297,60 @@ La tabla no se exporta a SVG ni PDF (sale en PNG), y no hay edición de una celd
 
 ## Ventana 3D
 
-La herramienta **Ventana 3D** ![Ventana 3D](icons/win3d.svg) (junto a la tabla) pone un sólido en la hoja. Por ahora es un cilindro de ejemplo, con su altura por fórmula. Todavía no se puede dibujar otra forma.
+La herramienta **Ventana 3D** ![Ventana 3D](icons/win3d.svg) está en el botón **3D**, al final de la barra. Pone en la hoja una ventana vacía con tres planos. En ellos dibujas croquis, y de los croquis salen las piezas.
 
-- **Insertar**: toca donde va su esquina superior izquierda.
-- **Girar**: selecciona la ventana y arrastra dentro de ella, con un dedo o con el ratón.
+### Hacer una pieza
+
+1. Inserta la ventana: toca donde va su esquina superior izquierda.
+2. Toca un plano para elegirlo. Tócalo otra vez para dibujar en él.
+3. Dibuja el croquis con las herramientas de la hoja y ponle un relleno.
+4. Toca **Extruir…**, escribe hasta dónde llega y acepta.
+
+El eje y va hacia arriba. El plano frontal es (x, y), el superior es (x, z) y el lateral es (z, y). Al girar, los planos cambian de lado para quedar detrás de la pieza.
+
+### Mover y mirar
+
+Primero selecciona la ventana, con un toque.
+
+- **Girar**: arrastra dentro de ella, con un dedo o con el ratón.
 - **Acercar**: con dos dedos dentro de la ventana, o con la rueda. Con dos dedos también se corre la pieza.
-- **Mover**: arrastra la tira de arriba, la que lleva el nombre.
+- **Mover**: arrastra la tira de arriba.
 - **Cambiar el tamaño**: arrastra una esquina o un lado.
-- **Propiedades**: con doble toque cambias el nombre y la altura, ajustas la vista o eliminas la ventana.
+- **Elegir**: toca un plano, un croquis o una pieza. Otro toque lo abre para editarlo. **Borrar** quita lo elegido.
+- **Propiedades**: con doble toque en la tira ves todo lo que contiene, empiezas un croquis en un plano paralelo, ajustas la vista o eliminas la ventana.
 
-**Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo.
+Los planos se ven cuando la ventana está seleccionada o vacía. **Mostrar siempre los planos** los deja fijos, también al imprimir.
+
+El grupo **3D** del [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos) tiene cada ventana con sus croquis y sus piezas. Desde ahí también se eligen, editan y borran.
+
+### Croquis
+
+Un croquis es un dibujo 2D aparte, visto de frente.
+
+- Se dibuja con las mismas herramientas de la hoja: líneas, círculos, restricciones y cotas.
+- Los ejes de color dicen hacia dónde está cada dirección. Lo que ya hay en la ventana se ve tenue detrás.
+- **Aceptar** vuelve a la hoja y guarda los cambios. **Cancelar** lo deja como estaba. **Extruir…** acepta y pide la altura.
+- Dentro del croquis, Deshacer actúa solo en él. Ya en la hoja, un solo Deshacer quita toda la edición.
+- Un croquis que todavía no tiene pieza se ve en naranja en la ventana.
+
+Las cotas del croquis aceptan variables de la hoja, como `2*D`, si están antes de la ventana. Al cambiar `D` en la hoja cambia la pieza. Si el croquis tiene una cota con el mismo nombre, usa la suya.
+
+Cada plano se puede correr: `y = 20` pone el croquis del plano superior a esa altura. También acepta fórmulas.
+
+### Extrusión
+
+**Extrusión…** ![Extrusión](icons/extrude.svg) da altura a un croquis, en la dirección del eje que atraviesa su plano.
+
+- Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero.
+- Con **Solo las líneas** sale una superficie, sin volumen. Las líneas deben formar una sola cadena, abierta o cerrada.
+
+**Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo. Un valor negativo va hacia el otro lado del plano.
+
+Una ventana puede tener varias piezas, cada una con su nombre. Por ahora no se pueden unir ni restar.
 
 ### El volumen en la hoja
 
-La pieza es una variable con el nombre de la ventana. `$Cilindro.vol=$` muestra su volumen y `$Cilindro.area=$`, el área de todas sus caras. Sirven en cualquier fórmula, por ejemplo `$m:ρ*Cilindro.vol$`.
+Cada pieza es una variable con su nombre. `$Cilindro.vol=$` muestra su volumen y `$Cilindro.area=$`, el área de todas sus caras. Sirven en cualquier fórmula, por ejemplo `$m:ρ*Cilindro.vol$`.
 
 El orden de lectura cuenta: lo que usa la ventana va antes de ella, y lo que usa la pieza, después. Mientras la pieza se calcula se ve «…».
 

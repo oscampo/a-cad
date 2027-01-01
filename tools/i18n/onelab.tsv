@@ -398,7 +398,6 @@ Hasta	To
 Ventana 3D: toca donde va su esquina superior izquierda. Lo que esté más abajo puede usar el volumen y el área de la pieza.	3D window: tap where its top-left corner goes. Anything below it can use the volume and area of the part.
 Espera a que termine la pieza de la ventana 3D	Wait for the part in the 3D window to finish
 Ventana 3D: toca donde va su esquina superior izquierda; muestra un sólido y da su volumen y su área a las fórmulas	3D window: tap where its top-left corner goes; it shows a solid and gives its volume and area to the formulas
-Arrastra dentro para girar la pieza, y por la tira de arriba para mover la ventana. Con doble toque cambias su nombre y su altura.	Drag inside to rotate the part, and drag the top strip to move the window. Double-tap to change its name and height.
 «{0}» debe ser un número.	“{0}” must be a number.
 «{0}» debe ser una longitud.	“{0}” must be a length.
 El relleno de esta extrusión ya no está en el croquis.	The fill of this extrusion is no longer in the sketch.
@@ -411,3 +410,52 @@ Ya hay otro cuerpo llamado «{0}».	There is already another body named “{0}�
 La pieza depende de su propio resultado: una de sus medidas usa su volumen o su área. Deja esa medida con un número.	The part depends on its own result: one of its measurements uses its volume or area. Set that measurement to a number.
 Preparando la pieza…	Preparing the part…
 Superficie	Surface
+Pieza	Part
+Croquis	Sketch
+Croquis nuevo	New sketch
+Aceptar croquis	Accept sketch
+Eliminar ventana	Delete window
+Plano del croquis nuevo	Plane of the new sketch
+Plano superior (x, y)	Top plane (x, y)
+Plano frontal (x, z)	Front plane (x, z)
+Plano lateral (y, z)	Side plane (y, z)
+plano superior	top plane
+plano frontal	front plane
+plano lateral	side plane
+otro plano	another plane
+¿Descartar los cambios del croquis?	Discard the changes to the sketch?
+Una ventana 3D va en la hoja, no dentro de un croquis	A 3D window goes on the sheet, not inside a sketch
+El croquis no se puede resolver con estas medidas.	The sketch cannot be solved with these measurements.
+Arrastra dentro para girar la pieza, y por la tira de arriba para mover la ventana. Con doble toque cambias sus medidas y sus croquis.	Drag inside to rotate the part, and drag the top strip to move the window. Double-tap to change its measurements and sketches.
+Extruir…	Extrude…
+Plano frontal (x, y)	Front plane (x, y)
+Plano superior (x, z)	Top plane (x, z)
+Plano lateral (z, y)	Side plane (z, y)
+Mostrar siempre los planos	Always show the planes
+Si no, solo se ven cuando la ventana está seleccionada o vacía.	Otherwise they only show when the window is selected or empty.
+Un número distinto de cero lo pone en un plano paralelo. También acepta una fórmula, por ejemplo 2*D.	A number other than zero puts it on a parallel plane. It also accepts a formula, for example 2*D.
+Extrusión	Extrusion
+Extrusión…	Extrusion…
+Las medidas van desde el plano del croquis. Admiten variables que estén antes de la ventana, por ejemplo 2*D.	The measurements start at the plane of the sketch. They accept variables that come before the window, for example 2*D.
+Dibujar croquis	Draw sketch
+Ventana 3D: toca donde va su esquina superior izquierda. Lo que esté más abajo puede usar el volumen y el área de sus piezas.	3D window: tap where its top-left corner goes. Anything below it can use the volume and area of its parts.
+Ventana 3D: toca donde va su esquina superior izquierda. Luego toca uno de sus planos para dibujar	3D window: tap where its top-left corner goes. Then tap one of its planes to draw
+Extrusión: da altura a un croquis de la ventana 3D	Extrusion: gives height to a sketch of the 3D window
+Arrastra dentro para girar, o la tira de arriba para mover la ventana	Drag inside to rotate, or the top strip to move the window
+Toca un plano para dibujar	Tap a plane to draw
+toca otra vez para dibujar	tap again to draw
+toca otra vez para editar	tap again to edit
+También se borra la pieza que sale de este croquis:	The part made from this sketch is also deleted:
+Hay fórmulas de la hoja que usan:	Formulas on the sheet use:
+¿Borrar de todos modos?	Delete anyway?
+Dibuja algo en el croquis para poder extruirlo	Draw something in the sketch to be able to extrude it
+Selecciona primero la ventana 3D	Select the 3D window first
+Inserta primero una ventana 3D y dibuja en uno de sus planos	First insert a 3D window and draw on one of its planes
+Toca uno de los planos de la ventana para dibujar el croquis que vas a extruir	Tap one of the planes of the window to draw the sketch you will extrude
+Da un sólido, con volumen.	Makes a solid, with volume.
+Da una superficie, sin volumen. Para un sólido, el croquis necesita un relleno.	Makes a surface, without volume. For a solid, the sketch needs a fill.
+Solo las líneas	Only the lines
+Escribe hasta dónde llega la extrusión.	Enter how far the extrusion goes.
+Sin relleno, las líneas del croquis deben formar una sola cadena.	Without a fill, the lines of the sketch must form a single chain.
+El croquis no tiene líneas para extruir.	The sketch has no lines to extrude.
+Extrusión · de {0} a {1} · Croquis {2}	Extrusion · from {0} to {1} · Sketch {2}

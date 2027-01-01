@@ -33,6 +33,7 @@ Si no encuentras un botón, toca su ícono en la ayuda. La ayuda se cierra, el d
 | [Copiar y pegar](#copiar-y-pegar) | Copiar y Pegar |
 | [Actuadores y simulación](#actuadores-y-simulación) | Actuador MR, Actuador ML, Gráfica y Simulación |
 | [Archivo](#archivo) | Guardar, abrir, GitHub, insertar, datos y exportar |
+| [3D](#3d) | Ventana 3D y Extrusión |
 
 ## Seleccionar
 
@@ -101,7 +102,6 @@ Ver [Copiar / Pegar](03-seleccionar-y-editar.md#copiar--pegar).
 - ![Actuador lineal](icons/act-l.svg) **Actuador ML**: ver [ML (lineal)](09-simulaciones-graficas.md#ml-lineal).
 - ![Gráfica](icons/graph.svg) **Gráfica**: ver [Gráficas](09-simulaciones-graficas.md#gráficas).
 - ![Tabla](icons/table.svg) **Tabla**: toca donde va su esquina superior izquierda y escribe la expresión de los datos (por ejemplo `calendar(2026)`); la cabecera, las columnas de etiquetas y el pie son entradas aparte y opcionales. Una celda que guarda una matriz se dibuja como sub-tabla con el estilo de su celda.
-- ![Ventana 3D](icons/win3d.svg) **Ventana 3D**: toca donde va su esquina superior izquierda. Muestra un sólido que se gira con el dedo y da su volumen y su área a las fórmulas. Ver [Ventana 3D](09-simulaciones-graficas.md#ventana-3d).
 - ![Simulación](icons/play.svg) **Simulación**: ver [Simulación](09-simulaciones-graficas.md#simulación).
 
 ## Archivo
@@ -119,3 +119,8 @@ El desplegable está ordenado en secciones:
 ---
 
 [← 1. Empezar](01-empezar.md) · [Índice](README.md) · [2. Dibujar →](02-dibujar.md)
+
+## 3D
+
+- ![Ventana 3D](icons/win3d.svg) **Ventana 3D**: toca donde va su esquina superior izquierda. Luego toca uno de sus tres planos para dibujar en él. Ver [Ventana 3D](09-simulaciones-graficas.md#ventana-3d).
+- ![Extrusión](icons/extrude.svg) **Extrusión…**: da altura a un croquis de la ventana 3D. Con relleno sale un sólido y sin él, una superficie. Es una acción. Ver [Extrusión](09-simulaciones-graficas.md#extrusión).
