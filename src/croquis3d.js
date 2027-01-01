@@ -3,7 +3,7 @@
 // modelo3d.js no lo importa y los workers de las gráficas reciben las piezas ya medidas.
 import { settle, conExternas } from './params.js';
 import { solve } from './solver.js';
-import { usaResolver, formulasCroquis, pasoNuevo, arribaDe, cara3d, esTrazo } from './modelo3d.js';
+import { usaResolver, formulasCroquis, pasoNuevo, arribaDe, cara3d, esTrazo, pasoDeParte } from './modelo3d.js';
 import { newDoc, addPoint, arcOf, isHidden, splinePolyline, ellipsePolyline } from './model.js';
 import { ID_LIKE, setNames } from './names.js';
 import { elementNames } from './geo.js';
@@ -57,7 +57,7 @@ export const distanciaDe = (plano) => (plano.face ? plano.offset ?? '0' : plano.
 // El número con que se muestra: su lugar entre los croquis del modelo
 export const numeroDe = (modelo, id) => modelo.steps.filter((p) => p.type === 'sketch').findIndex((p) => p.id === id) + 1;
 // El plano de un croquis nuevo en una cara de un cuerpo. Da un error si la cara es curva
-export const planoEnCara = (hoja, modelo, paso, id, vars) => ({ face: id, on: paso.id, up: arribaDe(cara3d(hoja, modelo, paso, id, vars).n), offset: '0' });
+export const planoEnCara = (hoja, modelo, paso, id, vars) => { const p = pasoDeParte(modelo, id) ?? paso; return { face: id, on: p.id, up: arribaDe(cara3d(hoja, modelo, p, id, vars).n), offset: '0' }; }; // la cara puede ser de una operación de la pieza
 // Un croquis vacío, con su origen como punto fijo. base: uno de los tres planos, o el plano mismo. Devuelve su id
 export function agregaCroquis(hoja, modelo, base, distancia) {
   const id = pasoNuevo(modelo);

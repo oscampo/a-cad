@@ -5,9 +5,11 @@
 // Un paso es { id, type: 'sketch', plane, doc } (doc: un dibujo como el de la hoja) o
 // (plane = { origin, x, y }, o { face: 's2.top', on: 's2', up, offset }: una cara plana del paso on. Sigue a la pieza, y su origen es el del modelo proyectado en ella)
 // (sus cotas pueden leer las variables de la hoja que están antes de la ventana: croquis3d.js)
-//             { id, type: 'extrude', body, sketch, region, from, to, op: 'new', names } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
+//             { id, type: 'extrude', body, sketch, region, from, to, op, names } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
+// op: 'new' hace el cuerpo body. 'join', 'cut' y 'common' le unen, le restan o le dejan solo lo que tiene en común con esta extrusión, en el orden de los pasos.
+// La identidad de una cara no cambia con las operaciones: «s2.top» sigue siéndolo con un agujero, y las del agujero son las del paso que lo hizo, «s4.c3»
 // Las caras y las aristas no se guardan: salen de la pieza. Se guarda su nombre. El de una cara lateral es el de su línea en el croquis y el de una arista
-// lateral, el de su punto; los demás van en names = { 's2.top': 'Tapa', 's2.l1|s2.top': 'Filo' } (cómo se identifican: solido.js).
+// lateral, el de su punto; los demás van en names del paso que hace el cuerpo = { 's2.top': 'Tapa', 's2.l1|s2.top': 'Filo' } (cómo se identifican: solido.js).
 // doc.salida3d = { firma: { dim, vol, area, caras, aristas } } guarda los números del núcleo, en mm, para leerlos sin volver a calcular.
 import { nextId, hatchLoops, arcOf } from './model.js';
 import { evalExpr, normName } from './expr.js';
@@ -37,7 +39,11 @@ export function formulas3d(modelo, paso, vistos = new Set([paso.id])) {
 }
 let resolver = (hoja, croquis) => croquis; // lo pone croquis3d.js, que lleva el solver
 export const usaResolver = (f) => { resolver = f; };
-export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body);
+export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body && (p.op ?? 'new') === 'new'); // el paso que hace cada cuerpo
+export const pasosDe = (modelo, body) => (modelo?.steps ?? []).filter((p) => p.body === body); // ese y sus operaciones, en orden
+export const OPS = { join: 'unir', cut: 'restar', common: 'cortar' };
+// De qué depende un cuerpo: todos sus pasos
+export const formulasCuerpo = (modelo, paso) => [...new Set(pasosDe(modelo, paso.body).flatMap((p) => formulas3d(modelo, p)))];
 export const firma3d = (firma) => 's2/' + sigOf(firma); // de la firma completa de una receta (firmaDe). s2: cambia si cambia cómo se construye o se mide
 
 export const pasoNuevo = (modelo) => { let i = 1; while (modelo.steps.some((p) => p.id === 's' + i)) i++; return 's' + i; };
@@ -49,8 +55,8 @@ export function agregaVentana3d(doc, { x, y, w, h }) {
   return v;
 }
 // Extruye un croquis: un relleno da un sólido; sin relleno (region null), sus líneas dan una superficie. Devuelve el id del paso
-export function agregaExtrusion(modelo, { body, sketch, region = null, from = '0', to }) {
-  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'extrude', body, sketch, region, from, to, op: 'new' }); return id;
+export function agregaExtrusion(modelo, { body, sketch, region = null, from = '0', to, op = 'new' }) {
+  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'extrude', body, sketch, region, from, to, op }); return id;
 }
 // El nombre que se propone para un cuerpo. ocupado: los que ya usa la hoja
 export function nombreCuerpo(croquis, region, ocupado = () => false) {
@@ -58,13 +64,22 @@ export function nombreCuerpo(croquis, region, ocupado = () => false) {
   let n = base; for (let i = 2; ocupado(n); i++) n = base + i;
   return n;
 }
-// Los pasos que salen de uno: las piezas de un croquis y los croquis dibujados en una cara de una pieza, y así sucesivamente
+// Un paso cambia de operación: hace un cuerpo nuevo (body: su nombre) o pasa a ser una operación de otro. Los nombres de sus caras van con él
+export function cambiaOp3d(modelo, paso, op, body) {
+  if (op === (paso.op ?? 'new') && body === paso.body) return;
+  const de = cuerpos3d(modelo).find((p) => p.body === paso.body), suyos = Object.entries(de?.names ?? {}).filter(([id]) => id.split('|').every((x) => x.startsWith(paso.id + '.')));
+  for (const [id] of suyos) delete de.names[id]; if (de?.names && !Object.keys(de.names).length) delete de.names;
+  paso.op = op; paso.body = body; const a = cuerpos3d(modelo).find((p) => p.body === body); if (a && suyos.length) a.names = { ...a.names, ...Object.fromEntries(suyos) };
+}
+// Los pasos que salen de uno: las piezas de un croquis, las operaciones de una pieza y los croquis dibujados en una de sus caras, y así sucesivamente
 export function dependen3d(modelo, id) {
-  const s = new Set([id]); let n; do { n = s.size; for (const p of modelo.steps) if (s.has(p.sketch) || s.has(p.plane?.on)) s.add(p.id); } while (s.size > n);
+  const s = new Set([id]); let n; do { n = s.size; for (const p of modelo.steps) if (s.has(p.sketch) || s.has(p.plane?.on) || (p.body && cuerpos3d(modelo).some((q) => q.body === p.body && s.has(q.id)))) s.add(p.id); } while (s.size > n);
   s.delete(id); return s;
 }
 // Quita un paso y los que salen de él
-export function quitaPaso3d(modelo, id) { const s = dependen3d(modelo, id); modelo.steps = modelo.steps.filter((p) => p.id !== id && !s.has(p.id)); }
+export function quitaPaso3d(modelo, id) { const s = dependen3d(modelo, id); modelo.steps = modelo.steps.filter((p) => p.id !== id && !s.has(p.id));
+  for (const p of modelo.steps) for (const q of Object.keys(p.names ?? {})) if (q.split('|').some((x) => !modelo.steps.some((t) => x.startsWith(t.id + '.')))) { delete p.names[q]; if (!Object.keys(p.names).length) delete p.names; }
+}
 // Borra la ventana y, con la principal, su modelo y las demás vistas
 export function quitaVentana3d(doc, id) {
   const v = doc.windows3d?.[id]; if (!v) return;
@@ -142,10 +157,14 @@ function caraPlana({ perfil, plano: { o, x, y }, de, a }, el) {
 // Hacia dónde va la vertical de un croquis en una cara. Se elige al crearlo y se guarda: así no da un salto cuando una cara inclinada pasa por la horizontal
 export const arribaDe = (n) => (Math.abs(n[1]) > 0.7 ? [0, 0, n[1] > 0 ? -1 : 1] : [0, 1, 0]);
 const limpio = (v) => v.map((q) => { const r = Math.round(q); return Math.abs(q - r) < 1e-12 ? r + 0 : q; });
+// Un croquis en una cara de otro, y con aristas de ese otro, pide el mismo paso varias veces, y cada uno los de abajo: con cada nivel serían el doble o el triple.
+// Mientras se responde una consulta, cada paso se calcula una sola vez
+let memo = null;
+function conMemo(f) { if (memo) return f(); memo = new Map(); try { return f(); } finally { memo = null; } }
 // La cara de un cuerpo por su id, o un error si es curva o no está
 export function cara3d(doc, modelo, paso, id, vars, vistos = new Set()) {
   const s = modelo.steps.find((p) => p.id === paso?.sketch); if (!s) falla('La cara de este croquis ya no está en la pieza.');
-  return caraPlana(pasoReceta(doc, modelo, paso, s, vars, vistos), id.split('.')[1]);
+  return conMemo(() => { const c = caraPlana(pasoReceta(doc, modelo, paso, s, vars, vistos), id.split('.')[1]); return paso.op === 'cut' ? { ...c, n: c.n.map((q) => -q) } : c; }); // en un corte el material queda del otro lado
 }
 // El plano de un croquis, en milímetros: un origen y dos direcciones
 export function plano3d(doc, modelo, s, vars, vistos = new Set()) {
@@ -160,7 +179,8 @@ export function plano3d(doc, modelo, s, vars, vistos = new Set()) {
 export const sueltos3d = (modelo) => (modelo.steps ?? []).filter((p) => p.type === 'sketch' && !modelo.steps.some((q) => q.sketch === p.id));
 // El croquis con las aristas de otras piezas en su lugar de hoy, todavía sin resolver. Solo ve las piezas de los pasos anteriores, así no hay vueltas.
 // todas: con las que podría usar, para editarlo. Una pieza con un error se salta si no se usa
-export function conAristas(doc, modelo, s, vars, { vistos = new Set(), todas = false } = {}) {
+export const conAristas = (doc, modelo, s, vars, opc = {}) => conMemo(() => ponSusAristas(doc, modelo, s, vars, opc));
+function ponSusAristas(doc, modelo, s, vars, { vistos = new Set(), todas = false }) {
   const usa = pasosDeAristas(s.doc); if (!todas && !usa.size) return { d: s.doc, malas: 0, cerca: new Set() };
   if (vistos.has(s.id)) falla('Este croquis usa una arista de una pieza que sale de él mismo.');
   const v = new Set([...vistos, s.id]), d = structuredClone(s.doc), antes = modelo.steps.slice(0, modelo.steps.indexOf(s)), recetas = [];
@@ -169,25 +189,28 @@ export function conAristas(doc, modelo, s, vars, { vistos = new Set(), todas = f
   return { malas: ponAristas(d, pr, todas), d, cerca: new Set(aristasDe(d).filter(([c, , e]) => (c === 'pts' ? pr.pts : pr.cur).get(e.de3d)?.z < 1e-6).map(([, id]) => id)) }; // cerca: las que están en la cara o en el plano, y no detrás
 }
 const suDoc = (doc, modelo, s, vars, vistos) => resolver(doc, conAristas(doc, modelo, s, vars, { vistos }).d, vars);
-export const croquis3d = (doc, modelo, s, vars) => ({ id: s.id, doc: suDoc(doc, modelo, s, vars), plano: plano3d(doc, modelo, s, vars) });
+export const croquis3d = (doc, modelo, s, vars) => conMemo(() => ({ id: s.id, doc: suDoc(doc, modelo, s, vars), plano: plano3d(doc, modelo, s, vars) }));
 // Una extrusión en milímetros y sin fórmulas
 function pasoReceta(doc, modelo, p, s, vars, vistos) {
+  if (memo?.has(p)) return memo.get(p);
   const de = largo(p.from ?? '0', vars, doc), a = largo(p.to, vars, doc);
   if (Math.abs(a - de) < 1e-7) falla('La altura de la extrusión no puede ser cero.');
-  return { id: p.id, op: 'extruir', perfil: perfil(suDoc(doc, modelo, s, vars, vistos), p.region), plano: plano3d(doc, modelo, s, vars, vistos), de, a };
+  const r = { id: p.id, op: 'extruir', perfil: perfil(suDoc(doc, modelo, s, vars, vistos), p.region), plano: plano3d(doc, modelo, s, vars, vistos), de, a };
+  memo?.set(p, r); return r;
 }
 
 // Lo que recibe el núcleo para hacer un cuerpo: todo en milímetros y sin fórmulas. vars: lo que ve la hoja en el lugar de la ventana principal
-export function receta3d(doc, modelo, body, vars) {
-  const pasos = [], por = Object.fromEntries((modelo.steps ?? []).map((p) => [p.id, p]));
-  for (const p of cuerpos3d(modelo)) {
-    if (p.type !== 'extrude' || p.op !== 'new') falla('Este paso se hizo con una versión más nueva de A-CAD.');
-    const s = por[p.sketch]; if (s?.type !== 'sketch') falla('Falta el croquis de esta extrusión.');
-    if (p.body !== body) continue;
+export const receta3d = (doc, modelo, body, vars) => conMemo(() => {
+  const pasos = []; let ver = null;
+  for (const p of pasosDe(modelo, body)) {
+    const op = p.op ?? 'new'; if (p.type !== 'extrude' || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
+    const s = modelo.steps.find((q) => q.id === p.sketch); if (s?.type !== 'sketch') falla('Falta el croquis de esta extrusión.');
+    if (op !== 'new' && !ver) falla('La pieza de esta operación ya no está.');
     pasos.push(pasoReceta(doc, modelo, p, s, vars));
+    if (op === 'new') ver = p.id; else { const id = `${p.id}+`; pasos.push({ id, op: OPS[op], a: ver, b: [p.id] }); ver = id; } // «+»: la pieza después de esta operación. Sus caras llevan el nombre de las extrusiones
   }
-  return { pasos, ver: pasos.at(-1)?.id ?? falla(`No hay un cuerpo «${body}».`) };
-}
+  return { pasos, ver: ver ?? falla(`No hay un cuerpo «${body}».`) };
+});
 
 // Los números de cada pieza, por su firma: los del dibujo abierto y los de esta sesión (al deshacer vuelve una pieza que el dibujo ya no recuerda)
 const memoria = new Map(), fallos = new Map(), TOPE = 300;
@@ -196,11 +219,12 @@ export const version3d = () => version;
 const pon = (m, k, v) => { m.delete(k); m.set(k, v); if (m.size > TOPE) m.delete(m.keys().next().value); version++; };
 const sirve = (s) => s && Number.isFinite(s.area) && s.area > 0 && (s.dim === 2 || (s.dim === 3 && Number.isFinite(s.vol) && s.vol > 0));
 export const salida3d = (doc, f) => [memoria.get(f), doc.salida3d?.[f]].find(sirve) ?? null;
-export const fallo3d = (f) => fallos.get(f) ?? null;
+export const fallo3d = (f) => fallos.get(f)?.msg ?? null;
+export const pasoMalo3d = (f) => fallos.get(f)?.paso ?? null; // el paso que no se pudo hacer: «s4+» es la operación de s4
 export function guarda3d(f, { dim, vol, area, partes: { caras, aristas } = {} }) { fallos.delete(f); pon(memoria, f, { dim, ...(dim === 3 ? { vol } : {}), area, ...(caras ? { caras, aristas } : {}) }); }
 // Los cuerpos ya medidos, por nombre: lo que recibe un worker, que no lleva el solver
 export const medidos3d = (doc, cuerpos) => Object.fromEntries([...cuerpos ?? []].map(([n, c]) => [n, c.firma && salida3d(doc, c.firma)]).filter(([, s]) => s));
-export function falla3d(f, msg) { if (msg) pon(fallos, f, msg); else if (fallos.delete(f)) version++; }
+export function falla3d(f, msg, paso = null) { if (msg) pon(fallos, f, { msg, paso: paso?.replace('+', '') ?? null }); else if (fallos.delete(f)) version++; }
 // Lo que va al archivo y a la copia de las gráficas: solo los números de las piezas que hay. firmas: las que pide la hoja ahora
 export function conSalida3d(doc, firmas) {
   const s = Object.fromEntries([...firmas].map((f) => [f, salida3d(doc, f)]).filter(([, v]) => v)), { salida3d: antes, ...resto } = doc;
@@ -211,15 +235,22 @@ export function conSalida3d(doc, firmas) {
 // ---- caras y aristas
 const PROPIAS = new Set(['vol', 'area', 'center', 'inertia', 'bbox']); // lo que ya dice, o dirá, la pieza misma
 const elemento = (c, id) => ['lines', 'arcs', 'circles', 'pts'].map((k) => c?.[k]?.[id]).find(Boolean);
+// El paso y el croquis de donde sale una parte: «s4.c3» es del paso s4, aunque la pieza la haga otro
+export const pasoDeParte = (modelo, id) => modelo.steps.find((p) => p.id === id.split('.')[0]);
+const croquisDeParte = (modelo, id) => modelo.steps.find((p) => p.id === pasoDeParte(modelo, id)?.sketch);
 // De dónde sale el nombre de una parte: { croquis, id }, el elemento del croquis que la barre, o null si el nombre va en el paso
-export function fuente3d(modelo, paso, id) { const [s, e] = id.split('.'), c = modelo.steps.find((p) => p.id === paso.sketch)?.doc; return !id.includes('|') && s === paso.id && e !== 'base' && e !== 'top' && elemento(c, e) ? { croquis: c, id: e } : null; }
+export function fuente3d(modelo, paso, id) { const e = id.split('.')[1], c = croquisDeParte(modelo, id)?.doc; return !id.includes('|') && e !== 'base' && e !== 'top' && elemento(c, e) ? { croquis: c, id: e } : null; }
 // Las partes de un cuerpo que tienen nombre: [{ id, k: 'cara' | 'arista', nombre, mal }]. mal: por qué no se puede usar en una fórmula
+// paso: el que hace el cuerpo. Solo sus extremos se llaman base y top sin que nadie les ponga nombre: los de las operaciones se repetirían
 export function partes3d(modelo, paso) {
-  const c = modelo.steps.find((p) => p.id === paso.sketch)?.doc ?? {}, out = [], pon = (id, k, nombre) => out.push({ id, k, nombre: normName(String(nombre)), mal: null });
-  if (paso.region != null) for (const e of ['base', 'top']) pon(`${paso.id}.${e}`, 'cara', paso.names?.[`${paso.id}.${e}`] ?? e);
-  const suyas = paso.region == null ? Object.keys({ ...c.lines, ...c.arcs, ...c.circles }) : c.hatches?.[paso.region]?.ids ?? [], puntas = new Set();
-  for (const id of suyas) { const e = elemento(c, id); if (!e || e.cons) continue; if (e.name) pon(`${paso.id}.${id}`, 'cara', e.name); for (const q of [e.a, e.b]) if (q && c.pts[q]?.name) puntas.add(q); }
-  for (const q of puntas) pon(`${paso.id}.${q}`, 'arista', c.pts[q].name);
+  const out = [], pon = (id, k, nombre) => out.push({ id, k, nombre: normName(String(nombre)), mal: null });
+  for (const q of pasosDe(modelo, paso.body)) {
+    const c = modelo.steps.find((p) => p.id === q.sketch)?.doc ?? {};
+    if (q.region != null) for (const e of ['base', 'top']) { const id = `${q.id}.${e}`, n = paso.names?.[id] ?? (q.id === paso.id ? e : null); if (n) pon(id, 'cara', n); }
+    const suyas = q.region == null ? Object.keys({ ...c.lines, ...c.arcs, ...c.circles }) : c.hatches?.[q.region]?.ids ?? [], puntas = new Set();
+    for (const id of suyas) { const e = elemento(c, id); if (!e || !esTrazo(e)) continue; if (e.name) pon(`${q.id}.${id}`, 'cara', e.name); for (const r of [e.a, e.b]) if (r && c.pts[r]?.name) puntas.add(r); }
+    for (const r of puntas) pon(`${q.id}.${r}`, 'arista', c.pts[r].name);
+  }
   for (const [id, n] of Object.entries(paso.names ?? {})) if (id.includes('|')) pon(id, 'arista', n);
   for (const p of out) p.mal = PROPIAS.has(p.nombre) ? `«${p.nombre}» ya es una medida de la pieza: usa otro nombre.` : out.some((q) => q !== p && q.nombre === p.nombre) ? `Otra cara o arista de la pieza se llama «${p.nombre}»: usa otro nombre.` : !isValidElName(p.nombre) ? 'Este nombre no se puede usar en una fórmula.' : null;
   return out;
@@ -229,17 +260,22 @@ export function caras3d(modelo, paso, salida) {
   const de = new Map(partes3d(modelo, paso).map((p) => [p.id, p])), n = (id) => de.get(id)?.nombre ?? null;
   return Object.keys(salida?.caras ?? {}).map((id) => ({ id, nombre: n(id), aristas: Object.entries(salida.aristas ?? {}).map(([a, [, , fs = a.split('|')]]) => [a, fs]).filter(([, fs]) => fs.includes(id)).map(([a, fs]) => ({ id: a, nombre: n(a), con: fs.find((f) => f !== id) ?? null })) }));
 }
-// Cómo se muestra una parte: su nombre o, sin él, de dónde sale
+// Cómo se llama una cara en los textos: su nombre o, sin él, el elemento que la barre. Si es de una operación dice su croquis, porque el id se repite
+export function caraCorta(modelo, paso, id) {
+  const n = partes3d(modelo, paso).find((p) => p.id === id)?.nombre, e = id.split('.')[1], s = croquisDeParte(modelo, id);
+  return n ?? (pasoDeParte(modelo, id)?.id === paso.id || !s ? e : `${e} del croquis ${modelo.steps.filter((p) => p.type === 'sketch').indexOf(s) + 1}`);
+}
 // El borde de una superficie en uno de sus extremos, donde no hay cara
 export const bordeDe = (id) => { const e = /\.(base|top)(\||$)/.exec(id)?.[1]; return e && id.includes('|') ? `Borde en ${e}` : null; };
+// Cómo se muestra una parte: su nombre o, sin él, de dónde sale
 export function etiqueta3d(modelo, paso, id, k, salida = null) {
   const n = partes3d(modelo, paso).find((p) => p.id === id)?.nombre; if (n) return n;
-  if (k === 'cara') return `Cara de ${id.split('.')[1]}`;
-  const cs = salida?.aristas?.[id]?.[2] ?? id.split('|'), fs = cs.map((f) => partes3d(modelo, paso).find((p) => p.id === f)?.nombre ?? f.split('.')[1]); return fs.length > 1 ? `Arista entre ${fs[0]} y ${fs[1]}` : bordeDe(id) ?? 'Arista libre';
+  if (k === 'cara') return `Cara de ${caraCorta(modelo, paso, id)}`;
+  const cs = salida?.aristas?.[id]?.[2] ?? id.split('|'); return cs.length > 1 ? `Arista entre ${caraCorta(modelo, paso, cs[0])} y ${caraCorta(modelo, paso, cs[1])}` : bordeDe(id) ?? 'Arista libre';
 }
 // Dónde está un croquis hecho en una cara: «cara top de Caja»
 export function caraTxt(modelo, { face, on }) {
-  const p = modelo.steps.find((q) => q.id === on); return p ? `cara ${partes3d(modelo, p).find((q) => q.id === face)?.nombre ?? face.split('.')[1]} de ${p.body}` : 'otro plano';
+  const p = modelo.steps.find((q) => q.id === on), c = p && cuerpos3d(modelo).find((q) => q.body === p.body); return c ? `cara ${caraCorta(modelo, c, face)} de ${p.body}` : 'otro plano';
 }
 // Los nombres que una pieza agrega a la hoja, sin calcularla
 export const nombres3d = (modelo, paso) => [paso.body, `${paso.body}.vol`, `${paso.body}.area`, ...partes3d(modelo, paso).filter((p) => !p.mal).flatMap((p) => [`${paso.body}.${p.nombre}`, `${paso.body}.${p.nombre}.${p.k === 'cara' ? 'area' : 'L'}`])];

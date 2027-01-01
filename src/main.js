@@ -86,7 +86,7 @@ import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addFail, failFile, isFailMsg } from './faillog.js';
-import { agregaVentana3d, quitaVentana3d, cuerpos3d, conSalida3d, sueltos3d, agregaExtrusion, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
+import { agregaVentana3d, quitaVentana3d, cuerpos3d, pasosDe, cambiaOp3d, pasoDeParte, pasoMalo3d, conSalida3d, sueltos3d, agregaExtrusion, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
 import { ventanas3d, TIRA } from './ventana3d.js';
 import { ejesDe, DE_FRENTE, deFrente } from './vista3d.js';
 import { conAjustes, externasDe, resuelveCroquis, agregaCroquis, poneCroquis, baseDe, distanciaDe, planoDe, numeroDe, planoEnCara, BASES } from './croquis3d.js';
@@ -610,7 +610,7 @@ function renderTree() {
   $('treeGroup').hidden = grpPlan(doc, sel).ok.length < 2; // dos o mas cosas que puedan agruparse (elementos, textos, cotas, contornos, grupos…)
   $('treeCtr').hidden = sel.filter((s) => ctrEligible(doc, s) && !(doc[s.k === 'ln' ? 'lines' : s.k === 'ar' ? 'arcs' : s.k === 'el' ? 'ellipses' : 'splines'][s.id].ctr)).length < 2;
   $('treeBy').setAttribute('aria-pressed', String(hasLayers && opts.treeBy === 'layer'));
-  const tree = buildTree(croq ? sinOciosas(doc) : doc, { by: hasLayers && opts.treeBy === 'layer' ? 'layer' : 'type', medida: medida3d, sinArista: textVars(doc).sinArista });
+  const tree = buildTree(croq ? sinOciosas(doc) : doc, { by: hasLayers && opts.treeBy === 'layer' ? 'layer' : 'type', medida: medida3d, sinArista: textVars(doc).sinArista, malo: (n) => pasoMalo3d(textVars(doc).cuerpos?.get(n)?.firma) });
   // al cambiar la seleccion desde el lienzo, se abre la rama que lleva al elemento
   const key = sel.map((s) => s.k + s.id).join(',');
   const reveal = key !== treeSelKey && sel.length > 0;
@@ -650,7 +650,7 @@ function renderTree() {
       const { w, k, id, cuerpo } = n.d3, parte = k === 'cara' || k === 'arista';
       nm.onclick = (e) => { e.preventDefault(); e.stopPropagation(); elige3d(w, k, id, cuerpo); };
       if (k === 'croquis') act(iconSvg('pencil'), 'Dibujar', () => { elige3d(w, k, id); entraCroquis(w, id); });
-      act(iconSvg('props'), 'Editar', () => { elige3d(w, k, id, cuerpo); if (parte) editParte(w, k, id, cuerpo); else if (k === 'croquis') editCro3(w, id); else if (k === 'cuerpo') editExt(w, id); else edit3d(w); });
+      act(iconSvg('props'), 'Editar', () => { elige3d(w, k, id, cuerpo); if (parte) editParte(w, k, id, cuerpo); else if (k === 'croquis') editCro3(w, id); else if (k === 'cuerpo') editExt(w, id); else if (k === 'paso') editExt(w, null, null, id); else edit3d(w); });
       if (!parte) act(iconSvg('trash'), 'Borrar', () => borra3d(w, k, id));
     }
     if (n.act) { act(iconSvg('props'), 'Editar', () => treeEditAct(n.act)); act(iconSvg('trash'), 'Borrar', () => { pushUndo(); delete doc.acts?.[n.act]; delete doc.sims?.[n.act]; delete doc.graphs?.[n.act]; delete graphData[n.act]; afterChange(); }); }
@@ -5916,7 +5916,7 @@ function tool3d(p) {
   setTool('select'); sel = []; selMulti = null; selGraph = id; afterChange();
   toast('Arrastra dentro para girar, o la tira de arriba para mover la ventana', 3500);
 }
-// ---- lo elegido dentro de la ventana seleccionada: { w, k: 'plano' | 'croquis' | 'cuerpo' | 'cara' | 'arista', id, cuerpo }. No se guarda
+// ---- lo elegido dentro de la ventana seleccionada: { w, k: 'plano' | 'croquis' | 'cuerpo' | 'paso' | 'cara' | 'arista', id, cuerpo }. paso: una operación de una pieza. No se guarda
 const igual3d = (a, b) => a?.k === b?.k && a?.id === b?.id && a?.cuerpo === b?.cuerpo;
 const medida3d = (cuerpo) => { const f = textVars(doc).cuerpos?.get(cuerpo)?.firma; return f ? salida3d(doc, f) : null; };
 const pasoCuerpo = (wid, body) => cuerpos3d(doc.models3d?.[doc.windows3d?.[wid]?.model]).find((p) => p.body === body);
@@ -5924,13 +5924,16 @@ let sel3d = null, giro3d = null; // giro3d: { id, cam }, mientras la vista gira 
 function elegido3d(wid) {
   if (sel3d?.w !== wid || selGraph !== wid) return null;
   const ps = doc.models3d?.[doc.windows3d?.[wid]?.model]?.steps ?? [];
-  return sel3d.k === 'plano' || ps.some((p) => (sel3d.k === 'croquis' ? p.type === 'sketch' && p.id === sel3d.id : p.body === (sel3d.cuerpo ?? sel3d.id))) ? sel3d : null;
+  return sel3d.k === 'plano' || ps.some((p) => (sel3d.k === 'croquis' ? p.type === 'sketch' && p.id === sel3d.id : sel3d.k === 'paso' ? p.id === sel3d.id && p.body : p.body === (sel3d.cuerpo ?? sel3d.id))) ? sel3d : null;
 }
+// Cómo se llama un paso: un croquis por su número, una pieza por su nombre y una operación por lo que hace: «Restar · Croquis 2»
+const OP_TXT = { join: 'Unir', cut: 'Restar', common: 'Intersecar' };
+const pasoTxt = (m, p) => (p.type === 'sketch' ? `${tr('Croquis')} ${numeroDe(m, p.id)}` : OP_TXT[p.op] ? `${tr(OP_TXT[p.op])} · ${tr('Croquis')} ${numeroDe(m, p.sketch)}` : p.body);
 function titulo3d(wid) { // la tira dice qué hace el próximo toque
   const s = elegido3d(wid), m = doc.models3d?.[doc.windows3d[wid].model];
   if (!s) return m?.steps.length ? null : tr('Toca un plano para dibujar');
   if (s.cuerpo) return `${cuerpos3d(m).length > 1 ? s.cuerpo + ' · ' : ''}${tr(etiqueta3d(m, pasoCuerpo(wid, s.cuerpo), s.id, s.k, medida3d(s.cuerpo)))} · ${tr('toca otra vez para ver')}`;
-  return s.k === 'plano' ? `${tr(PLANO_TXT[s.id]).replace(/^./, (c) => c.toUpperCase())} · ${tr('toca otra vez para dibujar')}` : `${s.k === 'croquis' ? `${tr('Croquis')} ${numeroDe(m, s.id)}` : s.id} · ${tr('toca otra vez para editar')}`;
+  return s.k === 'plano' ? `${tr(PLANO_TXT[s.id]).replace(/^./, (c) => c.toUpperCase())} · ${tr('toca otra vez para dibujar')}` : `${s.k === 'croquis' ? `${tr('Croquis')} ${numeroDe(m, s.id)}` : s.k === 'paso' ? pasoTxt(m, m.steps.find((p) => p.id === s.id)) : s.id} · ${tr('toca otra vez para editar')}`;
 }
 function toque3d(id, p) {
   if (vent3d.reintenta()) { afterChange(); return; }
@@ -5970,8 +5973,8 @@ function usan3d(nombres) {
 function borra3d(wid, k, id) {
   const w = doc.windows3d?.[wid], m = doc.models3d?.[w?.model]; if (!m) return false;
   if (k === 'cara' || k === 'arista') { toast('Las caras y las aristas son parte de la pieza. Para borrarla, elígela en el árbol.'); return false; }
-  const paso = k === 'croquis' ? id : k === 'cuerpo' ? cuerpos3d(m).find((p) => p.body === id)?.id : null, hijos = paso ? dependen3d(m, paso) : new Set(), caen = cuerpos3d(m).filter((p) => (k === 'ventana' ? w.main : p.id === paso || hijos.has(p.id))).map((p) => p.body), us = usan3d(caen), avisos = [];
-  if (hijos.size) avisos.push(tr('También se borra lo que sale de ahí:') + ' ' + m.steps.filter((p) => hijos.has(p.id)).map((p) => p.body ?? `${tr('Croquis')} ${numeroDe(m, p.id)}`).join(', '));
+  const paso = k === 'croquis' || k === 'paso' ? id : k === 'cuerpo' ? cuerpos3d(m).find((p) => p.body === id)?.id : null, hijos = paso ? dependen3d(m, paso) : new Set(), caen = cuerpos3d(m).filter((p) => (k === 'ventana' ? w.main : p.id === paso || hijos.has(p.id))).map((p) => p.body), us = usan3d(caen), avisos = [];
+  if (hijos.size) avisos.push(tr('También se borra lo que sale de ahí:') + ' ' + m.steps.filter((p) => hijos.has(p.id)).map((p) => pasoTxt(m, p)).join(', '));
   if (us.length) avisos.push(tr('Hay fórmulas de la hoja que usan:') + ' ' + us.join(', '));
   if (avisos.length && !confirm(avisos.join('\n') + '\n\n' + tr('¿Borrar de todos modos?'))) return false;
   pushUndo(); sel3d = null;
@@ -6034,7 +6037,7 @@ const trazado = (d) => ['lines', 'circles', 'arcs', 'splines', 'ellipses'].some(
 $('croExt').onclick = () => {
   if (!trazado(doc)) { toast('Dibuja algo en el croquis para poder extruirlo'); return; }
   const { wid, sid, m } = croq; if (!saleCroquis(true)) return;
-  editExt(wid, cuerpos3d(doc.models3d[m]).find((p) => p.sketch === sid)?.body ?? null, sid);
+  editExt(wid, null, sid, doc.models3d[m].steps.find((p) => p.sketch === sid)?.id);
 };
 // El botón Extrusión: en un croquis, ese; en la hoja, el croquis elegido o el último que no tenga pieza
 $('extr3d').onclick = () => {
@@ -6078,7 +6081,7 @@ function edit3d(id) {
   const dlg = $('dlg3d'), caja = $('v3Cro'); caja.replaceChildren(); error3d('v3Err', null);
   const fila = (texto, ...bs) => { const f = document.createElement('div'), t = document.createElement('span'); f.className = 'row'; t.textContent = texto; f.append(t); for (const [n, fn] of bs) { const b = document.createElement('button'); b.type = 'button'; b.textContent = tr(n); b.onclick = () => { dlg.close(); fn(); }; f.append(b); } caja.append(f); };
   for (const s of modelo.steps.filter((p) => p.type === 'sketch')) fila(`${tr('Croquis')} ${numeroDe(modelo, s.id)} · ${planoTxt(s.plane, modelo)}`, ['Plano…', () => editCro3(id, s.id)], ['Dibujar', () => entraCroquis(id, s.id)]);
-  for (const p of cuerpos3d(modelo)) fila(`${p.body} · ${tr('Extrusión')}`, ['Editar', () => editExt(id, p.body)]);
+  for (const c of cuerpos3d(modelo)) for (const p of pasosDe(modelo, c.body)) fila(`${c.body} · ${p === c ? tr('Extrusión') : pasoTxt(modelo, p)}`, ['Editar', () => editExt(id, null, null, p.id)]);
   $('v3Dist').value = '0'; $('v3Base').onchange = () => { $('v3Eje').textContent = `${BASES[$('v3Base').value].fija} =`; }; $('v3Base').onchange();
   $('v3Nuevo').onclick = () => {
     const base = $('v3Base').value, dist = $('v3Dist').value.trim() || '0', m = doc.models3d[w.model];
@@ -6102,7 +6105,7 @@ function editCro3(wid, sid) {
   $('c3Ok').onclick = (ev) => {
     ev.preventDefault(); const b = $('c3Base').value, d = $('c3Dist').value.trim() || '0'; if (b === base && d === dist) { dlg.close(); return; }
     pushUndo(); { const q = pasoDe3d(wid, sid); q.plane = b === 'cara' ? { ...q.plane, offset: d } : planoDe(b, d); }
-    const suya = cuerpos3d(doc.models3d[doc.windows3d[wid].model]).find((p) => p.sketch === sid)?.body, mal = malo3d(suya) ?? textVars(doc).croquis.find((c) => c.id === sid && c.m === doc.windows3d[wid].model)?.error;
+    const suya = doc.models3d[doc.windows3d[wid].model].steps.find((p) => p.sketch === sid)?.body, mal = malo3d(suya) ?? textVars(doc).croquis.find((c) => c.id === sid && c.m === doc.windows3d[wid].model)?.error;
     if (mal) { rollback(); error3d('c3Err', mal); return; }
     dlg.close(); afterChange();
   };
@@ -6112,16 +6115,16 @@ function editCro3(wid, sid) {
 function editParte(wid, k, id, cuerpo) {
   const m = doc.windows3d?.[wid]?.model, M = () => doc.models3d[m], paso = pasoCuerpo(wid, cuerpo); if (!paso) return;
   const dlg = $('dlgCara'), s = medida3d(cuerpo), [v, partes] = (k === 'cara' ? s?.caras : s?.aristas)?.[id] ?? [], f = fuente3d(M(), paso, id), parte = partes3d(M(), paso).find((p) => p.id === id), antes = parte?.nombre ?? '';
-  const us = doc.units === 'US', mm = us ? 25.4 : 1, u = us ? 'in' : 'mm', extremo = /^[^|]*\.(base|top)$/.exec(id)?.[1], de = tr(etiqueta3d(M(), { ...paso, names: {} }, id, k, s));
+  const us = doc.units === 'US', mm = us ? 25.4 : 1, u = us ? 'in' : 'mm', extremo = /^[^|]*\.(base|top)$/.exec(id)?.[1], suyo = pasoDeParte(M(), id) ?? paso, propio = suyo.id === paso.id, croN = numeroDe(M(), suyo.sketch), de = tr(etiqueta3d(M(), { ...paso, names: {} }, id, k, s));
   $('caTit').textContent = `${tr(k === 'cara' ? 'Cara' : 'Arista')} · ${cuerpo}`; $('caName').value = antes;
   $('caMed').textContent = v === undefined ? tr('Preparando la pieza…') : `${tr(k === 'cara' ? 'Área' : 'Longitud')}: ${fmtNum(v / (k === 'cara' ? mm * mm : mm))} ${u}${k === 'cara' ? '²' : ''}${partes > 1 ? ` · ${tr(`en ${partes} partes`)}` : ''}`;
-  $('caDe').textContent = tr(f ? (k === 'cara' ? `Sale de ${f.id} en el croquis ${numeroDe(M(), paso.sketch)} y lleva su nombre.` : `Sale del punto ${f.id} en el croquis ${numeroDe(M(), paso.sketch)} y lleva su nombre.`) : extremo ? 'Es uno de los extremos de la extrusión.' : de);
-  const uso = () => { const n = normName($('caName').value.trim()) || (k === 'cara' && extremo); $('caUso').textContent = n ? `$${cuerpo}.${n}.${k === 'cara' ? 'area' : 'L'}=$` : tr('Con un nombre, su medida se puede usar en las fórmulas.'); };
+  $('caDe').textContent = tr(f ? (k === 'cara' ? `Sale de ${f.id} en el croquis ${croN} y lleva su nombre.` : `Sale del punto ${f.id} en el croquis ${croN} y lleva su nombre.`) : extremo ? (propio ? 'Es uno de los extremos de la extrusión.' : `Es uno de los extremos de la operación del croquis ${croN}.`) : de);
+  const uso = () => { const n = normName($('caName').value.trim()) || (k === 'cara' && propio && extremo); $('caUso').textContent = n ? `$${cuerpo}.${n}.${k === 'cara' ? 'area' : 'L'}=$` : tr('Con un nombre, su medida se puede usar en las fórmulas.'); };
   $('caName').oninput = () => { error3d('caErr', null); uso(); }; uso(); error3d('caErr', parte?.mal ?? null);
   let pl = null; if (k === 'cara' && !croq) try { pl = planoEnCara(doc, M(), paso, id, vars3d(m)); } catch (e) { /* curva: no sirve de plano */ }
   $('caDib').style.display = pl ? '' : 'none';
   $('caDib').onclick = () => { dlg.close(); const q = planoDe3d(wid, { plane: pl }); giraHasta(wid, q && deFrente(q), () => croquisNuevo(wid, pl)); };
-  $('caPieza').onclick = () => { dlg.close(); editExt(wid, cuerpo); }; $('caNo').onclick = () => dlg.close();
+  $('caPieza').onclick = () => { dlg.close(); editExt(wid, null, null, suyo.id); }; $('caNo').onclick = () => dlg.close();
   $('caOk').onclick = (ev) => {
     ev.preventDefault(); const crudo = $('caName').value.trim(), n = normName(crudo); if (n === antes) { dlg.close(); return; }
     const ext = externasDe(textVars(doc).ext3d?.get(m) ?? {}), mal = (e) => { rollback(); error3d('caErr', e); };
@@ -6129,7 +6132,7 @@ function editParte(wid, k, id, cuerpo) {
     pushUndo();
     const quitados = sigueNombres3d(doc, m, () => {
       const p = pasoCuerpo(wid, cuerpo), g = fuente3d(M(), p, id);
-      if (g) renameElement(g.croquis, g.id, crudo); else { const ns = { ...p.names }; if (n && n !== extremo) ns[id] = n; else delete ns[id]; if (Object.keys(ns).length) p.names = ns; else delete p.names; }
+      if (g) renameElement(g.croquis, g.id, crudo); else { const ns = { ...p.names }; if (n && !(propio && n === extremo)) ns[id] = n; else delete ns[id]; if (Object.keys(ns).length) p.names = ns; else delete p.names; }
     });
     const e1 = n && partes3d(M(), pasoCuerpo(wid, cuerpo)).find((p) => p.id === id)?.mal; if (e1) { mal(e1); return; }
     const usados = usan3d(quitados); if (usados.length && !confirm(`${tr('Hay fórmulas de la hoja que usan:')} ${usados.join(', ')}\n\n${tr('¿Quitar el nombre de todos modos?')}`)) { rollback(); return; }
@@ -6137,35 +6140,45 @@ function editParte(wid, k, id, cuerpo) {
   };
   dlg.showModal();
 }
-// Una extrusión: la de un cuerpo que ya existe o, con body null, una nueva del croquis sid
-function editExt(wid, body, sid = null) {
-  const modelo = () => doc.models3d?.[doc.windows3d?.[wid]?.model], paso = () => cuerpos3d(modelo()).find((p) => p.body === body); if (!modelo()) return;
-  const p = body && paso(), dlg = $('dlgExt'), hijos = p ? dependen3d(modelo(), p.id) : new Set(), cs = modelo().steps.filter((q) => q.type === 'sketch' && !hijos.has(q.id) && !(p && pasosDeAristas(q.doc).has(p.id))); if (!cs.length) return; // un croquis hecho en una cara de la pieza no puede darle su perfil
+// Una altura hacia el otro lado: «H» y «-H», «a+b» y «-(a+b)»
+const alReves = (s) => { const e = s.trim(), m = /^-\s*(?:\(([^()]*)\)|([^-+()]+))$/.exec(e); return !e || /^0+$/.test(e) ? e : m ? m[1] ?? m[2] : /^[^-+]+$/.test(e) ? `-${e}` : `-(${e})`; };
+// Una extrusión: la de un cuerpo o una operación que ya existe (pid: su paso) o, sin ellos, una nueva del croquis sid
+function editExt(wid, body, sid = null, pid = null) {
+  const modelo = () => doc.models3d?.[doc.windows3d?.[wid]?.model], paso = () => (pid ? modelo().steps.find((p) => p.id === pid) : cuerpos3d(modelo()).find((p) => p.body === body)); if (!modelo()) return;
+  const p = (body || pid) && paso(), dlg = $('dlgExt'), hijos = p ? dependen3d(modelo(), p.id) : new Set(), cs = modelo().steps.filter((q) => q.type === 'sketch' && !hijos.has(q.id) && !(p && pasosDeAristas(q.doc).has(p.id))); if (!cs.length) return; // un croquis hecho en una cara de la pieza no puede darle su perfil
   const usados = new Set([...Object.keys(varsOf(doc)), ...textVars(doc).names]), libre = (n) => usados.has(n), otro = (v) => String(v).replace('.', doc.decimal === ',' ? ',' : '.');
   $('x3Cro').replaceChildren(...cs.map((q) => new Option(`${tr('Croquis')} ${numeroDe(modelo(), q.id)} · ${planoTxt(q.plane, modelo())}`, q.id))); $('x3Cro').value = p ? p.sketch : sid;
   const croquis = () => pasoDe3d(wid, $('x3Cro').value).doc, region = () => $('x3Reg').value || null;
   let propuesto = null;
   const nombra = () => { const n = nombreCuerpo(croquis(), region(), libre); if (!p && (propuesto === null || $('x3Name').value === propuesto)) $('x3Name').value = n; propuesto = n; $('x3Da').textContent = $('x3Reg').selectedIndex < 0 ? '' : tr(region() ? 'Da un sólido, con volumen.' : 'Da una superficie, sin volumen. Para un sólido, el croquis necesita un relleno.'); };
-  const perfiles = () => { const hs = Object.keys(croquis().hatches ?? {}); $('x3Reg').replaceChildren(...hs.map((h, i) => new Option(hs.length > 1 ? `${tr('Relleno')} ${i + 1}` : tr('Relleno'), h)), new Option(tr('Solo las líneas'), '')); $('x3Reg').value = p && p.sketch === $('x3Cro').value ? p.region ?? '' : hs[0] ?? ''; nombra(); }; // sin su relleno no se propone otro: hay que elegirlo
-  $('x3Cro').onchange = perfiles; $('x3Reg').onchange = () => { error3d('x3Err', null); nombra(); }; perfiles();
-  $('x3Name').value = p ? p.body : propuesto; $('x3From').value = p ? p.from : '0'; $('x3To').value = p ? p.to : otro(doc.mmu === 25.4 ? 2 : +(50 / mmuOf(doc)).toPrecision(3)); error3d('x3Err', $('x3Reg').selectedIndex < 0 ? 'El relleno de esta extrusión ya no está en el croquis. Elige su perfil.' : null);
+  const perfiles = () => { const hs = Object.keys(croquis().hatches ?? {}); $('x3Reg').replaceChildren(...hs.map((h, i) => new Option(hs.length > 1 ? `${tr('Relleno')} ${i + 1}` : tr('Relleno'), h)), new Option(tr('Solo las líneas'), '')); $('x3Reg').value = p && p.sketch === $('x3Cro').value ? p.region ?? '' : hs[0] ?? ''; muestraOp(); }; // sin su relleno no se propone otro: hay que elegirlo
+  // La operación y su pieza: las que ya están hechas en este punto. Una pieza con operaciones propias no puede pasar a ser una operación de otra
+  const antes = p ? modelo().steps.slice(0, modelo().steps.indexOf(p)) : modelo().steps, deOp = p?.op ?? 'new', blancos = cuerpos3d({ steps: antes }).map((q) => q.body), fija = (p && deOp === 'new' && pasosDe(modelo(), p.body).length > 1) || !blancos.length;
+  const cara = (q) => { const on = q?.plane.face && antes.find((x) => x.id === q.plane.on); return on && blancos.includes(on.body) ? on.body : null; }, enCara = () => cara(modelo().steps.find((q) => q.id === $('x3Cro').value)), op = () => $('x3Op').value, DA = { join: 'Le agrega material a la pieza.', cut: 'Le quita material a la pieza. En un croquis sobre una cara, un valor negativo entra en ella.', common: 'De la pieza queda solo lo que tiene en común con esta extrusión.' };
+  $('x3En').replaceChildren(...blancos.map((n) => new Option(n, n))); $('x3Op').disabled = fija; $('x3OpF').style.display = blancos.length || p ? '' : 'none';
+  let eraCorte = deOp === 'cut';
+  const muestraOp = () => { const nueva = op() === 'new'; $('x3NameF').style.display = nueva ? '' : 'none'; $('x3EnF').style.display = nueva ? 'none' : ''; nombra(); if (!nueva && $('x3Reg').selectedIndex >= 0) $('x3Da').textContent = tr(DA[op()]); };
+  $('x3Op').onchange = () => { error3d('x3Err', null); const corta = op() === 'cut'; if (corta !== eraCorte && enCara() && /^0*$/.test($('x3From').value.trim())) $('x3To').value = alReves($('x3To').value); eraCorte = corta; muestraOp(); }; // desde una cara, cortar es hacia adentro
+  $('x3Cro').onchange = perfiles; $('x3Reg').onchange = () => { error3d('x3Err', null); muestraOp(); }; $('x3Op').value = 'new'; perfiles();
+  $('x3Name').value = p && deOp === 'new' ? p.body : propuesto; $('x3From').value = p ? p.from : '0'; $('x3To').value = p ? p.to : otro(doc.mmu === 25.4 ? 2 : +(50 / mmuOf(doc)).toPrecision(3)); error3d('x3Err', $('x3Reg').selectedIndex < 0 ? 'El relleno de esta extrusión ya no está en el croquis. Elige su perfil.' : null);
+  { const e = enCara(); if (e) $('x3En').value = e; if (p && deOp !== 'new') { $('x3Op').value = deOp; $('x3En').value = p.body; } else if (!p && e && region() && cuerpos3d(modelo()).find((q) => q.body === e).region != null) $('x3Op').value = 'join'; muestraOp(); } // lo que se dibuja sobre una pieza casi siempre es parte de ella
   for (const b of ['x3Del', 'x3Edit']) $(b).style.display = p ? '' : 'none';
-  $('x3Del').onclick = () => { if (borra3d(wid, 'cuerpo', body)) dlg.close(); };
+  $('x3Del').onclick = () => { if (deOp === 'new' ? borra3d(wid, 'cuerpo', p.body) : borra3d(wid, 'paso', p.id)) dlg.close(); };
   $('x3Edit').onclick = () => { dlg.close(); entraCroquis(wid, paso().sketch); };
   $('x3No').onclick = () => dlg.close();
   $('x3Ok').onclick = (ev) => {
     ev.preventDefault(); if ($('x3Reg').selectedIndex < 0) return;
-    const nombre = normName($('x3Name').value.trim()), dat = { sketch: $('x3Cro').value, region: region(), from: $('x3From').value.trim() || '0', to: $('x3To').value.trim() };
-    if (p && nombre === p.body && Object.entries(dat).every(([k, v]) => p[k] === v)) { dlg.close(); return; }
+    const o = op(), nueva = o === 'new', nombre = nueva ? normName($('x3Name').value.trim()) : $('x3En').value, dat = { sketch: $('x3Cro').value, region: region(), from: $('x3From').value.trim() || '0', to: $('x3To').value.trim() };
+    if (p && o === deOp && nombre === p.body && Object.entries(dat).every(([k, v]) => p[k] === v)) { dlg.close(); return; }
+    if (p && !nueva && deOp === 'new') { const us = usan3d([p.body]); if (us.length && !confirm(`${tr('Hay fórmulas de la hoja que usan:')} ${us.join(', ')}\n\n${tr('Esa pieza dejará de existir por separado. ¿Seguir?')}`)) return; }
     const mal = (e) => { rollback(); error3d('x3Err', e); };
-    pushUndo(); let q;
-    if (body) q = paso(); else { const nid = agregaExtrusion(modelo(), { body: 'PiezaNueva0', ...dat }); // un nombre de paso: el propuesto podría estar ya en fórmulas de la hoja, y no se deben renombrar
-      q = modelo().steps.find((x) => x.id === nid); }
-    if (nombre !== q.body) { const r = renameTextVar(doc, q.body, nombre); if (r.error) { mal(r.error); return; } q.body = nombre; }
+    pushUndo(); let q; const PASO = 'PiezaNueva0'; // un nombre de paso: el propuesto podría estar ya en fórmulas de la hoja, y no se deben renombrar
+    if (p) { q = paso(); if (o !== deOp) cambiaOp3d(modelo(), q, o, nueva ? PASO : nombre); else if (!nueva) q.body = nombre; } else { const nid = agregaExtrusion(modelo(), { body: nueva ? PASO : nombre, op: o, ...dat }); q = modelo().steps.find((x) => x.id === nid); }
+    if (nombre !== q.body) { const de = q.body, r = renameTextVar(doc, de, nombre); if (r.error) { mal(r.error); return; } for (const x of pasosDe(modelo(), de)) x.body = nombre; } // sus operaciones van con ella
     Object.assign(q, dat);
     const e = dat.to ? malo3d(nombre) : 'Escribe hasta dónde llega la extrusión.'; if (e) { mal(e); return; }
-    if (!body) { const w = doc.windows3d[wid], c = w.camera; if (c) w.camera = { g: c.g, a: c.a }; } // una pieza nueva puede quedar fuera: se encuadra todo, desde donde se estaba mirando
-    dlg.close(); setTool('select'); sel = []; selGraph = wid; sel3d = { w: wid, k: 'cuerpo', id: nombre }; afterChange();
+    if (!p && nueva) { const w = doc.windows3d[wid], c = w.camera; if (c) w.camera = { g: c.g, a: c.a }; } // una pieza nueva puede quedar fuera: se encuadra todo, desde donde se estaba mirando
+    dlg.close(); setTool('select'); sel = []; selGraph = wid; sel3d = nueva ? { w: wid, k: 'cuerpo', id: nombre } : { w: wid, k: 'paso', id: q.id }; afterChange();
   };
   dlg.showModal(); $('x3To').select();
 }

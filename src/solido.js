@@ -147,6 +147,10 @@ export function construye(OC, g, receta) {
     if (!tiene(forma, dim === 3 ? 'SOLID' : 'FACE')) throw Error('Esta operación no deja nada.'); // un cero pasaría por un resultado
     if (!sano(forma)) throw Error('El resultado de esta operación no es una pieza válida.');
     // Sin SimplifyResult: juntaría dos caras al mismo nivel en una, y una cara con nombre crecería sin aviso
+    // Una operación que no cambia nada casi siempre es una extrusión hacia el otro lado: pasaría por un resultado
+    if (p.op === 'restar') { const mide = (s) => (dim === 3 ? volumen : area)(OC, g, s), v = mide(A.forma); if (v - mide(forma) < 1e-9 * v) throw Error('Esta operación no le quita nada a la pieza. Revisa hacia qué lado va.'); }
+    const trozos = (s) => sub(s, 'SOLID').length;
+    if (p.op === 'unir' && dim === 3 && trozos(forma) >= trozos(A.forma) + Bs.reduce((s, b) => s + trozos(b.forma), 0)) throw Error('Esta operación no toca la pieza. Revisa hacia qué lado va.');
     const pares = [A, ...Bs].flatMap((c) => c.caras).flatMap(({ f, de }) => { if (!de.size) return []; const m = lista(op.Modified(f)); return (m.length ? m : op.IsDeleted(f) ? [] : [f]).map((q) => [q, de]); });
     const marcas = [A, ...Bs].flatMap((c) => c.marcas).flatMap(([e, n]) => { const m = lista(op.Modified(e)); return (m.length ? m : op.IsDeleted(e) ? [] : [e]).map((q) => [q, n]); });
     return { dim, marcas, ...reune(forma, pares) };

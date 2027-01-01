@@ -778,7 +778,9 @@ body.nopanel #panel { display: none; }
 </form></dialog>
 <dialog id="dlgExt"><form method="dialog">
   <h3>Extrusión</h3>
-  <div class="row"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option></select></div>
+  <div class="row" id="x3EnF"><label for="x3En">Pieza</label><select id="x3En" translate="no"></select></div>
+  <div class="row" id="x3NameF"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="row"><label for="x3Cro">Croquis</label><select id="x3Cro"></select></div>
   <div class="row"><label for="x3Reg">Perfil</label><select id="x3Reg"></select></div>
   <div class="row"><label for="x3From">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
