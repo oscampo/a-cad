@@ -1,5 +1,7 @@
 // Adaptador experimental de recetas A-CAD. Una llamada posee todos los Shape
 // que crea, incluidas las curvas intermedias y las piezas de una partición.
+import { lazosDe } from './lazos.js';
+import { suaviza, anterior } from './geonelredondeo.js';
 import { dividir } from './geoneldivision.js';
 import { inventario } from './geonelaristas.js';
 import { PLANOS, lados, compruebaResta, compruebaUnion } from './solido.js';
@@ -134,6 +136,14 @@ export async function resuelveGeonel(g, receta) {
     return shapes.length === 1 ? shapes[0] : uno('join', { shapes });
   }
   async function barrer(p) {
+    const lazos = lazosDe(p.perfil);
+    if (!lazos) return barrerUno(p);
+    const piezas = [];
+    for (const perfil of lazos) piezas.push(await barrerUno({...p,perfil}));
+    const buscar = punto => [...new Set(piezas.flatMap(c=>c.fuentes.get(p.id)(punto)))];
+    return {...piezas[0], formas:piezas.flatMap(c=>c.formas), fuentes:new Map([[p.id,buscar]])};
+  }
+  async function barrerUno(p) {
     const { lazos, area, largo } = perfilValidado(p.perfil);
     const dim = p.perfil.relleno ? 3 : 2, de = p.de ?? 0;
     let forma;
@@ -198,7 +208,13 @@ export async function resuelveGeonel(g, receta) {
         if (!r.ok || !Number.isFinite(r.values?.distance)) throw Error('Cara sin procedencia verificable.');
         if (r.values.distance > EPS) return;
       }
-      if (c.padres) {
+      if (c.caras) {
+        const cara = await anterior(c.caras,punto,uno,cad);
+        for (const nombre of cara?.de ?? []) {
+          const [id,local] = nombre.split('.');
+          fuentes.set(id,()=>[local]);
+        }
+      } else if (c.padres) {
         for (const padre of c.padres) await visitar(padre);
       } else {
         for (const [id, buscar] of c.fuentes) fuentes.set(id, buscar);
@@ -213,6 +229,11 @@ export async function resuelveGeonel(g, receta) {
     for (const p of receta.pasos) {
       paso = p.id;
       if (cuerpos.has(paso)) throw Error('Paso repetido: ' + paso);
+      if (p.op === 'redondear' || p.op === 'achaflanar') {
+        const a = dame(p.a);
+        cuerpos.set(paso, await suaviza(a, await clasificar(a), p, pasos, uno, cad));
+        continue;
+      }
       if (p.op === 'dividir') {
         const a = dame(p.a), b = dame(p.b);
         cuerpos.set(paso, await dividir({a,b,p:pasos.get(p.b),g,uno,ejecutar,vivos,clasificar}));

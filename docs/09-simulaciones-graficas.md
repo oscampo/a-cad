@@ -364,7 +364,7 @@ Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ah
 
 **Extrusión…** ![Extrusión](icons/extrude.svg) da altura a un croquis, en la dirección del eje que atraviesa su plano.
 
-- Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el cuadro de la extrusión.
+- Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero. El contorno puede tocarse a sí mismo en un punto, como un arco tangente al lado de enfrente, pero no cruzarse. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el cuadro de la extrusión.
 - Con **Solo las líneas** sale una superficie, sin volumen. Las líneas deben formar una sola cadena, abierta o cerrada.
 
 **Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo. Un valor negativo va hacia el otro lado del plano.
@@ -388,6 +388,18 @@ La pieza conserva su nombre, y `$Pieza.vol=$` da el volumen del resultado. En el
 - Las caras que quedan al mismo nivel se juntan en una. Se muestra con el nombre de la más antigua y, en las fórmulas, responde a los dos, con el área completa. También se juntan dos cilindros iguales, uno a continuación del otro.
 - Si dibujaste un lado en dos tramos, sus dos caras siguen separadas. Ver [Unir caras](#unir-caras).
 - En un croquis, las aristas de referencia son las de cada extrusión completa, también donde otra operación quitó material.
+
+### Redondeos y chaflanes
+
+Toca dos veces una arista y pulsa **Redondear** o **Chaflán**. Escribe el radio o la distancia, que puede ser una fórmula, como `R` o `t/2`. Para usar la misma medida en varias, pulsa **Elegir aristas**, toca cada una en la ventana o en el árbol y pulsa **Listo**. Otro toque la quita.
+
+- Las aristas que siguen a una sin formar esquina se incluyen solas, como todo el borde de una placa con las puntas redondas.
+- El chaflán quita la misma distancia en las dos caras.
+- En el árbol queda como `Red1` o `Cha1`, debajo de su pieza. Ahí se cambia su medida, sus aristas o su tipo, y se borra. Cada cara nueva tiene nombre, como `$Pieza.Red1.C1.area=$`.
+- Va en su lugar entre las operaciones: lo que agregues después no se redondea. Las divisiones van siempre al final, y por ahora no se pueden redondear las aristas que ellas hacen.
+- Si la medida no cabe, la ventana avisa y se sigue viendo la pieza de antes. Un radio igual a la mitad del ancho no cabe: para una punta redonda completa, recorta la pieza con **Restar de una pieza**.
+- Si otra operación quita una de sus aristas, la ventana dice cuál falta. Quítala en el cuadro del redondeo.
+- Un croquis posterior ve las aristas originales, sin redondear. En la cara de un chaflán todavía no se puede dibujar.
 
 ### Dividir una pieza
 
@@ -413,7 +425,7 @@ Toca una esquina visible para consultar las coordenadas del vértice en la tira 
 
 Las caras y las aristas salen de la pieza: se miran, se nombran y se usan en las fórmulas, pero no se mueven ni se borran. Un toque elige la que está bajo el dedo y otro abre su cuadro, con su área o su longitud, su nombre, **Editar pieza** y, en una cara plana, **Dibujar aquí**.
 
-Cada cara y cada arista tiene un nombre automático, formado por la operación que la hizo y un número: `Ext1.C3` es la cara 3 de la primera extrusión y `Ext2.A1`, una arista de la segunda. `Ext` es una extrusión, también la que quita material, y `Div`, una división. Sirven en las fórmulas, después del nombre de la pieza:
+Cada cara y cada arista tiene un nombre automático, formado por la operación que la hizo y un número: `Ext1.C3` es la cara 3 de la primera extrusión y `Ext2.A1`, una arista de la segunda. `Ext` es una extrusión, también la que quita material, `Div`, una división, `Red`, un redondeo, y `Cha`, un chaflán. Sirven en las fórmulas, después del nombre de la pieza:
 
 | Fórmula | Qué da |
 |---|---|

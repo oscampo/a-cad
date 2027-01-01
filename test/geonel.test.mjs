@@ -21,6 +21,28 @@ function verificaTri(tri) {
 }
 
 try {
+  // Dos esquinas que se tocan en el extremo superior del arco de dibujo3.
+  const pared = ex('a',caja(100,120,-50),20);
+  const perfil = {relleno:true,lineas:[
+    ['l1',[-50,70],[-50,120]], ['l2',[-50,120],[50,120]], ['l3',[50,120],[50,70]],
+    ['a1',[50,70],[-50,70],[0,70+49.99999999999993]]
+  ]};
+  const esquinas = ex('b',perfil,20), quita = (5000-1250*pi)*20;
+  cerca((await r([esquinas])).vol,quita);
+  const punta = await r([pared,esquinas,op('d','restar','a','b')]);
+  cerca(punta.vol,240000-quita); cerca(punta.partes.caras['b.a1'][0],1000*pi);
+  cerca((await r([pared,esquinas,op('d','cortar','a','b')])).vol,quita);
+  const div = await r([pared,esquinas,op('d','dividir','a','b')]);
+  cerca(div.partes.regiones['b.R1'][0],quita);
+  assert.equal(div.partes.regiones['b.R1'][1],2);
+
+  // Geonel conserva un sólido aun cuando desaparece el lateral de 10 mm.
+  for (const [op,medida,vol] of [['redondear',10,4000+1000*pi],['achaflanar',10,6000],['achaflanar',12,5200]]) {
+    const a = await r([ex('s',caja(40,20)),{id:'f',op,a:'s',aristas:{e1:'s.ab|s.top'},r:medida}]);
+    cerca(a.vol,vol); verificaTri(a.tri);
+    assert.equal(a.nCaras,6);
+    assert.ok(a.partes.caras['f.e1'] && !a.partes.caras['s.ab']);
+  }
   for (const [plano, eje] of [[PLANOS.frontal,2],[PLANOS.superior,1],[PLANOS.lateral,0]]) {
     const { tri, vol, caras } = await r([ex('s',circ(5),-2,5,plano)],{T:'s.top'});
     cerca(vol,175*pi); cerca(caras.T.area,25*pi); verificaTri(tri);

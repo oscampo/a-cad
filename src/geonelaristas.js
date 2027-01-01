@@ -43,12 +43,12 @@ function marca(p, e, ids) {
 
 // Una arista compartida por dos regiones tiene dos copias en STEP.
 // Conservar sus incidencias y dibujarla una sola vez.
-async function incidencias(formas, caras, uno) {
+export async function incidencias(formas, caras, uno) {
   const lista = [];
   for (const shape of formas) {
     const bordes = shape.edges().filter(e => e.kind !== 'seam' && e.length > EPS).map(e => ({...e,shape,caras:[]}));
     for (const c of caras.filter(c => c.forma === shape)) {
-      const cara = c.hoja ?? await uno('extractSrf',{faces:{shape,face:c.indice},copy:true});
+      const cara = c.hoja ??= await uno('extractSrf',{faces:{shape,face:c.indice},copy:true});
       c.bordes = [];
       for (const b of cara.edges()) {
         if (b.kind === 'seam' || b.length <= EPS) continue;
@@ -125,6 +125,18 @@ function agrupa(caras,bordes,pasos,juntas) {
   return [...gemelas.values()].sort();
 }
 
+export function identifica(e,pasos) {
+  const originales = new Set(e.caras.flatMap(c => c.origen ? [c.origen] : c.de));
+  for (const [pid,p] of pasos) {
+    if (!p.perfil) continue;
+    const fuentes = [...originales].filter(id=>id.startsWith(pid+'.'));
+    if (!fuentes.length) continue;
+    e.marca = marca(p,e,fuentes);
+    if (e.marca) return e.marca;
+  }
+  return e.caras.map(c=>c.de[0]).sort().join("|");
+}
+
 export async function inventario(formas, caras, receta, uno, cuerpo) {
   const cs = {}, aristas = {}, grupos = [], segmentos = [];
   const pasos = new Map(receta.pasos.map(p => [p.id,p]));
@@ -155,14 +167,8 @@ export async function inventario(formas, caras, receta, uno, cuerpo) {
     if (e.caras.length>1 && new Set(e.caras.map(c=>c.de)).size===1) continue;
     const ids = [...new Set(e.caras.map(c=>c.de[0]))].sort();
     if (!ids.length) throw Error('Cara sin procedencia verificable.');
-    const originales = new Set(e.caras.flatMap(c => c.origen ? [c.origen] : c.de));
-    for (const [pid,p] of pasos) {
-      if (!p.perfil) continue;
-      const fuentes = [...originales].filter(id=>id.startsWith(pid+'.'));
-      if (!fuentes.length) continue;
-      e.marca = marca(p,e,fuentes);
-      if (e.marca) break;
-    }
+    identifica(e,pasos);
+    if (ids.length===1 && e.caras.length===2) ids.push(ids[0]);
     const clave = ids.join('|');
     const previos = tramos.get(clave) ?? [];
     const toca = q => [q.begin,q.end].some(p=>mismo(p,e.begin)||mismo(p,e.end));

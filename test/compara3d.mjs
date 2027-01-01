@@ -18,13 +18,14 @@ export async function calcula(receta, { costura } = {}) {
   assert.deepEqual(s.partes.gemelas,ref.partes.gemelas);
   const esperado = structuredClone(ref.partes);
   if (costura) {
+    const clave = costura+"|"+costura;
     // OCCT deja una costura al partir por segunda vez la pared de un aro.
     // Verificar explícitamente la diferencia local, sin omitir las otras aristas.
-    assert.deepEqual(esperado.aristas[costura],[10,1]);
-    assert.equal(s.partes.aristas[costura],undefined);
+    assert.deepEqual(esperado.aristas[clave],[10,1,[costura]]);
+    assert.equal(s.partes.aristas[clave],undefined);
     assert.equal(esperado.caras[costura][1],2);
     assert.equal(s.partes.caras[costura][1],1);
-    delete esperado.aristas[costura];
+    delete esperado.aristas[clave];
     esperado.caras[costura][1]--;
   }
   for (const tipo of ['caras','aristas','regiones']) {
@@ -32,7 +33,7 @@ export async function calcula(receta, { costura } = {}) {
     assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort());
     for (const id in b) {
       cerca(a[id][0],b[id][0]);
-      assert.deepEqual(a[id].slice(1),b[id].slice(1));
+      assert.deepEqual(a[id].slice(1),b[id].slice(1),tipo+' '+id);
     }
   }
   if (s.tri) {

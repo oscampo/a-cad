@@ -62,8 +62,8 @@ const mal = (pasos, re) => assert.throws(() => r(pasos), (e) => re.test(e.messag
   const c = r(op('cortar', H, S)); assert.equal(c.dim, 2); assert.ok(!('vol' in c)); cerca(c.area, 60 * pi, 'superficie recortada'); cerca(r(op('restar', H, S)).area, 180 * pi, 'lo que queda fuera');
   mal(op('restar', S, G), /nada/); mal(op('cortar', S, T), /nada/); // solo se tocan
 }
-{ // un contorno que se cruza o se toca: el núcleo le daba un volumen creíble (50 mm³ al segundo)
-  for (const ps of [[[0, 0], [10, 10], [0, 10], [10, 0]], [[0, 0], [10, 10], [0, 10], [8, 0]], [[0, 0], [10, 0], [10, 10], [5, 0], [0, 10]], [[0, 0], [10, 0], [10, 5], [5, -0.001], [0, 5]], [[0, 0], [9, 0], [9, 9], [0, 9], [0, 0.5], [8, 0.5], [8, 8], [1, 8]], [[0, 0], [10, 0], [5, 5], [10, 10], [0, 10], [5, 5]], [[0, 0], [10, 0], [5, 0]]]) mal([ext('s', pol(ps), 5)], /se cruc|se cruza/);
+{ // un contorno que se cruza o pasa por encima de sí mismo: el núcleo le daba un volumen creíble (50 mm³ al segundo). Tocarse en un punto sí se puede (lazos3d.test.mjs)
+  for (const ps of [[[0, 0], [10, 10], [0, 10], [10, 0]], [[0, 0], [10, 10], [0, 10], [8, 0]], [[0, 0], [10, 0], [10, 5], [5, -0.001], [0, 5]], [[0, 0], [9, 0], [9, 9], [0, 9], [0, 0.5], [8, 0.5], [8, 8], [1, 8]], [[0, 0], [10, 0], [5, 0]], [[0, 0], [10, 0], [10, 5], [7, 5], [7, 0], [3, 0], [3, 5], [0, 5]], [[0, 0], [10, 0], [10, 10], [5, 10], [5, 15], [5, 10], [0, 10]], [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0], [2, 1], [2, 3], [1, 2]]]) mal([ext('s', pol(ps), 5)], /se cruc|se cruza/);
   mal([ext('s', { relleno: true, lineas: [['a', [0, 0], [10, 0]], ['b', [10, 0], [10, 3]], ['c', [10, 3], [0, 3], [5, -2]], ['d', [0, 3], [0, 0]]] }, 5)], /se cruza/);
   cerca(r([ext('s', pol([[0, 0], [9, 0], [9, 9], [5, 2], [0, 9]]), 5)]).vol, 247.5, 'cóncavo, pero válido');
   for (const h of [[[18, 2], [23, 2], [23, 7], [18, 7]], [[0, 5], [4, 5], [4, 9], [0, 9]], [[2, 2], [8, 8], [2, 8], [8, 2]]]) mal([ext('s', { ...pol([[0, 0], [20, 0], [20, 20], [0, 20]]), huecos: [{ lineas: pol(h).lineas.map(([n, a, b]) => ['h' + n, a, b]) }] }, 5)], /huecos/);

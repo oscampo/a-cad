@@ -80,7 +80,8 @@ export function perfilValidado(perfil) {
     l.forEach((e, i) => {
       if (i && !cerca(l[i - 1].b, e.a)) throw Error('Las líneas del perfil no forman una cadena.');
       for (let j = 0; j < i; j++) {
-        const vecinos = p => (j === i - 1 && cerca(p, e.a)) || (cerrado && !j && i === l.length - 1 && cerca(p, e.b));
+        const tol = Math.max(EPS, 4 * Math.sqrt(Number.EPSILON) * (e.r ?? l[j].r ?? 0));
+        const vecinos = p => (j === i - 1 && dist(p,e.a) < tol) || (cerrado && !j && i === l.length - 1 && dist(p,e.b) < tol);
         if (cruces(e, l[j]).some(p => !vecinos(p))) throw Error('El contorno se cruza o se toca a sí mismo.');
       }
     });

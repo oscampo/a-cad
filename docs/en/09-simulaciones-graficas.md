@@ -1,4 +1,4 @@
-<!-- es: 75dd20bcd7 -->
+<!-- es: abff72a041 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -365,7 +365,7 @@ A circle or an arc seen from an inclined plane would be an ellipse, and for now 
 
 **Extrusion…** ![Extrusion](../icons/extrude.svg) gives height to a sketch, along the axis that crosses its plane.
 
-- With a **fill** it makes a solid. An outline inside the fill is a hole. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.
+- With a **fill** it makes a solid. An outline inside the fill is a hole. The outline may touch itself at a point, such as an arc tangent to the opposite side, but not cross itself. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.
 - With **Only the lines** it makes a surface, without volume. The lines must form a single chain, open or closed.
 
 **From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing. A negative value goes to the other side of the plane.
@@ -389,6 +389,18 @@ The part keeps its name, and `$Part.vol=$` gives the volume of the result. In th
 - Faces that end up at the same level merge into one. It shows the name of the oldest one and, in formulas, answers to both, with the whole area. Two equal cylinders, one after the other, merge too.
 - If you drew a side as two segments, its two faces stay separate. See [Merge faces](#merge-faces).
 - In a sketch, the reference edges are those of each whole extrusion, even where another operation removed material.
+
+### Fillets and chamfers
+
+Tap an edge twice and press **Round** or **Chamfer**. Type the radius or the distance, which can be a formula, such as `R` or `t/2`. To use the same value on several edges, press **Choose edges**, tap each one in the window or in the tree and press **Done**. Another tap removes it.
+
+- Edges that continue one without a corner are included automatically, such as the whole rim of a plate with rounded corners.
+- The chamfer removes the same distance on both faces.
+- In the tree it appears as `Red1` or `Cha1`, under its part. There you can change its value, its edges or its type, and delete it. Each new face has a name, such as `$Pieza.Red1.C1.area=$`.
+- It takes its place among the features: what you add later is not rounded. Splits always go last, and the edges they make cannot be rounded for now.
+- If the value does not fit, the window warns you and still shows the previous part. A radius equal to half the width does not fit: for a fully rounded end, cut the part with **Subtract from a part**.
+- If another feature removes one of its edges, the window says which one is missing. Remove it in the fillet dialog.
+- A later sketch sees the original edges, without rounding. You cannot draw on the face of a chamfer yet.
 
 ### Split a part
 
@@ -414,7 +426,7 @@ Tap a visible corner to read the vertex coordinates in the window header. Tap ag
 
 Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name, **Edit part** and, on a flat face, **Draw here**.
 
-Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, and `Div`, a split. They work in formulas, after the name of the part:
+Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, `Div`, a split, `Red`, a fillet, and `Cha`, a chamfer. They work in formulas, after the name of the part:
 
 | Formula | What it gives |
 |---|---|

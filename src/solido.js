@@ -16,6 +16,7 @@
 // regiones son «s6.R1», adentro, y «s6.R2», afuera. Si se vuelven a dividir, un sólido pertenece a una de cada división.
 // Una arista se llama por las dos caras que la comparten, «s1.base|s1.l1», o por el punto del perfil que la barre, «s1.p3»: dos líneas pueden tocarse en
 // los dos extremos, y el extremo de una superficie tiene una sola cara. Así la identifica quien la use, también al pasar la pieza a otro programa.
+import { lazosDe } from './lazos.js';
 const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // Los tres planos, con y hacia arriba: el frontal es la hoja 2D. Cada uno se mira desde el lado positivo de su eje, hacia donde crece una extrusión
 export const PLANOS = { frontal: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0] }, superior: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1] }, lateral: { o: [0, 0, 0], x: [0, 0, -1], y: [0, 1, 0] } };
@@ -97,7 +98,14 @@ export function construye(OC, g, receta) {
   const cuerpos = new Map();
   const dame = (id) => cuerpos.get(id) ?? (() => { throw Error(`El paso «${id}» no existe o va después.`); })();
 
+  // Un contorno que se toca en un punto da varios cuerpos que se tocan ahí, y es un solo paso. sueltos: al operar van uno por uno, porque un cuerpo que se toca a sí mismo no sirve
   function barre(p) {
+    const ps = lazosDe(p.perfil); if (!ps) return barreUno(p);
+    const rs = ps.map((q) => barreUno({ ...p, perfil: q })), b = g(new OC.TopoDS_Builder()), c = g(new OC.TopoDS_Compound()); b.MakeCompound(c); for (const r of rs) b.Add(c, r.forma);
+    return { dim: rs[0].dim, paso: p, sueltos: rs.map((r) => r.forma), marcas: rs.flatMap((r) => r.marcas), ...reune(c, rs.flatMap((r) => r.caras.map(({ f, de }) => [f, [...de]]))) };
+  }
+  const pon = (l, c) => { for (const s of c.sueltos ?? [c.forma]) g(l.Append(s)); };
+  function barreUno(p) {
     const { o, x, y } = p.plano ?? PLANOS.frontal, n = cruz(x, y), de = p.op === 'extruir' ? p.de ?? 0 : 0;
     const en = ([u, v]) => o.map((c, i) => c + u * x[i] + v * y[i] + de * n[i]);
     const ang = p.op === 'girar' && Math.abs(Math.abs(p.ang ?? VUELTA) - VUELTA) > 1e-9 ? p.ang : null; // null: la vuelta completa
@@ -155,6 +163,7 @@ export function construye(OC, g, receta) {
     const marcas = [], orden = (...ids) => ids.map((i) => `${p.id}.${i}`).sort().join('|');
     const vs = sub(base, 'VERTEX').map((v) => { const q = g(OC.BRep_Tool.Pnt(g(OC.TopoDS.Vertex(v)))); return [v, [q.X(), q.Y(), q.Z()]]; });
     for (const { lineas = [], puntas = [] } of [p.perfil, ...(p.perfil.relleno ? p.perfil.huecos ?? [] : [])]) puntas.forEach((n, i) => {
+      if (!n) return; // el punto donde se toca no es de ninguna esquina
       const c = en(lineas[i]?.[1] ?? lineas.at(-1)[2]), v = vs.find(([, q]) => Math.hypot(...q.map((x, j) => x - c[j])) < 1e-6); if (!v) return;
       for (const e of lista(mk.Generated(v[0]))) marcas.push([e, `${p.id}.${n}`]);
     });
@@ -173,7 +182,7 @@ export function construye(OC, g, receta) {
     const dim = p.op === 'cortar' ? Math.min(A.dim, ...Bs.map((b) => b.dim)) : A.dim;
     const op = g(new OC[{ unir: 'BRepAlgoAPI_Fuse', restar: 'BRepAlgoAPI_Cut', cortar: 'BRepAlgoAPI_Common' }[p.op]]());
     const la = g(new OC.NCollection_List_TopoDS_Shape()), lb = g(new OC.NCollection_List_TopoDS_Shape());
-    g(la.Append(A.forma)); for (const b of Bs) g(lb.Append(b.forma));
+    pon(la, A); for (const b of Bs) pon(lb, b);
     op.SetArguments(la); op.SetTools(lb); op.SetNonDestructive(true); // los cuerpos de antes siguen existiendo
     op.Build(g(new OC.Message_ProgressRange()));
     if (op.HasErrors()) throw Error('La operación entre estos cuerpos falló.');
@@ -193,7 +202,7 @@ export function construye(OC, g, receta) {
 
   // Parte A con los elementos de T, sin quitar ni agregar nada
   function parte(A, T) {
-    const op = g(new OC.BRepAlgoAPI_Splitter()), la = g(new OC.NCollection_List_TopoDS_Shape()), lb = g(new OC.NCollection_List_TopoDS_Shape()); g(la.Append(A)); g(lb.Append(T));
+    const op = g(new OC.BRepAlgoAPI_Splitter()), la = g(new OC.NCollection_List_TopoDS_Shape()), lb = g(new OC.NCollection_List_TopoDS_Shape()); pon(la, A); pon(lb, T);
     op.SetArguments(la); op.SetTools(lb); op.SetNonDestructive(true); op.Build(g(new OC.Message_ProgressRange())); if (op.HasErrors()) throw Error('La operación entre estos cuerpos falló.');
     const forma = g(op.Shape()), fs = sub(forma, 'FACE'); return { op, forma, fs, veces: (f) => fs.filter((q) => q.IsSame(f)).length, queda: (s) => { const m = lista(op.Modified(s)); return m.length ? m : op.IsDeleted(s) ? [] : [s]; } };
   }
@@ -207,11 +216,11 @@ export function construye(OC, g, receta) {
 
   function divide(p) {
     const A = dame(p.a), B = dame(p.b), dentro = dentroDe(B.paso), nada = () => { throw Error('Esta operación no divide nada. Revisa hacia qué lado va.'); };
-    let r = parte(A.forma, B.forma); const deA = (q, f) => A.caras.some((c) => q.queda(c.f).some((x) => x.IsSame(f)));
+    let r = parte(A, B); const deA = (q, f) => A.caras.some((c) => q.queda(c.f).some((x) => x.IsSame(f)));
     const paredes = B.caras.flatMap((c) => r.queda(c.f).filter((f) => r.veces(f) && !deA(r, f)).map((f) => ({ f, de: c.de, n: r.veces(f) }))), medias = () => { throw Error('La superficie termina dentro de la pieza. Alárgala hasta que la atraviese.'); };
     if (A.dim === 3 && paredes.some((w) => w.n === 1)) { // no la atraviesa: queda solo su huella en las caras
       if (paredes.some((w) => w.n > 1)) medias();
-      const sec = g(new OC.BRepAlgoAPI_Section(A.forma, B.forma, false)); sec.Build(g(new OC.Message_ProgressRange())); r = parte(A.forma, g(sec.Shape())); paredes.length = 0;
+      const sec = g(new OC.BRepAlgoAPI_Section(A.forma, B.forma, false)); sec.Build(g(new OC.Message_ProgressRange())); r = parte(A, { forma: g(sec.Shape()) }); paredes.length = 0;
     }
     const pares = [], idDe = (c) => `${p.b}.${[...c.de][0].replace('.', '-')}`;
     for (const c of A.caras) { const qs = r.queda(c.f); for (const f of qs) pares.push([f, qs.length > 1 && c.de.size && dentro(puntoDe(f).c) ? [idDe(c)] : [...c.de]]); }
@@ -231,6 +240,33 @@ export function construye(OC, g, receta) {
   function puntoEn(s, paredes) {
     const fs = sub(s, 'FACE'); for (const w of paredes) if (fs.some((f) => f.IsSame(w.f))) { const { c, n, L } = puntoDe(w.f); for (const e of [1e-3 * L, -1e-3 * L]) { const q = c.map((x, i) => x + e * n[i]); if (contiene(s, q)) return q; } }
     return null;
+  }
+
+  // Redondea o achaflana aristas: p.aristas = { e1: id, … }, p.r el radio o la distancia. La cara que sale de una arista se llama por su clave, «s5.e1», y la de una esquina,
+  // por las de las aristas que llegan a ella, «s5.e1_e2». El núcleo sigue de largo por las aristas tangentes: lo que hace en ellas también es de la que se eligió
+  function suaviza(p) {
+    const A = dame(p.a), no = (m) => { throw Error(m); }; if (A.dim !== 3) no('Solo se redondean las aristas de una pieza con volumen.'); if (!(p.r > MIN)) no('La medida debe ser mayor que cero.');
+    const aristas = (cs) => { const m = new Map(), out = []; for (const c of cs) for (const e of sub(c.f, 'EDGE')) { const k = clave(e), l = m.get(k) ?? []; let a = l.find((x) => x.e.IsSame(e)); if (!a) { a = { e: g(OC.TopoDS.Edge(e)), en: [] }; m.set(k, [...l, a]); out.push(a); } a.en.push(c); } return out; };
+    const es = aristas(A.caras), costura = (a) => new Set(a.en).size < a.en.length; for (const [e, n] of A.marcas) { const a = es.find((x) => x.e.IsSame(e)); if (a) a.marca ??= n; }
+    const entre = (a, [x, y]) => a.en.length === 2 && ((a.en[0].de.has(x) && a.en[1].de.has(y)) || (a.en[0].de.has(y) && a.en[1].de.has(x)));
+    const mk = g(p.op === 'redondear' ? new OC.BRepFilletAPI_MakeFillet(A.forma, OC.ChFi3d_FilletShape.ChFi3d_Rational) : new OC.BRepFilletAPI_MakeChamfer(A.forma));
+    const imposible = () => no(p.op === 'redondear' ? 'Este redondeo no cabe en la pieza. Prueba con un radio menor o con menos aristas.' : 'Este chaflán no cabe en la pieza. Prueba con una distancia menor o con menos aristas.');
+    for (const [k, id] of Object.entries(p.aristas)) {
+      const suyas = es.filter((a) => !costura(a) && largoDe(a.e) > MIN && (id.includes('|') ? !a.marca && entre(a, id.split('|')) : a.marca === id)); if (!suyas.length) no(`La arista «${id}» ya no está en la pieza.`);
+      for (const a of suyas) { a.k = k; try { mk.Add(p.r, a.e); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; imposible(); } if (!mk.Contour(a.e)) no(`La arista «${id}» no tiene filo: sus caras ya siguen una a la otra.`); }
+    }
+    try { mk.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; imposible(); } if (!mk.IsDone()) imposible();
+    const forma = g(mk.Shape()); if (!tiene(forma, 'SOLID') || !sano(forma) || !(volumen(OC, g, forma) > 0)) imposible();
+    const fs = caras(forma), esta = (s, l) => l.some((q) => q.IsSame(s)), pares = [], pon = (f, n) => { if (esta(f, fs)) pares.push([f, [n]]); };
+    for (const { f, de } of A.caras) for (const q of esta(f, fs) ? [f] : lista(mk.Modified(f))) pares.push([q, [...de]]);
+    const del = new Map(); for (const a of es) { const c = mk.Contour(a.e); if (c && a.k && !del.has(c)) del.set(c, a.k); a.c = c; }
+    for (const a of es) if (a.c) { a.k ??= del.get(a.c); for (const f of lista(mk.Generated(a.e))) pon(f, `${p.id}.${a.k}`); }
+    const vs = []; for (const a of es) if (a.k) for (const v of sub(a.e, 'VERTEX')) { const q = vs.find((x) => x.v.IsSame(v)); if (q) q.ks.add(a.k); else vs.push({ v, ks: new Set([a.k]) }); }
+    for (const { v, ks } of vs) for (const f of lista(mk.Generated(v))) if (!pares.some(([q]) => q.IsSame(f))) pon(f, `${p.id}.${[...ks].sort((x, y) => x.slice(1) - y.slice(1)).join('_')}`);
+    const r = reune(forma, pares), nuevas = aristas(r.caras), marcas = []; // una arista con nombre que quedó más corta sigue siendo ella: está encima de la de antes, entre las mismas caras
+    const en = (e, t) => { const c = g(new OC.BRepAdaptor_Curve(e)), q = g(c.Value(c.FirstParameter() + t * (c.LastParameter() - c.FirstParameter()))); return [q.X(), q.Y(), q.Z()]; }, lejos = (q, e) => { const d = g(new OC.BRepExtrema_DistShapeShape(g(g(new OC.BRepBuilderAPI_MakeVertex(P(q))).Vertex()), e)); return !d.IsDone() || d.Value() > 1e-6; };
+    for (const a of es) if (a.marca && !a.c) for (const b of nuevas) if (b.e.IsSame(a.e) || (b.en.length === a.en.length && b.en.every((c) => a.en.some((x) => [...c.de].some((n) => x.de.has(n)))) && ![0, 0.37, 1].some((t) => lejos(en(b.e, t), a.e)))) marcas.push([b.e, a.marca]);
+    return { dim: 3, marcas, ...r };
   }
 
   function juntaCaras(p) {
@@ -253,7 +289,7 @@ export function construye(OC, g, receta) {
     // las aristas, con las caras a cada lado. Una costura está dos veces en la misma cara: no cuenta
     const aristasDe = (fs) => { const m = mapa(), out = []; fs.forEach((f, i) => { for (const e of sub(f, 'EDGE')) { let a = m.de(e); if (!a) m.pon(e, a = { e, en: [] }), out.push(a); a.en.push(i); } }); return { de: m.de, l: out.filter((a) => new Set(a.en).size === a.en.length) }; };
     const antes = aristasDe(cs.map((c) => c.f));
-    const separadas = separa ?? (([i, j]) => [...viene[i]].some(([k, a]) => { const b = viene[j].get(k); return b && ![...a].some((x) => b.has(x)); }));
+    const separadas = separa ?? (([i, j]) => [...viene[i]].some(([k, a]) => { const b = viene[j].get(k); return b && ![...a].some((x) => b.has(x)); }) && ![...cs[i].de].some((x) => cs[j].de.has(x)));
     const une = (s, aristas) => { const u = g(new OC.ShapeUpgrade_UnifySameDomain(s, aristas, !aristas, false)); return u; };
     const u = une(forma, false); for (const a of antes.l) if (a.en.length > 2 || (a.en.length === 2 && separadas(a.en))) u.KeepShape(a.e);
     u.Build(); let nueva = g(u.Shape()), fs = caras(nueva); if (fs.length === cs.length) return null;
@@ -298,7 +334,7 @@ export function construye(OC, g, receta) {
   for (const p of receta.pasos) {
     try {
       if (cuerpos.has(p.id)) throw Error(`El paso «${p.id}» está repetido.`);
-      cuerpos.set(p.id, p.op === 'extruir' || p.op === 'girar' ? barre(p) : p.op === 'dividir' ? divide(p) : p.op === 'juntar' ? juntaCaras(p) : booleana(p));
+      cuerpos.set(p.id, p.op === 'extruir' || p.op === 'girar' ? barre(p) : p.op === 'dividir' ? divide(p) : p.op === 'juntar' ? juntaCaras(p) : p.op === 'redondear' || p.op === 'achaflanar' ? suaviza(p) : booleana(p));
     } catch (e) {
       if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) throw e; // el núcleo quedó dañado: no es culpa de la pieza
       throw Object.assign(Error(e instanceof Error ? e.message : 'El núcleo no pudo con este paso.'), { paso: p.id }); // lo que no es Error viene de C++
@@ -332,7 +368,7 @@ function censo(OC, g, { caras, marcas }) {
   for (const l of por.values()) for (const a of l) {
     const q = g(new OC.GProp_GProps()); OC.BRepGProp.LinearProperties(a.e, q, false, false); const L = q.Mass(), fs = [...a.caras.values()], ids = [...new Set(fs.map((x) => x.id))].sort();
     if (!(L > MIN) || fs.some((x) => x.n > 1)) continue;
-    const id = a.marca ?? ids.join('|'), o = as[id] ??= [0, 0, []]; o[0] += L; o[1]++; o[2] = [...new Set([...o[2], ...ids])].sort(); de.set(clave(a.e), id);
+    const id = a.marca ?? (ids.length === 1 && fs.length > 1 ? `${ids[0]}|${ids[0]}` : ids.join('|')), o = as[id] ??= [0, 0, []]; o[0] += L; o[1]++; o[2] = [...new Set([...o[2], ...ids])].sort(); de.set(clave(a.e), id);
   }
   for (const [k, o] of Object.entries(cs)) if (o[2] === k) o.length = 2;
   for (const [k, o] of Object.entries(as)) if (o[2].join('|') === k) o.length = 2; // sus caras ya están en el id

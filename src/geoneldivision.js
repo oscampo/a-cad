@@ -28,7 +28,7 @@ async function huella(shape, herramienta, plano, cad, uno, vivos) {
 
 export async function dividir({a,b,p,g,uno,ejecutar,vivos,clasificar}) {
   const plano = p.plano ?? PLANOS.frontal, dentro = dentroDe({...p,plano});
-  const herramienta = b.formas[0], cad = g.cad, corte = herramienta.toStep();
+  const herramienta = b.formas[0], cad = g.cad, corte = cad.toStep(b.formas);
   const formas = [], caras = [], regiones = new Map(), anteriores = await clasificar(a);
   let cambio = false;
   for (const original of a.formas) {
@@ -75,7 +75,7 @@ export async function dividir({a,b,p,g,uno,ejecutar,vivos,clasificar}) {
           }
         }
         if (padre) {
-          c.de = padre.de;
+          c.de = padre.de.slice();
           c.interna = padre.interna;
           c.origen = padre.origen ?? padre.de[0];
           if (!hijas.has(padre)) hijas.set(padre,[]);
