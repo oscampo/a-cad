@@ -1,0 +1,37 @@
+{
+  "cad": {
+    "vol": 7000,
+    "caras": 6,
+    "tapas": [
+      700
+    ]
+  },
+  "notas": [
+    {
+      "touching": 0
+    }
+  ],
+  "none": {
+    "vol": 7000,
+    "caras": 14,
+    "tapas": [
+      300,
+      100,
+      300
+    ]
+  },
+  "planes": {
+    "vol": 7000,
+    "caras": 6,
+    "tapas": [
+      700
+    ]
+  },
+  "all": {
+    "vol": 7000,
+    "caras": 6,
+    "tapas": [
+      700
+    ]
+  }
+}
