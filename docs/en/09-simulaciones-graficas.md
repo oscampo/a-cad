@@ -1,4 +1,4 @@
-<!-- es: 182f2246a8 -->
+<!-- es: d37d0df524 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -348,7 +348,17 @@ A flat face also works as a plane: tap it twice and press **Draw here**. The fac
 - In the plane dialog, **Spacing** moves the sketch away from the face. It accepts formulas.
 - A curved face does not work. If you delete the line the face comes from, the sketch warns you. If you delete the part, the sketches on its faces and whatever comes from them are deleted too.
 
-The edges in the background cannot be used for dimensions yet.
+### Edges of other parts
+
+When you draw a sketch, the edges, corners and centers of earlier parts are already in it as fixed lines and points. Use them like any other line: tap one to dimension to it, or choose it together with what you draw and add a constraint, such as tangent or perpendicular.
+
+- The ones you use show in violet and the rest, faint. Only the ones you use stay in the sketch.
+- They cannot be moved, deleted or resized: what you draw is always what moves. Change them in their part, and the sketch follows.
+- A sketch sees the parts made before it.
+- A fill can use them as its border. An extrusion with **Only the lines** does not take them.
+- If an edge you use no longer exists, the sketch keeps its last position, shows it in red and the window warns you.
+
+A circle or an arc seen from an inclined plane would be an ellipse, and for now it does not appear. Its center does.
 
 ### Extrusion
 

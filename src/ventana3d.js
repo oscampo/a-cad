@@ -207,9 +207,9 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
         });
         }
       }
-      const cro = (st.croquis ?? []).find((q) => q.m === v.model && q.error), msg = mal ? '⚠ ' + mal : cro ? '⚠ ' + tr(cro.error) : sinVista ? '⚠ ' + tr(sinVista) : cs.length > nombres.length ? tr('Preparando la pieza…') : null;
+      const cro = (st.croquis ?? []).find((q) => q.m === v.model && q.error), perdio = [...(st.sinArista ?? [])].some((q) => q.startsWith(v.model + ' ')), msg = mal ? '⚠ ' + mal : cro ? '⚠ ' + tr(cro.error) : perdio ? '⚠ ' + tr('Un croquis usa una arista que ya no está en la pieza.') : sinVista ? '⚠ ' + tr(sinVista) : cs.length > nombres.length ? tr('Preparando la pieza…') : null;
       if (msg) {
-        c.fillStyle = mal || cro || sinVista ? '#dc2626' : fg; c.font = `${12 * k}px system-ui, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'top';
+        c.fillStyle = mal || cro || perdio || sinVista ? '#dc2626' : fg; c.font = `${12 * k}px system-ui, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'top';
         let fila = '', yy = y + T + 8 * k; const ancho = W - 16 * k;
         for (const w of msg.split(' ')) { const q = fila ? fila + ' ' + w : w; if (fila && c.measureText(q).width > ancho) { c.fillText(fila, x + 8 * k, yy); yy += 16 * k; fila = w; } else fila = q; }
         c.fillText(fila, x + 8 * k, yy);

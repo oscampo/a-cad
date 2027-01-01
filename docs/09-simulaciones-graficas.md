@@ -347,7 +347,17 @@ Una cara plana también sirve de plano: tócala dos veces y pulsa **Dibujar aqu�
 - En el cuadro del plano, **Separación** aleja el croquis de la cara. Acepta fórmulas.
 - Una cara curva no sirve. Si borras la línea de la que sale la cara, el croquis avisa. Si borras la pieza, se borran también los croquis de sus caras y lo que salga de ellos.
 
-Las aristas del fondo todavía no se pueden usar para acotar.
+### Aristas de otras piezas
+
+Al dibujar un croquis, las aristas, los vértices y los centros de las piezas anteriores ya están en él como líneas y puntos fijos. Se usan como cualquier otra línea: tócala para acotar hasta ella, o elígela con lo que dibujas y pon una relación, como tangente o perpendicular.
+
+- Las que usas se ven en violeta y las demás, tenues. Solo las que usas quedan en el croquis.
+- No se pueden mover, borrar ni cambiar de tamaño: siempre se mueve lo que dibujas. Se cambian en su pieza, y el croquis las sigue.
+- Un croquis ve las piezas que se hicieron antes que él.
+- Un relleno puede usarlas como borde. Una extrusión con **Solo las líneas** no las toma.
+- Si una arista que usas deja de existir, el croquis conserva su último lugar, la muestra en rojo y la ventana avisa.
+
+Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Su centro sí.
 
 ### Extrusión
 

@@ -16,6 +16,7 @@ import { firmaDe } from './nucleo3d.js';
 import { sigOf } from './ghsync.js';
 import { mmuOf } from './lenui.js';
 import { isValidElName } from './names.js';
+import { proyecta3d, ponAristas, pasosDeAristas } from './aristas3d.js';
 
 const falla = (m) => { throw new Error(m); };
 export const pasos3d = (doc) => Object.values(doc.models3d ?? {}).flatMap((m) => m.steps ?? []); // los que llevan fórmulas: para renombrar y cambiar el separador decimal
@@ -31,7 +32,7 @@ export function formulas3d(modelo, paso, vistos = new Set([paso.id])) {
   const s = paso.type === 'sketch' ? paso : modelo.steps.find((p) => p.id === paso.sketch), c = s?.doc ?? {}, cotas = Object.values(c.cons ?? {});
   const calc = Object.values(c.texts ?? {}).flatMap((t) => calcStmts(t.text)), suyas = new Set([...cotas.map((k) => k.name), ...calc.filter((p) => p.k === 'def').map((p) => normName(p.name))]);
   const libres = [...cotas.flatMap((k) => [k.expr, k.scaleExpr]), ...calc.map((p) => p.expr)].filter((e) => typeof e === 'string' && e).map((e) => e.replace(/\p{L}[\p{L}\p{N}_]*/gu, (w) => (suyas.has(w) ? '1' : w)));
-  const abajo = s?.plane.face && modelo.steps.find((p) => p.id === s.plane.on), suya = abajo && !vistos.has(abajo.id) ? formulas3d(modelo, abajo, new Set([...vistos, abajo.id])) : []; // la pieza que tiene la cara
+  const abajo = s?.plane.face && modelo.steps.find((p) => p.id === s.plane.on), abajos = new Set([abajo, ...modelo.steps.filter((p) => pasosDeAristas(c).has(p.id))]), suya = [...abajos].flatMap((p) => (p && !vistos.has(p.id) ? formulas3d(modelo, p, new Set([...vistos, p.id])) : [])); // la pieza que tiene la cara y las de sus aristas
   return [paso.from, paso.to, ...medidasPlano(s?.plane).map(([o, k]) => o[k]), ...libres, ...suya].filter((e) => typeof e === 'string' && e);
 }
 let resolver = (hoja, croquis) => croquis; // lo pone croquis3d.js, que lleva el solver
@@ -81,9 +82,11 @@ function largo(expr, vars, doc) {
   return r.value * 1000;
 }
 
+// Lo que se dibujó en el croquis: ni las constructivas ni las aristas de otra pieza
+export const esTrazo = (e) => e.ltype !== 'constructiva' && !e.de3d;
 // Las líneas de un croquis sin relleno, en orden: una sola cadena, abierta o cerrada, o un solo círculo
 function cadena(croquis) {
-  const todas = Object.entries({ ...croquis.lines, ...croquis.arcs, ...croquis.circles, ...croquis.splines, ...croquis.ellipses }).filter(([, e]) => !e.cons && !e.vec);
+  const todas = Object.entries({ ...croquis.lines, ...croquis.arcs, ...croquis.circles, ...croquis.splines, ...croquis.ellipses }).filter(([, e]) => esTrazo(e) && !e.vec);
   const mala = () => falla('Sin relleno, las líneas del croquis deben formar una sola cadena.');
   if (!todas.length) falla('El croquis no tiene líneas para extruir.');
   if (todas.some(([id]) => id in (croquis.splines ?? {}) || id in (croquis.ellipses ?? {}))) falla('Por ahora una extrusión solo admite líneas, arcos y círculos.');
@@ -155,12 +158,22 @@ export function plano3d(doc, modelo, s, vars, vistos = new Set()) {
 }
 // Los croquis que todavía no usa ninguna pieza, resueltos y en su plano, para verlos en la ventana
 export const sueltos3d = (modelo) => (modelo.steps ?? []).filter((p) => p.type === 'sketch' && !modelo.steps.some((q) => q.sketch === p.id));
-export const croquis3d = (doc, modelo, s, vars) => ({ id: s.id, doc: resolver(doc, s.doc, vars), plano: plano3d(doc, modelo, s, vars) });
+// El croquis con las aristas de otras piezas en su lugar de hoy, todavía sin resolver. Solo ve las piezas de los pasos anteriores, así no hay vueltas.
+// todas: con las que podría usar, para editarlo. Una pieza con un error se salta si no se usa
+export function conAristas(doc, modelo, s, vars, { vistos = new Set(), todas = false } = {}) {
+  const usa = pasosDeAristas(s.doc); if (!todas && !usa.size) return { d: s.doc, malas: 0 };
+  if (vistos.has(s.id)) falla('Este croquis usa una arista de una pieza que sale de él mismo.');
+  const v = new Set([...vistos, s.id]), d = structuredClone(s.doc), antes = modelo.steps.slice(0, modelo.steps.indexOf(s)), recetas = [];
+  for (const p of antes) if (p.type === 'extrude' && (todas || usa.has(p.id))) try { recetas.push(pasoReceta(doc, modelo, p, modelo.steps.find((q) => q.id === p.sketch) ?? falla('Falta el croquis de esta extrusión.'), vars, v)); } catch (e) { if (usa.has(p.id) && !todas) throw e; }
+  return { malas: ponAristas(d, proyecta3d(recetas, plano3d(doc, modelo, s, vars, vistos), mmuOf(doc)), todas), d };
+}
+const suDoc = (doc, modelo, s, vars, vistos) => resolver(doc, conAristas(doc, modelo, s, vars, { vistos }).d, vars);
+export const croquis3d = (doc, modelo, s, vars) => ({ id: s.id, doc: suDoc(doc, modelo, s, vars), plano: plano3d(doc, modelo, s, vars) });
 // Una extrusión en milímetros y sin fórmulas
 function pasoReceta(doc, modelo, p, s, vars, vistos) {
   const de = largo(p.from ?? '0', vars, doc), a = largo(p.to, vars, doc);
   if (Math.abs(a - de) < 1e-7) falla('La altura de la extrusión no puede ser cero.');
-  return { id: p.id, op: 'extruir', perfil: perfil(resolver(doc, s.doc, vars), p.region), plano: plano3d(doc, modelo, s, vars, vistos), de, a };
+  return { id: p.id, op: 'extruir', perfil: perfil(suDoc(doc, modelo, s, vars, vistos), p.region), plano: plano3d(doc, modelo, s, vars, vistos), de, a };
 }
 
 // Lo que recibe el núcleo para hacer un cuerpo: todo en milímetros y sin fórmulas. vars: lo que ve la hoja en el lugar de la ventana principal

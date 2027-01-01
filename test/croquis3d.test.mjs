@@ -72,7 +72,7 @@ for (const [f, r] of [['D1', 30], ['P.x', 30], ['R', 30]]) { // una cota o un pu
   const d = newDoc(), v = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }), m = modelo(d); assert.deepEqual(m.steps, []); assert.equal(textVars(d).cuerpos?.size ?? 0, 0); assert.ok(v in d.windows3d);
   const s = agregaCroquis(d, m, 'frontal', '0'), c = m.steps[0].doc, P = [[10, 0], [10, 10], [0, 10], [0, 0]].map(([x, y]) => addPoint(c, x, y));
   const lee = (n) => { const q = textVars(d).cuerpos.get(n); return q.error ?? q.receta.pasos[0].perfil; };
-  c.lines = { l1: { a: P[1], b: P[2] }, l2: { a: P[1], b: P[0] }, l3: { a: P[2], b: P[3] }, l9: { a: P[3], b: P[1], cons: true } }; // abierta, y la primera línea está en la mitad
+  c.lines = { l1: { a: P[1], b: P[2] }, l2: { a: P[1], b: P[0] }, l3: { a: P[2], b: P[3] }, l9: { a: P[3], b: P[1], ltype: 'constructiva' } }; // abierta, y la primera línea está en la mitad
   const e = agregaExtrusion(m, { body: nombreCuerpo(c, null, (n) => n === 'Superficie'), sketch: s, to: '5' }); assert.equal(m.steps[1].body, 'Superficie2');
   const q = lee('Superficie2'); assert.ok(!q.relleno); assert.deepEqual(q.lineas.map((l) => l[0]), ['l2', 'l1', 'l3']); for (let i = 1; i < 3; i++) assert.deepEqual(q.lineas[i][1], q.lineas[i - 1][2]);
   c.lines.l4 = { a: P[3], b: P[0] }; assert.equal(lee('Superficie2').lineas.length, 4); // cerrada, pero sin relleno: sigue siendo superficie
