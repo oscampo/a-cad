@@ -81,4 +81,15 @@ for (const [f, r] of [['D1', 30], ['P.x', 30], ['R', 30]]) { // una cota o un pu
   c.hatches.h1 = { ids: ['c1', 'c2'], kind: 'solid' }; assert.equal(nombreCuerpo(c, 'h1'), 'Cilindro'); quitaPaso3d(m, e); assert.equal(m.steps.length, 1);
   agregaExtrusion(m, { body: 'Tubo', sketch: s, region: 'h1', to: '5' }); assert.equal(lee('Tubo').huecos.length, 1); quitaPaso3d(m, s); assert.equal(m.steps.length, 0);
 }
+{ // una unidad propia de la hoja también mide el croquis, aunque su fórmula no cambie
+  const d = hoja(), u = texto(d, 200, "$1'paso:10'mm$"); diam(d).expr = "4'paso"; cerca(radio(d), 20, 'paso 10'); d.texts[u].text = "$1'paso:20'mm$"; cerca(radio(d), 40, 'paso 20'); d.texts[u].text = "$1'paso:10'mm$"; cerca(radio(d), 20, 'paso 10 otra vez');
+}
+{ // una pieza nunca toma el relleno de otra: sigue a uno nuevo solo si no hay duda
+  const d = hoja(), m = modelo(d), c0 = croquis(d), [h1] = Object.keys(c0.hatches), [c1] = Object.keys(c0.circles); c0.circles.c90 = { c: addPoint(c0, 60, 0), r: 5 }; c0.hatches.h90 = { ids: ['c90'], kind: 'solid' };
+  agregaExtrusion(m, { body: 'Pasador', sketch: 's1', region: 'h90', to: '80' }); const r = () => cuerpos3d(m).map((p) => p.region), pon = (f) => { const c = structuredClone(croquis(d)); f(c); poneCroquis(m, 's1', c); };
+  pon((c) => { delete c.hatches[h1]; }); assert.deepEqual(r(), [h1, 'h90']); assert.match(cu(d).error, /ya no está/); assert.ok(textVars(d).cuerpos.get('Pasador').receta); // quedó sola la del pasador
+  pon((c) => { c.hatches.h91 = { ids: [c1], kind: 'solid' }; }); assert.deepEqual(r(), ['h91', 'h90']); cerca(radio(d), 20, 'otra vez'); // se repone después
+  pon((c) => { c.hatches = { h92: { ids: ['c90'], kind: 'solid' }, h93: { ids: [c1], kind: 'solid' } }; }); assert.deepEqual(r(), ['h93', 'h92']); // los dos a la vez: cada uno por su contorno
+  pon((c) => { c.circles.c94 = { c: addPoint(c, 0, 90), r: 3 }; c.circles.c95 = { c: addPoint(c, 0, 99), r: 4 }; c.hatches = { h94: { ids: ['c94'] }, h95: { ids: ['c95'] } }; }); assert.deepEqual(r(), ['h93', 'h92']); // dos nuevos sin relación: hay que elegir
+}
 console.log('ok  croquis 3D');
