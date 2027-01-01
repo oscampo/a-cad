@@ -358,7 +358,7 @@ Al dibujar un croquis, las aristas, los vértices y los centros de las piezas an
 - Un relleno puede usarlas como borde. Una extrusión con **Solo las líneas** no las toma.
 - Si una arista que usas deja de existir, el croquis conserva su último lugar, la muestra en rojo y la ventana avisa.
 
-Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Su centro sí.
+Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Tampoco un arco visto de canto. Su centro sí, siempre.
 
 ### Extrusión
 

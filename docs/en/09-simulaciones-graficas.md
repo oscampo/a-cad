@@ -1,4 +1,4 @@
-<!-- es: be4c8e306f -->
+<!-- es: 3b85f1df19 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -359,7 +359,7 @@ When you draw a sketch, the edges, corners and centers of earlier parts are alre
 - A fill can use them as its border. An extrusion with **Only the lines** does not take them.
 - If an edge you use no longer exists, the sketch keeps its last position, shows it in red and the window warns you.
 
-A circle or an arc seen from an inclined plane would be an ellipse, and for now it does not appear. Its center does.
+A circle or an arc seen from an inclined plane would be an ellipse, and for now it does not appear. Neither does an arc seen edge-on. Its center always does.
 
 ### Extrusion
 

@@ -54,6 +54,19 @@ const resuelve = (H, s) => resuelveCroquis(H.d, conAristas(H.d, H.M, s, H.vars()
     for (const cara of ['top', 'base']) { const s = encima({ d, M, caja: M.steps[1], vars: () => ({}) }, planoEnCara(d, M, M.steps[1], `s2.${cara}`, {})), e = s.doc, A = e.arcs[de(e, `s2.${ar}@${cara}`)], a0 = Math.atan2(e.pts[A.a].y - e.pts[A.c].y, e.pts[A.a].x - e.pts[A.c].x), a1 = Math.atan2(e.pts[A.b].y - e.pts[A.c].y, e.pts[A.b].x - e.pts[A.c].x); cerca(A.r, 10, 'radio'); const med = a0 + (((a1 - a0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / 2; cerca(Math.sin(med), 1, `arco por arriba, ${cara}`); quitaPaso3d(M, s.id); }
   }
 }
+{ // el centro de un arco y el de un círculo sirven desde cualquier plano, también inclinado o de canto, donde la curva no se dibuja
+  const d = newDoc(), v = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }), M = d.models3d[d.windows3d[v].model], s0 = agregaCroquis(d, M, 'frontal', '0'), c = M.steps[0].doc, O = addPoint(c, 7, 3), a = addPoint(c, 17, 3), b = addPoint(c, -3, 3), ar = nextId(c, 'a'); c.arcs[ar] = { c: O, a, b, r: 10, ...est };
+  const l = addLine(c, a, b, est), h = nextId(c, 'h'); c.hatches[h] = { ids: [ar, l], kind: 'solid' }; agregaExtrusion(M, { body: 'Media', sketch: s0, region: h, to: '5' });
+  const ci = addCircle(c, addPoint(c, 40, 6), 4, est), h2 = nextId(c, 'h'); c.hatches[h2] = { ids: [ci], kind: 'solid' }; agregaExtrusion(M, { body: 'Eje', sketch: s0, region: h2, to: '5' });
+  const H = { d, M, caja: M.steps[1], vars: () => ({}) }, pl = (y) => ({ origin: ['0', '0', '0'], x: [1, 0, 0], y });
+  for (const [y, base, top] of [[[0, 0.6, 0.8], [1.8, 5.8], [3.6, 7.6]], [[0, 0, 1], [0, 5], [0, 5]]]) {
+    const e = encima(H, pl(y)).doc; assert.equal(Object.keys(e.arcs).length, 0);
+    for (const [q, x, ys] of [[`s2.${ar}`, 7, base], [`s3.${ci}`, 40, top]]) ['base', 'top'].forEach((ext, i) => { const P = e.pts[de(e, `${q}@${ext}:c`)]; assert.ok(P, `${q}@${ext} ${y}`); cerca(P.x, x, 'centro x'); cerca(P.y, ys[i], 'centro y'); });
+    quitaPaso3d(M, M.steps.at(-1).id);
+  }
+  // acotado al centro y con el plano inclinado después: no se pierde
+  const s = encima(H, 'frontal'), e = s.doc, C = de(e, `s2.${ar}@base:c`) ?? de(e, `s2.${ar}@top:c`), P = addPoint(e, 20, 20); addCon(e, { t: 'DISTH', refs: [C, P], v: 5 }); s.doc = sinOciosas(e); s.plane = pl([0, 0.6, 0.8]); const r = conAristas(d, M, s, {}); assert.equal(r.malas, 0); assert.ok(r.d.pts[C] && !r.d.pts[C].perdida);
+}
 { // nadie las cambia: borrar, mover o soltar se repone; una copia es una línea normal
   const H = hoja(), d = encima(H).doc, f = fotosDe(d), L = de(d, `s2.${H.ls[0]}@top`), P = d.lines[L].a; assert.ok(esArista(d, L)); assert.equal(cuidaAristas(d, f), false);
   deleteItems(d, [{ k: 'ln', id: L }], { orphans: true }); d.pts[P].x += 5; assert.ok(cuidaAristas(d, f)); assert.equal(d.pts[P].x, f.pts[P].x); assert.ok(d.lines[L]); d.pts[P].fixed = false; assert.ok(cuidaAristas(d, f) && d.pts[P].fixed);

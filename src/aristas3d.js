@@ -27,9 +27,9 @@ export function proyecta3d(recetas, { o, x, y }, k, hacia = 0) {
         l.lineas.forEach(([c, p, f, medio], i) => {
           const q = `${id}.${c}@${ext}`, A = pon(`${id}.${l.puntas[i]}@${ext}`, en(p, h)), B = pon(`${id}.${l.puntas[i + 1] ?? l.puntas[0]}@${ext}`, en(f, h));
           if (!medio) { une(q, A, B); return; }
-          if (!frente) return;
           const [[x1, y1], [x2, y2], [x3, y3]] = [p, medio, f], D = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2)), s1 = x1 * x1 + y1 * y1, s2 = x2 * x2 + y2 * y2, s3 = x3 * x3 + y3 * y3; if (Math.abs(D) < 1e-12) return;
           const C = [(s1 * (y2 - y3) + s2 * (y3 - y1) + s3 * (y1 - y2)) / D, (s1 * (x3 - x2) + s2 * (x1 - x3) + s3 * (x2 - x1)) / D], ccw = (D > 0) === (dot(e, n) > 0), m = pon(`${q}:c`, en(C, h)); // los arcos del dibujo van en contra del reloj
+          if (!frente) return; // inclinado o de canto no se dibuja, pero su centro sirve
           cur.set(q, { t: 'arcs', c: m, a: ccw ? A : B, b: ccw ? B : A, r: Math.hypot(x1 - C[0], y1 - C[1]) / k, z: pts.get(m).z });
         });
       }
