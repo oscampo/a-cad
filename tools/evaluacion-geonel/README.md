@@ -19,6 +19,8 @@ Abre http://127.0.0.1:8000/ y comprueba que la versión incluye «Geonel». Abre
 
 Abre [booleanas.acad](booleanas.acad). Una placa de 40 × 20 × 10 mm recibe un resalte de radio 7 mm y un agujero pasante de radio 3 mm. Cambia `Alt` de 5 a 8. El volumen debe pasar de 8345,575 a 8722,566 mm³ y el área de la pared interior de 282,743 a 339,292 mm².
 
+Abre [solape.acad](solape.acad). Dos placas de 20 × 20 × 10 mm se solapan 5 mm. Al unirlas, `Caja.Ext1.top.area` y `Caja.Ext2.top.area` miden la misma tapa de 700 mm². La pieza tiene seis caras, doce aristas y 7000 mm³.
+
 ### Redondeos y chaflanes
 
 Abre [redondeos.acad](redondeos.acad). La caja de 40 × 20 × 10 mm tiene un redondeo de radio `R` y un chaflán de 1 mm en la arista opuesta. Cambia `R` de 2 a 4 mm. El área de `Caja.Red1.C1` pasa de 125,664 a 251,327 mm² y la de `Caja.Cha1.C1` sigue en 56,569 mm². Los volúmenes son 7945,664 y 7842,655 mm³.

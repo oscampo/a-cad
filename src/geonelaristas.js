@@ -109,8 +109,15 @@ function agrupa(caras,bordes,pasos,juntas) {
   }
   for (const p of pasos.values()) if (p.junta) {
     const nuevos = new Set([p.b].flat());
+    // El solape A+B comparte una cara de origen con A y otra con B.
+    // Decidir todas las uniones antes de que une() cambie las procedencias.
     const viene = c => c.de.some(id=>nuevos.has(id.split('.')[0]));
-    for (const [a,b] of vecinas()) if (viene(a)!==viene(b) && ![a,b].some(c=>c.origen && c.origen!==c.de[0])) une(a,b);
+    const pares = vecinas().filter(([a,b]) => {
+      if ([a,b].some(c=>c.origen && c.origen!==c.de[0])) return false;
+      const va = viene(a), vb = viene(b);
+      return va !== vb || (va && a.de.some(id=>b.de.includes(id)));
+    });
+    for (const [a,b] of pares) if (a.de!==b.de) une(a,b);
   }
   for (const p of juntas) {
     const elegida = c => c.de.some(id=>p.caras.includes(id));
@@ -172,9 +179,15 @@ export async function inventario(formas, caras, receta, uno, cuerpo) {
     const clave = ids.join('|');
     const previos = tramos.get(clave) ?? [];
     const toca = q => [q.begin,q.end].some(p=>mismo(p,e.begin)||mismo(p,e.end));
+    // Un tramo intermedio puede llegar el último y conectar dos listas.
     const junto = e.caras.some(c=>c.de.length>1) && previos.find(l=>l.some(toca));
-    if (junto) junto.push(e);
-    else previos.push([e]);
+    if (junto) {
+      for (const otra of previos.filter(l=>l!==junto && l.some(toca))) {
+        junto.push(...otra);
+        previos.splice(previos.indexOf(otra),1);
+      }
+      junto.push(e);
+    } else previos.push([e]);
     tramos.set(clave,previos);
   }
   for (const [clave,listas] of tramos) for (const lista of listas) {

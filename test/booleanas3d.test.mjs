@@ -1,5 +1,6 @@
 // Operaciones entre extrusiones de una pieza: unir, restar e intersecar. Con el núcleo de verdad: medidas, caras que siguen llamándose igual, croquis en
 // las caras que deja un corte, y qué pasa al borrar, renombrar o cambiar la operación.
+import { caja as rectangulo } from './piezas3d.mjs';
 import assert from 'node:assert/strict';
 import { calcula, compruebaRechazo, OC } from './compara3d.mjs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
@@ -77,6 +78,20 @@ const en = (H, cara, haz, dat, body = 'Caja') => { const s = agregaCroquis(H.d, 
   cerca(r.vol, 9000, 'placa más larga'); assert.equal(r.nCaras, 6); assert.equal(Object.values(r.partes.aristas).reduce((s, x) => s + x[1], 0), 12); assert.deepEqual(c['s2.top'], [900, 1]); assert.deepEqual(c[`${b.id}.base`], [900, 1, 's2.top']); assert.ok(a.id);
   H.caja.names = { [`${b.id}.base`]: 'Apoyo', 's2.top': 'Arriba' }; texto(H.d, -300, '$q:Caja.Apoyo.area+Caja.Arriba.area$'); const k = textVars(H.d).cuerpos.get('Caja'); guarda3d(k.firma, (await calcula(k.receta))); cerca(textVars(H.d).vals.q.v * 1e6, 1800, 'los dos nombres');
   const s = salida3d(H.d, k.firma), cs = caras3d(H.M, H.caja, s); assert.equal(cs.length, 6, 'en el árbol, una vez'); assert.ok(cs.every((x) => x.aristas.length === 4)); delete H.caja.names['s2.top']; H.caja.names[`${b.id}.${b.ls[0]}`] = 'x'; assert.ok(otras3d(s, 's2.top').includes(`${b.id}.base`));
+}
+{ // La zona común pertenece a las dos placas. Ambos nombres miden toda la tapa.
+  const placa = (id,x) => ({id,op:'extruir',a:10,perfil:rectangulo(20,20,x)});
+  for (const x of [15,-15,0]) {
+    const pasos = [placa('a',0),placa('b',x),{id:'u',op:'unir',a:'a',b:['b'],junta:true}];
+    const r = await calcula({pasos,ver:'u'}), ancho = 20+Math.abs(x);
+    assert.equal(r.nCaras,6);
+    assert.equal(r.tri.grupos.length,6);
+    assert.equal(r.tri.lineas.grupos.length,12);
+    for (const [cara,alto] of [['top',20],['base',20],['ab',10],['ar',10]]) {
+      assert.deepEqual(r.partes.caras['a.'+cara],[ancho*alto,1]);
+      assert.deepEqual(r.partes.caras['b.'+cara],[ancho*alto,1,'a.'+cara]);
+    }
+  }
 }
 { // lo que ya estaba separado dentro de una pieza sigue separado: un lado que se dibujó en dos tramos son dos caras, también después de unir algo
   const d = newDoc(), v = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }), M = d.models3d[d.windows3d[v].model], s = agregaCroquis(d, M, 'frontal', '0'), q = poli(M.steps[0].doc, [[0, 0], [15, 0], [40, 0], [40, 20], [0, 20]]); agregaExtrusion(M, { body: 'Caja', sketch: s, region: q.h, to: '10' });

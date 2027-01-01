@@ -53,7 +53,7 @@ const CLASE = { merge: 'merge', fillet: 'round', chamfer: 'round' };
 const alFinal = (p) => p.op === 'split' || p.op === 'merge';
 // De qué depende un cuerpo: todos sus pasos
 export const formulasCuerpo = (modelo, paso) => [...new Set(pasosDe(modelo, paso.body).flatMap((p) => formulas3d(modelo, p)))];
-const versionMotor3d = import.meta.env?.MODE === 'geonel' ? 'geonel-0.2.0-v5/' : 's2/';
+const versionMotor3d = import.meta.env?.MODE === 'geonel' ? 'geonel-0.2.0-v6/' : 's2/';
 export const firma3d = (firma) => versionMotor3d + sigOf(firma); // de la firma completa de una receta (firmaDe). s2: cambia si cambia cómo se construye o se mide
 
 export const pasoNuevo = (modelo) => { let i = 1; while (modelo.steps.some((p) => p.id === 's' + i)) i++; return 's' + i; };

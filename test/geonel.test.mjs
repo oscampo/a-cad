@@ -36,6 +36,15 @@ try {
   cerca(div.partes.regiones['b.R1'][0],quita);
   assert.equal(div.partes.regiones['b.R1'][1],2);
 
+  // redondeos.acad en el límite exacto del espesor, con el chaflán opuesto.
+  const limite = await r([ex('s',caja(40,20)),
+    {id:'f',op:'redondear',a:'s',aristas:{e1:'s.ab|s.top'},r:10},
+    {id:'h',op:'achaflanar',a:'f',aristas:{e1:'s.ar|s.base'},r:1}]);
+  cerca(limite.vol,3980+1000*pi);
+  cerca(limite.partes.caras['f.e1'][0],200*pi);
+  cerca(limite.partes.caras['h.e1'][0],40*Math.sqrt(2));
+  assert.equal(limite.partes.caras['s.ab'],undefined);
+
   // Geonel conserva un sólido aun cuando desaparece el lateral de 10 mm.
   for (const [op,medida,vol] of [['redondear',10,4000+1000*pi],['achaflanar',10,6000],['achaflanar',12,5200]]) {
     const a = await r([ex('s',caja(40,20)),{id:'f',op,a:'s',aristas:{e1:'s.ab|s.top'},r:medida}]);

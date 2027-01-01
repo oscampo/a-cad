@@ -1,0 +1,345 @@
+{
+ "app": "a-cad",
+ "version": "3.1.0",
+ "doc": {
+  "calc": 2,
+  "subs": 1,
+  "decimal": ".",
+  "n": 10,
+  "pts": {
+   "p4": {
+    "x": 0,
+    "y": 90,
+    "fixed": false,
+    "auto": false
+   },
+   "p6": {
+    "x": 0,
+    "y": -10,
+    "fixed": false,
+    "auto": false
+   },
+   "p8": {
+    "x": 0,
+    "y": -20,
+    "fixed": false,
+    "auto": false
+   },
+   "p10": {
+    "x": 0,
+    "y": -30,
+    "fixed": false,
+    "auto": false
+   }
+  },
+  "lines": {},
+  "circles": {},
+  "arcs": {},
+  "ellipses": {},
+  "texts": {
+   "t3": {
+    "pt": "p4",
+    "h": 5,
+    "text": "Dos placas de 20 × 20 mm con 5 mm de solape"
+   },
+   "t5": {
+    "pt": "p6",
+    "h": 5,
+    "text": "Primera tapa   $Caja.Ext1.top.area=$"
+   },
+   "t7": {
+    "pt": "p8",
+    "h": 5,
+    "text": "Segunda tapa   $Caja.Ext2.top.area=$"
+   },
+   "t9": {
+    "pt": "p10",
+    "h": 5,
+    "text": "Volumen   $Caja.vol=$"
+   }
+  },
+  "splines": {},
+  "traces": {},
+  "cons": {},
+  "hatches": {},
+  "ltypes": {},
+  "cn": {},
+  "layers": {},
+  "curLayer": null,
+  "models3d": {
+   "m3d1": {
+    "steps": [
+     {
+      "id": "s1",
+      "type": "sketch",
+      "plane": {
+       "origin": [
+        "0",
+        "0",
+        "0"
+       ],
+       "x": [
+        1,
+        0,
+        0
+       ],
+       "y": [
+        0,
+        1,
+        0
+       ]
+      },
+      "doc": {
+       "calc": 2,
+       "subs": 1,
+       "decimal": ".",
+       "n": 10,
+       "pts": {
+        "p1": {
+         "x": 0,
+         "y": 0,
+         "fixed": true,
+         "auto": false
+        },
+        "p2": {
+         "x": 0,
+         "y": 0,
+         "fixed": false,
+         "auto": false
+        },
+        "p3": {
+         "x": 20,
+         "y": 0,
+         "fixed": false,
+         "auto": false
+        },
+        "p4": {
+         "x": 20,
+         "y": 20,
+         "fixed": false,
+         "auto": false
+        },
+        "p5": {
+         "x": 0,
+         "y": 20,
+         "fixed": false,
+         "auto": false
+        }
+       },
+       "lines": {
+        "l6": {
+         "a": "p2",
+         "b": "p3"
+        },
+        "l7": {
+         "a": "p3",
+         "b": "p4"
+        },
+        "l8": {
+         "a": "p4",
+         "b": "p5"
+        },
+        "l9": {
+         "a": "p5",
+         "b": "p2"
+        }
+       },
+       "circles": {},
+       "arcs": {},
+       "ellipses": {},
+       "texts": {},
+       "splines": {},
+       "traces": {},
+       "cons": {},
+       "hatches": {
+        "h10": {
+         "ids": [
+          "l6",
+          "l7",
+          "l8",
+          "l9"
+         ],
+         "kind": "solid"
+        }
+       },
+       "ltypes": {},
+       "cn": {},
+       "layers": {},
+       "curLayer": null
+      }
+     },
+     {
+      "id": "s2",
+      "type": "extrude",
+      "body": "Caja",
+      "sketch": "s1",
+      "region": "h10",
+      "from": "0",
+      "to": "10",
+      "op": "new",
+      "cuentas": {
+       "Ext": 2
+      },
+      "n": 1,
+      "num": {
+       "C": {
+        "l6": 1,
+        "l7": 2,
+        "l8": 3,
+        "l9": 4
+       },
+       "A": {
+        "s2.base|s2.l6": 1,
+        "s2.base|s2.l8": 2,
+        "s2.base|s2.l9": 3,
+        "s2.l6|s2.top": 4,
+        "s2.l8|s2.top": 5,
+        "s2.l9|s2.top": 6,
+        "s2.p2": 7,
+        "s2.p5": 8
+       },
+       "c": 4,
+       "a": 8
+      }
+     },
+     {
+      "id": "s3",
+      "type": "sketch",
+      "plane": {
+       "origin": [
+        "0",
+        "0",
+        "0"
+       ],
+       "x": [
+        1,
+        0,
+        0
+       ],
+       "y": [
+        0,
+        1,
+        0
+       ]
+      },
+      "doc": {
+       "calc": 2,
+       "subs": 1,
+       "decimal": ".",
+       "n": 10,
+       "pts": {
+        "p1": {
+         "x": 0,
+         "y": 0,
+         "fixed": true,
+         "auto": false
+        },
+        "p2": {
+         "x": 15,
+         "y": 0,
+         "fixed": false,
+         "auto": false
+        },
+        "p3": {
+         "x": 35,
+         "y": 0,
+         "fixed": false,
+         "auto": false
+        },
+        "p4": {
+         "x": 35,
+         "y": 20,
+         "fixed": false,
+         "auto": false
+        },
+        "p5": {
+         "x": 15,
+         "y": 20,
+         "fixed": false,
+         "auto": false
+        }
+       },
+       "lines": {
+        "l6": {
+         "a": "p2",
+         "b": "p3"
+        },
+        "l7": {
+         "a": "p3",
+         "b": "p4"
+        },
+        "l8": {
+         "a": "p4",
+         "b": "p5"
+        },
+        "l9": {
+         "a": "p5",
+         "b": "p2"
+        }
+       },
+       "circles": {},
+       "arcs": {},
+       "ellipses": {},
+       "texts": {},
+       "splines": {},
+       "traces": {},
+       "cons": {},
+       "hatches": {
+        "h10": {
+         "ids": [
+          "l6",
+          "l7",
+          "l8",
+          "l9"
+         ],
+         "kind": "solid"
+        }
+       },
+       "ltypes": {},
+       "cn": {},
+       "layers": {},
+       "curLayer": null
+      }
+     },
+     {
+      "id": "s4",
+      "type": "extrude",
+      "body": "Caja",
+      "sketch": "s3",
+      "region": "h10",
+      "from": "0",
+      "to": "10",
+      "op": "join",
+      "n": 2,
+      "num": {
+       "C": {
+        "l6": 1,
+        "l7": 2,
+        "l8": 3,
+        "l9": 4
+       },
+       "A": {
+        "s2.base|s4.l7": 1,
+        "s2.top|s4.l7": 2,
+        "s4.p3": 3,
+        "s4.p4": 4
+       },
+       "c": 4,
+       "a": 4
+      }
+     }
+    ]
+   }
+  },
+  "windows3d": {
+   "v3d2": {
+    "model": "m3d1",
+    "main": true,
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 80
+   }
+  }
+ }
+}
