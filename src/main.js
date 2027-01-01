@@ -6087,16 +6087,16 @@ function editExt(wid, body, sid = null) {
   $('x3Cro').replaceChildren(...cs.map((q) => new Option(`${tr('Croquis')} ${numeroDe(modelo(), q.id)} · ${planoTxt(q.plane)}`, q.id))); $('x3Cro').value = p ? p.sketch : sid;
   const croquis = () => pasoDe3d(wid, $('x3Cro').value).doc, region = () => $('x3Reg').value || null;
   let propuesto = null;
-  const nombra = () => { const n = nombreCuerpo(croquis(), region(), libre); if (!p && (propuesto === null || $('x3Name').value === propuesto)) $('x3Name').value = n; propuesto = n; $('x3Da').textContent = tr(region() ? 'Da un sólido, con volumen.' : 'Da una superficie, sin volumen. Para un sólido, el croquis necesita un relleno.'); };
-  const perfiles = () => { const hs = Object.keys(croquis().hatches ?? {}); $('x3Reg').replaceChildren(...hs.map((h, i) => new Option(hs.length > 1 ? `${tr('Relleno')} ${i + 1}` : tr('Relleno'), h)), new Option(tr('Solo las líneas'), '')); $('x3Reg').value = p && p.sketch === $('x3Cro').value ? p.region ?? '' : hs[0] ?? ''; if ($('x3Reg').selectedIndex < 0) $('x3Reg').selectedIndex = 0; nombra(); };
-  $('x3Cro').onchange = perfiles; $('x3Reg').onchange = nombra; perfiles();
-  $('x3Name').value = p ? p.body : propuesto; $('x3From').value = p ? p.from : '0'; $('x3To').value = p ? p.to : otro(doc.mmu === 25.4 ? 2 : +(50 / mmuOf(doc)).toPrecision(3)); error3d('x3Err', null);
+  const nombra = () => { const n = nombreCuerpo(croquis(), region(), libre); if (!p && (propuesto === null || $('x3Name').value === propuesto)) $('x3Name').value = n; propuesto = n; $('x3Da').textContent = $('x3Reg').selectedIndex < 0 ? '' : tr(region() ? 'Da un sólido, con volumen.' : 'Da una superficie, sin volumen. Para un sólido, el croquis necesita un relleno.'); };
+  const perfiles = () => { const hs = Object.keys(croquis().hatches ?? {}); $('x3Reg').replaceChildren(...hs.map((h, i) => new Option(hs.length > 1 ? `${tr('Relleno')} ${i + 1}` : tr('Relleno'), h)), new Option(tr('Solo las líneas'), '')); $('x3Reg').value = p && p.sketch === $('x3Cro').value ? p.region ?? '' : hs[0] ?? ''; nombra(); }; // sin su relleno no se propone otro: hay que elegirlo
+  $('x3Cro').onchange = perfiles; $('x3Reg').onchange = () => { error3d('x3Err', null); nombra(); }; perfiles();
+  $('x3Name').value = p ? p.body : propuesto; $('x3From').value = p ? p.from : '0'; $('x3To').value = p ? p.to : otro(doc.mmu === 25.4 ? 2 : +(50 / mmuOf(doc)).toPrecision(3)); error3d('x3Err', $('x3Reg').selectedIndex < 0 ? 'El relleno de esta extrusión ya no está en el croquis. Elige su perfil.' : null);
   for (const b of ['x3Del', 'x3Edit']) $(b).style.display = p ? '' : 'none';
   $('x3Del').onclick = () => { if (borra3d(wid, 'cuerpo', body)) dlg.close(); };
   $('x3Edit').onclick = () => { dlg.close(); entraCroquis(wid, paso().sketch); };
   $('x3No').onclick = () => dlg.close();
   $('x3Ok').onclick = (ev) => {
-    ev.preventDefault();
+    ev.preventDefault(); if ($('x3Reg').selectedIndex < 0) return;
     const nombre = normName($('x3Name').value.trim()), dat = { sketch: $('x3Cro').value, region: region(), from: $('x3From').value.trim() || '0', to: $('x3To').value.trim() };
     if (p && nombre === p.body && Object.entries(dat).every(([k, v]) => p[k] === v)) { dlg.close(); return; }
     const mal = (e) => { rollback(); error3d('x3Err', e); };
