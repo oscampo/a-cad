@@ -5,6 +5,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 ## Sin publicar
 
 ### Nuevo
+- **Ventana 3D, experimental**: muestra un sólido en la hoja, que se gira con el dedo o el ratón y se guarda con el dibujo. Su altura acepta fórmulas, y `Cilindro.vol` y `Cilindro.area` se usan como cualquier variable. Por ahora trae solo un cilindro de ejemplo. El núcleo que hace los sólidos se descarga la primera vez (unos 7 MB) y después funciona sin conexión.
 - **Modelos, varios casos a la vez**: `FEModel` y `femsolve` se pueden escribir en un bloque `%` con `for`, como `S_(i; j): femsolve(m_(i; j))`. `S_(2; 3).W` lee un caso y `S.W` los reúne en una matriz. Las gráficas también aceptan el índice.
 - **Modelos, vigas**: una línea con su desplazamiento y su giro `θ` se calcula como viga, corta o esbelta, inclinada, unida a barras o a otras vigas, sobre resortes o suelo elástico. Antes se rechazaba, y si el desplazamiento era un número y no un vector, salía demasiado rígida sin avisar. El control de mecanismos cuenta también el giro.
 - **Ejemplos nuevos, vigas**: `portico.acad`, `viga-y-tirante.acad` (una viga y una barra en la misma ecuación) y `convergencia-viga.acad` (el error con 1, 2, 4, 8 y 16 elementos).

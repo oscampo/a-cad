@@ -1,4 +1,5 @@
 // Arbol de elementos del documento (sin DOM): cada elemento con sus puntos y sus relaciones.
+import { cuerpos3d } from './modelo3d.js';
 import { dist } from './geom.js';
 import { conRefs, conTag, ctrMembers, ctrName, grpMembers, grpLeaves, grpName } from './model.js';
 import { dimValue, dimText, DIAM } from './dims.js';
@@ -306,7 +307,7 @@ export function buildTree(doc, { by = 'type' } = {}) {
       : compact([ptNode(a.p1, 'Cola:', 'ac', id), ptNode(a.p2, 'Cabeza:', 'ac', id)]),
   }));
   const simNodes = Object.entries(doc.sims || {}).map(([id, c]) => ({ key: `sc:${id}`, act: id, label: `Controlador ${c.name} · ${(c.acts || []).filter((k) => doc.acts?.[k]).map((k) => `${doc.acts[k].kind}${doc.acts[k].n}`).join(', ') || 'sin actuadores'} · hasta ${c.tEnd} s` }));
-  const graphs = Object.entries(doc.graphs || {}).map(([id, g]) => ({ key: `gr:${id}`, act: id, label: `Gráfica ${id} · ${(g.series || []).join(', ') || 'sin relaciones'}` }));
+  const graphs = [...Object.entries(doc.windows3d || {}).map(([id, v]) => ({ key: `v3:${id}`, act: id, label: `Ventana 3D · ${cuerpos3d(doc.models3d?.[v.model]).map((p) => p.body).join(', ')}` })), ...Object.entries(doc.graphs || {}).map(([id, g]) => ({ key: `gr:${id}`, act: id, label: `Gráfica ${id} · ${(g.series || []).join(', ') || 'sin relaciones'}` }))];
   // contornos: el contorno selecciona todos sus elementos; dentro, sus elementos como enlaces en el orden del recorrido
   // abertura con tres cifras significativas (0.0143), con quien: el otro contorno, o «entre sus extremos» si casi se cierra solo
   const ctNodes = contours(doc, { exclude: memberIds }).map((c, i) => {

@@ -295,7 +295,7 @@ function textValue1(doc, t) {
   // t.preview (la vista previa de lo que se teclea, ver txPreview en main.js): lo mismo que se dibujara, pero sin calcular nada: ningun valor
   // («x:expr=» y «expr=» quedan con su «=» vacio), con las definiciones y funciones del dibujo solo para leer los nombres como se leeran al guardar.
   if (t.preview) st = { ...textVars(doc), bad: new Set(), defVal: new Map(), fnEnv: new Map(), symRes: new Map(), outEnv: new Map(), outRng: new Map(), rngOut: new Map(), solveRes: new Map(), clearRes: new Map(), outFailed: new Map() };
-  else if (hasDef || (hasOut && Object.values(doc.texts || {}).some((x) => !!x.lib || calcStmts(x.text).some((p) => p.k === 'def' || (p.k === 'out' && (!!clearCall(p.expr) || /(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(p.expr))))))) { tid = Object.keys(doc.texts || {}).find((k) => doc.texts[k] === t); st = textVars(doc); } // una biblioteca insertada tambien define
+  else if (hasDef || (hasOut && (!!doc.windows3d || Object.values(doc.texts || {}).some((x) => !!x.lib || calcStmts(x.text).some((p) => p.k === 'def' || (p.k === 'out' && (!!clearCall(p.expr) || /(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(p.expr)))))))) { tid = Object.keys(doc.texts || {}).find((k) => doc.texts[k] === t); st = textVars(doc); } // una biblioteca insertada tambien define
   // Nombres con subindice («var_(texto)») dentro de una formula: se marcan para dibujarlos como nombre con subindice de texto
   // (sin marcar, AsciiMath leeria «texto» como letras y simbolos sueltos: «to» seria una flecha).
   let subNames = null;

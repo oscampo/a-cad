@@ -295,6 +295,27 @@ Una **celda con estilo propio** (fila y columna de los datos) manda sobre las re
 
 La tabla no se exporta a SVG ni PDF (sale en PNG), y no hay edición de una celda suelta: todo sale de las expresiones.
 
+## Ventana 3D
+
+La herramienta **Ventana 3D** ![Ventana 3D](icons/win3d.svg) (junto a la tabla) pone un sólido en la hoja. Por ahora es un cilindro de ejemplo, con su altura por fórmula. Todavía no se puede dibujar otra forma.
+
+- **Insertar**: toca donde va su esquina superior izquierda.
+- **Girar**: selecciona la ventana y arrastra dentro de ella, con un dedo o con el ratón.
+- **Acercar**: con dos dedos dentro de la ventana, o con la rueda. Con dos dedos también se corre la pieza.
+- **Mover**: arrastra la tira de arriba, la que lleva el nombre.
+- **Cambiar el tamaño**: arrastra una esquina o un lado.
+- **Propiedades**: con doble toque cambias el nombre y la altura, ajustas la vista o eliminas la ventana.
+
+**Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo.
+
+### El volumen en la hoja
+
+La pieza es una variable con el nombre de la ventana. `$Cilindro.vol=$` muestra su volumen y `$Cilindro.area=$`, el área de todas sus caras. Sirven en cualquier fórmula, por ejemplo `$m:ρ*Cilindro.vol$`.
+
+El orden de lectura cuenta: lo que usa la ventana va antes de ella, y lo que usa la pieza, después. Mientras la pieza se calcula se ve «…».
+
+El programa que hace los sólidos se descarga la primera vez, unos 7 MB. Después funciona sin conexión. Si falla la descarga, toca la ventana para intentarlo otra vez.
+
 ## Engranaje
 
 **Engranaje** (grupo Restricciones) liga el giro de dos engranajes con una razón de giro.

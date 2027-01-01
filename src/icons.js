@@ -134,6 +134,7 @@ const custom = {
   // linea de punto medio: crece igual a ambos lados del punto inicial
   'act-r': S('<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 3v4h-4"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>'),
   'act-l': S('<path d="M4 18 19 6"/><path d="M10 6h9v9"/><path d="M3 21h6"/>'),
+  win3d: S('<rect x="2.5" y="3.5" width="19" height="17" rx="1.5"/><path d="M12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z"/><path d="M7.5 9.5L12 12l4.5-2.5M12 12v5"/>'),
   table: S('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 4v16M15 4v16"/>'),
   graph: S('<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/>'),
   play: S('<path d="M7 4v16l13-8z"/>'),
