@@ -14,5 +14,5 @@ self.onmessage = async ({ data: { id, receta } }) => {
   try {
     const { OC, ms } = listo, t = performance.now(), res = resuelve(OC, receta);
     self.postMessage({ id, res: { ...res, ms: performance.now() - t, carga: ms, mem: OC.wasmMemory.buffer.byteLength } }, res.tri ? [res.tri.v.buffer, res.tri.n.buffer, res.tri.t.buffer] : []);
-  } catch (e) { self.postMessage(e?.paso ? { id, error: e.message, paso: e.paso } : { id, error: 'El núcleo 3D se quedó sin memoria o falló.', causa: String(e?.message ?? e), grave: true }); }
+  } catch (e) { self.postMessage(e?.paso ? { id, error: e.message, paso: e.paso, mem: listo.OC.wasmMemory.buffer.byteLength } : { id, error: 'El núcleo 3D se quedó sin memoria o falló.', causa: String(e?.message ?? e), grave: true }); }
 };

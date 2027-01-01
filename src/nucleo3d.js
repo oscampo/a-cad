@@ -10,7 +10,7 @@ const PESADO = 150 * 2 ** 20, OCIO = 20000;
 
 // llega(modelo, { res | error, firma, vigente }): con vigente false, la pieza ya cambió. Sirve para que la vista siga al dedo, no para calcular
 export function nucleo3d({ crear, llega, ocio = OCIO }) {
-  let worker = null, activa = null, n = 0, reloj;
+  let worker = null, activa = null, n = 0, reloj, pesado = false; // pesado: se queda así mientras viva el worker, aunque lo siguiente sea liviano o falle
   const pendientes = new Map(), ultima = new Map(), fallos = new Map(), cuenta = { pedidas: 0, hechas: 0, saltadas: 0, viejas: 0, cargas: 0 };
 
   function sigue() {
@@ -18,18 +18,22 @@ export function nucleo3d({ crear, llega, ocio = OCIO }) {
     clearTimeout(reloj);
     const [modelo, tarea] = pendientes.entries().next().value;
     pendientes.delete(modelo); activa = tarea;
+    // Si no se puede ni empezar, el error llega después de que pide() termine, como los demás
+    const falla = (e, grave) => queueMicrotask(() => { if (activa === tarea) termina({ error: e?.message || 'No se pudo iniciar el núcleo 3D.', grave }); });
     if (!worker) {
-      worker = crear(); cuenta.cargas++;
+      try { worker = crear(); } catch (e) { falla(e, true); return; }
+      cuenta.cargas++;
       const w = worker;
       w.onmessage = ({ data }) => { if (w === worker && data.id === activa?.id) termina(data); };
       w.onerror = (e) => { if (w !== worker) return; e.preventDefault?.(); if (!activa) { suelta(); return; } termina({ error: e.message || 'No se pudo iniciar el núcleo 3D.', grave: true }); };
     }
-    worker.postMessage({ id: tarea.id, receta: tarea.receta });
+    try { worker.postMessage({ id: tarea.id, receta: tarea.receta }); } catch (e) { falla(e, false); } // la receta no se puede enviar: el worker sigue bien
   }
-  function termina({ res, error, paso, grave }) {
+  function termina({ res, error, paso, grave, mem = res?.mem }) {
     const { modelo, firma } = activa, vigente = ultima.get(modelo) === firma;
     activa = null;
-    if (!grave && res?.mem > PESADO) reloj = setTimeout(suelta, ocio);
+    if (mem > PESADO) pesado = true;
+    if (!grave && pesado) reloj = setTimeout(suelta, ocio);
     if (grave) suelta(); // quedó en mal estado: la próxima pieza empieza con uno nuevo
     if (ultima.has(modelo)) {
       cuenta.hechas++;
@@ -39,7 +43,7 @@ export function nucleo3d({ crear, llega, ocio = OCIO }) {
     }
     sigue();
   }
-  const suelta = () => { clearTimeout(reloj); worker?.terminate(); worker = null; };
+  const suelta = () => { clearTimeout(reloj); worker?.terminate(); worker = null; pesado = false; };
 
   return {
     cuenta,

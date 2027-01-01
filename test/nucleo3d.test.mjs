@@ -58,4 +58,23 @@ n.pide('m', rec(13)); n.cierra(); assert.ok(w().muerto);
   q.pide('m', rec(5)); da(100); vs[2].onerror({ message: 'x' }); assert.ok(vs[2].muerto); // se cae estando quieto: nadie recibe un error
   assert.equal(hechos.length, 5);
 }
+// sigue pesado aunque lo siguiente falle o sea liviano, y una pieza que falla también puede ser la que lo llenó
+{
+  const vs = [], q = nucleo3d({ ocio: 20, crear: () => { const v = { recibe: [], postMessage(m) { this.recibe.push(m); }, terminate() { this.muerto = true; } }; vs.push(v); return v; }, llega() {} });
+  const da = (x) => { const v = vs.at(-1); v.onmessage({ data: { id: v.recibe.at(-1).id, ...x } }); }, MB = 2 ** 20, pausa = () => new Promise((si) => { setTimeout(si, 50); });
+  q.pide('m', rec(1)); da({ res: { mem: 207 * MB } }); q.pide('m', rec(0)); da({ error: 'altura cero', paso: 's1' }); await pausa(); assert.ok(vs[0].muerto);
+  q.pide('m', rec(2)); da({ error: 'vacía', paso: 's1', mem: 207 * MB }); await pausa(); assert.ok(vs[1].muerto);
+  q.pide('m', rec(3)); da({ error: 'vacía', paso: 's1', mem: 100 * MB }); await pausa(); assert.ok(!vs[2].muerto); // el nuevo empieza liviano
+}
+// si no se puede crear el worker o enviarle la pieza, llega el error y la cola sigue
+{
+  let mal = true, w; const L = [], q = nucleo3d({ crear() { if (mal) throw Error('SecurityError'); return w = { recibe: [], postMessage(m) { if (m.receta.malo) throw Error('DataCloneError'); this.recibe.push(m); }, terminate() { this.muerto = true; } }; }, llega: (m, x) => L.push([m, x]) });
+  q.pide('a', rec(1)); q.pide('b', rec(1)); assert.equal(L.length, 0); await new Promise((si) => { setTimeout(si); });
+  assert.deepEqual(L.map(([m, x]) => [m, x.error, x.grave, x.vigente]), [['a', 'SecurityError', true, true], ['b', 'SecurityError', true, true]]);
+  assert.ok(!q.espera('a') && !q.espera('b')); assert.equal(q.cuenta.cargas, 0);
+  mal = false; q.reintenta('a', rec(1)); assert.equal(w.recibe.length, 1); responde(w); assert.ok(L.at(-1)[1].vigente && !L.at(-1)[1].error);
+  q.pide('a', { ...rec(2), malo: true }); await 0; assert.equal(L.at(-1)[1].error, 'DataCloneError'); assert.equal(L.at(-1)[1].grave, false); assert.ok(!w.muerto);
+  q.pide('a', rec(3)); assert.equal(w.recibe.length, 2); responde(w);
+  mal = true; q.cierra(); q.pide('a', rec(4)); q.cierra(); const k = L.length; await 0; assert.equal(L.length, k); // cerrada antes del aviso: no llega nada
+}
 console.log('ok  cola del núcleo 3D');
