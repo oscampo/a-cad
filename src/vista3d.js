@@ -8,7 +8,8 @@ const FT = 'precision mediump float;varying vec4 q;void main(){gl_FragColor=vec4
 const COLOR = [0.55, 0.68, 0.85], ELEGIDO = [0.98, 0.66, 0.36], LADO = 2048;
 
 // Filas: derecha, arriba y hacia quien mira, en los ejes de la pieza
-export function ejesDe({ g, a }) { const x = Math.cos(g), z = Math.sin(g), c = Math.cos(a), e = Math.sin(a); return [[x, 0, -z], [-z * e, c, -x * e], [z * c, e, x * c]]; }
+// R: los tres ejes ya hechos, para mirar de frente una cara en la que la vertical no va hacia y
+export function ejesDe({ g, a, R }) { if (R) return R; const x = Math.cos(g), z = Math.sin(g), c = Math.cos(a), e = Math.sin(a); return [[x, 0, -z], [-z * e, c, -x * e], [z * c, e, x * c]]; }
 // La cámara que encuadra unos triángulos. Conserva la dirección de la anterior
 export function encuadra(tri, { g = 0.72, a = 0.48 } = {}, otros = []) { // otros: más puntos, seguidos
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -43,6 +44,7 @@ export function trazos(cam, W, H) {
   return t;
 }
 // Las cámaras que miran de frente a cada plano de dibujo
+export const deFrente = ({ x, y }) => { const n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return { g: Math.abs(n[1]) > 1 - 1e-9 ? 0 : Math.atan2(n[0], n[2]), a: Math.asin(Math.max(-1, Math.min(1, n[1]))), R: [x, y, n] }; };
 export const DE_FRENTE = { frontal: { g: 0, a: 0 }, superior: { g: 0, a: Math.PI / 2 }, lateral: { g: Math.PI / 2, a: 0 } };
 
 export function pintor3d({ crear = () => document.createElement('canvas'), alVolver = () => {} } = {}) {

@@ -1,4 +1,4 @@
-<!-- es: 651560b387 -->
+<!-- es: 182f2246a8 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -338,6 +338,18 @@ The dimensions of the sketch accept variables from the sheet, such as `2*D`, if 
 
 Each plane can be shifted: `y = 20` places a top-plane sketch at that height. It also accepts formulas.
 
+### Sketch on a face
+
+A flat face also works as a plane: tap it twice and press **Draw here**. The face shows behind the sketch, with the edges of the part.
+
+- The sketch goes with its face. If the height of the part changes, the sketch moves with it, and so does whatever comes from it.
+- The point (0, 0) is the origin of the model projected onto the face, not a corner. That keeps the drawing from jumping when the profile changes.
+- An extrusion to a positive value comes out of the part and one to a negative value goes into it. For now it makes another part: it is not joined and does not open a hole.
+- In the plane dialog, **Spacing** moves the sketch away from the face. It accepts formulas.
+- A curved face does not work. If you delete the line the face comes from, the sketch warns you. If you delete the part, the sketches on its faces and whatever comes from them are deleted too.
+
+The edges in the background cannot be used for dimensions yet.
+
 ### Extrusion
 
 **Extrusion…** ![Extrusion](../icons/extrude.svg) gives height to a sketch, along the axis that crosses its plane.
@@ -351,7 +363,7 @@ A window can have several parts, each with its own name. For now they cannot be 
 
 ### Faces and edges
 
-Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name and **Edit part**.
+Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name, **Edit part** and, on a flat face, **Draw here**.
 
 The name of a face or an edge comes from the sketch:
 

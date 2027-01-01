@@ -84,11 +84,10 @@ import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addFail, failFile, isFailMsg } from './faillog.js';
-import { agregaVentana3d, quitaVentana3d, cuerpos3d, conSalida3d, sueltos3d, agregaExtrusion, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, fuente3d, salida3d } from './modelo3d.js';
+import { agregaVentana3d, quitaVentana3d, cuerpos3d, conSalida3d, sueltos3d, agregaExtrusion, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, fuente3d, salida3d, dependen3d, medidasPlano, plano3d, cara3d, caraTxt } from './modelo3d.js';
 import { ventanas3d, TIRA } from './ventana3d.js';
-import { PLANOS } from './solido.js';
-import { ejesDe, DE_FRENTE } from './vista3d.js';
-import { conAjustes, externasDe, resuelveCroquis, agregaCroquis, poneCroquis, baseDe, distanciaDe, planoDe, numeroDe, BASES } from './croquis3d.js';
+import { ejesDe, DE_FRENTE, deFrente } from './vista3d.js';
+import { conAjustes, externasDe, resuelveCroquis, agregaCroquis, poneCroquis, baseDe, distanciaDe, planoDe, numeroDe, planoEnCara, BASES } from './croquis3d.js';
 import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepAspect, IMG_MAX, imgRect, syncImages, ensureImagePoints, anchorPoint } from './images.js';
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
@@ -5926,13 +5925,16 @@ function toque3d(id, p) {
   const h = hits3d.find((q) => q.id === id), w = doc.windows3d?.[id]; if (!h || !w || giro3d) return;
   const T = Math.min(TIRA, h.h / 2), q = vent3d.toca(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T), antes = elegido3d(id);
   sel3d = q && { w: id, ...q };
-  if (q && !sim && igual3d(antes, q)) { if (q.cuerpo) editParte(id, q.k, q.id, q.cuerpo); else if (q.k === 'plano') giraHasta(id, q.id, () => croquisNuevo(id, q.id, '0')); else if (q.k === 'croquis') giraHasta(id, baseDe(pasoDe3d(id, q.id).plane), () => entraCroquis(id, q.id)); else editExt(id, q.id); }
+  if (q && !sim && igual3d(antes, q)) { if (q.cuerpo) editParte(id, q.k, q.id, q.cuerpo); else if (q.k === 'plano') giraHasta(id, DE_FRENTE[q.id], () => croquisNuevo(id, q.id, '0')); else if (q.k === 'croquis') { const pl = planoDe3d(id, pasoDe3d(id, q.id)); giraHasta(id, pl && deFrente(pl), () => entraCroquis(id, q.id)); } else editExt(id, q.id); }
   renderTree(); draw();
 }
 const pasoDe3d = (wid, sid) => doc.models3d?.[doc.windows3d?.[wid]?.model]?.steps.find((p) => p.id === sid);
-// Gira la vista hasta mirar de frente al plano y sigue. La cámara guardada no cambia
-function giraHasta(id, base, luego) {
-  const de = vent3d.camara(doc.windows3d[id]), a = DE_FRENTE[base];
+// Lo que ven los pasos de un modelo, y el plano de un croquis en el espacio. null si no se puede saber: falta la cara o una variable
+const vars3d = (m) => textVars(doc).ext3d?.get(m) ?? {};
+function planoDe3d(wid, s) { const m = doc.windows3d?.[wid]?.model; try { return plano3d(doc, doc.models3d[m], s, vars3d(m)); } catch (e) { return null; } }
+// Gira la vista hasta mirar de frente (a: una cámara) y sigue. La cámara guardada no cambia
+function giraHasta(id, a, luego) {
+  const de = vent3d.camara(doc.windows3d[id]);
   if (!de || !a || matchMedia('(prefers-reduced-motion: reduce)').matches) { luego(); return; }
   const dg = ((a.g - de.g + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, t0 = performance.now(), d0 = doc;
   const paso = () => {
@@ -5949,15 +5951,15 @@ function croquisNuevo(wid, base, dist) {
 }
 // ¿Alguna fórmula, fuera de la pieza misma, usa este nombre?
 function usan3d(nombres) {
-  const s = [...Object.values(doc.texts).map((t) => t.text), ...Object.values(doc.cons).flatMap((k) => [k.expr, k.scaleExpr, k.text]), ...Object.values(doc.graphs ?? {}).flatMap((g) => g.series ?? []), ...pasos3d(doc).flatMap((p) => [p.from, p.to, ...(p.plane?.origin ?? [])])].join('\n');
+  const s = [...Object.values(doc.texts).map((t) => t.text), ...Object.values(doc.cons).flatMap((k) => [k.expr, k.scaleExpr, k.text]), ...Object.values(doc.graphs ?? {}).flatMap((g) => g.series ?? []), ...pasos3d(doc).flatMap((p) => [p.from, p.to, ...medidasPlano(p.plane).map(([o, k]) => o[k])])].join('\n');
   return nombres.filter((n) => new RegExp(`(^|[^\\p{L}\\p{N}_.])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'u').test(s));
 }
 // Borra un croquis, un cuerpo o la ventana entera. Antes dice qué más se pierde. Devuelve si lo borró
 function borra3d(wid, k, id) {
   const w = doc.windows3d?.[wid], m = doc.models3d?.[w?.model]; if (!m) return false;
   if (k === 'cara' || k === 'arista') { toast('Las caras y las aristas son parte de la pieza. Para borrarla, elígela en el árbol.'); return false; }
-  const paso = k === 'croquis' ? id : k === 'cuerpo' ? cuerpos3d(m).find((p) => p.body === id)?.id : null, caen = cuerpos3d(m).filter((p) => (k === 'ventana' ? w.main : p.id === paso || p.sketch === paso)).map((p) => p.body), us = usan3d(caen), avisos = [];
-  if (k === 'croquis' && caen.length) avisos.push(tr('También se borra la pieza que sale de este croquis:') + ' ' + caen.join(', '));
+  const paso = k === 'croquis' ? id : k === 'cuerpo' ? cuerpos3d(m).find((p) => p.body === id)?.id : null, hijos = paso ? dependen3d(m, paso) : new Set(), caen = cuerpos3d(m).filter((p) => (k === 'ventana' ? w.main : p.id === paso || hijos.has(p.id))).map((p) => p.body), us = usan3d(caen), avisos = [];
+  if (hijos.size) avisos.push(tr('También se borra lo que sale de ahí:') + ' ' + m.steps.filter((p) => hijos.has(p.id)).map((p) => p.body ?? `${tr('Croquis')} ${numeroDe(m, p.id)}`).join(', '));
   if (us.length) avisos.push(tr('Hay fórmulas de la hoja que usan:') + ' ' + us.join(', '));
   if (avisos.length && !confirm(avisos.join('\n') + '\n\n' + tr('¿Borrar de todos modos?'))) return false;
   pushUndo(); sel3d = null;
@@ -5977,16 +5979,19 @@ function entraCroquis(wid, sid, estreno = false) {
   const m = doc.windows3d?.[wid]?.model, paso = doc.models3d?.[m]?.steps.find((p) => p.id === sid && p.type === 'sketch');
   if (croq || !paso) return;
   endTextLive(); if (sim) stopSim();
-  const ext = externasDe(textVars(doc).ext3d?.get(m) ?? {}), base = baseDe(paso.plane);
+  const ext = externasDe(textVars(doc).ext3d?.get(m) ?? {}), base = baseDe(paso.plane), plano = planoDe3d(wid, paso);
   let d;
   try { d = conAjustes(resuelveCroquis(doc, paso.doc, ext), doc); } catch (e) { d = conAjustes(paso.doc, doc); toast(e.message); }
   d.cnd = { ...d.cnd }; for (const [l, n] of Object.entries(doc.cnd ?? {})) d.cnd[l] = Math.max(d.cnd[l] ?? 0, n); // una cota nueva no se llama como una de la hoja: la taparía
-  croq = { hoja: doc, wid, sid, m, base, undo: undoStack, redo: redoStack, view, estreno };
-  $('croTit').textContent = `${tr('Croquis')} ${numeroDe(doc.models3d[m], sid)} · ${tr(PLANO_TXT[base] ?? 'otro plano')}`; $('croBar').hidden = false;
+  croq = { hoja: doc, wid, sid, m, plano, undo: undoStack, redo: redoStack, view, estreno };
+  $('croTit').textContent = `${tr('Croquis')} ${numeroDe(doc.models3d[m], sid)} · ${tr(paso.plane.face ? caraTxt(doc.models3d[m], paso.plane) : PLANO_TXT[base] ?? 'otro plano')}`; $('croBar').hidden = false;
+  let cara = null; if (paso.plane.face && plano) try { cara = cara3d(doc, doc.models3d[m], doc.models3d[m].steps.find((p) => p.id === paso.plane.on), paso.plane.face, vars3d(m)).puntos.map((p) => [plano.x, plano.y].map((e) => e.reduce((s, q, i) => s + q * (p[i] - plano.o[i]), 0) / mmuOf(doc))); } catch (e) { /* se ve desde el origen */ }
   ponExternas(ext); doc = d; undoStack = []; redoStack = []; olvidaEdicion();
   setTool('select');
   const b = contentBounds(true), r = cv.getBoundingClientRect();
-  if (b && b.x1 - b.x0 + b.y1 - b.y0 > 0) fitView(); else view = { s: 2.5 * mmuOf(doc), ox: r.width / 2, oy: r.height / 2 };
+  if (b && b.x1 - b.x0 + b.y1 - b.y0 > 0) fitView(); else if (cara) { // un croquis vacío en una cara: se ve la cara entera, que puede estar lejos del origen
+    const [x0, x1, y0, y1] = [0, 1].flatMap((i) => [Math.min, Math.max].map((f) => f(...cara.map((p) => p[i])))), s = 0.7 * Math.min(r.width / (x1 - x0), r.height / (y1 - y0)); view = { s, ox: r.width / 2 - s * (x0 + x1) / 2, oy: r.height / 2 + s * (y0 + y1) / 2 };
+  } else view = { s: 2.5 * mmuOf(doc), ox: r.width / 2, oy: r.height / 2 };
   afterChange(); croq.igual = JSON.stringify(limpiaCroquis(croq, doc)); updateButtons(); draw();
 }
 // acepta: pone el croquis en la hoja; si no, queda como estaba. siempre: al guardar o abrir otro dibujo, aunque deje una cota sin resolver
@@ -6028,23 +6033,24 @@ $('extr3d').onclick = () => {
 };
 // La pieza, tenue, detrás del croquis
 function fondoCroquis(c, W, H) {
-  if (!croq.base) return;
-  const mm = mmuOf(doc), p = toModel(W / dpr / 2, H / dpr / 2), pl = PLANOS[croq.base], o = [0, 1, 2].map((i) => mm * (p.x * pl.x[i] + p.y * pl.y[i]));
-  vent3d.fondo(c, croq.hoja, croq.hoja.windows3d[croq.wid], { ...DE_FRENTE[croq.base], r: Math.min(W, H) / dpr / 2 / view.s * mm, c: o }, W, H);
+  if (!croq.plano) return;
+  const mm = mmuOf(doc), p = toModel(W / dpr / 2, H / dpr / 2), pl = croq.plano, o = [0, 1, 2].map((i) => pl.o[i] + mm * (p.x * pl.x[i] + p.y * pl.y[i]));
+  vent3d.fondo(c, croq.hoja, croq.hoja.windows3d[croq.wid], { ...deFrente(pl), r: Math.min(W, H) / dpr / 2 / view.s * mm, c: o }, W, H, dpr, theme.fg);
 }
 // El origen y los dos ejes del plano, con su nombre: qué dirección del espacio es cada una
 function ejesCroquis(c) {
-  const e = BASES[croq.base]?.ejes; if (!e) return;
+  const pl = croq.plano; if (!pl) return;
   const o = toScreen({ x: 0, y: 0 }), L = 44, col = { x: '#dc2626', y: '#16a34a', z: '#2563eb' };
   c.save(); c.setLineDash([]); c.lineWidth = 2 * dpr; c.font = `600 ${12 * dpr}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  for (const [n, dx, dy] of [[e[0][0], e[0][1], 0], [e[1][0], 0, -e[1][1]]]) {
+  for (const [i, n] of ['x', 'y', 'z'].entries()) { // en una cara inclinada se ven los tres, más cortos
+    const dx = pl.x[i], dy = -pl.y[i], l = Math.hypot(dx, dy); if (l < 0.05) continue;
     c.strokeStyle = c.fillStyle = col[n]; c.beginPath(); c.moveTo(o.x * dpr, o.y * dpr); c.lineTo((o.x + dx * L) * dpr, (o.y + dy * L) * dpr); c.stroke();
-    c.fillText(n, (o.x + dx * (L + 10)) * dpr, (o.y + dy * (L + 10)) * dpr);
+    c.fillText(n, (o.x + dx * (L + 10 / l)) * dpr, (o.y + dy * (L + 10 / l)) * dpr);
   }
   c.restore();
 }
 // ---- cuadros de la ventana 3D
-const planoTxt = (p) => { const b = baseDe(p), d = distanciaDe(p); return b ? `${tr(PLANO_TXT[b])}${d.trim() === '0' ? '' : `, ${BASES[b].fija} = ${d}`}` : tr('otro plano'); };
+const planoTxt = (p, m) => { if (p.face) return `${tr(caraTxt(m, p))}${(p.offset ?? '0').trim() === '0' ? '' : `, ${p.offset}`}`; const b = baseDe(p), d = distanciaDe(p); return b ? `${tr(PLANO_TXT[b])}${d.trim() === '0' ? '' : `, ${BASES[b].fija} = ${d}`}` : tr('otro plano'); };
 // ¿Queda bien la hoja después de un cambio en un modelo? Devuelve el motivo si no: una medida que no se puede leer, o una cota que da su propia medida
 function malo3d(cuerpo = null) {
   const st = usesTextVars(doc) || hasReactive(doc) ? settle(doc, solve, []) : { ok: true }; if (!st.ok) return st.error || 'No se pudo: entra en conflicto con otras restricciones';
@@ -6056,7 +6062,7 @@ function edit3d(id) {
   const w = doc.windows3d?.[id], modelo = doc.models3d?.[w?.model]; if (!modelo) return;
   const dlg = $('dlg3d'), caja = $('v3Cro'); caja.replaceChildren(); error3d('v3Err', null);
   const fila = (texto, ...bs) => { const f = document.createElement('div'), t = document.createElement('span'); f.className = 'row'; t.textContent = texto; f.append(t); for (const [n, fn] of bs) { const b = document.createElement('button'); b.type = 'button'; b.textContent = tr(n); b.onclick = () => { dlg.close(); fn(); }; f.append(b); } caja.append(f); };
-  for (const s of modelo.steps.filter((p) => p.type === 'sketch')) fila(`${tr('Croquis')} ${numeroDe(modelo, s.id)} · ${planoTxt(s.plane)}`, ['Plano…', () => editCro3(id, s.id)], ['Dibujar', () => entraCroquis(id, s.id)]);
+  for (const s of modelo.steps.filter((p) => p.type === 'sketch')) fila(`${tr('Croquis')} ${numeroDe(modelo, s.id)} · ${planoTxt(s.plane, modelo)}`, ['Plano…', () => editCro3(id, s.id)], ['Dibujar', () => entraCroquis(id, s.id)]);
   for (const p of cuerpos3d(modelo)) fila(`${p.body} · ${tr('Extrusión')}`, ['Editar', () => editExt(id, p.body)]);
   $('v3Dist').value = '0'; $('v3Base').onchange = () => { $('v3Eje').textContent = `${BASES[$('v3Base').value].fija} =`; }; $('v3Base').onchange();
   $('v3Nuevo').onclick = () => {
@@ -6073,14 +6079,14 @@ function edit3d(id) {
 // El plano de un croquis
 function editCro3(wid, sid) {
   const s = pasoDe3d(wid, sid); if (!s) return;
-  const dlg = $('dlgCro3'), base = baseDe(s.plane) ?? 'frontal', dist = distanciaDe(s.plane), m = doc.models3d[doc.windows3d[wid].model];
-  $('c3Tit').textContent = `${tr('Croquis')} ${numeroDe(m, sid)}`; $('c3Base').value = base; $('c3Dist').value = dist; error3d('c3Err', null);
-  $('c3Base').onchange = () => { $('c3Eje').textContent = `${BASES[$('c3Base').value].fija} =`; }; $('c3Base').onchange();
+  const dlg = $('dlgCro3'), enCara = !!s.plane.face, base = enCara ? 'cara' : baseDe(s.plane) ?? 'frontal', dist = distanciaDe(s.plane), m = doc.models3d[doc.windows3d[wid].model];
+  $('c3Tit').textContent = `${tr('Croquis')} ${numeroDe(m, sid)}`; $('c3Base').querySelector('[value=cara]')?.remove(); if (enCara) $('c3Base').append(new Option(tr(caraTxt(m, s.plane)), 'cara')); $('c3Base').value = base; $('c3Dist').value = dist; error3d('c3Err', null);
+  $('c3Base').onchange = () => { $('c3Eje').textContent = $('c3Base').value === 'cara' ? tr('Separación') : `${BASES[$('c3Base').value].fija} =`; }; $('c3Base').onchange();
   $('c3Del').onclick = () => { if (borra3d(wid, 'croquis', sid)) dlg.close(); };
   $('c3No').onclick = () => dlg.close();
   $('c3Ok').onclick = (ev) => {
     ev.preventDefault(); const b = $('c3Base').value, d = $('c3Dist').value.trim() || '0'; if (b === base && d === dist) { dlg.close(); return; }
-    pushUndo(); pasoDe3d(wid, sid).plane = planoDe(b, d);
+    pushUndo(); { const q = pasoDe3d(wid, sid); q.plane = b === 'cara' ? { ...q.plane, offset: d } : planoDe(b, d); }
     const suya = cuerpos3d(doc.models3d[doc.windows3d[wid].model]).find((p) => p.sketch === sid)?.body, mal = malo3d(suya) ?? textVars(doc).croquis.find((c) => c.id === sid && c.m === doc.windows3d[wid].model)?.error;
     if (mal) { rollback(); error3d('c3Err', mal); return; }
     dlg.close(); afterChange();
@@ -6097,6 +6103,9 @@ function editParte(wid, k, id, cuerpo) {
   $('caDe').textContent = tr(f ? (k === 'cara' ? `Sale de ${f.id} en el croquis ${numeroDe(M(), paso.sketch)} y lleva su nombre.` : `Sale del punto ${f.id} en el croquis ${numeroDe(M(), paso.sketch)} y lleva su nombre.`) : extremo ? 'Es uno de los extremos de la extrusión.' : de);
   const uso = () => { const n = normName($('caName').value.trim()) || (k === 'cara' && extremo); $('caUso').textContent = n ? `$${cuerpo}.${n}.${k === 'cara' ? 'area' : 'L'}=$` : tr('Con un nombre, su medida se puede usar en las fórmulas.'); };
   $('caName').oninput = () => { error3d('caErr', null); uso(); }; uso(); error3d('caErr', parte?.mal ?? null);
+  let pl = null; if (k === 'cara' && !croq) try { pl = planoEnCara(doc, M(), paso, id, vars3d(m)); } catch (e) { /* curva: no sirve de plano */ }
+  $('caDib').style.display = pl ? '' : 'none';
+  $('caDib').onclick = () => { dlg.close(); const q = planoDe3d(wid, { plane: pl }); giraHasta(wid, q && deFrente(q), () => croquisNuevo(wid, pl)); };
   $('caPieza').onclick = () => { dlg.close(); editExt(wid, cuerpo); }; $('caNo').onclick = () => dlg.close();
   $('caOk').onclick = (ev) => {
     ev.preventDefault(); const crudo = $('caName').value.trim(), n = normName(crudo); if (n === antes) { dlg.close(); return; }
@@ -6116,9 +6125,9 @@ function editParte(wid, k, id, cuerpo) {
 // Una extrusión: la de un cuerpo que ya existe o, con body null, una nueva del croquis sid
 function editExt(wid, body, sid = null) {
   const modelo = () => doc.models3d?.[doc.windows3d?.[wid]?.model], paso = () => cuerpos3d(modelo()).find((p) => p.body === body); if (!modelo()) return;
-  const p = body && paso(), dlg = $('dlgExt'), cs = modelo().steps.filter((q) => q.type === 'sketch'); if (!cs.length) return;
+  const p = body && paso(), dlg = $('dlgExt'), hijos = p ? dependen3d(modelo(), p.id) : new Set(), cs = modelo().steps.filter((q) => q.type === 'sketch' && !hijos.has(q.id)); if (!cs.length) return; // un croquis hecho en una cara de la pieza no puede darle su perfil
   const usados = new Set([...Object.keys(varsOf(doc)), ...textVars(doc).names]), libre = (n) => usados.has(n), otro = (v) => String(v).replace('.', doc.decimal === ',' ? ',' : '.');
-  $('x3Cro').replaceChildren(...cs.map((q) => new Option(`${tr('Croquis')} ${numeroDe(modelo(), q.id)} · ${planoTxt(q.plane)}`, q.id))); $('x3Cro').value = p ? p.sketch : sid;
+  $('x3Cro').replaceChildren(...cs.map((q) => new Option(`${tr('Croquis')} ${numeroDe(modelo(), q.id)} · ${planoTxt(q.plane, modelo())}`, q.id))); $('x3Cro').value = p ? p.sketch : sid;
   const croquis = () => pasoDe3d(wid, $('x3Cro').value).doc, region = () => $('x3Reg').value || null;
   let propuesto = null;
   const nombra = () => { const n = nombreCuerpo(croquis(), region(), libre); if (!p && (propuesto === null || $('x3Name').value === propuesto)) $('x3Name').value = n; propuesto = n; $('x3Da').textContent = $('x3Reg').selectedIndex < 0 ? '' : tr(region() ? 'Da un sólido, con volumen.' : 'Da una superficie, sin volumen. Para un sólido, el croquis necesita un relleno.'); };
