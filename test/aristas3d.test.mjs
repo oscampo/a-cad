@@ -68,6 +68,16 @@ const resuelve = (H, s) => resuelveCroquis(H.d, conAristas(H.d, H.M, s, H.vars()
   deleteItems(d, [{ k: 'ln', id: L }], { orphans: true }); d.pts[P].x += 5; assert.ok(cuidaAristas(d, f)); assert.equal(d.pts[P].x, f.pts[P].x); assert.ok(d.lines[L]); d.pts[P].fixed = false; assert.ok(cuidaAristas(d, f) && d.pts[P].fixed);
   const c = nextId(d, 'l'); d.lines[c] = { ...d.lines[L] }; assert.equal(cuidaAristas(d, f), false); assert.ok(!d.lines[c].de3d); assert.ok(aristasUsadas(d).has(P)); // la copia empieza en ese punto
 }
+{ // Al editar se pasa una copia del paso. No debe ver piezas posteriores.
+  const H = hoja();
+  agregaCroquis(H.d, H.M, 'frontal', '0');
+  const anterior = H.M.steps.pop();
+  H.M.steps.unshift(anterior);
+  agregaCroquis(H.d, H.M, 'frontal', '0');
+  const referencias = s => aristasDe(conAristas(H.d, H.M, { ...s }, H.vars(), { todas: true }).d);
+  assert.equal(referencias(anterior).length, 0);
+  assert.ok(referencias(H.M.steps.at(-1)).length);
+}
 { // sin vueltas: una pieza no puede salir de un croquis que usa sus aristas
   const H = hoja(), s = encima(H), d = s.doc, L = de(d, `s2.${H.ls[0]}@top`), ci = addCircle(d, addPoint(d, 5, 5), 2, est); addCon(d, { t: 'TANLC', refs: [L, ci] }); s.plane = { origin: ['0', '0', '0'], x: [1, 0, 0], y: [0, 1, 0] };
   const h = nextId(d, 'h'); d.hatches[h] = { ids: [ci], kind: 'solid' }; H.caja.sketch = s.id; H.caja.region = h; assert.match(textVars(H.d).cuerpos.get('Caja').error, /sale de él mismo/);

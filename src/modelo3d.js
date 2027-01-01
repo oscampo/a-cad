@@ -165,7 +165,7 @@ export const sueltos3d = (modelo) => (modelo.steps ?? []).filter((p) => p.type =
 export function conAristas(doc, modelo, s, vars, { vistos = new Set(), todas = false } = {}) {
   const usa = pasosDeAristas(s.doc); if (!todas && !usa.size) return { d: s.doc, malas: 0, cerca: new Set() };
   if (vistos.has(s.id)) falla('Este croquis usa una arista de una pieza que sale de él mismo.');
-  const v = new Set([...vistos, s.id]), d = structuredClone(s.doc), antes = modelo.steps.slice(0, modelo.steps.indexOf(s)), recetas = [];
+  const v = new Set([...vistos, s.id]), d = structuredClone(s.doc), antes = modelo.steps.slice(0, Math.max(0, modelo.steps.findIndex(p => p.id === s.id))), recetas = [];
   for (const p of antes) if (p.type === 'extrude' && (todas || usa.has(p.id))) try { recetas.push(pasoReceta(doc, modelo, p, modelo.steps.find((q) => q.id === p.sketch) ?? falla('Falta el croquis de esta extrusión.'), vars, v)); } catch (e) { if (usa.has(p.id) && !todas) throw e; }
   const hacia = s.plane.face ? largo(s.plane.offset ?? '0', vars, doc) : 0, pr = proyecta3d(recetas, plano3d(doc, modelo, s, vars, vistos), mmuOf(doc), hacia);
   return { malas: ponAristas(d, pr, todas), d, cerca: new Set(aristasDe(d).filter(([c, , e]) => (c === 'pts' ? pr.pts : pr.cur).get(e.de3d)?.z < 1e-6).map(([, id]) => id)) }; // cerca: las que están en la cara o en el plano, y no detrás
