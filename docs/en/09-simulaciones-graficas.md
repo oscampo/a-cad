@@ -1,4 +1,4 @@
-<!-- es: 9f2671b8b4 -->
+<!-- es: aee13a9096 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -298,36 +298,60 @@ The table is not exported to SVG or PDF (it comes out in PNG), and a single cell
 
 ## 3D window
 
-The **3D window** tool ![3D window](../icons/win3d.svg) (next to the table) puts a solid on the sheet. It starts with an example cylinder: a sketch with a filled circle, and its height. Editing that sketch changes the shape.
+The **3D window** tool ![3D window](../icons/win3d.svg) is in the **3D** button, at the end of the toolbar. It puts an empty window with three planes on the sheet. You draw sketches on them, and the parts come from the sketches.
 
-- **Insert**: tap where its top-left corner goes.
-- **Rotate**: select the window and drag inside it, with one finger or the mouse.
+### Making a part
+
+1. Insert the window: tap where its top-left corner goes.
+2. Tap a plane to choose it. Tap it again to draw on it.
+3. Draw the sketch with the tools of the sheet and add a fill.
+4. Tap **Extrude…**, enter how far it goes and accept.
+
+The y axis points up. The front plane is (x, y), the top plane is (x, z) and the side plane is (z, y). As you rotate, the planes change sides to stay behind the part.
+
+### Moving and looking
+
+First select the window, with a tap.
+
+- **Rotate**: drag inside it, with one finger or the mouse.
 - **Zoom**: with two fingers inside the window, or with the wheel. Two fingers also shift the part.
-- **Move**: drag the top strip, the one with the name.
+- **Move**: drag the top strip.
 - **Resize**: drag a corner or a side.
-- **Properties**: double-tap to change the name and the height, edit the sketches, fit the view or delete the window.
+- **Choose**: tap a plane, a sketch or a part. Another tap opens it for editing. **Delete** removes what is chosen.
+- **Properties**: double-tap the strip to see everything it contains, start a sketch on a parallel plane, fit the view or delete the window.
 
-**From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing.
+The planes show when the window is selected or empty. **Always show the planes** keeps them, also when printing.
+
+The **3D** group of the [element tree](10-estilo-capas-y-vista.md#element-tree) has each window with its sketches and its parts. You can also choose, edit and delete them there.
 
 ### Sketches
 
-A sketch is a separate 2D drawing, seen from the front. Double-tap the window: **Edit** opens the one the part uses, and **New sketch** starts another in the plane you choose: top (x, y), front (x, z) or side (y, z).
+A sketch is a separate 2D drawing, seen from the front.
 
 - You draw with the same tools as on the sheet: lines, circles, constraints and dimensions.
-- The coloured axes show where each direction points. The part is shown faintly behind.
-- **Accept sketch** returns to the sheet and changes the part. **Cancel** leaves it as it was.
+- The coloured axes show where each direction points. What the window already has is shown faintly behind.
+- **Accept** returns to the sheet and keeps the changes. **Cancel** leaves it as it was. **Extrude…** accepts and asks for the height.
 - Inside the sketch, Undo acts only on it. Back on the sheet, a single Undo removes the whole edit.
-- The part comes from the **fill** of the sketch. If you delete it, add another. An outline inside the fill is a hole.
+- A sketch that has no part yet is shown in orange in the window.
 
 The dimensions of the sketch accept variables from the sheet, such as `2*D`, if they come before the window. Changing `D` on the sheet changes the part. If the sketch has a dimension with the same name, it uses its own.
 
-Each plane can be shifted: `z = 20` places a top-plane sketch at that height. It also accepts formulas.
+Each plane can be shifted: `y = 20` places a top-plane sketch at that height. It also accepts formulas.
 
-A new sketch is shown in orange in the window. It cannot be extruded yet.
+### Extrusion
+
+**Extrusion…** ![Extrusion](../icons/extrude.svg) gives height to a sketch, along the axis that crosses its plane.
+
+- With a **fill** it makes a solid. An outline inside the fill is a hole.
+- With **Only the lines** it makes a surface, without volume. The lines must form a single chain, open or closed.
+
+**From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing. A negative value goes to the other side of the plane.
+
+A window can have several parts, each with its own name. For now they cannot be joined or subtracted.
 
 ### The volume on the sheet
 
-The part is a variable with the name of the window. `$Cilindro.vol=$` shows its volume and `$Cilindro.area=$`, the area of all its faces. They work in any formula, for example `$m:ρ*Cilindro.vol$`.
+Each part is a variable with its name. `$Cilindro.vol=$` shows its volume and `$Cilindro.area=$`, the area of all its faces. They work in any formula, for example `$m:ρ*Cilindro.vol$`.
 
 Reading order matters: what the window uses goes before it, and what uses the part goes after it. While the part is being calculated you see “…”.
 

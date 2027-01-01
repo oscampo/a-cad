@@ -4,12 +4,11 @@
 //   doc.windows3d[w] = { model, main, x, y, w, h, camera }: una vista. La principal (main) dice en qué lugar de la hoja se lee el modelo
 // Un paso es { id, type: 'sketch', plane, doc } (doc: un dibujo como el de la hoja) o
 // (sus cotas pueden leer las variables de la hoja que están antes de la ventana: croquis3d.js)
-//             { id, type: 'extrude', body, sketch, region, from, to, op: 'new' } (region: un relleno del croquis; from, to: fórmulas)
+//             { id, type: 'extrude', body, sketch, region, from, to, op: 'new' } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
 // doc.salida3d = { firma: { dim, vol, area } } guarda los números del núcleo, en mm, para leerlos sin volver a calcular.
-import { newDoc, nextId, addPoint, addCon, hatchLoops, arcOf } from './model.js';
+import { nextId, hatchLoops, arcOf } from './model.js';
 import { evalExpr, normName } from './expr.js';
 import { calcStmts } from './tvars.js';
-import { PLANOS } from './solido.js';
 import { firmaDe } from './nucleo3d.js';
 import { sigOf } from './ghsync.js';
 import { mmuOf } from './lenui.js';
@@ -33,22 +32,26 @@ export const usaResolver = (f) => { resolver = f; };
 export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body);
 export const firma3d = (firma) => 's1/' + sigOf(firma); // de la firma completa de una receta (firmaDe). s1: cambia si cambia cómo se construye o se mide
 
-// Un croquis con un círculo relleno y su extrusión, en la ventana nueva. ocupado: nombres que ya se usan en la hoja
-export function agregaVentana3d(doc, { x, y, w, h }, ocupado = () => false) {
-  const k = 1 / mmuOf(doc), [r, alto] = doc.mmu === 25.4 ? [0.75, 3] : [20 * k, 80 * k], c = { ...newDoc(), ...(doc.mmu ? { mmu: doc.mmu } : {}) }, p = addPoint(c, 0, 0);
-  c.pts[p].fixed = true;
-  const ci = nextId(c, 'c'); c.circles[ci] = { c: p, r };
-  const ha = nextId(c, 'h'); c.hatches[ha] = { ids: [ci], kind: 'solid' };
-  addCon(c, { t: 'RAD', refs: [ci], v: r });
-  let body = 'Cilindro'; for (let i = 2; ocupado(body); i++) body = 'Cilindro' + i;
+export const pasoNuevo = (modelo) => { let i = 1; while (modelo.steps.some((p) => p.id === 's' + i)) i++; return 's' + i; };
+// Una ventana vacía, con un modelo sin pasos: solo se ven los tres planos
+export function agregaVentana3d(doc, { x, y, w, h }) {
   const m = nextId(doc, 'm3d'), v = nextId(doc, 'v3d');
-  (doc.models3d ??= {})[m] = { steps: [
-    { id: 's1', type: 'sketch', plane: { origin: ['0', '0', '0'], x: PLANOS.superior.x, y: PLANOS.superior.y }, doc: c },
-    { id: 's2', type: 'extrude', body, sketch: 's1', region: ha, from: '0', to: String(alto).replace('.', doc.decimal === ',' ? ',' : '.'), op: 'new' },
-  ] };
+  (doc.models3d ??= {})[m] = { steps: [] };
   (doc.windows3d ??= {})[v] = { model: m, main: true, x, y, w, h };
   return v;
 }
+// Extruye un croquis: un relleno da un sólido; sin relleno (region null), sus líneas dan una superficie. Devuelve el id del paso
+export function agregaExtrusion(modelo, { body, sketch, region = null, from = '0', to }) {
+  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'extrude', body, sketch, region, from, to, op: 'new' }); return id;
+}
+// El nombre que se propone para un cuerpo. ocupado: los que ya usa la hoja
+export function nombreCuerpo(croquis, region, ocupado = () => false) {
+  const ids = region == null ? [] : croquis.hatches[region]?.ids ?? [], base = region == null ? 'Superficie' : ids.length && ids.every((i) => i in croquis.circles) ? 'Cilindro' : 'Pieza';
+  let n = base; for (let i = 2; ocupado(n); i++) n = base + i;
+  return n;
+}
+// Quita un paso y los que salen de él
+export function quitaPaso3d(modelo, id) { modelo.steps = modelo.steps.filter((p) => p.id !== id && p.sketch !== id); }
 // Borra la ventana y, con la principal, su modelo y las demás vistas
 export function quitaVentana3d(doc, id) {
   const v = doc.windows3d?.[id]; if (!v) return;
@@ -66,11 +69,25 @@ function largo(expr, vars, doc) {
   return r.value * 1000;
 }
 
+// Las líneas de un croquis sin relleno, en orden: una sola cadena, abierta o cerrada, o un solo círculo
+function cadena(croquis) {
+  const todas = Object.entries({ ...croquis.lines, ...croquis.arcs, ...croquis.circles, ...croquis.splines, ...croquis.ellipses }).filter(([, e]) => !e.cons && !e.vec);
+  const mala = () => falla('Sin relleno, las líneas del croquis deben formar una sola cadena.');
+  if (!todas.length) falla('El croquis no tiene líneas para extruir.');
+  if (todas.some(([id]) => id in (croquis.splines ?? {}) || id in (croquis.ellipses ?? {}))) falla('Por ahora una extrusión solo admite líneas, arcos y círculos.');
+  const [[id, c]] = todas; if (id in croquis.circles) return todas.length > 1 ? mala() : { c: croquis.pts[c.c], r: c.r, ed: [{ id }] };
+  const K = (p) => `${Math.round(croquis.pts[p].x * 1e4)},${Math.round(croquis.pts[p].y * 1e4)}`, nodos = new Map();
+  for (const [i, e] of todas) { if (i in croquis.circles) mala(); for (const p of [e.a, e.b]) nodos.set(K(p), [...(nodos.get(K(p)) ?? []), i]); }
+  if ([...nodos.values()].some((l) => l.length > 2)) mala();
+  let en = [...nodos].find(([, l]) => l.length === 1)?.[0] ?? K(c.a); const ed = [], queda = new Map(todas);
+  for (let i; (i = nodos.get(en).find((q) => queda.has(q)));) { const e = queda.get(i), fwd = K(e.a) === en; queda.delete(i); ed.push({ id: i, fwd }); en = K(fwd ? e.b : e.a); }
+  return queda.size ? mala() : { ed, pts: [] };
+}
 // El perfil de un relleno del croquis, en milímetros: el lazo mayor es el borde y los demás, los huecos
 function perfil(croquis, region) {
-  const h = croquis.hatches?.[region]; if (!h) falla('El relleno de esta extrusión ya no está en el croquis.');
-  const k = mmuOf(croquis), P = (q) => [q.x * k, q.y * k], lazos = hatchLoops(croquis, h);
-  if (!lazos.length || lazos.some((l) => l.open)) falla('El relleno del croquis necesita un contorno cerrado.');
+  const k = mmuOf(croquis), P = (q) => [q.x * k, q.y * k], h = region == null ? null : croquis.hatches?.[region] ?? falla('El relleno de esta extrusión ya no está en el croquis.');
+  const lazos = h ? hatchLoops(croquis, h) : [cadena(croquis)];
+  if (h && (!lazos.length || lazos.some((l) => l.open))) falla('El relleno del croquis necesita un contorno cerrado.');
   const area = (l) => (l.c ? Math.PI * l.r ** 2 : Math.abs(l.pts.reduce((s, a, i) => { const b = l.pts[(i + 1) % l.pts.length]; return s + a.x * b.y - b.x * a.y; }, 0)) / 2);
   const uno = (l) => (l.c ? { circulo: [l.ed[0].id, P(l.c), l.r * k] } : { lineas: l.ed.map(({ id, fwd }) => {
     const ln = croquis.lines[id], ar = croquis.arcs[id], e = ln ?? ar;
@@ -81,6 +98,7 @@ function perfil(croquis, region) {
     return [id, a, b, P({ x: c.x + ar.r * Math.cos(t), y: c.y + ar.r * Math.sin(t) })];
   }) });
   const [borde, ...huecos] = lazos.sort((a, b) => area(b) - area(a)).map(uno);
+  if (region == null) return borde;
   return { relleno: true, ...borde, ...(huecos.length ? { huecos } : {}) };
 }
 

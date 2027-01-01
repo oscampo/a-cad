@@ -3,12 +3,12 @@
 // modelo3d.js no lo importa y los workers de las gráficas reciben las piezas ya medidas.
 import { settle, conExternas } from './params.js';
 import { solve } from './solver.js';
-import { usaResolver, formulasCroquis } from './modelo3d.js';
+import { usaResolver, formulasCroquis, pasoNuevo } from './modelo3d.js';
 import { newDoc, addPoint, arcOf, isHidden, splinePolyline, ellipsePolyline } from './model.js';
 import { ID_LIKE, setNames } from './names.js';
 import { elementNames } from './geo.js';
 import { mmuOf } from './lenui.js';
-import { PLANOS } from './solido.js';
+import { PLANOS, baseDe } from './solido.js';
 
 const AJUSTES = ['decimal', 'angles', 'units', 'approxTol', 'sciAt', 'calc', 'subs'];
 // Lo que el croquis toma siempre de la hoja, para que una fórmula valga lo mismo en los dos lados. La unidad es la que tenía la hoja al crearlo
@@ -46,8 +46,9 @@ export function resuelveCroquis(hoja, croquis, vars) {
 usaResolver(resuelveCroquis);
 
 // Los tres planos básicos. fija: la coordenada que los corre (en: su lugar en el origen)
-export const BASES = { superior: { fija: 'z', en: 2, ejes: ['x', 'y'] }, frontal: { fija: 'y', en: 1, ejes: ['x', 'z'] }, lateral: { fija: 'x', en: 0, ejes: ['y', 'z'] } };
-export const baseDe = (plano) => Object.keys(BASES).find((b) => String(PLANOS[b].x) === String(plano.x) && String(PLANOS[b].y) === String(plano.y)) ?? null;
+// ejes: qué dirección del espacio es la horizontal y la vertical del croquis, y su signo
+export const BASES = { frontal: { fija: 'z', en: 2, ejes: [['x', 1], ['y', 1]] }, superior: { fija: 'y', en: 1, ejes: [['x', 1], ['z', -1]] }, lateral: { fija: 'x', en: 0, ejes: [['z', -1], ['y', 1]] } };
+export { baseDe };
 export function planoDe(base, distancia = '0') { const origin = ['0', '0', '0']; origin[BASES[base].en] = distancia; return { origin, x: [...PLANOS[base].x], y: [...PLANOS[base].y] }; }
 export const distanciaDe = (plano) => plano.origin[BASES[baseDe(plano)]?.en ?? 2];
 
@@ -55,17 +56,17 @@ export const distanciaDe = (plano) => plano.origin[BASES[baseDe(plano)]?.en ?? 2
 export const numeroDe = (modelo, id) => modelo.steps.filter((p) => p.type === 'sketch').findIndex((p) => p.id === id) + 1;
 // Un croquis vacío, con su origen como punto fijo. Devuelve su id
 export function agregaCroquis(hoja, modelo, base, distancia) {
-  let i = 1; while (modelo.steps.some((p) => p.id === 's' + i)) i++;
+  const id = pasoNuevo(modelo);
   const d = conAjustes({ ...newDoc(), ...(hoja.mmu ? { mmu: hoja.mmu } : {}) }, hoja);
   d.pts[addPoint(d, 0, 0)].fixed = true;
-  modelo.steps.push({ id: 's' + i, type: 'sketch', plane: planoDe(base, distancia), doc: d });
-  return 's' + i;
+  modelo.steps.push({ id, type: 'sketch', plane: planoDe(base, distancia), doc: d });
+  return id;
 }
 // Pone en el modelo un croquis editado. Si se borró el relleno de la pieza y quedó uno solo, ese es el nuevo
 export function poneCroquis(modelo, id, croquis) {
   const p = modelo.steps.find((q) => q.id === id), rellenos = Object.keys(croquis.hatches ?? {});
   p.doc = croquis;
-  for (const e of modelo.steps) if (e.sketch === id && !croquis.hatches?.[e.region] && rellenos.length === 1) e.region = rellenos[0];
+  for (const e of modelo.steps) if (e.sketch === id && e.region != null && !croquis.hatches?.[e.region] && rellenos.length === 1) e.region = rellenos[0];
 }
 
 // Las líneas de un croquis en el espacio, en milímetros: listas de puntos [x, y, z]. Sin las constructivas ni lo oculto

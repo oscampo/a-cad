@@ -346,6 +346,7 @@ dialog.help a { color: var(--accent); }
 #simBar[hidden], #croBar[hidden] { display: none; }
 #croBar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: var(--panel); border: 2px solid #ea580c; border-radius: 12px; padding: 6px 10px; z-index: 5; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; }
 #croBar .primary { background: var(--accent, #2563eb); color: #fff; }
+#v3Cro .row span { flex: 1 1 9em; min-width: 0; }
 #v3Cro .row { flex-wrap: wrap; }
 #v3Cro select { flex: 1 1 11em; min-width: 0; }
 #v3Cro .dist { display: flex; align-items: center; gap: 6px; flex: 1 1 7em; }
@@ -500,11 +501,12 @@ body.nopanel #panel { display: none; }
   <button id="tPanel" data-icon="menu" title="Mostrar u ocultar el menú de herramientas" aria-label="Menú" aria-pressed="true"><i></i></button>
   <button class="grp" data-group="file" data-icon="save"><i></i><b class="chev"></b></button>
   <button id="tHelp" data-icon="help" title="Ayuda y documentación" aria-label="Ayuda"><i></i></button>
+  <button class="grp" data-group="tri" data-icon="win3d"><i></i><b class="chev"></b></button>
 </header>
 <div id="tabBar" role="tablist" hidden></div>
 <main>
   <div id="stage"><canvas id="cv"></canvas><div id="pgScroll" hidden title="Recorrer la página"><div id="pgThumb"></div></div><div id="txLiveBox" hidden><button id="txCc" type="button" title="Sugerencias: variables, funciones y bibliotecas (Ctrl+Espacio)" aria-label="Sugerencias">ƒx</button><textarea id="txLive" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Entrada de texto"></textarea></div><div id="ccPop" hidden><ul id="ccList" role="listbox" aria-label="Sugerencias"></ul><div id="ccDet"></div></div><div id="ccParam" hidden></div><div id="linkChip" hidden role="toolbar" aria-label="Enlaces del texto"></div><div id="toast"></div>
-  <div id="croBar" hidden><b id="croTit"></b><button id="croNo" type="button">Cancelar</button><button id="croSi" type="button" class="primary">Aceptar croquis</button></div>
+  <div id="croBar" hidden><b id="croTit"></b><button id="croNo" type="button">Cancelar</button><button id="croSi" type="button">Aceptar</button><button id="croExt" type="button" class="primary">Extruir…</button></div>
   <div id="simBar" hidden><button id="simBack" title="Paso atrás (1/100 del tiempo total)">◀|</button><button id="simPlay" title="Reproducir o pausar">▶</button><button id="simFwd" title="Paso adelante (1/100 del tiempo total)">|▶</button><input id="simRange" type="range" min="0" max="10" step="0.01" value="0" aria-label="Tiempo"><label>t <input id="simT" inputmode="decimal" size="5" value="0"></label><label>hasta <input id="simTmax" inputmode="decimal" size="4" value="10"></label><button id="simLoop" title="Repetir en ciclo (loop)">↻</button><button id="simPP" title="Vaivén (ping-pong)">⇄</button><select id="simSpeed" title="Velocidad de reproducción"><option value="0.5">0.5x</option><option value="1" selected>1.0x</option><option value="1.5">1.5x</option><option value="2">2.0x</option></select><button id="simStop" title="Detener la simulación y volver al dibujo">Detener</button></div>
   <button id="tLayers" data-icon="layers" title="Capas: crear, encender, apagar y borrar" aria-label="Capas"><i></i></button><div id="layerName" hidden></div><div id="relTag"></div><div id="fileTag"></div>
   <div id="ghNew" hidden role="status"><span id="ghNewMsg"></span><button id="ghNewGo" class="go"></button><button id="ghNewNo"></button></div>
@@ -614,6 +616,7 @@ body.nopanel #panel { display: none; }
 </main>
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
+  <button id="extr3d"></button>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
   <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fExport"></button>
   <input type="file" id="fileIn">
@@ -757,16 +760,33 @@ body.nopanel #panel { display: none; }
 </form></dialog>
 <dialog id="dlg3d"><form method="dialog">
   <h3>Ventana 3D</h3>
-  <h4>Pieza</h4>
-  <div class="row"><label for="v3Name">Nombre</label><input id="v3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row"><label for="v3From">Desde</label><input id="v3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row"><label for="v3To">Hasta</label><input id="v3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <p class="hint">«Hasta» es la altura de la pieza cuando «Desde» es 0. Admiten variables que estén antes de la ventana, por ejemplo 2*D. Debajo de la ventana, escribe $Cilindro.vol=$ o $Cilindro.area=$, con el nombre de tu pieza.</p>
-  <h4>Croquis</h4>
   <div id="v3Cro"></div>
-  <div class="row"><select id="v3Base" aria-label="Plano del croquis nuevo"><option value="superior">Plano superior (x, y)</option><option value="frontal">Plano frontal (x, z)</option><option value="lateral">Plano lateral (y, z)</option></select><button id="v3Nuevo" type="button">Croquis nuevo</button></div>
+  <h4>Croquis nuevo</h4>
+  <div class="row" style="flex-wrap:wrap"><select id="v3Base" aria-label="Plano del croquis nuevo" style="flex:1 1 100%"><option value="frontal">Plano frontal (x, y)</option><option value="superior">Plano superior (x, z)</option><option value="lateral">Plano lateral (z, y)</option></select><label for="v3Dist" id="v3Eje">z =</label><input id="v3Dist" type="text" autocomplete="off" spellcheck="false" value="0" style="width:5em"><button id="v3Nuevo" type="button">Dibujar</button></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0 4px"><input id="v3Planos" type="checkbox" style="width:22px;height:22px;min-height:22px;margin:0">Mostrar siempre los planos</label>
+  <p class="hint">Si no, solo se ven cuando la ventana está seleccionada o vacía.</p>
   <p id="v3Err" class="hint" style="color:#dc2626"></p>
-  <div class="actions"><button id="v3Del" type="button">Eliminar ventana</button><button id="v3Fit" type="button">Ajustar vista</button><button id="v3Cancel" type="button">Cancelar</button><button id="v3Ok" type="submit" class="primary">Aceptar</button></div>
+  <div class="actions"><button id="v3Del" type="button">Eliminar ventana</button><button id="v3Fit" type="button">Ajustar vista</button><button id="v3Ok" type="submit" class="primary">Cerrar</button></div>
+</form></dialog>
+<dialog id="dlgCro3"><form method="dialog">
+  <h3 id="c3Tit">Croquis</h3>
+  <div class="row"><label for="c3Base">Plano</label><select id="c3Base"><option value="frontal">Plano frontal (x, y)</option><option value="superior">Plano superior (x, z)</option><option value="lateral">Plano lateral (z, y)</option></select></div>
+  <div class="row"><label for="c3Dist" id="c3Eje">z =</label><input id="c3Dist" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <p class="hint">Un número distinto de cero lo pone en un plano paralelo. También acepta una fórmula, por ejemplo 2*D.</p>
+  <p id="c3Err" class="hint" style="color:#dc2626"></p>
+  <div class="actions"><button id="c3Del" type="button">Eliminar</button><button id="c3No" type="button">Cancelar</button><button id="c3Ok" type="submit" class="primary">Aceptar</button></div>
+</form></dialog>
+<dialog id="dlgExt"><form method="dialog">
+  <h3>Extrusión</h3>
+  <div class="row"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row"><label for="x3Cro">Croquis</label><select id="x3Cro"></select></div>
+  <div class="row"><label for="x3Reg">Perfil</label><select id="x3Reg"></select></div>
+  <div class="row"><label for="x3From">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row"><label for="x3To">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <p id="x3Da" class="hint"></p>
+  <p class="hint">Las medidas van desde el plano del croquis. Admiten variables que estén antes de la ventana, por ejemplo 2*D.</p>
+  <p id="x3Err" class="hint" style="color:#dc2626"></p>
+  <div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3Edit" type="button">Dibujar croquis</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aceptar</button></div>
 </form></dialog>
 <dialog id="dlgTable"><form method="dialog">
   <p style="margin:0 0 6px"><b>Tabla</b></p>

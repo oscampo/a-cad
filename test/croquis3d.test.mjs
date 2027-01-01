@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { newDoc, addPoint, addCon, nextId } from '../src/model.js';
 import { textVars, recompute, renameTextVar, renameDim, setDocDecimal, conExternas, pruneFormulas, settle } from '../src/params.js';
 import { initSolver, solve } from '../src/solver.js';
-import { agregaVentana3d, cuerpos3d, guarda3d, medidos3d } from '../src/modelo3d.js';
+import { cuerpos3d, guarda3d, medidos3d , agregaVentana3d, agregaExtrusion, nombreCuerpo, quitaPaso3d } from '../src/modelo3d.js';
+import { ventanaCilindro } from './ayuda3d.mjs';
 import { resuelveCroquis, agregaCroquis, poneCroquis, externasDe, curvasDe, planoDe, baseDe, distanciaDe } from '../src/croquis3d.js';
 import { ejesDe, DE_FRENTE, proyecta } from '../src/vista3d.js';
 import { PLANOS } from '../src/solido.js';
@@ -11,7 +12,7 @@ await initSolver();
 
 const cerca = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6, `${m}: ${a} ≠ ${b}`);
 const texto = (d, y, s) => { const id = nextId(d, 't'); d.texts[id] = { pt: addPoint(d, 0, y), h: 5, text: s }; return id; };
-const hoja = () => { const d = newDoc(); agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }); return d; };
+const hoja = () => { const d = newDoc(); ventanaCilindro(d, { x: 0, y: 0, w: 100, h: 80 }); return d; };
 const modelo = (d) => Object.values(d.models3d)[0], croquis = (d) => modelo(d).steps[0].doc, diam = (d) => Object.values(croquis(d).cons)[0];
 const cu = (d) => textVars(d).cuerpos.get('Cilindro'), radio = (d) => cu(d).receta.pasos[0].perfil.circulo[2];
 
@@ -55,15 +56,29 @@ for (const [f, r] of [['D1', 30], ['P.x', 30], ['R', 30]]) { // una cota o un pu
   for (const b of ['superior', 'frontal', 'lateral']) {
     const id = agregaCroquis(d, modelo(d), b, 'z0'), s = modelo(d).steps.find((p) => p.id === id); assert.equal(baseDe(s.plane), b); assert.equal(distanciaDe(s.plane), 'z0');
     s.doc.lines.l9 = { a: addPoint(s.doc, 1, 2), b: addPoint(s.doc, 3, 4) };
-    const c = textVars(d).croquis.find((q) => q.id === id), [[p]] = curvasDe(c.doc, c.plano); assert.deepEqual(p, { superior: [1, 2, 20], frontal: [1, 20, 2], lateral: [20, 1, 2] }[b]);
+    const c = textVars(d).croquis.find((q) => q.id === id), [[p]] = curvasDe(c.doc, c.plano); assert.deepEqual(p, { superior: [1, 20, -2], frontal: [1, 2, 20], lateral: [20, 2, -1] }[b]);
     const R = ejesDe(DE_FRENTE[b]); for (let i = 0; i < 3; i++) { cerca(R[0][i], PLANOS[b].x[i], b); cerca(R[1][i], PLANOS[b].y[i], b); }
     const [u, v] = proyecta({ ...DE_FRENTE[b], r: 50, c: [0, 0, 0] }, 200, 100)(p); cerca(u, 101, b); cerca(v, 48, b);
   }
-  assert.equal(new Set(modelo(d).steps.map((p) => p.id)).size, 5); assert.deepEqual(planoDe('frontal', '5').origin, ['0', '5', '0']);
+  assert.equal(new Set(modelo(d).steps.map((p) => p.id)).size, 5); assert.deepEqual(planoDe('frontal', '5').origin, ['0', '0', '5']);
+  for (const [b, n] of [['frontal', 2], ['superior', 1], ['lateral', 0]]) { const { x, y } = PLANOS[b], z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; assert.deepEqual(z.map(Math.abs), [0, 1, 2].map((i) => +(i === n)), b); assert.equal(z[n], 1); } // crece hacia el eje positivo
   modelo(d).steps.at(-1).plane.origin[0] = "3'kg"; assert.match(textVars(d).croquis.at(-1).error, /longitud/);
 }
 { // un worker recibe la pieza medida y no necesita resolver el croquis
   const d = hoja(); texto(d, -50, '$V:Cilindro.vol$'); guarda3d(cu(d).firma, { dim: 3, vol: 100, area: 5 });
   const w = { ...d, cuerpos3d: medidos3d(d, textVars(d).cuerpos) }; cerca(textVars(w).vals.V.v, 1e-7, 'volumen'); assert.ok(textVars({ ...d, cuerpos3d: {} }).esperandoFem.has('V'));
+}
+{ // extruir: con relleno da un sólido y sin él, una superficie; el nombre que se propone; quitar el croquis quita su pieza
+  const d = newDoc(), v = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }), m = modelo(d); assert.deepEqual(m.steps, []); assert.equal(textVars(d).cuerpos?.size ?? 0, 0); assert.ok(v in d.windows3d);
+  const s = agregaCroquis(d, m, 'frontal', '0'), c = m.steps[0].doc, P = [[10, 0], [10, 10], [0, 10], [0, 0]].map(([x, y]) => addPoint(c, x, y));
+  const lee = (n) => { const q = textVars(d).cuerpos.get(n); return q.error ?? q.receta.pasos[0].perfil; };
+  c.lines = { l1: { a: P[1], b: P[2] }, l2: { a: P[1], b: P[0] }, l3: { a: P[2], b: P[3] }, l9: { a: P[3], b: P[1], cons: true } }; // abierta, y la primera línea está en la mitad
+  const e = agregaExtrusion(m, { body: nombreCuerpo(c, null, (n) => n === 'Superficie'), sketch: s, to: '5' }); assert.equal(m.steps[1].body, 'Superficie2');
+  const q = lee('Superficie2'); assert.ok(!q.relleno); assert.deepEqual(q.lineas.map((l) => l[0]), ['l2', 'l1', 'l3']); for (let i = 1; i < 3; i++) assert.deepEqual(q.lineas[i][1], q.lineas[i - 1][2]);
+  c.lines.l4 = { a: P[3], b: P[0] }; assert.equal(lee('Superficie2').lineas.length, 4); // cerrada, pero sin relleno: sigue siendo superficie
+  delete c.lines.l1; delete c.lines.l4; assert.match(lee('Superficie2'), /una sola cadena/); delete c.lines.l3; assert.equal(lee('Superficie2').lineas.length, 1); delete c.lines.l2; assert.match(lee('Superficie2'), /no tiene líneas/);
+  c.circles.c1 = { c: P[0], r: 4 }; assert.ok(lee('Superficie2').circulo); c.circles.c2 = { c: P[0], r: 2 }; assert.match(lee('Superficie2'), /una sola cadena/);
+  c.hatches.h1 = { ids: ['c1', 'c2'], kind: 'solid' }; assert.equal(nombreCuerpo(c, 'h1'), 'Cilindro'); quitaPaso3d(m, e); assert.equal(m.steps.length, 1);
+  agregaExtrusion(m, { body: 'Tubo', sketch: s, region: 'h1', to: '5' }); assert.equal(lee('Tubo').huecos.length, 1); quitaPaso3d(m, s); assert.equal(m.steps.length, 0);
 }
 console.log('ok  croquis 3D');
