@@ -1,4 +1,4 @@
-<!-- es: 182f2246a8 -->
+<!-- es: d1079bde32 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -362,6 +362,8 @@ The edges in the background cannot be used for dimensions yet.
 A window can have several parts, each with its own name. For now they cannot be joined or subtracted.
 
 ### Faces and edges
+
+Tap a visible corner to read the vertex coordinates in the window header. Tap again to display the coordinates over the drawing. They use the model axes and the interface units. Vertex selection is temporary. Vertices cannot yet be named or used in formulas.
 
 Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name, **Edit part** and, on a flat face, **Draw here**.
 

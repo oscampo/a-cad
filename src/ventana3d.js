@@ -4,7 +4,7 @@ import { curvasDe } from './croquis3d.js';
 import { cuerpos3d, guarda3d, falla3d, fallo3d, firma3d, salida3d, conSalida3d } from './modelo3d.js';
 import { mmuOf } from './lenui.js';
 import { nucleo3d } from './nucleo3d.js';
-import { pintor3d, encuadra, ejesDe, proyecta, trazos } from './vista3d.js';
+import { pintor3d, encuadra, ejesDe, proyecta, trazos, tocaVertice } from './vista3d.js';
 
 export const TIRA = 22; // alto de la tira de arriba, en píxeles: por ahí se mueve la ventana
 export const LAZO3D = 'La pieza depende de su propio resultado: una de sus medidas usa su volumen o su área. Deja esa medida con un número.';
@@ -117,6 +117,10 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     }
     if (tri) {
       const { v, grupos } = tri.lineas, P = (i) => [v[3 * i], v[3 * i + 1], v[3 * i + 2]], es = ([, , q, a]) => sel?.k === 'arista' && sel.id === a && sel.cuerpo === nombres[q];
+      if (sel?.k === 'vertice') {
+        const extremo = signo => sel.p.map((x,i) => x + signo * R[0][i] * 10 * k * cam.r / Math.min(W,H));
+        t.linea([...NARANJA, 1], 10*k, extremo(-1), extremo(1));
+      }
       for (const g of [...grupos].sort((a, b) => es(a) - es(b))) { const s = es(g); for (let i = g[0]; i < g[0] + g[1]; i += 2) t.linea(s ? [...NARANJA, 1] : borde, (s ? 4 : borde === BORDE ? 1.3 : 2) * k, P(i), P(i + 1)); } // la elegida, encima
     }
     for (const { id, lineas } of cros) { const es = sel?.k === 'croquis' && sel.id === id; for (const l of lineas) for (let i = 1; i < l.length; i++) t.linea([...NARANJA, 1], (es ? 4 : 2) * k, l[i - 1], l[i]); }
@@ -156,6 +160,11 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
           }
           return { z, g };
         };
+        const vertice = tocaVertice(tri.lineas, ve, z3, golpe, px, py, cam.r);
+        if (vertice) {
+          const cuerpo = nombres[vertice.cuerpo];
+          return { k: 'vertice', id: vertice.id, p: vertice.p, cuerpo, firma: piezas.get(cuerpo).firma };
+        }
         // Las aristas cerca del dedo, de la más próxima a la más lejana, si ninguna cara las tapa
         const { v: L, grupos } = tri.lineas, cerca = [];
         for (const g of grupos) {

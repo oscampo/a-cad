@@ -2947,6 +2947,8 @@ export const EN = {
   "Croquis {0} · frontal": "Sketch {0} · front",
   "Croquis {0} · superior": "Sketch {0} · top",
   "Croquis {0} · lateral": "Sketch {0} · side",
+  "Vértice": "Vertex",
+  "El vértice es parte de la pieza.": "The vertex is part of the body.",
   "Detener": "Stop",
   "Elementos": "Elements",
   "Restricciones": "Constraints",

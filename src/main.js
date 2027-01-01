@@ -5911,12 +5911,14 @@ const pasoCuerpo = (wid, body) => cuerpos3d(doc.models3d?.[doc.windows3d?.[wid]?
 let sel3d = null, giro3d = null; // giro3d: { id, cam }, mientras la vista gira hasta quedar de frente a un plano
 function elegido3d(wid) {
   if (sel3d?.w !== wid || selGraph !== wid) return null;
+  if (sel3d.k === 'vertice' && textVars(doc).cuerpos?.get(sel3d.cuerpo)?.firma !== sel3d.firma) return null;
   const ps = doc.models3d?.[doc.windows3d?.[wid]?.model]?.steps ?? [];
   return sel3d.k === 'plano' || ps.some((p) => (sel3d.k === 'croquis' ? p.type === 'sketch' && p.id === sel3d.id : p.body === (sel3d.cuerpo ?? sel3d.id))) ? sel3d : null;
 }
 function titulo3d(wid) { // la tira dice qué hace el próximo toque
   const s = elegido3d(wid), m = doc.models3d?.[doc.windows3d[wid].model];
   if (!s) return m?.steps.length ? null : tr('Toca un plano para dibujar');
+  if (s.k === 'vertice') return tr('Vértice') + ' (' + s.p.map(x => String(mmToUi(x, doc, 5)).replace('.', doc.decimal ?? '.')).join(' ; ') + ') ' + lenUnit(doc).n;
   if (s.cuerpo) return `${cuerpos3d(m).length > 1 ? s.cuerpo + ' · ' : ''}${tr(etiqueta3d(m, pasoCuerpo(wid, s.cuerpo), s.id, s.k, medida3d(s.cuerpo)))} · ${tr('toca otra vez para ver')}`;
   return s.k === 'plano' ? `${tr(PLANO_TXT[s.id]).replace(/^./, (c) => c.toUpperCase())} · ${tr('toca otra vez para dibujar')}` : `${s.k === 'croquis' ? `${tr('Croquis')} ${numeroDe(m, s.id)}` : s.id} · ${tr('toca otra vez para editar')}`;
 }
@@ -5925,7 +5927,7 @@ function toque3d(id, p) {
   const h = hits3d.find((q) => q.id === id), w = doc.windows3d?.[id]; if (!h || !w || giro3d) return;
   const T = Math.min(TIRA, h.h / 2), q = vent3d.toca(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T), antes = elegido3d(id);
   sel3d = q && { w: id, ...q };
-  if (q && !sim && igual3d(antes, q)) { if (q.cuerpo) editParte(id, q.k, q.id, q.cuerpo); else if (q.k === 'plano') giraHasta(id, DE_FRENTE[q.id], () => croquisNuevo(id, q.id, '0')); else if (q.k === 'croquis') { const pl = planoDe3d(id, pasoDe3d(id, q.id)); giraHasta(id, pl && deFrente(pl), () => entraCroquis(id, q.id)); } else editExt(id, q.id); }
+  if (q && !sim && igual3d(antes, q)) { if (q.k === 'vertice') toast(titulo3d(id)); else if (q.cuerpo) editParte(id, q.k, q.id, q.cuerpo); else if (q.k === 'plano') giraHasta(id, DE_FRENTE[q.id], () => croquisNuevo(id, q.id, '0')); else if (q.k === 'croquis') { const pl = planoDe3d(id, pasoDe3d(id, q.id)); giraHasta(id, pl && deFrente(pl), () => entraCroquis(id, q.id)); } else editExt(id, q.id); }
   renderTree(); draw();
 }
 const pasoDe3d = (wid, sid) => doc.models3d?.[doc.windows3d?.[wid]?.model]?.steps.find((p) => p.id === sid);
@@ -5957,6 +5959,7 @@ function usan3d(nombres) {
 // Borra un croquis, un cuerpo o la ventana entera. Antes dice qué más se pierde. Devuelve si lo borró
 function borra3d(wid, k, id) {
   const w = doc.windows3d?.[wid], m = doc.models3d?.[w?.model]; if (!m) return false;
+  if (k === 'vertice') { toast('El vértice es parte de la pieza.'); return false; }
   if (k === 'cara' || k === 'arista') { toast('Las caras y las aristas son parte de la pieza. Para borrarla, elígela en el árbol.'); return false; }
   const paso = k === 'croquis' ? id : k === 'cuerpo' ? cuerpos3d(m).find((p) => p.body === id)?.id : null, hijos = paso ? dependen3d(m, paso) : new Set(), caen = cuerpos3d(m).filter((p) => (k === 'ventana' ? w.main : p.id === paso || hijos.has(p.id))).map((p) => p.body), us = usan3d(caen), avisos = [];
   if (hijos.size) avisos.push(tr('También se borra lo que sale de ahí:') + ' ' + m.steps.filter((p) => hijos.has(p.id)).map((p) => p.body ?? `${tr('Croquis')} ${numeroDe(m, p.id)}`).join(', '));

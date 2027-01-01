@@ -15,6 +15,14 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/geonel
 
 Abre http://127.0.0.1:8000/ y comprueba que la versión incluye «Geonel». Abre [cilindro.acad](cilindro.acad). Con radio de 20 mm y altura de 80 mm, `Cilindro.vol` equivale a 100 530,965 mm³. Cambia la extrusión a 100 mm y comprueba que sube a 125 663,706 mm³.
 
+### Selección y croquis en una cara
+
+Abre [caja.acad](caja.acad) y selecciona la ventana. Toca la esquina superior derecha para consultar el vértice (40, 20, 10) mm. Dos toques en el punto medio del borde superior muestran 40 mm. Dos toques en el centro muestran la cara `top` de 800 mm². Pulsa **Dibujar aquí**. Al variar la altura de la caja, el plano de ese croquis sigue a la cara.
+
+En la hoja también puedes escribir `$Pieza.Tejido.area=$` y `$Pieza.Filo.L=$` para leer los 400 mm² de la cara lateral y los 10 mm de la arista generada por el punto Filo. Gira la vista para verlas. Los vértices se consultan a partir de los extremos de las aristas dibujadas con precisión de pantalla y carecen de identificadores persistentes.
+
+El comando `npm run test:geonel` compara medidas, referencias y cantidades de partes con OCCT en las mismas recetas. Incluye una ranura, el recorte de una arista, los dos extremos de un semicírculo, los seis lados de una caja y dos croquis encadenados. [El inventario](../../src/geonelaristas.js) coteja los bordes de cada cara extraída con los del cuerpo usando extremos, punto medio y longitud. Esta operación añade coste y puede fallar con bordes coincidentes o parametrizaciones distintas. Las longitudes proceden del núcleo.
+
 La selección del motor se hace al compilar. La compilación habitual y la de FEM conservan OCCT. La experimental funciona en un hilo y sin el motor de FEM. Usa las ventanas y recetas existentes y separa las firmas de resultados para recalcular al cambiar de motor. Un fallo de Geonel se informa en el paso correspondiente, sin cambiar de motor.
 
 El [adaptador](../../src/geonel.js) valida los perfiles, construye extrusiones y revoluciones y devuelve medidas y mallas agrupadas por cara. Para operaciones entre sólidos usa STEP en memoria con `merge: 'none'` para conservar regiones coplanares. Los tiempos de la evaluación original que sigue excluyen este trabajo adicional. La [prueba del adaptador](../../test/geonel.test.mjs) incluye dos tapas solapadas, piezas separadas por un corte, reposición de material, la cámara de Ussing y 100 cambios de radio.

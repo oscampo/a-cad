@@ -362,6 +362,8 @@ Una ventana puede tener varias piezas, cada una con su nombre. Por ahora no se p
 
 ### Caras y aristas
 
+Toca una esquina visible para consultar las coordenadas del vértice en la tira de la ventana. Otro toque muestra las coordenadas sobre el dibujo. Se expresan en los ejes del modelo y en las unidades de la interfaz. La selección es temporal y el vértice aún no admite nombre ni fórmulas.
+
 Las caras y las aristas salen de la pieza: se miran, se nombran y se usan en las fórmulas, pero no se mueven ni se borran. Un toque elige la que está bajo el dedo y otro abre su cuadro, con su área o su longitud, su nombre, **Editar pieza** y, en una cara plana, **Dibujar aquí**.
 
 El nombre de una cara o de una arista viene del croquis:

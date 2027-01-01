@@ -98,3 +98,34 @@ export function pintor3d({ crear = () => document.createElement('canvas'), alVol
     suelta(tri) { for (const b of subidas.get(tri) ?? []) gl.deleteBuffer(b); subidas.delete(tri); },
   };
 }
+
+// Los vértices de consulta son extremos de aristas visibles. Dentro de cada
+// grupo, los puntos de teselación aparecen dos veces, incluso en un aro.
+const cacheVertices = new WeakMap();
+export function vertices3d(lineas) {
+  if (cacheVertices.has(lineas)) return cacheVertices.get(lineas);
+  const { v, grupos } = lineas, todos = new Map();
+  for (const [i, n, cuerpo] of grupos) {
+    const extremos = new Map();
+    for (let j = 3*i; j < 3*(i+n); j += 3) {
+      const p = [v[j],v[j+1],v[j+2]], id = p.map(x => Math.round(x*1e6)).join('/');
+      if (!extremos.delete(id)) extremos.set(id,p);
+    }
+    for (const [id,p] of extremos) todos.set(cuerpo+'@'+id, { cuerpo,id,p });
+  }
+  const lista = [...todos.values()];
+  cacheVertices.set(lineas,lista);
+  return lista;
+}
+
+export function tocaVertice(lineas, ve, profundidad, golpe, px, py, radio) {
+  let mejor = null, d = 6, z = -Infinity;
+  for (const q of vertices3d(lineas)) {
+    const [x,y] = ve(q.p), distancia = Math.hypot(x-px,y-py);
+    if (distancia > d) continue;
+    const h = profundidad(...q.p);
+    if ((distancia === d && h <= z) || h < golpe(x,y).z - 0.001*radio) continue;
+    mejor = q; d = distancia; z = h;
+  }
+  return mejor;
+}

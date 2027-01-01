@@ -1,5 +1,6 @@
 // Adaptador experimental de recetas A-CAD. Una llamada posee todos los Shape
 // que crea, incluidas las curvas intermedias y las piezas de una partición.
+import { inventario } from './geonelaristas.js';
 import { PLANOS, lados } from './solido.js';
 import { EPS, perfilValidado, material, sobre } from './geonelperfil.js';
 
@@ -30,7 +31,7 @@ function procedencia(p, lazos) {
       const de = p.de ?? 0;
       if (Z < Math.min(p.a, de) - EPS || Z > Math.max(p.a, de) + EPS) return [];
       const xy = { x: X, y: Y };
-      if (tapada && (cerca(Z, de) || cerca(Z, p.a)) && material(lazos, xy)) return [cerca(Z, de) ? 'base' : 'tapa'];
+      if (tapada && (cerca(Z, de) || cerca(Z, p.a)) && material(lazos, xy)) return [cerca(Z, de) ? 'base' : 'top'];
       return nombres(xy);
     }
     const w = resta([X, Y], a), t = dot(w, u), h = dot(w, v);
@@ -38,7 +39,7 @@ function procedencia(p, lazos) {
     if (tapada && !cerca(Math.abs(ang), vuelta)) {
       if (cerca(Z, 0) && material(lazos, perfil(h))) return ['base'];
       const c = Math.cos(ang), s = Math.sin(ang);
-      if (cerca(Z * c, h * s) && material(lazos, perfil(h * c + Z * s))) return ['tapa'];
+      if (cerca(Z * c, h * s) && material(lazos, perfil(h * c + Z * s))) return ['top'];
     }
     const r = Math.hypot(h, Z);
     return [...new Set([...nombres(perfil(r)), ...nombres(perfil(-r))])];
@@ -206,8 +207,9 @@ export async function resuelveGeonel(g, receta) {
       const partes = caras.filter(f => f.de.includes(origen));
       return [k, { area: total(partes, f => f.area), partes: partes.length }];
     }));
-    return { dim, area, ...(dim === 3 ? { vol } : {}), caras: medidas, nCaras: caras.length, sinOrigen: 0,
-      ...(receta.vista === false ? {} : { tri: triangula(formas, caras) }) };
+    const { partes, lineas } = await inventario(formas, caras, receta, uno);
+    return { partes, dim, area, ...(dim === 3 ? { vol } : {}), caras: medidas, nCaras: caras.length, sinOrigen: 0,
+      ...(receta.vista === false ? {} : { tri: { ...triangula(formas, caras), lineas } }) };
   } catch (error) {
     if (error instanceof WebAssembly.RuntimeError || error instanceof RangeError) throw error;
     throw Object.assign(Error(error.message || String(error)), { paso });
