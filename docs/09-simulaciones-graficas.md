@@ -297,16 +297,32 @@ La tabla no se exporta a SVG ni PDF (sale en PNG), y no hay edición de una celd
 
 ## Ventana 3D
 
-La herramienta **Ventana 3D** ![Ventana 3D](icons/win3d.svg) (junto a la tabla) pone un sólido en la hoja. Por ahora es un cilindro de ejemplo, con su altura por fórmula. Todavía no se puede dibujar otra forma.
+La herramienta **Ventana 3D** ![Ventana 3D](icons/win3d.svg) (junto a la tabla) pone un sólido en la hoja. Empieza con un cilindro de ejemplo: un croquis con un círculo relleno, y su altura. Al editar ese croquis cambia la forma.
 
 - **Insertar**: toca donde va su esquina superior izquierda.
 - **Girar**: selecciona la ventana y arrastra dentro de ella, con un dedo o con el ratón.
 - **Acercar**: con dos dedos dentro de la ventana, o con la rueda. Con dos dedos también se corre la pieza.
 - **Mover**: arrastra la tira de arriba, la que lleva el nombre.
 - **Cambiar el tamaño**: arrastra una esquina o un lado.
-- **Propiedades**: con doble toque cambias el nombre y la altura, ajustas la vista o eliminas la ventana.
+- **Propiedades**: con doble toque cambias el nombre y la altura, editas los croquis, ajustas la vista o eliminas la ventana.
 
 **Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo.
+
+### Croquis
+
+Un croquis es un dibujo 2D aparte, visto de frente. Con doble toque en la ventana, **Editar** abre el de la pieza y **Croquis nuevo** empieza otro en el plano que elijas: superior (x, y), frontal (x, z) o lateral (y, z).
+
+- Se dibuja con las mismas herramientas de la hoja: líneas, círculos, restricciones y cotas.
+- Los ejes de color dicen hacia dónde está cada dirección. La pieza se ve tenue detrás.
+- **Aceptar croquis** vuelve a la hoja y cambia la pieza. **Cancelar** la deja como estaba.
+- Dentro del croquis, Deshacer actúa solo en él. Ya en la hoja, un solo Deshacer quita toda la edición.
+- La pieza sale del **relleno** del croquis. Si lo borras, pon otro. Un contorno dentro del relleno es un agujero.
+
+Las cotas del croquis aceptan variables de la hoja, como `2*D`, si están antes de la ventana. Al cambiar `D` en la hoja cambia la pieza. Si el croquis tiene una cota con el mismo nombre, usa la suya.
+
+Cada plano se puede correr: `z = 20` pone el croquis del plano superior a esa altura. También acepta fórmulas.
+
+Un croquis nuevo se ve en naranja en la ventana. Todavía no se puede extruir.
 
 ### El volumen en la hoja
 

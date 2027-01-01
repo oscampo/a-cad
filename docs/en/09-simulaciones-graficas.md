@@ -1,4 +1,4 @@
-<!-- es: a10ec30de8 -->
+<!-- es: 9f2671b8b4 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -298,16 +298,32 @@ The table is not exported to SVG or PDF (it comes out in PNG), and a single cell
 
 ## 3D window
 
-The **3D window** tool ![3D window](../icons/win3d.svg) (next to the table) puts a solid on the sheet. For now it is an example cylinder, with its height set by a formula. You cannot draw another shape yet.
+The **3D window** tool ![3D window](../icons/win3d.svg) (next to the table) puts a solid on the sheet. It starts with an example cylinder: a sketch with a filled circle, and its height. Editing that sketch changes the shape.
 
 - **Insert**: tap where its top-left corner goes.
 - **Rotate**: select the window and drag inside it, with one finger or the mouse.
 - **Zoom**: with two fingers inside the window, or with the wheel. Two fingers also shift the part.
 - **Move**: drag the top strip, the one with the name.
 - **Resize**: drag a corner or a side.
-- **Properties**: double-tap to change the name and the height, fit the view or delete the window.
+- **Properties**: double-tap to change the name and the height, edit the sketches, fit the view or delete the window.
 
 **From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing.
+
+### Sketches
+
+A sketch is a separate 2D drawing, seen from the front. Double-tap the window: **Edit** opens the one the part uses, and **New sketch** starts another in the plane you choose: top (x, y), front (x, z) or side (y, z).
+
+- You draw with the same tools as on the sheet: lines, circles, constraints and dimensions.
+- The coloured axes show where each direction points. The part is shown faintly behind.
+- **Accept sketch** returns to the sheet and changes the part. **Cancel** leaves it as it was.
+- Inside the sketch, Undo acts only on it. Back on the sheet, a single Undo removes the whole edit.
+- The part comes from the **fill** of the sketch. If you delete it, add another. An outline inside the fill is a hole.
+
+The dimensions of the sketch accept variables from the sheet, such as `2*D`, if they come before the window. Changing `D` on the sheet changes the part. If the sketch has a dimension with the same name, it uses its own.
+
+Each plane can be shifted: `z = 20` places a top-plane sketch at that height. It also accepts formulas.
+
+A new sketch is shown in orange in the window. It cannot be extruded yet.
 
 ### The volume on the sheet
 

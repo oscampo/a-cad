@@ -13,6 +13,14 @@ export function encuadra(tri, { g = -0.6, a = 0.45 } = {}) {
   return { g, a, r: +(Math.hypot(...lo.map((x, j) => hi[j] - x)) / 2 * 1.05 || 1).toPrecision(5), c: lo.map((x, j) => +((x + hi[j]) / 2).toPrecision(5)) };
 }
 
+// El punto p, en milímetros, visto por la cámara en un cuadro de W × H: [x, y] desde su esquina superior izquierda
+export function proyecta(cam, W, H) {
+  const R = ejesDe(cam), k = Math.min(W, H) / 2 / cam.r;
+  return (p) => { const d = p.map((q, i) => q - cam.c[i]), e = (f) => f[0] * d[0] + f[1] * d[1] + f[2] * d[2]; return [W / 2 + k * e(R[0]), H / 2 - k * e(R[1])]; };
+}
+// Las cámaras que miran de frente a cada plano de dibujo
+export const DE_FRENTE = { superior: { g: 0, a: Math.PI / 2 }, frontal: { g: 0, a: 0 }, lateral: { g: Math.PI / 2, a: 0 } };
+
 export function pintor3d({ crear = () => document.createElement('canvas'), alVolver = () => {} } = {}) {
   const lienzo = crear(), subidas = new Map(); let gl, u;
   function prepara() {

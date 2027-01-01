@@ -3,10 +3,12 @@
 //   cuerpo           = lo que dan los pasos: una variable de la hoja (Cilindro.vol), como el resultado de un femsolve
 //   doc.windows3d[w] = { model, main, x, y, w, h, camera }: una vista. La principal (main) dice en qué lugar de la hoja se lee el modelo
 // Un paso es { id, type: 'sketch', plane, doc } (doc: un dibujo como el de la hoja) o
+// (sus cotas pueden leer las variables de la hoja que están antes de la ventana: croquis3d.js)
 //             { id, type: 'extrude', body, sketch, region, from, to, op: 'new' } (region: un relleno del croquis; from, to: fórmulas)
 // doc.salida3d = { firma: { dim, vol, area } } guarda los números del núcleo, en mm, para leerlos sin volver a calcular.
-import { newDoc, nextId, addPoint, hatchLoops, arcOf } from './model.js';
-import { evalExpr } from './expr.js';
+import { newDoc, nextId, addPoint, addCon, hatchLoops, arcOf } from './model.js';
+import { evalExpr, normName } from './expr.js';
+import { calcStmts } from './tvars.js';
 import { PLANOS } from './solido.js';
 import { firmaDe } from './nucleo3d.js';
 import { sigOf } from './ghsync.js';
@@ -14,14 +16,29 @@ import { mmuOf } from './lenui.js';
 
 const falla = (m) => { throw new Error(m); };
 export const pasos3d = (doc) => Object.values(doc.models3d ?? {}).flatMap((m) => m.steps ?? []); // los que llevan fórmulas: para renombrar y cambiar el separador decimal
+// Los dibujos de los croquis de una hoja. sin: menos los que tienen una cota o una variable propia con ese nombre, que tapa a la de la hoja
+export const croquisDe = (doc, sin = null) => pasos3d(doc).filter((p) => p.type === 'sketch').map((p) => p.doc).filter((c) => sin === null || !(Object.values(c.cons ?? {}).some((k) => k.name === sin) || calcTiene(c, sin)));
+const calcTiene = (c, n) => Object.values(c.texts ?? {}).some((t) => calcStmts(t.text).some((p) => p.k === 'def' && normName(p.name) === n));
+// Las fórmulas de un croquis: las de sus cotas y las de sus textos de cálculo
+export const formulasCroquis = (c) => [...Object.values(c.cons ?? {}).flatMap((k) => [k.expr, k.scaleExpr, k.rexpr]), ...Object.values(c.texts ?? {}).map((t) => t.text)].filter((s) => typeof s === 'string');
+// De qué depende un paso: sus fórmulas y las de su croquis. Así una cota de la hoja que lee la pieza no puede darle una medida
+export function formulas3d(modelo, paso) {
+  const s = paso.type === 'sketch' ? paso : modelo.steps.find((p) => p.id === paso.sketch), suyas = new Set(Object.values(s?.doc.cons ?? {}).map((k) => k.name));
+  const libres = Object.values(s?.doc.cons ?? {}).flatMap((k) => [k.expr, k.scaleExpr]).filter((e) => typeof e === 'string' && e).map((e) => e.replace(/\p{L}[\p{L}\p{N}_]*/gu, (w) => (suyas.has(w) ? '1' : w)));
+  return [paso.from, paso.to, ...(s?.plane.origin ?? []), ...libres].filter((e) => typeof e === 'string' && e);
+}
+let resolver = (hoja, croquis) => croquis; // lo pone croquis3d.js, que lleva el solver
+export const usaResolver = (f) => { resolver = f; };
 export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body);
 export const firma3d = (firma) => 's1/' + sigOf(firma); // de la firma completa de una receta (firmaDe). s1: cambia si cambia cómo se construye o se mide
 
 // Un croquis con un círculo relleno y su extrusión, en la ventana nueva. ocupado: nombres que ya se usan en la hoja
 export function agregaVentana3d(doc, { x, y, w, h }, ocupado = () => false) {
   const k = 1 / mmuOf(doc), [r, alto] = doc.mmu === 25.4 ? [0.75, 3] : [20 * k, 80 * k], c = { ...newDoc(), ...(doc.mmu ? { mmu: doc.mmu } : {}) }, p = addPoint(c, 0, 0);
+  c.pts[p].fixed = true;
   const ci = nextId(c, 'c'); c.circles[ci] = { c: p, r };
   const ha = nextId(c, 'h'); c.hatches[ha] = { ids: [ci], kind: 'solid' };
+  addCon(c, { t: 'RAD', refs: [ci], v: r });
   let body = 'Cilindro'; for (let i = 2; ocupado(body); i++) body = 'Cilindro' + i;
   const m = nextId(doc, 'm3d'), v = nextId(doc, 'v3d');
   (doc.models3d ??= {})[m] = { steps: [
@@ -66,6 +83,11 @@ function perfil(croquis, region) {
   return { relleno: true, ...borde, ...(huecos.length ? { huecos } : {}) };
 }
 
+const plano3d = (doc, s, vars) => ({ o: s.plane.origin.map((q) => largo(q, vars, doc)), x: s.plane.x, y: s.plane.y });
+// Los croquis que todavía no usa ninguna pieza, resueltos y en su plano, para verlos en la ventana
+export const sueltos3d = (modelo) => (modelo.steps ?? []).filter((p) => p.type === 'sketch' && !modelo.steps.some((q) => q.sketch === p.id));
+export const croquis3d = (doc, s, vars) => ({ id: s.id, doc: resolver(doc, s.doc, vars), plano: plano3d(doc, s, vars) });
+
 // Lo que recibe el núcleo para hacer un cuerpo: todo en milímetros y sin fórmulas. vars: lo que ve la hoja en el lugar de la ventana principal
 export function receta3d(doc, modelo, body, vars) {
   const pasos = [], por = Object.fromEntries((modelo.steps ?? []).map((p) => [p.id, p]));
@@ -75,7 +97,7 @@ export function receta3d(doc, modelo, body, vars) {
     if (p.body !== body) continue;
     const de = largo(p.from ?? '0', vars, doc), a = largo(p.to, vars, doc);
     if (Math.abs(a - de) < 1e-7) falla('La altura de la extrusión no puede ser cero.');
-    pasos.push({ id: p.id, op: 'extruir', perfil: perfil(s.doc, p.region), plano: { o: s.plane.origin.map((q) => largo(q, vars, doc)), x: s.plane.x, y: s.plane.y }, de, a });
+    pasos.push({ id: p.id, op: 'extruir', perfil: perfil(resolver(doc, s.doc, vars), p.region), plano: plano3d(doc, s, vars), de, a });
   }
   return { pasos, ver: pasos.at(-1)?.id ?? falla(`No hay un cuerpo «${body}».`) };
 }
@@ -89,6 +111,8 @@ const sirve = (s) => s && Number.isFinite(s.area) && s.area > 0 && (s.dim === 2 
 export const salida3d = (doc, f) => [memoria.get(f), doc.salida3d?.[f]].find(sirve) ?? null;
 export const fallo3d = (f) => fallos.get(f) ?? null;
 export function guarda3d(f, { dim, vol, area }) { fallos.delete(f); pon(memoria, f, { dim, ...(dim === 3 ? { vol } : {}), area }); }
+// Los cuerpos ya medidos, por nombre: lo que recibe un worker, que no lleva el solver
+export const medidos3d = (doc, cuerpos) => Object.fromEntries([...cuerpos ?? []].map(([n, c]) => [n, c.firma && salida3d(doc, c.firma)]).filter(([, s]) => s));
 export function falla3d(f, msg) { if (msg) pon(fallos, f, msg); else if (fallos.delete(f)) version++; }
 // Lo que va al archivo y a la copia de las gráficas: solo los números de las piezas que hay. firmas: las que pide la hoja ahora
 export function conSalida3d(doc, firmas) {

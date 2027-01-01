@@ -60,7 +60,7 @@ import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad,
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
 import { lenUnit, toUi, fromUi, mmToUi, mmToUnits, mmuOf, pageLabel } from './lenui.js';
-import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, freezeDimOrder, thawDimOrder, setDocDecimal, requireDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, ponExternas, conExternas, freezeDimOrder, thawDimOrder, setDocDecimal, requireDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -86,7 +86,9 @@ import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, ali
 import { addFail, failFile, isFailMsg } from './faillog.js';
 import { agregaVentana3d, quitaVentana3d, cuerpos3d, conSalida3d } from './modelo3d.js';
 import { ventanas3d, TIRA } from './ventana3d.js';
-import { ejesDe } from './vista3d.js';
+import { PLANOS } from './solido.js';
+import { ejesDe, DE_FRENTE } from './vista3d.js';
+import { conAjustes, externasDe, resuelveCroquis, agregaCroquis, poneCroquis, baseDe, distanciaDe, planoDe, numeroDe, BASES } from './croquis3d.js';
 import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepAspect, IMG_MAX, imgRect, syncImages, ensureImagePoints, anchorPoint } from './images.js';
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
@@ -128,6 +130,7 @@ function pageTop(pg) {
 let doc = freshDoc();
 let pageExt = null, pageExtDoc = null; // lo que ocupa el dibujo en y, para la barra de desplazamiento de la pagina
 const globalDoc = () => doc;
+let croq = null; // croquis 3D abierto: { hoja, wid, sid, … }. Mientras tanto «doc» es el croquis y la hoja espera aquí (ver entraCroquis)
 let view = { ox: 200, oy: 300, s: 3 }; // px por unidad; y del modelo hacia arriba
 let tool = 'select';
 let toolName = 'select'; // nombre en la interfaz (incluye los constructivos, que usan la herramienta base)
@@ -302,6 +305,7 @@ setBlobSink({ put: (n, e) => { putBlob(n, e).catch(blobFail); dataChanged(); }, 
 const blobsReady = loadAllBlobs().then((es) => { blobLoad(es); dataChanged(); }).catch(() => {}); // sin IndexedDB: solo memoria
 // el dibujo como se guarda: con lo que lee incrustado; con la simulacion en curso se guarda la copia previa, no el dibujo movido con sus restricciones conductoras
 function docOut(d) {
+  if (croq && d === doc) { const c = croq; croq = null; try { return conExternas(null, () => docOut(hojaCon(c, sim ? unsnap(sim.snap, d.assets) : d))); } finally { croq = c; } } // se guarda la hoja, con el croquis como va
   let out = docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
   if ((out.windows3d || out.salida3d) && !sim) out = conSalida3d(out, [...textVars(d).cuerpos?.values() ?? []].map((c) => c.firma).filter(Boolean)); // solo los números de las piezas que hay
   if (!out.salidaFem) return out;
@@ -509,7 +513,7 @@ function persist() {
     try {
       const copia = docOut(doc), dj = JSON.stringify(copia);
       sigNow = sigOf(dj); updateFileTag();
-      const escribe = json => localStorage.setItem(STORE, '{"doc":' + json + ',"view":' + JSON.stringify(view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}');
+      const escribe = json => localStorage.setItem(STORE, '{"doc":' + json + ',"view":' + JSON.stringify(croq?.view ?? view) + ',"cur":' + JSON.stringify(cur) + ',"opts":' + JSON.stringify(opts) + ',"at":' + autosaveAt + '}');
       guardarConCuota(copia, dj, escribe);
       quotaWarned = false;
     } catch { if (!quotaWarned) { quotaWarned = true; toast(doc.images && Object.keys(doc.images).length ? 'Las imágenes no caben en el guardado automático del navegador: guarda el archivo (.acad) para no perder cambios' : 'El guardado automático no funciona (almacenamiento del navegador lleno o bloqueado): guarda el archivo (.acad) para no perder cambios', 9000); } }
@@ -520,7 +524,7 @@ function persist() {
 // Con «*» si hay cambios sin guardar (en un archivo o en GitHub): la firma del dibujo ahora (sigNow, la calcula persist) difiere de opts.fileSig.
 let sigNow = null;
 const markSaved = (sig) => { opts.fileSig = sig ?? docSig(); updateFileTag(); }; // el dibujo coincide con un archivo: al abrirlo, guardarlo o empezarlo
-const unsavedNow = () => isDirty({ sigNow: sigNow ?? (sigNow = docSig()), fileSig: opts.fileSig, hasName: !!opts.fileBase, empty: isEmptyDoc(doc) });
+const unsavedNow = () => isDirty({ sigNow: sigNow ?? (sigNow = docSig()), fileSig: opts.fileSig, hasName: !!opts.fileBase, empty: !croq && isEmptyDoc(doc) });
 function updateFileTag() {
   const el = $('fileTag'), t = tagText(opts.fileBase, FILE_EXT, unsavedNow());
   if (el && el.textContent !== t) el.textContent = t;
@@ -1782,6 +1786,7 @@ export function render(c, W, H, v, o) {
   labelBg = o.bg;
   c.save();
   c.fillStyle = o.bg; c.fillRect(0, 0, W, H);
+  if (croq && o.ui) fondoCroquis(c, W, H);
   if (o.grid) drawGrid(c, W, H);
   if (o.ui && globalDoc().page) drawPage(c, W, H, globalDoc().page);
   labelHits = [];
@@ -1830,6 +1835,7 @@ export function render(c, W, H, v, o) {
   drawActs(c, o);
   drawSims(c);
   drawWindows3d(c, o);
+  if (croq && o.ui) ejesCroquis(c);
   drawGraphs(c, o);
   drawTables(c, o);
   for (const [id, sp] of shownEntries(doc, 'splines')) {
@@ -2770,7 +2776,16 @@ function tapSelect(p) {
   if (pickResolve && pickKind === 'member') return selectAt(p);
   const pz = tool === 'select' && !sim ? playZoneAt(p) : null;
   if (pz) { playText(pz.id); return; }
+  const g3 = tool === 'select' && !sim && !pickResolve && fkOn('ac') ? graphAt(p.x, p.y)?.id : null; // los dedos mueven la hoja, pero un toque sí elige la ventana 3D
+  if (doc.windows3d?.[g3]) { toca3d(g3, p); return; }
   if (tool === 'select') selectAt(p);
+}
+// Un toque en una ventana 3D la selecciona; el segundo abre sus propiedades
+function toca3d(id, p) {
+  const now = performance.now(), dbl = lastGraphTap && lastGraphTap.id === id && now - lastGraphTap.t < 450 && dist(lastGraphTap, p) < 24;
+  lastGraphTap = dbl ? null : { id, t: now, x: p.x, y: p.y };
+  selGraph = id; sel = []; selMulti = null;
+  const otra = vent3d.reintenta(); afterChange(); if (dbl && !otra) edit3d(id);
 }
 // Ejecuta una vez el texto de ejecucion manual: lo que pide se crea como elementos normales, en un grupo nuevo (cada pulsacion suma otro).
 function playText(id) {
@@ -3297,7 +3312,7 @@ function toolUp(p, q) {
   if (tool === 'graph') { graphTool(p); return; }
   if (tool === 'simctl') { simTool(p); return; }
   if (tool === 'table') { tableTool(p); return; }
-  if (tool === 'win3d') { tool3d(p); return; }
+  if (tool === 'win3d') { if (croq) { toast('Una ventana 3D va en la hoja, no dentro de un croquis'); setTool('select'); return; } tool3d(p); return; }
   if (tool === 'select') {
     if (d?.play) { if (dist(p, d.p0) < 10) playText(d.play); return; }
     if (d?.simz) { if (dist(p, d.p0) < 10) { if (d.simz.play) toggleSim(d.simz.id); else editSim(d.simz.id, false); } return; }
@@ -5126,6 +5141,7 @@ function drawSample(canvas, pattern, color) {
 
 function syncPanel() {
   $('cfgCc').value = ccMode();
+  for (const q of ['cfgDec', 'docUnits']) $(q).disabled = !!croq; // un croquis usa los de su hoja
   $('cfgTheme').value = getThemeMode(); $('cfgLang').value = getLang(); $('cfgDec').value = doc.decimal === ',' ? ',' : '.';
   $('docAngles').value = doc.angles === 'rad' ? 'rad' : 'deg';
   $('docUnits').value = doc.units === 'US' ? 'US' : 'SI';
@@ -5454,6 +5470,7 @@ function loadDoc(d) {
   cancelGroupPick();
   if (!d || typeof d !== 'object' || !d.pts || !d.lines || !d.circles) throw new Error('Archivo no válido');
   hideGhNew();
+  if (croq) { croq = null; ponExternas(null); $('croBar').hidden = true; }
   if (txState) endTextLive(); // una edicion abierta no pasa al dibujo nuevo
   if (d.txtFont !== undefined) delete cur.tx.font;
   if (d.txtH > 0) delete cur.tx.h;
@@ -5827,7 +5844,7 @@ const acomodaCotas = () => {
   return () => { doc = unsnap(bak, doc.assets); };
 };
 const vent3d = ventanas3d({
-  documento: () => doc, ocupado: () => !!(sim || drag), redibuja: () => draw(), acomodar: acomodaCotas,
+  documento: () => doc, ocupado: () => !!(sim || drag || croq), redibuja: () => draw(), acomodar: acomodaCotas,
   llego: () => { scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree(); fem?.programar(); },
   crear: () => new Worker(new URL('./nucleo3dworker.js', import.meta.url), { type: 'module' }),
 });
@@ -5868,27 +5885,109 @@ function tool3d(p) {
   pushUndo();
   const id = agregaVentana3d(doc, { x: q.x, y: q.y - h, w, h }, (n) => usados.has(n));
   setTool('select'); sel = []; selMulti = null; selGraph = id; afterChange();
-  toast('Arrastra dentro para girar la pieza, y por la tira de arriba para mover la ventana. Con doble toque cambias su nombre y su altura.', 6500);
+  toast('Arrastra dentro para girar la pieza, y por la tira de arriba para mover la ventana. Con doble toque cambias sus medidas y sus croquis.', 6500);
 }
-// Propiedades (doble toque). Por ahora la pieza es una extrusión de un círculo: su nombre y sus alturas
+// ---- editar un croquis: pasa a ser el dibujo abierto, con todas las herramientas 2D y su propio deshacer. La hoja espera en croq.hoja.
+// Al aceptar, toda la edición es un solo paso del deshacer de la hoja
+const PLANO_TXT = { superior: 'plano superior', frontal: 'plano frontal', lateral: 'plano lateral' };
+const hojaCon = (c, croquis) => { const h = { ...c.hoja, models3d: structuredClone(c.hoja.models3d) }; poneCroquis(h.models3d[c.m], c.sid, limpiaCroquis(c, croquis)); return h; };
+function limpiaCroquis(c, croquis) { const d = structuredClone(croquis); setDocDecimal(d, c.hoja.decimal); delete d.page; delete d.assets; return d; }
+function olvidaEdicion() { free = { res: null, sig: null, ms: null, marks: null, stale: false }; freeJob = null; clearTimeout(freeTimer); gdl = { sig: null, v: null }; clearTimeout(gdlTimer); sel = []; selMulti = null; selGraph = null; pending = null; drag = null; }
+function entraCroquis(wid, sid, estreno = false) {
+  const m = doc.windows3d?.[wid]?.model, paso = doc.models3d?.[m]?.steps.find((p) => p.id === sid && p.type === 'sketch');
+  if (croq || !paso) return;
+  endTextLive(); if (sim) stopSim();
+  const ext = externasDe(textVars(doc).ext3d?.get(m) ?? {}), base = baseDe(paso.plane);
+  let d;
+  try { d = conAjustes(resuelveCroquis(doc, paso.doc, ext), doc); } catch (e) { d = conAjustes(paso.doc, doc); toast(e.message); }
+  d.cnd = { ...d.cnd }; for (const [l, n] of Object.entries(doc.cnd ?? {})) d.cnd[l] = Math.max(d.cnd[l] ?? 0, n); // una cota nueva no se llama como una de la hoja: la taparía
+  croq = { hoja: doc, wid, sid, m, base, undo: undoStack, redo: redoStack, view, estreno };
+  $('croTit').textContent = `${tr('Croquis')} ${numeroDe(doc.models3d[m], sid)} · ${tr(PLANO_TXT[base] ?? 'otro plano')}`; $('croBar').hidden = false;
+  ponExternas(ext); doc = d; undoStack = []; redoStack = []; olvidaEdicion();
+  setTool('select');
+  const b = contentBounds(true), r = cv.getBoundingClientRect();
+  if (b && b.x1 - b.x0 + b.y1 - b.y0 > 0) fitView(); else view = { s: 2.5 * mmuOf(doc), ox: r.width / 2, oy: r.height / 2 };
+  afterChange(); croq.igual = JSON.stringify(limpiaCroquis(croq, doc)); updateButtons(); draw();
+}
+// acepta: pone el croquis en la hoja; si no, queda como estaba. siempre: al guardar o abrir otro dibujo, aunque deje una cota sin resolver
+function saleCroquis(acepta, siempre = false) {
+  if (!croq) return;
+  endTextLive(); if (sim) stopSim();
+  const c = croq, nuevo = limpiaCroquis(c, doc), cambia = JSON.stringify(nuevo) !== c.igual;
+  if (!acepta && cambia && !confirm(tr('¿Descartar los cambios del croquis?'))) return;
+  let hoja = c.hoja;
+  if (acepta && cambia) {
+    hoja = hojaCon(c, nuevo);
+    const va = (h) => conExternas(null, () => (usesTextVars(h) || hasReactive(h) ? settle(h, solve, []) : { ok: true })), st = va(hoja);
+    if (!st.ok && !siempre && va(unsnap(JSON.stringify(withoutAssets(c.hoja)), c.hoja.assets)).ok) { toast(st.error || 'No se pudo: entra en conflicto con otras restricciones'); return; }
+  }
+  const antes = JSON.stringify(withoutAssets(c.hoja));
+  croq = null; ponExternas(null); doc = hoja; undoStack = c.undo; redoStack = c.redo; view = c.view; olvidaEdicion();
+  if (c.estreno) { if (hoja === c.hoja) doc = unsnap(undoStack.pop(), c.hoja.assets); } // un croquis nuevo que quedó vacío no se guarda; si no, crearlo y dibujarlo es un solo paso
+  else if (hoja !== c.hoja) { undoStack.push(antes); redoStack = []; }
+  $('croBar').hidden = true; setTool('select'); selGraph = c.wid;
+  afterChange(); updateButtons(); draw();
+}
+$('croSi').onclick = () => saleCroquis(true);
+$('croNo').onclick = () => saleCroquis(false);
+// La pieza, tenue, detrás del croquis
+function fondoCroquis(c, W, H) {
+  if (!croq.base) return;
+  const mm = mmuOf(doc), p = toModel(W / dpr / 2, H / dpr / 2), pl = PLANOS[croq.base], o = [0, 1, 2].map((i) => mm * (p.x * pl.x[i] + p.y * pl.y[i]));
+  vent3d.fondo(c, croq.hoja, croq.hoja.windows3d[croq.wid], { ...DE_FRENTE[croq.base], r: Math.min(W, H) / dpr / 2 / view.s * mm, c: o }, W, H);
+}
+// El origen y los dos ejes del plano, con su nombre: qué dirección del espacio es cada una
+function ejesCroquis(c) {
+  const e = BASES[croq.base]?.ejes; if (!e) return;
+  const o = toScreen({ x: 0, y: 0 }), L = 44, col = { x: '#dc2626', y: '#16a34a', z: '#2563eb' };
+  c.save(); c.setLineDash([]); c.lineWidth = 2 * dpr; c.font = `600 ${12 * dpr}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const [n, dx, dy] of [[e[0], 1, 0], [e[1], 0, -1]]) {
+    c.strokeStyle = c.fillStyle = col[n]; c.beginPath(); c.moveTo(o.x * dpr, o.y * dpr); c.lineTo((o.x + dx * L) * dpr, (o.y + dy * L) * dpr); c.stroke();
+    c.fillText(n, (o.x + dx * (L + 10)) * dpr, (o.y + dy * (L + 10)) * dpr);
+  }
+  c.restore();
+}
+// Propiedades (doble toque). La pieza es por ahora la extrusión de un croquis: su nombre, sus alturas y los croquis del modelo
 function edit3d(id) {
-  const w = doc.windows3d?.[id], paso = cuerpos3d(doc.models3d?.[w?.model]).at(-1); if (!paso) return;
-  const dlg = $('dlg3d');
+  const w = doc.windows3d?.[id], modelo = doc.models3d?.[w?.model], paso = cuerpos3d(modelo).at(-1); if (!paso) return;
+  const dlg = $('dlg3d'), filas = new Map();
   $('v3Name').value = paso.body; $('v3From').value = paso.from; $('v3To').value = paso.to; $('v3Err').textContent = '';
+  const caja = $('v3Cro'); caja.replaceChildren();
+  for (const s of modelo.steps.filter((p) => p.type === 'sketch')) {
+    const fila = document.createElement('div'), et = document.createElement('label'), sb = document.createElement('select'), ig = document.createElement('label'), inp = document.createElement('input'), ve = document.createElement('button');
+    fila.className = 'row'; et.textContent = `${tr('Croquis')} ${numeroDe(modelo, s.id)}`; et.htmlFor = sb.id = 'v3b_' + s.id; ig.htmlFor = inp.id = 'v3d_' + s.id;
+    for (const o of $('v3Base').options) sb.add(new Option(o.textContent, o.value));
+    sb.value = baseDe(s.plane) ?? 'superior'; inp.type = 'text'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.value = distanciaDe(s.plane);
+    const pone = () => { ig.textContent = `${BASES[sb.value].fija} =`; }; sb.onchange = pone; pone();
+    ve.type = 'button'; ve.textContent = tr('Editar'); ve.onclick = () => { if (aplica()) { dlg.close(); entraCroquis(id, s.id); } };
+    const di = document.createElement('div'); di.className = 'dist'; di.append(ig, inp); // el nombre de la coordenada, siempre junto a su campo
+    fila.append(et, sb, di, ve);
+    if (!modelo.steps.some((p) => p.sketch === s.id)) {
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = tr('Eliminar');
+      del.onclick = () => { dlg.close(); pushUndo(); const q = doc.models3d[w.model]; q.steps = q.steps.filter((p) => p.id !== s.id); afterChange(); };
+      fila.append(del);
+    }
+    caja.append(fila); filas.set(s.id, { sb, inp, base: sb.value, dist: inp.value });
+  }
+  // Pone lo escrito en el cuadro. false si algo no vale: el cuadro sigue abierto con el motivo
+  const aplica = () => {
+    const nuevo = normName($('v3Name').value.trim()), from = $('v3From').value.trim() || '0', to = $('v3To').value.trim();
+    const planos = [...filas].filter(([, f]) => f.sb.value !== f.base || f.inp.value.trim() !== f.dist);
+    if (nuevo === paso.body && from === paso.from && to === paso.to && !planos.length) return true;
+    const mal = (e) => { const va = ['v3Name', 'v3From', 'v3To'].map((q) => [q, $(q).value]); rollback(); dlg.close(); edit3d(id); for (const [q, v] of va) $(q).value = v; $('v3Err').textContent = '⚠ ' + tr(e || 'No se pudo: entra en conflicto con otras restricciones'); return false; };
+    pushUndo();
+    if (nuevo !== paso.body) { const r = renameTextVar(doc, paso.body, nuevo); if (r.error) return mal(r.error); paso.body = nuevo; }
+    Object.assign(paso, { from, to });
+    for (const [sid, f] of planos) modelo.steps.find((p) => p.id === sid).plane = planoDe(f.sb.value, f.inp.value.trim() || '0');
+    const st = usesTextVars(doc) || hasReactive(doc) ? settle(doc, solve, []) : { ok: true }; // una cota que lee la pieza no puede darle su medida
+    if (!st.ok) return mal(st.error);
+    afterChange(); return true;
+  };
+  $('v3Nuevo').onclick = () => { if (!aplica()) return; dlg.close(); pushUndo(); const sid = agregaCroquis(doc, doc.models3d[w.model], $('v3Base').value, '0'); afterChange(); entraCroquis(id, sid, true); };
   $('v3Fit').onclick = () => { const cam = vent3d.ajustada(w); if (cam) { w.camera = cam; draw(); persist(); } };
   $('v3Del').onclick = () => { dlg.close(); pushUndo(); quitaVentana3d(doc, id); vent3d.olvida(id); selGraph = null; afterChange(); };
   $('v3Cancel').onclick = () => dlg.close();
-  $('v3Ok').onclick = (ev) => {
-    ev.preventDefault();
-    const nuevo = normName($('v3Name').value.trim()), from = $('v3From').value.trim() || '0', to = $('v3To').value.trim();
-    if (nuevo === paso.body && from === paso.from && to === paso.to) { dlg.close(); return; }
-    pushUndo();
-    if (nuevo !== paso.body) { const r = renameTextVar(doc, paso.body, nuevo); if (r.error) { undoStack.pop(); updateButtons(); $('v3Err').textContent = '⚠ ' + tr(r.error); return; } paso.body = nuevo; }
-    Object.assign(paso, { from, to });
-    const st = usesTextVars(doc) || hasReactive(doc) ? settle(doc, solve, []) : { ok: true }; // una cota que lee la pieza no puede darle su medida
-    if (!st.ok) { rollback(); dlg.close(); toast(st.error || 'No se pudo: entra en conflicto con otras restricciones'); afterChange(); return; }
-    dlg.close(); afterChange();
-  };
+  $('v3Ok').onclick = (ev) => { ev.preventDefault(); if (aplica()) dlg.close(); };
   dlg.showModal();
 }
 // ---- imagenes: se cargan una vez por dato (imgCache) y se dibujan cuando estan listas
@@ -8472,11 +8571,12 @@ $('ltDel').onclick = () => {
 
 // Dejar un dibujo (nuevo, abrir otro, ejemplo, GitHub) lo guarda como copia en «Recientes» de este dispositivo; solo si eso falla se pregunta antes de perderlo.
 async function stashCurrent() {
+  saleCroquis(true, true);
   if (isEmptyDoc(doc)) return true;
   try { await recentsPut(makeRecent(doc, { name: opts.fileBase, view, ghPath: opts.ghPath, docJson: JSON.stringify(docOut(doc)), fileSig: opts.fileSig, dirty: unsavedNow(), ord: opts.tabOrd })); return true; } catch { return false; } // sin refrescar las pestañas aqui: el dibujo sigue siendo el actual y saldria duplicado hasta que se cargue el otro (loadDoc las refresca)
 }
 $('fNew').onclick = async () => { if (!(await stashCurrent()) && !confirm('¿Empezar un dibujo nuevo? Se pierde lo no guardado.')) return; loadDoc(freshDoc()); opts.fileBase = ''; opts.ghPath = null; fitView(); afterChange(); markSaved(); };
-$('fSave').onclick = () => { let sig = null; saveFile(doc.lib?.on ? LIB_EXT : FILE_EXT, '', () => { sig = docSig(); return new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: FILE_MIME }); }, () => markSaved(sig)); };
+$('fSave').onclick = () => { saleCroquis(true, true); let sig = null; saveFile(doc.lib?.on ? LIB_EXT : FILE_EXT, '', () => { sig = docSig(); return new Blob([JSON.stringify({ app: APP_ID, version: VERSION, doc: docOut(doc) }, null, 1)], { type: FILE_MIME }); }, () => markSaved(sig)); };
 $('fLoad').onclick = () => $('fileIn').click();
 // Abre un archivo del dispositivo: un .acad o un .json de antes (el contenido es el mismo)
 async function openLocalFile(f) {
@@ -8594,6 +8694,7 @@ async function ghCommit(c, path, name, text, msg, isLib) {
 let ghSaving = false; // un guardado a la vez: un segundo toque mientras el primero espera la red daba conflicto consigo mismo
 async function ghSaveCmd() {
   if (ghSaving) { toast('Ya se está guardando en GitHub…'); return; }
+  saleCroquis(true, true);
   const c = gh.loadCfg();
   if (!gh.isReady(c)) { toast('Primero configura GitHub'); openGhCfg(); return; }
   const isLib = !!doc.lib?.on; // una biblioteca va a MyLibrary/ con el nombre de su ficha y su version sube sola

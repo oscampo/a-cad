@@ -7,7 +7,8 @@
 // se simula el dibujo (en una copia) de t = 0 a doc.tEnd; si solo usa vectores, se grafican tal cual.
 // La variable independiente «x»: si el dibujo ya define x (un rango o un vector) se grafican esos valores, uno por uno; si no, cada grafica
 // usa su propio vector generico de n valores entre los limites de su eje x1 (por defecto GEN_X), asi acercar o mover la ventana la vuelve a muestrear.
-import { varsOf, varsAt, rootCause } from './params.js';
+import { varsOf, varsAt, rootCause, textVars } from './params.js';
+import { medidos3d } from './modelo3d.js';
 import { evalExpr, exprRefs, setAngleMode, angleRad, rngSet, rngMix, rngReset } from './expr.js';
 import { actDisp, simBegin, simStep } from './actuators.js';
 import { autoLevels, cellSegments, needsRefine, stitch, labelSpot } from './contour.js';
@@ -840,7 +841,7 @@ export function computeGraphAsync(doc, g, solveFn, { stale = () => false, busy =
     const it = graphGen(doc, g, solveFn);
     let usePool = !!pool && !usesData(doc), snap = null, arg;
     const sessions = new Map();
-    if (usePool) { try { snap = JSON.stringify(doc); } catch (e) { usePool = false; } }
+    if (usePool) { try { snap = JSON.stringify(doc.windows3d ? { ...doc, cuerpos3d: medidos3d(doc, textVars(doc).cuerpos) } : doc); } catch (e) { usePool = false; } }
     const batch = async (req) => {
       if (usePool) {
         try {

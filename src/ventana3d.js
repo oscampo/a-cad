@@ -1,8 +1,9 @@
 // La 3D Window en la hoja: pide los cuerpos al núcleo, guarda lo que llega y dibuja las ventanas. Los gestos y el cuadro de propiedades van en main.js.
 import { textVars } from './params.js';
+import { curvasDe } from './croquis3d.js';
 import { cuerpos3d, guarda3d, falla3d, fallo3d, firma3d, salida3d, conSalida3d } from './modelo3d.js';
 import { nucleo3d } from './nucleo3d.js';
-import { pintor3d, encuadra, ejesDe } from './vista3d.js';
+import { pintor3d, encuadra, ejesDe, proyecta } from './vista3d.js';
 
 export const TIRA = 22; // alto de la tira de arriba, en píxeles: por ahí se mueve la ventana
 export const LAZO3D = 'La pieza depende de su propio resultado: una de sus medidas usa su volumen o su área. Deja esa medida con un número.';
@@ -64,31 +65,42 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     return lienzo;
   }
 
+  // Los croquis sueltos de un modelo, en el espacio, y lo que hay que encuadrar: la pieza y ellos
+  const croquisDe = (st, m) => (st.croquis ?? []).filter((c) => c.m === m && c.doc).flatMap((c) => curvasDe(c.doc, c.plano));
+  const todo = (tri, lineas) => (lineas.length ? { v: [...tri.v, ...lineas.flat(2)] } : tri);
+
   return {
     // ¿Falta algo para mostrar el dibujo completo? (antes de exportarlo)
     falta() { return [...textVars(documento()).cuerpos?.entries() ?? []].some(([n, c]) => c.espera || (c.firma && !fallo3d(c.firma) && piezas.get(n)?.firma !== c.firma)); },
     // Solo lo que falló por el núcleo: un error de la pieza se repetiría igual. Devuelve si había algo
     reintenta() { const hay = [...graves].filter((f) => fallo3d(f)); graves.clear(); for (const f of hay) falla3d(f, null); if (hay.length) redibuja(); return hay.length > 0; },
-    camara(v) { const p = piezas.get(cuerpoDe(documento(), v)); return p ? camara(v, p.tri) : null; },
-    ajustada(v) { const p = piezas.get(cuerpoDe(documento(), v)); return p ? encuadra(p.tri, v.camera) : null; },
+    camara(v) { const d = documento(), p = piezas.get(cuerpoDe(d, v)); return p ? camara(v, todo(p.tri, croquisDe(textVars(d), v.model))) : null; },
+    ajustada(v) { const d = documento(), p = piezas.get(cuerpoDe(d, v)); return p ? encuadra(todo(p.tri, croquisDe(textVars(d), v.model)), v.camera) : null; },
+    // La pieza de fondo mientras se edita un croquis, tenue y a la misma escala. hoja: el dibujo que la tiene; cam: la cámara de frente al plano
+    fondo(c, hoja, v, cam, W, H) {
+      const p = piezas.get(cuerpoDe(hoja, v)), im = p && W >= 1 && H >= 1 ? imagen('croquis', p.tri, cam, Math.round(W), Math.round(H)) : null;
+      if (im) { c.save(); c.globalAlpha = 0.22; c.drawImage(im, 0, 0, W, H); c.restore(); }
+    },
     // c: el lienzo de la hoja; x, y, W, H: la ventana, en píxeles de ese lienzo; k: píxeles del lienzo por píxel de pantalla
     dibuja(c, id, v, { x, y, W, H, k, fg, bg, tr = (s) => s }) {
       const d = documento(), st = textVars(d); pide(st);
       const n = cuerpoDe(d, v), cu = st.cuerpos?.get(n), p = piezas.get(n), T = Math.min(TIRA * k, H / 2), mal = cu?.error && !cu.espera ? cu.error : cu?.firma ? fallo3d(cu.firma) : null;
       c.save(); c.setLineDash([]); c.beginPath(); c.rect(x, y, W, H); c.clip();
       c.fillStyle = bg; c.fillRect(x, y, W, H);
-      const alto = H - T, cam = p && !mal ? camara(v, p.tri) : null, im = cam && W >= 1 && alto >= 1 ? imagen(id, p.tri, cam, Math.round(W), Math.round(alto)) : null;
+      const alto = H - T, lineas = croquisDe(st, v.model), cam = p && !mal ? camara(v, todo(p.tri, lineas)) : null, im = cam && W >= 1 && alto >= 1 ? imagen(id, p.tri, cam, Math.round(W), Math.round(alto)) : null;
       if (im) {
         c.drawImage(im, x, y + T, W, alto);
+        const ve = proyecta(cam, W, alto); c.strokeStyle = '#ea580c'; c.lineWidth = 2 * k; c.lineJoin = 'round'; // los croquis que todavía no usa la pieza
+        for (const l of lineas) { c.beginPath(); l.forEach((q, i) => { const [a, b] = ve(q); if (i) c.lineTo(x + a, y + T + b); else c.moveTo(x + a, y + T + b); }); c.stroke(); }
         const R = ejesDe(cam), L = Math.min(22 * k, W / 6, alto / 6), ox = x + L * 1.6, oy = y + H - L * 1.6; // los ejes, para saber hacia dónde se mira
         c.lineWidth = 1.5 * k; c.font = `${10 * k}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
         [['x', '#dc2626'], ['y', '#16a34a'], ['z', '#2563eb']].map(([q, col], i) => [q, col, R[0][i], -R[1][i], R[2][i]]).sort((a, b) => a[4] - b[4]).forEach(([q, col, dx, dy]) => {
           c.strokeStyle = c.fillStyle = col; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + dx * L, oy + dy * L); c.stroke(); if (Math.hypot(dx, dy) > 0.25) c.fillText(q, ox + dx * L * 1.35, oy + dy * L * 1.35);
         });
       }
-      const msg = mal ? '⚠ ' + tr(mal) : sinVista ? '⚠ ' + tr(sinVista) : !im ? tr('Preparando la pieza…') : null;
+      const cro = (st.croquis ?? []).find((q) => q.m === v.model && q.error), msg = mal ? '⚠ ' + tr(mal) : cro ? '⚠ ' + tr(cro.error) : sinVista ? '⚠ ' + tr(sinVista) : !im ? tr('Preparando la pieza…') : null;
       if (msg) {
-        c.fillStyle = mal || sinVista ? '#dc2626' : fg; c.font = `${12 * k}px system-ui, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'top';
+        c.fillStyle = mal || cro || sinVista ? '#dc2626' : fg; c.font = `${12 * k}px system-ui, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'top';
         let fila = '', yy = y + T + 8 * k; const ancho = W - 16 * k;
         for (const w of msg.split(' ')) { const q = fila ? fila + ' ' + w : w; if (fila && c.measureText(q).width > ancho) { c.fillText(fila, x + 8 * k, yy); yy += 16 * k; fila = w; } else fila = q; }
         c.fillText(fila, x + 8 * k, yy);
