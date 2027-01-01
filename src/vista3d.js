@@ -70,7 +70,7 @@ export function pintor3d({ crear = () => document.createElement('canvas'), alVol
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b[2]); if (nueva) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri.t, gl.STATIC_DRAW);
   }
   return {
-    // tri: la pieza, o null. trazo: lo de trazos(); elegido: qué cuerpo de la pieza se resalta (el tercer dato de su grupo)
+    // tri: la pieza, o null. trazo: lo de trazos(); elegido(cuerpo, cara): si esa cara se resalta. Un grupo es [primer índice, cuántos, cuerpo, cara]
     // Devuelve el lienzo con la imagen de W × H (o menos, si es enorme): hay que copiarla antes de pedir otra. null si el navegador soltó WebGL
     pinta(tri, cam, W, H, { trazo = null, elegido = null } = {}) {
       if (gl.isContextLost()) return null;
@@ -84,7 +84,7 @@ export function pintor3d({ crear = () => document.createElement('canvas'), alVol
       const M = [0, 1, 2].flatMap((j) => [R[0][j] * q[0], R[1][j] * q[1], R[2][j] * q[2], 0]).concat(t[0] * q[0], t[1] * q[1], t[2] * q[2], 1);
       if (tri) {
         gl.useProgram(pr); usa(tri); gl.uniformMatrix4fv(u.m, false, M); gl.uniformMatrix3fv(u.r, false, [0, 1, 2].flatMap((j) => [R[0][j], R[1][j], R[2][j]]));
-        for (const [i0, n, q] of tri.grupos) { const de = Number.isInteger(q) ? q : 0; gl.uniform3fv(u.c, de === elegido ? ELEGIDO : COLOR); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, i0 * 4); }
+        for (const [i0, n, q, cara] of tri.grupos) { gl.uniform3fv(u.c, elegido?.(q, cara) ? ELEGIDO : COLOR); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, i0 * 4); }
       }
       if (trazo?.p.length) { // la pieza tapa lo que tiene detrás; los trazos, entre ellos, quedan en el orden en que se pusieron
         gl.useProgram(pt); gl.uniformMatrix4fv(um, false, M); gl.enable(gl.BLEND); gl.depthMask(false);

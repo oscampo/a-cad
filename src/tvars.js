@@ -1,7 +1,7 @@
 // Variables definidas en los textos: «nombre:valor» (dentro de una formula) asigna a «nombre» el valor de una expresion (sin DOM).
 // Se leen en el orden de la pagina (arriba a abajo, izquierda a derecha; ver textOrder): una variable vale lo de su ultima definicion anterior,
 // y las cotas ven lo que valen al final. El valor puede usar cotas y variables definidas antes. El texto la muestra en cursiva como «nombre:=valor».
-import { cuerpos3d, receta3d, firma3d, salida3d, fallo3d, valor3d, version3d, formulas3d, sueltos3d, croquis3d } from './modelo3d.js';
+import { cuerpos3d, receta3d, firma3d, salida3d, fallo3d, valor3d, version3d, formulas3d, sueltos3d, croquis3d, partes3d, nombres3d } from './modelo3d.js';
 import { firmaDe } from './nucleo3d.js';
 import { haySalidaFem, leerFem, salidaDe, estadoFem, falloFem, firmaFem, resultadoFem, conMotor, enPausaFem, ultimaFem, PROPIOS } from './femresult.js';
 import { compilarFem } from './femcompila.js';
@@ -801,7 +801,7 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   }
   for (const [n, es] of open) { st.openEnd.add(n); if (dimNames.has(n)) for (const d of es) if (!d.freed) d.why = `«${n}» ya es el nombre de una cota: para usarlo antes en un texto, bórralo con clear(${n}) más abajo`; }
   for (const d of defs) if (!d.why) st.names.add(d.name);
-  for (const e of events) if (e.kind === 'm3') for (const p of cuerpos3d(e.modelo)) for (const n of [p.body, `${p.body}.vol`, `${p.body}.area`]) { st.names.add(n); st.byName.set(n, formulas3d(e.modelo, p).map((expr) => ({ name: n, expr }))); } // también antes de calcularla: una cota que lee su volumen no pierde su fórmula al abrir
+  for (const e of events) if (e.kind === 'm3') for (const p of cuerpos3d(e.modelo)) for (const n of nombres3d(e.modelo, p)) { st.names.add(n); st.byName.set(n, formulas3d(e.modelo, p).map((expr) => ({ name: n, expr }))); } // también antes de calcularla: una cota que lee su volumen no pierde su fórmula al abrir
   st.defs = defs;
   const genKeys = new Map(); // variable -> sus propiedades (p2.x, s1.L…) cuando guarda un objeto que dibuja (ver genProps en expr.js)
   const cur = { ...dimVars }, env = st.vals; // cur: lo que ve una expresion en este punto de la lectura (cotas + variables de texto)
@@ -912,16 +912,17 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
   const leeCuerpos = ({ m, modelo }) => {
     st.ext3d.set(m, { ...cur }); // lo que ven sus croquis
     for (const s of sueltos3d(modelo)) { let c; try { c = croquis3d(doc, s, cur); } catch (err) { c = { id: s.id, error: hint(err.message) }; } st.croquis.push({ m, ...c }); }
-    for (const { body: n } of cuerpos3d(modelo)) {
+    for (const paso of cuerpos3d(modelo)) {
+      const n = paso.body, partes = partes3d(modelo, paso);
       for (const k of genKeys.get(n) ?? []) { delete env[k]; delete cur[k]; } genKeys.delete(n);
       let val = null;
       try {
         const mal = check({ name: n }) ?? (st.cuerpos.has(n) ? `Ya hay otro cuerpo llamado «${n}».` : n in dimVars && !hid.has(n) ? `«${n}» ya es el nombre de una cota.` : null); if (mal) falla3(mal);
-        if (doc.cuerpos3d) val = doc.cuerpos3d[n] ? valor3d(doc, doc.cuerpos3d[n]) : { str: '…', pendienteFem: true }; // la copia de un worker: sin solver, las piezas vienen medidas
+        if (doc.cuerpos3d) val = doc.cuerpos3d[n] ? valor3d(doc, doc.cuerpos3d[n], partes) : { str: '…', pendienteFem: true }; // la copia de un worker: sin solver, las piezas vienen medidas
         else {
           const receta = receta3d(doc, modelo, n, cur), clave = firmaDe(receta), firma = firma3d(clave), s = salida3d(doc, firma);
           st.cuerpos.set(n, { m, receta, firma, clave });
-          if (s) val = valor3d(doc, s); else if (fallo3d(firma)) falla3(fallo3d(firma)); else val = { str: '…', pendienteFem: true };
+          if (s) val = valor3d(doc, s, partes); else if (fallo3d(firma)) falla3(fallo3d(firma)); else val = { str: '…', pendienteFem: true };
         }
       } catch (err) { // la pieza puede depender de un femsolve o de otro cuerpo que todavía no llega
         const espera = esperandoFem.size > 0 && cuerpos3d(modelo).some((p) => p.body === n && formulas3d(modelo, p).some((f) => esperaA(esperandoFem, f)));
@@ -931,7 +932,8 @@ function textVarStateImpl(doc, dimVars = {}, dimNames = new Set(), probes = []) 
       if (!val) { esperandoFem.delete(n); continue; }
       failed.delete(n); st.errs.delete(n); cur[n] = env[n] = val;
       if (val.pendienteFem) esperandoFem.add(n); else esperandoFem.delete(n);
-      genKeys.set(n, Object.entries(genProps(val.gen)).map(([p, v]) => { const k = `${n}.${p}`; cur[k] = env[k] = v; return k; }));
+      const pon = (pre, gen) => Object.entries(genProps(gen)).flatMap(([p, v]) => { const k = `${pre}.${p}`; cur[k] = env[k] = v; return [k, ...(v.gen ? pon(k, v.gen) : [])]; }); // Pieza.Tejido y Pieza.Tejido.area
+      genKeys.set(n, pon(n, val.gen));
     }
   };
   for (const e of despliega()) {

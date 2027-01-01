@@ -316,12 +316,12 @@ Primero selecciona la ventana, con un toque.
 - **Acercar**: con dos dedos dentro de la ventana, o con la rueda. Con dos dedos también se corre la pieza.
 - **Mover**: arrastra la tira de arriba.
 - **Cambiar el tamaño**: arrastra una esquina o un lado.
-- **Elegir**: toca un plano, un croquis o una pieza. Otro toque lo abre para editarlo. **Borrar** quita lo elegido.
+- **Elegir**: toca un plano, un croquis, una cara o una arista. Otro toque lo abre. La pieza completa se elige en el árbol. **Borrar** quita el croquis o la pieza elegidos.
 - **Propiedades**: con doble toque en la tira ves todo lo que contiene, empiezas un croquis en un plano paralelo, ajustas la vista o eliminas la ventana.
 
 Los planos se ven cuando la ventana está seleccionada o vacía. **Mostrar siempre los planos** los deja fijos, también al imprimir.
 
-El grupo **3D** del [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos) tiene cada ventana con sus croquis y sus piezas. Desde ahí también se eligen, editan y borran.
+El grupo **3D** del [árbol de elementos](10-estilo-capas-y-vista.md#árbol-de-elementos) tiene cada ventana con sus croquis y sus piezas, y cada pieza con sus caras y aristas. Desde ahí también se eligen y editan.
 
 ### Croquis
 
@@ -347,6 +347,22 @@ Cada plano se puede correr: `y = 20` pone el croquis del plano superior a esa al
 **Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo. Un valor negativo va hacia el otro lado del plano.
 
 Una ventana puede tener varias piezas, cada una con su nombre. Por ahora no se pueden unir ni restar.
+
+### Caras y aristas
+
+Las caras y las aristas salen de la pieza: se miran, se nombran y se usan en las fórmulas, pero no se mueven ni se borran. Un toque elige la que está bajo el dedo y otro abre su cuadro, con su área o su longitud, su nombre y **Editar pieza**.
+
+El nombre de una cara o de una arista viene del croquis:
+
+| En el croquis | En la pieza | Ejemplo |
+|---|---|---|
+| Una línea llamada `Tejido` | La cara que esa línea recorre | `$Pieza.Tejido.area=$` |
+| Un punto llamado `Filo` | La arista que ese punto recorre | `$Pieza.Filo.L=$` |
+| El relleno | Las caras de los extremos, `base` y `top` | `$Pieza.top.area=$` |
+
+`base` es la cara en **Desde** y `top`, la cara en **Hasta**. Puedes cambiarles el nombre, y también ponerle uno a la arista entre dos caras. Cambiar el nombre en el cuadro cambia el de la línea o el punto del croquis, y las fórmulas lo siguen. Solo se usan en fórmulas las que tienen nombre, y dos de la misma pieza no pueden llamarse igual.
+
+El nombre se conserva al cambiar las medidas. Si borras la línea y dibujas otra, la cara nueva no lo tiene.
 
 ### El volumen en la hoja
 

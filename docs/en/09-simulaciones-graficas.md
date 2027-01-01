@@ -1,4 +1,4 @@
-<!-- es: cb00960ff9 -->
+<!-- es: 651560b387 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -317,7 +317,7 @@ First select the window, with a tap.
 - **Zoom**: with two fingers inside the window, or with the wheel. Two fingers also shift the part.
 - **Move**: drag the top strip.
 - **Resize**: drag a corner or a side.
-- **Choose**: tap a plane, a sketch or a part. Another tap opens it for editing. **Delete** removes what is chosen.
+- **Choose**: tap a plane, a sketch, a face or an edge. Another tap opens it. Choose the whole part in the tree. **Delete** removes the chosen sketch or part.
 - **Properties**: double-tap the strip to see everything it contains, start a sketch on a parallel plane, fit the view or delete the window.
 
 The planes show when the window is selected or empty. **Always show the planes** keeps them, also when printing.
@@ -348,6 +348,22 @@ Each plane can be shifted: `y = 20` places a top-plane sketch at that height. It
 **From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing. A negative value goes to the other side of the plane.
 
 A window can have several parts, each with its own name. For now they cannot be joined or subtracted.
+
+### Faces and edges
+
+Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name and **Edit part**.
+
+The name of a face or an edge comes from the sketch:
+
+| In the sketch | In the part | Example |
+|---|---|---|
+| A line named `Tissue` | The face that line sweeps | `$Part.Tissue.area=$` |
+| A point named `Rim` | The edge that point sweeps | `$Part.Rim.L=$` |
+| The fill | The end faces, `base` and `top` | `$Part.top.area=$` |
+
+`base` is the face at **From** and `top`, the face at **To**. You can rename them, and also name the edge between two faces. Changing the name in the box changes the one of the line or point in the sketch, and formulas follow. Only named ones can be used in formulas, and two in the same part cannot share a name.
+
+The name survives changes in size. If you delete the line and draw another, the new face does not have it.
 
 ### The volume on the sheet
 
