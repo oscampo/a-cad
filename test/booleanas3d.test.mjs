@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import iniciar from 'replicad-opencascadejs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
-import { textVars, renameTextVar } from '../src/params.js';
+import { textVars, renameTextVar, sigueNombres3d } from '../src/params.js';
 import { initSolver } from '../src/solver.js';
-import { agregaVentana3d, agregaExtrusion, guarda3d, quitaPaso3d, dependen3d, plano3d, cuerpos3d, pasosDe, cambiaOp3d, partes3d, etiqueta3d, caraTxt, receta3d, formulasCuerpo, firma3d, conAristas, salida3d, caras3d, otras3d } from '../src/modelo3d.js';
+import { agregaVentana3d, agregaExtrusion, guarda3d, quitaPaso3d, dependen3d, plano3d, cuerpos3d, pasosDe, cambiaOp3d, partes3d, etiqueta3d, caraTxt, receta3d, formulasCuerpo, firma3d, conAristas, salida3d, caras3d, otras3d, auto3d, numera3d, malRotulo3d } from '../src/modelo3d.js';
 import { agregaCroquis, planoEnCara } from '../src/croquis3d.js';
 import { aristasDe } from '../src/aristas3d.js';
 import { resuelve, antesDe } from '../src/solido.js';
@@ -43,14 +43,14 @@ const en = (H, cara, haz, dat, body = 'Caja') => { const s = agregaCroquis(H.d, 
 { // un croquis en el fondo de un vaciado mira hacia afuera del material, también en sus paredes: lo que se une ahí queda apoyado, no metido
   const H = hoja(), a = en(H, 's2.top', (c) => caja(c, 10, 5, 20, 10), { to: '-6', op: 'cut' }); cerca(mide(H).vol, 8000 - 1200, 'vaciado');
   const t = en(H, `${a.id}.top`, (c) => disco(c, 20, 10, 2), { to: '3', op: 'join' }), p = plano3d(H.d, H.M, paso(H, t.s), {}); assert.equal(paso(H, t.s).plane.on, a.id); cerca(p.o[2], 4, 'altura del fondo'); cerca(p.x[0] * p.y[1] - p.x[1] * p.y[0], 1, 'mira hacia arriba');
-  cerca(mide(H).vol, 6800 + 12 * pi, 'apoyado en el fondo'); assert.equal(caraTxt(H.M, paso(H, t.s).plane), 'cara top del croquis 2 de Caja');
+  cerca(mide(H).vol, 6800 + 12 * pi, 'apoyado en el fondo'); assert.equal(caraTxt(H.M, paso(H, t.s).plane), 'cara Ext2.top de Caja');
   const q = a.ls[1], s = agregaCroquis(H.d, H.M, planoEnCara(H.d, H.M, H.caja, `${a.id}.${q}`, {})), w = plano3d(H.d, H.M, paso(H, s), {}), n = w.x[1] * w.y[2] - w.x[2] * w.y[1]; cerca(w.o[0], 30, 'la pared'); cerca(n, -1, 'hacia adentro del hueco');
 }
 { // nombres: los extremos de una operación no se llaman solos, y las medidas llegan a la hoja
   const H = hoja(), a = en(H, 's2.top', (c) => disco(c, 20, 10, 4), { to: '-P', op: 'cut' }); H.caja.names = { [`${a.id}.top`]: 'Fondo' }; paso(H, a.s).doc.circles[a.ci].name = 'Pared'; texto(H.d, 300, '$P:6$'); const t = texto(H.d, -300, '$q:Caja.Fondo.area+Caja.Pared.area+Caja.top.area$');
   const c = textVars(H.d).cuerpos.get('Caja'); guarda3d(c.firma, resuelve(OC, { ...c.receta, vista: false })); const q = textVars(H.d); assert.deepEqual([...q.errs], []); cerca(q.vals.q.v * 1e6, 800 + 48 * pi, 'suma de caras', 1e-5);
   assert.deepEqual(partes3d(H.M, H.caja).map((p) => p.nombre).sort(), ['Fondo', 'Pared', 'base', 'top']); assert.ok(partes3d(H.M, H.caja).every((p) => !p.mal)); assert.ok(formulasCuerpo(H.M, H.caja).includes('-P'));
-  assert.equal(etiqueta3d(H.M, { ...H.caja, names: {} }, `${a.id}.top`, 'cara'), 'Cara de top del croquis 2');
+  assert.equal(etiqueta3d(H.M, { ...H.caja, names: {} }, `${a.id}.top`, 'cara'), 'Cara Ext2.top');
   renameTextVar(H.d, 'P', 'Hondo'); assert.equal(paso(H, a.id).to, '-Hondo'); assert.ok(H.d.texts[t]);
   quitaPaso3d(H.M, a.id); assert.equal(H.caja.names, undefined, 'el nombre de una cara que no volverá'); assert.equal(pasosDe(H.M, 'Caja').length, 1); cerca(mide(H).vol, 8000, 'sin el corte');
 }
@@ -90,6 +90,20 @@ const en = (H, cara, haz, dat, body = 'Caja') => { const s = agregaCroquis(H.d, 
 { // una operación que falla deja ver la pieza de antes; si falla el primer paso no hay nada que mostrar
   const H = hoja(), a = en(H, 's2.top', (c) => disco(c, 20, 10, 4), { to: '-5', op: 'cut' }), n = pasosDe(H.M, 'Caja').length; en(H, 's2.top', (c) => disco(c, 5, 5, 2), { to: '5', op: 'cut' }); const R = textVars(H.d).cuerpos.get('Caja').receta; let e; try { resuelve(OC, R); } catch (x) { e = x; }
   assert.match(e.paso, /\+$/); assert.equal(n, 2); const t = antesDe(OC, R, e.paso); assert.ok(t.grupos.some(([, , de]) => de[0] === `${a.id}.${a.ci}`)); assert.equal(antesDe(OC, R, 's2'), null);
+}
+{ // los nombres automáticos: cada operación y cada cara tienen el suyo, la hoja los lee, y borrar algo no corre los demás ni deja que otro tome su número
+  const H = hoja(), a = en(H, 's2.top', (c) => disco(c, 20, 10, 4), { to: '-10', op: 'cut' }), b = en(H, 's2.top', (c) => caja(c, 0, 0, 5, 5), { to: '3', op: 'join' });
+  const au = (id, s) => auto3d(H.M, 'Caja', id, s); assert.deepEqual([`s2.${H.ls[2]}`, 's2.base', `${a.id}.${a.ci}`, `${b.id}.top`].map((x) => au(x)), ['Ext1.C3', 'Ext1.base', 'Ext2.C1', 'Ext3.top']);
+  const q = texto(H.d, -300, '$q:Caja.Ext2.C1.area+Caja.Ext3.top.area$'), lee = () => { const k = textVars(H.d).cuerpos.get('Caja'); guarda3d(k.firma, resuelve(OC, { ...k.receta, vista: false })); return [textVars(H.d), salida3d(H.d, k.firma)]; };
+  let [t, s] = lee(); cerca(t.vals.q.v * 1e6, 80 * pi + 25, 'por su nombre'); assert.ok(!Object.keys(t.vals).some((k) => k.startsWith('Caja.Ext1')), 'solo entran las que se piden'); assert.ok(numera3d(H.M, () => s)); assert.ok(!numera3d(H.M, () => s), 'la segunda vez no cambia nada');
+  const aro = Object.keys(s.aristas).find((k) => k.includes(`${a.id}.${a.ci}`)), n = au(aro, s); assert.match(n, /^Ext2\.A\d$/, 'la arista es de la última operación que la toca'); H.d.texts[q].text = `$q:Caja.${n}.L$`; [t] = lee(); cerca(t.vals.q.v * 1e3, 8 * pi, 'el aro');
+  sigueNombres3d(H.d, Object.keys(H.d.models3d)[0], () => { paso(H, a.id).rotulo = 'Agujero'; }); assert.equal(H.d.texts[q].text, `$q:Caja.${n.replace('Ext2', 'Agujero')}.L$`); [t] = lee(); cerca(t.vals.q.v * 1e3, 8 * pi, 'con el nombre nuevo');
+  assert.match(malRotulo3d(H.M, paso(H, b.id), 'Ext1'), /automático/); assert.match(malRotulo3d(H.M, paso(H, b.id), 'Agujero'), /Otra parte/); assert.match(malRotulo3d(H.M, paso(H, b.id), 'vol'), /medida/); assert.equal(malRotulo3d(H.M, paso(H, b.id), 'Ext3'), null);
+  quitaPaso3d(H.M, b.id); const c = en(H, 's2.top', (x) => disco(x, 5, 5, 1), { to: '1', op: 'join' }); assert.equal(au(`${c.id}.top`), 'Ext4.top', 'el 3 no se vuelve a usar');
+  const cro = paso(H, H.caja.sketch).doc, l = H.ls[0]; cro.hatches[H.h].ids = cro.hatches[H.h].ids.filter((x) => x !== l); delete cro.lines[l]; numera3d(H.M); assert.equal(au(`s2.${H.ls[2]}`), 'Ext1.C3', 'los demás no se corren');
+}
+{ // una cara que ya no está: la fórmula lo dice
+  const H = hoja(); en(H, 's2.top', (c) => caja(c, 30, -5, 20, 30), { to: '-10', op: 'cut' }); texto(H.d, -300, '$q:Caja.Ext1.C2.area$'); const k = textVars(H.d).cuerpos.get('Caja'); guarda3d(k.firma, resuelve(OC, { ...k.receta, vista: false })); assert.match([...textVars(H.d).errs][0][1], /ya no está en la pieza/);
 }
 { // la firma de una pieza sin operaciones es la de antes: los dibujos guardados no se vuelven a calcular
   const H = hoja(), r = receta3d(H.d, H.M, 'Caja', {}); assert.deepEqual(r.pasos.map((p) => [p.id, p.op]), [['s2', 'extruir']]); assert.equal(r.ver, 's2'); assert.ok(firma3d(JSON.stringify(r)));
