@@ -3,11 +3,12 @@
 // Al cambiar una cota se recalculan en orden las que dependen de ella (grafo sin ciclos) y luego se resuelve la geometria.
 // Las cotas de referencia (solo lectura) tambien se pueden leer en una formula: su valor sale de la geometria, asi que
 // resolver y recalcular se repite hasta que ya nada cambia (settle). Si no se estabiliza se avisa y se deshace.
+import { pasos3d } from './modelo3d.js';
 import { isNamedDim, dimLetter, DIM_KIND } from './model.js';
 import { dimPos, dimValue, angTrue, initAngle, trackAngles, dimUnit, dimShown, isLenDim, dimUnreadable } from './dims.js';
 import { convertExpr, parseValue, isPlainNumber, exprRefs, renameInExpr, renameVar, isReservedName, reservedWhy, NAME_RE, TEXT_NAME_RE, normName, evalExpr } from './expr.js';
 import { isScript, parseScript } from './script.js';
-import { convertCalcText, textVarState, clearCall, calcStmts, calcParse, calcSrc, evalDef, syncUserUnits, UDEF_ERR, GOAL_TOL } from './tvars.js';
+import { convertCalcText, textVarState, clearCall, esperaA, calcStmts, calcParse, calcSrc, evalDef, syncUserUnits, UDEF_ERR, GOAL_TOL } from './tvars.js';
 import { eqResiduals, lmRoots } from './nsolve.js';
 import { parseUnit, sameDim, autoUnit, mulDim, unitMsg, dimName, unitsPerM } from './units.js';
 import { geoVars, isGeoName, geoPoints, propOf, elementNames } from './geo.js';
@@ -124,7 +125,7 @@ function textVars0(doc, exceptId) {
   for (const [id, k] of named(doc)) if (id !== exceptId) dimVars[k.name] = varValue(doc, k);
   return withTopo(doc, () => textVarState(doc, dimVars, new Set(named(doc).map(([, k]) => k.name)), probesOf(doc)));
 }
-const hasDefs = (doc) => Object.values(doc.texts || {}).some((t) => !!t.lib || calcStmts(t.text).some((p) => p.k === 'def' || (p.k === 'out' && (!!clearCall(p.expr) || /(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(p.expr))))); // rng() tambien: su resultado se fija en el orden de lectura // un clear() tambien pone en juego el orden de lectura (borra cotas)
+const hasDefs = (doc) => !!doc.windows3d || Object.values(doc.texts || {}).some((t) => !!t.lib || calcStmts(t.text).some((p) => p.k === 'def' || (p.k === 'out' && (!!clearCall(p.expr) || /(?:^|[^A-Za-z0-9_.])rng\s*\(/.test(p.expr))))); // rng() tambien: su resultado se fija en el orden de lectura // un clear() tambien pone en juego el orden de lectura (borra cotas)
 const NO_TV = { win: new Map(), byName: new Map(), names: new Set(), vals: {}, errs: new Map(), dimEnv: new Map() };
 const tvOf = (doc) => (hasDefs(doc) ? textVars(doc) : NO_TV);
 // Variables disponibles (sin la cota exceptId, que no puede usarse a si misma): las de las cotas y las de los textos.
@@ -188,6 +189,7 @@ export function setDocDecimal(doc, to, convert = true) {
     for (const t of Object.values(doc.texts || {})) set(t, 'text', (s) => convertCalcText(s, from, to));
     for (const a of Object.values(doc.acts || {})) set(a, 'expr', (s) => convertExpr(s, from, to));
     for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { const v = convertSeries(s, from, to); if (v !== s) n++; return v; });
+    for (const p of pasos3d(doc)) for (const q of ['from', 'to']) set(p, q, (s) => convertExpr(s, from, to));
   }
   if (to) doc.decimal = to; else delete doc.decimal;
   return n;
@@ -281,6 +283,7 @@ export function renameElement(doc, id, raw) {
   for (const k of Object.values(doc.cons)) { if (k.expr) k.expr = swap(k.expr); if (k.scaleExpr) k.scaleExpr = swap(k.scaleExpr); if (k.rexpr) k.rexpr = swap(k.rexpr); }
   for (const a of Object.values(doc.acts || {})) if (typeof a.expr === 'string') a.expr = swap(a.expr);
   for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => (typeof s === 'string' ? swap(s) : s));
+  for (const p of pasos3d(doc)) for (const q of ['from', 'to']) if (typeof p[q] === 'string') p[q] = swap(p[q]);
   const ren = (p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: swap(p.expr) } : p);
   for (const t of Object.values(doc.texts || {})) {
     if (typeof t.text !== 'string') continue;
@@ -342,7 +345,9 @@ export function renameTextVar(doc, old, raw) {
   const base = /^(.+?)_[A-Za-z0-9α-ωΑ-ΩáéíóúüñÁÉÍÓÚÜÑ]+$/.exec(to)?.[1]; // «L_1» se leeria como el elemento 1 del vector L
   if (base && tv.names.has(base) && !tv.vals?.[base]?.fn) return { error: `«${base}» es una variable de texto: «${to}» se leería como su elemento` };
   if (ID_LIKE.test(to) && ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'splines', 'texts', 'cons', 'graphs'].some((c) => doc[c]?.[to])) return { error: `«${to}» es el id de un elemento del dibujo: elige otro nombre` };
-  const isName = (v) => tv.names.has(v), rv = (s) => renameVar(s, old, to, isName);
+  // «Cilindro.vol» es un solo nombre: los atributos de un objeto cambian con él
+  const isName = (v) => tv.names.has(v), suyos = [...tv.names].filter((n) => n.startsWith(old + '.'));
+  const rv = (s) => suyos.reduce((t, n) => renameVar(t, n, to + n.slice(old.length), isName), renameVar(s, old, to, isName));
   let n = 0, scripts = 0, skipped = 0;
   const set = (o, key) => { if (typeof o[key] !== 'string') return; const s = rv(o[key]); if (s !== o[key]) { o[key] = s; n++; } };
   const ren = (p) => {
@@ -369,6 +374,7 @@ export function renameTextVar(doc, old, raw) {
   }
   for (const k of Object.values(doc.cons || {})) { set(k, 'expr'); set(k, 'scaleExpr'); set(k, 'rexpr'); }
   for (const a of Object.values(doc.acts || {})) set(a, 'expr');
+  for (const p of pasos3d(doc)) { set(p, 'from'); set(p, 'to'); }
   for (const g of Object.values(doc.graphs || {})) if (Array.isArray(g.series)) g.series = g.series.map((s) => { if (typeof s !== 'string') return s; const r = renameWord(s, old, to); if (r !== s) n++; return r; });
   return { n, scripts, skipped };
 }
@@ -379,6 +385,7 @@ export function renameDim(doc, id, raw) {
   if (!old || old === name) { k.name = name; return; }
   k.name = name;
   for (const o of Object.values(doc.cons)) { if (o.expr) o.expr = renameInExpr(o.expr, old, name); if (o.scaleExpr) o.scaleExpr = renameInExpr(o.scaleExpr, old, name); if (o.rexpr) o.rexpr = renameInExpr(o.rexpr, old, name); }
+  for (const p of pasos3d(doc)) for (const q of ['from', 'to']) if (typeof p[q] === 'string') p[q] = renameInExpr(p[q], old, name);
   // las salidas de los textos («D1=») y los valores de sus variables («x:2*D1») tambien siguen al nombre (los literales `...` no)
   const ren = (p) => (p.k === 'def' || p.k === 'out' ? { ...p, expr: renameInExpr(p.expr, old, name) } : p);
   for (const t of Object.values(doc.texts || {})) {
@@ -444,6 +451,8 @@ export function recompute(doc, omega = 1, hook = null) {
     }
     deps.set(id, ids);
   }
+  // Mientras llega un femsolve o una pieza 3D, la cota que lo lee se queda como está: cuando llega se vuelve a calcular todo
+  const espera = (e) => { const s = tvOf(doc).esperandoFem; return !!s && esperaA(s, e); };
   const order = [], state = new Map();
   let cycle = null;
   const visit = (id, path) => {
@@ -465,7 +474,7 @@ export function recompute(doc, omega = 1, hook = null) {
     try {
       if (k.t === 'ANG') val = parseValue(k.expr, { angle: true, radians: k.unit === 'rad', vars: varsOf(doc, id) });
       else { const r = dimEval(k.expr, varsOf(doc, id)); val = r.v; qd = r.d; if (r.du) k.du = r.du; else delete k.du; } // la etiqueta dice la unidad de la formula
-    } catch (e) { doc.cons = JSON.parse(bak); return { ok: false, error: `${k.name}: ${hintLate(e.message)}` }; }
+    } catch (e) { if (espera(k.expr)) continue; doc.cons = JSON.parse(bak); return { ok: false, error: `${k.name}: ${hintLate(e.message)}` }; }
     if (k.scaleExpr && k.t !== 'ANG') { // escala con formula: «30[*k]», «30'kN[*eF]»; se reevalua con las variables de ahora
       try { const s = scaleEval(k.scaleExpr, varsOf(doc, id), qd); k.scale = s.sc; if (s.rep) k.srep = true; else delete k.srep; } catch (e) { doc.cons = JSON.parse(bak); return { ok: false, error: `${k.name}: ${hintLate(e.message)}` }; }
     }

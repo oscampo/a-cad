@@ -1,4 +1,4 @@
-<!-- es: ff2ada9b88 -->
+<!-- es: a10ec30de8 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -295,6 +295,27 @@ A **cell with its own style** (row and column of the data) wins over the rules.
 ### What is missing
 
 The table is not exported to SVG or PDF (it comes out in PNG), and a single cell cannot be edited: everything comes from the expressions.
+
+## 3D window
+
+The **3D window** tool ![3D window](../icons/win3d.svg) (next to the table) puts a solid on the sheet. For now it is an example cylinder, with its height set by a formula. You cannot draw another shape yet.
+
+- **Insert**: tap where its top-left corner goes.
+- **Rotate**: select the window and drag inside it, with one finger or the mouse.
+- **Zoom**: with two fingers inside the window, or with the wheel. Two fingers also shift the part.
+- **Move**: drag the top strip, the one with the name.
+- **Resize**: drag a corner or a side.
+- **Properties**: double-tap to change the name and the height, fit the view or delete the window.
+
+**From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing.
+
+### The volume on the sheet
+
+The part is a variable with the name of the window. `$Cilindro.vol=$` shows its volume and `$Cilindro.area=$`, the area of all its faces. They work in any formula, for example `$m:ρ*Cilindro.vol$`.
+
+Reading order matters: what the window uses goes before it, and what uses the part goes after it. While the part is being calculated you see “…”.
+
+The program that makes the solids downloads the first time, about 7 MB. After that it works offline. If the download fails, tap the window to try again.
 
 ## Gear
 

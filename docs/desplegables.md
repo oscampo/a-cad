@@ -101,6 +101,7 @@ Ver [Copiar / Pegar](03-seleccionar-y-editar.md#copiar--pegar).
 - ![Actuador lineal](icons/act-l.svg) **Actuador ML**: ver [ML (lineal)](09-simulaciones-graficas.md#ml-lineal).
 - ![Gráfica](icons/graph.svg) **Gráfica**: ver [Gráficas](09-simulaciones-graficas.md#gráficas).
 - ![Tabla](icons/table.svg) **Tabla**: toca donde va su esquina superior izquierda y escribe la expresión de los datos (por ejemplo `calendar(2026)`); la cabecera, las columnas de etiquetas y el pie son entradas aparte y opcionales. Una celda que guarda una matriz se dibuja como sub-tabla con el estilo de su celda.
+- ![Ventana 3D](icons/win3d.svg) **Ventana 3D**: toca donde va su esquina superior izquierda. Muestra un sólido que se gira con el dedo y da su volumen y su área a las fórmulas. Ver [Ventana 3D](09-simulaciones-graficas.md#ventana-3d).
 - ![Simulación](icons/play.svg) **Simulación**: ver [Simulación](09-simulaciones-graficas.md#simulación).
 
 ## Archivo

@@ -84,6 +84,9 @@ import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addFail, failFile, isFailMsg } from './faillog.js';
+import { agregaVentana3d, quitaVentana3d, cuerpos3d, conSalida3d } from './modelo3d.js';
+import { ventanas3d, TIRA } from './ventana3d.js';
+import { ejesDe } from './vista3d.js';
 import { addImage, imageSrc, docForSave, withoutAssets, unsnap, fitPixels, keepAspect, IMG_MAX, imgRect, syncImages, ensureImagePoints, anchorPoint } from './images.js';
 import { needsReload, reloadAllowed } from './update.js';
 import { nearAll, describe as ovDescribe, OV_COLL } from './overlap.js';
@@ -299,7 +302,8 @@ setBlobSink({ put: (n, e) => { putBlob(n, e).catch(blobFail); dataChanged(); }, 
 const blobsReady = loadAllBlobs().then((es) => { blobLoad(es); dataChanged(); }).catch(() => {}); // sin IndexedDB: solo memoria
 // el dibujo como se guarda: con lo que lee incrustado; con la simulacion en curso se guarda la copia previa, no el dibujo movido con sus restricciones conductoras
 function docOut(d) {
-  const out = docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
+  let out = docForSave(embedBlobs(sim ? { ...unsnap(sim.snap, d.assets), lib: d.lib } : d));
+  if ((out.windows3d || out.salida3d) && !sim) out = conSalida3d(out, [...textVars(d).cuerpos?.values() ?? []].map((c) => c.firma).filter(Boolean)); // solo los números de las piezas que hay
   if (!out.salidaFem) return out;
   const copia = { ...out };
   if (!enPausaFem()) depurarFem(copia, textVars(d));
@@ -636,7 +640,7 @@ function renderTree() {
       if (k && ['DIST', 'DISTPL', 'DRAD', 'ANG', 'RAD'].includes(k.t) && !k.ref) act(iconSvg('ruler'), 'Editar valor', () => editDimension(n.con));
       if (k?.t === 'LEAD') act(iconSvg('ruler'), 'Editar etiqueta', () => editLeader(n.con));
     }
-    if (n.act) { act(iconSvg('props'), 'Editar', () => treeEditAct(n.act)); act(iconSvg('trash'), 'Borrar', () => { pushUndo(); delete doc.acts?.[n.act]; delete doc.sims?.[n.act]; delete doc.graphs?.[n.act]; delete graphData[n.act]; afterChange(); }); }
+    if (n.act) { act(iconSvg('props'), 'Editar', () => treeEditAct(n.act)); act(iconSvg('trash'), 'Borrar', () => { pushUndo(); delete doc.acts?.[n.act]; delete doc.sims?.[n.act]; quitaVentana3d(doc, n.act); delete doc.graphs?.[n.act]; delete graphData[n.act]; afterChange(); }); }
     if (n.sel && !n.link && !String(n.key).startsWith('tr:')) act(iconSvg('trash'), 'Borrar', () => treeDelete(n.sel));
     if (n.ctrFrom) act(iconSvg('ctr-make'), 'Crear un contorno con estos elementos', () => groupAsCtr(n.ctrFrom)); // un contorno detectado
     if (n.gp) { // un grupo: propiedades, disolver (los hijos suben un nivel) o borrarlo con todo lo que contiene
@@ -1825,6 +1829,7 @@ export function render(c, W, H, v, o) {
   }
   drawActs(c, o);
   drawSims(c);
+  drawWindows3d(c, o);
   drawGraphs(c, o);
   drawTables(c, o);
   for (const [id, sp] of shownEntries(doc, 'splines')) {
@@ -2616,7 +2621,8 @@ cv.addEventListener('pointerdown', (e) => {
   }
   ovCancelTimer();
   if (tool === 'select' && !sim && !pickResolve && (e.pointerType !== 'mouse' || e.button === 0) && !spaceDown) { const id = e.pointerId; ovTimer = setTimeout(() => { ovTimer = null; ovHold(id); }, OV_MS); }
-  if (e.pointerType === 'touch' && !opts.touch) { gesture = { mode: 'pan', last: p, moved: false }; return; }
+  // Con la ventana 3D seleccionada, un dedo dentro gira la pieza aunque los dedos muevan la hoja
+  if (e.pointerType === 'touch' && !opts.touch && !(tool === 'select' && !pickResolve && fkOn('ac') && dentro3d(p))) { gesture = { mode: 'pan', last: p, moved: false }; return; }
   if (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || spaceDown)) { gesture = { mode: 'pan', last: p, moved: true }; return; }
   trackIntersections(p);
   toolDown(p);
@@ -2698,7 +2704,8 @@ cv.addEventListener('pointerleave', () => { if (!pointers.size) { hover = null; 
 // Ctrl+rueda (y el pellizco del trackpad, que llega asi) sigue siendo zoom.
 cv.addEventListener('wheel', (e) => {
   e.preventDefault();
-  const p = pos(e);
+  const p = pos(e), g3 = tool === 'select' ? dentro3d(p) : null;
+  if (g3) { acerca3d(g3.id, g3.cam, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); draw(); persist(); return; }
   if (globalDoc().page && !e.ctrlKey && !e.metaKey) {
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? cv.getBoundingClientRect().height : 1; // lineas o paginas -> px
     const dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * k, dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY * k;
@@ -2729,6 +2736,8 @@ function clampPage() {
 function startGesture() {
   drag = null; endSession(); thawDimOrder(doc); ovCancelTimer();
   const t = [...pointers.values()].filter((q) => q.type === 'touch').slice(0, 2);
+  const g3 = tool === 'select' && dentro3d(t[0]), g4 = g3 && dentro3d(t[1]);
+  if (g4) { gesture = { mode: 'acerca3d', id: g3.id, cam: g3.cam, d0: dist(t[0], t[1]) || 1, c0: { x: (t[0].x + t[1].x) / 2, y: (t[0].y + t[1].y) / 2 } }; return; }
   gesture = { mode: 'pinch', d0: dist(t[0], t[1]) || 1, s0: view.s, c0: { x: (t[0].x + t[1].x) / 2, y: (t[0].y + t[1].y) / 2 }, o0: { x: view.ox, y: view.oy } };
 }
 function gestureMove() {
@@ -2736,6 +2745,10 @@ function gestureMove() {
     const q = [...pointers.values()][0];
     if (q) { loupe = { x: q.x, y: q.y }; draw(); }
     return;
+  }
+  if (gesture.mode === 'acerca3d') {
+    const t = [...pointers.values()].filter((q) => q.type === 'touch').slice(0, 2); if (t.length < 2) return;
+    acerca3d(gesture.id, gesture.cam, dist(t[0], t[1]) / gesture.d0, { x: (t[0].x + t[1].x) / 2 - gesture.c0.x, y: (t[0].y + t[1].y) / 2 - gesture.c0.y }); draw(); persist(); return;
   }
   if (gesture.mode === 'pan') {
     const q = [...pointers.values()][0];
@@ -2793,7 +2806,7 @@ let selGraph = null; // grafica seleccionada (resaltada; se mueve y se redimensi
 // Graficas elegidas con un cuadro de seleccion junto con otros elementos (o varias): valen mientras sel sea el mismo arreglo (owner); cualquier
 // seleccion nueva (sel = [...]) las suelta sola. selGraph, la de un toque, tambien cuenta.
 let selMulti = null;
-const boxOf = (id) => doc.graphs?.[id] || doc.images?.[id] || doc.tables?.[id]; // una grafica o una imagen: un rectangulo que se mueve y se redimensiona
+const boxOf = (id) => doc.graphs?.[id] || doc.images?.[id] || doc.tables?.[id] || doc.windows3d?.[id]; // una grafica, una ventana 3D o una imagen: un rectangulo que se mueve y se redimensiona
 const multiGraphs = () => {
   const s = new Set(selMulti && selMulti.owner === sel ? selMulti.ids : []);
   if (selGraph) s.add(selGraph);
@@ -3044,6 +3057,8 @@ function toolDown(p) {
     if (pz) { drag = { p0: p, play: pz.id, started: true }; return; }
     const sz = !sim && fkOn('ac') ? simZoneAt(p.x, p.y) : null;
     if (sz) { drag = { p0: p, simz: sz, started: true }; return; }
+    const g3 = fkOn('ac') ? dentro3d(p) : null;
+    if (g3) { drag = { p0: p, giro3d: g3.id, cam: g3.cam, started: false }; return; }
     const gz = !sim && fkOn('ac') ? graphCtlAt(p.x, p.y) : null;
     if (gz) { ctlDown(gz, p); return; }
     let gh = !sim && fkOn('ac') ? graphAt(p.x, p.y) : null;
@@ -3196,6 +3211,10 @@ function toolMove(p) {
     }
     return;
   }
+  if (drag.giro3d) { // girar la pieza: un vistazo no es un cambio que se deshaga
+    if (!drag.started) { if (dist(p, drag.p0) < 6) return; drag.started = true; }
+    gira3d(drag.giro3d, drag.cam, p.x - drag.p0.x, p.y - drag.p0.y); return;
+  }
   if (drag.graph) { // mover o redimensionar la grafica
     if (!drag.started) { if (dist(p, drag.p0) < 6) return; drag.started = true; pushUndo(); selGraph = drag.graph; sel = []; }
     const g = boxOf(drag.graph), m = toModel(p.x, p.y), dx = m.x - drag.m0.x, dy = m.y - drag.m0.y, o = drag.orig, mn = 60 / view.s, M = drag.mode;
@@ -3278,10 +3297,12 @@ function toolUp(p, q) {
   if (tool === 'graph') { graphTool(p); return; }
   if (tool === 'simctl') { simTool(p); return; }
   if (tool === 'table') { tableTool(p); return; }
+  if (tool === 'win3d') { tool3d(p); return; }
   if (tool === 'select') {
     if (d?.play) { if (dist(p, d.p0) < 10) playText(d.play); return; }
     if (d?.simz) { if (dist(p, d.p0) < 10) { if (d.simz.play) toggleSim(d.simz.id); else editSim(d.simz.id, false); } return; }
     if (d?.ctl) { ctlUp(d); return; }
+    if (d?.giro3d) { if (d.started) { persist(); return; } d.graph = d.giro3d; }
     if (d?.gmove) {
       if (d.started) { if (Object.keys(d.orig).length) { recordTraces(doc, 2e-4); reparamSplines(doc); } afterChange(); return; }
       const id = d.gid, now = performance.now(), dbl = lastGraphTap && lastGraphTap.id === id && now - lastGraphTap.t < 450 && dist(lastGraphTap, p) < 24;
@@ -3297,6 +3318,7 @@ function toolUp(p, q) {
       lastGraphTap = dbl ? null : { id, t: now, x: p.x, y: p.y };
       selGraph = id; sel = [];
       if (dbl && doc.graphs?.[id]) { afterChange(); editGraph(id, false); return; }
+      if (doc.windows3d?.[id]) { const otra = vent3d.reintenta(); afterChange(); if (dbl && !otra) edit3d(id, false); return; }
       if (dbl && doc.images?.[id]) { afterChange(); editImage(id); return; }
       if (dbl && doc.tables?.[id]) { afterChange(); editTable(id, false); return; }
       afterChange(); return;
@@ -5198,6 +5220,7 @@ const HINTS = {
   circle: 'Toca el centro y luego un punto del borde.',
   mline: 'Línea de punto medio: toca el punto medio y luego un extremo (o arrastra); la línea crece igual hacia el otro lado. Hay bloqueo suave.',
   table: 'Tabla: toca donde va su esquina superior izquierda y escribe la expresión de los datos (p. ej. calendar(2026)); la cabecera y las columnas de etiquetas son opcionales.',
+  win3d: 'Ventana 3D: toca donde va su esquina superior izquierda. Lo que esté más abajo puede usar el volumen y el área de la pieza.',
   graph: 'Gráfica: toca donde va su esquina inferior izquierda. Escribe las relaciones como «variable1 vs variable2» (una por línea): t, actuadores (MR1, MR1.v), cotas, variables y vectores de rangos.',
   mr: 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes); define su desplazamiento o velocidad angular respecto al tiempo (t).',
   ml: 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes); define su desplazamiento o velocidad respecto al tiempo (t).',
@@ -5343,7 +5366,7 @@ function plainDownload(name, blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 function contentBounds(withGraphs = false) {
-  const gr = withGraphs ? Object.values(globalDoc().graphs || {}) : [];
+  const gr = withGraphs ? [...Object.values(globalDoc().graphs || {}), ...Object.values(globalDoc().windows3d || {})] : [];
   const doc = visibleDoc(globalDoc());
   const xs = [], ys = [];
   for (const g of [...gr, ...Object.values(globalDoc().images || {}).filter((im) => !isHidden(globalDoc(), im))]) { xs.push(g.x, g.x + g.w); ys.push(g.y, g.y + g.h); }
@@ -5551,6 +5574,7 @@ async function makePdf() {
 async function exportPDF() {
   if (pdfBusy) return;
   if (Object.keys(doc.graphs || {}).some((id) => !graphData[id]) || graphKey) { toast('Espera a que terminen de calcular las gráficas'); scheduleGraphs(); return; }
+  if (vent3d.falta()) { toast('Espera a que termine la pieza de la ventana 3D'); draw(); return; }
   await imagesReady();
   if (!contentBounds(true) && !globalDoc().page) { toast('No hay nada que exportar'); return; }
   const name = await askFileName('pdf');
@@ -5616,7 +5640,7 @@ const GROUPS = {
   arc: [['arcc', 'arc-c', 'Arco por centro y extremos (R)'], ['arc3', 'arc-3', 'Arco por 3 puntos (A)'], ['carcc', 'carcc', 'Arco constructivo por centro y extremos'], ['carc3', 'carc3', 'Arco constructivo por 3 puntos']],
   ellipse: [['ellipse', 'ellipse', 'Elipse: centro y dos ejes (O)'], ['earc', 'earc', 'Elipse parcial (arco elíptico)']],
   rect: [['rect', 'rect', 'Rectángulo por diagonal (B)'], ['rectc', 'rect-c', 'Rectángulo de centro']],
-  act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['table', 'table', 'Tabla: toca donde va su esquina superior izquierda; muestra el resultado de una expresión (una matriz, con otras matrices en sus celdas)', 'Tabla'], ['simctl', 'play', 'Controlador de simulación: toca donde va; mueve solo los actuadores que elijas (o los de la selección) y tiene su propio tiempo final y nombre', 'Controlador'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
+  act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['table', 'table', 'Tabla: toca donde va su esquina superior izquierda; muestra el resultado de una expresión (una matriz, con otras matrices en sus celdas)', 'Tabla'], ['win3d', 'win3d', 'Ventana 3D: toca donde va su esquina superior izquierda; muestra un sólido y da su volumen y su área a las fórmulas', 'Ventana 3D'], ['simctl', 'play', 'Controlador de simulación: toca donde va; mueve solo los actuadores que elijas (o los de la selección) y tiene su propio tiempo final y nombre', 'Controlador'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
   corner: [['fillet', 'fillet', 'Redondeo (F): toca una esquina, o dos elementos, y teclea el radio'], ['chamfer', 'chamfer', 'Chaflán: toca una esquina y teclea la distancia']],
   clip: [['copy', 'copy', 'Copiar la selección (Ctrl+C)'], ['paste', 'paste', 'Pegar: toca el punto donde va el centro de lo copiado (Ctrl+V)'], ['copyUni', 'copy-uni', 'Copiar los textos seleccionados, con sus resultados, como texto legible (x⁵ − 10x³ + 15x) para un correo o un post', 'Copiar legible'], ['copyTex', 'copy-tex', 'Copiar los textos seleccionados, con sus resultados, en LaTeX (Overleaf, GitHub, foros con fórmulas)', 'Copiar LaTeX'], ['copyAcad', 'copy-acad', 'Copiar los textos seleccionados, con sus resultados, en la escritura de A-CAD (para pegarlos en otro dibujo)', 'Copiar A-CAD']],
 };
@@ -5771,6 +5795,15 @@ function graphAt(sx, sy) {
     }
     return { id: h.id, mode: { move: true } };
   }
+  for (let i = hits3d.length - 1; i >= 0; i--) { // las ventanas 3D
+    const h = hits3d[i], m = selGraph === h.id ? 12 : 0;
+    if (sx < h.x - m || sx > h.x + h.w + m || sy < h.y - m || sy > h.y + h.h + m) continue;
+    if (selGraph === h.id) {
+      const T = Math.min(14, Math.min(h.w, h.h) / 4), l = sx - h.x < T, r = h.x + h.w - sx < T, t = sy - h.y < 5, b = h.y + h.h - sy < T; // por arriba, angosto: ahí está la tira
+      if (l || r || t || b) return { id: h.id, mode: { l, r, t, b } };
+    }
+    return { id: h.id, mode: { move: true } };
+  }
   for (let i = tblHits.length - 1; i >= 0; i--) { // las tablas: de tamaño automatico, solo se mueven
     const h = tblHits[i];
     if (sx >= h.x && sx <= h.x + h.w && sy >= h.y && sy <= h.y + h.h) return { id: h.id, mode: { move: true } };
@@ -5785,6 +5818,78 @@ function graphAt(sx, sy) {
     return { id: h.id, mode: { move: true } };
   }
   return null;
+}
+// ---- ventanas 3D (doc.windows3d, ver modelo3d.js y ventana3d.js). La tira de arriba las mueve; con la ventana seleccionada, arrastrar dentro gira la pieza
+const acomodaCotas = () => {
+  if (!usesTextVars(doc) && !hasReactive(doc)) return null;
+  const bak = snapshot(), st = settle(doc, solve, []);
+  if (!st.ok) { doc = unsnap(bak, doc.assets); return null; }
+  return () => { doc = unsnap(bak, doc.assets); };
+};
+const vent3d = ventanas3d({
+  documento: () => doc, ocupado: () => !!(sim || drag), redibuja: () => draw(), acomodar: acomodaCotas,
+  llego: () => { scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree(); fem?.programar(); },
+  crear: () => new Worker(new URL('./nucleo3dworker.js', import.meta.url), { type: 'module' }),
+});
+let hits3d = [];
+function drawWindows3d(c, o) {
+  hits3d = [];
+  const gsel = multiGraphs();
+  for (const [id, w] of Object.entries(doc.windows3d || {})) {
+    const A = toScreen({ x: w.x, y: w.y + w.h }), B = toScreen({ x: w.x + w.w, y: w.y }), x = A.x * dpr, y = A.y * dpr, W = (B.x - A.x) * dpr, H = (B.y - A.y) * dpr;
+    vent3d.dibuja(c, id, w, { x, y, W, H, k: dpr, fg: o.fg, bg: o.bg, tr });
+    if (o.ui && gsel.has(id) && tool === 'select') {
+      c.save(); c.setLineDash([]); c.strokeStyle = theme.sel; c.lineWidth = 2.5 * dpr; c.strokeRect(x, y, W, H);
+      if (selGraph === id) { c.fillStyle = o.bg; c.lineWidth = 1.5 * dpr; for (const [hx, hy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const r = 5 * dpr; c.beginPath(); c.rect(x + hx * W - r, y + hy * H - r, 2 * r, 2 * r); c.fill(); c.stroke(); } }
+      c.restore();
+    }
+    hits3d.push({ id, x: A.x, y: A.y, w: B.x - A.x, h: B.y - A.y });
+  }
+}
+// La ventana seleccionada, si el toque cae sobre la pieza: no en la tira, ni en los bordes, que cambian el tamaño
+function dentro3d(p) {
+  const h = hits3d.find((q) => q.id === selGraph), w = h && doc.windows3d?.[h.id], m = h && Math.min(14, Math.min(h.w, h.h) / 4);
+  if (!w || p.x < h.x + m || p.x > h.x + h.w - m || p.y < h.y + Math.max(m, Math.min(TIRA, h.h / 2)) || p.y > h.y + h.h - m) return null;
+  const a = graphAt(p.x, p.y), cam = a?.id === h.id ? vent3d.camara(w) : null; // algo encima manda
+  return cam ? { id: h.id, cam } : null;
+}
+function gira3d(id, cam, dx, dy) {
+  const w = doc.windows3d?.[id]; if (!w) return;
+  w.camera = { ...cam, g: +(cam.g + dx * 0.01).toFixed(4), a: +Math.max(-Math.PI / 2, Math.min(Math.PI / 2, cam.a + dy * 0.01)).toFixed(4) };
+}
+// f: cuánto se acerca; d: cuánto se corre la pieza con los dedos, en píxeles
+function acerca3d(id, cam, f, d = { x: 0, y: 0 }) {
+  const w = doc.windows3d?.[id], h = hits3d.find((q) => q.id === id); if (!w || !h) return;
+  const r0 = vent3d.ajustada(w)?.r ?? cam.r, r = +Math.min(r0 * 10, Math.max(r0 / 200, cam.r / f)).toPrecision(5), mm = 2 * r / Math.min(h.w, h.h - TIRA), R = ejesDe(cam);
+  w.camera = { ...cam, r, c: cam.c.map((q, i) => +(q - mm * (d.x * R[0][i] - d.y * R[1][i])).toPrecision(6)) };
+}
+function tool3d(p) {
+  const q = toModel(p.x, p.y), w = 260 / view.s, h = 200 / view.s, usados = new Set([...Object.keys(varsOf(doc)), ...textVars(doc).names]);
+  pushUndo();
+  const id = agregaVentana3d(doc, { x: q.x, y: q.y - h, w, h }, (n) => usados.has(n));
+  setTool('select'); sel = []; selMulti = null; selGraph = id; afterChange();
+  toast('Arrastra dentro para girar la pieza, y por la tira de arriba para mover la ventana. Con doble toque cambias su nombre y su altura.', 6500);
+}
+// Propiedades (doble toque). Por ahora la pieza es una extrusión de un círculo: su nombre y sus alturas
+function edit3d(id) {
+  const w = doc.windows3d?.[id], paso = cuerpos3d(doc.models3d?.[w?.model]).at(-1); if (!paso) return;
+  const dlg = $('dlg3d');
+  $('v3Name').value = paso.body; $('v3From').value = paso.from; $('v3To').value = paso.to; $('v3Err').textContent = '';
+  $('v3Fit').onclick = () => { const cam = vent3d.ajustada(w); if (cam) { w.camera = cam; draw(); persist(); } };
+  $('v3Del').onclick = () => { dlg.close(); pushUndo(); quitaVentana3d(doc, id); vent3d.olvida(id); selGraph = null; afterChange(); };
+  $('v3Cancel').onclick = () => dlg.close();
+  $('v3Ok').onclick = (ev) => {
+    ev.preventDefault();
+    const nuevo = normName($('v3Name').value.trim()), from = $('v3From').value.trim() || '0', to = $('v3To').value.trim();
+    if (nuevo === paso.body && from === paso.from && to === paso.to) { dlg.close(); return; }
+    pushUndo();
+    if (nuevo !== paso.body) { const r = renameTextVar(doc, paso.body, nuevo); if (r.error) { undoStack.pop(); updateButtons(); $('v3Err').textContent = '⚠ ' + tr(r.error); return; } paso.body = nuevo; }
+    Object.assign(paso, { from, to });
+    const st = usesTextVars(doc) || hasReactive(doc) ? settle(doc, solve, []) : { ok: true }; // una cota que lee la pieza no puede darle su medida
+    if (!st.ok) { rollback(); dlg.close(); toast(st.error || 'No se pudo: entra en conflicto con otras restricciones'); afterChange(); return; }
+    dlg.close(); afterChange();
+  };
+  dlg.showModal();
 }
 // ---- imagenes: se cargan una vez por dato (imgCache) y se dibujan cuando estan listas
 const imgCache = new Map();
@@ -6693,6 +6798,7 @@ function mrMake(line, pt) {
 function editAct(id, nuevo) {
   if (doc.sims?.[id]) { editSim(id, nuevo); return; }
   if (doc.graphs?.[id]) { editGraph(id, nuevo); return; }
+  if (doc.windows3d?.[id]) { edit3d(id, nuevo); return; }
   const a = doc.acts?.[id];
   if (!a) return;
   const dlg = $('dlgAct'), unitD = a.kind === 'MR' ? '°' : '', unitV = a.kind === 'MR' ? '°/s' : 'unidades/s';
@@ -7822,7 +7928,7 @@ $('del').onclick = () => {
   if (sel.some((s) => isGen(doc, s.id))) { sel = sel.filter((s) => !isGen(doc, s.id)); toast(GEN_MSG); afterChange(); } // lo generado no se borra a mano
   if (!sel.length && !gs.length) return;
   pushUndo();
-  for (const id of gs) { if (doc.graphs?.[id]) { delete doc.graphs[id]; delete graphData[id]; } else if (doc.tables?.[id]) { delete doc.tables[id]; delete tableData[id]; } else dropImage(id); }
+  for (const id of gs) { if (doc.graphs?.[id]) { delete doc.graphs[id]; delete graphData[id]; } else if (doc.tables?.[id]) { delete doc.tables[id]; delete tableData[id]; } else if (doc.windows3d?.[id]) { quitaVentana3d(doc, id); vent3d.olvida(id); } else dropImage(id); }
   selGraph = null; selMulti = null;
   if (sel.length) {
     const soloCons = sel.every((x) => x.k === 'co'); // borrar solo restricciones o cotas no mueve nada: las demas siguen cumpliéndose
@@ -7865,7 +7971,7 @@ function arrangeTexts(kind) {
     if (!(gap > 0)) { toast('Escribe la separación que quieres abrir'); return; }
     const chosen = new Set(mine), others = [];
     for (const [id, t] of Object.entries(doc.texts)) if (!chosen.has(id) && freePt(t.pt)) others.push(txBox(id)); // tambien los de capas apagadas: al volver a verlas quedan en su lugar relativo
-    for (const [id, g] of Object.entries(doc.graphs || {})) others.push({ id: 'gr:' + id, x0: g.x, x1: g.x + g.w, y0: g.y, y1: g.y + g.h });
+    for (const [id, g] of [...Object.entries(doc.graphs || {}), ...Object.entries(doc.windows3d || {})]) others.push({ id: 'gr:' + id, x0: g.x, x1: g.x + g.w, y0: g.y, y1: g.y + g.h });
     for (const [id, im] of Object.entries(doc.images || {})) if (freePt(im.pt)) { const r = imgRect(doc, im); others.push({ id: 'im:' + id, x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h }); }
     mv = openSpaceBoxes(boxes, others, gap);
   }
@@ -7875,7 +7981,7 @@ function arrangeTexts(kind) {
     const [k, id] = [key.slice(0, 2), key.slice(3)];
     const pid = k === 'tx' ? doc.texts[id]?.pt : k === 'im' ? doc.images[id]?.pt : null;
     if (pid) { doc.pts[pid].x += dx; doc.pts[pid].y += dy; }
-    else if (k === 'gr' && doc.graphs[id]) { doc.graphs[id].x += dx; doc.graphs[id].y += dy; }
+    else if (k === 'gr' && boxOf(id)) { boxOf(id).x += dx; boxOf(id).y += dy; }
   }
   afterChange();
   if (skipped) toast(`${skipped} ${skipped === 1 ? 'texto atado a una restricción no se movió' : 'textos atados a restricciones no se movieron'}`);
@@ -8848,12 +8954,7 @@ const fem = import.meta.env.MODE === 'fem' ? motorFem({
   confirmar: (n, estimado) => confirm(estimado
     ? `Se estiman unos ${n} elementos. La malla puede agotar la memoria del dispositivo. ¿Continuar?`
     : `La malla tiene ${n} elementos. El cálculo puede agotar la memoria del dispositivo. ¿Continuar?`),
-  acomodar: () => {
-    if (!usesTextVars(doc) && !hasReactive(doc)) return null;
-    const bak = snapshot(), st = settle(doc, solve, []);
-    if (!st.ok) { doc = unsnap(bak, doc.assets); return null; }
-    return () => { doc = unsnap(bak, doc.assets); };
-  },
+  acomodar: acomodaCotas,
   documento: () => doc,
   ocupado: () => !!(sim || drag || txState?.edit),
   actualizar: () => { scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree(); },
