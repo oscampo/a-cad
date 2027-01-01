@@ -1,0 +1,1611 @@
+{
+  "app": "a-cad",
+  "version": "3.1.0",
+  "doc": {
+    "n": 990,
+    "cons": {
+      "k22": {
+        "t": "H",
+        "refs": [
+          "l18"
+        ],
+        "n": 1
+      },
+      "k24": {
+        "t": "DIST",
+        "refs": [
+          "p14",
+          "p16"
+        ],
+        "v": 100,
+        "expr": "1000'mm",
+        "scale": 0.1,
+        "scaleExpr": "Escala",
+        "du": "mm",
+        "off": -8,
+        "name": "L",
+        "th": 3.700638888888889
+      },
+      "k37": {
+        "t": "MID",
+        "refs": [
+          "p16",
+          "p17",
+          "p36"
+        ],
+        "hidden": true
+      },
+      "k38": {
+        "t": "DIST",
+        "refs": [
+          "p16",
+          "p17"
+        ],
+        "v": 18,
+        "hidden": true,
+        "vec": "l20",
+        "name": "P",
+        "expr": "1'kN",
+        "du": "kN",
+        "scale": 0.018,
+        "scaleExpr": "18'mm/kN",
+        "srep": true
+      },
+      "k23": {
+        "t": "V",
+        "refs": [
+          "l20"
+        ],
+        "n": 1
+      }
+    },
+    "hatches": {},
+    "ltypes": {},
+    "arcs": {},
+    "ellipses": {},
+    "texts": {
+      "t39": {
+        "pt": "p36",
+        "text": "$P=$",
+        "h": 3.7,
+        "ang": 0,
+        "anchor": "tc",
+        "color": "#ea580c",
+        "readable": true,
+        "vecOf": "l20",
+        "ref": "l20"
+      },
+      "t431": {
+        "pt": "p431",
+        "text": "A-CAD    /    LABORATORIO  02                         VOLADIZO     /     1 DE 3",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t432": {
+        "pt": "p432",
+        "text": "¿Cuándo importa el cortante?",
+        "h": 5,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": false
+      },
+      "t433": {
+        "pt": "p433",
+        "text": "Una viga está empotrada en A. Si duplicas la altura de su sección, ¿la punta B bajará la mitad?",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t434": {
+        "pt": "p434",
+        "text": "A",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t435": {
+        "pt": "p435",
+        "text": "B",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t436": {
+        "pt": "p436",
+        "text": "$Escala:1/10$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t437": {
+        "pt": "p437",
+        "text": "Edita la cota L o la fuerza P.\nMantén la flecha vertical\ny dirigida hacia abajo.",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t438": {
+        "pt": "p438",
+        "text": "01    DATOS   /   Sección rectangular maciza y material elástico isótropo",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t439": {
+        "pt": "p439",
+        "text": "$b:50'mm$      $h:100'mm$      $E_{b}:200'GPa$      $ν:0.3$    $Q:P$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t440": {
+        "pt": "p440",
+        "text": "b es el ancho y h la altura en el plano\nde flexión. Q es la magnitud de P.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t441": {
+        "pt": "p441",
+        "text": "$G_{b}:E_{b}/(2*(1+ν))'GPa=$      $A_{b}:b*h'mm^2=$      $I_{z}:b*h^3/12'mm^4=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t442": {
+        "pt": "p442",
+        "text": "02    PREDICE   /   Flecha en B, positiva hacia abajo",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t443": {
+        "pt": "p443",
+        "text": "$D_{f}:E_{b}*I_{z}$        $D_{c}:5/6*G_{b}*A_{b}$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t444": {
+        "pt": "p444",
+        "text": "Rigidez a flexión y a cortante. Para esta\nsección usamos el factor 5/6.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t445": {
+        "pt": "p445",
+        "text": "$δ_{f}:P*L^3/(3*D_{f})'mm=$      $δ_{c}:P*L/D_{c}'mm=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t446": {
+        "pt": "p446",
+        "text": "Euler-Bernoulli considera la flexión.\nTimoshenko añade la flecha por cortante.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t447": {
+        "pt": "p447",
+        "text": "$δ_{T}:δ_{f}+δ_{c}'mm=$      $r:100*δ_{c}/δ_{T}=$     % de la flecha total se debe al cortante.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t448": {
+        "pt": "p448",
+        "text": "03    SIMULA   /   Viga de Timoshenko con carga puntual en B",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#79459a",
+        "readable": false
+      },
+      "t449": {
+        "pt": "p449",
+        "text": "$v:UnknownFun(Viga; 1'mm)$     $w:TestFun(v)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t450": {
+        "pt": "p450",
+        "text": "$θ:UnknownFun(Viga; 1)$            $ψ:TestFun(θ)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t451": {
+        "pt": "p451",
+        "text": "v mide el desplazamiento hacia arriba.\nθ mide el giro de la sección. Cada uno\ntiene su propia función de prueba.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t452": {
+        "pt": "p452",
+        "text": "$Ec::int_(Viga) (D_{f}*κ(θ)*κ(ψ)+D_{c}*γ(v;θ)*γ(w;ψ)) == -Q*w(B)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t453": {
+        "pt": "p453",
+        "text": "$c1::v(A) == 0$          $c2::θ(A) == 0$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t454": {
+        "pt": "p454",
+        "text": "El empotramiento impide tanto el\ndesplazamiento como el giro en A.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t455": {
+        "pt": "p455",
+        "text": "$m:FEModel(Steady(Ec); [c1;c2]; [v(B)]; Escala)$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t456": {
+        "pt": "p456",
+        "text": "$Malla:Mesh(Viga; Divisions(32))$      $S:femsolve(m; Malla)=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t457": {
+        "pt": "p457",
+        "text": "La curvatura κ mide la flexión. El cortante\nγ recoge la diferencia entre la pendiente\ndel eje y el giro de la sección.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t458": {
+        "pt": "p458",
+        "text": "04    COMPARA   /   ¿Qué diferencia queda al usar 32 elementos?",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t459": {
+        "pt": "p459",
+        "text": "$δ_{n}:-S.v(B)'mm=$     Diferencia relativa   $100*abs(δ_{n}-δ_{T})/δ_{T}=$   %",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t460": {
+        "pt": "p460",
+        "text": "Prueba h = 200 mm. Antes de continuar, vuelve a 100 mm. En la página 2 compararás seis alturas.",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t461": {
+        "pt": "p461",
+        "text": "A-CAD    /    LABORATORIO  02                         VOLADIZO     /     2 DE 3",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t462": {
+        "pt": "p462",
+        "text": "Seis alturas para la misma viga",
+        "h": 5,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": false
+      },
+      "t463": {
+        "pt": "p463",
+        "text": "$Alturas:[50, 80, 100, 125, 200, 250]'mm$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t464": {
+        "pt": "p464",
+        "text": "%\nfor i in 1..6:\n  D_{f}: E_{b}*b*Alturas_(i)^3/12\n  D_{c}: 5/6*G_{b}*b*Alturas_(i)\n  Modelo_(i): FEModel(Steady(Ec); [c1;c2]; [v(B)]; Escala)\n  Sol_(i): femsolve(Modelo_(i); Malla)",
+        "h": 2.9,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": true,
+        "open": true
+      },
+      "t465": {
+        "pt": "p465",
+        "text": "$MallaA:Mesh(Viga; Divisions(4))$      $Sa:femsolve(m; MallaA)=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t466": {
+        "pt": "p466",
+        "text": "$MallaB:Mesh(Viga; Divisions(8))$      $Sb:femsolve(m; MallaB)=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t467": {
+        "pt": "p467",
+        "text": "05    EXPERIMENTA   /   Cambia solo las seis alturas en mm. Mantén la longitud, la carga, el ancho y el material.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t468": {
+        "pt": "p468",
+        "text": "Seis filas, seis vigas. El ciclo recalcula\nambas rigideces para cada altura.\nLa malla tiene siempre 32 elementos.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t469": {
+        "pt": "p469",
+        "text": "La rigidez a flexión crece con h³.\nLa rigidez a cortante crece con h.\n¿Cuál de las dos cambia más rápido?",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t470": {
+        "pt": "p470",
+        "text": "06    COMPARA   /   Flechas en milímetros y aporte del cortante en porcentaje",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t471": {
+        "pt": "p471",
+        "text": "%\nH: transpose(Alturas)/(1'mm)\nLargo: L/(1'mm)\nCoef: (1+ν)*3/5\nEsbeltez: Largo ./ H\nEB: 4*Q*L^3/(E_{b}*b)/(1'mm^4) ./ (H.^3)\nTimo: EB .* (1+Coef ./ (Esbeltez.^2))\nFEM: -Sol.v(B)/(1'mm)\nParte: 100*Coef ./ (Esbeltez.^2+Coef)",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": true,
+        "open": false
+      },
+      "t472": {
+        "pt": "p472",
+        "text": "EB usa solo flexión. Timo añade\nel cortante. FEM aproxima esta\núltima solución. Compara la fila\nde 100 mm con la primera página.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t473": {
+        "pt": "p473",
+        "text": "Busca la primera altura para la que\nel cortante supera el 1 % del total.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t474": {
+        "pt": "p474",
+        "text": "07    REFINA   /   ¿Qué diferencia disminuye al refinar la malla?",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#79459a",
+        "readable": false
+      },
+      "t475": {
+        "pt": "p475",
+        "text": "Volvemos al modelo m de la primera página. Cambia el número de elementos y mantén la misma sección.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t476": {
+        "pt": "p476",
+        "text": "Cuatro y ocho elementos frente a los\n32 originales. El error se mide respecto\na la solución de Timoshenko.",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t477": {
+        "pt": "p477",
+        "text": "Una malla gruesa puede dar una flecha\nmenor que la de Euler-Bernoulli. ¿Qué\nconclusión sacarías si solo probaras\ncuatro elementos?",
+        "h": 2.85,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t478": {
+        "pt": "p478",
+        "text": "Refinar la malla reduce el error numérico. La diferencia entre las dos teorías depende de la sección y del material.",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t479": {
+        "pt": "p479",
+        "text": "A-CAD    /    LABORATORIO  02                         VOLADIZO     /     3 DE 3",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t480": {
+        "pt": "p480",
+        "text": "¿Cuánta precisión necesitas?",
+        "h": 5,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "auto",
+        "readable": false
+      },
+      "t481": {
+        "pt": "p481",
+        "text": "08    DESCUBRE   /   Sigue la línea de Timoshenko y comprueba dónde caen los seis puntos FEM.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t482": {
+        "pt": "p482",
+        "text": "%\nAltura: linspace(min(H);max(H);101)\nFlexion: 4*Q*L^3/(E_{b}*b)/(1'mm^4) ./ (Altura.^3)\nTotal: Flexion .* (1+Coef*(Altura/Largo).^2)\nRelacion: linspace(3;22;96)\nCortante: 100*Coef ./ (Relacion.^2+Coef)\nUmbral: 1+0*Relacion",
+        "h": 2.7,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": true,
+        "open": false
+      },
+      "t483": {
+        "pt": "p483",
+        "text": "La flecha disminuye al aumentar la altura.\n¿Por qué aumenta al mismo tiempo la fracción\nque se debe al cortante?",
+        "h": 2.95,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t484": {
+        "pt": "p484",
+        "text": "La línea discontinua marca el 1 %. ¿Para qué\nvalores de L/h basta el modelo de flexión\nsi aceptas esa diferencia?",
+        "h": 2.95,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t485": {
+        "pt": "p485",
+        "text": "$λ:L/h=$        Umbral del 1 % con   $3*(1+ν)/5=$        $λ_{lim}:sqrt(99*Coef)=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t486": {
+        "pt": "p486",
+        "text": "09    DISEÑA   /   Elige la menor altura entera que respete la flecha admisible.",
+        "h": 3.25,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#ad4b09",
+        "readable": false
+      },
+      "t487": {
+        "pt": "p487",
+        "text": "Recupera las condiciones iniciales de la página 1. Con 1 kN, 1 m de luz y 50 mm de ancho,\nla punta puede bajar hasta 0,400 mm. ¿Cumple la viga de 100 mm según ambas teorías?",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t488": {
+        "pt": "p488",
+        "text": "$h_{p}:100'mm$        $δ_{lim}:0.4'mm$        Cambia la altura de prueba de milímetro en milímetro.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#1469a4",
+        "readable": false
+      },
+      "t489": {
+        "pt": "p489",
+        "text": "$δ_{EB}:4*Q*L^3/(E_{b}*b*h_{p}^3)'mm=$         $δ_{Ti}:δ_{EB}*(1+Coef*(h_{p}/L)^2)'mm=$",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      },
+      "t490": {
+        "pt": "p490",
+        "text": "Margen según Timoshenko   $δ_{lim}-δ_{Ti}='mm$       Un margen negativo indica que la flecha supera el límite.",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#087961",
+        "readable": false
+      },
+      "t491": {
+        "pt": "p491",
+        "text": "Verifica tu elección cambiando h en la página 1. Compara también con el milímetro anterior.\n¿Aceptarías una diferencia del 1 % si cambia tu decisión de diseño?",
+        "h": 3,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false,
+        "bg": "#c6edfa"
+      },
+      "t492": {
+        "pt": "p492",
+        "text": "Alcance · Pequeñas deformaciones y carga estática. Faltan las comprobaciones de resistencia y estabilidad.",
+        "h": 2.8,
+        "ang": 0,
+        "anchor": "tl",
+        "color": "#24465c",
+        "readable": false
+      }
+    },
+    "splines": {},
+    "traces": {},
+    "cn": {
+      "V": 2,
+      "H": 1
+    },
+    "layers": {},
+    "curLayer": null,
+    "calc": 2,
+    "subs": 1,
+    "decimal": ".",
+    "pts": {
+      "p14": {
+        "x": 33,
+        "y": -53,
+        "fixed": true,
+        "auto": false,
+        "name": "A"
+      },
+      "p16": {
+        "x": 133,
+        "y": -53,
+        "fixed": false,
+        "auto": false,
+        "name": "B"
+      },
+      "p17": {
+        "x": 133,
+        "y": -71,
+        "fixed": false,
+        "auto": false
+      },
+      "p36": {
+        "x": 133,
+        "y": -62,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p431": {
+        "x": 20,
+        "y": -16.0,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p432": {
+        "x": 20,
+        "y": -24.0,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p433": {
+        "x": 20,
+        "y": -35,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p700": {
+        "x": 33,
+        "y": -44,
+        "auto": false,
+        "fixed": true
+      },
+      "p701": {
+        "x": 33,
+        "y": -62,
+        "auto": false,
+        "fixed": true
+      },
+      "p704": {
+        "x": 29,
+        "y": -48,
+        "auto": false,
+        "fixed": true
+      },
+      "p705": {
+        "x": 33,
+        "y": -44,
+        "auto": false,
+        "fixed": true
+      },
+      "p708": {
+        "x": 29,
+        "y": -51,
+        "auto": false,
+        "fixed": true
+      },
+      "p709": {
+        "x": 33,
+        "y": -47,
+        "auto": false,
+        "fixed": true
+      },
+      "p712": {
+        "x": 29,
+        "y": -54,
+        "auto": false,
+        "fixed": true
+      },
+      "p713": {
+        "x": 33,
+        "y": -50,
+        "auto": false,
+        "fixed": true
+      },
+      "p716": {
+        "x": 29,
+        "y": -57,
+        "auto": false,
+        "fixed": true
+      },
+      "p717": {
+        "x": 33,
+        "y": -53,
+        "auto": false,
+        "fixed": true
+      },
+      "p720": {
+        "x": 29,
+        "y": -60,
+        "auto": false,
+        "fixed": true
+      },
+      "p721": {
+        "x": 33,
+        "y": -56,
+        "auto": false,
+        "fixed": true
+      },
+      "p724": {
+        "x": 29,
+        "y": -63,
+        "auto": false,
+        "fixed": true
+      },
+      "p725": {
+        "x": 33,
+        "y": -59,
+        "auto": false,
+        "fixed": true
+      },
+      "p434": {
+        "x": 36,
+        "y": -55,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p435": {
+        "x": 125,
+        "y": -55,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p436": {
+        "x": 156,
+        "y": -47,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p437": {
+        "x": 156,
+        "y": -56,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p438": {
+        "x": 20,
+        "y": -76,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p439": {
+        "x": 20,
+        "y": -85,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p440": {
+        "x": 126,
+        "y": -84,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p441": {
+        "x": 20,
+        "y": -97,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p442": {
+        "x": 20,
+        "y": -112,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p443": {
+        "x": 20,
+        "y": -121,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p444": {
+        "x": 126,
+        "y": -120,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p445": {
+        "x": 20,
+        "y": -133,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p446": {
+        "x": 126,
+        "y": -133,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p447": {
+        "x": 20,
+        "y": -148,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p448": {
+        "x": 20,
+        "y": -162,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p449": {
+        "x": 20,
+        "y": -171,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p450": {
+        "x": 20,
+        "y": -179,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p451": {
+        "x": 126,
+        "y": -171,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p452": {
+        "x": 20,
+        "y": -190,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p453": {
+        "x": 20,
+        "y": -203,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p454": {
+        "x": 126,
+        "y": -202,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p455": {
+        "x": 20,
+        "y": -214,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p456": {
+        "x": 20,
+        "y": -225,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p457": {
+        "x": 126,
+        "y": -216,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p458": {
+        "x": 20,
+        "y": -239,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p459": {
+        "x": 20,
+        "y": -248,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p460": {
+        "x": 20,
+        "y": -260,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p461": {
+        "x": 20,
+        "y": -295.4,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p462": {
+        "x": 20,
+        "y": -303.4,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p463": {
+        "x": 20,
+        "y": -323,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p464": {
+        "x": 20,
+        "y": -334,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p465": {
+        "x": 20,
+        "y": -472,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p466": {
+        "x": 20,
+        "y": -483,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p467": {
+        "x": 20,
+        "y": -314,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p468": {
+        "x": 123,
+        "y": -322,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p469": {
+        "x": 123,
+        "y": -340,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p470": {
+        "x": 20,
+        "y": -370,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p471": {
+        "x": 20,
+        "y": -379,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p472": {
+        "x": 145,
+        "y": -393,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p473": {
+        "x": 145,
+        "y": -418,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p474": {
+        "x": 20,
+        "y": -445,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p475": {
+        "x": 20,
+        "y": -455,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p476": {
+        "x": 135,
+        "y": -471,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p477": {
+        "x": 126,
+        "y": -501,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p478": {
+        "x": 20,
+        "y": -537,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p479": {
+        "x": 20,
+        "y": -574.8,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p480": {
+        "x": 20,
+        "y": -582.8,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p481": {
+        "x": 20,
+        "y": -595,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p482": {
+        "x": 20,
+        "y": -605,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p483": {
+        "x": 20,
+        "y": -693,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p484": {
+        "x": 110,
+        "y": -693,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p485": {
+        "x": 20,
+        "y": -715,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p486": {
+        "x": 20,
+        "y": -730,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p487": {
+        "x": 20,
+        "y": -741,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p488": {
+        "x": 20,
+        "y": -756,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p489": {
+        "x": 20,
+        "y": -769,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p490": {
+        "x": 20,
+        "y": -785,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p491": {
+        "x": 20,
+        "y": -799,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      },
+      "p492": {
+        "x": 20,
+        "y": -817,
+        "fixed": false,
+        "auto": true,
+        "txOnly": true
+      }
+    },
+    "lines": {
+      "l18": {
+        "a": "p14",
+        "b": "p16",
+        "color": "#247398",
+        "w": 4,
+        "ltype": "continua",
+        "ls": 1,
+        "name": "AB",
+        "grp": "g35"
+      },
+      "l20": {
+        "a": "p16",
+        "b": "p17",
+        "color": "#ea580c",
+        "w": 2,
+        "ltype": "continua",
+        "ls": 1,
+        "vec": {
+          "rev": false,
+          "m": "p36",
+          "t": "t39",
+          "d": "k38"
+        }
+      },
+      "l702": {
+        "a": "p700",
+        "b": "p701",
+        "color": "#486478",
+        "w": 2,
+        "ltype": "continua",
+        "ls": 1
+      },
+      "l706": {
+        "a": "p704",
+        "b": "p705",
+        "color": "#486478",
+        "w": 1,
+        "ltype": "continua",
+        "ls": 1
+      },
+      "l710": {
+        "a": "p708",
+        "b": "p709",
+        "color": "#486478",
+        "w": 1,
+        "ltype": "continua",
+        "ls": 1
+      },
+      "l714": {
+        "a": "p712",
+        "b": "p713",
+        "color": "#486478",
+        "w": 1,
+        "ltype": "continua",
+        "ls": 1
+      },
+      "l718": {
+        "a": "p716",
+        "b": "p717",
+        "color": "#486478",
+        "w": 1,
+        "ltype": "continua",
+        "ls": 1
+      },
+      "l722": {
+        "a": "p720",
+        "b": "p721",
+        "color": "#486478",
+        "w": 1,
+        "ltype": "continua",
+        "ls": 1
+      },
+      "l726": {
+        "a": "p724",
+        "b": "p725",
+        "color": "#486478",
+        "w": 1,
+        "ltype": "continua",
+        "ls": 1
+      }
+    },
+    "circles": {},
+    "dimText": true,
+    "dimH": 3.7,
+    "angles": "rad",
+    "page": {
+      "w": 215.9,
+      "h": 279.4,
+      "m": 14,
+      "x0": 0,
+      "y0": 0
+    },
+    "cnd": {
+      "D": 2
+    },
+    "grps": {
+      "g35": {
+        "name": "Viga"
+      }
+    },
+    "graphs": {
+      "g880": {
+        "x": 20,
+        "y": -684,
+        "w": 86,
+        "h": 68,
+        "title": "Flecha en la punta",
+        "n": 100,
+        "series": [
+          "Total vs Altura \"#1469a4\"",
+          "FEM vs H \"#bd4d0a o\""
+        ],
+        "axes": {
+          "x1": {
+            "name": "Altura (mm)",
+            "scale": "lin",
+            "min": 40,
+            "max": 260,
+            "major": null,
+            "minor": 0
+          },
+          "y1": {
+            "name": "mm",
+            "scale": "lin",
+            "min": 0,
+            "max": null,
+            "major": null,
+            "minor": 0
+          }
+        }
+      },
+      "g881": {
+        "x": 110,
+        "y": -684,
+        "w": 86,
+        "h": 68,
+        "title": "Aporte del cortante",
+        "n": 100,
+        "series": [
+          "Cortante vs Relacion \"#087961\"",
+          "Umbral vs Relacion \"#bd4d0a --\"",
+          "Parte vs Esbeltez \"#1469a4 s\""
+        ],
+        "axes": {
+          "x1": {
+            "name": "Esbeltez L/h",
+            "scale": "lin",
+            "min": 3,
+            "max": 22,
+            "major": null,
+            "minor": 0
+          },
+          "y1": {
+            "name": "%",
+            "scale": "lin",
+            "min": 0,
+            "max": null,
+            "major": null,
+            "minor": 0
+          }
+        }
+      }
+    },
+    "tables": {
+      "tb860": {
+        "x": 20,
+        "y": -439,
+        "w": 100,
+        "h": 47,
+        "sz": 2.1,
+        "src": "horzcat(H;Esbeltez;EB;Timo;FEM;Parte)",
+        "zones": {
+          "body": {
+            "al": "c",
+            "b": false,
+            "font": "",
+            "fg": "",
+            "bg": "",
+            "bg2": "#edf7f6",
+            "k": 1.5
+          },
+          "header": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubL": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubR": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5"
+          },
+          "footer": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5",
+            "font": "",
+            "k": 1.5,
+            "fg": "",
+            "bg2": ""
+          }
+        },
+        "frame": {
+          "border": 1,
+          "inb": 1,
+          "inner": "hv",
+          "padx": 0.55,
+          "pady": 0.18
+        },
+        "rules": [],
+        "cells": [],
+        "header": "[\"h (mm)\",\"L/h\",\"EB\",\"Timo\",\"FEM\",\"Cort. %\"]",
+        "stubL": "",
+        "stubR": "",
+        "footer": "",
+        "caption": "",
+        "note": "",
+        "maxR": 0,
+        "maxC": 0,
+        "font": ""
+      },
+      "tb861": {
+        "x": 20,
+        "y": -531,
+        "w": 100,
+        "h": 30,
+        "sz": 2.25,
+        "src": "horzcat([4;8;32];[-Sa.v(B);-Sb.v(B);δ_{n}]/(1'mm);100*abs(1-[-Sa.v(B);-Sb.v(B);δ_{n}]/δ_{T}))",
+        "zones": {
+          "body": {
+            "al": "c",
+            "b": false,
+            "font": "",
+            "fg": "",
+            "bg": "",
+            "bg2": "#edf7f6",
+            "k": 1.5
+          },
+          "header": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubL": {
+            "al": "c",
+            "b": true,
+            "bg": "#cde6ed",
+            "font": "",
+            "k": 1.5,
+            "fg": "#174969",
+            "bg2": ""
+          },
+          "stubR": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5"
+          },
+          "footer": {
+            "al": "c",
+            "b": true,
+            "bg": "#96bab5",
+            "font": "",
+            "k": 1.5,
+            "fg": "",
+            "bg2": ""
+          }
+        },
+        "frame": {
+          "border": 1,
+          "inb": 1,
+          "inner": "hv",
+          "padx": 0.55,
+          "pady": 0.18
+        },
+        "rules": [],
+        "cells": [],
+        "header": "[\"Elementos\",\"Flecha (mm)\",\"Error %\"]",
+        "stubL": "",
+        "stubR": "",
+        "footer": "",
+        "caption": "",
+        "note": "",
+        "maxR": 0,
+        "maxC": 0,
+        "font": ""
+      }
+    },
+    "salidaFem": {
+      "firma": "8648b39e.4/a64dc941.253/29e2a380.f8d/522447ba.9b",
+      "valores": {
+        "r1": -0.4015575000001626
+      },
+      "metricas": {},
+      "mapas": {
+        "campos": {}
+      }
+    },
+    "salidasFem": [
+      {
+        "firma": "8648b39e.4/8d9b45c5.253/29e2a380.f8d/522447ba.9b",
+        "valores": {
+          "r1": -0.3968700000001235
+        },
+        "metricas": {},
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5c31a39c.254/b81bb56a.f8d/5eb4316a.a2",
+        "valores": {
+          "r1": -0.02684175000008782
+        },
+        "metricas": {},
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5c31a39c.254/4bf17c75.f8d/c79b26d3.a2",
+        "valores": {
+          "r1": -0.05154779296873932
+        },
+        "metricas": {},
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5c31a39c.254/a225c3be.f8d/352a80a4.a2",
+        "valores": {
+          "r1": -0.2072460000000948
+        },
+        "metricas": {},
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5c31a39c.254/29e2a380.f8d/a61182a5.a2",
+        "valores": {
+          "r1": -0.403022343749705
+        },
+        "metricas": {},
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5c31a39c.254/56d8d92.f8c/124e8d3e.a2",
+        "valores": {
+          "r1": -0.7849592651341551
+        },
+        "metricas": {},
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5c31a39c.254/4a60aad0.f8d/7bd4e667.a2",
+        "valores": {
+          "r1": -3.205458750072878
+        },
+        "metricas": {},
+        "mapas": {
+          "campos": {}
+        }
+      },
+      {
+        "firma": "8648b39e.4/5c31a39c.254/29e2a380.f8d/522447ba.9b",
+        "valores": {
+          "r1": -0.403022343749705
+        },
+        "metricas": {},
+        "mapas": {
+          "campos": {}
+        }
+      }
+    ]
+  }
+}

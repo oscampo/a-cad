@@ -9,8 +9,8 @@ El dibujo reúne la pregunta, los datos, el cálculo y la comprobación. Quien e
 | ID | Tema | Estado | Próxima comprobación |
 |---|---|---|---|
 | P01 · 1.1 | [Barra a tracción](fem/01-traccion/README.md) | En revisión · v4 aprobada | [P01.acad](fem/01-traccion/P01.acad) · 9 escenarios verificados. Pendientes las leyendas y la prueba en tableta |
-| P02 · 2.1 | Viga en voladizo | Pendiente | Variar esbeltez y comparar Euler-Bernoulli, Timoshenko y FEM |
-| P03 · 3.2 | Placa con agujero | Pendiente | Adaptar [placa-fem](../ejemplos/placa-fem.acad) y comprobar convergencia en T |
+| P02 · 2.1 | [Viga en voladizo](fem/02-voladizo/README.md) | En revisión | [P02.acad](fem/02-voladizo/P02.acad) · Seis alturas y tres mallas verificadas. Probar en tableta y reabrir una variante |
+| P03 · 3.2 | [Placa con agujero](fem/03-placa/README.md) | En revisión | [P03.acad](fem/03-placa/P03.acad) · Cuatro diámetros y tres mallas verificados. Editar la cota en tableta y reabrir una variante |
 | 1.2 | Barras en serie | Pendiente | Comparar con suma de flexibilidades |
 | 1.5 | Dilatación restringida | Pendiente | Contrastar expansión libre y reacción |
 | 1.6 | Cercha triangular | Pendiente | Comprobar equilibrio de nudos |
