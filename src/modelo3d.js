@@ -6,6 +6,8 @@
 // (plane = { origin, x, y }, o { face: 's2.top', on: 's2', up, offset }: una cara plana del paso on. Sigue a la pieza, y su origen es el del modelo proyectado en ella)
 // (sus cotas pueden leer las variables de la hoja que están antes de la ventana: croquis3d.js)
 //             { id, type: 'extrude', body, sketch, region, from, to, op, names, n, rotulo, num } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
+//             { id, type: 'revolve', …, axis }: lo mismo, pero gira el croquis alrededor de una línea suya (axis: su id) o de un eje del croquis (axis: 'x' o 'y'). from y to son ángulos,
+//     en grados si no dicen otra unidad, según la mano derecha y la dirección de la línea
 // op: 'new' hace el cuerpo body. 'join', 'cut' y 'common' le unen, le restan o le dejan solo lo que tiene en común con esta extrusión, en el orden de los pasos.
 //     'split' la divide en regiones. Las divisiones se hacen al final, sobre la pieza con todo lo demás: unir material después borraría la pared entre dos regiones
 //             { id, type: 'merge', body, op: 'merge', faces }: esas caras, en la misma superficie, pasan a ser una. También al final, en su orden con las divisiones
@@ -25,7 +27,8 @@ import { firmaDe } from './nucleo3d.js';
 import { sigOf } from './ghsync.js';
 import { mmuOf } from './lenui.js';
 import { isValidElName } from './names.js';
-import { proyecta3d, ponAristas, pasosDeAristas, aristasDe } from './aristas3d.js';
+import { lados } from './solido.js';
+import { giraPlano, proyecta3d, ponAristas, pasosDeAristas, aristasDe } from './aristas3d.js';
 
 const falla = (m) => { throw new Error(m); };
 export const pasos3d = (doc) => Object.values(doc.models3d ?? {}).flatMap((m) => m.steps ?? []); // los que llevan fórmulas: para renombrar y cambiar el separador decimal
@@ -50,6 +53,7 @@ export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body 
 export const pasosDe = (modelo, body) => (modelo?.steps ?? []).filter((p) => p.body === body); // ese y sus operaciones, en orden
 export const OPS = { join: 'unir', cut: 'restar', common: 'cortar', split: 'dividir', merge: 'juntar', fillet: 'redondear', chamfer: 'achaflanar' };
 const CLASE = { merge: 'merge', fillet: 'round', chamfer: 'round' };
+export const esBarrido = (p) => p?.type === 'extrude' || p?.type === 'revolve'; // los que salen de un croquis
 const alFinal = (p) => p.op === 'split' || p.op === 'merge';
 // De qué depende un cuerpo: todos sus pasos
 export const formulasCuerpo = (modelo, paso) => [...new Set(pasosDe(modelo, paso.body).flatMap((p) => formulas3d(modelo, p)))];
@@ -64,8 +68,9 @@ export function agregaVentana3d(doc, { x, y, w, h }) {
   return v;
 }
 // Extruye un croquis: un relleno da un sólido; sin relleno (region null), sus líneas dan una superficie. Devuelve el id del paso
-export function agregaExtrusion(modelo, { body, sketch, region = null, from = '0', to, op = 'new' }) {
-  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'extrude', body, sketch, region, from, to, op }); numera3d(modelo); return id;
+// Con axis, lo gira
+export function agregaExtrusion(modelo, { body, sketch, region = null, from = '0', to, op = 'new', axis = null }) {
+  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: axis ? 'revolve' : 'extrude', body, sketch, region, ...(axis ? { axis } : {}), from, to, op }); numera3d(modelo); return id;
 }
 // Junta caras de un cuerpo. Devuelve el id del paso
 export function agregaJunta(modelo, body, faces) { const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'merge', body, op: 'merge', faces }); return id; }
@@ -101,7 +106,7 @@ export function cambiaOp3d(modelo, paso, op, body) {
   if (op === (paso.op ?? 'new') && body === paso.body) return;
   const de = cuerpos3d(modelo).find((p) => p.body === paso.body), suyos = Object.entries(de?.names ?? {}).filter(([id]) => id.split('|').every((x) => x.startsWith(paso.id + '.')));
   for (const [id] of suyos) delete de.names[id]; if (de?.names && !Object.keys(de.names).length) delete de.names;
-  if (body !== paso.body || TIPO(paso) !== TIPO({ op })) for (const k of ['n', 'rotulo']) delete paso[k]; // en la otra pieza, el número que siga
+  if (body !== paso.body || TIPO(paso) !== TIPO({ type: paso.type, op })) for (const k of ['n', 'rotulo']) delete paso[k]; // en la otra pieza, el número que siga
   if (op !== 'new') delete paso.cuentas;
   paso.op = op; paso.body = body; const a = cuerpos3d(modelo).find((p) => p.body === body); if (a && suyos.length) a.names = { ...a.names, ...Object.fromEntries(suyos) };
   numera3d(modelo);
@@ -135,14 +140,23 @@ function largo(expr, vars, doc) {
   return r.value * 1000;
 }
 
+// Un ángulo en radianes. Un número sin unidad está en grados, como en las cotas
+function angulo(expr, vars) {
+  const r = evalExpr(String(expr), { vars });
+  if (!Number.isFinite(r.value) || r.im || r.mat || r.str !== undefined) falla(`«${expr}» debe ser un número.`);
+  if (r.dim?.some((d) => d)) falla(`«${expr}» debe ser un ángulo.`);
+  return r.rad ? r.value : r.value * Math.PI / 180;
+}
+
 // Lo que se dibujó en el croquis: ni las constructivas ni las aristas de otra pieza
 export const esTrazo = (e) => e.ltype !== 'constructiva' && !e.de3d;
 // Las líneas de un croquis sin relleno, en orden: una sola cadena, abierta o cerrada, o un solo círculo
-function cadena(croquis) {
-  const todas = Object.entries({ ...croquis.lines, ...croquis.arcs, ...croquis.circles, ...croquis.splines, ...croquis.ellipses }).filter(([, e]) => esTrazo(e) && !e.vec);
+// eje: la línea alrededor de la que gira, que no barre nada
+function cadena(croquis, eje = null) {
+  const todas = Object.entries({ ...croquis.lines, ...croquis.arcs, ...croquis.circles, ...croquis.splines, ...croquis.ellipses }).filter(([id, e]) => esTrazo(e) && !e.vec && id !== eje);
   const mala = () => falla('Sin relleno, las líneas del croquis deben formar una sola cadena.');
-  if (!todas.length) falla('El croquis no tiene líneas para extruir.');
-  if (todas.some(([id]) => id in (croquis.splines ?? {}) || id in (croquis.ellipses ?? {}))) falla('Por ahora una extrusión solo admite líneas, arcos y círculos.');
+  if (!todas.length) falla('El croquis no tiene líneas para este perfil.');
+  if (todas.some(([id]) => id in (croquis.splines ?? {}) || id in (croquis.ellipses ?? {}))) falla('Por ahora un perfil solo admite líneas, arcos y círculos.');
   const [[id, c]] = todas; if (id in croquis.circles) return todas.length > 1 ? mala() : { c: croquis.pts[c.c], r: c.r, ed: [{ id }] };
   const K = (p) => `${Math.round(croquis.pts[p].x * 1e4)},${Math.round(croquis.pts[p].y * 1e4)}`, nodos = new Map();
   for (const [i, e] of todas) { if (i in croquis.circles) mala(); for (const p of [e.a, e.b]) nodos.set(K(p), [...(nodos.get(K(p)) ?? []), i]); }
@@ -152,9 +166,9 @@ function cadena(croquis) {
   return queda.size ? mala() : { ed, pts: [] };
 }
 // El perfil de un relleno del croquis, en milímetros: el lazo mayor es el borde y los demás, los huecos
-function perfil(croquis, region) {
-  const k = mmuOf(croquis), P = (q) => [q.x * k, q.y * k], h = region == null ? null : croquis.hatches?.[region] ?? falla('El relleno de esta extrusión ya no está en el croquis.');
-  const lazos = h ? hatchLoops(croquis, h) : [cadena(croquis)];
+function perfil(croquis, region, eje = null) {
+  const k = mmuOf(croquis), P = (q) => [q.x * k, q.y * k], h = region == null ? null : croquis.hatches?.[region] ?? falla('El relleno de esta operación ya no está en el croquis.');
+  const lazos = h ? hatchLoops(croquis, h) : [cadena(croquis, eje)];
   if (h && (!lazos.length || lazos.some((l) => l.open))) falla('El relleno del croquis necesita un contorno cerrado.');
   const area = (l) => (l.c ? Math.PI * l.r ** 2 : Math.abs(l.pts.reduce((s, a, i) => { const b = l.pts[(i + 1) % l.pts.length]; return s + a.x * b.y - b.x * a.y; }, 0)) / 2);
   const punto = (e, fin) => { const q = croquis.lines[e.id] ?? croquis.arcs[e.id]; return q?.[(e.fwd === false) !== fin ? 'b' : 'a']; }, junto = (a, b) => Math.hypot(croquis.pts[a].x - croquis.pts[b].x, croquis.pts[a].y - croquis.pts[b].y) * k < 1e-4;
@@ -162,7 +176,7 @@ function perfil(croquis, region) {
   const puntasDe = (ed) => { const n = ed.length, ini = ed.map((e) => punto(e, false)), fin = punto(ed[n - 1], true), elige = (...ps) => ps.find((q) => croquis.pts[q].name) ?? ps.sort()[0]; if (!fin || ini.some((q) => !q)) return []; const cierra = junto(fin, ini[0]); return [...ini.map((q, i) => (i || cierra ? elige(q, i ? punto(ed[i - 1], true) : fin) : q)), ...(cierra ? [] : [fin])]; };
   const uno = (l) => (l.c ? { circulo: [l.ed[0].id, P(l.c), l.r * k] } : { puntas: puntasDe(l.ed), lineas: l.ed.map(({ id, fwd }) => {
     const ln = croquis.lines[id], ar = croquis.arcs[id], e = ln ?? ar;
-    if (!e) falla('Por ahora una extrusión solo admite líneas, arcos y círculos.');
+    if (!e) falla('Por ahora un perfil solo admite líneas, arcos y círculos.');
     const a = P(croquis.pts[fwd ? e.a : e.b]), b = P(croquis.pts[fwd ? e.b : e.a]);
     if (ln) return [id, a, b];
     const { a0, sweep } = arcOf(croquis, ar), c = croquis.pts[ar.c], t = a0 + sweep / 2;
@@ -174,8 +188,25 @@ function perfil(croquis, region) {
 }
 
 const punto3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cruz3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-// Una cara plana de una extrusión: { n: hacia afuera del material, c: un punto, puntos: su contorno }. paso: el de la receta
-function caraPlana({ perfil, plano: { o, x, y }, de, a }, el) {
+// El eje de un giro, en milímetros y en el plano del croquis
+function ejeDe(croquis, axis) {
+  if (axis === 'x' || axis === 'y') return [[0, 0], axis === 'x' ? [1, 0] : [0, 1]];
+  const k = mmuOf(croquis), l = croquis.lines?.[axis] ?? falla('La línea del eje ya no está en el croquis. Elige otro eje.'), e = [l.a, l.b].map((p) => [croquis.pts[p].x * k, croquis.pts[p].y * k]);
+  return Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) > 1e-6 ? e : falla('El eje de giro necesita dos puntos distintos.');
+}
+const cruzado = (pf, eje) => { const d = [pf, ...(pf.huecos ?? [])].flatMap((q) => lados(q, eje)); return Math.min(...d) < -1e-7 && Math.max(...d) > 1e-7; };
+// Las líneas del croquis que pueden ser un eje: las constructivas primero
+export const ejesDe3d = (croquis) => { const ls = Object.entries(croquis.lines ?? {}).filter(([, l]) => !l.de3d && !l.vec), es = ([, l]) => l.ltype === 'constructiva'; return [...ls.filter(es), ...ls.filter((l) => !es(l))].map(([id]) => id); };
+// El eje que se propone: la línea elegida, una constructiva o un eje del croquis que el perfil no cruce
+export function ejePropuesto(croquis, region, elegida = null) {
+  const todos = ejesDe3d(croquis); if (todos.includes(elegida)) return elegida;
+  const cs = todos.filter((id) => croquis.lines[id].ltype === 'constructiva'), va = (e) => { try { return !cruzado(perfil(croquis, region, e), ejeDe(croquis, e)); } catch { return false; } };
+  return [...cs, 'y', 'x', ...todos].find(va) ?? cs[0] ?? 'y';
+}
+
+// Una cara plana de una extrusión o de un giro: { n: hacia afuera del material, c: un punto, puntos: su contorno }. paso: el de la receta
+function caraPlana({ op, perfil, plano: { o, x, y }, de, a, eje, ang }, el) {
+  if (op === 'girar') return caraDeGiro({ perfil, plano: { o, x, y }, eje, ang }, el);
   const e = cruz3(x, y), s = Math.sign(a - de), en = ([u, v], h) => o.map((q, i) => q + u * x[i] + v * y[i] + h * e[i]), lazos = [perfil, ...(perfil.huecos ?? [])];
   if (el === 'base' || el === 'top') {
     if (!perfil.relleno) falla('La cara de este croquis ya no está en la pieza.');
@@ -191,6 +222,23 @@ function caraPlana({ perfil, plano: { o, x, y }, de, a }, el) {
     return { n: x.map((_, j) => k * (v * x[j] - u * y[j]) / L), c: en(q[1], de), puntos: [[1, de], [2, de], [2, a], [1, a]].map(([j, h]) => en(q[j], h)) };
   }
   return falla('La cara de este croquis ya no está en la pieza.');
+}
+// En un giro son planas las de los extremos, si no da la vuelta, y las que barre una línea perpendicular al eje
+function caraDeGiro({ perfil, plano, eje, ang }, el) {
+  const noEsta = () => falla('La cara de este croquis ya no está en la pieza.'), curva = () => falla('Esta cara es curva: un croquis necesita una cara plana.');
+  const d = lados(perfil, eje), s = Math.max(...d) > -Math.min(...d) ? 1 : -1;
+  if (el === 'base' || el === 'top') { // la extrusión de ese lado: el mismo perfil y el mismo contorno
+    if (ang == null) noEsta(); const k = s * Math.sign(ang);
+    return caraPlana(el === 'base' ? { perfil, plano, de: 0, a: k } : { perfil, plano: giraPlano(plano, eje, ang), de: -k, a: 0 }, el);
+  }
+  for (const l of [perfil, ...(perfil.huecos ?? [])]) {
+    if (l.circulo?.[0] === el) curva(); const q = l.lineas?.find(([id]) => id === el); if (!q) continue;
+    const t = [eje[1][0] - eje[0][0], eje[1][1] - eje[0][1]], L = Math.hypot(...t), v = [q[2][0] - q[1][0], q[2][1] - q[1][1]], dist = (p) => Math.abs(t[0] * (p[1] - eje[0][1]) - t[1] * (p[0] - eje[0][0])) / L;
+    if (q[3]) curva(); if (dist(q[1]) < 1e-7 && dist(q[2]) < 1e-7) noEsta(); if (Math.abs(v[0] * t[0] + v[1] * t[1]) > 1e-9 * L * Math.hypot(...v)) curva();
+    const c = caraPlana({ perfil, plano, de: 0, a: 1 }, el), R = Math.max(dist(q[1]), dist(q[2])), h = ((q[1][0] - eje[0][0]) * t[0] + (q[1][1] - eje[0][1]) * t[1]) / L / L, m = [eje[0][0] + h * t[0], eje[0][1] + h * t[1]], M = plano.o.map((w, i) => w + m[0] * plano.x[i] + m[1] * plano.y[i]), n = cruz3(plano.x, plano.y), r = cruz3(n, c.n);
+    return { n: c.n, c: c.c, puntos: [n, r].flatMap((w) => [1, -1].map((g) => M.map((q0, i) => q0 + g * R * w[i]))) };
+  }
+  return noEsta();
 }
 // Hacia dónde va la vertical de un croquis en una cara. Se elige al crearlo y se guarda: así no da un salto cuando una cara inclinada pasa por la horizontal
 export const arribaDe = (n) => (Math.abs(n[1]) > 0.7 ? [0, 0, n[1] > 0 ? -1 : 1] : [0, 1, 0]);
@@ -224,15 +272,22 @@ function ponSusAristas(doc, modelo, s, vars, { vistos = new Set(), todas = false
   const usa = pasosDeAristas(s.doc); if (!todas && !usa.size) return { d: s.doc, malas: 0, cerca: new Set() };
   if (vistos.has(s.id)) falla('Este croquis usa una arista de una pieza que sale de él mismo.');
   const v = new Set([...vistos, s.id]), d = structuredClone(s.doc), antes = modelo.steps.slice(0, modelo.steps.indexOf(s)), recetas = [];
-  for (const p of antes) if (p.type === 'extrude' && (todas || usa.has(p.id))) try { recetas.push(pasoReceta(doc, modelo, p, modelo.steps.find((q) => q.id === p.sketch) ?? falla('Falta el croquis de esta extrusión.'), vars, v)); } catch (e) { if (usa.has(p.id) && !todas) throw e; }
+  for (const p of antes) if (esBarrido(p) && (todas || usa.has(p.id))) try { recetas.push(pasoReceta(doc, modelo, p, modelo.steps.find((q) => q.id === p.sketch) ?? falla('Falta el croquis de esta operación.'), vars, v)); } catch (e) { if (usa.has(p.id) && !todas) throw e; }
   const hacia = s.plane.face ? largo(s.plane.offset ?? '0', vars, doc) : 0, pr = proyecta3d(recetas, plano3d(doc, modelo, s, vars, vistos), mmuOf(doc), hacia);
   return { malas: ponAristas(d, pr, todas), d, cerca: new Set(aristasDe(d).filter(([c, , e]) => (c === 'pts' ? pr.pts : pr.cur).get(e.de3d)?.z < 1e-6).map(([, id]) => id)) }; // cerca: las que están en la cara o en el plano, y no detrás
 }
 const suDoc = (doc, modelo, s, vars, vistos) => resolver(doc, conAristas(doc, modelo, s, vars, { vistos }).d, vars);
 export const croquis3d = (doc, modelo, s, vars) => conMemo(() => ({ id: s.id, doc: suDoc(doc, modelo, s, vars), plano: plano3d(doc, modelo, s, vars) }));
-// Una extrusión en milímetros y sin fórmulas
+// Una extrusión o un giro en milímetros y sin fórmulas. Un giro empieza en su plano: si no va desde cero, lo que gira primero es el plano
 function pasoReceta(doc, modelo, p, s, vars, vistos) {
   if (memo?.has(p)) return memo.get(p);
+  if (p.type === 'revolve') {
+    const de = angulo(p.from ?? '0', vars), ang = angulo(p.to, vars) - de, total = Math.abs(Math.abs(ang) - 2 * Math.PI) < 1e-9;
+    if (Math.abs(ang) < 1e-7) falla('El ángulo de giro no puede ser cero.'); if (!total && Math.abs(ang) > 2 * Math.PI) falla('El giro debe ser de una vuelta como máximo.');
+    const c = suDoc(doc, modelo, s, vars, vistos), eje = ejeDe(c, p.axis), pf = perfil(c, p.region, p.axis), pl = plano3d(doc, modelo, s, vars, vistos); if (cruzado(pf, eje)) falla('El perfil cruza el eje de giro.');
+    const r = { id: p.id, op: 'girar', perfil: pf, plano: de ? giraPlano(pl, eje, de) : pl, eje, ...(total ? {} : { ang }) };
+    memo?.set(p, r); return r;
+  }
   const de = largo(p.from ?? '0', vars, doc), a = largo(p.to, vars, doc);
   if (Math.abs(a - de) < 1e-7) falla('La altura de la extrusión no puede ser cero.');
   const r = { id: p.id, op: 'extruir', perfil: perfil(suDoc(doc, modelo, s, vars, vistos), p.region), plano: plano3d(doc, modelo, s, vars, vistos), de, a };
@@ -243,13 +298,13 @@ function pasoReceta(doc, modelo, p, s, vars, vistos) {
 export const receta3d = (doc, modelo, body, vars) => conMemo(() => {
   const pasos = []; let ver = null;
   const suyos = pasosDe(modelo, body); for (const p of [...suyos.filter((q) => !alFinal(q)), ...suyos.filter(alFinal)]) {
-    const op = p.op ?? 'new'; if (p.type !== (CLASE[op] ?? 'extrude') || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
+    const op = p.op ?? 'new'; if (!(CLASE[op] ? p.type === CLASE[op] : esBarrido(p)) || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
     if (op === 'merge') { if (!ver) falla('La pieza de esta operación ya no está.'); pasos.push({ id: p.id, op: 'juntar', a: ver, caras: p.faces }); ver = p.id; continue; }
     if (p.type === 'round') {
       if (!ver) falla('La pieza de esta operación ya no está.'); const r = largo(p.r, vars, doc); if (!(r > 1e-6)) falla(op === 'fillet' ? 'El radio debe ser mayor que cero.' : 'La distancia debe ser mayor que cero.');
       if (!Object.keys(p.edges).length) falla('Esta operación no tiene aristas.'); pasos.push({ id: p.id, op: OPS[op], a: ver, aristas: p.edges, r }); ver = p.id; continue;
     }
-    const s = modelo.steps.find((q) => q.id === p.sketch); if (s?.type !== 'sketch') falla('Falta el croquis de esta extrusión.');
+    const s = modelo.steps.find((q) => q.id === p.sketch); if (s?.type !== 'sketch') falla('Falta el croquis de esta operación.');
     if (op !== 'new' && !ver) falla('La pieza de esta operación ya no está.');
     pasos.push(pasoReceta(doc, modelo, p, s, vars));
     if (op === 'new') ver = p.id; else { const id = `${p.id}+`; pasos.push(op === 'split' ? { id, op: 'dividir', a: ver, b: p.id } : { id, op: OPS[op], a: ver, b: [p.id], junta: true }); ver = id; } // «+»: la pieza después de esta operación. Sus caras llevan el nombre de las extrusiones
@@ -287,10 +342,12 @@ const croquisDeParte = (modelo, id) => modelo.steps.find((p) => p.id === pasoDeP
 export function fuente3d(modelo, paso, id) { const e = id.split('.')[1], c = croquisDeParte(modelo, id)?.doc; return !id.includes('|') && e !== 'base' && e !== 'top' && elemento(c, e) ? { croquis: c, id: e } : null; }
 // ---- los nombres automáticos
 export const AUTO = /^(Ext|Div|Rev|Imp|Com|Red|Cha|Vac|Bar|Rec|Sim|Mat)\d+$/; // los de hoy y los que usarán otras operaciones: nadie más puede llamarse así
-export const TIPO = (p) => ({ split: 'Div', fillet: 'Red', chamfer: 'Cha' })[p.op] ?? 'Ext';
+export const TIPO = (p) => ({ split: 'Div', fillet: 'Red', chamfer: 'Cha' })[p.op] ?? (p.type === 'revolve' ? 'Rev' : 'Ext');
 const orden = (a, b) => a.localeCompare(b, 'en', { numeric: true });
-// Los elementos del croquis que barren una cara
-const barren = (q, c) => (q.edges ? Object.keys(q.edges) : q.region == null ? Object.entries({ ...c.lines, ...c.arcs, ...c.circles }).filter(([, e]) => esTrazo(e)).map(([id]) => id) : (c.hatches?.[q.region]?.ids ?? []).filter((id) => c.lines?.[id] || c.arcs?.[id] || c.circles?.[id]));
+// Los elementos del croquis que barren una cara. En un giro, una línea sobre el eje no barre nada
+const barren = (q, c) => barrenTodos(q, c).filter((id) => q.type !== 'revolve' || !sobreEje(c, q.axis, id));
+function sobreEje(c, axis, id) { if (id === axis) return true; const l = c.lines?.[id]; if (!l) return false; try { return lados({ lineas: [[id, ...[l.a, l.b].map((p) => [c.pts[p].x, c.pts[p].y])]] }, ejeDe({ ...c, mmu: 1, units: 'mm' }, axis)).every((d) => Math.abs(d) < 1e-6); } catch { return false; } }
+const barrenTodos = (q, c) => (q.edges ? Object.keys(q.edges) : q.region == null ? Object.entries({ ...c.lines, ...c.arcs, ...c.circles }).filter(([, e]) => esTrazo(e)).map(([id]) => id) : (c.hatches?.[q.region]?.ids ?? []).filter((id) => c.lines?.[id] || c.arcs?.[id] || c.circles?.[id]));
 // Los números de una pieza: { cuentas, de: paso -> { n, rotulo, C, A, c, a } }. Los guardados y, para lo nuevo, los que siguen: la hoja puede leerlos antes de que se guarden.
 // salida: lo medido. Las aristas solo se conocen ahí; cada una es de la última operación que la toca
 export function numeros3d(modelo, body, salida = null) {

@@ -1,4 +1,4 @@
-<!-- es: c814917900 -->
+<!-- es: b9f6236ce2 -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -125,3 +125,4 @@ The dropdown is arranged in sections:
 
 - ![3D window](../icons/win3d.svg) **3D window**: tap where its top-left corner goes. Then tap one of its three planes to draw on it. See [3D window](09-simulaciones-graficas.md#3d-window).
 - ![Extrusion](../icons/extrude.svg) **Extrusion…**: gives height to a sketch of the 3D window. With a fill it makes a solid and without one, a surface. It is an action. See [Extrusion](09-simulaciones-graficas.md#extrusion).
+- ![Revolution](../icons/revolve.svg) **Revolution…**: revolves a sketch of the 3D window about one of its lines or an axis of the sketch. It is an action. See [Revolution](09-simulaciones-graficas.md#revolution).

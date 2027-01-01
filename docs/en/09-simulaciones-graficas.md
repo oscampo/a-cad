@@ -1,4 +1,4 @@
-<!-- es: 703dc6e120 -->
+<!-- es: 950fe18e5f -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -330,7 +330,7 @@ A sketch is a separate 2D drawing, seen from the front.
 
 - You draw with the same tools as on the sheet: lines, circles, constraints and dimensions.
 - The coloured axes show where each direction points. What the window already has is shown faintly behind.
-- **Accept** returns to the sheet and keeps the changes. **Cancel** leaves it as it was. **Extrude…** accepts and asks for the height.
+- **Accept** returns to the sheet and keeps the changes. **Cancel** leaves it as it was. **Extrude…** accepts and asks for the height, and **Revolve…**, for the axis and the angle.
 - Inside the sketch, Undo acts only on it. Back on the sheet, a single Undo removes the whole edit.
 - A sketch that has no part yet is shown in orange in the window.
 
@@ -372,9 +372,22 @@ A circle or an arc seen from an inclined plane would be an ellipse, and for now 
 
 A window can have several parts, each with its own name.
 
+### Revolution
+
+**Revolution…** ![Revolution](../icons/revolve.svg) revolves a sketch about an axis, for shafts, pulleys, jars and other turned parts. Draw only half: the profile cannot cross the axis, but it can rest on it.
+
+- The **axis** is a line of the sketch, normal or construction, or one of the two axes of the sketch. The handiest is a construction line, which the dialog suggests by itself. If you select a line before tapping **Revolve…**, it suggests that one. An edge of another part does not work: draw a construction line over it.
+- **From** and **To** are angles. A number without a unit is in degrees, and they also accept formulas, such as `360/n` or `pi/2'rad`. From 0 to 360 makes the full turn.
+- It turns by the right-hand rule, with the thumb along the line, from its first point to the second. A negative value goes the other way. The axes of the sketch point up and to the right.
+- With **Only the lines** it makes a surface. The axis line does not count as part of the profile.
+
+It joins, subtracts, intersects and splits like an extrusion, for example to turn a groove. The faces swept by a line perpendicular to the axis are flat, and you can draw on them. In a partial turn so are `base` and `top`; in a full turn they do not exist.
+
+A later sketch shows the outline of the part seen from the side, and its circles seen from the front. The outline of a curved piece of the profile, such as an arc, does not appear for now.
+
 ### Join, subtract and intersect
 
-In the extrusion dialog, **Operation** says what to do with it:
+In the extrusion or revolution dialog, **Operation** says what to do with it:
 
 - **New part**: it stays separate, with its own name.
 - **Join to a part**: adds material to it. This is what is suggested when the sketch is on a face.
@@ -424,7 +437,7 @@ It stays in the tree as an operation. To separate them again, delete it. Two fac
 
 Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name, **Edit part** and, on a flat face, **Draw here**.
 
-Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, `Div`, a split, `Red`, a fillet, and `Cha`, a chamfer. They work in formulas, after the name of the part:
+Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, `Rev`, a revolution, `Div`, a split, `Red`, a fillet, and `Cha`, a chamfer. They work in formulas, after the name of the part:
 
 | Formula | What it gives |
 |---|---|

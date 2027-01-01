@@ -400,11 +400,11 @@ Espera a que termine la pieza de la ventana 3D	Wait for the part in the 3D windo
 Ventana 3D: toca donde va su esquina superior izquierda; muestra un sólido y da su volumen y su área a las fórmulas	3D window: tap where its top-left corner goes; it shows a solid and gives its volume and area to the formulas
 «{0}» debe ser un número.	“{0}” must be a number.
 «{0}» debe ser una longitud.	“{0}” must be a length.
-El relleno de esta extrusión ya no está en el croquis.	The fill of this extrusion is no longer in the sketch.
+El relleno de esta operación ya no está en el croquis.	The fill of this operation is no longer in the sketch.
 El relleno del croquis necesita un contorno cerrado.	The fill of the sketch needs a closed outline.
-Por ahora una extrusión solo admite líneas, arcos y círculos.	For now, an extrusion only accepts lines, arcs and circles.
+Por ahora un perfil solo admite líneas, arcos y círculos.	For now, a profile only accepts lines, arcs and circles.
 Este paso se hizo con una versión más nueva de A-CAD.	This step was made with a newer version of A-CAD.
-Falta el croquis de esta extrusión.	The sketch of this extrusion is missing.
+Falta el croquis de esta operación.	The sketch of this operation is missing.
 Ya hay otro cuerpo llamado «{0}».	There is already another body named “{0}”.
 «{0}» ya es el nombre de una cota.	“{0}” is already the name of a dimension.
 La pieza depende de su propio resultado: una de sus medidas usa su volumen o su área. Deja esa medida con un número.	The part depends on its own result: one of its measurements uses its volume or area. Set that measurement to a number.
@@ -456,8 +456,8 @@ Da una superficie, sin volumen. Para un sólido, el croquis necesita un relleno.
 Solo las líneas	Only the lines
 Escribe hasta dónde llega la extrusión.	Enter how far the extrusion goes.
 Sin relleno, las líneas del croquis deben formar una sola cadena.	Without a fill, the lines of the sketch must form a single chain.
-El croquis no tiene líneas para extruir.	The sketch has no lines to extrude.
-El relleno de esta extrusión ya no está en el croquis. Elige su perfil.	The fill of this extrusion is no longer in the sketch. Choose its profile.
+El croquis no tiene líneas para este perfil.	The sketch has no lines for this profile.
+El relleno de esta operación ya no está en el croquis. Elige su perfil.	The fill of this operation is no longer in the sketch. Choose its profile.
 Cara	Face
 Arista	Edge
 Editar pieza	Edit part
@@ -501,7 +501,7 @@ Restar	Subtract
 Intersecar	Intersect
 Le agrega material a la pieza.	Adds material to the part.
 Le quita material a la pieza. En un croquis sobre una cara, un valor negativo entra en ella.	Removes material from the part. In a sketch on a face, a negative value goes into it.
-De la pieza queda solo lo que tiene en común con esta extrusión.	The part keeps only what it shares with this extrusion.
+De la pieza queda solo lo que tiene en común con esta operación.	The part keeps only what it shares with this operation.
 Esa pieza dejará de existir por separado. ¿Seguir?	That part will no longer exist on its own. Continue?
 Esta operación no le quita nada a la pieza. Revisa hacia qué lado va.	This operation removes nothing from the part. Check which way it goes.
 Esta operación no toca la pieza. Revisa hacia qué lado va.	This operation does not touch the part. Check which way it goes.
@@ -569,3 +569,25 @@ La arista «{0}» ya no está en la pieza.	The edge «{0}» is no longer in the 
 La arista «{0}» no tiene filo: sus caras ya siguen una a la otra.	The edge «{0}» is not sharp: its faces already continue one into the other.
 Esta arista la hizo una división, que va al final. Por ahora no se puede redondear.	This edge was made by a split, which goes last. It cannot be rounded for now.
 Esta arista la hizo este redondeo o una operación posterior.	This edge was made by this feature or a later one.
+Girar…	Revolve…
+Revolución	Revolution
+Revolución…	Revolution…
+Revolución: gira un croquis de la ventana 3D alrededor de un eje	Revolution: revolves a sketch of the 3D window about an axis
+Eje	Axis
+Desde (°)	From (°)
+Hasta (°)	To (°)
+constructiva	construction
+vertical	vertical
+horizontal	horizontal
+inclinada	slanted
+Eje vertical del croquis	Vertical axis of the sketch
+Eje horizontal del croquis	Horizontal axis of the sketch
+Los ángulos van desde el plano del croquis. 360 da la vuelta completa. Admiten variables que estén antes de la ventana.	Angles are measured from the sketch plane. 360 makes the full turn. They accept variables placed before the window.
+Le quita material a la pieza.	Removes material from the part.
+Escribe hasta qué ángulo gira.	Type the angle it turns to.
+Dibuja algo en el croquis para poder girarlo	Draw something in the sketch so it can be revolved
+Toca uno de los planos de la ventana para dibujar el croquis que vas a girar	Tap one of the window's planes to draw the sketch you will revolve
+La línea del eje ya no está en el croquis. Elige otro eje.	The axis line is no longer in the sketch. Choose another axis.
+El ángulo de giro no puede ser cero.	The angle of revolution cannot be zero.
+El giro debe ser de una vuelta como máximo.	The revolution must be one turn at most.
+«{0}» debe ser un ángulo.	“{0}” must be an angle.

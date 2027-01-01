@@ -329,7 +329,7 @@ Un croquis es un dibujo 2D aparte, visto de frente.
 
 - Se dibuja con las mismas herramientas de la hoja: líneas, círculos, restricciones y cotas.
 - Los ejes de color dicen hacia dónde está cada dirección. Lo que ya hay en la ventana se ve tenue detrás.
-- **Aceptar** vuelve a la hoja y guarda los cambios. **Cancelar** lo deja como estaba. **Extruir…** acepta y pide la altura.
+- **Aceptar** vuelve a la hoja y guarda los cambios. **Cancelar** lo deja como estaba. **Extruir…** acepta y pide la altura, y **Girar…**, el eje y el ángulo.
 - Dentro del croquis, Deshacer actúa solo en él. Ya en la hoja, un solo Deshacer quita toda la edición.
 - Un croquis que todavía no tiene pieza se ve en naranja en la ventana.
 
@@ -371,9 +371,22 @@ Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ah
 
 Una ventana puede tener varias piezas, cada una con su nombre.
 
+### Revolución
+
+**Revolución…** ![Revolución](icons/revolve.svg) gira un croquis alrededor de un eje, para ejes, poleas, frascos y otras piezas torneadas. Dibuja solo la mitad: el perfil no puede cruzar el eje, pero sí apoyarse en él.
+
+- El **eje** es una línea del croquis, normal o constructiva, o uno de los dos ejes del croquis. Lo más práctico es una línea constructiva, que el cuadro propone sola. Si eliges una línea antes de pulsar **Girar…**, propone esa. Una arista de otra pieza no sirve: dibuja una constructiva encima.
+- **Desde** y **Hasta** son ángulos. Un número sin unidad está en grados, y también aceptan fórmulas, como `360/n` o `pi/2'rad`. De 0 a 360 da la vuelta completa.
+- El giro va según la mano derecha, con el pulgar en la dirección de la línea, de su primer punto al segundo. Un valor negativo va hacia el otro lado. Los ejes del croquis apuntan hacia arriba y hacia la derecha.
+- Con **Solo las líneas** sale una superficie. La línea del eje no cuenta como parte del perfil.
+
+Une, resta, interseca y divide como una extrusión, por ejemplo para tornear una garganta. Las caras que barre una línea perpendicular al eje son planas y sirven para dibujar. En una vuelta parcial también lo son `base` y `top`; en la completa no existen.
+
+En un croquis posterior, visto de lado, aparece el contorno de la pieza, y de frente, sus aros. El contorno de una parte curva del perfil, como un arco, por ahora no aparece.
+
 ### Unir, restar e intersecar
 
-En el cuadro de la extrusión, **Operación** dice qué hacer con ella:
+En el cuadro de la extrusión o de la revolución, **Operación** dice qué hacer con ella:
 
 - **Pieza nueva**: queda aparte, con su nombre.
 - **Unir a una pieza**: le agrega material. Es lo que se propone cuando el croquis está en una cara.
@@ -423,7 +436,7 @@ Queda en el árbol como una operación. Para separarlas otra vez, bórrala. Dos 
 
 Las caras y las aristas salen de la pieza: se miran, se nombran y se usan en las fórmulas, pero no se mueven ni se borran. Un toque elige la que está bajo el dedo y otro abre su cuadro, con su área o su longitud, su nombre, **Editar pieza** y, en una cara plana, **Dibujar aquí**.
 
-Cada cara y cada arista tiene un nombre automático, formado por la operación que la hizo y un número: `Ext1.C3` es la cara 3 de la primera extrusión y `Ext2.A1`, una arista de la segunda. `Ext` es una extrusión, también la que quita material, `Div`, una división, `Red`, un redondeo, y `Cha`, un chaflán. Sirven en las fórmulas, después del nombre de la pieza:
+Cada cara y cada arista tiene un nombre automático, formado por la operación que la hizo y un número: `Ext1.C3` es la cara 3 de la primera extrusión y `Ext2.A1`, una arista de la segunda. `Ext` es una extrusión, también la que quita material, `Rev`, una revolución, `Div`, una división, `Red`, un redondeo, y `Cha`, un chaflán. Sirven en las fórmulas, después del nombre de la pieza:
 
 | Fórmula | Qué da |
 |---|---|

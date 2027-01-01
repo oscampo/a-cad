@@ -4,7 +4,7 @@
 //   { id, op: 'extruir', perfil, plano, de, a }      perfil sin relleno: superficie; con relleno: volumen
 //   { id, op: 'girar', perfil, plano, eje: [[x, y], [x, y]], ang }   ang: una vuelta si no está
 //   { id, op: 'unir' | 'restar' | 'cortar', a: 'id', b: ['id', …], junta }  cortar: lo que tienen en común. junta: une las caras que quedan al mismo nivel
-//   { id, op: 'dividir', a: 'id', b: 'id' }  la extrusión b separa la pieza en regiones, que comparten la pared, y parte las caras que toca. Si no la atraviesa, solo las caras
+//   { id, op: 'dividir', a: 'id', b: 'id' }  la extrusión o el giro b separa la pieza en regiones, que comparten la pared, y parte las caras que toca. Si no la atraviesa, solo las caras
 //   { id, op: 'juntar', a: 'id', caras: ['s1.l1', …] }  esas caras, en la misma superficie, pasan a ser una
 // perfil = { relleno: true, lineas: [['l1', [x, y], [x, y]], …], puntas: ['p1', …] (donde empieza cada línea y, si no cierra, donde termina la última) } o { relleno, circulo: ['c1', [x, y], r] }. Un arco lleva un cuarto dato: un punto
 // por donde pasa. Un relleno puede traer huecos: [otro perfil, …]
@@ -26,11 +26,12 @@ const HASH = 2147483647;
 const VUELTA = 2 * Math.PI, MIN = 1e-7;
 
 // A qué distancia con signo del eje quedan los puntos del perfil: si hay de los dos lados, el sólido se metería en sí mismo
-function lados(perfil, [a, b]) {
+export function lados(perfil, [a, b]) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = (p) => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l;
   if (perfil.circulo) { const [, c, r] = perfil.circulo; return [d(c) - r, d(c) + r]; }
   return perfil.lineas.flatMap(([, p, q, m]) => [d(p), d(q), ...(m ? topesDeArco(p, m, q, [(a[1] - b[1]) / l, (b[0] - a[0]) / l]).map(d) : [])]);
 }
+const fueraDelEje = ([A, B], [u, v]) => Math.abs((B[0] - A[0]) * (v - A[1]) - (B[1] - A[1]) * (u - A[0])) / Math.hypot(B[0] - A[0], B[1] - A[1]) > MIN;
 // Los puntos más lejanos, en la dirección n y en la contraria, del arco que va de p a q pasando por m. Solo cuentan los que están en el arco
 function topesDeArco(p, m, q, n) {
   const A = m[0] - p[0], B = m[1] - p[1], C = q[0] - p[0], D = q[1] - p[1], k = 2 * (A * D - B * C);
@@ -122,7 +123,7 @@ export function construye(OC, g, receta) {
     // Solo en una vuelta completa el núcleo calla de qué línea sale cada disco plano. El punto medio de la línea está en la cara que ella barre y
     // en ninguna otra. Una línea sobre el eje no barre nada: no se busca.
     if (p.op === 'girar' && ang == null) {
-      const [A, B] = p.eje, fuera = ([u, v]) => Math.abs((B[0] - A[0]) * (v - A[1]) - (B[1] - A[1]) * (u - A[0])) / Math.hypot(B[0] - A[0], B[1] - A[1]) > MIN;
+      const fuera = (q) => fueraDelEje(p.eje, q);
       const libres = caras(g(mk.Shape())).filter((f) => !pares.some(([q]) => q.IsSame(f)));
       for (const [nombre, medio] of mudas) if (fuera(medio)) {
         const v = g(g(new OC.BRepBuilderAPI_MakeVertex(P(en(medio)))).Vertex()), tocan = libres.filter((f) => { const d = g(new OC.BRepExtrema_DistShapeShape(v, f)); return d.IsDone() && d.Value() < 1e-6; });
@@ -137,7 +138,7 @@ export function construye(OC, g, receta) {
       const c = en(lineas[i]?.[1] ?? lineas.at(-1)[2]), v = vs.find(([, q]) => Math.hypot(...q.map((x, j) => x - c[j])) < 1e-6); if (!v) return;
       for (const e of lista(mk.Generated(v[0]))) marcas.push([e, `${p.id}.${n}`]);
     });
-    if (!p.perfil.relleno && p.op === 'extruir') for (const [nombre, e] of bordes) marcas.push([g(mk.FirstShape(e)), orden('base', nombre)], [g(mk.LastShape(e)), orden('top', nombre)]);
+    if (!p.perfil.relleno && (p.op === 'extruir' || ang != null)) for (const [nombre, e, medio] of bordes) if (p.op === 'extruir' || !medio || fueraDelEje(p.eje, medio)) marcas.push([g(mk.FirstShape(e)), orden('base', nombre)], [g(mk.LastShape(e)), orden('top', nombre)]);
     const dim = p.perfil.relleno ? 3 : 2, forma = g(mk.Shape());
     if (!tiene(forma, dim === 3 ? 'SOLID' : 'FACE')) throw Error('El perfil está sobre el eje de giro y no genera nada.');
     if (!sano(forma)) throw Error('Este paso da una pieza que se cruza o se toca a sí misma.');
@@ -182,14 +183,19 @@ export function construye(OC, g, receta) {
     for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [0, 1, 2].map((k) => [0, 1, 2].map((j) => v[3 * t[i + k] + j])), n = cruz(B.map((x, j) => x - A[j]), C.map((x, j) => x - A[j])), s = Math.hypot(...n); if (!(s <= mejor?.s)) mejor = { s, c: A.map((x, j) => (x + B[j] + C[j]) / 3), n: n.map((x) => x / s) }; }
     return { ...mejor, L };
   }
-  // ¿Un punto está dentro de lo que barre una extrusión? Con una línea abierta: ¿está a su izquierda?
-  function dentroDe({ perfil, plano: { o, x, y }, de = 0, a }) {
+  // ¿Un punto está dentro de lo que barre una extrusión o un giro? Con una línea abierta: ¿está a su izquierda?
+  function dentroDe({ op, perfil, plano: { o, x, y }, de = 0, a, eje, ang }) {
     const n = cruz(x, y), pinta = (q) => (q.circulo ? Array.from({ length: 720 }, (_, i) => [q.circulo[1][0] + q.circulo[2] * Math.cos(i * VUELTA / 720), q.circulo[1][1] + q.circulo[2] * Math.sin(i * VUELTA / 720)]) : q.lineas.flatMap(([, p, r, m]) => (m ? enArco(p, m, r) : [p])).concat(q.lineas[0] && !cierra(q) ? [q.lineas.at(-1)[2]] : []));
     const lazos = [perfil, ...(perfil.huecos ?? [])].map((q) => ({ p: pinta(q), c: cierra(q) })), e = 1e-4 * Math.abs(a - de);
     const en = (l, u, v) => { let s = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > v !== l[j][1] > v && u < (l[j][0] - l[i][0]) * (v - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) s = !s; return s; };
+    const giro = op === 'girar' && (() => { const [A, B] = eje, L = Math.hypot(B[0] - A[0], B[1] - A[1]), t = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], d = lados(perfil, eje), s = Math.max(...d) > -Math.min(...d) ? 1 : -1; return { A, t, r: [-s * t[1], s * t[0]], s, w: Math.abs(Math.abs(ang ?? VUELTA) - VUELTA) > 1e-9 ? ang : null }; })(); // r: del eje hacia el perfil
     return (p) => {
-      const d = p.map((q, i) => q - o[i]), [u, v, w] = [x, y, n].map((k) => k.reduce((s, q, i) => s + q * d[i], 0));
-      if (perfil.relleno && (w < Math.min(de, a) - e || w > Math.max(de, a) + e)) return false;
+      const d = p.map((q, i) => q - o[i]); let [u, v, w] = [x, y, n].map((k) => k.reduce((s, q, i) => s + q * d[i], 0));
+      if (giro) { // el punto, devuelto al plano del perfil
+        const { A, t, r, s } = giro, h = (u - A[0]) * t[0] + (v - A[1]) * t[1], c = (u - A[0]) * r[0] + (v - A[1]) * r[1], R = Math.hypot(c, w), g = (((Math.atan2(s * w, c) * Math.sign(giro.w ?? 1)) % VUELTA) + VUELTA) % VUELTA;
+        if (perfil.relleno && giro.w != null && g > Math.abs(giro.w) + 1e-4 && g < VUELTA - 1e-4) return false;
+        u = A[0] + h * t[0] + R * r[0]; v = A[1] + h * t[1] + R * r[1];
+      } else if (perfil.relleno && (w < Math.min(de, a) - e || w > Math.max(de, a) + e)) return false;
       if (lazos[0].c) return lazos.reduce((s, l) => s !== en(l.p, u, v), false);
       const l = lazos[0].p; let m = Infinity, izq = false;
       for (let i = 1; i < l.length; i++) { const [A, B] = [l[i - 1], l[i]], X = B[0] - A[0], Y = B[1] - A[1], t = Math.max(0, Math.min(1, ((u - A[0]) * X + (v - A[1]) * Y) / (X * X + Y * Y))), q = Math.hypot(u - A[0] - t * X, v - A[1] - t * Y), lado = X * (v - A[1]) - Y * (u - A[0]);

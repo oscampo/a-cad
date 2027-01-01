@@ -86,7 +86,7 @@ import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addFail, failFile, isFailMsg } from './faillog.js';
-import { agregaVentana3d, quitaVentana3d, cuerpos3d, pasosDe, caraCorta, cambiaOp3d, pasoDeParte, pasoMalo3d, fallo3d, conSalida3d, sueltos3d, agregaExtrusion, agregaJunta, gemelas3d, agregaRedondeo, ponAristas3d, aristaPara3d, aristaCorta, TIPO as tipo3d, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, conNombre3d, numeros3d, numera3d, auto3d, malRotulo3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
+import { agregaVentana3d, quitaVentana3d, cuerpos3d, pasosDe, caraCorta, cambiaOp3d, pasoDeParte, pasoMalo3d, fallo3d, conSalida3d, sueltos3d, agregaExtrusion, esBarrido, ejesDe3d, ejePropuesto, agregaJunta, gemelas3d, agregaRedondeo, ponAristas3d, aristaPara3d, aristaCorta, TIPO as tipo3d, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, conNombre3d, numeros3d, numera3d, auto3d, malRotulo3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
 import { ventanas3d, TIRA } from './ventana3d.js';
 import { ejesDe, DE_FRENTE, deFrente } from './vista3d.js';
 import { conAjustes, externasDe, resuelveCroquis, agregaCroquis, poneCroquis, baseDe, distanciaDe, planoDe, numeroDe, planoEnCara, BASES } from './croquis3d.js';
@@ -5688,13 +5688,13 @@ const GROUPS = {
   ellipse: [['ellipse', 'ellipse', 'Elipse: centro y dos ejes (O)'], ['earc', 'earc', 'Elipse parcial (arco elíptico)']],
   rect: [['rect', 'rect', 'Rectángulo por diagonal (B)'], ['rectc', 'rect-c', 'Rectángulo de centro']],
   act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['table', 'table', 'Tabla: toca donde va su esquina superior izquierda; muestra el resultado de una expresión (una matriz, con otras matrices en sus celdas)', 'Tabla'], ['simctl', 'play', 'Controlador de simulación: toca donde va; mueve solo los actuadores que elijas (o los de la selección) y tiene su propio tiempo final y nombre', 'Controlador'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
-  tri: [['win3d', 'win3d', 'Ventana 3D: toca donde va su esquina superior izquierda. Luego toca uno de sus planos para dibujar', 'Ventana 3D'], ['extr3d', 'extrude', 'Extrusión: da altura a un croquis de la ventana 3D', 'Extrusión…']],
+  tri: [['win3d', 'win3d', 'Ventana 3D: toca donde va su esquina superior izquierda. Luego toca uno de sus planos para dibujar', 'Ventana 3D'], ['extr3d', 'extrude', 'Extrusión: da altura a un croquis de la ventana 3D', 'Extrusión…'], ['rev3d', 'revolve', 'Revolución: gira un croquis de la ventana 3D alrededor de un eje', 'Revolución…']],
   corner: [['fillet', 'fillet', 'Redondeo (F): toca una esquina, o dos elementos, y teclea el radio'], ['chamfer', 'chamfer', 'Chaflán: toca una esquina y teclea la distancia']],
   clip: [['copy', 'copy', 'Copiar la selección (Ctrl+C)'], ['paste', 'paste', 'Pegar: toca el punto donde va el centro de lo copiado (Ctrl+V)'], ['copyUni', 'copy-uni', 'Copiar los textos seleccionados, con sus resultados, como texto legible (x⁵ − 10x³ + 15x) para un correo o un post', 'Copiar legible'], ['copyTex', 'copy-tex', 'Copiar los textos seleccionados, con sus resultados, en LaTeX (Overleaf, GitHub, foros con fórmulas)', 'Copiar LaTeX'], ['copyAcad', 'copy-acad', 'Copiar los textos seleccionados, con sus resultados, en la escritura de A-CAD (para pegarlos en otro dibujo)', 'Copiar A-CAD']],
 };
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
-const ACT_IDS = new Set(['extr3d', 'ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'fOnelab', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
+const ACT_IDS = new Set(['extr3d', 'rev3d', 'ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'fOnelab', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
 const MENU_ONLY = new Set(['file']); // el boton solo abre el desplegable (nunca ejecuta algo, p. ej. "Nuevo")
 const COPY_FMT = { copyUni: 'uni', copyTex: 'tex', copyAcad: 'acad' }; // las acciones de copiar resultados (grupo Copiar)
 const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id) || id in COPY_FMT;
@@ -5980,7 +5980,7 @@ function usan3d(nombres) {
 function borra3d(wid, k, id) {
   const w = doc.windows3d?.[wid], m = doc.models3d?.[w?.model]; if (!m) return false;
   if (k === 'cara' || k === 'arista' || k === 'region') { toast('Las caras y las aristas son parte de la pieza. Para borrarla, elígela en el árbol.'); return false; }
-  const paso = k === 'croquis' || k === 'paso' ? id : k === 'cuerpo' ? cuerpos3d(m).find((p) => p.body === id)?.id : null, hijos = paso ? dependen3d(m, paso) : new Set(), caen = cuerpos3d(m).filter((p) => (k === 'ventana' ? w.main : p.id === paso || hijos.has(p.id))).map((p) => p.body), us = usan3d([...caen, ...m.steps.filter((p) => (p.type === 'extrude' || p.type === 'round') && !caen.includes(p.body) && (p.id === paso || hijos.has(p.id))).map((p) => `${p.body}.${rotuloDe(m, p)}`)]), avisos = []; // de una operación, sus caras
+  const paso = k === 'croquis' || k === 'paso' ? id : k === 'cuerpo' ? cuerpos3d(m).find((p) => p.body === id)?.id : null, hijos = paso ? dependen3d(m, paso) : new Set(), caen = cuerpos3d(m).filter((p) => (k === 'ventana' ? w.main : p.id === paso || hijos.has(p.id))).map((p) => p.body), us = usan3d([...caen, ...m.steps.filter((p) => (esBarrido(p) || p.type === 'round') && !caen.includes(p.body) && (p.id === paso || hijos.has(p.id))).map((p) => `${p.body}.${rotuloDe(m, p)}`)]), avisos = []; // de una operación, sus caras
   if (hijos.size) avisos.push(tr('También se borra lo que sale de ahí:') + ' ' + m.steps.filter((p) => hijos.has(p.id)).map((p) => pasoTxt(m, p)).join(', '));
   if (us.length) avisos.push(tr('Hay fórmulas de la hoja que usan:') + ' ' + us.join(', '));
   if (avisos.length && !confirm(avisos.join('\n') + '\n\n' + tr('¿Borrar de todos modos?'))) return false;
@@ -6041,21 +6041,24 @@ function saleCroquis(acepta, siempre = false) {
 $('croSi').onclick = () => saleCroquis(true);
 $('croNo').onclick = () => saleCroquis(false);
 const trazado = (d) => ['lines', 'circles', 'arcs', 'splines', 'ellipses'].some((k) => Object.values(d[k] ?? {}).some(esTrazo));
-$('croExt').onclick = () => {
-  if (!trazado(doc)) { toast('Dibuja algo en el croquis para poder extruirlo'); return; }
-  const { wid, sid, m } = croq; if (!saleCroquis(true)) return;
-  editExt(wid, null, sid, doc.models3d[m].steps.find((p) => p.sketch === sid)?.id);
-};
-// El botón Extrusión: en un croquis, ese; en la hoja, el croquis elegido o el último que no tenga pieza
-$('extr3d').onclick = () => {
-  if (croq) { $('croExt').onclick(); return; }
+// De un croquis a su pieza. Si ya tiene una de ese tipo, la edita. Una línea elegida es el eje que se propone
+function barreCroquis(gira) {
+  if (!trazado(doc)) { toast(gira ? 'Dibuja algo en el croquis para poder girarlo' : 'Dibuja algo en el croquis para poder extruirlo'); return; }
+  const { wid, sid, m } = croq, eje = sel.length === 1 && sel[0].k === 'ln' ? sel[0].id : null; if (!saleCroquis(true)) return;
+  editExt(wid, null, sid, doc.models3d[m].steps.find((p) => p.sketch === sid && (p.type === 'revolve') === gira)?.id, gira, eje);
+}
+$('croExt').onclick = () => barreCroquis(false); $('croRev').onclick = () => barreCroquis(true);
+// Los botones Extrusión y Revolución: en un croquis, ese; en la hoja, el croquis elegido o el último que no tenga pieza
+$('extr3d').onclick = () => barre3d(false); $('rev3d').onclick = () => barre3d(true);
+function barre3d(gira) {
+  if (croq) { barreCroquis(gira); return; }
   const ws = Object.keys(doc.windows3d ?? {}), wid = doc.windows3d?.[selGraph] ? selGraph : ws.length === 1 ? ws[0] : null;
   if (!wid) { toast(ws.length ? 'Selecciona primero la ventana 3D' : 'Inserta primero una ventana 3D y dibuja en uno de sus planos'); return; }
   const m = doc.models3d[doc.windows3d[wid].model], s = elegido3d(wid), cs = m.steps.filter((p) => p.type === 'sketch'), cual = (s?.k === 'croquis' && s.id) || sueltos3d(m).at(-1)?.id || cs.at(-1)?.id;
   setTool('select'); sel = []; selGraph = wid; draw();
-  if (!cual) { toast('Toca uno de los planos de la ventana para dibujar el croquis que vas a extruir'); return; }
-  editExt(wid, null, cual);
-};
+  if (!cual) { toast(gira ? 'Toca uno de los planos de la ventana para dibujar el croquis que vas a girar' : 'Toca uno de los planos de la ventana para dibujar el croquis que vas a extruir'); return; }
+  editExt(wid, null, cual, null, gira);
+}
 // La pieza, tenue, detrás del croquis
 function fondoCroquis(c, W, H) {
   if (!croq.plano) return;
@@ -6088,7 +6091,7 @@ function edit3d(id) {
   const dlg = $('dlg3d'), caja = $('v3Cro'); caja.replaceChildren(); error3d('v3Err', null);
   const fila = (texto, ...bs) => { const f = document.createElement('div'), t = document.createElement('span'); f.className = 'row'; t.textContent = texto; f.append(t); for (const [n, fn] of bs) { const b = document.createElement('button'); b.type = 'button'; b.textContent = tr(n); b.onclick = () => { dlg.close(); fn(); }; f.append(b); } caja.append(f); };
   for (const s of modelo.steps.filter((p) => p.type === 'sketch')) fila(`${tr('Croquis')} ${numeroDe(modelo, s.id)} · ${planoTxt(s.plane, modelo)}`, ['Plano…', () => editCro3(id, s.id)], ['Dibujar', () => entraCroquis(id, s.id)]);
-  for (const c of cuerpos3d(modelo)) for (const p of pasosDe(modelo, c.body)) fila(`${c.body} · ${p === c ? tr('Extrusión') : pasoTxt(modelo, p)}`, ['Editar', () => editPaso3d(id, p.id)]);
+  for (const c of cuerpos3d(modelo)) for (const p of pasosDe(modelo, c.body)) fila(`${c.body} · ${p === c ? tr(p.type === 'revolve' ? 'Revolución' : 'Extrusión') : pasoTxt(modelo, p)}`, ['Editar', () => editPaso3d(id, p.id)]);
   $('v3Dist').value = '0'; $('v3Base').onchange = () => { $('v3Eje').textContent = `${BASES[$('v3Base').value].fija} =`; }; $('v3Base').onchange();
   $('v3Nuevo').onclick = () => {
     const base = $('v3Base').value, dist = $('v3Dist').value.trim() || '0', m = doc.models3d[w.model];
@@ -6194,35 +6197,40 @@ function tocaRed3d(q) {
 { const sale = (si) => { const r = red3d; if (!r) return; dejaRed3d(); draw(); if (doc.windows3d?.[r.wid]) editRed(r.wid, si ? r : r.antes); }; $('redSi').onclick = () => sale(true); $('redNo').onclick = () => sale(false); document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && red3d) { ev.preventDefault(); ev.stopPropagation(); sale(false); } }, true); }
 // Una altura hacia el otro lado: «H» y «-H», «a+b» y «-(a+b)»
 const alReves = (s) => { const e = s.trim(), m = /^-\s*(?:\(([^()]*)\)|([^-+()]+))$/.exec(e); return !e || /^0+$/.test(e) ? e : m ? m[1] ?? m[2] : /^[^-+]+$/.test(e) ? `-${e}` : `-(${e})`; };
-// Una extrusión: la de un cuerpo o una operación que ya existe (pid: su paso) o, sin ellos, una nueva del croquis sid
+// Una extrusión o una revolución (gira): la de un cuerpo o una operación que ya existe (pid: su paso) o, sin ellos, una nueva del croquis sid. elegida: la línea para el eje
 // Editar una operación. De unas caras unidas solo se puede ver cuáles son y borrarla
 function editPaso3d(wid, id) { const p = pasoDe3d(wid, id); if (p?.type === 'round') { editRed(wid, { body: p.body, pid: id, op: p.op, ids: Object.values(p.edges), r: p.r, rot: p.rotulo ?? '' }); return; } if (p?.type !== 'merge') { editExt(wid, null, null, id); return; } const m = doc.models3d[doc.windows3d[wid].model], q = pasoCuerpo(wid, p.body); toast(`${tr('Unir caras')}: ${p.faces.map((f) => caraCorta(m, q, f)).join(' + ')}. ${tr('Para separarlas, borra esta operación en el árbol.')}`); }
-function editExt(wid, body, sid = null, pid = null) {
+function editExt(wid, body, sid = null, pid = null, gira = false, elegida = null) {
   const modelo = () => doc.models3d?.[doc.windows3d?.[wid]?.model], paso = () => (pid ? modelo().steps.find((p) => p.id === pid) : cuerpos3d(modelo()).find((p) => p.body === body)); if (!modelo()) return;
   const p = (body || pid) && paso(), dlg = $('dlgExt'), hijos = p ? dependen3d(modelo(), p.id) : new Set(), cs = modelo().steps.filter((q) => q.type === 'sketch' && !hijos.has(q.id) && !(p && pasosDeAristas(q.doc).has(p.id))); if (!cs.length) return; // un croquis hecho en una cara de la pieza no puede darle su perfil
+  if (p) gira = p.type === 'revolve'; const TIPO_OP = gira ? 'Rev' : 'Ext'; $('x3Tit').textContent = tr(gira ? 'Revolución' : 'Extrusión'); $('x3EjeF').style.display = gira ? '' : 'none'; $('x3FromL').textContent = tr(gira ? 'Desde (°)' : 'Desde'); $('x3ToL').textContent = tr(gira ? 'Hasta (°)' : 'Hasta');
+  $('x3Nota').textContent = tr(gira ? 'Los ángulos van desde el plano del croquis. 360 da la vuelta completa. Admiten variables que estén antes de la ventana.' : 'Las medidas van desde el plano del croquis. Admiten variables que estén antes de la ventana, por ejemplo 2*D.');
   const usados = new Set([...Object.keys(varsOf(doc)), ...textVars(doc).names]), libre = (n) => usados.has(n), otro = (v) => String(v).replace('.', doc.decimal === ',' ? ',' : '.');
   $('x3Cro').replaceChildren(...cs.map((q) => new Option(`${tr('Croquis')} ${numeroDe(modelo(), q.id)} · ${planoTxt(q.plane, modelo())}`, q.id))); $('x3Cro').value = p ? p.sketch : sid;
   const croquis = () => pasoDe3d(wid, $('x3Cro').value).doc, region = () => $('x3Reg').value || null;
+  // Los ejes: las líneas del croquis, dichas por dónde van, y los dos del croquis
+  const ejeTxt = (c, id) => { if (id === 'x' || id === 'y') return tr(id === 'y' ? 'Eje vertical del croquis' : 'Eje horizontal del croquis'); const l = c.lines[id], [a, b] = [l.a, l.b].map((q) => c.pts[q]), dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), u = lenUnit(doc).n; return [l.name ? `${l.name} (${id})` : id, tr(l.ltype === 'constructiva' ? 'constructiva' : 'línea'), tr(Math.abs(dx) < 1e-6 * L ? 'vertical' : Math.abs(dy) < 1e-6 * L ? 'horizontal' : 'inclinada'), `${otro(+toUi(L, doc))} ${u}`].join(' · '); };
+  const ejes = () => { if (!gira) return; const c = croquis(), suyo = p && p.sketch === $('x3Cro').value ? p.axis : null, va = [...ejesDe3d(c), 'y', 'x']; $('x3Eje').replaceChildren(...va.map((id) => new Option(ejeTxt(c, id), id))); $('x3Eje').value = suyo ?? ejePropuesto(c, region(), elegida); if (suyo && !va.includes(suyo)) error3d('x3Err', 'La línea del eje ya no está en el croquis. Elige otro eje.'); };
   let propuesto = null;
   const nombra = () => { const n = nombreCuerpo(croquis(), region(), libre); if (!p && (propuesto === null || $('x3Name').value === propuesto)) $('x3Name').value = n; propuesto = n; $('x3Da').textContent = $('x3Reg').selectedIndex < 0 ? '' : tr(region() ? 'Da un sólido, con volumen.' : 'Da una superficie, sin volumen. Para un sólido, el croquis necesita un relleno.'); };
-  const perfiles = () => { const hs = Object.keys(croquis().hatches ?? {}); $('x3Reg').replaceChildren(...hs.map((h, i) => new Option(hs.length > 1 ? `${tr('Relleno')} ${i + 1}` : tr('Relleno'), h)), new Option(tr('Solo las líneas'), '')); $('x3Reg').value = p && p.sketch === $('x3Cro').value ? p.region ?? '' : hs[0] ?? ''; muestraOp(); }; // sin su relleno no se propone otro: hay que elegirlo
+  const perfiles = () => { const hs = Object.keys(croquis().hatches ?? {}); $('x3Reg').replaceChildren(...hs.map((h, i) => new Option(hs.length > 1 ? `${tr('Relleno')} ${i + 1}` : tr('Relleno'), h)), new Option(tr('Solo las líneas'), '')); $('x3Reg').value = p && p.sketch === $('x3Cro').value ? p.region ?? '' : hs[0] ?? ''; ejes(); muestraOp(); }; // sin su relleno no se propone otro: hay que elegirlo
   // La operación y su pieza: las que ya están hechas en este punto. Una pieza con operaciones propias no puede pasar a ser una operación de otra
   const antes = p ? modelo().steps.slice(0, modelo().steps.indexOf(p)) : modelo().steps, deOp = p?.op ?? 'new', blancos = cuerpos3d({ steps: antes }).map((q) => q.body), fija = (p && deOp === 'new' && pasosDe(modelo(), p.body).length > 1) || !blancos.length;
-  const cara = (q) => { const on = q?.plane.face && antes.find((x) => x.id === q.plane.on); return on && blancos.includes(on.body) ? on.body : null; }, enCara = () => cara(modelo().steps.find((q) => q.id === $('x3Cro').value)), op = () => $('x3Op').value, DA = { join: 'Le agrega material a la pieza.', cut: 'Le quita material a la pieza. En un croquis sobre una cara, un valor negativo entra en ella.', common: 'De la pieza queda solo lo que tiene en común con esta extrusión.', split: 'Separa la pieza en regiones, sin quitarle material. Si solo llega a tocar una cara, divide esa cara.' };
+  const cara = (q) => { const on = q?.plane.face && antes.find((x) => x.id === q.plane.on); return on && blancos.includes(on.body) ? on.body : null; }, enCara = () => cara(modelo().steps.find((q) => q.id === $('x3Cro').value)), op = () => $('x3Op').value, DA = { join: 'Le agrega material a la pieza.', cut: gira ? 'Le quita material a la pieza.' : 'Le quita material a la pieza. En un croquis sobre una cara, un valor negativo entra en ella.', common: 'De la pieza queda solo lo que tiene en común con esta operación.', split: 'Separa la pieza en regiones, sin quitarle material. Si solo llega a tocar una cara, divide esa cara.' };
   $('x3En').replaceChildren(...blancos.map((n) => new Option(n, n))); $('x3Op').disabled = fija; $('x3OpF').style.display = blancos.length || p ? '' : 'none';
   let eraCorte = deOp === 'cut' || deOp === 'split';
   const muestraOp = () => { const nueva = op() === 'new'; $('x3NameF').style.display = nueva ? '' : 'none'; $('x3EnF').style.display = nueva ? 'none' : ''; nombra(); if (!nueva && $('x3Reg').selectedIndex >= 0) $('x3Da').textContent = tr(DA[op()]); };
-  $('x3Op').onchange = () => { error3d('x3Err', null); const corta = op() === 'cut' || op() === 'split'; if (corta !== eraCorte && enCara() && /^0*$/.test($('x3From').value.trim()) && $('x3To').value.trim().startsWith('-') !== corta) $('x3To').value = alReves($('x3To').value); eraCorte = corta; muestraOp(); }; // desde una cara, cortar es hacia adentro
-  $('x3Cro').onchange = perfiles; $('x3Reg').onchange = () => { error3d('x3Err', null); muestraOp(); }; $('x3Op').value = 'new'; perfiles();
-  $('x3Name').value = p && deOp === 'new' ? p.body : propuesto; $('x3From').value = p ? p.from : '0'; $('x3To').value = p ? p.to : otro(doc.mmu === 25.4 ? 2 : +(50 / mmuOf(doc)).toPrecision(3)); error3d('x3Err', $('x3Reg').selectedIndex < 0 ? 'El relleno de esta extrusión ya no está en el croquis. Elige su perfil.' : null);
+  $('x3Op').onchange = () => { error3d('x3Err', null); const corta = op() === 'cut' || op() === 'split'; if (!gira && corta !== eraCorte && enCara() && /^0*$/.test($('x3From').value.trim()) && $('x3To').value.trim().startsWith('-') !== corta) $('x3To').value = alReves($('x3To').value); eraCorte = corta; muestraOp(); }; // desde una cara, cortar es hacia adentro
+  $('x3Cro').onchange = perfiles; $('x3Reg').onchange = () => { error3d('x3Err', null); if (!p) ejes(); muestraOp(); }; $('x3Eje').onchange = () => error3d('x3Err', null); $('x3Op').value = 'new'; perfiles();
+  $('x3Name').value = p && deOp === 'new' ? p.body : propuesto; $('x3From').value = p ? p.from : '0'; $('x3To').value = p ? p.to : gira ? '360' : otro(doc.mmu === 25.4 ? 2 : +(50 / mmuOf(doc)).toPrecision(3)); error3d('x3Err', $('x3Reg').selectedIndex < 0 ? 'El relleno de esta operación ya no está en el croquis. Elige su perfil.' : gira && $('x3Eje').selectedIndex < 0 ? 'La línea del eje ya no está en el croquis. Elige otro eje.' : null);
   { const e = enCara(); if (e) $('x3En').value = e; if (p && deOp !== 'new') { $('x3Op').value = deOp; $('x3En').value = p.body; } else if (!p && e && region() && cuerpos3d(modelo()).find((q) => q.body === e).region != null) $('x3Op').value = 'join'; muestraOp(); } // lo que se dibuja sobre una pieza casi siempre es parte de ella
-  for (const b of ['x3Del', 'x3Edit', 'x3RotF']) $(b).style.display = p ? '' : 'none'; if (p) { $('x3Rot').value = p.rotulo ?? ''; $('x3Rot').placeholder = `${deOp === 'split' ? 'Div' : 'Ext'}${numeros3d(modelo(), p.body).de.get(p.id).n}`; }
+  for (const b of ['x3Del', 'x3Edit', 'x3RotF']) $(b).style.display = p ? '' : 'none'; if (p) { $('x3Rot').value = p.rotulo ?? ''; $('x3Rot').placeholder = `${deOp === 'split' ? 'Div' : TIPO_OP}${numeros3d(modelo(), p.body).de.get(p.id).n}`; }
   $('x3Del').onclick = () => { if (deOp === 'new' ? borra3d(wid, 'cuerpo', p.body) : borra3d(wid, 'paso', p.id)) dlg.close(); };
   $('x3Edit').onclick = () => { dlg.close(); entraCroquis(wid, paso().sketch); };
   $('x3No').onclick = () => dlg.close();
   $('x3Ok').onclick = (ev) => {
-    ev.preventDefault(); if ($('x3Reg').selectedIndex < 0) return;
-    const o = op(), nueva = o === 'new', rot = p ? normName($('x3Rot').value.trim()) : '', rotAntes = p?.rotulo ?? '', nombre = nueva ? normName($('x3Name').value.trim()) : $('x3En').value, dat = { sketch: $('x3Cro').value, region: region(), from: $('x3From').value.trim() || '0', to: $('x3To').value.trim() };
+    ev.preventDefault(); if ($('x3Reg').selectedIndex < 0 || (gira && $('x3Eje').selectedIndex < 0)) return;
+    const o = op(), nueva = o === 'new', rot = p ? normName($('x3Rot').value.trim()) : '', rotAntes = p?.rotulo ?? '', nombre = nueva ? normName($('x3Name').value.trim()) : $('x3En').value, dat = { sketch: $('x3Cro').value, region: region(), ...(gira ? { axis: $('x3Eje').value } : {}), from: $('x3From').value.trim() || '0', to: $('x3To').value.trim() };
     if (p && o === deOp && nombre === p.body && rot === rotAntes && Object.entries(dat).every(([k, v]) => p[k] === v)) { dlg.close(); return; }
     if (p && !nueva && deOp === 'new') { const us = usan3d([p.body]); if (us.length && !confirm(`${tr('Hay fórmulas de la hoja que usan:')} ${us.join(', ')}\n\n${tr('Esa pieza dejará de existir por separado. ¿Seguir?')}`)) return; }
     if (p && !(nueva && deOp === 'new') && nombre !== p.body) { const us = usan3d([`${p.body}.${rotuloDe(modelo(), p)}`]); if (us.length && !confirm(`${tr('Hay fórmulas de la hoja que usan:')} ${us.join(', ')}\n\n${tr('Esta operación tendrá otro número en la otra pieza. ¿Seguir?')}`)) return; }
@@ -6231,8 +6239,8 @@ function editExt(wid, body, sid = null, pid = null) {
     if (p) { q = paso(); if (o !== deOp) cambiaOp3d(modelo(), q, o, nueva ? PASO : nombre); else if (!nueva && nombre !== q.body) cambiaOp3d(modelo(), q, o, nombre); } else { const nid = agregaExtrusion(modelo(), { body: nueva ? PASO : nombre, op: o, ...dat }); q = modelo().steps.find((x) => x.id === nid); }
     if (nombre !== q.body) { const de = q.body, r = renameTextVar(doc, de, nombre); if (r.error) { mal(r.error); return; } for (const x of pasosDe(modelo(), de)) x.body = nombre; } // sus operaciones van con ella
     Object.assign(q, dat); numera3d(modelo());
-    if (p && rot !== rotAntes) { const e = malRotulo3d(modelo(), q, rot); if (e) { mal(e); return; } sigueNombres3d(doc, doc.windows3d[wid].model, () => { const x = pasoDe3d(wid, q.id); if (rot && rot !== `${x.op === 'split' ? 'Div' : 'Ext'}${x.n}`) x.rotulo = rot; else delete x.rotulo; }); q = pasoDe3d(wid, q.id); }
-    const e = dat.to ? malo3d(nombre) : 'Escribe hasta dónde llega la extrusión.'; if (e) { mal(e); return; }
+    if (p && rot !== rotAntes) { const e = malRotulo3d(modelo(), q, rot); if (e) { mal(e); return; } sigueNombres3d(doc, doc.windows3d[wid].model, () => { const x = pasoDe3d(wid, q.id); if (rot && rot !== `${tipo3d(x)}${x.n}`) x.rotulo = rot; else delete x.rotulo; }); q = pasoDe3d(wid, q.id); }
+    const e = dat.to ? malo3d(nombre) : gira ? 'Escribe hasta qué ángulo gira.' : 'Escribe hasta dónde llega la extrusión.'; if (e) { mal(e); return; }
     if (!p && nueva) { const w = doc.windows3d[wid], c = w.camera; if (c) w.camera = { g: c.g, a: c.a }; } // una pieza nueva puede quedar fuera: se encuadra todo, desde donde se estaba mirando
     dlg.close(); setTool('select'); sel = []; selGraph = wid; sel3d = nueva ? { w: wid, k: 'cuerpo', id: nombre } : { w: wid, k: 'paso', id: q.id }; afterChange();
   };

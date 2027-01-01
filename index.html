@@ -352,7 +352,7 @@ dialog.help a { color: var(--accent); }
 #v3Cro .dist { display: flex; align-items: center; gap: 6px; flex: 1 1 7em; }
 #v3Cro .dist label { flex: none; white-space: nowrap; }
 #v3Cro .dist input { flex: 1; min-width: 0; width: 5em; }
-@media (max-width: 480px) { #croBar, #redBar { gap: 6px; padding: 4px 8px; font-size: 13px; } #croBar button, #redBar button { padding: 6px 8px; } }
+@media (max-width: 480px) { #croBar, #redBar { gap: 6px; padding: 4px 8px; font-size: 13px; } #croBar button, #redBar button { padding: 6px 8px; } #croTit { flex-basis: 100%; text-align: center; } }
 #simBar input[type=range] { width: 38vw; min-width: 100px; }
 #simBar input:not([type=range]) { width: 4.5em; }
 #dlgAct label { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 13px; }
@@ -506,7 +506,7 @@ body.nopanel #panel { display: none; }
 <div id="tabBar" role="tablist" hidden></div>
 <main>
   <div id="stage"><canvas id="cv"></canvas><div id="pgScroll" hidden title="Recorrer la página"><div id="pgThumb"></div></div><div id="txLiveBox" hidden><button id="txCc" type="button" title="Sugerencias: variables, funciones y bibliotecas (Ctrl+Espacio)" aria-label="Sugerencias">ƒx</button><textarea id="txLive" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Entrada de texto"></textarea></div><div id="ccPop" hidden><ul id="ccList" role="listbox" aria-label="Sugerencias"></ul><div id="ccDet"></div></div><div id="ccParam" hidden></div><div id="linkChip" hidden role="toolbar" aria-label="Enlaces del texto"></div><div id="toast"></div>
-  <div id="croBar" hidden><b id="croTit"></b><button id="croNo" type="button">Cancelar</button><button id="croSi" type="button">Aceptar</button><button id="croExt" type="button" class="primary">Extruir…</button></div>
+  <div id="croBar" hidden><b id="croTit"></b><button id="croNo" type="button">Cancelar</button><button id="croSi" type="button">Aceptar</button><button id="croRev" type="button">Girar…</button><button id="croExt" type="button" class="primary">Extruir…</button></div>
   <div id="redBar" hidden><b id="redTit"></b><button id="redNo" type="button">Cancelar</button><button id="redSi" type="button" class="primary">Listo</button></div>
   <div id="simBar" hidden><button id="simBack" title="Paso atrás (1/100 del tiempo total)">◀|</button><button id="simPlay" title="Reproducir o pausar">▶</button><button id="simFwd" title="Paso adelante (1/100 del tiempo total)">|▶</button><input id="simRange" type="range" min="0" max="10" step="0.01" value="0" aria-label="Tiempo"><label>t <input id="simT" inputmode="decimal" size="5" value="0"></label><label>hasta <input id="simTmax" inputmode="decimal" size="4" value="10"></label><button id="simLoop" title="Repetir en ciclo (loop)">↻</button><button id="simPP" title="Vaivén (ping-pong)">⇄</button><select id="simSpeed" title="Velocidad de reproducción"><option value="0.5">0.5x</option><option value="1" selected>1.0x</option><option value="1.5">1.5x</option><option value="2">2.0x</option></select><button id="simStop" title="Detener la simulación y volver al dibujo">Detener</button></div>
   <button id="tLayers" data-icon="layers" title="Capas: crear, encender, apagar y borrar" aria-label="Capas"><i></i></button><div id="layerName" hidden></div><div id="relTag"></div><div id="fileTag"></div>
@@ -617,7 +617,7 @@ body.nopanel #panel { display: none; }
 </main>
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
-  <button id="extr3d"></button>
+  <button id="extr3d"></button><button id="rev3d"></button>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
   <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fExport"></button>
   <input type="file" id="fileIn">
@@ -778,17 +778,18 @@ body.nopanel #panel { display: none; }
   <div class="actions"><button id="c3Del" type="button">Eliminar</button><button id="c3No" type="button">Cancelar</button><button id="c3Ok" type="submit" class="primary">Aceptar</button></div>
 </form></dialog>
 <dialog id="dlgExt"><form method="dialog">
-  <h3>Extrusión</h3>
+  <h3 id="x3Tit" translate="no">Extrusión</h3>
   <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option><option value="split">Dividir una pieza</option></select></div>
   <div class="row" id="x3EnF"><label for="x3En">Pieza</label><select id="x3En" translate="no"></select></div>
   <div class="row" id="x3NameF"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="row"><label for="x3Cro">Croquis</label><select id="x3Cro"></select></div>
   <div class="row"><label for="x3Reg">Perfil</label><select id="x3Reg"></select></div>
-  <div class="row"><label for="x3From">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row"><label for="x3To">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="x3EjeF"><label for="x3Eje">Eje</label><select id="x3Eje" translate="no"></select></div>
+  <div class="row"><label for="x3From" id="x3FromL" translate="no">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row"><label for="x3To" id="x3ToL" translate="no">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="row" id="x3RotF"><label for="x3Rot">Nombre de la operación</label><input id="x3Rot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <p id="x3Da" class="hint"></p>
-  <p class="hint">Las medidas van desde el plano del croquis. Admiten variables que estén antes de la ventana, por ejemplo 2*D.</p>
+  <p class="hint" id="x3Nota" translate="no">Las medidas van desde el plano del croquis. Admiten variables que estén antes de la ventana, por ejemplo 2*D.</p>
   <p id="x3Err" class="hint" style="color:#dc2626"></p>
   <div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3Edit" type="button">Dibujar croquis</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aceptar</button></div>
 </form></dialog>

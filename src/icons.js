@@ -135,6 +135,8 @@ const custom = {
   // linea de punto medio: crece igual a ambos lados del punto inicial
   'act-r': S('<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 3v4h-4"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>'),
   'act-l': S('<path d="M4 18 19 6"/><path d="M10 6h9v9"/><path d="M3 21h6"/>'),
+  // un perfil y su eje, con la flecha del giro
+  revolve: S('<path d="M12 2v20" stroke-dasharray="3 2" opacity=".6"/><path d="M14.5 7h5v10h-5z"/><path d="M9.5 8.2C6 8.8 3.5 10.2 3.5 12c0 2 3 3.6 7 3.9"/><path d="M8 13.3l2.7 2.6L8 18.4"/>'),
   extrude: S('<path d="M4 15l8-3.5 8 3.5-8 3.5z"/><path d="M4 15v3l8 3.5 8-3.5v-3"/><path d="M12 11.5V2.5M8.5 6L12 2.5 15.5 6"/>'),
   win3d: S('<rect x="2.5" y="3.5" width="19" height="17" rx="1.5"/><path d="M12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z"/><path d="M7.5 9.5L12 12l4.5-2.5M12 12v5"/>'),
   table: S('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 4v16M15 4v16"/>'),

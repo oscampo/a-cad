@@ -16,6 +16,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - **Ventana 3D, unir caras**: el cuadro de una cara muestra las vecinas que están en su misma superficie y las une en una.
 - **Ventana 3D, contorno que se toca**: un relleno cuyo contorno se toca a sí mismo en un punto ya se puede extruir, por ejemplo para quitar de una vez las dos esquinas de una punta redonda.
 - **Ventana 3D, redondeos y chaflanes**: desde el cuadro de una arista, **Redondear** o **Chaflán**, con una o varias aristas y una medida que acepta fórmulas. Quedan en el árbol como `Red1` y `Cha1`, y sus caras tienen nombre.
+- **Ventana 3D, revolución**: **Girar…** en un croquis, o **Revolución…** en el botón **3D**, lo gira alrededor de una línea suya o de un eje del croquis, la vuelta completa o una parte, con fórmulas. Puede ser una pieza nueva o unir, restar, intersecar y dividir otra. Queda en el árbol como `Rev1`, y sus caras y aristas tienen nombre.
 - **Ventana 3D, selección**: lo que se elige en el árbol, también un croquis con pieza, se resalta en la ventana aunque quede detrás de la pieza.
 - **Árbol, 3D**: cada ventana 3D aparece con sus croquis y sus piezas, que se eligen, editan y borran desde ahí.
 - **Modelos, varios casos a la vez**: `FEModel` y `femsolve` se pueden escribir en un bloque `%` con `for`, como `S_(i; j): femsolve(m_(i; j))`. `S_(2; 3).W` lee un caso y `S.W` los reúne en una matriz. Las gráficas también aceptan el índice.
