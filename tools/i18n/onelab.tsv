@@ -536,3 +536,36 @@ La superficie termina dentro de la pieza. Alárgala hasta que la atraviese.	The 
 No se pudo saber qué región es cada una.	It was not possible to tell which region is which.
 Una de las caras que se unen ya no está en la pieza.	One of the merged faces is no longer in the part.
 Estas caras no se pueden unir: deben tocarse y estar en la misma superficie.	These faces cannot be merged: they must touch and lie on the same surface.
+Redondear	Round
+Redondeo	Fillet
+Nombre de la operación	Feature name
+Aristas:	Edges:
+Elegir aristas	Choose edges
+Listo	Done
+Toca las aristas	Tap the edges
+Distancia	Distance
+1 arista	1 edge
+{0} aristas	{0} edges
+Las aristas que siguen a una sin formar esquina se incluyen solas. La medida admite variables que estén antes de la ventana.	Edges that continue one without a corner are included automatically. The value accepts variables placed before the window.
+Elige al menos una arista.	Choose at least one edge.
+Escribe el radio.	Type the radius.
+Escribe la distancia.	Type the distance.
+El radio debe ser mayor que cero.	The radius must be greater than zero.
+La distancia debe ser mayor que cero.	The distance must be greater than zero.
+La medida debe ser mayor que cero.	The value must be greater than zero.
+Esta operación no tiene aristas.	This feature has no edges.
+Toca una arista de la pieza	Tap an edge of the part
+Las aristas deben ser de la misma pieza:	The edges must belong to the same part:
+Esta operación tendrá otro nombre. ¿Seguir?	This feature will have another name. Continue?
+La hizo {0}.	Made by {0}.
+{0} · Redondeo · {1} · 1 arista	{0} · Fillet · {1} · 1 edge
+{0} · Redondeo · {1} · {2} aristas	{0} · Fillet · {1} · {2} edges
+{0} · Chaflán · {1} · 1 arista	{0} · Chamfer · {1} · 1 edge
+{0} · Chaflán · {1} · {2} aristas	{0} · Chamfer · {1} · {2} edges
+Solo se redondean las aristas de una pieza con volumen.	Only the edges of a part with volume can be rounded.
+Este redondeo no cabe en la pieza. Prueba con un radio menor o con menos aristas.	This fillet does not fit in the part. Try a smaller radius or fewer edges.
+Este chaflán no cabe en la pieza. Prueba con una distancia menor o con menos aristas.	This chamfer does not fit in the part. Try a smaller distance or fewer edges.
+La arista «{0}» ya no está en la pieza.	The edge «{0}» is no longer in the part.
+La arista «{0}» no tiene filo: sus caras ya siguen una a la otra.	The edge «{0}» is not sharp: its faces already continue one into the other.
+Esta arista la hizo una división, que va al final. Por ahora no se puede redondear.	This edge was made by a split, which goes last. It cannot be rounded for now.
+Esta arista la hizo este redondeo o una operación posterior.	This edge was made by this feature or a later one.

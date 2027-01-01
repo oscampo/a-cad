@@ -311,7 +311,7 @@ export function buildTree(doc, { by = 'type', medida = () => null, sinArista = n
   const simNodes = Object.entries(doc.sims || {}).map(([id, c]) => ({ key: `sc:${id}`, act: id, label: `Controlador ${c.name} · ${(c.acts || []).filter((k) => doc.acts?.[k]).map((k) => `${doc.acts[k].kind}${doc.acts[k].n}`).join(', ') || 'sin actuadores'} · hasta ${c.tEnd} s` }));
   const graphs = [...Object.entries(doc.graphs || {}).map(([id, g]) => ({ key: `gr:${id}`, act: id, label: `Gráfica ${id} · ${(g.series || []).join(', ') || 'sin relaciones'}` }))];
   // las ventanas 3D: dentro, sus croquis y sus cuerpos; en cada cuerpo, la operación que lo hace
-  const OPERACION = { join: 'Unir', cut: 'Restar', common: 'Intersecar', split: 'Dividir' };
+  const OPERACION = { join: 'Unir', cut: 'Restar', common: 'Intersecar', split: 'Dividir', fillet: 'Redondeo', chamfer: 'Chaflán' };
   const PL = { frontal: 'frontal', superior: 'superior', lateral: 'lateral' };
   const tris = Object.entries(doc.windows3d || {}).map(([id, v], i) => {
     const m = doc.models3d?.[v.model] ?? { steps: [] }, num = (sid) => m.steps.filter((p) => p.type === 'sketch').findIndex((p) => p.id === sid) + 1;
@@ -323,7 +323,7 @@ export function buildTree(doc, { by = 'type', medida = () => null, sinArista = n
     });
     const regionesDe = (p) => { const r = medida(p.body), ids = Object.keys(r?.regiones ?? {}).sort(); return ids.length ? [{ key: `rs:${id}:${p.id}`, sub: true, label: `Regiones (${ids.length})`, children: ids.map((x) => ({ key: `r3:${id}:${x}`, d3: { w: id, k: 'region', id: x, cuerpo: p.body }, label: etiqueta3d(m, p, x, 'region', r) })) }] : []; };
     const rot = (p, q) => (malo(p.body) === q.id ? '⚠ ' : '') + numeros3d(m, p.body).de.get(q.id).rotulo;
-    const cue = cuerpos3d(m).map((p) => ({ key: `b3:${id}:${p.id}`, d3: { w: id, k: 'cuerpo', id: p.body }, label: p.body, children: [...pasosDe(m, p.body).map((q) => ({ key: `o3:${id}:${q.id}`, d3: q === p ? { w: id, k: 'cuerpo', id: p.body } : { w: id, k: 'paso', id: q.id }, label: q.type === 'merge' ? `${malo(p.body) === q.id ? '⚠ ' : ''}Unir caras · ${q.faces.map((f) => caraCorta(m, p, f)).join(' + ')}` : `${rot(p, q)} · ${OPERACION[q.op] ?? 'Extrusión'} · de ${q.from} a ${q.to} · Croquis ${num(q.sketch)}` })), ...regionesDe(p), ...carasDe(p)] }));
+    const cue = cuerpos3d(m).map((p) => ({ key: `b3:${id}:${p.id}`, d3: { w: id, k: 'cuerpo', id: p.body }, label: p.body, children: [...pasosDe(m, p.body).map((q) => ({ key: `o3:${id}:${q.id}`, d3: q === p ? { w: id, k: 'cuerpo', id: p.body } : { w: id, k: 'paso', id: q.id }, label: q.type === 'merge' ? `${malo(p.body) === q.id ? '⚠ ' : ''}Unir caras · ${q.faces.map((f) => caraCorta(m, p, f)).join(' + ')}` : q.type === 'round' ? `${rot(p, q)} · ${OPERACION[q.op]} · ${q.r} · ${Object.keys(q.edges).length === 1 ? '1 arista' : `${Object.keys(q.edges).length} aristas`}` : `${rot(p, q)} · ${OPERACION[q.op] ?? 'Extrusión'} · de ${q.from} a ${q.to} · Croquis ${num(q.sketch)}` })), ...regionesDe(p), ...carasDe(p)] }));
     return { key: `v3:${id}`, d3: { w: id, k: 'ventana' }, label: `Ventana 3D ${i + 1}`, children: [...cro, ...cue] };
   });
   // contornos: el contorno selecciona todos sus elementos; dentro, sus elementos como enlaces en el orden del recorrido
