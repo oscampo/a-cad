@@ -1,4 +1,4 @@
-<!-- es: fbf53e3ae0 -->
+<!-- es: 42cfa53c29 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -365,7 +365,7 @@ A circle or an arc seen from an inclined plane would be an ellipse, and for now 
 
 **Extrusion…** ![Extrusion](../icons/extrude.svg) gives height to a sketch, along the axis that crosses its plane.
 
-- With a **fill** it makes a solid. An outline inside the fill is a hole. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.
+- With a **fill** it makes a solid. An outline inside the fill is a hole. The outline may touch itself at a point, such as an arc tangent to the opposite side, but not cross itself. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.
 - With **Only the lines** it makes a surface, without volume. The lines must form a single chain, open or closed.
 
 **From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing. A negative value goes to the other side of the plane.

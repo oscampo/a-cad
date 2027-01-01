@@ -364,7 +364,7 @@ Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ah
 
 **Extrusión…** ![Extrusión](icons/extrude.svg) da altura a un croquis, en la dirección del eje que atraviesa su plano.
 
-- Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el cuadro de la extrusión.
+- Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero. El contorno puede tocarse a sí mismo en un punto, como un arco tangente al lado de enfrente, pero no cruzarse. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el cuadro de la extrusión.
 - Con **Solo las líneas** sale una superficie, sin volumen. Las líneas deben formar una sola cadena, abierta o cerrada.
 
 **Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo. Un valor negativo va hacia el otro lado del plano.

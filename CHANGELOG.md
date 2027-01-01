@@ -14,6 +14,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - **Ventana 3D, nombres automáticos**: cada cara y cada arista se llama por la operación que la hizo, como `Ext1.C3` o `Ext2.A1`, y se usa en las fórmulas sin ponerle nombre: `Pieza.Ext1.C3.area`. Los números no cambian al borrar otras. La operación se puede renombrar y las fórmulas la siguen.
 - **Ventana 3D, dividir**: una extrusión puede separar una pieza en regiones, con una pared compartida, o solo marcar un área en una cara. `Pieza.Div1.R1.vol` da el volumen de una región.
 - **Ventana 3D, unir caras**: el cuadro de una cara muestra las vecinas que están en su misma superficie y las une en una.
+- **Ventana 3D, contorno que se toca**: un relleno cuyo contorno se toca a sí mismo en un punto ya se puede extruir, por ejemplo para quitar de una vez las dos esquinas de una punta redonda.
 - **Ventana 3D, selección**: lo que se elige en el árbol, también un croquis con pieza, se resalta en la ventana aunque quede detrás de la pieza.
 - **Árbol, 3D**: cada ventana 3D aparece con sus croquis y sus piezas, que se eligen, editan y borran desde ahí.
 - **Modelos, varios casos a la vez**: `FEModel` y `femsolve` se pueden escribir en un bloque `%` con `for`, como `S_(i; j): femsolve(m_(i; j))`. `S_(2; 3).W` lee un caso y `S.W` los reúne en una matriz. Las gráficas también aceptan el índice.
