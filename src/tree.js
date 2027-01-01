@@ -1,5 +1,5 @@
 // Arbol de elementos del documento (sin DOM): cada elemento con sus puntos y sus relaciones.
-import { cuerpos3d, caras3d, etiqueta3d, bordeDe, caraTxt } from './modelo3d.js';
+import { cuerpos3d, pasosDe, caraCorta, caras3d, etiqueta3d, caraTxt, numeros3d, conMemo } from './modelo3d.js';
 import { baseDe } from './solido.js';
 import { dist } from './geom.js';
 import { conRefs, conTag, ctrMembers, ctrName, grpMembers, grpLeaves, grpName } from './model.js';
@@ -176,7 +176,8 @@ export function ctrState(doc, id) {
 //   en los demas es un enlace y en «Puntos» solo quedan los sueltos, que no son de nadie.
 // Con { by: 'layer' } el primer nivel son las capas («Sin capa» al final) y dentro de cada una los mismos grupos por tipo;
 // contornos, relaciones, actuadores, graficas y trazados no tienen capa y van despues. Un punto con dueño sigue a su elemento.
-export function buildTree(doc, { by = 'type', medida = () => null, sinArista = new Set() } = {}) { // medida(cuerpo): los números de una pieza 3D, con sus caras
+export function buildTree(doc, { by = 'type', medida = () => null, sinArista = new Set(), malo = () => null } = {}) { // malo(cuerpo): el paso que no se pudo hacer
+  // medida(cuerpo): los números de una pieza 3D, con sus caras
   const compact = (a) => a.filter(Boolean);
   const group = (key, label, items) => ({ key, label: `${label} (${items.length})`, group: true, children: items });
   // Grupos (model.js, doc.grps): una jerarquia. En el arbol por tipo sus hijos cuelgan de ellos (una cosa, un lugar) y salen de su lista; en el de capas siguen
@@ -310,16 +311,19 @@ export function buildTree(doc, { by = 'type', medida = () => null, sinArista = n
   const simNodes = Object.entries(doc.sims || {}).map(([id, c]) => ({ key: `sc:${id}`, act: id, label: `Controlador ${c.name} · ${(c.acts || []).filter((k) => doc.acts?.[k]).map((k) => `${doc.acts[k].kind}${doc.acts[k].n}`).join(', ') || 'sin actuadores'} · hasta ${c.tEnd} s` }));
   const graphs = [...Object.entries(doc.graphs || {}).map(([id, g]) => ({ key: `gr:${id}`, act: id, label: `Gráfica ${id} · ${(g.series || []).join(', ') || 'sin relaciones'}` }))];
   // las ventanas 3D: dentro, sus croquis y sus cuerpos; en cada cuerpo, la operación que lo hace
+  const OPERACION = { join: 'Unir', cut: 'Restar', common: 'Intersecar', split: 'Dividir' };
   const PL = { frontal: 'frontal', superior: 'superior', lateral: 'lateral' };
   const tris = Object.entries(doc.windows3d || {}).map(([id, v], i) => {
     const m = doc.models3d?.[v.model] ?? { steps: [] }, num = (sid) => m.steps.filter((p) => p.type === 'sketch').findIndex((p) => p.id === sid) + 1;
     const cro = m.steps.filter((p) => p.type === 'sketch').map((p) => ({ key: `c3:${id}:${p.id}`, d3: { w: id, k: 'croquis', id: p.id }, label: `Croquis ${num(p.id)} · ${p.plane.face ? caraTxt(m, p.plane) : PL[baseDe(p.plane)] ?? 'otro plano'}${sinArista.has(`${v.model} ${p.id}`) ? ' ⚠' : ''}` }));
-    const carasDe = (p) => { // cada cara, con las aristas de su borde: una arista está en sus dos caras
-      const cs = caras3d(m, p, medida(p.body)), et = (x, k) => etiqueta3d(m, p, x.id, k), lado = (c) => cs.find((x) => x.id === c);
-      return cs.length ? [{ key: `cs:${id}:${p.id}`, sub: true, label: `Caras (${cs.length})`, children: cs.map((c) => ({ key: `f3:${id}:${c.id}`, d3: { w: id, k: 'cara', id: c.id, cuerpo: p.body }, label: et(c, 'cara'),
-        children: c.aristas.map((a) => ({ key: `e3:${id}:${c.id}:${a.id}`, d3: { w: id, k: 'arista', id: a.id, cuerpo: p.body }, label: a.nombre ? `Arista ${a.nombre}` : a.con && lado(a.con) ? `Arista con ${lado(a.con).nombre ?? a.con.split('.')[1]}` : bordeDe(a.id) ?? 'Arista libre' })) })) }] : [];
-    };
-    const cue = cuerpos3d(m).map((p) => ({ key: `b3:${id}:${p.id}`, d3: { w: id, k: 'cuerpo', id: p.body }, label: p.body, children: [{ key: `o3:${id}:${p.id}`, d3: { w: id, k: 'cuerpo', id: p.body }, label: `Extrusión · de ${p.from} a ${p.to} · Croquis ${num(p.sketch)}` }, ...carasDe(p)] }));
+    const carasDe = (p) => conMemo(() => { // cada cara, con las aristas de su borde: una arista está en sus dos caras
+      const r = medida(p.body), cs = caras3d(m, p, r), con = (c) => cs.find((x) => x.id === c)?.nombre ?? caraCorta(m, p, c);
+      return cs.length ? [{ key: `cs:${id}:${p.id}`, sub: true, label: `Caras (${cs.length})`, children: cs.map((c) => ({ key: `f3:${id}:${c.id}`, d3: { w: id, k: 'cara', id: c.id, cuerpo: p.body }, label: etiqueta3d(m, p, c.id, 'cara', r),
+        children: c.aristas.map((a) => ({ key: `e3:${id}:${c.id}:${a.id}`, d3: { w: id, k: 'arista', id: a.id, cuerpo: p.body }, label: etiqueta3d(m, p, a.id, 'arista', r) + (a.con ? ` · con ${con(a.con)}` : ' · borde') })) })) }] : [];
+    });
+    const regionesDe = (p) => { const r = medida(p.body), ids = Object.keys(r?.regiones ?? {}).sort(); return ids.length ? [{ key: `rs:${id}:${p.id}`, sub: true, label: `Regiones (${ids.length})`, children: ids.map((x) => ({ key: `r3:${id}:${x}`, d3: { w: id, k: 'region', id: x, cuerpo: p.body }, label: etiqueta3d(m, p, x, 'region', r) })) }] : []; };
+    const rot = (p, q) => (malo(p.body) === q.id ? '⚠ ' : '') + numeros3d(m, p.body).de.get(q.id).rotulo;
+    const cue = cuerpos3d(m).map((p) => ({ key: `b3:${id}:${p.id}`, d3: { w: id, k: 'cuerpo', id: p.body }, label: p.body, children: [...pasosDe(m, p.body).map((q) => ({ key: `o3:${id}:${q.id}`, d3: q === p ? { w: id, k: 'cuerpo', id: p.body } : { w: id, k: 'paso', id: q.id }, label: q.type === 'merge' ? `${malo(p.body) === q.id ? '⚠ ' : ''}Unir caras · ${q.faces.map((f) => caraCorta(m, p, f)).join(' + ')}` : `${rot(p, q)} · ${OPERACION[q.op] ?? 'Extrusión'} · de ${q.from} a ${q.to} · Croquis ${num(q.sketch)}` })), ...regionesDe(p), ...carasDe(p)] }));
     return { key: `v3:${id}`, d3: { w: id, k: 'ventana' }, label: `Ventana 3D ${i + 1}`, children: [...cro, ...cue] };
   });
   // contornos: el contorno selecciona todos sus elementos; dentro, sus elementos como enlaces en el orden del recorrido

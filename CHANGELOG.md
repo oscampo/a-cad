@@ -10,6 +10,11 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - **Ventana 3D, caras y aristas**: la pieza se ve con sus aristas. Un toque elige una cara o una arista y otro abre su cuadro, con su medida y su nombre. El nombre viene de la línea o del punto del croquis, y los extremos son `base` y `top`. `Pieza.Tejido.area` y `Pieza.Filo.L` se usan en las fórmulas.
 - **Ventana 3D, croquis sobre una cara**: **Dibujar aquí**, en el cuadro de una cara plana, empieza un croquis en ella. El croquis va con la cara cuando la pieza cambia, también si está inclinada.
 - **Ventana 3D, aristas como referencia**: dentro de un croquis, las aristas de las piezas anteriores son líneas fijas. Sirven para acotar y para relaciones como tangente o perpendicular, y el croquis las sigue cuando la pieza cambia. Las de la cara en la que se dibuja se distinguen de las que están detrás.
+- **Ventana 3D, unir, restar e intersecar**: una extrusión puede ser una pieza nueva o agregarle material a otra, quitárselo o dejar solo lo común. La pieza conserva su nombre, sus caras y sus fórmulas; las caras que quedan al mismo nivel se juntan en una, y cada operación se edita o se borra desde el árbol.
+- **Ventana 3D, nombres automáticos**: cada cara y cada arista se llama por la operación que la hizo, como `Ext1.C3` o `Ext2.A1`, y se usa en las fórmulas sin ponerle nombre: `Pieza.Ext1.C3.area`. Los números no cambian al borrar otras. La operación se puede renombrar y las fórmulas la siguen.
+- **Ventana 3D, dividir**: una extrusión puede separar una pieza en regiones, con una pared compartida, o solo marcar un área en una cara. `Pieza.Div1.R1.vol` da el volumen de una región.
+- **Ventana 3D, unir caras**: el cuadro de una cara muestra las vecinas que están en su misma superficie y las une en una.
+- **Ventana 3D, contorno que se toca**: un relleno cuyo contorno se toca a sí mismo en un punto ya se puede extruir, por ejemplo para quitar de una vez las dos esquinas de una punta redonda.
 - **Ventana 3D, selección**: lo que se elige en el árbol, también un croquis con pieza, se resalta en la ventana aunque quede detrás de la pieza.
 - **Árbol, 3D**: cada ventana 3D aparece con sus croquis y sus piezas, que se eligen, editan y borran desde ahí.
 - **Modelos, varios casos a la vez**: `FEModel` y `femsolve` se pueden escribir en un bloque `%` con `for`, como `S_(i; j): femsolve(m_(i; j))`. `S_(2; 3).W` lee un caso y `S.W` los reúne en una matriz. Las gráficas también aceptan el índice.
@@ -123,6 +128,8 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - Cálculo: **`gamma(…)` con paréntesis ahora es la función Gamma**, aunque haya una variable `γ` definida. Antes se leía como la letra γ por lo que sigue (`gamma(2)` con γ=3 daba 6, una multiplicación). La letra sola (`gamma`, `γ`) sigue siendo una variable, y `γ(2)` sigue multiplicando.
 
 ### Corregido
+- **Recortar, líneas tangentes**: un arco o un círculo que toca una línea sin cruzarla ahora la corta en ese punto. Antes podía borrarse la línea entera.
+- **Ventana 3D, líneas sobre una arista**: al tocar una línea dibujada encima de una arista se elige la línea. Antes se elegía la arista y no se podía recortar ni dividir.
 - **Ventana 3D, superficies**: una línea constructiva del croquis ya no entra en la extrusión con **Solo las líneas**.
 - **Variables, renombrar**: una fórmula con un nombre de dos puntos, como `o.q.k`, ya sigue a las otras variables que se renombran. Antes se quedaba con el nombre viejo sin avisar.
 - **Modelos, cambiar lo que se pide**: al quitar un resultado de `FEModel`, una fórmula que lo leía daba un error interno. Ahora dice qué falta.

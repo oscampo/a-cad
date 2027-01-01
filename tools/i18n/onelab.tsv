@@ -457,23 +457,17 @@ Solo las líneas	Only the lines
 Escribe hasta dónde llega la extrusión.	Enter how far the extrusion goes.
 Sin relleno, las líneas del croquis deben formar una sola cadena.	Without a fill, the lines of the sketch must form a single chain.
 El croquis no tiene líneas para extruir.	The sketch has no lines to extrude.
-Extrusión · de {0} a {1} · Croquis {2}	Extrusion · from {0} to {1} · Sketch {2}
 El relleno de esta extrusión ya no está en el croquis. Elige su perfil.	The fill of this extrusion is no longer in the sketch. Choose its profile.
 Cara	Face
 Arista	Edge
 Editar pieza	Edit part
 Caras ({0})	Faces ({0})
-Cara de {0}	Face of {0}
 Arista {0}	Edge {0}
-Arista con {0}	Edge with {0}
-Arista entre {0} y {1}	Edge between {0} and {1}
-Arista libre	Free edge
 toca otra vez para ver	tap again to see it
 Longitud	Length
 en {0} partes	in {0} pieces
-Sale de {0} en el croquis {1} y lleva su nombre.	It comes from {0} in sketch {1} and takes its name.
-Sale del punto {0} en el croquis {1} y lleva su nombre.	It comes from point {0} in sketch {1} and takes its name.
-Es uno de los extremos de la extrusión.	It is one of the ends of the extrusion.
+Sale de {0} en el croquis {1}: el nombre que pongas es para los dos.	It comes from {0} in sketch {1}: the name you give is for both.
+Sale del punto {0} en el croquis {1}: el nombre que pongas es para los dos.	It comes from point {0} in sketch {1}: the name you give is for both.
 Con un nombre, su medida se puede usar en las fórmulas.	With a name, its measure can be used in formulas.
 ¿Quitar el nombre de todos modos?	Remove the name anyway?
 Las caras y las aristas son parte de la pieza. Para borrarla, elígela en el árbol.	Faces and edges belong to the part. To delete the part, select it in the tree.
@@ -497,4 +491,48 @@ Es una arista de otra pieza: aquí queda fija. Sirve para acotar y relacionar, y
 Este croquis usa una arista que ya no está en la pieza. Quedó en rojo, donde estaba	This sketch uses an edge that is no longer in the part. It is shown in red, where it was
 Un croquis usa una arista que ya no está en la pieza.	A sketch uses an edge that is no longer in the part.
 Este croquis usa una arista de una pieza que sale de él mismo.	This sketch uses an edge of a part that comes from the sketch itself.
-Borde en {0}	Rim at {0}
+Operación	Operation
+Pieza nueva	New part
+Unir a una pieza	Join to a part
+Restar de una pieza	Subtract from a part
+Intersecar con una pieza	Intersect with a part
+Unir	Join
+Restar	Subtract
+Intersecar	Intersect
+Le agrega material a la pieza.	Adds material to the part.
+Le quita material a la pieza. En un croquis sobre una cara, un valor negativo entra en ella.	Removes material from the part. In a sketch on a face, a negative value goes into it.
+De la pieza queda solo lo que tiene en común con esta extrusión.	The part keeps only what it shares with this extrusion.
+Esa pieza dejará de existir por separado. ¿Seguir?	That part will no longer exist on its own. Continue?
+Esta operación no le quita nada a la pieza. Revisa hacia qué lado va.	This operation removes nothing from the part. Check which way it goes.
+Esta operación no toca la pieza. Revisa hacia qué lado va.	This operation does not touch the part. Check which way it goes.
+La pieza de esta operación ya no está.	The part of this operation is no longer there.
+Cara {0}	Face {0}
+Arista {0} · con {1}	Edge {0} · with {1}
+Arista {0} · borde	Edge {0} · rim
+Es uno de los extremos de {0}, con el croquis {1}.	It is one of the ends of {0}, with sketch {1}.
+Entre {0} y {1}.	Between {0} and {1}.
+Es un borde de la superficie.	It is a rim of the surface.
+Nombre de la operación	Operation name
+«{0}» es un nombre automático: usa otro.	“{0}” is an automatic name: use another.
+Otra parte de la pieza se llama «{0}»: usa otro nombre.	Another item of the part is named “{0}”: use another name.
+Esta operación tendrá otro número en la otra pieza. ¿Seguir?	This operation will have another number in the other part. Continue?
+«{0}» no tiene lo que pide «{1}». Si es una cara o una arista, ya no está en la pieza.	“{0}” does not have what “{1}” asks for. If it is a face or an edge, it is no longer in the part.
+{0} · {1} · de {2} a {3} · Croquis {4}	{0} · {1} · from {2} to {3} · Sketch {4}
+Dividir una pieza	Split a part
+Dividir	Split
+Separa la pieza en regiones, sin quitarle material. Si solo llega a tocar una cara, divide esa cara.	Separates the part into regions, without removing material. If it only touches a face, it divides that face.
+Unir caras	Merge faces
+Unir caras · {0}	Merge faces · {0}
+⚠ Unir caras · {0}	⚠ Merge faces · {0}
+Región	Region
+Región {0}	Region {0}
+Regiones ({0})	Regions ({0})
+Caras vecinas en la misma superficie:	Neighbouring faces on the same surface:
+Marca al menos una cara para unirla con esta.	Tick at least one face to merge with this one.
+Para separarlas, borra esta operación en el árbol.	To separate them, delete this operation in the tree.
+Es la parte de {0} que separó {1}.	It is the part of {0} that {1} separated.
+Esta operación no divide nada. Revisa hacia qué lado va.	This operation does not split anything. Check which side it goes to.
+La superficie termina dentro de la pieza. Alárgala hasta que la atraviese.	The surface ends inside the part. Extend it until it goes through.
+No se pudo saber qué región es cada una.	It was not possible to tell which region is which.
+Una de las caras que se unen ya no está en la pieza.	One of the merged faces is no longer in the part.
+Estas caras no se pueden unir: deben tocarse y estar en la misma superficie.	These faces cannot be merged: they must touch and lie on the same surface.

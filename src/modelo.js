@@ -108,6 +108,7 @@ export function modelHint(name, expr, cur) {
   if (INI.test(expr) || /^\s*femsolve\s*\(/.test(expr)) return null;
   const sueltos = String(expr).replace(/\.\s*[\p{L}_][\p{L}\p{N}_{}]*(?:\([^()]*\))?/gu, ' '); // «S.u(B)» lee un resultado: no usa la incógnita u
   for (const t of sueltos.match(/[\p{L}_][\p{L}\p{N}_]*/gu) || []) for (const n of [t, t.replace(/_[xy]$/, '')]) {
+    if (own(cur, n) && cur[n].gen?.cls === 'Body') return `«${n}» no tiene lo que pide «${String(expr).trim()}». Si es una cara o una arista, ya no está en la pieza.`;
     if (own(cur, n) && cur[n].gen?.nat && cur[n].gen.cls !== 'FEModel') return `«${n}» todavía no tiene un valor. Una fórmula con ella se define con dos veces «:», así: ${name}::${String(expr).trim()}`;
   }
   return null;

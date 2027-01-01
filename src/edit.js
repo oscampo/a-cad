@@ -76,6 +76,18 @@ export function circleHits(doc, C, r, o) {
   return polylineCircle(splinePolyline(doc, doc.splines[o.id], 24), C, r);
 }
 
+// Toques que los cruces exactos no dan, o dan según el último decimal: los extremos de o que caen sobre el elemento, y el punto donde una recta es tangente a un
+// circulo o a un arco. sobre(p): el punto del elemento mas cercano a p. AB: el elemento, si es un segmento
+function touches(doc, o, sobre, AB = null) {
+  const e = o.k === 'ln' ? doc.lines[o.id] : o.k === 'ar' ? doc.arcs[o.id] : o.k === 'ci' ? doc.circles[o.id] : null; if (!e) return [];
+  const out = o.k === 'ci' ? [] : [doc.pts[e.a], doc.pts[e.b]].filter((p) => dist(p, sobre(p)) <= TOL);
+  if (AB && o.k !== 'ln') {
+    const C = doc.pts[e.c], [A, B] = AB, L = dist(A, B), t = ((C.x - A.x) * (B.x - A.x) + (C.y - A.y) * (B.y - A.y)) / (L * L), p = { x: A.x + t * (B.x - A.x), y: A.y + t * (B.y - A.y) };
+    if (Math.abs(dist(p, C) - e.r) <= 1e-6 && (o.k === 'ci' || (() => { const g = arcOf(doc, e); return inSweep(C, g.a0, g.sweep, p, TOL / Math.max(e.r, 1e-9)); })())) out.push(p);
+  }
+  return out;
+}
+
 // Puntos de corte interiores de un segmento, arco o circulo con el resto del dibujo, ordenados por parametro
 // (fraccion 0..1 en el segmento, angulo desde el inicio en arcos, angulo absoluto en circulos).
 export function cutsOf(doc, kind, id) {
@@ -85,7 +97,7 @@ export function cutsOf(doc, kind, id) {
     const l = doc.lines[id], A = doc.pts[l.a], B = doc.pts[l.b];
     scale = dist(A, B); total = 1;
     if (scale < 1e-9) return { cuts: [], scale, total };
-    for (const o of others(doc, id)) for (const p of lineHits(doc, A, B, o)) {
+    for (const o of others(doc, id)) for (const p of [...touches(doc, o, (q) => closestOnSeg(q, A, B), [A, B]), ...lineHits(doc, A, B, o)]) {
       const s = ((p.x - A.x) * (B.x - A.x) + (p.y - A.y) * (B.y - A.y)) / (scale * scale);
       if (s * scale > TOL && (1 - s) * scale > TOL) raw.push({ s, x: p.x, y: p.y, via: o });
     }
@@ -96,7 +108,7 @@ export function cutsOf(doc, kind, id) {
     total = TAU;
     if (kind === 'ar') { const g = arcOf(doc, o); a0 = g.a0; total = g.sweep; }
     base = a0;
-    for (const q of others(doc, id)) for (const p of circleHits(doc, C, o.r, q)) {
+    for (const q of others(doc, id)) for (const p of [...touches(doc, q, (w) => { const d = dist(w, C) || 1; return { x: C.x + ((w.x - C.x) * o.r) / d, y: C.y + ((w.y - C.y) * o.r) / d }; }), ...circleHits(doc, C, o.r, q)]) {
       const s = angleFrom(C, a0, p);
       if (kind === 'ar' && (s * scale <= TOL || (total - s) * scale <= TOL || s > total)) continue;
       raw.push({ s, x: p.x, y: p.y, via: q });

@@ -1469,7 +1469,7 @@ function inGenArgs(toks) {
 // «rect.pto2.x»: tras un nombre de un miembro (rect.pto2) puede venir «.propiedad»; se toma junto si esa variable existe (o, al leer sin valores, si es una de las conocidas).
 function memberProp(full, src, at, vars, loose) {
   const pm = /^\.([A-Za-zα-ωΑ-ΩϑϕϖɛáéíóúüñÁÉÍÓÚÜÑ]\w*)/.exec(src.slice(at));
-  if (pm && (loose ? /^(x|y|L|len|ang|r|d)$/.test(pm[1]) : vars && Object.prototype.hasOwnProperty.call(vars, full + '.' + pm[1]))) return { name: full + '.' + pm[1], ext: pm[0].length };
+  if (pm && (loose ? /^(x|y|L|len|ang|r|d)$/.test(pm[1]) : vars && Object.prototype.hasOwnProperty.call(vars, full + '.' + pm[1]))) { const mas = loose ? { name: full + '.' + pm[1], ext: 0 } : memberProp(full + '.' + pm[1], src, at + pm[0].length, vars, false); return { name: mas.name, ext: pm[0].length + mas.ext }; } // «Pieza.Ext1.C3.area»
   return { name: full, ext: 0 };
 }
 const genName = (a, fn, what) => { if (typeof a?.str !== 'string' || !a.str.trim()) throw new Error(`${fn}: ${what} es un nombre entre comillas, p. ej. "A"`); return a.str.trim(); };

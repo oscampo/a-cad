@@ -1,4 +1,4 @@
-<!-- es: 3b85f1df19 -->
+<!-- es: 42cfa53c29 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -344,7 +344,7 @@ A flat face also works as a plane: tap it twice and press **Draw here**. The fac
 
 - The sketch goes with its face. If the height of the part changes, the sketch moves with it, and so does whatever comes from it.
 - The point (0, 0) is the origin of the model projected onto the face, not a corner. That keeps the drawing from jumping when the profile changes.
-- An extrusion to a positive value comes out of the part and one to a negative value goes into it. For now it makes another part: it is not joined and does not open a hole.
+- An extrusion to a positive value comes out of the part and one to a negative value goes into it. Use it to add material or open a hole: see [Join, subtract and intersect](#join-subtract-and-intersect).
 - In the plane dialog, **Spacing** moves the sketch away from the face. It accepts formulas.
 - A curved face does not work. If you delete the line the face comes from, the sketch warns you. If you delete the part, the sketches on its faces and whatever comes from them are deleted too.
 
@@ -365,28 +365,75 @@ A circle or an arc seen from an inclined plane would be an ellipse, and for now 
 
 **Extrusion…** ![Extrusion](../icons/extrude.svg) gives height to a sketch, along the axis that crosses its plane.
 
-- With a **fill** it makes a solid. An outline inside the fill is a hole. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.
+- With a **fill** it makes a solid. An outline inside the fill is a hole. The outline may touch itself at a point, such as an arc tangent to the opposite side, but not cross itself. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.
 - With **Only the lines** it makes a surface, without volume. The lines must form a single chain, open or closed.
 
 **From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing. A negative value goes to the other side of the plane.
 
-A window can have several parts, each with its own name. For now they cannot be joined or subtracted.
+A window can have several parts, each with its own name.
+
+### Join, subtract and intersect
+
+In the extrusion dialog, **Operation** says what to do with it:
+
+- **New part**: it stays separate, with its own name.
+- **Join to a part**: adds material to it. This is what is suggested when the sketch is on a face.
+- **Subtract from a part**: removes material, for a hole, a slot or a pocket. In a sketch on a face, a negative value in **To** goes into the part.
+- **Intersect with a part**: keeps only what the two share.
+
+The part keeps its name, and `$Part.vol=$` gives the volume of the result. In the tree, each operation is under its part, in the order it was made. You can choose it, to see which region of the part came from it, edit it and delete it. You can also change the operation of an extrusion you already made, for example to join two parts. A part that already has operations cannot become a piece of another.
+
+- A face keeps its name even if a hole is opened in it or it is split in two. In that case its area is the sum of the pieces.
+- The faces of an operation can also be named and drawn on, such as the floor of a pocket. Without a name, they show the automatic one, such as `Ext2.C1`.
+- If the operation does not touch the part or removes nothing from it, the window warns you, the tree marks which one it is and you still see the part as it was before. It is almost always going the wrong way.
+- Faces that end up at the same level merge into one. It shows the name of the oldest one and, in formulas, answers to both, with the whole area. Two equal cylinders, one after the other, merge too.
+- If you drew a side as two segments, its two faces stay separate. See [Merge faces](#merge-faces).
+- In a sketch, the reference edges are those of each whole extrusion, even where another operation removed material.
+
+### Split a part
+
+**Split a part**, in **Operation**, separates it into regions without removing material. Use it to give each region a different material, or to mark on a face the area where a load goes.
+
+- If the extrusion goes through the part, there are two regions that share the wall. In the tree they are `Div1.R1`, the one inside the profile, and `Div1.R2`, the one outside. With an open line, `R1` is the one on the left as you follow it.
+- If it only touches a face, or goes in without reaching the other side, that face is divided and there is still one volume. With a fill you do get two regions, because it also separates the bottom.
+- An open line has to cross the part from side to side. If it ends inside, the window warns you: extend it.
+
+`$Part.Div1.R1.vol=$` gives the volume of a region. The volume of the part and its outer area do not change. The piece of a face that stays outside keeps its name, and the one inside gets a new one.
+
+Splits are done at the end, on the part with all its other operations, even if they come earlier in the tree. If you add material later, the extrusion may no longer go through: change **To**.
+
+### Merge faces
+
+When a face has neighbours on its same surface, its box shows them. Tick the ones you want and tap **Merge faces**: they become one, with the name of the oldest, and formulas that use the other still work. For example, the two faces of a side drawn as two segments.
+
+It stays in the tree as an operation. To separate them again, delete it. Two faces separated by the wall of a split cannot be merged: delete the split.
 
 ### Faces and edges
 
 Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name, **Edit part** and, on a flat face, **Draw here**.
 
-The name of a face or an edge comes from the sketch:
+Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, and `Div`, a split. They work in formulas, after the name of the part:
+
+| Formula | What it gives |
+|---|---|
+| `$Part.Ext1.C3.area=$` | The area of a face |
+| `$Part.Ext2.top.area=$` | The area of an end |
+| `$Part.Ext2.A1.L=$` | The length of an edge |
+| `$Part.Div1.R1.vol=$` | The volume of a region |
+
+The numbers do not change when you delete other faces or operations, and they are not used again. In the extrusion dialog, **Operation name** changes `Ext2` to another, such as `Support`, and formulas follow. An edge between two operations belongs to the most recent one.
+
+For a shorter name, give it one. It comes from the sketch:
 
 | In the sketch | In the part | Example |
 |---|---|---|
 | A line named `Tissue` | The face that line sweeps | `$Part.Tissue.area=$` |
 | A point named `Rim` | The edge that point sweeps | `$Part.Rim.L=$` |
-| The fill | The end faces, `base` and `top` | `$Part.top.area=$` |
+| The fill | The end faces, `base` and `top`. Those of an operation also need its name, as in `Part.Ext2.top` | `$Part.top.area=$` |
 
-`base` is the face at **From** and `top`, the face at **To**. You can rename them, and also name the edge between two faces. Changing the name in the box changes the one of the line or point in the sketch, and formulas follow. Only named ones can be used in formulas, and two in the same part cannot share a name.
+`base` is the face at **From** and `top`, the face at **To**. You can rename them, and also name the edge between two faces. Changing the name in the box changes the one of the line or point in the sketch, and formulas follow. Two in the same part cannot share a name.
 
-The name survives changes in size. If you delete the line and draw another, the new face does not have it.
+The name survives changes in size. If you delete the line and draw another, the new face does not have it, and its automatic number is different too. A formula that used the previous one warns you.
 
 ### The volume on the sheet
 
