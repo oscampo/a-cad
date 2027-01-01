@@ -3,10 +3,11 @@
 // modelo3d.js no lo importa y los workers de las gráficas reciben las piezas ya medidas.
 import { settle, conExternas } from './params.js';
 import { solve } from './solver.js';
-import { usaResolver, formulasCroquis, pasoNuevo } from './modelo3d.js';
+import { usaResolver, formulasCroquis, pasoNuevo, arribaDe, cara3d, esTrazo } from './modelo3d.js';
 import { newDoc, addPoint, arcOf, isHidden, splinePolyline, ellipsePolyline } from './model.js';
 import { ID_LIKE, setNames } from './names.js';
 import { elementNames } from './geo.js';
+import { aristasDe } from './aristas3d.js';
 import { mmuOf } from './lenui.js';
 import { unitsVersion } from './units.js';
 import { PLANOS, baseDe } from './solido.js';
@@ -28,7 +29,7 @@ export function externasDe(vars) {
 const hechos = new Map(), TOPE = 40;
 // El croquis con las medidas que dan hoy las variables de la hoja. Lanza un error si no hay solución
 export function resuelveCroquis(hoja, croquis, vars) {
-  const formulas = formulasCroquis(croquis); if (!formulas.length) return croquis;
+  const formulas = formulasCroquis(croquis); if (!formulas.length && !aristasDe(croquis).length) return croquis;
   // solo entran las que nombra: con todas, cada cambio de la hoja lo volvería a resolver. Una que ya no existe da su error
   const palabras = new Set(formulas.join(' ').match(/\p{L}[\p{L}\p{N}]*/gu) ?? []);
   const usadas = Object.entries(externasDe(vars)).filter(([n]) => palabras.has(/^\p{L}[\p{L}\p{N}]*/u.exec(n)?.[0]));
@@ -51,16 +52,18 @@ usaResolver(resuelveCroquis);
 export const BASES = { frontal: { fija: 'z', en: 2, ejes: [['x', 1], ['y', 1]] }, superior: { fija: 'y', en: 1, ejes: [['x', 1], ['z', -1]] }, lateral: { fija: 'x', en: 0, ejes: [['z', -1], ['y', 1]] } };
 export { baseDe };
 export function planoDe(base, distancia = '0') { const origin = ['0', '0', '0']; origin[BASES[base].en] = distancia; return { origin, x: [...PLANOS[base].x], y: [...PLANOS[base].y] }; }
-export const distanciaDe = (plano) => plano.origin[BASES[baseDe(plano)]?.en ?? 2];
+export const distanciaDe = (plano) => (plano.face ? plano.offset ?? '0' : plano.origin[BASES[baseDe(plano)]?.en ?? 2]);
 
 // El número con que se muestra: su lugar entre los croquis del modelo
 export const numeroDe = (modelo, id) => modelo.steps.filter((p) => p.type === 'sketch').findIndex((p) => p.id === id) + 1;
-// Un croquis vacío, con su origen como punto fijo. Devuelve su id
+// El plano de un croquis nuevo en una cara de un cuerpo. Da un error si la cara es curva
+export const planoEnCara = (hoja, modelo, paso, id, vars) => ({ face: id, on: paso.id, up: arribaDe(cara3d(hoja, modelo, paso, id, vars).n), offset: '0' });
+// Un croquis vacío, con su origen como punto fijo. base: uno de los tres planos, o el plano mismo. Devuelve su id
 export function agregaCroquis(hoja, modelo, base, distancia) {
   const id = pasoNuevo(modelo);
   const d = conAjustes({ ...newDoc(), ...(hoja.mmu ? { mmu: hoja.mmu } : {}) }, hoja);
   d.pts[addPoint(d, 0, 0)].fixed = true;
-  modelo.steps.push({ id, type: 'sketch', plane: planoDe(base, distancia), doc: d });
+  modelo.steps.push({ id, type: 'sketch', plane: typeof base === 'string' ? planoDe(base, distancia) : base, doc: d });
   return id;
 }
 // Pone en el modelo un croquis editado. Si se borró el relleno de una pieza, la pieza sigue a uno creado en esta edición: el del mismo contorno o, si solo
@@ -79,7 +82,7 @@ export function poneCroquis(modelo, id, croquis) {
 export function curvasDe(croquis, { o, x, y }) {
   const k = mmuOf(croquis), P = (i) => croquis.pts[i], out = [];
   const arco = (c, r, a0, w) => { const n = Math.max(8, Math.ceil(Math.abs(w) / (Math.PI / 36))); return Array.from({ length: n + 1 }, (_, i) => ({ x: c.x + r * Math.cos(a0 + w * i / n), y: c.y + r * Math.sin(a0 + w * i / n) })); };
-  const cada = (col, f) => { for (const e of Object.values(croquis[col] ?? {})) if (!e.cons && !isHidden(croquis, e)) out.push(f(e)); };
+  const cada = (col, f) => { for (const e of Object.values(croquis[col] ?? {})) if (esTrazo(e) && !isHidden(croquis, e)) out.push(f(e)); };
   cada('lines', (l) => [P(l.a), P(l.b)]);
   cada('circles', (c) => arco(P(c.c), c.r, 0, 2 * Math.PI));
   cada('arcs', (a) => { const { a0, sweep } = arcOf(croquis, a); return arco(P(a.c), a.r, a0, sweep); });

@@ -316,7 +316,7 @@ Primero selecciona la ventana, con un toque.
 - **Acercar**: con dos dedos dentro de la ventana, o con la rueda. Con dos dedos también se corre la pieza.
 - **Mover**: arrastra la tira de arriba.
 - **Cambiar el tamaño**: arrastra una esquina o un lado.
-- **Elegir**: toca un plano, un croquis, una cara o una arista. Otro toque lo abre. La pieza completa se elige en el árbol. **Borrar** quita el croquis o la pieza elegidos.
+- **Elegir**: toca un plano, un croquis, una cara o una arista. Otro toque lo abre. La pieza completa se elige en el árbol. Lo elegido se ve en naranja, y con el trazo «Oculta» lo que queda detrás de la pieza. **Borrar** quita el croquis o la pieza elegidos.
 - **Propiedades**: con doble toque en la tira ves todo lo que contiene, empiezas un croquis en un plano paralelo, ajustas la vista o eliminas la ventana.
 
 Los planos se ven cuando la ventana está seleccionada o vacía. **Mostrar siempre los planos** los deja fijos, también al imprimir.
@@ -337,6 +337,29 @@ Las cotas del croquis aceptan variables de la hoja, como `2*D`, si están antes 
 
 Cada plano se puede correr: `y = 20` pone el croquis del plano superior a esa altura. También acepta fórmulas.
 
+### Croquis sobre una cara
+
+Una cara plana también sirve de plano: tócala dos veces y pulsa **Dibujar aquí**. La cara se ve al fondo del croquis, con las aristas de la pieza.
+
+- El croquis va con su cara. Si cambia la altura de la pieza, el croquis sube o baja con ella, y también lo que salga de él.
+- El punto (0, 0) es el origen del modelo proyectado sobre la cara, no una esquina. Por eso el dibujo no salta cuando cambia el perfil.
+- Una extrusión hacia un valor positivo sale de la pieza y una hacia uno negativo entra en ella. Por ahora da otra pieza: no se une ni abre un agujero.
+- En el cuadro del plano, **Separación** aleja el croquis de la cara. Acepta fórmulas.
+- Una cara curva no sirve. Si borras la línea de la que sale la cara, el croquis avisa. Si borras la pieza, se borran también los croquis de sus caras y lo que salga de ellos.
+
+### Aristas de otras piezas
+
+Al dibujar un croquis, las aristas, los vértices y los centros de las piezas anteriores ya están en él como líneas y puntos fijos. Se usan como cualquier otra línea: tócala para acotar hasta ella, o elígela con lo que dibujas y pon una relación, como tangente o perpendicular.
+
+- Las de la cara en la que dibujas se ven en verde azulado, con línea llena. Las que están detrás se ven tenues y con el trazo «Oculta», y un toque prefiere las de la cara.
+- Las que usas se ven en violeta. Solo esas quedan en el croquis.
+- No se pueden mover, borrar ni cambiar de tamaño: siempre se mueve lo que dibujas. Se cambian en su pieza, y el croquis las sigue.
+- Un croquis ve las piezas que se hicieron antes que él.
+- Un relleno puede usarlas como borde. Una extrusión con **Solo las líneas** no las toma.
+- Si una arista que usas deja de existir, el croquis conserva su último lugar, la muestra en rojo y la ventana avisa.
+
+Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Tampoco un arco visto de canto. Su centro sí, siempre.
+
 ### Extrusión
 
 **Extrusión…** ![Extrusión](icons/extrude.svg) da altura a un croquis, en la dirección del eje que atraviesa su plano.
@@ -350,7 +373,7 @@ Una ventana puede tener varias piezas, cada una con su nombre. Por ahora no se p
 
 ### Caras y aristas
 
-Las caras y las aristas salen de la pieza: se miran, se nombran y se usan en las fórmulas, pero no se mueven ni se borran. Un toque elige la que está bajo el dedo y otro abre su cuadro, con su área o su longitud, su nombre y **Editar pieza**.
+Las caras y las aristas salen de la pieza: se miran, se nombran y se usan en las fórmulas, pero no se mueven ni se borran. Un toque elige la que está bajo el dedo y otro abre su cuadro, con su área o su longitud, su nombre, **Editar pieza** y, en una cara plana, **Dibujar aquí**.
 
 El nombre de una cara o de una arista viene del croquis:
 

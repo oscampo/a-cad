@@ -1,4 +1,4 @@
-<!-- es: 651560b387 -->
+<!-- es: 3b85f1df19 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -317,7 +317,7 @@ First select the window, with a tap.
 - **Zoom**: with two fingers inside the window, or with the wheel. Two fingers also shift the part.
 - **Move**: drag the top strip.
 - **Resize**: drag a corner or a side.
-- **Choose**: tap a plane, a sketch, a face or an edge. Another tap opens it. Choose the whole part in the tree. **Delete** removes the chosen sketch or part.
+- **Choose**: tap a plane, a sketch, a face or an edge. Another tap opens it. Choose the whole part in the tree. What you choose shows in orange, with the Hidden linetype where it is behind the part. **Delete** removes the chosen sketch or part.
 - **Properties**: double-tap the strip to see everything it contains, start a sketch on a parallel plane, fit the view or delete the window.
 
 The planes show when the window is selected or empty. **Always show the planes** keeps them, also when printing.
@@ -338,6 +338,29 @@ The dimensions of the sketch accept variables from the sheet, such as `2*D`, if 
 
 Each plane can be shifted: `y = 20` places a top-plane sketch at that height. It also accepts formulas.
 
+### Sketch on a face
+
+A flat face also works as a plane: tap it twice and press **Draw here**. The face shows behind the sketch, with the edges of the part.
+
+- The sketch goes with its face. If the height of the part changes, the sketch moves with it, and so does whatever comes from it.
+- The point (0, 0) is the origin of the model projected onto the face, not a corner. That keeps the drawing from jumping when the profile changes.
+- An extrusion to a positive value comes out of the part and one to a negative value goes into it. For now it makes another part: it is not joined and does not open a hole.
+- In the plane dialog, **Spacing** moves the sketch away from the face. It accepts formulas.
+- A curved face does not work. If you delete the line the face comes from, the sketch warns you. If you delete the part, the sketches on its faces and whatever comes from them are deleted too.
+
+### Edges of other parts
+
+When you draw a sketch, the edges, corners and centers of earlier parts are already in it as fixed lines and points. Use them like any other line: tap one to dimension to it, or choose it together with what you draw and add a constraint, such as tangent or perpendicular.
+
+- The ones on the face you draw on show as solid teal lines. The ones behind it are faint and use the Hidden linetype, and a tap prefers those on the face.
+- The ones you use show in violet. Only those stay in the sketch.
+- They cannot be moved, deleted or resized: what you draw is always what moves. Change them in their part, and the sketch follows.
+- A sketch sees the parts made before it.
+- A fill can use them as its border. An extrusion with **Only the lines** does not take them.
+- If an edge you use no longer exists, the sketch keeps its last position, shows it in red and the window warns you.
+
+A circle or an arc seen from an inclined plane would be an ellipse, and for now it does not appear. Neither does an arc seen edge-on. Its center always does.
+
 ### Extrusion
 
 **Extrusion…** ![Extrusion](../icons/extrude.svg) gives height to a sketch, along the axis that crosses its plane.
@@ -351,7 +374,7 @@ A window can have several parts, each with its own name. For now they cannot be 
 
 ### Faces and edges
 
-Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name and **Edit part**.
+Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name, **Edit part** and, on a flat face, **Draw here**.
 
 The name of a face or an edge comes from the sketch:
 
