@@ -80,4 +80,17 @@ await t('service worker: sin conexion sirve la copia local, y al activarse borra
   assert.deepEqual([...sw.cacheApi.deleted].sort(), ['ipad-cad-v1', 'otra']);
 });
 
+await t('service worker: el motor y el nucleo 3D se bajan una vez, y al llegar otra version se borra solo la suya', async () => {
+  const store = new Map(), handlers = {}, pedidas = [];
+  const cache = { match: async (r) => store.get(r.url), keys: async () => [...store.keys()].map((url) => ({ url })), put: async (r, x) => { store.set(r.url, x); }, delete: async (r) => store.delete(r.url) };
+  const self = { location: { origin: 'https://x.io' }, addEventListener: (n, f) => { handlers[n] = f; } };
+  vm.runInContext(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), vm.createContext({ self, URL, Promise, caches: { open: async () => cache }, fetch: async (r) => { pedidas.push(r.url); return { ok: true, clone() { return this; } }; } }));
+  const pide = async (url) => { let p; handlers.fetch({ request: { method: 'GET', url }, respondWith: (x) => { p = x; } }); await p; };
+  const n = (h, base = 'https://x.io/a/') => `${base}assets/replicad_single-${h}.wasm`, m = (h) => `https://x.io/a/motor/${h}/gmsh.wasm`;
+  await pide(n('AAAA-_11')); await pide(n('AAAA-_11')); await pide(m('0123456789ab')); await pide(n('AAAA-_11', 'https://x.io/a/preview/r/'));
+  assert.equal(pedidas.length, 3);
+  await pide(n('BBBBBBBB'));
+  assert.deepEqual([...store.keys()].sort(), [n('BBBBBBBB'), m('0123456789ab'), n('AAAA-_11', 'https://x.io/a/preview/r/')].sort());
+});
+
 console.log(`\n${passed} pruebas de actualizacion pasaron`);

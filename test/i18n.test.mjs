@@ -13,6 +13,7 @@ const IGNORE = (s) => /^[\w\s.,:;#\[\]()>*="'%@/&!?{}|+~-]+$/.test(s) && !/[a-z�
   || /^(display|gap|min-|width|flex|position|font|-apple|linear-gradient|conic-gradient|fill=|\s?(font-|text-))/.test(s.trim()) || /(sans-)?serif|cursive|monospace/.test(s) || /px -apple|\{0\}\{1\}px/.test(s)
   || (/A-Za-z/.test(s) && /[\\[\]()?<!*+]/.test(s) && !/[a-záéíóúñ]{4,} [a-záéíóúñ]{3,}/i.test(s)) // trozos de expresiones regulares (los nombres de variables aceptan letras acentuadas: «área», «Año»)
   || /\b(Name|NameOf\w+) [\w{]|Jacobian Jac[VS]?|Print\[|SendToServer|NbViews|Field\[|View\[|Mesh\.\w+ = |CompX\[|Jacobian Vol|Type (Link|Complex);|Evaluate\[|While\[|\$zz_/.test(s) // codigo de GetDP y Gmsh (onelab.js); sus comentarios si se traducen
+  || /gl_Position|gl_FragColor/.test(s) // programas de WebGL (vista3d.js)
   || /^\w+::/.test(s) // ejemplo de formula de un modelo (modelo.js)
   || ['Español','usuario/repositorio', 'main', 'dibujos', 'github_pat_…', '(sin uso en la interfaz)'].includes(s) || s.startsWith('MR1 vs t'); // nombres propios, ejemplos y texto interno
 
