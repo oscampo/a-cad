@@ -1,4 +1,4 @@
-<!-- es: 80df34e7f0 -->
+<!-- es: 8e42bd9231 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -368,7 +368,7 @@ A circle or an arc seen from an inclined plane would be an ellipse, and for now 
 The button opens a panel beside the drawing, or below it on a phone. The panel shows the sketch head-on, so that you can tap what you want to use. Each profile is highlighted and listed under **Profile**. Another tap, or its ×, removes it. If there is only one possible profile, it is already chosen. **Apply** creates the operation and **Cancel** discards it.
 
 - With a **fill** it makes a solid. An outline inside the fill is a hole. The outline may touch itself at a point, such as an arc tangent to the opposite side, but not cross itself. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the panel.
-- With **lines, arcs or circles** it makes a surface, with no volume. One tap takes the whole chain that the line belongs to. To take only one piece, uncheck **Take the whole chain**.
+- With **lines, arcs or circles** it makes a surface, with no volume. One tap takes the whole chain that the line belongs to. To take only one piece, uncheck **Extend selection automatically**.
 - **Create solid** caps the lines, if they close. If they do not, the box is off and the panel says why.
 - You can choose several profiles at once, but all fills or all lines. They make a single part, even if they are apart. The area of `base` and of `top` is the sum of all of them.
 
@@ -400,6 +400,8 @@ A later sketch shows the outline of the part seen from the side, and its circles
 2. In the **3D** button, tap **3D fill…**. The window shows every sketch with its points.
 3. Tap a line. The outline follows itself through the sketches. If an end has more than one way to go, tap the missing lines too.
 4. Press **Apply**.
+
+**Extend selection automatically** is what makes one tap find the whole outline. Uncheck it to choose line by line.
 
 You can also tap the corners one by one, or mix points and lines. Between two that do not touch, the fill adds a straight side, shown dashed. So four points of two sketches already give a warped surface. With points, tap them in the order of the outline.
 

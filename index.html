@@ -537,7 +537,7 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
 <form id="opExt" hidden>
   <h3><span id="x3Tit" translate="no">Extrusión</span> <small id="x3De" class="hint" translate="no"></small></h3>
   <b class="opT">Perfil</b><div id="x3Per"></div><p id="x3Ayuda" class="hint" translate="no"></p>
-  <label class="opC" id="x3CadF"><input type="checkbox" id="x3Cad" checked> Tomar la cadena completa de una línea</label>
+  <label class="opC" id="x3CadF"><input type="checkbox" id="x3Cad" checked> Extender selección automáticamente</label>
   <button id="x3Edit" type="button">Elegir en el croquis</button>
   <div id="x3EjeF"><b class="opT">Eje</b><div class="row"><select id="x3Eje" translate="no" aria-label="Eje"></select><button id="x3EjeT" type="button" aria-pressed="false">Tocar</button></div></div>
   <div class="row" id="x3AlcF"><label for="x3Alc">Alcance</label><select id="x3Alc"><option value="todo">Atraviesa la pieza</option><option value="">Entre dos distancias</option></select></div>
@@ -555,7 +555,7 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
   <h3><span id="suTit">Relleno 3D</span> <small id="suDe" class="hint" translate="no"></small></h3>
   <div class="row"><label for="suTipo">Superficie</label><select id="suTipo"><option value="">Un contorno</option><option value="1">Entre contornos</option></select></div>
   <b class="opT" id="suItT" translate="no"></b><div id="suIt"></div><p id="suAyuda" class="hint" translate="no"></p>
-  <label class="opC"><input type="checkbox" id="suCad" checked> Seguir el contorno de una línea</label>
+  <label class="opC"><input type="checkbox" id="suCad" checked> Extender selección automáticamente</label>
   <div class="row" id="suOpF"><label for="suOp">Operación</label><select id="suOp"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option></select></div>
   <div class="row" id="suEnF"><label for="suEn">Pieza</label><select id="suEn" translate="no"></select></div>
   <div class="row" id="suNameF"><label for="suName">Nombre</label><input id="suName" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>

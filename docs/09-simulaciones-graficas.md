@@ -367,7 +367,7 @@ Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ah
 El botón abre un panel al lado del dibujo, o debajo en el celular. El panel muestra el croquis de frente para que toques ahí lo que quieres usar. Cada perfil queda resaltado y en la lista **Perfil**. Otro toque, o su ×, lo quita. Si solo hay un perfil posible, ya aparece elegido. **Aplicar** crea la operación y **Cancelar** la descarta.
 
 - Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero. El contorno puede tocarse a sí mismo en un punto, como un arco tangente al lado de enfrente, pero no cruzarse. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el panel.
-- Con **líneas, arcos o círculos** sale una superficie, sin volumen. Un toque toma toda la cadena de la que forma parte la línea. Para tomar solo un tramo, quita la marca de **Tomar la cadena completa**.
+- Con **líneas, arcos o círculos** sale una superficie, sin volumen. Un toque toma toda la cadena de la que forma parte la línea. Para tomar solo un tramo, quita la marca de **Extender selección automáticamente**.
 - **Crear sólido** les pone tapas a las líneas, si cierran. Si no cierran, la casilla está apagada y el panel dice por qué.
 - Puedes elegir varios perfiles a la vez, pero todos rellenos o todos líneas. Forman una sola pieza, aunque queden separados. El área de `base` y de `top` es la suma de todos.
 
@@ -399,6 +399,8 @@ En un croquis posterior, visto de lado, aparece el contorno de la pieza, y de fr
 2. En el botón **3D**, toca **Relleno 3D…**. La ventana muestra todos los croquis con sus puntos.
 3. Toca una línea. El contorno se sigue solo por los croquis. Si en una punta hay más de un camino, toca también las líneas que faltan.
 4. Pulsa **Aplicar**.
+
+**Extender selección automáticamente** es lo que hace que un toque encuentre todo el contorno. Quita la marca para elegir línea por línea.
 
 También puedes tocar las esquinas una por una, o mezclar puntos y líneas. Entre dos que no se tocan, el relleno pone un lado recto, que se ve punteado. Así, con cuatro puntos de dos croquis ya hay una superficie alabeada. Con puntos, tócalos en el orden del contorno.
 
