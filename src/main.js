@@ -62,7 +62,7 @@ import { setBlobSink, blobGet, blobHas, blobPut, blobDel, blobEntries, blobLoad,
 import { loadAllBlobs, putBlob, delBlob } from './blobdb.js';
 import { makeRecent, isEmptyDoc, tabItems, recentsAll, recentsPut, recentsDel } from './recents.js';
 import { lenUnit, toUi, fromUi, mmToUi, mmToUnits, mmuOf, pageLabel } from './lenui.js';
-import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, ponExternas, conExternas, freezeDimOrder, thawDimOrder, sigueNombres3d, setDocDecimal, requireDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
+import { inFrame, varsOf, varsList, varsInfo, readInt, splitTop, recompute, pruneFormulas, renameDim, renameTextVar, checkName, checkElName, renameElement, settle, hasReactive, usesTextVars, textVarErrors, textProblems, textVars, ponExternas, conExternas, freezeDimOrder, thawDimOrder, sigueNombres3d, cambiaMedidas3d, setDocDecimal, requireDecimal, splitUnit, dimEval, fillDimUnits, scaleEval, noScaleWarn } from './params.js';
 import { onSymReady, setSymLoader } from './symbolic.js';
 // El motor de calculo simbolico se descarga solo cuando un texto lo usa («expr==»); aqui, y no en symbolic.js, para que no entre en el trabajador de las graficas
 setSymLoader({ core: () => import('@cortex-js/compute-engine'), rules: () => import('@cortex-js/compute-engine/integration-rules') });
@@ -87,7 +87,7 @@ import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addFail, failFile, isFailMsg } from './faillog.js';
 import { malBordes, puentes } from './solido.js';
-import { usaCroquis, esMacizo3d, bordes3d, agregaSuperficie, agregaVentana3d, quitaVentana3d, cuerpos3d, pasosDe, caraCorta, cambiaOp3d, pasoDeParte, pasoMalo3d, fallo3d, conSalida3d, sueltos3d, agregaExtrusion, esBarrido, ejesDe3d, ejePropuesto, agregaJunta, gemelas3d, agregaRedondeo, ponAristas3d, aristaPara3d, aristaCorta, esVolumen, rellenosDe, trazos3d, cadenas3d, cadenaDe3d, sinSolido3d, TIPO as tipo3d, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, conNombre3d, numeros3d, numera3d, auto3d, malRotulo3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
+import { noCierra3d, cierraSolido3d, usaCroquis, esMacizo3d, bordes3d, agregaSuperficie, agregaVentana3d, quitaVentana3d, cuerpos3d, pasosDe, caraCorta, cambiaOp3d, pasoDeParte, pasoMalo3d, fallo3d, conSalida3d, sueltos3d, agregaExtrusion, esBarrido, ejesDe3d, ejePropuesto, agregaJunta, gemelas3d, agregaRedondeo, ponAristas3d, aristaPara3d, aristaCorta, esVolumen, rellenosDe, trazos3d, cadenas3d, cadenaDe3d, sinSolido3d, TIPO as tipo3d, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, conNombre3d, numeros3d, numera3d, auto3d, malRotulo3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
 import { ventanas3d, TIRA } from './ventana3d.js';
 import { ejesDe, DE_FRENTE, deFrente } from './vista3d.js';
 import { conAjustes, externasDe, resuelveCroquis, agregaCroquis, poneCroquis, baseDe, distanciaDe, planoDe, numeroDe, planoEnCara, BASES } from './croquis3d.js';
@@ -875,7 +875,7 @@ function treeToggleFix(id) {
 // Una ventana 3D, un croquis o una pieza elegidos en el árbol: se seleccionan, y la hoja va a la ventana si no se ve
 function elige3d(wid, k, id, cuerpo) {
   const w = doc.windows3d?.[wid]; if (!w || croq) return;
-  if (red3d) { if (k === 'arista' && wid === red3d.wid) tocaRed3d({ k, id, cuerpo }); return; } if (op3d?.t === 'sup') { if (k === 'croquis' && wid === op3d.wid) op3d.entero(id); return; } cierraOp3d();
+  if (red3d) { if (k === 'arista' && wid === red3d.wid) tocaRed3d({ k, id, cuerpo }); return; } if (op3d?.t === 'sup') { if (k === 'croquis' && wid === op3d.wid) op3d.entero(id); return; } if (op3d?.t === 'sol') { if ((cuerpo || k === 'cuerpo') && wid === op3d.wid) op3d.toca(cuerpo ?? id); return; } cierraOp3d();
   setTool('select'); sel = []; selMulti = null; selGraph = wid; sel3d = k === 'ventana' ? null : { w: wid, k, id, ...(cuerpo ? { cuerpo } : {}) };
   const r = cv.getBoundingClientRect(), c = toScreen({ x: w.x + w.w / 2, y: w.y + w.h / 2 });
   if (c.x < 20 || c.y < 20 || c.x > r.width - 20 || c.y > r.height - 20) { view = { s: view.s, ox: view.ox + r.width / 2 - c.x, oy: view.oy + r.height / 2 - c.y }; clampPage(); }
@@ -5310,7 +5310,7 @@ function problemLines(id, pr) {
 }
 function updateStatus(p) {
   if (pickResolve && pickKind === 'member') return;
-  let txt = op3d ? (op3d.t === 'red' ? 'Toca las aristas en la ventana 3D. Otro toque quita una.' : op3d.t === 'sup' ? 'Toca en la ventana 3D las líneas o los puntos del contorno. Otro toque quita uno.' : croq ? 'Toca los rellenos o las líneas para elegirlos o quitarlos. Arrastra para mover la vista. Esc cancela.' : 'Cambia la operación en el panel. Esc cancela.') : (toolName === 'earc' && (pending?.g ? 'Elipse parcial: arrastra sobre la elipse punteada desde donde empieza el tramo hasta donde termina (o toca el inicio y luego el fin). Esc cancela.' : HINTS.earc)) || HINTS[tool];
+  let txt = op3d ? (op3d.t === 'red' ? 'Toca las aristas en la ventana 3D. Otro toque quita una.' : op3d.t === 'sol' ? 'Toca las superficies que encierran el volumen. Otro toque quita una.' : op3d.t === 'sup' ? 'Toca en la ventana 3D las líneas o los puntos del contorno. Otro toque quita uno.' : croq ? 'Toca los rellenos o las líneas para elegirlos o quitarlos. Arrastra para mover la vista. Esc cancela.' : 'Cambia la operación en el panel. Esc cancela.') : (toolName === 'earc' && (pending?.g ? 'Elipse parcial: arrastra sobre la elipse punteada desde donde empieza el tramo hasta donde termina (o toca el inicio y luego el fin). Esc cancela.' : HINTS.earc)) || HINTS[tool];
   if (sel.length === 1) {
     const s = sel[0];
     if (s.k === 'pt') { const q = doc.pts[s.id]; txt = `Punto ${s.id} (${fmt(q.x)}, ${fmt(q.y)})${q.fixed ? ' fijo' : ''}${isMark(doc, s.id) ? ' · marca de referencia en ' + q.mark : ''}`; }
@@ -5698,13 +5698,13 @@ const GROUPS = {
   ellipse: [['ellipse', 'ellipse', 'Elipse: centro y dos ejes (O)'], ['earc', 'earc', 'Elipse parcial (arco elíptico)']],
   rect: [['rect', 'rect', 'Rectángulo por diagonal (B)'], ['rectc', 'rect-c', 'Rectángulo de centro']],
   act: [['mr', 'act-r', 'Actuador rotacional (MR): toca la línea y su extremo que será el centro de giro (o selecciónalos antes)', 'Actuador MR'], ['ml', 'act-l', 'Actuador lineal (ML): toca la línea y su extremo que será la cabeza, o los puntos de la cola y la cabeza (o selecciónalos antes)', 'Actuador ML'], ['graph', 'graph', 'Gráfica: toca donde va su esquina inferior izquierda; muestra «variable1 vs variable2»', 'Gráfica'], ['table', 'table', 'Tabla: toca donde va su esquina superior izquierda; muestra el resultado de una expresión (una matriz, con otras matrices en sus celdas)', 'Tabla'], ['simctl', 'play', 'Controlador de simulación: toca donde va; mueve solo los actuadores que elijas (o los de la selección) y tiene su propio tiempo final y nombre', 'Controlador'], ['sim', 'play', 'Simulación: barra de tiempo para mover los actuadores', 'Simulación']],
-  tri: [['win3d', 'win3d', 'Ventana 3D: toca donde va su esquina superior izquierda. Luego toca uno de sus planos para dibujar', 'Ventana 3D'], ['extr3d', 'extrude', 'Extrusión: da altura a un croquis de la ventana 3D', 'Extrusión…'], ['rev3d', 'revolve', 'Revolución: gira un croquis de la ventana 3D alrededor de un eje', 'Revolución…'], ['sup3d', 'surface3d', 'Relleno 3D: hace una superficie, plana o alabeada, en un contorno cerrado de la ventana 3D', 'Relleno 3D…'], ['redo3d', 'fillet3d', 'Redondeo 3D: redondea aristas de una pieza de la ventana 3D', 'Redondeo 3D…'], ['cha3d', 'chamfer3d', 'Chaflán 3D: corta en bisel aristas de una pieza de la ventana 3D', 'Chaflán 3D…']],
+  tri: [['win3d', 'win3d', 'Ventana 3D: toca donde va su esquina superior izquierda. Luego toca uno de sus planos para dibujar', 'Ventana 3D'], ['extr3d', 'extrude', 'Extrusión: da altura a un croquis de la ventana 3D', 'Extrusión…'], ['rev3d', 'revolve', 'Revolución: gira un croquis de la ventana 3D alrededor de un eje', 'Revolución…'], ['sup3d', 'surface3d', 'Relleno 3D: hace una superficie, plana o alabeada, en un contorno cerrado de la ventana 3D', 'Relleno 3D…'], ['sol3d', 'solid3d', 'Crear sólido: cierra un volumen con superficies de la ventana 3D', 'Crear sólido…'], ['redo3d', 'fillet3d', 'Redondeo 3D: redondea aristas de una pieza de la ventana 3D', 'Redondeo 3D…'], ['cha3d', 'chamfer3d', 'Chaflán 3D: corta en bisel aristas de una pieza de la ventana 3D', 'Chaflán 3D…']],
   corner: [['fillet', 'fillet', 'Redondeo (F): toca una esquina, o dos elementos, y teclea el radio'], ['chamfer', 'chamfer', 'Chaflán: toca una esquina y teclea la distancia']],
   clip: [['copy', 'copy', 'Copiar la selección (Ctrl+C)'], ['paste', 'paste', 'Pegar: toca el punto donde va el centro de lo copiado (Ctrl+V)'], ['copyUni', 'copy-uni', 'Copiar los textos seleccionados, con sus resultados, como texto legible (x⁵ − 10x³ + 15x) para un correo o un post', 'Copiar legible'], ['copyTex', 'copy-tex', 'Copiar los textos seleccionados, con sus resultados, en LaTeX (Overleaf, GitHub, foros con fórmulas)', 'Copiar LaTeX'], ['copyAcad', 'copy-acad', 'Copiar los textos seleccionados, con sus resultados, en la escritura de A-CAD (para pegarlos en otro dibujo)', 'Copiar A-CAD']],
 };
 // Cada elemento de un grupo es una herramienta, salvo Filtrar y Copiar, que son acciones.
 // Archivo y Spline: sus acciones viven en botones ocultos (#acts) que conservan su logica y su estado habilitado.
-const ACT_IDS = new Set(['extr3d', 'rev3d', 'sup3d', 'redo3d', 'cha3d', 'ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'fOnelab', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
+const ACT_IDS = new Set(['extr3d', 'rev3d', 'sup3d', 'sol3d', 'redo3d', 'cha3d', 'ghSave', 'ghOpen', 'ghCfg', 'fNew', 'fSave', 'fLoad', 'fRecent', 'fImg', 'libIns', 'dataMgr', 'fExport', 'fPng', 'fPdf', 'fSvg', 'fLaser', 'fDxf', 'fOnelab', 'trTrace', 'trClear', 'mkReset', 'trSpline', 'spClose', 'spOffset']);
 const MENU_ONLY = new Set(['file']); // el boton solo abre el desplegable (nunca ejecuta algo, p. ej. "Nuevo")
 const COPY_FMT = { copyUni: 'uni', copyTex: 'tex', copyAcad: 'acad' }; // las acciones de copiar resultados (grupo Copiar)
 const isAct = (id) => id === 'filter' || id === 'sim' || ACT_IDS.has(id) || id in COPY_FMT;
@@ -5886,18 +5886,19 @@ const acomodaCotas = () => {
 };
 const vent3d = ventanas3d({
   documento: () => doc, ocupado: () => !!(sim || drag || croq), redibuja: () => draw(), acomodar: acomodaCotas,
-  llego: () => { numeraHoja(); scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree(); fem?.programar(); },
+  llego: () => { numeraHoja(); scheduleTables(); scheduleGraphs(); syncPanel(); persist(); draw(); renderTree(); fem?.programar(); if (op3d?.t === 'sol') op3d.pinta(); },
   crear: () => new Worker(new URL('./nucleo3dworker.js', import.meta.url), { type: 'module' }),
 });
 let hits3d = [];
 const enVentana3d = () => !croq && !!doc.windows3d?.[selGraph];
+const solEn = (id) => op3d?.t === 'sol' && op3d.wid === id; // se eligen superficies para cerrar un sólido
 const supEn = (id) => op3d?.t === 'sup' && op3d.wid === id; // se eligen los bordes de una superficie en esta ventana
 function drawWindows3d(c, o) {
   hits3d = [];
   const gsel = multiGraphs();
   for (const [id, w] of Object.entries(doc.windows3d || {})) {
     const A = toScreen({ x: w.x, y: w.y + w.h }), B = toScreen({ x: w.x + w.w, y: w.y }), x = A.x * dpr, y = A.y * dpr, W = (B.x - A.x) * dpr, H = (B.y - A.y) * dpr;
-    vent3d.dibuja(c, id, w, { x, y, W, H, k: dpr, fg: o.fg, bg: o.bg, tr, ...(o.ui ? { sel: red3d?.wid === id ? selRed3d() : supEn(id) ? { k: 'bordes', id: 'bordes', items: op3d.items, entre: op3d.entre } : elegido3d(id), planos: selGraph === id && red3d?.wid !== id && !supEn(id), gira: giro3d?.id === id ? giro3d.cam : null, titulo: red3d?.wid === id ? tr('Toca las aristas') : supEn(id) ? tr('Toca el contorno') : selGraph === id ? titulo3d(id) : null } : {}) });
+    vent3d.dibuja(c, id, w, { x, y, W, H, k: dpr, fg: o.fg, bg: o.bg, tr, ...(o.ui ? { sel: red3d?.wid === id ? selRed3d() : supEn(id) ? { k: 'bordes', id: 'bordes', items: op3d.items, entre: op3d.entre } : solEn(id) ? { k: 'cuerpos', id: 'cuerpos', ids: op3d.ids } : elegido3d(id), planos: selGraph === id && red3d?.wid !== id && !supEn(id) && !solEn(id), gira: giro3d?.id === id ? giro3d.cam : null, titulo: red3d?.wid === id ? tr('Toca las aristas') : supEn(id) ? tr('Toca el contorno') : solEn(id) ? tr('Toca las superficies') : selGraph === id ? titulo3d(id) : null } : {}) });
     if (o.ui && gsel.has(id) && tool === 'select') {
       c.save(); c.setLineDash([]); c.strokeStyle = theme.sel; c.lineWidth = 2.5 * dpr; c.strokeRect(x, y, W, H);
       if (selGraph === id) { c.fillStyle = o.bg; c.lineWidth = 1.5 * dpr; for (const [hx, hy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const r = 5 * dpr; c.beginPath(); c.rect(x + hx * W - r, y + hy * H - r, 2 * r, 2 * r); c.fill(); c.stroke(); } }
@@ -5946,7 +5947,7 @@ function elegido3d(wid) {
 const HACE_TXT = (p) => ({ revolve: 'Revolución', surface: 'Relleno 3D' }[p.type] ?? 'Extrusión');
 const OP_TXT = { join: 'Unir', cut: 'Restar', common: 'Intersecar', split: 'Dividir', fillet: 'Redondeo', chamfer: 'Chaflán' };
 const rotuloDe = (m, p) => numeros3d(m, p.body).de.get(p.id).rotulo;
-const pasoTxt = (m, p) => (p.type === 'sketch' ? `${tr('Croquis')} ${numeroDe(m, p.id)}` : p.type === 'merge' ? tr('Unir caras') : OP_TXT[p.op] ? `${rotuloDe(m, p)} · ${tr(OP_TXT[p.op])}` : p.body);
+const pasoTxt = (m, p) => (p.type === 'sketch' ? `${tr('Croquis')} ${numeroDe(m, p.id)}` : p.type === 'merge' ? tr('Unir caras') : p.type === 'solid' ? tr('Crear sólido') : OP_TXT[p.op] ? `${rotuloDe(m, p)} · ${tr(OP_TXT[p.op])}` : p.body);
 function titulo3d(wid) { // la tira dice qué hace el próximo toque
   const s = elegido3d(wid), m = doc.models3d?.[doc.windows3d[wid].model];
   if (!s) return m?.steps.length ? null : tr('Toca un plano para dibujar');
@@ -5957,7 +5958,7 @@ function titulo3d(wid) { // la tira dice qué hace el próximo toque
 function toque3d(id, p) {
   if (vent3d.reintenta()) { afterChange(); return; }
   const h = hits3d.find((q) => q.id === id), w = doc.windows3d?.[id]; if (!h || !w || giro3d) return;
-  const T = Math.min(TIRA, h.h / 2); if (red3d) { if (red3d.wid === id) tocaRed3d(vent3d.toca(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T, 16, true)); return; } if (supEn(id)) { op3d.toca(vent3d.tocaBorde(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T)); return; } if (op3d) return;
+  const T = Math.min(TIRA, h.h / 2); if (red3d) { if (red3d.wid === id) tocaRed3d(vent3d.toca(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T, 16, true)); return; } if (supEn(id)) { op3d.toca(vent3d.tocaBorde(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T)); return; } if (solEn(id)) { op3d.toca(vent3d.toca(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T, 0)?.cuerpo); return; } if (op3d) return;
   const q = vent3d.toca(w, p.x - h.x, p.y - h.y - T, h.w, h.h - T), antes = elegido3d(id);
   sel3d = q && { w: id, ...q };
   if (q && !sim && igual3d(antes, q)) { if (q.cuerpo) editParte(id, q.k, q.id, q.cuerpo); else if (q.k === 'plano') giraHasta(id, DE_FRENTE[q.id], () => croquisNuevo(id, q.id, '0')); else if (q.k === 'croquis') { const pl = planoDe3d(id, pasoDe3d(id, q.id)); giraHasta(id, pl && deFrente(pl), () => entraCroquis(id, q.id)); } else editCuerpo3d(id, q.id); }
@@ -6175,7 +6176,7 @@ function editParte(wid, k, id, cuerpo) {
 const hoja3d = () => (croq ? croq.hoja : doc);
 function muestraOp3d() {
   const r0 = cv.getBoundingClientRect();
-  document.body.classList.toggle('op3d', !!op3d); $('op3d').hidden = !op3d; $('opExt').hidden = op3d?.t !== 'ext'; $('opRed').hidden = op3d?.t !== 'red'; $('opSup').hidden = op3d?.t !== 'sup'; $('croBar').hidden = !croq || !!op3d;
+  document.body.classList.toggle('op3d', !!op3d); $('op3d').hidden = !op3d; $('opExt').hidden = op3d?.t !== 'ext'; $('opRed').hidden = op3d?.t !== 'red'; $('opSup').hidden = op3d?.t !== 'sup'; $('opSol').hidden = op3d?.t !== 'sol'; $('croBar').hidden = !croq || !!op3d;
   const r = cv.getBoundingClientRect(), k = Math.min(r.width / r0.width, r.height / r0.height); // el panel le quita espacio al croquis, o se lo devuelve: se sigue viendo lo mismo
   if (croq && op3d?.solo) fitView(); else if (croq && k > 0 && (r.width !== r0.width || r.height !== r0.height)) view = { s: view.s * k, ox: r.width / 2 + (view.ox - r0.width / 2) * k, oy: r.height / 2 + (view.oy - r0.height / 2) * k };
   if (op3d && !op3d.quieto) $('panel').scrollTop = 0; updateStatus(hover); draw();
@@ -6188,6 +6189,7 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && op3d &
 function repasaOp3d() {
   if (!op3d || op3d.quieto) return;
   if (op3d.t === 'red') { if (!doc.windows3d?.[op3d.wid] || (red3d.pid && !pasoDe3d(op3d.wid, red3d.pid)) || (red3d.body && !pasoCuerpo(op3d.wid, red3d.body))) cierraOp3d(); return; }
+  if (op3d.t === 'sol') { if (!doc.windows3d?.[op3d.wid]) { cierraOp3d(); return; } op3d.limpia(); op3d.pinta(); return; }
   if (op3d.t === 'sup') { if (!doc.windows3d?.[op3d.wid] || (op3d.pid && !pasoDe3d(op3d.wid, op3d.pid))) { cierraOp3d(); return; } op3d.limpia(); op3d.pinta(); return; }
   if (!croq) { if (!pasoDe3d(op3d.wid, op3d.pid)) cierraOp3d(); return; }
   op3d.limpia(); op3d.pinta();
@@ -6240,7 +6242,7 @@ for (const [b, op] of [['redo3d', 'fillet'], ['cha3d', 'chamfer']]) $(b).onclick
 // Una altura hacia el otro lado: «H» y «-H», «a+b» y «-(a+b)»
 const alReves = (s) => { const e = s.trim(), m = /^-\s*(?:\(([^()]*)\)|([^-+()]+))$/.exec(e); return !e || /^0+$/.test(e) ? e : m ? m[1] ?? m[2] : /^[^-+]+$/.test(e) ? `-${e}` : `-(${e})`; };
 // Editar una operación. De unas caras unidas solo se puede ver cuáles son y borrarla
-function editPaso3d(wid, id) { const p = pasoDe3d(wid, id); if (p?.type === 'round') { editRed(wid, { body: p.body, pid: id, op: p.op, ids: Object.values(p.edges), r: p.r, rot: p.rotulo ?? '' }); return; } if (p?.type === 'surface') { editSup(wid, { pid: id }); return; } if (p?.type !== 'merge') { editExt(wid, { pid: id }); return; } const m = doc.models3d[doc.windows3d[wid].model], q = pasoCuerpo(wid, p.body); toast(`${tr('Unir caras')}: ${p.faces.map((f) => caraCorta(m, q, f)).join(' + ')}. ${tr('Para separarlas, borra esta operación en el árbol.')}`); }
+function editPaso3d(wid, id) { const p = pasoDe3d(wid, id); if (p?.type === 'solid') { toast(`${tr('Crear sólido')}: ${p.body}. ${tr('Para volver a superficies, borra esta operación en el árbol.')}`); return; } if (p?.type === 'round') { editRed(wid, { body: p.body, pid: id, op: p.op, ids: Object.values(p.edges), r: p.r, rot: p.rotulo ?? '' }); return; } if (p?.type === 'surface') { editSup(wid, { pid: id }); return; } if (p?.type !== 'merge') { editExt(wid, { pid: id }); return; } const m = doc.models3d[doc.windows3d[wid].model], q = pasoCuerpo(wid, p.body); toast(`${tr('Unir caras')}: ${p.faces.map((f) => caraCorta(m, q, f)).join(' + ')}. ${tr('Para separarlas, borra esta operación en el árbol.')}`); }
 // Lo que hay que saber para volver al croquis si la hoja no acepta la operación: el error se corrige en el mismo panel
 const fotoCroquis = () => croq && { croq: { ...croq, undo: [...croq.undo], redo: [...croq.redo] }, doc, undo: undoStack, redo: redoStack, view, cambia: JSON.stringify(limpiaCroquis(croq, doc)) !== croq.igual };
 function vuelveAlCroquis(f) {
@@ -6361,9 +6363,9 @@ function editSup(wid, { pid = null, items = [] } = {}) {
   o.pinta = () => {
     $('suItT').textContent = tr(o.entre ? 'Contornos, en orden' : 'Contorno'); const g = grupos(), bien = typeof g !== 'string', n = o.items.length, secciones = bien && o.entre && !malBordes(g, true, true);
     listaOp3d('suIt', o.items.map((q, i) => [txt(q, i), () => { o.items = o.items.filter((x) => x !== q); cambia(); }])); if (!bien) err(g);
-    const cose = op() === 'join' && !secciones && !esMacizo3d({ steps: antes }, $('suEn').value), puede = secciones || cose; if (!puede) o.solid = false;
+    const puede = secciones; if (!puede) o.solid = false;
     $('suAyuda').textContent = tr(o.entre ? 'Toca los contornos en orden. El primero y el último también pueden ser un punto.' : !n ? 'Toca una línea del contorno en la ventana 3D, o sus esquinas una por una. No tiene que ser plano.' : bien && !malBordes(g) && !puentes(g).length ? 'El contorno está cerrado.' : 'Sigue tocando líneas o puntos. Las líneas punteadas son los lados rectos que faltan: los pone el relleno.');
-    $('suSol').checked = o.solid; $('suSol').disabled = !puede; $('suSolN').textContent = puede ? (cose ? tr('Con la última superficie, si entre todas cierran del todo.') : '') : tr(o.entre ? 'Necesita contornos cerrados.' : 'Para un sólido, une este relleno a las demás superficies cuando las cierre.');
+    $('suSol').checked = o.solid; $('suSol').disabled = !puede; $('suSolF').style.display = o.entre ? '' : 'none'; $('suSolN').textContent = puede ? '' : tr(o.entre ? 'Necesita contornos cerrados.' : 'Cuando las superficies encierren un volumen, usa «Crear sólido…» en el botón 3D.');
     const nueva = op() === 'new', base = o.solid ? 'Pieza' : 'Superficie'; let nom = base; for (let i = 2; nombres.has(nom); i++) nom = base + i; if (!p && (propuesto === null || $('suName').value === propuesto)) $('suName').value = nom; propuesto = nom;
     $('suNameF').style.display = nueva ? '' : 'none'; $('suEnF').style.display = nueva ? 'none' : ''; $('suDa').textContent = n ? tr(o.solid ? 'Da un sólido, con volumen.' : 'Da una superficie, sin volumen.') : '';
   };
@@ -6396,6 +6398,34 @@ function editSup(wid, { pid = null, items = [] } = {}) {
   };
   o.pinta(); muestraOp3d(); renderTree();
 }
+// Un sólido con superficies que ya existen. Empieza con todas
+$('sol3d').onclick = () => {
+  if (croq) { toast('Termina primero el croquis: las superficies se eligen en la ventana 3D'); return; } const wid = ventana3dDeTrabajo(); if (!wid) return;
+  const modelo = () => doc.models3d[doc.windows3d[wid].model], m = doc.windows3d[wid].model, sirven = () => cuerpos3d(modelo()).map((p) => p.body).filter((n) => !noCierra3d(modelo(), n)), err = (t) => error3d('soErr', t);
+  if (!sirven().length) { const u = cuerpos3d(modelo()).map((p) => p.body); toast(u.length === 1 ? noCierra3d(modelo(), u[0]) : 'Haz primero las superficies que encierran el volumen, por ejemplo con «Relleno 3D…»'); return; }
+  cierraOp3d(); setTool('select'); sel = []; selMulti = null; selGraph = wid; sel3d = null; const o = op3d = { t: 'sol', wid, ids: sirven() };
+  o.limpia = () => { const s = sirven(); o.ids = o.ids.filter((n) => s.includes(n)); };
+  o.pinta = () => {
+    const a = o.ids.length ? vent3d.abiertos(doc.windows3d[wid], o.ids) : null; o.abiertos = a?.n ?? 0;
+    listaOp3d('soIt', o.ids.map((n) => [n, () => o.toca(n)])); $('soAyuda').textContent = tr(!o.ids.length ? 'Toca en la ventana 3D las superficies que encierran el volumen.' : !a ? 'Toca otra para agregarla, o la misma para quitarla.' : !a.n ? 'Las superficies cierran del todo.' : a.n === 1 ? 'Queda un borde abierto, en rojo.' : `Quedan ${a.n} bordes abiertos, en rojo.`);
+  };
+  o.toca = (n) => { if (!n) { toast('Toca una superficie'); return; } const no = noCierra3d(modelo(), n); if (no) { toast(no); return; } o.ids = o.ids.includes(n) ? o.ids.filter((x) => x !== n) : [...o.ids, n]; err(null); o.pinta(); draw(); };
+  const hay = new Set([...Object.keys(varsOf(doc)), ...textVars(doc).names]); let nom = 'Pieza'; for (let i = 2; hay.has(nom); i++) nom = 'Pieza' + i; $('soName').value = nom; err(null);
+  $('soNo').onclick = cancelaOp3d;
+  $('soOk').onclick = (ev) => {
+    ev.preventDefault(); const ids = [...o.ids], nombre = normName($('soName').value.trim()); if (!ids.length) { err('Elige las superficies que encierran el volumen.'); return; }
+    if (o.abiertos) { err('Las superficies todavía no cierran. Agrega las que faltan, o corrige los bordes en rojo.'); return; }
+    // el área de una superficie de una sola cara pasa a ser la de esa cara. Con más caras no hay una medida que la reemplace
+    const medidas = ids.map((n) => { const cs = Object.entries(medida3d(n)?.caras ?? {}).filter(([, c]) => !c[2]), a = cs.length === 1 && auto3d(modelo(), n, cs[0][0], medida3d(n)); return [`${n}.area`, a && `${n}.${a}.area`]; }), us = usan3d(medidas.filter(([, b]) => !b).map(([a]) => a));
+    if (us.length && !confirm(`${tr('Hay fórmulas de la hoja que usan:')} ${us.join(', ')}\n\n${tr('Esas superficies dejarán de existir por separado. ¿Seguir?')}`)) return;
+    const mal = (e) => { rollback(); o.quieto = false; err(e); }; o.quieto = true; pushUndo(); cambiaMedidas3d(doc, medidas.filter(([, b]) => b)); let r;
+    sigueNombres3d(doc, m, () => { r = cierraSolido3d(modelo(), ids); });
+    if (nombre !== r.body) { const q = renameTextVar(doc, r.body, nombre); if (q.error) { mal(q.error); return; } for (const x of pasosDe(modelo(), r.body)) x.body = nombre; }
+    const e = malo3d(nombre); if (e) { mal(e); return; }
+    o.quieto = false; cierraOp3d(); sel = []; selGraph = wid; sel3d = { w: wid, k: 'cuerpo', id: nombre }; afterChange();
+  };
+  o.pinta(); muestraOp3d(); renderTree();
+};
 $('sup3d').onclick = () => {
   if (croq) { toast('Termina primero el croquis: los bordes se eligen en la ventana 3D'); return; } const wid = ventana3dDeTrabajo(); if (!wid) return;
   if (!doc.models3d[doc.windows3d[wid].model].steps.some((p) => p.type === 'sketch')) { toast('Dibuja primero los bordes en uno o más croquis de la ventana 3D'); return; } editSup(wid);

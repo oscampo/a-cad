@@ -10,11 +10,12 @@
 //     en grados si no dicen otra unidad, según la mano derecha y la dirección de la línea
 //             { id, type: 'surface', body, op, items, entre, solid }: el relleno de un contorno cerrado, plano o no, hecho con bordes de varios croquis, en orden. Cada uno es un punto, { s: 's1', p: 'p3' }, o una cadena de
 //     líneas, { s: 's1', lines: ['l1', …] }. cerrado: sus líneas se tocan todas, y
-//     si dejan de hacerlo, avisa. entre: la superficie que va de un contorno al siguiente. solid: entre contornos cerrados, con tapas; al unirse a
-//     una superficie, las dos cierran un sólido. Sus caras son t1, t2…, base y top, y sus bordes libres, b1, b2…
+//     si dejan de hacerlo, avisa. entre: la superficie que va de un contorno al siguiente. solid: entre contornos cerrados, con
+//     tapas. Sus caras son t1, t2…, base y top, y sus bordes libres, b1, b2…
 // op: 'new' hace el cuerpo body. 'join', 'cut' y 'common' le unen, le restan o le dejan solo lo que tiene en común con esta extrusión, en el orden de los pasos.
 //     'split' la divide en regiones. Las divisiones se hacen al final, sobre la pieza con todo lo demás: unir material después borraría la pared entre dos regiones
 //             { id, type: 'merge', body, op: 'merge', faces }: esas caras, en la misma superficie, pasan a ser una. También al final, en su orden con las divisiones
+//             { id, type: 'solid', body, op: 'solid' }: las superficies de la pieza cierran un volumen, y desde aquí es un sólido
 //             { id, type: 'round', body, op: 'fillet' | 'chamfer', edges: { e1: 's2.l1|s2.top', … }, last, r }: redondea o achaflana esas aristas. Va en su lugar entre las demás. La
 //     cara que sale de e1 es «s5.e1»; last es la última clave usada, para no repetirla
 // La identidad de una cara no cambia con las operaciones: «s2.top» sigue siéndolo con un agujero, y las del agujero son las del paso que lo hizo, «s4.c3»
@@ -57,8 +58,8 @@ let resolver = (hoja, croquis) => croquis; // lo pone croquis3d.js, que lleva el
 export const usaResolver = (f) => { resolver = f; };
 export const cuerpos3d = (modelo) => (modelo?.steps ?? []).filter((p) => p.body && (p.op ?? 'new') === 'new'); // el paso que hace cada cuerpo
 export const pasosDe = (modelo, body) => (modelo?.steps ?? []).filter((p) => p.body === body); // ese y sus operaciones, en orden
-export const OPS = { join: 'unir', cut: 'restar', common: 'cortar', split: 'dividir', merge: 'juntar', fillet: 'redondear', chamfer: 'achaflanar' };
-const CLASE = { merge: 'merge', fillet: 'round', chamfer: 'round' };
+export const OPS = { join: 'unir', cut: 'restar', common: 'cortar', split: 'dividir', merge: 'juntar', solid: 'cerrar', fillet: 'redondear', chamfer: 'achaflanar' };
+const CLASE = { merge: 'merge', solid: 'solid', fillet: 'round', chamfer: 'round' };
 export const esBarrido = (p) => p?.type === 'extrude' || p?.type === 'revolve'; // los que salen de un croquis
 const deItems = (p) => (p.items ?? []).map((q) => q.s); // los croquis de una superficie
 export const usaCroquis = (p, id) => p.sketch === id || deItems(p).includes(id);
@@ -162,10 +163,21 @@ function angulo(expr, vars) {
 export const esTrazo = (e) => e.ltype !== 'constructiva' && !e.de3d;
 // Un perfil (region) es un relleno, 'h1'; varios, ['h1', 'h2']; unas líneas, { lines: ['l1', …], solid }; o null: todas las líneas, que son una sola cadena
 export const esVolumen = (r) => typeof r === 'string' || Array.isArray(r) || !!r?.solid;
-// ¿Tiene volumen una pieza? Una superficie que se une y cierra las demás da un sólido
-export const esMacizo3d = (modelo, body) => pasosDe(modelo, body).some((p) => ((p.op ?? 'new') === 'new' ? daVolumen(p) : p.op === 'join' && p.type === 'surface' && p.solid));
+// ¿Tiene volumen una pieza? Varias superficies lo tienen desde su paso «solid»
+export const esMacizo3d = (modelo, body) => pasosDe(modelo, body).some((p) => ((p.op ?? 'new') === 'new' ? daVolumen(p) : p.op === 'solid'));
+// Por qué una pieza no puede ser parte de un sólido nuevo, o null. Sus pasos se mezclan con los de las demás, y una resta les quitaría también a ellas
+export const noCierra3d = (modelo, body) => (esMacizo3d(modelo, body) ? `«${body}» ya es un sólido.` : pasosDe(modelo, body).some((p) => !['new', 'join', 'merge'].includes(p.op ?? 'new')) ? `«${body}» tiene operaciones que no son uniones. Por ahora no puede ser parte de un sólido nuevo.` : null);
+// Varias superficies pasan a ser una sola pieza, la de la primera que se hizo, y cierran un sólido. Devuelve { body, id }
+export function cierraSolido3d(modelo, bodies) {
+  const [a, ...otras] = cuerpos3d(modelo).filter((p) => bodies.includes(p.body)), suyos = pasosDe(modelo, a.body), rotulos = new Set(suyos.map((p) => p.rotulo));
+  for (const b of otras) for (const p of pasosDe(modelo, b.body)) {
+    if (p === b) { p.op = 'join'; delete p.cuentas; if (p.names) { a.names = { ...a.names, ...p.names }; delete p.names; } }
+    p.body = a.body; delete p.n; if (rotulos.has(p.rotulo)) delete p.rotulo; else rotulos.add(p.rotulo);
+  }
+  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'solid', body: a.body, op: 'solid' }); numera3d(modelo); return { body: a.body, id };
+}
 // ¿Este paso da un volumen?
-export const daVolumen = (p) => (p.type === 'surface' ? !!p.solid : esVolumen(p.region));
+export const daVolumen = (p) => (p.type === 'surface' ? !!p.entre && !!p.solid : esVolumen(p.region));
 export const rellenosDe = (r) => (typeof r === 'string' ? [r] : Array.isArray(r) ? r : []);
 const CURVAS = ['lines', 'arcs', 'circles', 'splines', 'ellipses'];
 // Las líneas que puede barrer un croquis: [id, línea]
@@ -353,9 +365,9 @@ export const bordes3d = (doc, modelo, items, vars) => conMemo(() => {
 });
 function superficieReceta(doc, modelo, p, vars) {
   if (!p.items?.length) falla('Elige el contorno.');
-  const grupos = bordes3d(doc, modelo, p.items, vars), pega = malBordes(grupos, p.entre, p.solid); if (pega) falla(pega);
+  const grupos = bordes3d(doc, modelo, p.items, vars), pega = malBordes(grupos, p.entre, daVolumen(p)); if (pega) falla(pega);
   if (p.cerrado && puentes(grupos).length) falla('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
-  return { id: p.id, op: 'superficie', grupos, ...(p.entre ? { entre: true } : {}), ...(p.solid ? { solido: true } : {}) };
+  return { id: p.id, op: 'superficie', grupos, ...(p.entre ? { entre: true } : {}), ...(daVolumen(p) ? { solido: true } : {}) };
 }
 
 // Lo que recibe el núcleo para hacer un cuerpo: todo en milímetros y sin fórmulas. vars: lo que ve la hoja en el lugar de la ventana principal
@@ -364,15 +376,16 @@ export const receta3d = (doc, modelo, body, vars) => conMemo(() => {
   const suyos = pasosDe(modelo, body); for (const p of [...suyos.filter((q) => !alFinal(q)), ...suyos.filter(alFinal)]) {
     const op = p.op ?? 'new'; if (!(CLASE[op] ? p.type === CLASE[op] : esBarrido(p) || (p.type === 'surface' && op !== 'split')) || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
     if (op === 'merge') { if (!ver) falla('La pieza de esta operación ya no está.'); pasos.push({ id: p.id, op: 'juntar', a: ver, caras: p.faces }); ver = p.id; continue; }
+    if (op === 'solid') { if (!ver) falla('La pieza de esta operación ya no está.'); pasos.push({ id: p.id, op: 'cerrar', a: ver }); ver = p.id; maciza = true; continue; }
     if (p.type === 'round') {
       if (!ver) falla('La pieza de esta operación ya no está.'); const r = largo(p.r, vars, doc); if (!(r > 1e-6)) falla(op === 'fillet' ? 'El radio debe ser mayor que cero.' : 'La distancia debe ser mayor que cero.');
       if (!Object.keys(p.edges).length) falla('Esta operación no tiene aristas.'); pasos.push({ id: p.id, op: OPS[op], a: ver, aristas: p.edges, r }); ver = p.id; continue;
     }
     const s = p.type === 'surface' ? null : modelo.steps.find((q) => q.id === p.sketch); if (s && s.type !== 'sketch' || s === undefined) falla('Falta el croquis de esta operación.');
     if (op !== 'new' && !ver) falla('La pieza de esta operación ya no está.');
-    const cierra = !s && op === 'join' && !!p.solid && !maciza; if (op === 'new') maciza = daVolumen(p); else if (cierra) maciza = true;
-    pasos.push(s ? pasoReceta(doc, modelo, p, s, vars) : superficieReceta(doc, modelo, cierra ? { ...p, solid: false } : p, vars));
-    if (op === 'new') ver = p.id; else { const id = `${p.id}+`; pasos.push(op === 'split' ? { id, op: 'dividir', a: ver, b: p.id } : { id, op: OPS[op], a: ver, b: [p.id], junta: true, ...(cierra ? { cierra } : {}) }); ver = id; } // «+»: la pieza después de esta operación. Sus caras llevan el nombre de las extrusiones
+    if (op === 'new') maciza = daVolumen(p);
+    pasos.push(s ? pasoReceta(doc, modelo, p, s, vars) : superficieReceta(doc, modelo, p, vars));
+    if (op === 'new') ver = p.id; else { const id = `${p.id}+`; pasos.push(op === 'split' ? { id, op: 'dividir', a: ver, b: p.id } : { id, op: OPS[op], a: ver, b: [p.id], junta: true }); ver = id; } // «+»: la pieza después de esta operación. Sus caras llevan el nombre de las extrusiones
   }
   return { pasos, ver: ver ?? falla(`No hay un cuerpo «${body}».`) };
 });
@@ -417,7 +430,7 @@ const barrenTodos = (q, c) => (q.edges ? Object.keys(q.edges) : q.region == null
 // salida: lo medido. Las aristas solo se conocen ahí; cada una es de la última operación que la toca
 export function numeros3d(modelo, body, salida = null) {
   const clave = `# ${body}`, ya = memo?.get(clave); if (ya && ya.salida === salida && ya.modelo === modelo) return ya;
-  const ps = pasosDe(modelo, body).filter((p) => p.type !== 'merge'), cuentas = { ...ps[0]?.cuentas }, de = new Map();
+  const ps = pasosDe(modelo, body).filter((p) => p.type !== 'merge' && p.type !== 'solid'), cuentas = { ...ps[0]?.cuentas }, de = new Map();
   for (const q of ps) if (q.n) cuentas[TIPO(q)] = Math.max(cuentas[TIPO(q)] ?? 0, q.n);
   for (const q of ps) {
     const n = q.n ?? (cuentas[TIPO(q)] = (cuentas[TIPO(q)] ?? 0) + 1), C = { ...q.num?.C }, A = { ...q.num?.A }; let c = q.num?.c ?? 0;

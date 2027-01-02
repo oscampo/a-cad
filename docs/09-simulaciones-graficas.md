@@ -409,7 +409,16 @@ También puedes tocar las esquinas una por una, o mezclar puntos y líneas. Entr
 
 **Entre contornos** hace la superficie que va de un contorno a otro con rectas, como una tolva o la transición de un ducto cuadrado a uno redondo. Toca los contornos en orden. El primero o el último puede ser un punto, para una pirámide o un cono. Si son cerrados, **Crear sólido** les pone tapas.
 
-Para cerrar un sólido con varios rellenos, haz el primero como **Pieza nueva** y une los demás con **Unir a una pieza**. En el último, marca **Crear sólido**. Si queda un borde abierto, la ventana dice cuántos faltan.
+### Crear un sólido con superficies
+
+**Crear sólido…** ![Crear sólido](icons/solid3d.svg), en el botón **3D**, cierra un volumen con superficies que ya hiciste. Para un tetraedro, dibuja sus lados en dos croquis, haz sus cuatro caras con **Relleno 3D…** y toca **Crear sólido…**.
+
+El panel empieza con todas las superficies. Toca una en la ventana o en el árbol para quitarla o agregarla. Los bordes abiertos se ven en rojo: ahí falta una cara o dos bordes no coinciden. Cuando no queda ninguno, ponle nombre y pulsa **Aplicar**.
+
+- Las superficies pasan a ser partes de una sola pieza. En el árbol están debajo de ella y se pueden seguir editando: el sólido las sigue.
+- Las fórmulas también. El área de una superficie de una cara, como `$Superficie2.area=$`, pasa a ser la de esa cara, como `$Tetraedro.Sup2.C1.area=$`.
+- Para quitar el volumen, borra **Crear sólido** en el árbol. Las superficies quedan unidas en una pieza abierta.
+- Una superficie a la que le restaste algo no puede ser parte de un sólido nuevo todavía.
 
 ### Unir, restar e intersecar
 

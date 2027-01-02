@@ -124,6 +124,18 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     c.restore();
   }
 
+  // Los bordes de unas superficies que no tocan a otra: { n: cuántos, lineas: los tramos }, o null si a una le falta algo por calcular.
+  // Se mira en lo que se dibuja, donde un arco se aparta hasta 0.05 mm
+  let libres = { tri: null };
+  function abiertosDe(d, st, tri, nombres, ids) {
+    const clave = ids.join(); if (libres.tri === tri && libres.clave === clave && tri) return libres.r;
+    const sal = new Map(ids.map((n) => { const f = st.cuerpos?.get(n)?.firma; return [n, f && !fallo3d(f) && nombres.includes(n) && piezas.get(n)?.firma === f ? salida3d(d, f) : null]; })); if (!tri || [...sal.values()].includes(null)) return null;
+    const { v, grupos } = tri.lineas, P = (i) => [v[3 * i], v[3 * i + 1], v[3 * i + 2]], bs = grupos.filter(([, , q, a]) => sal.has(nombres[q]) && (sal.get(nombres[q]).aristas?.[a]?.[2] ?? a.split('|')).length < 2).map(([i0, n]) => Array.from({ length: n / 2 }, (_, i) => [P(i0 + 2 * i), P(i0 + 2 * i + 1)]));
+    const cerca = (p, [a, b]) => { const u = b.map((x, i) => x - a[i]), t = Math.max(0, Math.min(1, u.reduce((s, x, i) => s + x * (p[i] - a[i]), 0) / (u.reduce((s, x) => s + x * x, 0) || 1))); return Math.hypot(...p.map((x, i) => x - a[i] - t * u[i])) < 0.12; }, lineas = []; let n = 0;
+    bs.forEach((b, i) => { const otros = bs.filter((_, j) => j !== i).flat(), k = Math.max(1, Math.ceil(16 / b.length)), antes = lineas.length; for (const [p, q] of b) for (let h = 0; h < k; h++) { const en = (t) => p.map((x, j) => x + (q[j] - x) * t), m = en((h + 0.5) / k); if (!otros.some((s) => cerca(m, s))) lineas.push([en(h / k), en((h + 1) / k)]); } if (lineas.length > antes) n++; });
+    libres = { tri, clave, r: { n, lineas } }; return libres.r;
+  }
+
   // Las paredes, los ejes, las aristas y los croquis sueltos. sel: lo elegido, { k: 'plano' | 'croquis' | 'cuerpo' | 'cara' | 'arista', id, cuerpo }
   function traza(cam, W, H, k, { planos, sel, cros, paso, hasta, tri, nombres, borde = BORDE }) {
     const t = trazos(cam, W, H), R = ejesDe(cam), O = [0, 0, 0];
@@ -179,6 +191,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     // null: la pieza no ha llegado y todavía no se sabe desde dónde se mira
     camara(v) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return propia(v) ?? (!tri && faltan(d, v, nombres) ? null : encuadre(d, v, tri, croquisDe(st, v.model))); },
     ajustada(v) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return !tri && faltan(d, v, nombres) ? null : encuadre(d, v, tri, croquisDe(st, v.model)); },
+    abiertos(v, ids) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return abiertosDe(d, st, tri, nombres, ids); },
     bucle(v, s, l) { const d = documento(); return bucleDe(bordesDe(d, v.model, textVars(d)), s, l); },
     // El punto o la línea de un croquis más cerca del dedo: { s, p } o { s, l }. En una punta manda el punto, y entre dos en el mismo lugar, el que queda delante
     tocaBorde(v, px, py, W, H, radio = 14) {
@@ -190,10 +203,11 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     },
     // radio: a cuántos píxeles del dedo puede estar una arista. conFilo: sin las que separan dos caras que siguen una a la otra, que no se pueden redondear
     // Qué hay en el punto (px, py) de la vista de W × H: un croquis suelto, una arista, una cara o un plano. null si nada
+    // Con radio 0, solo la cara que está bajo el dedo
     toca(v, px, py, W, H, radio = 8, conFilo = false) {
       const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st), cam = this.camara(v); if (!cam) return null;
       const ve = proyecta(cam, W, H), R = ejesDe(cam);
-      for (const c of st.croquis ?? []) if (c.m === v.model && c.doc) for (const l of curvasDe(c.doc, c.plano)) for (let i = 1, a = ve(l[0]); i < l.length; i++) {
+      if (radio) for (const c of st.croquis ?? []) if (c.m === v.model && c.doc) for (const l of curvasDe(c.doc, c.plano)) for (let i = 1, a = ve(l[0]); i < l.length; i++) {
         const b = ve(l[i]), x = b[0] - a[0], y = b[1] - a[1], q = Math.max(0, Math.min(1, ((px - a[0]) * x + (py - a[1]) * y) / (x * x + y * y || 1)));
         if (Math.hypot(a[0] + q * x - px, a[1] + q * y - py) < 10) return { k: 'croquis', id: c.id };
         a = b;
@@ -247,7 +261,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
       const falla = (n) => { const u = st.cuerpos?.get(n); return u?.error && !u.espera ? u.error : u?.firma ? fallo3d(u.firma) : null; }, malo = cs.find(falla), mal = malo && (cs.length > 1 ? `${malo}: ` : '') + tr(falla(malo));
       const alto = H - T, cros = (st.croquis ?? []).filter((q) => q.m === v.model && q.doc).map((q) => ({ id: q.id, lineas: curvasDe(q.doc, q.plano) })), ver = planos || v.planos || !cs.length;
       const marca = contorno(d, v, st, sel, tri, nombres), cam = gira ?? propia(v) ?? encuadre(d, v, tri, cros.flatMap((q) => q.lineas)), hasta = ejesHasta(cam, tri), vistos = marca.length && !cros.some((q) => q.id === sel.id) ? [...cros, { id: sel.id, lineas: marca }] : cros, opc = { planos: ver, sel, cros: vistos, paso: pasoDe(cam.r, mmuOf(d)), hasta, tri, nombres };
-      const im = W >= 1 && alto >= 1 && (tri || ver || vistos.length) ? imagen(id, tri, cam, Math.round(W), Math.round(alto), { clave: JSON.stringify([ver, sel, opc.paso, k, vistos]), trazo: () => traza(cam, W, alto, k, opc), elegido: sel?.k === 'cuerpo' ? (q) => nombres[q] === sel.id : sel?.k === 'cara' ? (q, cara) => cara === sel.id && nombres[q] === sel.cuerpo : sel?.k === 'paso' ? (() => { const fs = d.models3d?.[v.model]?.steps.find((p) => p.id === sel.id)?.faces; return (q, cara) => !!cara && (fs ? fs.includes(cara) : cara.startsWith(sel.id + '.')); })() : sel?.k === 'region' ? (() => { const fs = salida3d(d, st.cuerpos?.get(sel.cuerpo)?.firma)?.regiones?.[sel.id]?.[2] ?? []; return (q, cara) => nombres[q] === sel.cuerpo && fs.includes(cara); })() : null }) : null;
+      const im = W >= 1 && alto >= 1 && (tri || ver || vistos.length) ? imagen(id, tri, cam, Math.round(W), Math.round(alto), { clave: JSON.stringify([ver, sel, opc.paso, k, vistos]), trazo: () => traza(cam, W, alto, k, opc), elegido: sel?.k === 'cuerpo' ? (q) => nombres[q] === sel.id : sel?.k === 'cuerpos' ? (q) => sel.ids.includes(nombres[q]) : sel?.k === 'cara' ? (q, cara) => cara === sel.id && nombres[q] === sel.cuerpo : sel?.k === 'paso' ? (() => { const fs = d.models3d?.[v.model]?.steps.find((p) => p.id === sel.id)?.faces; return (q, cara) => !!cara && (fs ? fs.includes(cara) : cara.startsWith(sel.id + '.')); })() : sel?.k === 'region' ? (() => { const fs = salida3d(d, st.cuerpos?.get(sel.cuerpo)?.firma)?.regiones?.[sel.id]?.[2] ?? []; return (q, cara) => nombres[q] === sel.cuerpo && fs.includes(cara); })() : null }) : null;
       c.save(); c.setLineDash([]); c.beginPath(); c.rect(x, y, W, H); c.clip();
       c.fillStyle = bg; c.fillRect(x, y, W, H);
       if (im) {
@@ -257,6 +271,10 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
           for (const l of marca) l.forEach((p, i) => { const q = ve(p); c[i ? 'lineTo' : 'moveTo'](x + q[0], y + T + q[1]); }); c.stroke(); c.restore();
         }
         if (sel?.k === 'bordes') pintaBordes(c, d, v, st, sel, cam, x, y + T, W, alto, k, bg);
+        if (sel?.k === 'cuerpos') { // los bordes que impiden cerrar
+          const ve = proyecta(cam, W, alto); c.save(); c.beginPath(); c.rect(x, y + T, W, alto); c.clip(); c.strokeStyle = '#dc2626'; c.lineWidth = 4 * k; c.lineCap = 'round'; c.beginPath();
+          for (const l of abiertosDe(d, st, tri, nombres, sel.ids)?.lineas ?? []) l.forEach((p, i) => { const q = ve(p); c[i ? 'lineTo' : 'moveTo'](x + q[0], y + T + q[1]); }); c.stroke(); c.restore();
+        }
         if (ver) { // el nombre de cada eje, en su punta
           const ve = proyecta(cam, W, alto), o = ve([0, 0, 0]); c.font = `600 ${13 * k}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
           EJES.forEach(([q, col], i) => { const e = ve([0, 1, 2].map((j) => (i === j ? hasta[i] : 0))), L = Math.hypot(e[0] - o[0], e[1] - o[1]); if (L < 12 * k) return; c.fillStyle = crus(col); c.fillText(q, x + e[0] + (e[0] - o[0]) / L * 10 * k, y + T + e[1] + (e[1] - o[1]) / L * 10 * k); });

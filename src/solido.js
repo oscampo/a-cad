@@ -178,7 +178,7 @@ export function construye(OC, g, receta) {
     // viene: de qué cara de cada cuerpo sale, [cuerpo, cara]
     const pares = [A, ...Bs].flatMap((c, i) => c.caras.flatMap(({ f, de }, j) => queda(f).map((q) => [q, de, `${i} ${j}`])));
     const marcas = [A, ...Bs].flatMap((c) => c.marcas).flatMap(([e, n]) => queda(e).map((q) => [q, n])), r = { dim, marcas, ...reune(forma, pares) };
-    const fin = (p.junta && juntas(r, pares)) || r; return p.cierra ? macizo(fin) : fin;
+    return (p.junta && juntas(r, pares)) || r;
   }
   // Unas superficies que encierran un volumen, como sólido. Cada arista debe estar en dos caras
   function macizo(c) {
@@ -441,7 +441,7 @@ export function construye(OC, g, receta) {
   for (const p of receta.pasos) {
     try {
       if (cuerpos.has(p.id)) throw Error(`El paso «${p.id}» está repetido.`);
-      cuerpos.set(p.id, p.op === 'extruir' || p.op === 'girar' ? barre(p) : p.op === 'dividir' ? divide(p) : p.op === 'juntar' ? juntaCaras(p) : p.op === 'redondear' || p.op === 'achaflanar' ? suaviza(p) : p.op === 'superficie' ? tiende(p) : booleana(p));
+      cuerpos.set(p.id, p.op === 'extruir' || p.op === 'girar' ? barre(p) : p.op === 'dividir' ? divide(p) : p.op === 'juntar' ? juntaCaras(p) : p.op === 'redondear' || p.op === 'achaflanar' ? suaviza(p) : p.op === 'superficie' ? tiende(p) : p.op === 'cerrar' ? macizo(dame(p.a)) : booleana(p));
     } catch (e) {
       if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) throw e; // el núcleo quedó dañado: no es culpa de la pieza
       throw Object.assign(Error(e instanceof Error ? e.message : 'El núcleo no pudo con este paso.'), { paso: p.id }); // lo que no es Error viene de C++

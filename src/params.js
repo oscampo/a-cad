@@ -405,15 +405,19 @@ function cambiaNombre(doc, old, to, rv) {
 // Hace un cambio en un modelo 3D que puede renombrar caras o aristas, y las fórmulas de la hoja siguen a los nombres nuevos. Un nombre que se quita no
 // se toca: la fórmula avisa. Devuelve las que se quitaron: ['Pieza.Tejido', …]
 export function sigueNombres3d(doc, m, cambio) {
-  const lee = () => new Map(cuerpos3d(doc.models3d[m]).map((p) => [p.body, new Map([...partes3d(doc.models3d[m], p).filter((q) => !q.mal).map((q) => [q.id, q.nombre]), ...[...numeros3d(doc.models3d[m], p.body).de].map(([id, r]) => [id, r.rotulo])])]));
+  const lee = () => new Map(cuerpos3d(doc.models3d[m]).flatMap((p) => [...partes3d(doc.models3d[m], p).filter((q) => !q.mal).map((q) => [q.id, q.nombre]), ...[...numeros3d(doc.models3d[m], p.body).de].map(([id, r]) => [id, r.rotulo])].map(([id, n]) => [id, [p.body, n]])));
   const antes = lee(), names = new Set(textVars(doc).names), quitados = [], pares = []; cambio();
-  for (const [body, ps] of lee()) for (const [id, old] of antes.get(body) ?? []) { const to = ps.get(id); if (to === undefined) quitados.push(`${body}.${old}`); else if (to !== old) pares.push([`${body}.${old}`, `${body}.${to}`]); }
+  const luego = lee(), quedan = new Set(cuerpos3d(doc.models3d[m]).map((p) => p.body)); // una parte puede pasar a otra pieza
+  for (const [id, [body, old]] of antes) { const to = luego.get(id); if (!to) { if (quedan.has(body)) quitados.push(`${body}.${old}`); } else if (to.join('.') !== `${body}.${old}`) pares.push([`${body}.${old}`, to.join('.')]); }
   // de una parte, también su medida; de una operación, también sus partes
   const pasa = (a, b) => { const ks = ['', ...[...names].filter((n) => n.startsWith(a + '.')).map((n) => n.slice(a.length)), '.area', '.L'], isName = (v) => names.has(v), rv = (s) => ks.reduce((t, k) => renameVar(t, a + k, b + k, isName), s); cambiaNombre(doc, a, b, rv); for (const k of ks) names.add(b + k); };
   const paso = (b, i) => `${b}QqZz${i}`; // por un nombre de paso: dos caras pueden intercambiar los suyos
   pares.forEach(([a, b], i) => pasa(a, paso(b, i))); pares.forEach(([, b], i) => pasa(paso(b, i), b));
   return quitados;
 }
+
+// Las fórmulas que usan una medida de una pieza pasan a usar otra: [['Pieza.area', 'Pieza.Sup1.C1.area'], …]
+export function cambiaMedidas3d(doc, pares) { const names = new Set(textVars(doc).names); for (const [a, b] of pares) cambiaNombre(doc, a, b, (s) => renameVar(s, a, b, (v) => names.has(v))); }
 
 // Cambia el nombre de una cota y lo actualiza en las formulas de las demas.
 export function renameDim(doc, id, raw) {

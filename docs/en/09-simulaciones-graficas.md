@@ -1,4 +1,4 @@
-<!-- es: 4b72bf6ee1 -->
+<!-- es: 33a2ab504c -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -410,7 +410,16 @@ You can also tap the corners one by one, or mix points and lines. Between two th
 
 **Between outlines** makes the surface that goes from one outline to another with straight lines, such as a hopper or the transition from a square duct to a round one. Tap the outlines in order. The first or the last can be a point, for a pyramid or a cone. If they are closed, **Create solid** caps them.
 
-To close a solid with several fills, make the first one as **New part** and join the others with **Join to a part**. In the last one, tick **Create solid**. If a border is open, the window tells you how many are missing.
+### Create a solid from surfaces
+
+**Create solid…** ![Create solid](../icons/solid3d.svg), in the **3D** button, closes a volume with surfaces you already made. For a tetrahedron, draw its sides in two sketches, make its four faces with **3D fill…** and tap **Create solid…**.
+
+The panel starts with every surface. Tap one in the window or in the tree to remove it or add it. Open borders are shown in red: a face is missing there, or two borders do not match. When none is left, give it a name and press **Apply**.
+
+- The surfaces become parts of a single part. In the tree they are under it and can still be edited: the solid follows them.
+- So do the formulas. The area of a surface with one face, such as `$Superficie2.area=$`, becomes the area of that face, such as `$Tetraedro.Sup2.C1.area=$`.
+- To remove the volume, delete **Create solid** in the tree. The surfaces stay joined as one open part.
+- A surface you subtracted something from cannot be part of a new solid yet.
 
 ### Join, subtract and intersect
 

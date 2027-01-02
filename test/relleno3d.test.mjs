@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import iniciar from 'replicad-opencascadejs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
-import { textVars } from '../src/params.js';
+import { textVars, sigueNombres3d, cambiaMedidas3d, renameTextVar } from '../src/params.js';
 import { initSolver } from '../src/solver.js';
-import { agregaVentana3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
+import { agregaVentana3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
 import { agregaCroquis, bucleDe, curvasDe, poneCroquis, puntosDe } from '../src/croquis3d.js';
 import { resuelve, puentes } from '../src/solido.js';
 await initSolver?.();
@@ -55,14 +55,24 @@ const reglada = (a, b, c, d, n = 400) => { const f = (p, q, t) => p.map((x, i) =
   const t = nextId(H.d, 't'); H.d.texts[t] = { pt: addPoint(H.d, 0, -300), h: 5, text: '$q:S.Sup1.top.area$' }; const v = textVars(H.d); mide(H); assert.deepEqual([...v.errs], []);
   const f = agregaRedondeo(H.M, 'S', 'chamfer', [`${id}.base|${id}.t1`], '1'); assert.ok(mide(H).vol < 28000, 'chaflán'); quitaPaso3d(H.M, f);
   p.items = [a.todo, c.p(0)]; cerca(mide(H).vol, 400 * 60 / 3, 'pirámide'); p.items = [c.p(0), a.todo]; cerca(mide(H).vol, 8000, 'al revés');
-  p.items = [a.todo]; falla(H, /dos contornos/); p.items = [a.todo, c.todo]; falla(H, /uno abierto/); p.items = [a.todo, c.p(0), b.todo]; falla(H, /primero o el último/); delete p.entre; p.items = [a.todo, b.todo]; falla(H, /Para un sólido/);
+  p.items = [a.todo]; falla(H, /dos contornos/); p.items = [a.todo, c.todo]; falla(H, /uno abierto/); p.items = [a.todo, c.p(0), b.todo]; falla(H, /primero o el último/); delete p.entre; p.items = [a.todo, b.todo]; falla(H, /ya está cerrado/);
 }
 { // seis rellenos, la tapa alabeada, cierran una caja. Antes de cerrar, avisa cuántos bordes faltan
   const H = nueva(), Q = [[0, 0], [10, 0], [10, 10], [0, 10]], a = traza(H, 'superior', '0', Q, true), b = traza(H, 'superior', '10', Q, true), c = traza(H, 'superior', '14', Q, true), arriba = (i) => (i === 2 ? c : b).p(i);
   rell(H, [a.todo]); const une = (items, mas) => rell(H, items, { op: 'join', ...mas }); for (const i of [0, 1, 2, 3]) une([a.p(i), a.p((i + 1) % 4), arriba((i + 1) % 4), arriba(i)]); assert.equal(mide(H).dim, 2);
-  H.M.steps.at(-1).solid = true; rompe(H, /quedan 4 bordes abiertos/); delete H.M.steps.at(-1).solid;
-  une([0, 1, 2, 3].map(arriba), { solid: true }); const r = mide(H); assert.equal(r.dim, 3); cerca(r.vol, 1100, 'caja de tapa alabeada', 1e-5); assert.equal(Object.keys(r.partes.caras).length, 6); assert.ok(esMacizo3d(H.M, 'S'));
+  const antes = structuredClone(H.M.steps); cierraSolido3d(H.M, ['S']); rompe(H, /quedan 4 bordes abiertos/); H.M.steps = antes;
+  une([0, 1, 2, 3].map(arriba)); assert.equal(mide(H).dim, 2); cierraSolido3d(H.M, ['S']); const r = mide(H); assert.equal(r.dim, 3); cerca(r.vol, 1100, 'caja de tapa alabeada', 1e-5); assert.equal(Object.keys(r.partes.caras).length, 6); assert.ok(esMacizo3d(H.M, 'S'));
   const ar = Object.keys(r.partes.aristas).find((k) => Math.abs(r.partes.aristas[k][0] - 10) < 1e-6); agregaRedondeo(H.M, 'S', 'fillet', [ar], '1'); assert.ok(mide(H).vol < 1100, 'un redondeo en lo que se cerró');
+}
+{ // un tetraedro: cuatro superficies aparte pasan a ser un sólido. Las fórmulas siguen a sus caras
+  const H = nueva(), a = traza(H, 'superior', '0', [[0, 0], [30, 0], [0, 20]], true), b = traza(H, 'superior', '40', [[0, 0], [1, 0]]), C = [0, 1, 2], f = (items, body, op = 'new', mas = {}) => agregaSuperficie(H.M, { body, op, items, ...mas });
+  f([a.todo], 'S'); f([a.p(0), a.p(1), b.p(0)], 'S2'); const u = f([a.p(1), a.p(2), b.p(0)], 'S3'); f([a.p(2), a.p(0), b.p(0)], 'S3', 'join'); H.M.steps.find((p) => p.id === u).names = { [`${u}.t1`]: 'Frente' };
+  const t = nextId(H.d, 't'); H.d.texts[t] = { pt: addPoint(H.d, 0, -300), h: 5, text: '$q:S2.area$ $r:S3.Frente.area$' }; for (const n of ['S', 'S2']) mide(H, n); const A2 = salida3d(H.d, cuerpo(H, 'S2').firma).area;
+  assert.equal(noCierra3d(H.M, 'S2'), null); mide(H, 'S3'); cambiaMedidas3d(H.d, [['S2.area', 'S2.Sup1.C1.area']]); let r; sigueNombres3d(H.d, 'm3d1' in H.d.models3d ? 'm3d1' : Object.keys(H.d.models3d)[0], () => { r = cierraSolido3d(H.M, ['S3', 'S', 'S2']); });
+  assert.equal(r.body, 'S'); assert.match(H.d.texts[t].text, /S\.Sup2\.C1\.area/); assert.match(H.d.texts[t].text, /S\.Frente\.area/); renameTextVar(H.d, 'S', 'T'); for (const p of H.M.steps) if (p.body) p.body = 'T';
+  const s = mide(H, 'T'); assert.equal(s.dim, 3); cerca(s.vol, 300 * 40 / 3, 'tetraedro'); assert.equal(Object.keys(s.partes.caras).length, 4); const v = textVars(H.d); assert.deepEqual([...v.errs], []); cerca(v.vals.q.v * 1e6, A2, 'la misma área'); assert.ok(esMacizo3d(H.M, 'T') && /sólido/.test(noCierra3d(H.M, 'T')));
+  const x = agregaRedondeo(H.M, 'T', 'chamfer', [Object.keys(s.partes.aristas)[0]], '1'); assert.ok(mide(H, 'T').vol < 4000); quitaPaso3d(H.M, x); b.c.pts[b.ps[0]].x = 5; cerca(mide(H, 'T').vol, 4000, 'sigue al croquis'); assert.ok(C);
+  quitaPaso3d(H.M, r.id); assert.equal(mide(H, 'T').dim, 2); H.M.steps.at(-1).items.pop(); H.M.steps.at(-1).items.push(a.p(1)); cierraSolido3d(H.M, ['T']); assert.throws(() => resuelve(OC, cuerpo(H, 'T').receta), /abiertos/);
 }
 { // al partir una línea en el croquis, el relleno la sigue
   const H = nueva(), a = traza(H, 'frontal', '0', [[0, 0], [40, 0], [40, 30], [0, 30]], true); rell(H, [a.todo], { cerrado: true }); const c = structuredClone(a.c), m = addPoint(c, 20, 0), n = nextId(c, 'l'); c.lines[n] = { a: m, b: c.lines[a.ls[0]].b }; c.lines[a.ls[0]].b = m; poneCroquis(H.M, a.s, c);
