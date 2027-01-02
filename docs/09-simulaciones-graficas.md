@@ -364,7 +364,11 @@ Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ah
 
 **Extrusión…** ![Extrusión](icons/extrude.svg) da altura a un croquis, en la dirección del eje que atraviesa su plano.
 
-El botón abre un panel al lado del dibujo, o debajo en el celular. El panel muestra el croquis de frente para que toques ahí lo que quieres usar. Cada perfil queda resaltado y en la lista **Perfil**. Otro toque, o su ×, lo quita. Si solo hay un perfil posible, ya aparece elegido. **Aplicar** crea la operación y **Cancelar** la descarta.
+El panel se abre al lado del dibujo o debajo en orientación vertical. **Vista previa** muestra cómo queda la pieza en Extrusión, Revolución, Redondeo y Chaflán. Arrastra la vista para girarla. Debajo de cada expresión aparece su valor en la unidad del dibujo o en grados. La hoja conserva sus valores hasta pulsar **Aplicar**. Si la operación falla, se atenúa la última vista válida. **Cancelar** descarta el ensayo.
+
+Con un número sin unidad puedes arrastrar el deslizador o mover el botón azul hacia arriba o abajo. Para una fórmula como `2*t`, edita la expresión. **Invertir** cambia el signo de ambos límites. **Simétrica** centra el intervalo en cero. En revolución, los botones de ángulo fijan el inicio en cero y el final en el ángulo elegido.
+
+El panel muestra el croquis de frente para que toques ahí lo que quieres usar. Cada perfil queda resaltado y en la lista **Perfil**. Otro toque, o su ×, lo quita. Si solo hay un perfil posible, ya aparece elegido. **Aplicar** crea la operación y **Cancelar** la descarta.
 
 - Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero. El contorno puede tocarse a sí mismo en un punto, como un arco tangente al lado de enfrente, pero no cruzarse. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el panel.
 - Con **líneas, arcos o círculos** sale una superficie, sin volumen. Un toque toma toda la cadena de la que forma parte la línea. Para tomar solo un tramo, quita la marca de **Extender selección automáticamente**.
@@ -382,7 +386,7 @@ Para cambiar una extrusión, ábrela en el árbol. **Elegir en el croquis** vuel
 **Revolución…** ![Revolución](icons/revolve.svg) gira un croquis alrededor de un eje, para ejes, poleas, frascos y otras piezas torneadas. Dibuja solo la mitad: el perfil no puede cruzar el eje, pero sí apoyarse en él.
 
 - El perfil se elige igual que en una extrusión.
-- El **eje** es una línea del croquis, normal o constructiva, o uno de los dos ejes del croquis. Lo más práctico es una línea constructiva: el panel la propone sola, y para elegir otra basta con tocarla. Para una línea normal, pulsa antes **Tocar**. El eje se ve en naranja oscuro. Una arista de otra pieza no sirve: dibuja una constructiva encima.
+- El **eje** es una línea del croquis, normal o constructiva, o uno de los dos ejes del croquis. Lo más práctico es una línea constructiva: el panel la propone sola, y para elegir otra basta con tocarla. Para una línea normal, pulsa antes **Seleccionar eje**. El eje se ve en naranja oscuro. Una arista de otra pieza no sirve: dibuja una constructiva encima.
 - **Desde** y **Hasta** son ángulos. Un número sin unidad está en grados, y también aceptan fórmulas, como `360/n` o `pi/2'rad`. De 0 a 360 da la vuelta completa.
 - El giro va según la mano derecha, con el pulgar en la dirección de la línea, de su primer punto al segundo. Un valor negativo va hacia el otro lado. Los ejes del croquis apuntan hacia arriba y hacia la derecha.
 - La línea del eje no cuenta como parte del perfil. Con **Crear sólido**, una línea abierta también sirve si sus dos extremos están en el eje.

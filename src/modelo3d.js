@@ -157,7 +157,7 @@ export function quitaVentana3d(doc, id) {
 }
 
 // Una fórmula de un paso en milímetros. Un número sin unidad está en la unidad del dibujo, como las cotas
-function largo(expr, vars, doc) {
+export function largo(expr, vars, doc) {
   const r = evalExpr(String(expr), { vars });
   if (!Number.isFinite(r.value) || r.im || r.mat || r.str !== undefined) falla(`«${expr}» debe ser un número.`);
   if (!r.dim || r.dim.every((d) => !d)) return r.value * mmuOf(doc);
@@ -166,7 +166,7 @@ function largo(expr, vars, doc) {
 }
 
 // Un ángulo en radianes. Un número sin unidad está en grados, como en las cotas
-function angulo(expr, vars) {
+export function angulo(expr, vars) {
   const r = evalExpr(String(expr), { vars });
   if (!Number.isFinite(r.value) || r.im || r.mat || r.str !== undefined) falla(`«${expr}» debe ser un número.`);
   if (r.dim?.some((d) => d)) falla(`«${expr}» debe ser un ángulo.`);

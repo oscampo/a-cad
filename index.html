@@ -490,6 +490,7 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
 .symchips{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}.symchips button{height:30px;font-size:13px}
 .symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px}.symgrid .symcell{height:auto;min-height:54px;flex-direction:column;gap:2px;padding:6px 4px}.symgrid .symcell small{font-size:11px;line-height:1.15;text-align:center;color:inherit;opacity:.8}
 </style>
+<link rel="stylesheet" href="./src/editor3d.css">
 </head>
 <body>
 <header id="bar">
@@ -534,22 +535,32 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
   </div>
   <aside id="panel">
 <section id="op3d" hidden>
-<form id="opExt" hidden>
+<div id="ensayo" hidden>
+  <div class="cabEnsayo"><b>Vista previa</b><button type="button" id="plegar3" aria-expanded="true">Ocultar</button></div>
+  <div class="visor3"><canvas id="giraEnsayo" aria-label="Arrastra para girar la vista previa"></canvas><button type="button" id="tirador3" title="Arrastra arriba o abajo para ajustar" hidden></button></div>
+  <div id="datoEnsayo" translate="no"></div>
+  <div id="estadoEnsayo" role="status" translate="no"></div>
+</div>
+<form id="opExt" hidden><div class="campos3">
   <h3><span id="x3Tit" translate="no">Extrusión</span> <small id="x3De" class="hint" translate="no"></small></h3>
   <b class="opT">Perfil</b><div id="x3Per"></div><p id="x3Ayuda" class="hint" translate="no"></p>
   <label class="opC" id="x3CadF"><input type="checkbox" id="x3Cad" checked> Extender selección automáticamente</label>
   <button id="x3Edit" type="button">Elegir en el croquis</button>
-  <div id="x3EjeF"><b class="opT">Eje</b><div class="row"><select id="x3Eje" translate="no" aria-label="Eje"></select><button id="x3EjeT" type="button" aria-pressed="false">Tocar</button></div></div>
+  <div id="x3EjeF"><b class="opT">Eje</b><div class="row"><select id="x3Eje" translate="no" aria-label="Eje"></select><button id="x3EjeT" type="button" aria-pressed="false">Seleccionar eje</button></div></div>
   <div class="row" id="x3AlcF"><label for="x3Alc">Alcance</label><select id="x3Alc"><option value="todo">Atraviesa la pieza</option><option value="">Entre dos distancias</option></select></div>
-  <div class="row" id="x3FromF"><label for="x3From" id="x3FromL" translate="no">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row" id="x3ToF"><label for="x3To" id="x3ToL" translate="no">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="x3FromF"><label for="x3From" id="x3FromL" translate="no">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="lectura3" translate="no" id="x3FromValor"></div>
+  <div class="row" id="x3ToF"><label for="x3To" id="x3ToL" translate="no">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="lectura3" translate="no" id="x3ToValor"></div>
+  <div id="sentido3" hidden>
+    <div class="atajos3"><button type="button" id="inv3">Invertir</button><button type="button" id="sim3">Simétrica</button></div>
+    <div class="atajos3" id="angulos3" hidden><button type="button">90°</button><button type="button">180°</button><button type="button">360°</button></div>
+  </div>
   <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option></select></div>
   <div class="row" id="x3EnF"><label for="x3En">Pieza</label><select id="x3En" translate="no"></select></div>
   <div class="row" id="x3NameF"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="row" id="x3RotF"><label for="x3Rot">Nombre de la operación</label><input id="x3Rot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <label class="opC" id="x3SolF"><input type="checkbox" id="x3Sol"> Crear sólido</label><p id="x3SolN" class="hint" translate="no"></p>
   <p id="x3Da" class="hint"></p><p class="hint" id="x3Nota" translate="no"></p>
-  <div class="opFin"><p id="x3Err" class="hint opErr" role="alert"></p><div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aplicar</button></div></div>
+  </div><div class="opFin"><p id="x3Err" class="hint opErr" role="alert"></p><div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aplicar</button></div></div>
 </form>
 <form id="opSup" hidden>
   <h3><span id="suTit">Relleno 3D</span> <small id="suDe" class="hint" translate="no"></small></h3>
@@ -586,14 +597,14 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
   <p class="hint">Las superficies pasan a ser partes de una sola pieza. Cada una se puede seguir editando en el árbol.</p>
   <div class="opFin"><p id="soErr" class="hint opErr" role="alert"></p><div class="actions"><button id="soNo" type="button">Cancelar</button><button id="soOk" type="submit" class="primary">Aplicar</button></div></div>
 </form>
-<form id="opRed" hidden>
+<form id="opRed" hidden><div class="campos3">
   <h3 id="rdTit" translate="no">Redondeo</h3>
   <b class="opT">Aristas</b><div id="rdAr"></div><p id="rdSin" class="hint">Toca las aristas en la ventana 3D. Otro toque quita una.</p>
-  <div class="row"><label for="rdR" id="rdRL">Radio</label><input id="rdR" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row"><label for="rdR" id="rdRL">Radio</label><input id="rdR" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="lectura3" translate="no" id="rdRValor"></div>
   <div class="row"><label for="rdOp">Operación</label><select id="rdOp"><option value="fillet">Redondeo</option><option value="chamfer">Chaflán</option></select></div>
   <div class="row" id="rdRotF"><label for="rdRot">Nombre de la operación</label><input id="rdRot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <p class="hint">Las aristas que siguen a una sin formar esquina se incluyen solas. La medida admite variables que estén antes de la ventana.</p>
-  <div class="opFin"><p id="rdErr" class="hint opErr" role="alert"></p><div class="actions"><button id="rdDel" type="button">Eliminar</button><button id="rdNo" type="button">Cancelar</button><button id="rdOk" type="submit" class="primary">Aplicar</button></div></div>
+  </div><div class="opFin"><p id="rdErr" class="hint opErr" role="alert"></p><div class="actions"><button id="rdDel" type="button">Eliminar</button><button id="rdNo" type="button">Cancelar</button><button id="rdOk" type="submit" class="primary">Aplicar</button></div></div>
 </form>
 </section>
 <details class="sec" data-sec="cons" open><summary data-icon="pencil-ruler"><i></i>Restricciones</summary>

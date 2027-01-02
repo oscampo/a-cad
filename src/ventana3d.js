@@ -29,9 +29,24 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   const copias = new Map(); // ventana -> { clave, lienzo }: para no usar WebGL si solo se mueve la hoja
   const graves = new Set(); // piezas que no se hicieron porque falló el núcleo (sin red, sin memoria), no por su forma
   let pintor = null, sinVista = null, avisa = 0, vueltas = 0;
+  // La vista del editor usa la misma cola y el mismo WebGL, sin publicar
+  // resultados provisionales en las fórmulas ni en la caché del documento.
+  const borrador = Symbol('editor');
+  let recibe, provisional;
   const nucleo = nucleo3d({ crear, llega });
 
   function llega(n, { res, error, paso, tri, firma, vigente, grave }) {
+    if (n === borrador) {
+      if (!vigente || !recibe) return;
+      if (res?.tri) {
+        if (provisional) pintor?.suelta(provisional);
+        provisional = res.tri;
+        provisional.grupos = provisional.grupos.map(([i,c,de,z])=>[i,c,0,de[0],z]);
+        provisional.lineas.grupos = provisional.lineas.grupos.map(([i,c,a,l])=>[i,c,0,a,l]);
+      }
+      recibe({res,error});
+      return;
+    }
     const f = firma3d(firma);
     const muestra = (t) => { t.grupos = t.grupos.map(([i0, c, de, z]) => [i0, c, 0, de[0], z]); t.lineas.grupos = t.lineas.grupos.map(([i0, c, a, l]) => [i0, c, 0, a, l]); const p = piezas.get(n); if (p) pintor?.suelta(p.tri); piezas.set(n, { firma: f, tri: t }); };
     if (res) {
@@ -204,6 +219,20 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   }
 
   return {
+    ensaya(receta, fn) { recibe = fn; nucleo.reintenta(borrador, receta); },
+    cancelaEnsayo() { recibe = null; nucleo.olvida(borrador); },
+    imagenEnsayo(cam, w, h, k, id, acabado) {
+      return provisional && imagen(borrador, provisional, cam, w, h, {
+        clave: id,
+        elegido: acabado ? (_,cara)=>cara?.startsWith(id+'.') : null,
+        trazo: () => traza(cam, w, h, k, { tri: provisional, cros: [] }),
+      });
+    },
+    finEnsayo() {
+      recibe = null; nucleo.olvida(borrador); copias.delete(borrador);
+      if (provisional) pintor?.suelta(provisional);
+      provisional = null;
+    },
     // ¿Falta algo para mostrar el dibujo completo? (antes de exportarlo)
     falta() { return [...textVars(documento()).cuerpos?.entries() ?? []].some(([n, c]) => c.espera || (c.firma && !fallo3d(c.firma) && piezas.get(n)?.firma !== c.firma)); },
     // Solo lo que falló por el núcleo: un error de la pieza se repetiría igual. Devuelve si había algo

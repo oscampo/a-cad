@@ -1,4 +1,4 @@
-<!-- es: d98813b0c0 -->
+<!-- es: 1d493757dd -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -365,7 +365,11 @@ A circle or an arc seen from an inclined plane would be an ellipse, and for now 
 
 **Extrusion…** ![Extrusion](../icons/extrude.svg) gives height to a sketch, along the axis that crosses its plane.
 
-The button opens a panel beside the drawing, or below it on a phone. The panel shows the sketch head-on, so that you can tap what you want to use. Each profile is highlighted and listed under **Profile**. Another tap, or its ×, removes it. If there is only one possible profile, it is already chosen. **Apply** creates the operation and **Cancel** discards it.
+The panel opens next to the drawing or below it in portrait orientation. **Preview** shows the result for the part in Extrusion, Revolution, Fillet and Chamfer. Drag the preview to turn it. The value below each expression uses the drawing units or degrees. The sheet retains its values until you choose **Apply**. If the operation fails, the last valid preview is dimmed. **Cancel** discards the trial.
+
+For a plain number, drag the slider or move the blue handle up or down. For a formula such as `2*t`, edit the expression itself. **Reverse** changes the sign of both limits. **Symmetric** centers their span on zero. In a revolution, the angle shortcuts set the start to zero and the end to the chosen angle.
+
+The panel shows the sketch head-on, so that you can tap what you want to use. Each profile is highlighted and listed under **Profile**. Another tap, or its ×, removes it. If there is only one possible profile, it is already chosen. **Apply** creates the operation and **Cancel** discards it.
 
 - With a **fill** it makes a solid. An outline inside the fill is a hole. The outline may touch itself at a point, such as an arc tangent to the opposite side, but not cross itself. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the panel.
 - With **lines, arcs or circles** it makes a surface, with no volume. One tap takes the whole chain that the line belongs to. To take only one piece, uncheck **Extend selection automatically**.
@@ -383,7 +387,7 @@ To change an extrusion, open it in the tree. **Choose in the sketch** goes back 
 **Revolution…** ![Revolution](../icons/revolve.svg) revolves a sketch about an axis, for shafts, pulleys, jars and other turned parts. Draw only half: the profile cannot cross the axis, but it can rest on it.
 
 - The profile is chosen as in an extrusion.
-- The **axis** is a line of the sketch, normal or construction, or one of the two axes of the sketch. The handiest is a construction line: the panel suggests it by itself, and to choose another you just tap it. For a normal line, press **Tap** first. The axis is shown in dark orange. An edge of another part does not work: draw a construction line over it.
+- The **axis** is a line of the sketch, normal or construction, or one of the two axes of the sketch. The handiest is a construction line: the panel suggests it by itself, and to choose another you just tap it. For a normal line, press **Select axis** first. The axis is shown in dark orange. An edge of another part does not work: draw a construction line over it.
 - **From** and **To** are angles. A number without a unit is in degrees, and they also accept formulas, such as `360/n` or `pi/2'rad`. From 0 to 360 makes the full turn.
 - It turns by the right-hand rule, with the thumb along the line, from its first point to the second. A negative value goes the other way. The axes of the sketch point up and to the right.
 - The axis line does not count as part of the profile. With **Create solid**, an open line also works if both its ends are on the axis.
