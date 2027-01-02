@@ -427,7 +427,6 @@ otro plano	another plane
 Una ventana 3D va en la hoja, no dentro de un croquis	A 3D window goes on the sheet, not inside a sketch
 El croquis no se puede resolver con estas medidas.	The sketch cannot be solved with these measurements.
 Arrastra dentro para girar la pieza, y por la tira de arriba para mover la ventana. Con doble toque cambias sus medidas y sus croquis.	Drag inside to rotate the part, and drag the top strip to move the window. Double-tap to change its measurements and sketches.
-Extruir…	Extrude…
 Plano frontal (x, y)	Front plane (x, y)
 Plano superior (x, z)	Top plane (x, z)
 Plano lateral (z, y)	Side plane (z, y)
@@ -453,7 +452,6 @@ Inserta primero una ventana 3D y dibuja en uno de sus planos	First insert a 3D w
 Toca uno de los planos de la ventana para dibujar el croquis que vas a extruir	Tap one of the planes of the window to draw the sketch you will extrude
 Da un sólido, con volumen.	Makes a solid, with volume.
 Da una superficie, sin volumen. Para un sólido, el croquis necesita un relleno.	Makes a surface, without volume. For a solid, the sketch needs a fill.
-Solo las líneas	Only the lines
 Escribe hasta dónde llega la extrusión.	Enter how far the extrusion goes.
 Sin relleno, las líneas del croquis deben formar una sola cadena.	Without a fill, the lines of the sketch must form a single chain.
 El croquis no tiene líneas para este perfil.	The sketch has no lines for this profile.
@@ -539,8 +537,6 @@ Estas caras no se pueden unir: deben tocarse y estar en la misma superficie.	The
 Redondear	Round
 Redondeo	Fillet
 Nombre de la operación	Feature name
-Aristas:	Edges:
-Elegir aristas	Choose edges
 Listo	Done
 Toca las aristas	Tap the edges
 Distancia	Distance
@@ -569,7 +565,6 @@ La arista «{0}» ya no está en la pieza.	The edge «{0}» is no longer in the 
 La arista «{0}» no tiene filo: sus caras ya siguen una a la otra.	The edge «{0}» is not sharp: its faces already continue one into the other.
 Esta arista la hizo una división, que va al final. Por ahora no se puede redondear.	This edge was made by a split, which goes last. It cannot be rounded for now.
 Esta arista la hizo este redondeo o una operación posterior.	This edge was made by this feature or a later one.
-Girar…	Revolve…
 Revolución	Revolution
 Revolución…	Revolution…
 Revolución: gira un croquis de la ventana 3D alrededor de un eje	Revolution: revolves a sketch of the 3D window about an axis
@@ -591,3 +586,32 @@ La línea del eje ya no está en el croquis. Elige otro eje.	The axis line is no
 El ángulo de giro no puede ser cero.	The angle of revolution cannot be zero.
 El giro debe ser de una vuelta como máximo.	The revolution must be one turn at most.
 «{0}» debe ser un ángulo.	“{0}” must be an angle.
+Perfil	Profile
+Tomar la cadena completa de una línea	Take the whole chain of a line
+Elegir en el croquis	Choose in the sketch
+Tocar	Tap
+Crear sólido	Create solid
+Aristas	Edges
+Toca las aristas en la ventana 3D. Otro toque quita una.	Tap the edges in the 3D window. Another tap removes one.
+Termina primero el croquis: las aristas se eligen en la ventana 3D	Finish the sketch first: edges are chosen in the 3D window
+Todavía no hay una pieza en la ventana 3D	There is no part in the 3D window yet
+Contorno cerrado	Closed outline
+Cadena abierta	Open chain
+{0} líneas	{0} lines
+Toca en el croquis la línea del eje.	Tap the axis line in the sketch.
+Toca en el croquis lo que quieres usar: rellenos o líneas.	Tap what you want to use in the sketch: fills or lines.
+Toca otro para agregarlo, o el mismo para quitarlo.	Tap another to add it, or the same one to remove it.
+Da una superficie, sin volumen.	Makes a surface, without volume.
+Toca una línea o uno de los ejes del croquis	Tap a line or one of the axes of the sketch
+Una línea de esta operación ya no está en el croquis. Elige su perfil otra vez.	A line of this operation is no longer in the sketch. Choose its profile again.
+Elige al menos un perfil.	Choose at least one profile.
+En un punto del perfil solo se pueden encontrar dos líneas.	Only two lines can meet at a point of the profile.
+Elige al menos una línea para el perfil.	Choose at least one line for the profile.
+Elige al menos un relleno para el perfil.	Choose at least one fill for the profile.
+Para un sólido, cada contorno debe estar cerrado.	For a solid, every outline must be closed.
+Toca los rellenos o las líneas para elegirlos o quitarlos. Arrastra para mover la vista. Esc cancela.	Tap fills or lines to choose or remove them. Drag to move the view. Esc cancels.
+Cambia la operación en el panel. Esc cancela.	Change the operation in the panel. Esc cancels.
+Redondeo 3D: redondea aristas de una pieza de la ventana 3D	3D fillet: rounds edges of a part in the 3D window
+Redondeo 3D…	3D fillet…
+Chaflán 3D: corta en bisel aristas de una pieza de la ventana 3D	3D chamfer: bevels edges of a part in the 3D window
+Chaflán 3D…	3D chamfer…

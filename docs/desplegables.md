@@ -123,5 +123,7 @@ El desplegable está ordenado en secciones:
 ## 3D
 
 - ![Ventana 3D](icons/win3d.svg) **Ventana 3D**: toca donde va su esquina superior izquierda. Luego toca uno de sus tres planos para dibujar en él. Ver [Ventana 3D](09-simulaciones-graficas.md#ventana-3d).
-- ![Extrusión](icons/extrude.svg) **Extrusión…**: da altura a un croquis de la ventana 3D. Con relleno sale un sólido y sin él, una superficie. Es una acción. Ver [Extrusión](09-simulaciones-graficas.md#extrusión).
-- ![Revolución](icons/revolve.svg) **Revolución…**: gira un croquis de la ventana 3D alrededor de una línea suya o de un eje del croquis. Es una acción. Ver [Revolución](09-simulaciones-graficas.md#revolución).
+- ![Extrusión](icons/extrude.svg) **Extrusión…**: da altura a los perfiles que toques en un croquis de la ventana 3D. Con relleno sale un sólido y con líneas, una superficie. Es una acción. Ver [Extrusión](09-simulaciones-graficas.md#extrusión).
+- ![Revolución](icons/revolve.svg) **Revolución…**: gira los perfiles que toques alrededor de una línea o de un eje del croquis. Es una acción. Ver [Revolución](09-simulaciones-graficas.md#revolución).
+- ![Redondeo 3D](icons/fillet3d.svg) **Redondeo 3D…**: redondea las aristas que toques en la ventana 3D. Es una acción. Ver [Redondeos y chaflanes](09-simulaciones-graficas.md#redondeos-y-chaflanes).
+- ![Chaflán 3D](icons/chamfer3d.svg) **Chaflán 3D…**: corta en bisel las aristas que toques en la ventana 3D. Es una acción. Ver [Redondeos y chaflanes](09-simulaciones-graficas.md#redondeos-y-chaflanes).

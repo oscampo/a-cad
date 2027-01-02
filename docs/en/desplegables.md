@@ -1,4 +1,4 @@
-<!-- es: b9f6236ce2 -->
+<!-- es: 0817b2ba57 -->
 # Dropdown buttons
 
 Every tool group in the toolbar, with what each one contains and where each tool is explained.
@@ -124,5 +124,7 @@ The dropdown is arranged in sections:
 ## 3D
 
 - ![3D window](../icons/win3d.svg) **3D window**: tap where its top-left corner goes. Then tap one of its three planes to draw on it. See [3D window](09-simulaciones-graficas.md#3d-window).
-- ![Extrusion](../icons/extrude.svg) **Extrusion…**: gives height to a sketch of the 3D window. With a fill it makes a solid and without one, a surface. It is an action. See [Extrusion](09-simulaciones-graficas.md#extrusion).
-- ![Revolution](../icons/revolve.svg) **Revolution…**: revolves a sketch of the 3D window about one of its lines or an axis of the sketch. It is an action. See [Revolution](09-simulaciones-graficas.md#revolution).
+- ![Extrusion](../icons/extrude.svg) **Extrusion…**: gives height to the profiles you tap in a sketch of the 3D window. With a fill it makes a solid and with lines, a surface. It is an action. See [Extrusion](09-simulaciones-graficas.md#extrusion).
+- ![Revolution](../icons/revolve.svg) **Revolution…**: revolves the profiles you tap about a line or an axis of the sketch. It is an action. See [Revolution](09-simulaciones-graficas.md#revolution).
+- ![3D fillet](../icons/fillet3d.svg) **3D fillet…**: rounds the edges you tap in the 3D window. It is an action. See [Fillets and chamfers](09-simulaciones-graficas.md#fillets-and-chamfers).
+- ![3D chamfer](../icons/chamfer3d.svg) **3D chamfer…**: bevels the edges you tap in the 3D window. It is an action. See [Fillets and chamfers](09-simulaciones-graficas.md#fillets-and-chamfers).

@@ -1,4 +1,4 @@
-<!-- es: 950fe18e5f -->
+<!-- es: 48af83636b -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -305,7 +305,7 @@ The **3D window** tool ![3D window](../icons/win3d.svg) is in the **3D** button,
 1. Insert the window: tap where its top-left corner goes.
 2. Tap a plane to choose it. Tap it again to draw on it.
 3. Draw the sketch with the tools of the sheet and add a fill.
-4. Tap **Extrude…**, enter how far it goes and accept.
+4. On the **3D** button, tap **Extrusion…**. Enter how far it goes and press **Apply**.
 
 The y axis points up. The front plane is (x, y), the top plane is (x, z) and the side plane is (z, y). As you rotate, the planes change sides to stay behind the part.
 
@@ -330,7 +330,7 @@ A sketch is a separate 2D drawing, seen from the front.
 
 - You draw with the same tools as on the sheet: lines, circles, constraints and dimensions.
 - The coloured axes show where each direction points. What the window already has is shown faintly behind.
-- **Accept** returns to the sheet and keeps the changes. **Cancel** leaves it as it was. **Extrude…** accepts and asks for the height, and **Revolve…**, for the axis and the angle.
+- **Accept** returns to the sheet and keeps the changes. **Cancel** leaves it as it was.
 - Inside the sketch, Undo acts only on it. Back on the sheet, a single Undo removes the whole edit.
 - A sketch that has no part yet is shown in orange in the window.
 
@@ -356,7 +356,7 @@ When you draw a sketch, the edges, corners and centers of earlier parts are alre
 - The ones you use show in violet. Only those stay in the sketch.
 - They cannot be moved, deleted or resized: what you draw is always what moves. Change them in their part, and the sketch follows.
 - A sketch sees the parts made before it.
-- A fill can use them as its border. An extrusion with **Only the lines** does not take them.
+- A fill can use them as its border. They cannot be a profile as loose lines.
 - If an edge you use no longer exists, the sketch keeps its last position, shows it in red and the window warns you.
 
 A circle or an arc seen from an inclined plane would be an ellipse, and for now it does not appear. Neither does an arc seen edge-on. Its center always does.
@@ -365,21 +365,28 @@ A circle or an arc seen from an inclined plane would be an ellipse, and for now 
 
 **Extrusion…** ![Extrusion](../icons/extrude.svg) gives height to a sketch, along the axis that crosses its plane.
 
-- With a **fill** it makes a solid. An outline inside the fill is a hole. The outline may touch itself at a point, such as an arc tangent to the opposite side, but not cross itself. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the extrusion dialog.
-- With **Only the lines** it makes a surface, without volume. The lines must form a single chain, open or closed.
+The button opens a panel beside the drawing, or below it on a phone. The panel shows the sketch head-on, so that you can tap what you want to use. Each profile is highlighted and listed under **Profile**. Another tap, or its ×, removes it. If there is only one possible profile, it is already chosen. **Apply** creates the operation and **Cancel** discards it.
+
+- With a **fill** it makes a solid. An outline inside the fill is a hole. The outline may touch itself at a point, such as an arc tangent to the opposite side, but not cross itself. If you delete the fill of a part and create another in the same edit, the part follows it. If there is any doubt, the part warns you and you choose its profile in the panel.
+- With **lines, arcs or circles** it makes a surface, with no volume. One tap takes the whole chain that the line belongs to. To take only one piece, uncheck **Take the whole chain**.
+- **Create solid** caps the lines, if they close. If they do not, the box is off and the panel says why.
+- You can choose several profiles at once, but all fills or all lines. They make a single part, even if they are apart. The area of `base` and of `top` is the sum of all of them.
 
 **From** and **To** accept formulas, such as `2*D` or `8'cm`. A number without a unit is in the unit of the drawing. A negative value goes to the other side of the plane.
 
 A window can have several parts, each with its own name.
 
+To change an extrusion, open it in the tree. **Choose in the sketch** goes back to the sketch to change its profiles.
+
 ### Revolution
 
 **Revolution…** ![Revolution](../icons/revolve.svg) revolves a sketch about an axis, for shafts, pulleys, jars and other turned parts. Draw only half: the profile cannot cross the axis, but it can rest on it.
 
-- The **axis** is a line of the sketch, normal or construction, or one of the two axes of the sketch. The handiest is a construction line, which the dialog suggests by itself. If you select a line before tapping **Revolve…**, it suggests that one. An edge of another part does not work: draw a construction line over it.
+- The profile is chosen as in an extrusion.
+- The **axis** is a line of the sketch, normal or construction, or one of the two axes of the sketch. The handiest is a construction line: the panel suggests it by itself, and to choose another you just tap it. For a normal line, press **Tap** first. The axis is shown in dark orange. An edge of another part does not work: draw a construction line over it.
 - **From** and **To** are angles. A number without a unit is in degrees, and they also accept formulas, such as `360/n` or `pi/2'rad`. From 0 to 360 makes the full turn.
 - It turns by the right-hand rule, with the thumb along the line, from its first point to the second. A negative value goes the other way. The axes of the sketch point up and to the right.
-- With **Only the lines** it makes a surface. The axis line does not count as part of the profile.
+- The axis line does not count as part of the profile. With **Create solid**, an open line also works if both its ends are on the axis.
 
 It joins, subtracts, intersects and splits like an extrusion, for example to turn a groove. The faces swept by a line perpendicular to the axis are flat, and you can draw on them. In a partial turn so are `base` and `top`; in a full turn they do not exist.
 
@@ -387,7 +394,7 @@ A later sketch shows the outline of the part seen from the side, and its circles
 
 ### Join, subtract and intersect
 
-In the extrusion or revolution dialog, **Operation** says what to do with it:
+In the extrusion or revolution panel, **Operation** appears once there is a part and says what to do:
 
 - **New part**: it stays separate, with its own name.
 - **Join to a part**: adds material to it. This is what is suggested when the sketch is on a face.
@@ -405,14 +412,14 @@ The part keeps its name, and `$Part.vol=$` gives the volume of the result. In th
 
 ### Fillets and chamfers
 
-Tap an edge twice and press **Round** or **Chamfer**. Type the radius or the distance, which can be a formula, such as `R` or `t/2`. To use the same value on several edges, press **Choose edges**, tap each one in the window or in the tree and press **Done**. Another tap removes it.
+The **3D** button has **3D fillet…** ![3D fillet](../icons/fillet3d.svg) and **3D chamfer…** ![3D chamfer](../icons/chamfer3d.svg). Tap the edges in the window or in the tree, enter the radius or the distance and press **Apply**. Another tap removes an edge. The value can be a formula, such as `R` or `t/2`, and applies to all of them. You can also tap an edge twice and press **Round** or **Chamfer**.
 
 - Edges that continue one without a corner are included automatically, such as the whole rim of a plate with rounded corners.
 - The chamfer removes the same distance on both faces.
 - In the tree it appears as `Red1` or `Cha1`, under its part. There you can change its value, its edges or its type, and delete it. Each new face has a name, such as `$Pieza.Red1.C1.area=$`.
 - It takes its place among the features: what you add later is not rounded. Splits always go last, and the edges they make cannot be rounded for now.
 - If the value does not fit, the window warns you and still shows the previous part. A radius equal to half the width does not fit: for a fully rounded end, cut the part with **Subtract from a part**.
-- If another feature removes one of its edges, the window says which one is missing. Remove it in the fillet dialog.
+- If another feature removes one of its edges, the window says which one is missing. Remove it in the fillet panel.
 - A later sketch sees the original edges, without rounding. You cannot draw on the face of a chamfer yet.
 
 ### Split a part
@@ -446,7 +453,7 @@ Every face and edge has an automatic name, made of the operation that created it
 | `$Part.Ext2.A1.L=$` | The length of an edge |
 | `$Part.Div1.R1.vol=$` | The volume of a region |
 
-The numbers do not change when you delete other faces or operations, and they are not used again. In the extrusion dialog, **Operation name** changes `Ext2` to another, such as `Support`, and formulas follow. An edge between two operations belongs to the most recent one.
+The numbers do not change when you delete other faces or operations, and they are not used again. In the extrusion panel, **Operation name** changes `Ext2` to another, such as `Support`, and formulas follow. An edge between two operations belongs to the most recent one.
 
 For a shorter name, give it one. It comes from the sketch:
 

@@ -343,16 +343,16 @@ dialog.help a { color: var(--accent); }
 #simBar button.on { background: var(--accent, #2563eb); color: #fff; }
 #simBar select { min-height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--fg); }
 #simBar { flex-wrap: wrap; justify-content: center; }
-#simBar[hidden], #croBar[hidden], #redBar[hidden] { display: none; }
-#croBar, #redBar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: var(--panel); border: 2px solid #ea580c; border-radius: 12px; padding: 6px 10px; z-index: 5; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; }
-#croBar .primary, #redBar .primary { background: var(--accent, #2563eb); color: #fff; }
+#simBar[hidden], #croBar[hidden] { display: none; }
+#croBar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: var(--panel); border: 2px solid #ea580c; border-radius: 12px; padding: 6px 10px; z-index: 5; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; }
+#croBar .primary, #op3d .primary { background: var(--accent, #2563eb); color: #fff; }
 #v3Cro .row span { flex: 1 1 9em; min-width: 0; }
 #v3Cro .row { flex-wrap: wrap; }
 #v3Cro select { flex: 1 1 11em; min-width: 0; }
 #v3Cro .dist { display: flex; align-items: center; gap: 6px; flex: 1 1 7em; }
 #v3Cro .dist label { flex: none; white-space: nowrap; }
 #v3Cro .dist input { flex: 1; min-width: 0; width: 5em; }
-@media (max-width: 480px) { #croBar, #redBar { gap: 6px; padding: 4px 8px; font-size: 13px; } #croBar button, #redBar button { padding: 6px 8px; } #croTit { flex-basis: 100%; text-align: center; } }
+@media (max-width: 480px) { #croBar { gap: 6px; padding: 4px 8px; font-size: 13px; } }
 #simBar input[type=range] { width: 38vw; min-width: 100px; }
 #simBar input:not([type=range]) { width: 4.5em; }
 #dlgAct label { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 13px; }
@@ -455,7 +455,27 @@ body.treeopen #tree { display: flex; }
 #treeBody .lnk > .nm { color: var(--muted); font-style: italic; }
 body.nopanel main { grid-template-columns: 1fr; grid-template-rows: 1fr; } /* en pantallas angostas el panel ocupaba 40% de alto aunque estuviera oculto */
 body.nopanel #panel { display: none; }
-@media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 40%; } #panel { border-left: 0; border-top: 1px solid var(--line); } }
+body.op3d #panel { display: block; padding-bottom: 0; }
+body.op3d #panel > :not(#op3d) { display: none; }
+#op3d h3 { margin: 4px 0; font-size: 16px; }
+#op3d .hint { margin: 4px 0; }
+#op3d .opT { display: block; margin: 10px 0 4px; }
+#op3d .opC { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+#op3d .opC input { width: 20px; height: 20px; flex: none; margin: 0; }
+#op3d .row select, #op3d .row input { flex: 1 1 110px; }
+#x3EjeF .row { flex-wrap: nowrap; }
+#x3EjeT[aria-pressed="true"] { border-color: #ea580c; color: #ea580c; }
+#op3d h3 small { font-weight: 400; margin-left: 6px; }
+#x3Per, #rdAr { display: flex; flex-wrap: wrap; gap: 6px; }
+#op3d .opFila { display: flex; align-items: center; gap: 6px; padding-left: 10px; min-height: 36px; border: 1px solid var(--line); border-left: 4px solid var(--sel, #ea580c); border-radius: 8px; background: var(--btn); }
+#op3d .opFila span { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-right: 8px; }
+#op3d .opFila button { border: 0; background: transparent; min-width: 40px; min-height: 36px; font-size: 20px; }
+#op3d .opFin { position: sticky; bottom: 0; background: var(--panel); padding: 6px 0 10px; border-top: 1px solid var(--line); }
+#op3d .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+#op3d .opErr { color: #dc2626; }
+#op3d .opErr:empty, #x3SolN:empty, #x3Da:empty, #x3Ayuda:empty { display: none; }
+body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 40%; } body.op3d main, body.op3d.nopanel main { grid-template-columns: 1fr; grid-template-rows: 1fr 46%; } #panel { border-left: 0; border-top: 1px solid var(--line); } }
 #dlgTable .row > label:first-child { flex: 0 0 120px; }
 #dlgTable .row label { flex: 0 1 auto; }
 #dlgTable .row input[type=checkbox] { width: 22px; height: 22px; min-height: 0; flex: none; margin: 0; }
@@ -506,14 +526,40 @@ body.nopanel #panel { display: none; }
 <div id="tabBar" role="tablist" hidden></div>
 <main>
   <div id="stage"><canvas id="cv"></canvas><div id="pgScroll" hidden title="Recorrer la página"><div id="pgThumb"></div></div><div id="txLiveBox" hidden><button id="txCc" type="button" title="Sugerencias: variables, funciones y bibliotecas (Ctrl+Espacio)" aria-label="Sugerencias">ƒx</button><textarea id="txLive" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Entrada de texto"></textarea></div><div id="ccPop" hidden><ul id="ccList" role="listbox" aria-label="Sugerencias"></ul><div id="ccDet"></div></div><div id="ccParam" hidden></div><div id="linkChip" hidden role="toolbar" aria-label="Enlaces del texto"></div><div id="toast"></div>
-  <div id="croBar" hidden><b id="croTit"></b><button id="croNo" type="button">Cancelar</button><button id="croSi" type="button">Aceptar</button><button id="croRev" type="button">Girar…</button><button id="croExt" type="button" class="primary">Extruir…</button></div>
-  <div id="redBar" hidden><b id="redTit"></b><button id="redNo" type="button">Cancelar</button><button id="redSi" type="button" class="primary">Listo</button></div>
+  <div id="croBar" hidden><b id="croTit"></b><button id="croNo" type="button">Cancelar</button><button id="croSi" type="button" class="primary">Aceptar</button></div>
   <div id="simBar" hidden><button id="simBack" title="Paso atrás (1/100 del tiempo total)">◀|</button><button id="simPlay" title="Reproducir o pausar">▶</button><button id="simFwd" title="Paso adelante (1/100 del tiempo total)">|▶</button><input id="simRange" type="range" min="0" max="10" step="0.01" value="0" aria-label="Tiempo"><label>t <input id="simT" inputmode="decimal" size="5" value="0"></label><label>hasta <input id="simTmax" inputmode="decimal" size="4" value="10"></label><button id="simLoop" title="Repetir en ciclo (loop)">↻</button><button id="simPP" title="Vaivén (ping-pong)">⇄</button><select id="simSpeed" title="Velocidad de reproducción"><option value="0.5">0.5x</option><option value="1" selected>1.0x</option><option value="1.5">1.5x</option><option value="2">2.0x</option></select><button id="simStop" title="Detener la simulación y volver al dibujo">Detener</button></div>
   <button id="tLayers" data-icon="layers" title="Capas: crear, encender, apagar y borrar" aria-label="Capas"><i></i></button><div id="layerName" hidden></div><div id="relTag"></div><div id="fileTag"></div>
   <div id="ghNew" hidden role="status"><span id="ghNewMsg"></span><button id="ghNewGo" class="go"></button><button id="ghNewNo"></button></div>
     <nav id="tree" aria-label="Árbol de objetos"><div class="thead"><b>Objetos</b><span class="tbtns"><button id="treeBy" data-icon="layers" aria-pressed="false" aria-label="Agrupar por capa" title="Agrupar por capa" hidden><i></i></button><button id="treeCtr" data-icon="ctr-make" aria-label="Crear un contorno con la selección" title="Crear un contorno con la selección" hidden><i></i></button><button id="treeGroup" data-icon="ctr-group" aria-label="Agrupar la selección" title="Agrupar la selección" hidden><i></i></button><button id="treeClose" aria-label="Cerrar">✕</button></span></div><div id="treeBody"></div></nav>
   </div>
   <aside id="panel">
+<section id="op3d" hidden>
+<form id="opExt" hidden>
+  <h3><span id="x3Tit" translate="no">Extrusión</span> <small id="x3De" class="hint" translate="no"></small></h3>
+  <b class="opT">Perfil</b><div id="x3Per"></div><p id="x3Ayuda" class="hint" translate="no"></p>
+  <label class="opC" id="x3CadF"><input type="checkbox" id="x3Cad" checked> Tomar la cadena completa de una línea</label>
+  <button id="x3Edit" type="button">Elegir en el croquis</button>
+  <div id="x3EjeF"><b class="opT">Eje</b><div class="row"><select id="x3Eje" translate="no" aria-label="Eje"></select><button id="x3EjeT" type="button" aria-pressed="false">Tocar</button></div></div>
+  <div class="row"><label for="x3From" id="x3FromL" translate="no">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row"><label for="x3To" id="x3ToL" translate="no">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option><option value="split">Dividir una pieza</option></select></div>
+  <div class="row" id="x3EnF"><label for="x3En">Pieza</label><select id="x3En" translate="no"></select></div>
+  <div class="row" id="x3NameF"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="x3RotF"><label for="x3Rot">Nombre de la operación</label><input id="x3Rot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <label class="opC"><input type="checkbox" id="x3Sol"> Crear sólido</label><p id="x3SolN" class="hint" translate="no"></p>
+  <p id="x3Da" class="hint"></p><p class="hint" id="x3Nota" translate="no"></p>
+  <div class="opFin"><p id="x3Err" class="hint opErr" role="alert"></p><div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aplicar</button></div></div>
+</form>
+<form id="opRed" hidden>
+  <h3 id="rdTit" translate="no">Redondeo</h3>
+  <b class="opT">Aristas</b><div id="rdAr"></div><p id="rdSin" class="hint">Toca las aristas en la ventana 3D. Otro toque quita una.</p>
+  <div class="row"><label for="rdR" id="rdRL">Radio</label><input id="rdR" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row"><label for="rdOp">Operación</label><select id="rdOp"><option value="fillet">Redondeo</option><option value="chamfer">Chaflán</option></select></div>
+  <div class="row" id="rdRotF"><label for="rdRot">Nombre de la operación</label><input id="rdRot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <p class="hint">Las aristas que siguen a una sin formar esquina se incluyen solas. La medida admite variables que estén antes de la ventana.</p>
+  <div class="opFin"><p id="rdErr" class="hint opErr" role="alert"></p><div class="actions"><button id="rdDel" type="button">Eliminar</button><button id="rdNo" type="button">Cancelar</button><button id="rdOk" type="submit" class="primary">Aplicar</button></div></div>
+</form>
+</section>
 <details class="sec" data-sec="cons" open><summary data-icon="pencil-ruler"><i></i>Restricciones</summary>
 <div class="grid2">
 <button data-con="H" data-icon="con-h" data-hint="líneas, o 2 puntos" title="Horizontal: líneas, o 2 puntos"><i></i><span>Horizontal</span></button>
@@ -617,7 +663,7 @@ body.nopanel #panel { display: none; }
 </main>
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
-  <button id="extr3d"></button><button id="rev3d"></button>
+  <button id="extr3d"></button><button id="rev3d"></button><button id="redo3d"></button><button id="cha3d"></button>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
   <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fExport"></button>
   <input type="file" id="fileIn">
@@ -776,32 +822,6 @@ body.nopanel #panel { display: none; }
   <p class="hint">Un número distinto de cero lo pone en un plano paralelo. También acepta una fórmula, por ejemplo 2*D.</p>
   <p id="c3Err" class="hint" style="color:#dc2626"></p>
   <div class="actions"><button id="c3Del" type="button">Eliminar</button><button id="c3No" type="button">Cancelar</button><button id="c3Ok" type="submit" class="primary">Aceptar</button></div>
-</form></dialog>
-<dialog id="dlgExt"><form method="dialog">
-  <h3 id="x3Tit" translate="no">Extrusión</h3>
-  <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option><option value="split">Dividir una pieza</option></select></div>
-  <div class="row" id="x3EnF"><label for="x3En">Pieza</label><select id="x3En" translate="no"></select></div>
-  <div class="row" id="x3NameF"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row"><label for="x3Cro">Croquis</label><select id="x3Cro"></select></div>
-  <div class="row"><label for="x3Reg">Perfil</label><select id="x3Reg"></select></div>
-  <div class="row" id="x3EjeF"><label for="x3Eje">Eje</label><select id="x3Eje" translate="no"></select></div>
-  <div class="row"><label for="x3From" id="x3FromL" translate="no">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row"><label for="x3To" id="x3ToL" translate="no">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row" id="x3RotF"><label for="x3Rot">Nombre de la operación</label><input id="x3Rot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <p id="x3Da" class="hint"></p>
-  <p class="hint" id="x3Nota" translate="no">Las medidas van desde el plano del croquis. Admiten variables que estén antes de la ventana, por ejemplo 2*D.</p>
-  <p id="x3Err" class="hint" style="color:#dc2626"></p>
-  <div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3Edit" type="button">Dibujar croquis</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aceptar</button></div>
-</form></dialog>
-<dialog id="dlgRed"><form method="dialog">
-  <h3 id="rdTit" translate="no">Redondeo</h3>
-  <div class="row"><label for="rdOp">Operación</label><select id="rdOp"><option value="fillet">Redondeo</option><option value="chamfer">Chaflán</option></select></div>
-  <div class="row"><label for="rdR" id="rdRL">Radio</label><input id="rdR" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row" id="rdRotF"><label for="rdRot">Nombre de la operación</label><input id="rdRot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <p class="hint" style="margin-bottom:4px">Aristas:</p><div id="rdAr" style="max-height:30vh;overflow:auto"></div>
-  <p class="hint">Las aristas que siguen a una sin formar esquina se incluyen solas. La medida admite variables que estén antes de la ventana.</p>
-  <p id="rdErr" class="hint" style="color:#dc2626"></p>
-  <div class="actions"><button id="rdDel" type="button">Eliminar</button><button id="rdMas" type="button">Elegir aristas</button><button id="rdNo" type="button">Cancelar</button><button id="rdOk" type="submit" class="primary">Aceptar</button></div>
 </form></dialog>
 <dialog id="dlgCara"><form method="dialog">
   <h3 id="caTit" translate="no">Cara</h3>

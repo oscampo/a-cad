@@ -15,8 +15,10 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - **Ventana 3D, dividir**: una extrusión puede separar una pieza en regiones, con una pared compartida, o solo marcar un área en una cara. `Pieza.Div1.R1.vol` da el volumen de una región.
 - **Ventana 3D, unir caras**: el cuadro de una cara muestra las vecinas que están en su misma superficie y las une en una.
 - **Ventana 3D, contorno que se toca**: un relleno cuyo contorno se toca a sí mismo en un punto ya se puede extruir, por ejemplo para quitar de una vez las dos esquinas de una punta redonda.
-- **Ventana 3D, redondeos y chaflanes**: desde el cuadro de una arista, **Redondear** o **Chaflán**, con una o varias aristas y una medida que acepta fórmulas. Quedan en el árbol como `Red1` y `Cha1`, y sus caras tienen nombre.
-- **Ventana 3D, revolución**: **Girar…** en un croquis, o **Revolución…** en el botón **3D**, lo gira alrededor de una línea suya o de un eje del croquis, la vuelta completa o una parte, con fórmulas. Puede ser una pieza nueva o unir, restar, intersecar y dividir otra. Queda en el árbol como `Rev1`, y sus caras y aristas tienen nombre.
+- **Ventana 3D, redondeos y chaflanes**: con **Redondeo 3D…** o **Chaflán 3D…** en el botón **3D**, o desde el cuadro de una arista, con una o varias aristas y una medida que acepta fórmulas. Quedan en el árbol como `Red1` y `Cha1`, y sus caras tienen nombre.
+- **Ventana 3D, panel de operaciones**: la extrusión, la revolución, los redondeos y los chaflanes se definen en un panel al lado del dibujo, sin taparlo. Los perfiles y el eje se eligen con un toque en el croquis, visto de frente, y las aristas, en la ventana. Un error deja el panel abierto para corregirlo. La barra del croquis queda solo con **Aceptar** y **Cancelar**.
+- **Ventana 3D, varios perfiles**: una extrusión o una revolución puede usar varios rellenos, o solo algunas líneas del croquis. **Crear sólido** da volumen a unas líneas que cierran.
+- **Ventana 3D, revolución**: **Revolución…**, en el botón **3D**, gira un croquis alrededor de una línea suya o de un eje del croquis, la vuelta completa o una parte, con fórmulas. Puede ser una pieza nueva o unir, restar, intersecar y dividir otra. Queda en el árbol como `Rev1`, y sus caras y aristas tienen nombre.
 - **Ventana 3D, selección**: lo que se elige en el árbol, también un croquis con pieza, se resalta en la ventana aunque quede detrás de la pieza.
 - **Árbol, 3D**: cada ventana 3D aparece con sus croquis y sus piezas, que se eligen, editan y borran desde ahí.
 - **Modelos, varios casos a la vez**: `FEModel` y `femsolve` se pueden escribir en un bloque `%` con `for`, como `S_(i; j): femsolve(m_(i; j))`. `S_(2; 3).W` lee un caso y `S.W` los reúne en una matriz. Las gráficas también aceptan el índice.
@@ -133,7 +135,7 @@ Cada versión agrupa sus cambios en **Nuevo**, **Cambia el comportamiento** (lo 
 - **Ventana 3D, en inglés**: el nombre de una pieza ya no se traduce en el árbol ni en los cuadros. `Pieza` se veía como `Part`, que no sirve en una fórmula.
 - **Recortar, líneas tangentes**: un arco o un círculo que toca una línea sin cruzarla ahora la corta en ese punto. Antes podía borrarse la línea entera.
 - **Ventana 3D, líneas sobre una arista**: al tocar una línea dibujada encima de una arista se elige la línea. Antes se elegía la arista y no se podía recortar ni dividir.
-- **Ventana 3D, superficies**: una línea constructiva del croquis ya no entra en la extrusión con **Solo las líneas**.
+- **Ventana 3D, superficies**: una línea constructiva del croquis ya no entra en una extrusión hecha de líneas.
 - **Variables, renombrar**: una fórmula con un nombre de dos puntos, como `o.q.k`, ya sigue a las otras variables que se renombran. Antes se quedaba con el nombre viejo sin avisar.
 - **Modelos, cambiar lo que se pide**: al quitar un resultado de `FEModel`, una fórmula que lo leía daba un error interno. Ahora dice qué falta.
 - **Modelos, varios casos**: con dos índices, `S.u(B)` daba ⚠ cuando `u(B)` es un vector. Ahora da una matriz con un vector en cada posición.

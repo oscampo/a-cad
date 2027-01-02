@@ -22,8 +22,8 @@ function tangencias(t, g, u, h) {
   if (!h) { const [, a, b] = u, L = d2(a, b), s = ((g.c[0] - a[0]) * (b[0] - a[0]) + (g.c[1] - a[1]) * (b[1] - a[1])) / (L * L), p = [a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1])]; return [p]; }
   const p = hacia(h.c), q = p && [2 * g.c[0] - p[0], 2 * g.c[1] - p[1]]; return p ? [p, q] : [];
 }
-const pinta = (l) => l.flatMap((t) => { const g = arco(t); return g ? Array.from({ length: 90 }, (_, i) => [g.c[0] + g.r * Math.cos(g.a0 + (g.giro * i) / 90), g.c[1] + g.r * Math.sin(g.a0 + (g.giro * i) / 90)]) : [t[1]]; });
-const dentro = (l, [u, v]) => { let s = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > v !== l[j][1] > v && u < ((l[j][0] - l[i][0]) * (v - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) s = !s; return s; };
+export const pinta = (l) => l.flatMap((t) => { const g = arco(t); return g ? Array.from({ length: 90 }, (_, i) => [g.c[0] + g.r * Math.cos(g.a0 + (g.giro * i) / 90), g.c[1] + g.r * Math.sin(g.a0 + (g.giro * i) / 90)]) : [t[1]]; });
+export const dentro = (l, [u, v]) => { let s = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > v !== l[j][1] > v && u < ((l[j][0] - l[i][0]) * (v - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) s = !s; return s; };
 
 // Los perfiles simples de uno que se toca, o null si no se toca o está abierto. Un tramo que pasa por encima de otro, o un lazo dentro de otro que lo toca, no sirve: el
 // núcleo no siempre lo nota y daba un volumen creíble y equivocado

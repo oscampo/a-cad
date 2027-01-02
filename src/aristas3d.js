@@ -3,6 +3,7 @@
 // «s2.p3@top» (un vértice). El lugar no se decide en el croquis: se calcula de la receta de la pieza, sin el núcleo, cada vez que se resuelve.
 // Mientras se edita están todas. Al guardar quedan solo las que se usan.
 import { addPoint, nextId } from './model.js';
+import { perfilesDe } from './solido.js';
 
 const COL = ['lines', 'circles', 'arcs'], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const esArista = (doc, id) => !!(doc.pts?.[id] ?? doc.lines?.[id] ?? doc.circles?.[id] ?? doc.arcs?.[id])?.de3d;
@@ -20,7 +21,7 @@ export function proyecta3d(recetas, { o, x, y }, k, hacia = 0) {
   const x0 = x, y0 = y, pts = new Map(), cur = new Map(), n = cruz(x, y);
   const pon = (q, p) => { const d = p.map((v, i) => v - o[i]); pts.set(q, { x: dot(d, x) / k, y: dot(d, y) / k, z: Math.abs(dot(d, n) + hacia) }); return q; };
   const une = (q, a, b) => cur.set(q, { t: 'lines', a, b, z: Math.max(pts.get(a).z, pts.get(b).z) });
-  for (const r of recetas) if (r.op === 'girar') giro(r); else {
+  for (const r of recetas.flatMap((q) => perfilesDe(q.perfil).map((perfil) => ({ ...q, perfil })))) if (r.op === 'girar') giro(r); else {
     const { id, perfil, plano: pl, de, a } = r;
     const e = cruz(pl.x, pl.y), en = ([u, v], h) => pl.o.map((q, i) => q + u * pl.x[i] + v * pl.y[i] + h * e[i]), frente = Math.abs(dot(e, n)) > 1 - 1e-9, canto = Math.abs(dot(e, n)) < 1e-9;
     for (const l of [perfil, ...(perfil.huecos ?? [])]) {

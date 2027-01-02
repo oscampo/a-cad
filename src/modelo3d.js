@@ -5,7 +5,7 @@
 // Un paso es { id, type: 'sketch', plane, doc } (doc: un dibujo como el de la hoja) o
 // (plane = { origin, x, y }, o { face: 's2.top', on: 's2', up, offset }: una cara plana del paso on. Sigue a la pieza, y su origen es el del modelo proyectado en ella)
 // (sus cotas pueden leer las variables de la hoja que están antes de la ventana: croquis3d.js)
-//             { id, type: 'extrude', body, sketch, region, from, to, op, names, n, rotulo, num } (region: un relleno del croquis, o null: sus líneas; from, to: fórmulas)
+//             { id, type: 'extrude', body, sketch, region, from, to, op, names, n, rotulo, num } (region: su perfil, ver esVolumen; from, to: fórmulas)
 //             { id, type: 'revolve', …, axis }: lo mismo, pero gira el croquis alrededor de una línea suya (axis: su id) o de un eje del croquis (axis: 'x' o 'y'). from y to son ángulos,
 //     en grados si no dicen otra unidad, según la mano derecha y la dirección de la línea
 // op: 'new' hace el cuerpo body. 'join', 'cut' y 'common' le unen, le restan o le dejan solo lo que tiene en común con esta extrusión, en el orden de los pasos.
@@ -27,7 +27,8 @@ import { firmaDe } from './nucleo3d.js';
 import { sigOf } from './ghsync.js';
 import { mmuOf } from './lenui.js';
 import { isValidElName } from './names.js';
-import { lados } from './solido.js';
+import { lados, perfilesDe } from './solido.js';
+import { pinta, dentro } from './lazos.js';
 import { giraPlano, proyecta3d, ponAristas, pasosDeAristas, aristasDe } from './aristas3d.js';
 
 const falla = (m) => { throw new Error(m); };
@@ -97,7 +98,7 @@ export function aristaCorta(modelo, body, id, salida = null) { const hace = cuer
 export function gemelas3d(salida, id) { const s = new Set([id]); let n; do { n = s.size; for (const [a, b] of salida?.gemelas ?? []) if (s.has(a) || s.has(b)) { s.add(a); s.add(b); } } while (s.size > n); s.delete(id); return [...s].sort(orden); }
 // El nombre que se propone para un cuerpo. ocupado: los que ya usa la hoja
 export function nombreCuerpo(croquis, region, ocupado = () => false) {
-  const ids = region == null ? [] : croquis.hatches[region]?.ids ?? [], base = region == null ? 'Superficie' : ids.length && ids.every((i) => i in croquis.circles) ? 'Cilindro' : 'Pieza';
+  const ids = region?.solid ? region.lines : rellenosDe(region).flatMap((h) => croquis.hatches?.[h]?.ids ?? []), base = !esVolumen(region) ? 'Superficie' : ids.length && ids.every((i) => i in croquis.circles) ? 'Cilindro' : 'Pieza';
   let n = base; for (let i = 2; ocupado(n); i++) n = base + i;
   return n;
 }
@@ -150,26 +151,36 @@ function angulo(expr, vars) {
 
 // Lo que se dibujó en el croquis: ni las constructivas ni las aristas de otra pieza
 export const esTrazo = (e) => e.ltype !== 'constructiva' && !e.de3d;
-// Las líneas de un croquis sin relleno, en orden: una sola cadena, abierta o cerrada, o un solo círculo
-// eje: la línea alrededor de la que gira, que no barre nada
-function cadena(croquis, eje = null) {
-  const todas = Object.entries({ ...croquis.lines, ...croquis.arcs, ...croquis.circles, ...croquis.splines, ...croquis.ellipses }).filter(([id, e]) => esTrazo(e) && !e.vec && id !== eje);
-  const mala = () => falla('Sin relleno, las líneas del croquis deben formar una sola cadena.');
+// Un perfil (region) es un relleno, 'h1'; varios, ['h1', 'h2']; unas líneas, { lines: ['l1', …], solid }; o null: todas las líneas, que son una sola cadena
+export const esVolumen = (r) => typeof r === 'string' || Array.isArray(r) || !!r?.solid;
+export const rellenosDe = (r) => (typeof r === 'string' ? [r] : Array.isArray(r) ? r : []);
+const CURVAS = ['lines', 'arcs', 'circles', 'splines', 'ellipses'];
+// Las líneas que puede barrer un croquis: [id, línea]
+export const trazos3d = (croquis, eje = null) => CURVAS.flatMap((k) => Object.entries(croquis[k] ?? {})).filter(([id, e]) => esTrazo(e) && !e.vec && id !== eje);
+// Las cadenas que forman unas líneas, cada una en orden y abierta o cerrada. Un círculo es una. todas: [id, línea]
+function cadenas(croquis, todas, enredo = 'En un punto del perfil solo se pueden encontrar dos líneas.') {
   if (!todas.length) falla('El croquis no tiene líneas para este perfil.');
   if (todas.some(([id]) => id in (croquis.splines ?? {}) || id in (croquis.ellipses ?? {}))) falla('Por ahora un perfil solo admite líneas, arcos y círculos.');
-  const [[id, c]] = todas; if (id in croquis.circles) return todas.length > 1 ? mala() : { c: croquis.pts[c.c], r: c.r, ed: [{ id }] };
-  const K = (p) => `${Math.round(croquis.pts[p].x * 1e4)},${Math.round(croquis.pts[p].y * 1e4)}`, nodos = new Map();
-  for (const [i, e] of todas) { if (i in croquis.circles) mala(); for (const p of [e.a, e.b]) nodos.set(K(p), [...(nodos.get(K(p)) ?? []), i]); }
-  if ([...nodos.values()].some((l) => l.length > 2)) mala();
-  let en = [...nodos].find(([, l]) => l.length === 1)?.[0] ?? K(c.a); const ed = [], queda = new Map(todas);
-  for (let i; (i = nodos.get(en).find((q) => queda.has(q)));) { const e = queda.get(i), fwd = K(e.a) === en; queda.delete(i); ed.push({ id: i, fwd }); en = K(fwd ? e.b : e.a); }
-  return queda.size ? mala() : { ed, pts: [] };
+  const K = (p) => `${Math.round(croquis.pts[p].x * 1e4)},${Math.round(croquis.pts[p].y * 1e4)}`, nodos = new Map(), out = [], queda = new Map();
+  for (const [id, e] of todas) if (id in croquis.circles) out.push({ c: croquis.pts[e.c], r: e.r, ed: [{ id }] }); else { queda.set(id, e); for (const p of [e.a, e.b]) nodos.set(K(p), [...(nodos.get(K(p)) ?? []), id]); }
+  if ([...nodos.values()].some((l) => l.length > 2)) falla(enredo);
+  const sigue = (en) => { const ed = []; for (let i; (i = nodos.get(en).find((q) => queda.has(q)));) { const e = queda.get(i), fwd = K(e.a) === en; queda.delete(i); ed.push({ id: i, fwd }); en = K(fwd ? e.b : e.a); } if (ed.length) out.push({ ed, pts: [] }); };
+  for (const [en, l] of nodos) if (l.length === 1) sigue(en); // primero las abiertas, desde una punta
+  while (queda.size) sigue(K([...queda.values()][0].a));
+  return out;
 }
-// El perfil de un relleno del croquis, en milímetros: el lazo mayor es el borde y los demás, los huecos
-function perfil(croquis, region, eje = null) {
-  const k = mmuOf(croquis), P = (q) => [q.x * k, q.y * k], h = region == null ? null : croquis.hatches?.[region] ?? falla('El relleno de esta operación ya no está en el croquis.');
-  const lazos = h ? hatchLoops(croquis, h) : [cadena(croquis, eje)];
-  if (h && (!lazos.length || lazos.some((l) => l.open))) falla('El relleno del croquis necesita un contorno cerrado.');
+// Las cadenas de unas líneas, para decir qué se eligió: [[id, …]]. Si se enredan, una sola
+export function cadenas3d(croquis, ids) { const es = trazos3d(croquis).filter(([id]) => ids.includes(id)), sirve = ([id]) => !(id in (croquis.splines ?? {}) || id in (croquis.ellipses ?? {})); if (!es.length) return []; try { return [...(es.some(sirve) ? cadenas(croquis, es.filter(sirve)).map((l) => l.ed.map((e) => e.id)) : []), ...es.filter((e) => !sirve(e)).map(([id]) => [id])]; } catch { return [es.map(([id]) => id)]; } }
+// La cadena entera de una línea: las que siguen por sus puntas, sin pasar por un punto donde se encuentran más de dos
+export function cadenaDe3d(croquis, id, eje = null) {
+  const es = new Map(trazos3d(croquis, eje)), K = (p) => `${Math.round(croquis.pts[p].x * 1e4)},${Math.round(croquis.pts[p].y * 1e4)}`, nodos = new Map(), s = new Set([id]); if (!es.get(id)?.a || !es.get(id)?.b) return [id];
+  for (const [i, e] of es) if (e.a && e.b && !(i in (croquis.ellipses ?? {}))) for (const p of [e.a, e.b]) nodos.set(K(p), [...(nodos.get(K(p)) ?? []), i]);
+  for (const i of s) for (const p of [es.get(i).a, es.get(i).b]) { const l = nodos.get(K(p)); if (l?.length === 2) for (const q of l) s.add(q); }
+  return [...s];
+}
+// Los perfiles que barre una operación, en milímetros. eje: la línea alrededor de la que gira, que no barre nada; recta: sus dos puntos
+function perfiles(croquis, region, eje = null, recta = null) {
+  const k = mmuOf(croquis), P = (q) => [q.x * k, q.y * k];
   const area = (l) => (l.c ? Math.PI * l.r ** 2 : Math.abs(l.pts.reduce((s, a, i) => { const b = l.pts[(i + 1) % l.pts.length]; return s + a.x * b.y - b.x * a.y; }, 0)) / 2);
   const punto = (e, fin) => { const q = croquis.lines[e.id] ?? croquis.arcs[e.id]; return q?.[(e.fwd === false) !== fin ? 'b' : 'a']; }, junto = (a, b) => Math.hypot(croquis.pts[a].x - croquis.pts[b].x, croquis.pts[a].y - croquis.pts[b].y) * k < 1e-4;
   // dónde empieza cada línea. Dos puntos en el mismo lugar son una sola arista: manda el que tiene nombre
@@ -182,10 +193,29 @@ function perfil(croquis, region, eje = null) {
     const { a0, sweep } = arcOf(croquis, ar), c = croquis.pts[ar.c], t = a0 + sweep / 2;
     return [id, a, b, P({ x: c.x + ar.r * Math.cos(t), y: c.y + ar.r * Math.sin(t) })];
   }) });
-  const [borde, ...huecos] = lazos.sort((a, b) => area(b) - area(a)).map(uno);
-  if (region == null) return borde;
-  return { relleno: true, ...borde, ...(huecos.length ? { huecos } : {}) };
+  if (region == null) { const mala = 'Sin relleno, las líneas del croquis deben formar una sola cadena.', cs = cadenas(croquis, trazos3d(croquis, eje), mala); return cs.length > 1 ? falla(mala) : [uno(cs[0])]; }
+  if (region.lines) {
+    const es = new Map(trazos3d(croquis, eje)), ids = region.lines.filter((id) => id !== eje); if (!ids.length) falla('Elige al menos una línea para el perfil.'); if (ids.some((id) => !es.has(id))) falla('Una línea de esta operación ya no está en el croquis. Elige su perfil otra vez.');
+    const ps = cadenas(croquis, ids.map((id) => [id, es.get(id)])).map(uno); return region.solid ? macizos(ps, recta) : ps;
+  }
+  const rs = rellenosDe(region); if (!rs.length) falla('Elige al menos un relleno para el perfil.');
+  return rs.map((r) => { // el lazo mayor es el borde y los demás, los huecos
+    const lazos = hatchLoops(croquis, croquis.hatches?.[r] ?? falla('El relleno de esta operación ya no está en el croquis.')); if (!lazos.length || lazos.some((l) => l.open)) falla('El relleno del croquis necesita un contorno cerrado.');
+    const [borde, ...huecos] = lazos.sort((a, b) => area(b) - area(a)).map(uno); return { relleno: true, ...borde, ...(huecos.length ? { huecos } : {}) };
+  });
 }
+// Unos contornos cerrados, como rellenos: uno dentro de otro es su hueco, y uno dentro de un hueco es macizo otra vez. Una cadena abierta con sus dos puntas en el eje de
+// giro se cierra por él
+function macizos(ps, recta) {
+  const cerca = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-4, enEje = (p) => recta && Math.abs(lados({ lineas: [['', p, p]] }, recta)[0]) < 1e-6;
+  const cs = ps.map((p) => { const a = p.lineas?.[0][1], b = p.lineas?.at(-1)[2]; if (p.circulo || cerca(a, b)) return p; return enEje(a) && enEje(b) ? { ...p, lineas: [...p.lineas, ['cierre', b, a]] } : falla('Para un sólido, cada contorno debe estar cerrado.'); });
+  const dib = cs.map((p) => (p.circulo ? Array.from({ length: 90 }, (_, i) => [p.circulo[1][0] + p.circulo[2] * Math.cos(i * Math.PI / 45), p.circulo[1][1] + p.circulo[2] * Math.sin(i * Math.PI / 45)]) : pinta(p.lineas))), medio = (l) => [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2];
+  const en = dib.map((l, i) => dib.flatMap((q, j) => (i !== j && dentro(q, medio(l)) ? [j] : []))), hueco = (i) => en[i].length % 2 === 1;
+  return cs.flatMap((p, i) => { if (hueco(i)) return []; const suyos = cs.filter((_, j) => hueco(j) && en[j].includes(i) && en[j].length === en[i].length + 1); return [{ relleno: true, ...p, ...(suyos.length ? { huecos: suyos } : {}) }]; });
+}
+const perfil = (croquis, region, eje = null, recta = null) => { const [p, ...mas] = perfiles(croquis, region, eje, recta); return mas.length ? { ...p, mas } : p; };
+// Por qué estas líneas no pueden dar un sólido, o null. axis: el eje, en un giro
+export function sinSolido3d(croquis, ids, axis = null) { try { perfiles(croquis, { lines: ids, solid: true }, axis, axis && ejeDe(croquis, axis)); return null; } catch (e) { return e.message; } }
 
 const punto3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cruz3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // El eje de un giro, en milímetros y en el plano del croquis
@@ -194,18 +224,19 @@ function ejeDe(croquis, axis) {
   const k = mmuOf(croquis), l = croquis.lines?.[axis] ?? falla('La línea del eje ya no está en el croquis. Elige otro eje.'), e = [l.a, l.b].map((p) => [croquis.pts[p].x * k, croquis.pts[p].y * k]);
   return Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) > 1e-6 ? e : falla('El eje de giro necesita dos puntos distintos.');
 }
-const cruzado = (pf, eje) => { const d = [pf, ...(pf.huecos ?? [])].flatMap((q) => lados(q, eje)); return Math.min(...d) < -1e-7 && Math.max(...d) > 1e-7; };
+const cruzado = (pf, eje) => { return perfilesDe(pf).some((p) => { const d = [p, ...(p.huecos ?? [])].flatMap((q) => lados(q, eje)); return Math.min(...d) < -1e-7 && Math.max(...d) > 1e-7; }); };
 // Las líneas del croquis que pueden ser un eje: las constructivas primero
 export const ejesDe3d = (croquis) => { const ls = Object.entries(croquis.lines ?? {}).filter(([, l]) => !l.de3d && !l.vec), es = ([, l]) => l.ltype === 'constructiva'; return [...ls.filter(es), ...ls.filter((l) => !es(l))].map(([id]) => id); };
 // El eje que se propone: la línea elegida, una constructiva o un eje del croquis que el perfil no cruce
 export function ejePropuesto(croquis, region, elegida = null) {
   const todos = ejesDe3d(croquis); if (todos.includes(elegida)) return elegida;
-  const cs = todos.filter((id) => croquis.lines[id].ltype === 'constructiva'), va = (e) => { try { return !cruzado(perfil(croquis, region, e), ejeDe(croquis, e)); } catch { return false; } };
+  const cs = todos.filter((id) => croquis.lines[id].ltype === 'constructiva'), va = (e) => { try { const r = ejeDe(croquis, e); return !cruzado(perfil(croquis, region, e, r), r); } catch { return false; } };
   return [...cs, 'y', 'x', ...todos].find(va) ?? cs[0] ?? 'y';
 }
 
 // Una cara plana de una extrusión o de un giro: { n: hacia afuera del material, c: un punto, puntos: su contorno }. paso: el de la receta
 function caraPlana({ op, perfil, plano: { o, x, y }, de, a, eje, ang }, el) {
+  if (perfil.mas) { const ps = perfilesDe(perfil), cada = (p) => caraPlana({ op, perfil: p, plano: { o, x, y }, de, a, eje, ang }, el); if (el === 'base' || el === 'top') { const cs = ps.map(cada); return { ...cs[0], puntos: cs.flatMap((c) => c.puntos) }; } return cada(ps.find((p) => [p, ...(p.huecos ?? [])].some((l) => l.circulo?.[0] === el || l.lineas?.some(([id]) => id === el))) ?? ps[0]); }
   if (op === 'girar') return caraDeGiro({ perfil, plano: { o, x, y }, eje, ang }, el);
   const e = cruz3(x, y), s = Math.sign(a - de), en = ([u, v], h) => o.map((q, i) => q + u * x[i] + v * y[i] + h * e[i]), lazos = [perfil, ...(perfil.huecos ?? [])];
   if (el === 'base' || el === 'top') {
@@ -284,7 +315,7 @@ function pasoReceta(doc, modelo, p, s, vars, vistos) {
   if (p.type === 'revolve') {
     const de = angulo(p.from ?? '0', vars), ang = angulo(p.to, vars) - de, total = Math.abs(Math.abs(ang) - 2 * Math.PI) < 1e-9;
     if (Math.abs(ang) < 1e-7) falla('El ángulo de giro no puede ser cero.'); if (!total && Math.abs(ang) > 2 * Math.PI) falla('El giro debe ser de una vuelta como máximo.');
-    const c = suDoc(doc, modelo, s, vars, vistos), eje = ejeDe(c, p.axis), pf = perfil(c, p.region, p.axis), pl = plano3d(doc, modelo, s, vars, vistos); if (cruzado(pf, eje)) falla('El perfil cruza el eje de giro.');
+    const c = suDoc(doc, modelo, s, vars, vistos), eje = ejeDe(c, p.axis), pf = perfil(c, p.region, p.axis, eje), pl = plano3d(doc, modelo, s, vars, vistos); if (cruzado(pf, eje)) falla('El perfil cruza el eje de giro.');
     const r = { id: p.id, op: 'girar', perfil: pf, plano: de ? giraPlano(pl, eje, de) : pl, eje, ...(total ? {} : { ang }) };
     memo?.set(p, r); return r;
   }
@@ -347,7 +378,7 @@ const orden = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 // Los elementos del croquis que barren una cara. En un giro, una línea sobre el eje no barre nada
 const barren = (q, c) => barrenTodos(q, c).filter((id) => q.type !== 'revolve' || !sobreEje(c, q.axis, id));
 function sobreEje(c, axis, id) { if (id === axis) return true; const l = c.lines?.[id]; if (!l) return false; try { return lados({ lineas: [[id, ...[l.a, l.b].map((p) => [c.pts[p].x, c.pts[p].y])]] }, ejeDe({ ...c, mmu: 1, units: 'mm' }, axis)).every((d) => Math.abs(d) < 1e-6); } catch { return false; } }
-const barrenTodos = (q, c) => (q.edges ? Object.keys(q.edges) : q.region == null ? Object.entries({ ...c.lines, ...c.arcs, ...c.circles }).filter(([, e]) => esTrazo(e)).map(([id]) => id) : (c.hatches?.[q.region]?.ids ?? []).filter((id) => c.lines?.[id] || c.arcs?.[id] || c.circles?.[id]));
+const barrenTodos = (q, c) => (q.edges ? Object.keys(q.edges) : q.region == null ? Object.entries({ ...c.lines, ...c.arcs, ...c.circles }).filter(([, e]) => esTrazo(e)).map(([id]) => id) : [...new Set(q.region.lines ?? rellenosDe(q.region).flatMap((h) => c.hatches?.[h]?.ids ?? []))].filter((id) => c.lines?.[id] || c.arcs?.[id] || c.circles?.[id]));
 // Los números de una pieza: { cuentas, de: paso -> { n, rotulo, C, A, c, a } }. Los guardados y, para lo nuevo, los que siguen: la hoja puede leerlos antes de que se guarden.
 // salida: lo medido. Las aristas solo se conocen ahí; cada una es de la última operación que la toca
 export function numeros3d(modelo, body, salida = null) {
@@ -409,8 +440,8 @@ export function partes3d(modelo, paso) {
   const out = [], pon = (id, k, nombre, solo = false) => out.push({ id, k, nombre: normName(String(nombre)), mal: null, ...(solo ? { solo } : {}) }); // solo: nadie le puso ese nombre
   for (const q of pasosDe(modelo, paso.body)) {
     const c = modelo.steps.find((p) => p.id === q.sketch)?.doc ?? {};
-    if (q.region != null) for (const e of ['base', 'top']) { const id = `${q.id}.${e}`, n = paso.names?.[id]; if (n) pon(id, 'cara', n); else if (q.id === paso.id) pon(id, 'cara', e, true); }
-    const suyas = q.region == null ? Object.keys({ ...c.lines, ...c.arcs, ...c.circles }) : c.hatches?.[q.region]?.ids ?? [], puntas = new Set();
+    if (esVolumen(q.region)) for (const e of ['base', 'top']) { const id = `${q.id}.${e}`, n = paso.names?.[id]; if (n) pon(id, 'cara', n); else if (q.id === paso.id) pon(id, 'cara', e, true); }
+    const suyas = q.edges ? [] : barrenTodos(q, c), puntas = new Set();
     for (const id of suyas) { const e = elemento(c, id); if (!e || !esTrazo(e)) continue; if (e.name) pon(`${q.id}.${id}`, 'cara', e.name); for (const r of [e.a, e.b]) if (r && c.pts[r]?.name) puntas.add(r); }
     for (const r of puntas) pon(`${q.id}.${r}`, 'arista', c.pts[r].name);
   }

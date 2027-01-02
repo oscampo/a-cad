@@ -3,7 +3,7 @@
 // modelo3d.js no lo importa y los workers de las gráficas reciben las piezas ya medidas.
 import { settle, conExternas } from './params.js';
 import { solve } from './solver.js';
-import { usaResolver, formulasCroquis, pasoNuevo, arribaDe, cara3d, esTrazo, pasoDeParte } from './modelo3d.js';
+import { usaResolver, formulasCroquis, pasoNuevo, arribaDe, cara3d, esTrazo, pasoDeParte, rellenosDe, trazos3d, cadenaDe3d } from './modelo3d.js';
 import { newDoc, addPoint, arcOf, isHidden, splinePolyline, ellipsePolyline } from './model.js';
 import { ID_LIKE, setNames } from './names.js';
 import { elementNames } from './geo.js';
@@ -69,13 +69,24 @@ export function agregaCroquis(hoja, modelo, base, distancia) {
 // Pone en el modelo un croquis editado. Si se borró el relleno de una pieza, la pieza sigue a uno creado en esta edición: el del mismo contorno o, si solo
 // falta uno y solo hay uno nuevo, ese. Uno que ya estaba es de otra cosa y no se toma: la pieza avisa y se elige a mano
 export function poneCroquis(modelo, id, croquis) {
-  const p = modelo.steps.find((q) => q.id === id), antes = p.doc.hatches ?? {}, hoy = croquis.hatches ?? {}, suyas = modelo.steps.filter((e) => e.sketch === id && e.region != null && !(e.region in hoy));
+  const p = modelo.steps.find((q) => q.id === id), viejo = p.doc, antes = viejo.hatches ?? {}, hoy = croquis.hatches ?? {}, suyas = modelo.steps.filter((e) => e.sketch === id), faltan = [...new Set(suyas.flatMap((e) => rellenosDe(e.region)).filter((r) => !(r in hoy)))];
   const nuevos = Object.keys(hoy).filter((h) => !(h in antes)), de = (h) => [...h.ids].sort().join(), por = new Map();
   p.doc = croquis;
-  const faltan = [...new Set(suyas.map((e) => e.region))];
   for (const r of faltan) { const igual = antes[r] ? nuevos.filter((h) => de(hoy[h]) === de(antes[r])) : []; if (igual.length === 1) por.set(r, igual[0]); }
   if (!por.size && faltan.length === 1 && nuevos.length === 1) por.set(faltan[0], nuevos[0]);
-  for (const e of suyas) e.region = por.get(e.region) ?? e.region;
+  for (const e of suyas) { if (rellenosDe(e.region).length) e.region = Array.isArray(e.region) ? e.region.map((r) => por.get(r) ?? r) : por.get(e.region) ?? e.region; else if (e.region?.lines) e.region = { ...e.region, lines: lineasDeHoy(viejo, croquis, e.region.lines, e.axis ?? null) }; }
+}
+// Las líneas elegidas, después de editar el croquis. Una cadena que estaba entera sigue entera, con lo que se le agregó o se le cambió. De las demás siguen las
+// mismas líneas, con los trozos en que se partieron: sin esto quedaría un hueco sin avisar
+function lineasDeHoy(viejo, hoy, ids, eje) {
+  const hay = new Map(trazos3d(hoy, eje)), era = new Map(trazos3d(viejo, eje)), out = new Set(ids); if (ids.every((id) => hay.has(id)) && hay.size === era.size && [...hay.keys()].every((id) => era.has(id))) return ids;
+  for (const id of ids) if (hay.has(id) && era.has(id) && cadenaDe3d(viejo, id, eje).every((q) => ids.includes(q))) { const c = cadenaDe3d(hoy, id, eje), suya = new Set(cadenaDe3d(viejo, id, eje)); if (c.every((q) => suya.has(q) || !era.has(q) || ids.includes(q))) { for (const q of suya) if (!hay.has(q)) out.delete(q); for (const q of c) out.add(q); } }
+  const P = (d, i) => d.pts[i], K = mmuOf(hoy), en = (p, a, b) => { const L = Math.hypot(b.x - a.x, b.y - a.y), t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L / L; return t > -1e-6 && t < 1 + 1e-6 && Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / L * K < 1e-4; };
+  for (const [q, e] of hay) if (!era.has(q) && !out.has(q)) for (const id of ids) {
+    const l = viejo.lines?.[id], n = hoy.lines?.[q]; if (l && n && [n.a, n.b].every((p) => en(P(hoy, p), P(viejo, l.a), P(viejo, l.b)))) out.add(q);
+    const ar = viejo.arcs?.[id], c = ar && P(viejo, ar.c), m = hoy.arcs?.[q] && P(hoy, e.c); if (ar && m && Math.hypot(c.x - m.x, c.y - m.y) * K < 1e-4 && Math.abs(ar.r - e.r) * K < 1e-4) { const g = arcOf(viejo, ar); if ([e.a, e.b].every((p) => { const t = Math.atan2(P(hoy, p).y - c.y, P(hoy, p).x - c.x) - g.a0, w = ((t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return w < g.sweep + 1e-4 || w > 2 * Math.PI - 1e-4; })) out.add(q); }
+  }
+  return [...out];
 }
 
 // Las líneas de un croquis en el espacio, en milímetros: listas de puntos [x, y, z]. Sin las constructivas ni lo oculto

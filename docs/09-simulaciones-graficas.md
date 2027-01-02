@@ -304,7 +304,7 @@ La herramienta **Ventana 3D** ![Ventana 3D](icons/win3d.svg) está en el botón 
 1. Inserta la ventana: toca donde va su esquina superior izquierda.
 2. Toca un plano para elegirlo. Tócalo otra vez para dibujar en él.
 3. Dibuja el croquis con las herramientas de la hoja y ponle un relleno.
-4. Toca **Extruir…**, escribe hasta dónde llega y acepta.
+4. En el botón **3D**, toca **Extrusión…**. Escribe hasta dónde llega y pulsa **Aplicar**.
 
 El eje y va hacia arriba. El plano frontal es (x, y), el superior es (x, z) y el lateral es (z, y). Al girar, los planos cambian de lado para quedar detrás de la pieza.
 
@@ -329,7 +329,7 @@ Un croquis es un dibujo 2D aparte, visto de frente.
 
 - Se dibuja con las mismas herramientas de la hoja: líneas, círculos, restricciones y cotas.
 - Los ejes de color dicen hacia dónde está cada dirección. Lo que ya hay en la ventana se ve tenue detrás.
-- **Aceptar** vuelve a la hoja y guarda los cambios. **Cancelar** lo deja como estaba. **Extruir…** acepta y pide la altura, y **Girar…**, el eje y el ángulo.
+- **Aceptar** vuelve a la hoja y guarda los cambios. **Cancelar** lo deja como estaba.
 - Dentro del croquis, Deshacer actúa solo en él. Ya en la hoja, un solo Deshacer quita toda la edición.
 - Un croquis que todavía no tiene pieza se ve en naranja en la ventana.
 
@@ -355,7 +355,7 @@ Al dibujar un croquis, las aristas, los vértices y los centros de las piezas an
 - Las que usas se ven en violeta. Solo esas quedan en el croquis.
 - No se pueden mover, borrar ni cambiar de tamaño: siempre se mueve lo que dibujas. Se cambian en su pieza, y el croquis las sigue.
 - Un croquis ve las piezas que se hicieron antes que él.
-- Un relleno puede usarlas como borde. Una extrusión con **Solo las líneas** no las toma.
+- Un relleno puede usarlas como borde. Como líneas sueltas no sirven de perfil.
 - Si una arista que usas deja de existir, el croquis conserva su último lugar, la muestra en rojo y la ventana avisa.
 
 Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ahora no aparece. Tampoco un arco visto de canto. Su centro sí, siempre.
@@ -364,21 +364,28 @@ Un círculo o un arco visto desde un plano inclinado sería una elipse, y por ah
 
 **Extrusión…** ![Extrusión](icons/extrude.svg) da altura a un croquis, en la dirección del eje que atraviesa su plano.
 
-- Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero. El contorno puede tocarse a sí mismo en un punto, como un arco tangente al lado de enfrente, pero no cruzarse. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el cuadro de la extrusión.
-- Con **Solo las líneas** sale una superficie, sin volumen. Las líneas deben formar una sola cadena, abierta o cerrada.
+El botón abre un panel al lado del dibujo, o debajo en el celular. El panel muestra el croquis de frente para que toques ahí lo que quieres usar. Cada perfil queda resaltado y en la lista **Perfil**. Otro toque, o su ×, lo quita. Si solo hay un perfil posible, ya aparece elegido. **Aplicar** crea la operación y **Cancelar** la descarta.
+
+- Con un **relleno** sale un sólido. Un contorno dentro del relleno es un agujero. El contorno puede tocarse a sí mismo en un punto, como un arco tangente al lado de enfrente, pero no cruzarse. Si borras el relleno de una pieza y creas otro en la misma edición, la pieza lo sigue. Si hay duda, la pieza avisa y eliges su perfil en el panel.
+- Con **líneas, arcos o círculos** sale una superficie, sin volumen. Un toque toma toda la cadena de la que forma parte la línea. Para tomar solo un tramo, quita la marca de **Tomar la cadena completa**.
+- **Crear sólido** les pone tapas a las líneas, si cierran. Si no cierran, la casilla está apagada y el panel dice por qué.
+- Puedes elegir varios perfiles a la vez, pero todos rellenos o todos líneas. Forman una sola pieza, aunque queden separados. El área de `base` y de `top` es la suma de todos.
 
 **Desde** y **Hasta** aceptan fórmulas, como `2*D` o `8'cm`. Un número sin unidad está en la unidad del dibujo. Un valor negativo va hacia el otro lado del plano.
 
 Una ventana puede tener varias piezas, cada una con su nombre.
 
+Para cambiar una extrusión, ábrela en el árbol. **Elegir en el croquis** vuelve al croquis para cambiar sus perfiles.
+
 ### Revolución
 
 **Revolución…** ![Revolución](icons/revolve.svg) gira un croquis alrededor de un eje, para ejes, poleas, frascos y otras piezas torneadas. Dibuja solo la mitad: el perfil no puede cruzar el eje, pero sí apoyarse en él.
 
-- El **eje** es una línea del croquis, normal o constructiva, o uno de los dos ejes del croquis. Lo más práctico es una línea constructiva, que el cuadro propone sola. Si eliges una línea antes de pulsar **Girar…**, propone esa. Una arista de otra pieza no sirve: dibuja una constructiva encima.
+- El perfil se elige igual que en una extrusión.
+- El **eje** es una línea del croquis, normal o constructiva, o uno de los dos ejes del croquis. Lo más práctico es una línea constructiva: el panel la propone sola, y para elegir otra basta con tocarla. Para una línea normal, pulsa antes **Tocar**. El eje se ve en naranja oscuro. Una arista de otra pieza no sirve: dibuja una constructiva encima.
 - **Desde** y **Hasta** son ángulos. Un número sin unidad está en grados, y también aceptan fórmulas, como `360/n` o `pi/2'rad`. De 0 a 360 da la vuelta completa.
 - El giro va según la mano derecha, con el pulgar en la dirección de la línea, de su primer punto al segundo. Un valor negativo va hacia el otro lado. Los ejes del croquis apuntan hacia arriba y hacia la derecha.
-- Con **Solo las líneas** sale una superficie. La línea del eje no cuenta como parte del perfil.
+- La línea del eje no cuenta como parte del perfil. Con **Crear sólido**, una línea abierta también sirve si sus dos extremos están en el eje.
 
 Une, resta, interseca y divide como una extrusión, por ejemplo para tornear una garganta. Las caras que barre una línea perpendicular al eje son planas y sirven para dibujar. En una vuelta parcial también lo son `base` y `top`; en la completa no existen.
 
@@ -386,7 +393,7 @@ En un croquis posterior, visto de lado, aparece el contorno de la pieza, y de fr
 
 ### Unir, restar e intersecar
 
-En el cuadro de la extrusión o de la revolución, **Operación** dice qué hacer con ella:
+En el panel de la extrusión o de la revolución, **Operación** aparece cuando ya hay una pieza y dice qué hacer:
 
 - **Pieza nueva**: queda aparte, con su nombre.
 - **Unir a una pieza**: le agrega material. Es lo que se propone cuando el croquis está en una cara.
@@ -404,14 +411,14 @@ La pieza conserva su nombre, y `$Pieza.vol=$` da el volumen del resultado. En el
 
 ### Redondeos y chaflanes
 
-Toca dos veces una arista y pulsa **Redondear** o **Chaflán**. Escribe el radio o la distancia, que puede ser una fórmula, como `R` o `t/2`. Para usar la misma medida en varias, pulsa **Elegir aristas**, toca cada una en la ventana o en el árbol y pulsa **Listo**. Otro toque la quita.
+En el botón **3D** están **Redondeo 3D…** ![Redondeo 3D](icons/fillet3d.svg) y **Chaflán 3D…** ![Chaflán 3D](icons/chamfer3d.svg). Toca las aristas en la ventana o en el árbol, escribe el radio o la distancia y pulsa **Aplicar**. Otro toque quita una arista. La medida puede ser una fórmula, como `R` o `t/2`, y vale para todas. También puedes tocar dos veces una arista y pulsar **Redondear** o **Chaflán**.
 
 - Las aristas que siguen a una sin formar esquina se incluyen solas, como todo el borde de una placa con las puntas redondas.
 - El chaflán quita la misma distancia en las dos caras.
 - En el árbol queda como `Red1` o `Cha1`, debajo de su pieza. Ahí se cambia su medida, sus aristas o su tipo, y se borra. Cada cara nueva tiene nombre, como `$Pieza.Red1.C1.area=$`.
 - Va en su lugar entre las operaciones: lo que agregues después no se redondea. Las divisiones van siempre al final, y por ahora no se pueden redondear las aristas que ellas hacen.
 - Si la medida no cabe, la ventana avisa y se sigue viendo la pieza de antes. Un radio igual a la mitad del ancho no cabe: para una punta redonda completa, recorta la pieza con **Restar de una pieza**.
-- Si otra operación quita una de sus aristas, la ventana dice cuál falta. Quítala en el cuadro del redondeo.
+- Si otra operación quita una de sus aristas, la ventana dice cuál falta. Quítala en el panel del redondeo.
 - Un croquis posterior ve las aristas originales, sin redondear. En la cara de un chaflán todavía no se puede dibujar.
 
 ### Dividir una pieza
@@ -445,7 +452,7 @@ Cada cara y cada arista tiene un nombre automático, formado por la operación q
 | `$Pieza.Ext2.A1.L=$` | La longitud de una arista |
 | `$Pieza.Div1.R1.vol=$` | El volumen de una región |
 
-Los números no cambian al borrar otras caras u operaciones, y no se vuelven a usar. En el cuadro de la extrusión, **Nombre de la operación** cambia `Ext2` por otro, como `Soporte`, y las fórmulas lo siguen. Una arista entre dos operaciones es de la más reciente.
+Los números no cambian al borrar otras caras u operaciones, y no se vuelven a usar. En el panel de la extrusión, **Nombre de la operación** cambia `Ext2` por otro, como `Soporte`, y las fórmulas lo siguen. Una arista entre dos operaciones es de la más reciente.
 
 Para un nombre más corto, ponle uno. Viene del croquis:
 

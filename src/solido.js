@@ -7,7 +7,7 @@
 //   { id, op: 'dividir', a: 'id', b: 'id' }  la extrusión o el giro b separa la pieza en regiones, que comparten la pared, y parte las caras que toca. Si no la atraviesa, solo las caras
 //   { id, op: 'juntar', a: 'id', caras: ['s1.l1', …] }  esas caras, en la misma superficie, pasan a ser una
 // perfil = { relleno: true, lineas: [['l1', [x, y], [x, y]], …], puntas: ['p1', …] (donde empieza cada línea y, si no cierra, donde termina la última) } o { relleno, circulo: ['c1', [x, y], r] }. Un arco lleva un cuarto dato: un punto
-// por donde pasa. Un relleno puede traer huecos: [otro perfil, …]
+// por donde pasa. Un relleno puede traer huecos: [otro perfil, …]. Un paso puede barrer varios a la vez: los demás van en mas: [otro perfil, …]
 // plano = { o: [x, y, z], x: [..], y: [..] }: un origen y dos direcciones perpendiculares de largo 1
 //
 // El número de una cara cambia al rehacer el sólido. Por eso cada una lleva de dónde salió: «s1.l1» es la que barre la línea l1 en el paso s1,
@@ -31,6 +31,8 @@ export function lados(perfil, [a, b]) {
   if (perfil.circulo) { const [, c, r] = perfil.circulo; return [d(c) - r, d(c) + r]; }
   return perfil.lineas.flatMap(([, p, q, m]) => [d(p), d(q), ...(m ? topesDeArco(p, m, q, [(a[1] - b[1]) / l, (b[0] - a[0]) / l]).map(d) : [])]);
 }
+// Los perfiles que barre un paso
+export const perfilesDe = ({ mas = [], ...p }) => [p, ...mas];
 const fueraDelEje = ([A, B], [u, v]) => Math.abs((B[0] - A[0]) * (v - A[1]) - (B[1] - A[1]) * (u - A[0])) / Math.hypot(B[0] - A[0], B[1] - A[1]) > MIN;
 // Los puntos más lejanos, en la dirección n y en la contraria, del arco que va de p a q pasando por m. Solo cuentan los que están en el arco
 function topesDeArco(p, m, q, n) {
@@ -71,9 +73,17 @@ export function construye(OC, g, receta) {
 
   // Un contorno que se toca en un punto da varios cuerpos que se tocan ahí, y es un solo paso. sueltos: al operar van uno por uno, porque un cuerpo que se toca a sí mismo no sirve
   function barre(p) {
+    if (p.perfil.mas?.length) { // varios perfiles: los que se tocan o se enciman quedan en una sola pieza
+      const rs = perfilesDe(p.perfil).map((q) => barre({ ...p, perfil: q })), de3 = rs[0].dim === 3, cuantos = (s) => sub(s, 'SOLID').length, suma = rs.reduce((s, r) => s + cuantos(r.forma), 0);
+      const r = opera({ op: 'unir', junta: true, sueltas: true }, rs[0], rs.slice(1)); if (!de3 || cuantos(r.forma) < suma) return { ...r, paso: p };
+      return { ...compuesto(rs), paso: p };
+    }
     const ps = lazosDe(p.perfil); if (!ps) return barreUno(p);
-    const rs = ps.map((q) => barreUno({ ...p, perfil: q })), b = g(new OC.TopoDS_Builder()), c = g(new OC.TopoDS_Compound()); b.MakeCompound(c); for (const r of rs) b.Add(c, r.forma);
-    return { dim: rs[0].dim, paso: p, sueltos: rs.map((r) => r.forma), marcas: rs.flatMap((r) => r.marcas), ...reune(c, rs.flatMap((r) => r.caras.map(({ f, de }) => [f, [...de]]))) };
+    return { ...compuesto(ps.map((q) => barreUno({ ...p, perfil: q }))), paso: p };
+  }
+  function compuesto(rs) {
+    const b = g(new OC.TopoDS_Builder()), c = g(new OC.TopoDS_Compound()); b.MakeCompound(c); for (const r of rs) b.Add(c, r.forma);
+    return { dim: rs[0].dim, sueltos: rs.flatMap((r) => r.sueltos ?? [r.forma]), marcas: rs.flatMap((r) => r.marcas), ...reune(c, rs.flatMap((r) => r.caras.map(({ f, de }) => [f, [...de]]))) };
   }
   const pon = (l, c) => { for (const s of c.sueltos ?? [c.forma]) g(l.Append(s)); };
   function barreUno(p) {
@@ -145,8 +155,8 @@ export function construye(OC, g, receta) {
     return { dim, marcas, paso: p, ...reune(forma, pares) };
   }
 
-  function booleana(p) {
-    const A = dame(p.a), Bs = [p.b].flat().map(dame);
+  const booleana = (p) => opera(p, dame(p.a), [p.b].flat().map(dame));
+  function opera(p, A, Bs) { // sueltas: pueden quedar separadas
     // Un volumen y una superficie no se unen, y a un volumen no se le quita una superficie
     if (p.op === 'unir' && Bs.some((b) => b.dim !== A.dim)) throw Error('No se puede unir un volumen con una superficie.');
     if (p.op === 'restar' && Bs.some((b) => b.dim < A.dim)) throw Error('A un volumen no se le puede restar una superficie.');
@@ -163,7 +173,7 @@ export function construye(OC, g, receta) {
     // Una operación que no cambia nada casi siempre es una extrusión hacia el otro lado: pasaría por un resultado
     if (p.op === 'restar') { const mide = (s) => (dim === 3 ? volumen : area)(OC, g, s), v = mide(A.forma); if (v - mide(forma) < 1e-9 * v) throw Error('Esta operación no le quita nada a la pieza. Revisa hacia qué lado va.'); }
     const trozos = (s) => sub(s, 'SOLID').length;
-    if (p.op === 'unir' && dim === 3 && trozos(forma) >= trozos(A.forma) + Bs.reduce((s, b) => s + trozos(b.forma), 0)) throw Error('Esta operación no toca la pieza. Revisa hacia qué lado va.');
+    if (p.op === 'unir' && !p.sueltas && dim === 3 && trozos(forma) >= trozos(A.forma) + Bs.reduce((s, b) => s + trozos(b.forma), 0)) throw Error('Esta operación no toca la pieza. Revisa hacia qué lado va.');
     const queda = (s) => { const m = lista(op.Modified(s)); return m.length ? m : op.IsDeleted(s) ? [] : [s]; };
     // viene: de qué cara de cada cuerpo sale, [cuerpo, cara]
     const pares = [A, ...Bs].flatMap((c, i) => c.caras.flatMap(({ f, de }, j) => queda(f).map((q) => [q, de, `${i} ${j}`])));
@@ -185,6 +195,7 @@ export function construye(OC, g, receta) {
   }
   // ¿Un punto está dentro de lo que barre una extrusión o un giro? Con una línea abierta: ¿está a su izquierda?
   function dentroDe({ op, perfil, plano: { o, x, y }, de = 0, a, eje, ang }) {
+    if (perfil.mas) { const fs = perfilesDe(perfil).map((q) => dentroDe({ op, perfil: q, plano: { o, x, y }, de, a, eje, ang })); return (p) => fs.some((f) => f(p)); }
     const n = cruz(x, y), pinta = (q) => (q.circulo ? Array.from({ length: 720 }, (_, i) => [q.circulo[1][0] + q.circulo[2] * Math.cos(i * VUELTA / 720), q.circulo[1][1] + q.circulo[2] * Math.sin(i * VUELTA / 720)]) : q.lineas.flatMap(([, p, r, m]) => (m ? enArco(p, m, r) : [p])).concat(q.lineas[0] && !cierra(q) ? [q.lineas.at(-1)[2]] : []));
     const lazos = [perfil, ...(perfil.huecos ?? [])].map((q) => ({ p: pinta(q), c: cierra(q) })), e = 1e-4 * Math.abs(a - de);
     const en = (l, u, v) => { let s = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > v !== l[j][1] > v && u < (l[j][0] - l[i][0]) * (v - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) s = !s; return s; };
