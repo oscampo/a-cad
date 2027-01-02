@@ -49,7 +49,7 @@ export const medidasPlano = (pl) => (!pl ? [] : pl.face ? [[pl, 'offset']] : pl.
 export const formulasCroquis = (c) => [...Object.values(c.cons ?? {}).flatMap((k) => [k.expr, k.scaleExpr, k.rexpr]), ...Object.values(c.texts ?? {}).map((t) => t.text)].filter((s) => typeof s === 'string');
 // De qué depende un paso: sus fórmulas y las de su croquis. Así una cota de la hoja que lee la pieza no puede darle una medida
 export function formulas3d(modelo, paso, vistos = new Set([paso.id])) {
-  if (paso.items) return [...new Set(deItems(paso))].flatMap((id) => { const q = modelo.steps.find((p) => p.id === id); return q && !vistos.has(id) ? formulas3d(modelo, q, new Set([...vistos, id])) : []; });
+  if (paso.items) return [...new Set(deItems(paso))].flatMap((id) => { const q = modelo.steps.find((p) => p.id === id); return q && !vistos.has(id) ? formulas3d(modelo, q, new Set([...vistos, id])) : []; }).concat([...new Set(deAristas3d(paso).map((a) => modelo.steps.find((p) => p.id === a.h)?.body))].flatMap((b) => pasosDe(modelo, b)).flatMap((q) => (vistos.has(q.id) ? [] : formulas3d(modelo, q, new Set([...vistos, ...pasosDe(modelo, q.body).map((x) => x.id)])))));
   const s = paso.type === 'sketch' ? paso : modelo.steps.find((p) => p.id === paso.sketch), c = s?.doc ?? {}, cotas = Object.values(c.cons ?? {});
   const calc = Object.values(c.texts ?? {}).flatMap((t) => calcStmts(t.text)), suyas = new Set([...cotas.map((k) => k.name), ...calc.filter((p) => p.k === 'def').map((p) => normName(p.name))]);
   const libres = [...cotas.flatMap((k) => [k.expr, k.scaleExpr]), ...calc.map((p) => p.expr)].filter((e) => typeof e === 'string' && e).map((e) => e.replace(/\p{L}[\p{L}\p{N}_]*/gu, (w) => (suyas.has(w) ? '1' : w)));
@@ -63,7 +63,14 @@ export const pasosDe = (modelo, body) => (modelo?.steps ?? []).filter((p) => p.b
 export const OPS = { join: 'unir', cut: 'restar', common: 'cortar', split: 'dividir', merge: 'juntar', solid: 'cerrar', trim: 'recortar', fillet: 'redondear', chamfer: 'achaflanar' };
 const CLASE = { merge: 'merge', solid: 'solid', trim: 'trim', fillet: 'round', chamfer: 'round' };
 export const esBarrido = (p) => p?.type === 'extrude' || p?.type === 'revolve'; // los que salen de un croquis
-const deItems = (p) => (p.items ?? []).map((q) => q.s); // los croquis de una superficie
+const deItems = (p) => (p.items ?? []).flatMap((q) => (q.s ? [q.s] : []));
+const deAristas3d = (p) => (p.items ?? []).filter((q) => q.e); // y las aristas de piezas: { e: la arista, h: la última operación de su pieza cuando se eligió }
+// La cadena de un paso. Al juntar superficies, la de cada una sigue aparte: sus pasos llevan rama, el id del primero, y ese dice a qué cadena se une (con) y antes de qué paso (antes).
+// Así lo que divide o recorta a una no toca a las demás
+const cadenaDePaso = (modelo, p) => p.rama ?? cuerpos3d(modelo).find((q) => q.body === p.body)?.id;
+const ata = (modelo, body, id) => { const p = modelo.steps.find((q) => q.id === id), k = cadenaDePaso(modelo, p); for (const q of pasosDe(modelo, body)) if (q.rama === q.id && q.con === k && !q.antes) q.antes = id; return id; };
+// Desde qué paso se toma una arista de una pieza: el último de su cadena. Si es de varias, el último de la pieza
+export const ultimo3d = (modelo, body, e) => { const ks = new Set(pasosDeCara(e).map((x) => modelo.steps.find((q) => q.id === x)).filter((q) => q?.body === body).map((q) => cadenaDePaso(modelo, q))), k = ks.size === 1 ? [...ks][0] : cuerpos3d(modelo).find((q) => q.body === body)?.id; return enOrden3d(modelo, body).pasos.findLast((p) => cadenaDePaso(modelo, p) === k)?.id; }; // los croquis de una superficie
 export const usaCroquis = (p, id) => p.sketch === id || deItems(p).includes(id);
 // El orden en que se hacen los pasos de una pieza. En un sólido, las divisiones y las caras unidas van al final. Un recorte que deja una sola región (sola) va en su lugar, con las
 // divisiones de antes: lo que queda es una pieza como cualquier otra. En una superficie van en su lugar: después se recorta o se cierra
@@ -83,14 +90,14 @@ export function agregaVentana3d(doc, { x, y, w, h }) {
 // Extruye un croquis: un relleno da un sólido; sin relleno (region null), sus líneas dan una superficie. Devuelve el id del paso
 // Con axis, lo gira
 export function agregaExtrusion(modelo, { body, sketch, region = null, from = '0', to, op = 'new', axis = null, through = false }) {
-  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: axis ? 'revolve' : 'extrude', body, sketch, region, ...(axis ? { axis } : {}), from, to, op, ...(through ? { through } : {}) }); numera3d(modelo); return id;
+  const id = pasoNuevo(modelo); modelo.steps.push({ id, type: axis ? 'revolve' : 'extrude', body, sketch, region, ...(axis ? { axis } : {}), from, to, op, ...(through ? { through } : {}) }); ata(modelo, body, id); numera3d(modelo); return id;
 }
 // Una superficie entre bordes de varios croquis. Devuelve el id del paso
-export function agregaSuperficie(modelo, { body, items, entre = false, cerrado = false, solid = false, op = 'new' }) { const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'surface', body, op, items, ...(entre ? { entre } : {}), ...(cerrado ? { cerrado } : {}), ...(solid ? { solid } : {}) }); numera3d(modelo); return id; }
+export function agregaSuperficie(modelo, { body, items, entre = false, cerrado = false, solid = false, op = 'new' }) { const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'surface', body, op, items, ...(entre ? { entre } : {}), ...(cerrado ? { cerrado } : {}), ...(solid ? { solid } : {}) }); ata(modelo, body, id); numera3d(modelo); return id; }
 // Junta caras de un cuerpo. Devuelve el id del paso
-export function agregaJunta(modelo, body, faces) { const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'merge', body, op: 'merge', faces }); return id; }
+export function agregaJunta(modelo, body, faces) { const id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'merge', body, op: 'merge', faces }); return ata(modelo, body, id); }
 // Redondea (fillet) o achaflana (chamfer) aristas de un cuerpo. Devuelve el id del paso
-export function agregaRedondeo(modelo, body, op, ids, r) { const id = pasoNuevo(modelo), p = { id, type: 'round', body, op, edges: {}, last: 0, r }; modelo.steps.push(p); ponAristas3d(p, ids); numera3d(modelo); return id; }
+export function agregaRedondeo(modelo, body, op, ids, r) { const id = pasoNuevo(modelo), p = { id, type: 'round', body, op, edges: {}, last: 0, r }; modelo.steps.push(p); ata(modelo, body, id); ponAristas3d(p, ids); numera3d(modelo); return id; }
 // Las aristas de un redondeo pasan a ser estas. Las que ya estaban conservan su clave
 export function ponAristas3d(p, ids) { const ya = Object.entries(p.edges).filter(([, id]) => ids.includes(id)), con = new Set(ya.map(([, id]) => id)); p.edges = Object.fromEntries([...ya, ...[...new Set(ids)].filter((id) => !con.has(id)).map((id) => [`e${++p.last}`, id])]); }
 // La arista que se toca en la pieza terminada, como está al llegar a un redondeo: [ids]. Las divisiones y las uniones de caras van después, así que se mira antes de ellas.
@@ -130,11 +137,13 @@ export function cambiaOp3d(modelo, paso, op, body) {
 const pasosDeCara = (id) => (id ? id.split(/[.|,-]/).filter((x) => /^s\d+$/.test(x)) : []);
 // Los pasos que salen de uno: las piezas de un croquis, las operaciones de una pieza y los croquis dibujados en una de sus caras, y así sucesivamente
 export function dependen3d(modelo, id) {
-  const s = new Set([id]); let n; do { n = s.size; for (const p of modelo.steps) if (s.has(p.sketch) || deItems(p).some((q) => s.has(q)) || s.has(p.plane?.on) || pasosDeCara(p.plane?.face).some((q) => s.has(q)) || p.faces?.some((f) => pasosDeCara(f).some((q) => s.has(q))) || (p.edges && Object.values(p.edges).every((f) => pasosDeCara(f).some((q) => s.has(q)))) || (p.parts && p.parts.every(([f]) => pasosDeCara(f).some((q) => s.has(q)))) || (p.body && cuerpos3d(modelo).some((q) => q.body === p.body && s.has(q.id)))) s.add(p.id); } while (s.size > n);
+  const s = new Set([id]); let n; do { n = s.size; for (const p of modelo.steps) if (s.has(p.sketch) || deItems(p).some((q) => s.has(q)) || s.has(p.rama) || deAristas3d(p).some((q) => pasosDeCara(q.e).some((x) => s.has(x))) || s.has(p.plane?.on) || pasosDeCara(p.plane?.face).some((q) => s.has(q)) || p.faces?.some((f) => pasosDeCara(f).some((q) => s.has(q))) || (p.edges && Object.values(p.edges).every((f) => pasosDeCara(f).some((q) => s.has(q)))) || (p.parts && p.parts.every(([f]) => pasosDeCara(f).some((q) => s.has(q)))) || (p.body && cuerpos3d(modelo).some((q) => q.body === p.body && s.has(q.id)))) s.add(p.id); } while (s.size > n);
   s.delete(id); return s;
 }
 // Quita un paso y los que salen de él. Un redondeo solo pierde las aristas que se van
-export function quitaPaso3d(modelo, id) { const s = dependen3d(modelo, id); modelo.steps = modelo.steps.filter((p) => p.id !== id && !s.has(p.id)); const hay = new Set(modelo.steps.map((p) => p.id));
+export function quitaPaso3d(modelo, id) { const s = dependen3d(modelo, id), va = new Set([...s, id]), vecino = (x, d) => { const p = modelo.steps.find((q) => q.id === x), l = p?.body ? enOrden3d(modelo, p.body).pasos.filter((q) => cadenaDePaso(modelo, q) === cadenaDePaso(modelo, p)) : []; let i = l.indexOf(p); while (l[i] && va.has(l[i].id)) i += d; return l[i]?.id; };
+  for (const p of modelo.steps) { if (va.has(p.antes)) { p.antes = vecino(p.antes, 1); if (!p.antes) delete p.antes; } for (const q of deAristas3d(p)) if (va.has(q.h)) q.h = vecino(q.h, -1) ?? q.h; }
+  modelo.steps = modelo.steps.filter((p) => p.id !== id && !s.has(p.id)); const hay = new Set(modelo.steps.map((p) => p.id));
   for (const p of modelo.steps) if (p.edges) p.edges = Object.fromEntries(Object.entries(p.edges).filter(([, f]) => pasosDeCara(f).every((q) => hay.has(q))));
   for (const p of modelo.steps) if (p.parts) { p.parts = p.parts.filter(([f]) => pasosDeCara(f).every((q) => hay.has(q))); }
   for (const p of modelo.steps) for (const q of Object.keys(p.names ?? {})) if (q.split('|').some((x) => pasosDeCara(x).some((t) => !modelo.steps.some((y) => y.id === t)))) { delete p.names[q]; if (!Object.keys(p.names).length) delete p.names; }
@@ -173,31 +182,35 @@ export const esMacizo3d = (modelo, body) => pasosDe(modelo, body).some((p) => ((
 // Por qué una pieza no puede ser parte de un sólido nuevo, o null
 export const noCierra3d = (modelo, body) => (esMacizo3d(modelo, body) ? `«${body}» ya es un sólido.` : null);
 export const noRecorta3d = (modelo, body) => (esMacizo3d(modelo, body) && !enOrden3d(modelo, body).fin.some((p) => p.op === 'split') ? `«${body}» es un sólido de una sola región. Divídelo primero con «Dividir 3D…».` : null);
-// Una pieza con cortes, divisiones o recortes: sus pasos van antes que los de las demás al juntarlas, para que no les quiten nada a ellas
 const conCortes = (modelo, body) => pasosDe(modelo, body).some((p) => !['new', 'join', 'merge'].includes(p.op ?? 'new'));
-// Por qué estas piezas no se pueden juntar en una, o null
-export function noJuntan3d(modelo, bodies) { const c = bodies.filter((b) => conCortes(modelo, b)); return bodies.length > 1 && c.length > 1 ? `«${c[0]}» y «${c[1]}» ya tienen recortes, divisiones o restas. Por ahora solo una de las superficies puede tenerlos.` : null; }
-// Varias superficies pasan a ser una sola pieza: la que tiene cortes o, si ninguna, la primera que se hizo. Devuelve su nombre
+// Varias superficies pasan a ser una sola pieza: la que tiene cortes o, si ninguna, la primera que se hizo. Devuelve su nombre. Si alguna tiene cortes, o si un relleno usa una arista
+// de ellas, cada una conserva su cadena
 function juntaCuerpos3d(modelo, bodies) {
   const cs = cuerpos3d(modelo).filter((p) => bodies.includes(p.body)), a = cs.find((p) => conCortes(modelo, p.body)) ?? cs[0], rotulos = new Set(pasosDe(modelo, a.body).map((p) => p.rotulo));
-  const ult = modelo.steps.findLastIndex((p) => p.body === a.body), van = new Set(cs.filter((b) => b !== a).flatMap((b) => pasosDe(modelo, b.body)));
-  if (conCortes(modelo, a.body) && [...van].some((p) => modelo.steps.indexOf(p) < ult)) { const ids = new Set([...van].map((p) => p.id)); for (const p of [...van]) for (const q of dependen3d(modelo, p.id)) ids.add(q); modelo.steps = [...modelo.steps.filter((p) => !ids.has(p.id) || p.body === a.body), ...modelo.steps.filter((p) => ids.has(p.id) && p.body !== a.body)]; }
+  const aparte = bodies.some((b) => conCortes(modelo, b)) || modelo.steps.some((p) => deAristas3d(p).some((q) => bodies.includes(p.body) || bodies.includes(modelo.steps.find((x) => x.id === q.h)?.body)));
   for (const b of cs) if (b !== a) for (const p of pasosDe(modelo, b.body)) {
-    if (p === b) { p.op = 'join'; delete p.cuentas; if (p.names) { a.names = { ...a.names, ...p.names }; delete p.names; } }
-    p.body = a.body; delete p.n; if (rotulos.has(p.rotulo)) delete p.rotulo; else rotulos.add(p.rotulo);
+    if (p === b) { p.op = 'join'; delete p.cuentas; if (p.names) { a.names = { ...a.names, ...p.names }; delete p.names; } if (aparte) p.con = a.id; }
+    if (aparte) p.rama ??= b.id; p.body = a.body; delete p.n; if (rotulos.has(p.rotulo)) delete p.rotulo; else rotulos.add(p.rotulo);
   }
   return a.body;
 }
 // Un recorte nuevo, que junta esas superficies. parts: los trozos, como los da el núcleo. Devuelve { body, id }
-export function recorta3d(modelo, bodies, { keep = false, parts = [], vista = false, sola = false } = {}) { const body = juntaCuerpos3d(modelo, bodies), id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'trim', body, op: 'trim', keep, parts, ...(sola ? { sola } : {}), ...(vista ? { vista } : {}) }); numera3d(modelo); return { body, id }; }
+export function recorta3d(modelo, bodies, { keep = false, parts = [], vista = false, sola = false } = {}) { const body = juntaCuerpos3d(modelo, bodies), id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'trim', body, op: 'trim', keep, parts, ...(sola ? { sola } : {}), ...(vista ? { vista } : {}) }); ata(modelo, body, id); numera3d(modelo); return { body, id }; }
 // Una copia del modelo para elegir los trozos: las superficies juntas, sin quitar nada. pid: el recorte que se edita; lo que va después de él no cuenta
 export function previaRecorte3d(modelo, bodies, parts, pid = null) {
   const m = structuredClone(modelo); if (!pid) return { modelo: m, ...recorta3d(m, bodies, { parts, vista: true }) };
-  const i = m.steps.findIndex((p) => p.id === pid), { body } = m.steps[i]; m.steps = m.steps.filter((p, j) => p.body !== body || j <= i); Object.assign(m.steps.find((p) => p.id === pid), { parts, vista: true }); return { modelo: m, body, id: pid };
+  const p = m.steps.find((q) => q.id === pid); Object.assign(p, { parts, vista: true }); m.ve = { body: p.body, id: pid }; return { modelo: m, body: p.body, id: pid }; // ve: la pieza se muestra como queda en ese paso, y solo su cadena
+}
+// Una copia del modelo para editar el contorno de un relleno que ya es parte de una pieza: sin él ni lo que va después, para que sus bordes se vean. null si es una pieza aparte
+export function previaBordes3d(modelo, pid) {
+  const m = structuredClone(modelo), p = m.steps.find((q) => q.id === pid), todos = enOrden3d(m, p.body).pasos; if (todos.length < 2 || todos[0] === p) return null;
+  const k = p.rama === pid ? p.con : cadenaDePaso(m, p), l = todos.filter((q) => cadenaDePaso(m, q) === k), i = l.findIndex((q) => q.id === (p.rama === pid ? p.antes : pid));
+  for (const x of [pid, ...(i < 0 ? [] : l.slice(i).map((q) => q.id))]) if (m.steps.some((q) => q.id === x)) quitaPaso3d(m, x);
+  return m;
 }
 // Varias superficies pasan a ser una sola pieza y cierran un sólido. Devuelve { body, id }
 export function cierraSolido3d(modelo, bodies) {
-  const body = juntaCuerpos3d(modelo, bodies), id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'solid', body, op: 'solid' }); numera3d(modelo); return { body, id };
+  const body = juntaCuerpos3d(modelo, bodies), id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'solid', body, op: 'solid' }); ata(modelo, body, id); numera3d(modelo); return { body, id };
 }
 // ¿Este paso da un volumen?
 export const daVolumen = (p) => (p.type === 'surface' ? !!p.entre && !!p.solid : esVolumen(p.region));
@@ -375,9 +388,11 @@ function pasoReceta(doc, modelo, p, s, vars, vistos, ver = null) {
 }
 
 // Los bordes de una superficie en el espacio, como los recibe el núcleo
-export const bordes3d = (doc, modelo, items, vars) => conMemo(() => {
+// arista: dónde está una arista de una pieza, si se sabe (en la vista). Sin eso queda por su nombre, para el núcleo
+export const bordes3d = (doc, modelo, items, vars, arista = null) => conMemo(() => {
   const vistos = new Map();
   return items.map((q) => {
+    if (q.e) return arista ? arista(q) : { arista: q.e, h: q.h };
     const s = modelo.steps.find((x) => x.id === q.s); if (s?.type !== 'sketch') falla('Falta un croquis de esta superficie.'); if (!vistos.has(s.id)) vistos.set(s.id, croquis3d(doc, modelo, s, vars));
     const { doc: c, plano: { o, x, y } } = vistos.get(s.id), k = mmuOf(c), en = ([u, v]) => o.map((w, i) => w + u * x[i] + v * y[i]);
     if (q.p) { const t = c.pts[q.p] ?? falla('Un punto de esta superficie ya no está en su croquis. Elige los bordes otra vez.'); return { punto: en([t.x * k, t.y * k]) }; }
@@ -387,32 +402,42 @@ export const bordes3d = (doc, modelo, items, vars) => conMemo(() => {
     const ls = pf.lineas.map(([, a, b, m]) => [en(a), en(b), ...(m ? [en(m)] : [])]); return { lineas: ls, ...(ls.length > 1 && Math.hypot(...ls[0][0].map((w, i) => w - ls.at(-1)[1][i])) < 1e-5 ? { cerrada: true } : {}) };
   });
 });
-function superficieReceta(doc, modelo, p, vars) {
+function superficieReceta(doc, modelo, p, vars, deCual) {
   if (!p.items?.length) falla('Elige el contorno.');
-  const grupos = bordes3d(doc, modelo, p.items, vars), pega = malBordes(grupos, p.entre, daVolumen(p)); if (pega) falla(pega);
-  if (p.cerrado && puentes(grupos).length) falla('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
-  return { id: p.id, op: 'superficie', grupos, ...(p.entre ? { entre: true } : {}), ...(daVolumen(p) ? { solido: true } : {}) };
+  const conA = deAristas3d(p).length > 0, grupos = bordes3d(doc, modelo, p.items, vars).map((q) => (q.arista ? { arista: q.arista, de: deCual(q.h) } : q)), pega = conA ? null : malBordes(grupos, p.entre, daVolumen(p)); if (pega) falla(pega); // con aristas de piezas, lo mira el núcleo
+  if (!conA && p.cerrado && puentes(grupos).length) falla('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
+  return { id: p.id, op: 'superficie', grupos, ...(conA && p.cerrado ? { cerrado: true } : {}), ...(p.entre ? { entre: true } : {}), ...(daVolumen(p) ? { solido: true } : {}) };
 }
 
 // Lo que recibe el núcleo para hacer un cuerpo: todo en milímetros y sin fórmulas. vars: lo que ve la hoja en el lugar de la ventana principal
 export const receta3d = (doc, modelo, body, vars) => conMemo(() => {
-  const pasos = []; let ver = null, maciza = false; // maciza: la pieza ya tiene volumen
-  for (const p of enOrden3d(modelo, body).pasos) {
-    const op = p.op ?? 'new'; if (!(CLASE[op] ? p.type === CLASE[op] : esBarrido(p) || (p.type === 'surface' && op !== 'split')) || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
-    if (op === 'merge') { if (!ver) falla('La pieza de esta operación ya no está.'); pasos.push({ id: p.id, op: 'juntar', a: ver, caras: p.faces }); ver = p.id; continue; }
-    if (op === 'solid') { if (!ver) falla('La pieza de esta operación ya no está.'); pasos.push({ id: p.id, op: 'cerrar', a: ver }); ver = p.id; maciza = true; continue; }
-    if (op === 'trim') { if (!ver) falla('La pieza de esta operación ya no está.'); if (!p.parts.length && !p.vista) falla('Este recorte no tiene trozos. Edítalo o bórralo.'); pasos.push({ id: p.id, op: 'recortar', a: ver, trozos: p.parts, ...(p.vista ? { mira: true } : p.keep ? { conserva: true } : {}), ...(p.sola && !p.vista ? { sola: true } : {}) }); ver = p.id; continue; }
+  const pasos = [], va = new Map(), raiz = cuerpos3d(modelo).find((p) => p.body === body)?.id ?? falla(`No hay un cuerpo «${body}».`), ve = modelo.ve?.body === body ? modelo.steps.find((p) => p.id === modelo.ve.id) : null;
+  // Hace una cadena (k: su primer paso), hasta un paso o entera. Devuelve cómo queda la pieza. Las que se le unen y las que tienen una arista que usa se hacen cuando hacen falta
+  const corre = (k, hasta = null) => {
+    const suyo = modelo.steps.find((p) => p.id === k).body, todos = enOrden3d(modelo, suyo).pasos, r = va.get(k) ?? va.set(k, { l: todos.filter((p) => cadenaDePaso(modelo, p) === k), i: 0, ver: null, tras: new Map(), abierta: false }).get(k);
+    if (hasta && r.tras.has(hasta)) return r.tras.get(hasta); if (r.abierta) falla('Estas piezas dependen una de la otra. Cambia el contorno de uno de los rellenos.');
+    const ajeno = suyo === body ? {} : { ajeno: true }, pon = (...l) => { for (const q of l) pasos.push({ ...q, ...ajeno }); }, unidas = new Set(), une = (q) => { unidas.add(q); const b = corre(q.id); pon({ id: `${q.id}+`, op: 'unir', a: r.ver, b: [b], junta: true }); r.ver = `${q.id}+`; }, suyas = todos.filter((p) => p.rama === p.id && p.con === k);
+    r.abierta = true;
+    for (; r.i < r.l.length && !(hasta && r.tras.has(hasta)); r.i++) { const p = r.l[r.i]; if (r.ver) for (const q of suyas) if (q.antes === p.id) une(q); r.ver = hace(p, r.ver, pon, p.id === k); r.tras.set(p.id, r.ver); }
+    if (!hasta) for (const q of suyas) if (!unidas.has(q) && !r.l.some((p) => p.id === q.antes)) une(q);
+    r.abierta = false; return hasta ? r.tras.get(hasta) ?? falla('Una arista de este contorno ya no está en su pieza. Elige los bordes otra vez.') : r.ver ?? falla(`No hay un cuerpo «${suyo}».`);
+  };
+  const deCual = (h) => { const p = modelo.steps.find((q) => q.id === h); return p ? corre(cadenaDePaso(modelo, p), h) : falla('Una arista de este contorno ya no está en su pieza. Elige los bordes otra vez.'); };
+  const hace = (p, ver, pon, primero) => {
+    const op = primero ? 'new' : p.op ?? 'new'; if (!(CLASE[op] ? p.type === CLASE[op] : esBarrido(p) || (p.type === 'surface' && op !== 'split')) || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
+    if (op === 'merge') { if (!ver) falla('La pieza de esta operación ya no está.'); pon({ id: p.id, op: 'juntar', a: ver, caras: p.faces }); return p.id; }
+    if (op === 'solid') { if (!ver) falla('La pieza de esta operación ya no está.'); pon({ id: p.id, op: 'cerrar', a: ver }); return p.id; }
+    if (op === 'trim') { if (!ver) falla('La pieza de esta operación ya no está.'); if (!p.parts.length && !p.vista) falla('Este recorte no tiene trozos. Edítalo o bórralo.'); pon({ id: p.id, op: 'recortar', a: ver, trozos: p.parts, ...(p.vista ? { mira: true } : p.keep ? { conserva: true } : {}), ...(p.sola && !p.vista ? { sola: true } : {}) }); return p.id; }
     if (p.type === 'round') {
       if (!ver) falla('La pieza de esta operación ya no está.'); const r = largo(p.r, vars, doc); if (!(r > 1e-6)) falla(op === 'fillet' ? 'El radio debe ser mayor que cero.' : 'La distancia debe ser mayor que cero.');
-      if (!Object.keys(p.edges).length) falla('Esta operación no tiene aristas.'); pasos.push({ id: p.id, op: OPS[op], a: ver, aristas: p.edges, r }); ver = p.id; continue;
+      if (!Object.keys(p.edges).length) falla('Esta operación no tiene aristas.'); pon({ id: p.id, op: OPS[op], a: ver, aristas: p.edges, r }); return p.id;
     }
     const s = p.type === 'surface' ? null : modelo.steps.find((q) => q.id === p.sketch); if (s && s.type !== 'sketch' || s === undefined) falla('Falta el croquis de esta operación.');
     if (op !== 'new' && !ver) falla('La pieza de esta operación ya no está.');
-    if (op === 'new') maciza = daVolumen(p);
-    pasos.push(s ? pasoReceta(doc, modelo, p, s, vars, undefined, ver) : superficieReceta(doc, modelo, p, vars));
-    if (op === 'new') ver = p.id; else { const id = `${p.id}+`; pasos.push(op === 'split' ? { id, op: 'dividir', a: ver, b: p.id } : { id, op: OPS[op], a: ver, b: [p.id], junta: true }); ver = id; } // «+»: la pieza después de esta operación. Sus caras llevan el nombre de las extrusiones
-  }
-  return { pasos, ver: ver ?? falla(`No hay un cuerpo «${body}».`) };
+    pon(s ? pasoReceta(doc, modelo, p, s, vars, undefined, ver) : superficieReceta(doc, modelo, p, vars, deCual));
+    if (op === 'new') return p.id; const id = `${p.id}+`; pon(op === 'split' ? { id, op: 'dividir', a: ver, b: p.id } : { id, op: OPS[op], a: ver, b: [p.id], junta: true }); return id; // «+»: la pieza después de esta operación. Sus caras llevan el nombre de las extrusiones
+  };
+  const ver = ve ? corre(cadenaDePaso(modelo, ve), ve.id) : corre(raiz); return { pasos, ver };
 });
 
 // Los números de cada pieza, por su firma: los del dibujo abierto y los de esta sesión (al deshacer vuelve una pieza que el dibujo ya no recuerda)

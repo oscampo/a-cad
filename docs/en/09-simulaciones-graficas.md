@@ -1,4 +1,4 @@
-<!-- es: 3d3a4d0f7a -->
+<!-- es: 80df34e7f0 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -406,7 +406,9 @@ You can also tap the corners one by one, or mix points and lines. Between two th
 - A flat outline gives a flat face. With four sides, two opposite ones straight, it gives the ruled surface between the other two. Otherwise, a smooth surface through all the borders.
 - The surface follows its sketches and the dimensions of the sheet. If a closed outline opens when a dimension changes, the window warns you.
 - In the tree it appears as `Sup1`. Its faces and borders have names, such as `$Superficie.Sup1.C1.area=$`.
-- The borders are lines, arcs and circles of the sketches. Edges of a part cannot be tapped yet: use the points of its sketch.
+- The **edges of parts** also work as borders, even those made by a cut that are not in any sketch. If one face is missing among several surfaces, one tap on a border of the gap finds the whole outline.
+- The fill stores which edge it is, not a copy: if the part changes, the surface follows it. If the edge stops existing, the window warns you and you choose the borders again. If you delete the operation that made it, the fill goes with it.
+- From sketches you can use lines, arcs and circles. From parts, any edge.
 
 **Between outlines** makes the surface that goes from one outline to another with straight lines, such as a hopper or the transition from a square duct to a round one. Tap the outlines in order. The first or the last can be a point, for a pyramid or a cone. If they are closed, **Create solid** caps them.
 
@@ -439,7 +441,7 @@ The panel starts with every surface. Tap one in the window or in the tree to rem
 - The surfaces become parts of a single part. In the tree they are under it and can still be edited: the solid follows them.
 - So do the formulas. The area of a surface with one face, such as `$Superficie2.area=$`, becomes the area of that face, such as `$Tetraedro.Sup2.C1.area=$`.
 - To remove the volume, delete **Create solid** in the tree. The surfaces stay joined as one open part.
-- If several of the surfaces have trims, splits or cuts, they cannot be closed together yet. With only one, they can.
+- Each surface keeps its trims and splits, and they are done on it alone, before joining it to the others.
 
 ### Join, subtract and intersect
 

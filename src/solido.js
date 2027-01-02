@@ -388,9 +388,10 @@ export function construye(OC, g, receta) {
   // Un relleno en el espacio. p.grupos, en orden: { punto: [x, y, z] } o { lineas: [[a, b, m?], …], cerrada } (m: un punto de un arco) o { circulo: [c, r, n, x] }.
   // Son un solo contorno: lo que no se toca se une con una recta, y adentro va una cara plana, la reglada si hay cuatro lados y dos opuestos son rectos, o la más lisa que pase por
   // todos. Con p.entre son varios contornos, y la superficie va de uno al siguiente con rectas; con p.solido, tapada. Caras: t1, t2…, base y top; bordes libres: b1, b2…
+  // También { arista: id, de }: una arista de la pieza «de», con su curva exacta: en un tramo [a, b, m], m es { e }
   function tiende(p) {
-    const no = (m) => { throw Error(m); }, gs = [...p.grupos];
-    const recta = ([a, b, m]) => !m, arista = ([a, b, m]) => { const mk = g(m ? new OC.BRepBuilderAPI_MakeEdge(g(g(new OC.GC_MakeArcOfCircle(P(a), P(m), P(b))).Value())) : new OC.BRepBuilderAPI_MakeEdge(P(a), P(b))); return mk.IsDone() ? g(mk.Edge()) : no('Uno de los bordes de la superficie no se pudo construir.'); };
+    const no = (m) => { throw Error(m); }, gs = p.grupos.map((q) => (q.arista ? deArista(q) : q));
+    const recta = ([a, b, m]) => !m, arista = ([a, b, m]) => { if (m?.e) return lejos(puntas(m.e)[0], a) <= lejos(puntas(m.e)[0], b) ? m.e : g(OC.TopoDS.Edge(g(m.e.Reversed()))); const mk = g(m ? new OC.BRepBuilderAPI_MakeEdge(g(g(new OC.GC_MakeArcOfCircle(P(a), P(m), P(b))).Value())) : new OC.BRepBuilderAPI_MakeEdge(P(a), P(b))); return mk.IsDone() ? g(mk.Edge()) : no('Uno de los bordes de la superficie no se pudo construir.'); };
     const hilo = (es) => { const w = g(new OC.BRepBuilderAPI_MakeWire()); for (const e of es) { w.Add(e); if (!w.IsDone()) no('Los bordes de la superficie no forman una cadena.'); } return g(w.Wire()); };
     const hiloDe = (q) => (q.circulo ? hilo([g(g(new OC.BRepBuilderAPI_MakeEdge(g(new OC.gp_Circ(g(new OC.gp_Ax2(P(q.circulo[0]), D(q.circulo[2]), D(q.circulo[3]))), q.circulo[1])))).Edge())]) : hilo(q.lineas.map(arista)));
     const plana = (w) => { const mf = g(new OC.BRepBuilderAPI_MakeFace(w, true)); if (!mf.IsDone()) return null; return sano(g(mf.Face())) ? g(mf.Face()) : no('Los bordes de la superficie se cruzan. Tócalos en orden, uno tras otro.'); };
@@ -399,8 +400,8 @@ export function construye(OC, g, receta) {
       const r = reune(forma, pares), veces = [], marcas = []; for (const c of r.caras) for (const e of sub(c.f, 'EDGE')) { const q = veces.find((x) => x.e.IsSame(e)); if (q) q.n++; else veces.push({ e, n: 1 }); }
       if (dim === 2) veces.filter((q) => q.n === 1 && largoDe(q.e) > MIN).forEach(({ e }, i) => marcas.push([e, `${p.id}.b${i + 1}`])); return { dim, marcas, paso: p, ...r };
     };
-    const pega = malBordes(gs, p.entre, p.solido); if (pega) no(pega);
-    if (!p.entre && esCerrada(gs[0])) { const f = plana(hiloDe(gs[0])) ?? no('Este contorno no se puede rellenar.'); return fin(f, [[f, [`${p.id}.t1`]]], 2); }
+    const pega = malBordes(gs, p.entre, p.solido); if (pega) no(pega); if (p.cerrado && puentes(gs).length) no('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
+    const entero = !p.entre && esCerrada(gs[0]); if (entero) { const f = plana(hiloDe(gs[0])); if (f) return fin(f, [[f, [`${p.id}.t1`]]], 2); if (!gs[0].lineas) no('Este contorno no se puede rellenar.'); }
     if (p.entre) {
       const ts = g(new OC.BRepOffsetAPI_ThruSections(!!p.solido, true, 1e-6));
       let A = null; gs.forEach((q, i) => { if (q.punto || esCerrada(q)) return; const l = A ? aLaPar(A, q.lineas) : q.lineas; gs[i] = { lineas: l }; A = l; });
@@ -411,8 +412,8 @@ export function construye(OC, g, receta) {
       let n = 0; return fin(forma, [...tapas, ...caras(forma).filter((f) => !tapas.some(([t]) => t.IsSame(f))).map((f) => [f, [`${p.id}.t${++n}`]])], p.solido ? 3 : 2);
     }
     // un solo contorno
-    const lados = recorrido(gs).map((l) => l.slice(0, 3)).map(([a, b, m]) => (m ? [a, b, m] : [a, b]));
-    const N = lados.length; let cara = plana(hilo(lados.map(arista)));
+    const lados = (entero ? gs[0].lineas : recorrido(gs)).map((l) => l.slice(0, 3)).map(([a, b, m]) => (m ? [a, b, m] : [a, b]));
+    const N = lados.length; let cara = entero ? null : plana(hilo(lados.map(arista)));
     if (!cara && N === 4) for (const k of [0, 1]) if (!cara && recta(lados[k + 1]) && recta(lados[(k + 3) % 4])) { // la reglada entre los otros dos
       const ts = g(new OC.BRepOffsetAPI_ThruSections(false, true, 1e-6)); ts.AddWire(hilo([arista(lados[k])])); ts.AddWire(hilo([arista(vuelta(lados[k + 2]))])); ts.CheckCompatibility(false); ts.Build(g(new OC.Message_ProgressRange())); if (ts.IsDone()) cara = caras(g(ts.Shape()))[0];
     }
@@ -421,6 +422,15 @@ export function construye(OC, g, receta) {
       try { mf.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; no('No se pudo tender una superficie entre estos bordes.'); } if (!mf.IsDone()) no('No se pudo tender una superficie entre estos bordes.'); cara = caras(g(mf.Shape()))[0];
     }
     return fin(cara, [[cara, [`${p.id}.t1`]]], 2);
+  }
+
+  // Los extremos de una arista, en su sentido
+  function puntas(e) { const c = g(new OC.BRepAdaptor_Curve(e)), P3 = (t) => { const q = g(c.Value(t)); return [q.X(), q.Y(), q.Z()]; }, l = [P3(c.FirstParameter()), P3(c.LastParameter())]; return e.Orientation() === OC.TopAbs_Orientation.TopAbs_REVERSED ? l.reverse() : l; }
+  function deArista({ arista: id, de }) {
+    const c = dame(de), ids = censo(OC, g, c).de, clave = (s) => OC.ReplicadShapeHasher.HashCode(s, HASH), es = []; for (const { f } of c.caras) for (const e of sub(f, 'EDGE')) if (ids.get(clave(e)) === id && !es.some((x) => x.IsSame(e))) es.push(g(OC.TopoDS.Edge(e)));
+    if (!es.length) throw Error('Una arista de este contorno ya no está en su pieza. Elige los bordes otra vez.');
+    const ls = es.map((e) => { const k = g(new OC.BRepAdaptor_Curve(e)), [a, b] = puntas(e); return [a, b, ...(k.GetType() === OC.GeomAbs_CurveType.GeomAbs_Line ? [] : [{ e }])]; }), l = encadena(ls); if (!l) throw Error('Una arista de este contorno está en varias partes separadas. Elige otro borde.');
+    return { lineas: l, ...(lejos(l[0][0], l.at(-1)[1]) < 1e-5 ? { cerrada: true } : {}) };
   }
 
   function juntaCaras(p) {
@@ -516,6 +526,11 @@ export function recorrido(gs) {
   const l = [cerca(ult(gs[0]), sig) <= cerca(ini(gs[0]), sig) + 1e-9 ? gs[0] : gira(gs[0])]; for (const q of gs.slice(1)) { const x = ult(l.at(-1)); l.push(lejos(x, ini(q)) <= lejos(x, ult(q)) ? q : gira(q)); }
   return l.flatMap((q, i) => { const a = ult(q), b = ini(l[(i + 1) % l.length]); return [...(q.lineas ?? []), ...(lejos(a, b) < 1e-5 ? [] : [[a, b, undefined, true]])]; });
 }
+// Unos tramos [a, b, m?] sueltos, uno tras otro. null si no son una sola cadena
+export function encadena(ls) {
+  const [x, ...queda] = ls, out = [x]; while (queda.length) { const a = out[0][0], b = out.at(-1)[1], i = queda.findIndex(([p, q]) => [p, q].some((r) => lejos(r, a) < 1e-5 || lejos(r, b) < 1e-5)); if (i < 0) return null; const [l] = queda.splice(i, 1); if (lejos(l[0], b) < 1e-5) out.push(l); else if (lejos(l[1], b) < 1e-5) out.push(vuelta(l)); else if (lejos(l[1], a) < 1e-5) out.unshift(l); else out.unshift(vuelta(l)); }
+  return out;
+}
 // Por qué unos bordes no pueden dar una superficie, o null
 export function malBordes(gs, entre = false, solido = false) {
   const nc = gs.filter(esCerrada).length;
@@ -603,6 +618,7 @@ export function resuelve(OC, receta) {
 
 // La pieza como estaba antes de la operación que falló, para mostrarla junto al aviso. null si falla desde el primer paso
 export function antesDe(OC, receta, paso) {
-  const pasos = receta.pasos.slice(0, receta.pasos.findIndex((p) => p.id === paso.replace('+', ''))); if (!pasos.length) return null;
+  const pasos = receta.pasos.slice(0, receta.pasos.findIndex((p) => p.id === paso.replace('+', ''))); while (pasos.at(-1)?.ajeno) pasos.pop(); // los de otra pieza no son parte de esta
+  if (!pasos.length) return null;
   try { return resuelve(OC, { pasos, ver: pasos.at(-1).id }).tri; } catch (e) { return null; }
 }

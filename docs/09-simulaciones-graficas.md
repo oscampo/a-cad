@@ -405,7 +405,9 @@ También puedes tocar las esquinas una por una, o mezclar puntos y líneas. Entr
 - Un contorno plano da una cara plana. Con cuatro lados, dos opuestos rectos, da la superficie reglada entre los otros dos. En los demás casos, una superficie lisa que pasa por todos los bordes.
 - La superficie sigue a sus croquis y a las medidas de la hoja. Si un contorno cerrado se abre al cambiar una medida, la ventana avisa.
 - En el árbol queda como `Sup1`. Sus caras y sus bordes tienen nombre, como `$Superficie.Sup1.C1.area=$`.
-- Los bordes son líneas, arcos y círculos de los croquis. Las aristas de una pieza no se pueden tocar todavía: usa los puntos de su croquis.
+- Las **aristas de las piezas** también sirven de borde, incluso las que hizo un corte y no están en ningún croquis. Si falta una cara entre varias superficies, un toque en un borde del hueco encuentra el contorno completo.
+- El relleno guarda cuál arista es, no una copia: si la pieza cambia, la superficie la sigue. Si la arista deja de existir, la ventana avisa y eliges los bordes otra vez. Si borras la operación que la hizo, el relleno se va con ella.
+- De los croquis sirven líneas, arcos y círculos. De las piezas, cualquier arista.
 
 **Entre contornos** hace la superficie que va de un contorno a otro con rectas, como una tolva o la transición de un ducto cuadrado a uno redondo. Toca los contornos en orden. El primero o el último puede ser un punto, para una pirámide o un cono. Si son cerrados, **Crear sólido** les pone tapas.
 
@@ -438,7 +440,7 @@ El panel empieza con todas las superficies. Toca una en la ventana o en el árbo
 - Las superficies pasan a ser partes de una sola pieza. En el árbol están debajo de ella y se pueden seguir editando: el sólido las sigue.
 - Las fórmulas también. El área de una superficie de una cara, como `$Superficie2.area=$`, pasa a ser la de esa cara, como `$Tetraedro.Sup2.C1.area=$`.
 - Para quitar el volumen, borra **Crear sólido** en el árbol. Las superficies quedan unidas en una pieza abierta.
-- Si varias de las superficies tienen recortes, divisiones o restas, no se pueden cerrar juntas todavía. Con una sola, sí.
+- Cada superficie conserva sus recortes y divisiones, y se hacen sobre ella sola, antes de unirla a las demás.
 
 ### Unir, restar e intersecar
 

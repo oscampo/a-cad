@@ -1,7 +1,7 @@
 // La 3D Window en la hoja: pide los cuerpos al núcleo, guarda lo que llega y dibuja las ventanas. Los gestos y el cuadro de propiedades van en main.js.
 import { textVars } from './params.js';
 import { curvasDe, puntosDe, bucleDe } from './croquis3d.js';
-import { puentes } from './solido.js';
+import { puentes, encadena } from './solido.js';
 import { cuerpos3d, guarda3d, falla3d, fallo3d, avisoCon3d, aristaPara3d, firma3d, salida3d, conSalida3d, croquis3d, bordes3d, conMemo } from './modelo3d.js';
 import { BUILTIN_LTYPES } from './model.js';
 import { dashFromPattern } from './geom.js';
@@ -108,20 +108,39 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   const conBordes = new WeakMap();
   function bordesDe(d, m, st) {
     const ya = conBordes.get(st) ?? conBordes.set(st, new Map()).get(st); if (ya.has(m)) return ya.get(m);
-    const modelo = d.models3d?.[m], vars = st.ext3d?.get(m), r = conMemo(() => (modelo && vars ? modelo.steps.filter((p) => p.type === 'sketch').flatMap((s) => { try { const c = croquis3d(d, modelo, s, vars); return [{ id: s.id, puntos: puntosDe(c.doc, c.plano), lineas: curvasDe(c.doc, c.plano, true) }]; } catch (e) { return []; } }) : []));
+    const modelo = d.models3d?.[m], vars = st.ext3d?.get(m), r = conMemo(() => (modelo && vars ? modelo.steps.filter((p) => p.type === 'sketch').flatMap((s) => { try { const c = croquis3d(d, modelo, s, vars); return [{ id: s.id, raras: new Set([...Object.keys(c.doc.splines ?? {}), ...Object.keys(c.doc.ellipses ?? {})]), puntos: puntosDe(c.doc, c.plano), lineas: curvasDe(c.doc, c.plano, true) }]; } catch (e) { return []; } }) : []));
     ya.set(m, r); return r;
   }
+  // Las aristas de las piezas que pueden ser borde de una superficie, como los croquis de bordesDe: { aristas: true, lineas: [[id, puntos]], libres: las que no tocan a otra cara }.
+  // Sin las que están encima de una línea de un croquis, que manda. sin: las piezas que no cuentan. Los puntos del núcleo llegan en 32 bits: una punta se lleva a la que ya hay ahí
+  const pegado = (p, l, e = 0.12) => { for (let i = 1; i < l.length; i++) { const a = l[i - 1], u = l[i].map((x, j) => x - a[j]), t = Math.max(0, Math.min(1, u.reduce((s, x, j) => s + x * (p[j] - a[j]), 0) / (u.reduce((s, x) => s + x * x, 0) || 1))); if (Math.hypot(...p.map((x, j) => x - a[j] - t * u[j])) < e) return true; } return false; };
+  const medio = (l) => { const n = l.length; return n % 2 ? l[n >> 1] : l[n / 2].map((w, j) => (w + l[n / 2 - 1][j]) / 2); }, junto3 = (p, q, e = 2e-3) => Math.hypot(...p.map((x, i) => x - q[i])) < e;
+  const igualL = (a, b) => ((junto3(a[0], b[0]) && junto3(a.at(-1), b.at(-1))) || (junto3(a[0], b.at(-1)) && junto3(a.at(-1), b[0]))) && pegado(medio(a), b) && pegado(a[a.length >> 2], b);
+  let suyas = { tri: null };
+  function aristasDe(d, v, st, sin) {
+    const { tri, nombres } = juntaDe(d, v, st), clave = [...sin].join(); if (suyas.tri === tri && suyas.st === st && suyas.clave === clave) return suyas.r;
+    const bs = bordesDe(d, v.model, st), ya = bs.flatMap((b) => b.lineas.filter(([id]) => !b.raras.has(id)).map(([, l]) => l)), puntas = bs.flatMap((b) => b.lineas.flatMap(([, l]) => [l[0], l.at(-1)])), a = (p) => { const q = puntas.find((x) => junto3(x, p)); if (q) return q; puntas.push(p); return p; }, todas = [];
+    if (tri) for (const [i0, n, q, id, libre] of tri.lineas.grupos) if (!sin.has(nombres[q])) { const p = tri.lineas.v, P = (i) => [p[3 * i], p[3 * i + 1], p[3 * i + 2]], l = [P(i0)]; for (let i = i0; i < i0 + n; i += 2) l.push(P(i + 1)); l[0] = a(l[0]); l[l.length - 1] = a(l.at(-1)); todas.push({ id, l, libre, q }); }
+    const sueltas = todas.filter((x) => x.libre && !todas.some((y) => y !== x && y.libre && igualL(x.l, y.l))), lineas = todas.filter((x) => !ya.some((l) => igualL(x.l, l))).map((x) => [x.id, x.l]);
+    suyas = { tri, st, clave, r: { aristas: true, lineas, puntos: [], sueltas } }; return suyas.r;
+  }
+  const esDe = (q, b, id) => (b.aristas ? q.e === id : q.s === b.id && !!q.lines?.includes(id)), NADIE = new Set();
+  // Los bordes de una superficie, con las aristas donde se ven. Lanza si una no se ve
+  const gruposDe = (d, v, st, items, sin) => bordes3d(d, d.models3d[v.model], items, st.ext3d.get(v.model), (q) => {
+    const ls = aristasDe(d, v, st, sin).lineas.filter(([id]) => id === q.e).map(([, l]) => l), l = ls.length ? encadena(ls.map((l) => [l[0], l.at(-1), l.length > 2 ? medio(l) : undefined])) : null; if (!l) throw Error('Una arista de este contorno no se ve: la cambió una operación posterior de su pieza.');
+    return { lineas: l, ...(junto3(l[0][0], l.at(-1)[1], 1e-5) ? { cerrada: true } : {}) };
+  });
   // Los bordes elegidos de una superficie: lo que se puede tocar, lo elegido con su número de orden y, punteadas, las rectas que pone la superficie
   function pintaBordes(c, d, v, st, sel, cam, x, y, W, H, k, bg) {
-    const ve = (p) => { const q = proyecta(cam, W, H)(p); return [x + q[0], y + q[1]]; }, bs = bordesDe(d, v.model, st), de = (q) => bs.find((b) => b.id === q.s), linea = (ps) => { c.beginPath(); ps.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...ve(p))); c.stroke(); };
+    const ve = (p) => { const q = proyecta(cam, W, H)(p); return [x + q[0], y + q[1]]; }, sin = sel.sin ?? NADIE, bs = [...bordesDe(d, v.model, st), aristasDe(d, v, st, sin)], de = (q) => (q.e ? bs.at(-1) : bs.find((b) => b.id === q.s)), linea = (ps) => { c.beginPath(); ps.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...ve(p))); c.stroke(); };
     c.save(); c.beginPath(); c.rect(x, y, W, H); c.clip(); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = c.fillStyle = crus(NARANJA);
     c.lineWidth = 1.8 * k; for (const b of bs) for (const [, l] of b.lineas) linea(l);
-    let gs = []; try { gs = bordes3d(d, d.models3d[v.model], sel.items, st.ext3d.get(v.model)); } catch (e) { /* el aviso lo da el panel */ }
+    let gs = []; try { gs = gruposDe(d, v, st, sel.items, sin); } catch (e) { /* el aviso lo da el panel */ }
     c.strokeStyle = '#2563eb'; c.lineWidth = 2 * k; c.setLineDash([6 * k, 5 * k]); for (const l of puentes(gs, sel.entre)) linea(l); c.setLineDash([]);
-    c.lineWidth = 4.5 * k; for (const q of sel.items) for (const [id, l] of de(q)?.lineas ?? []) if (q.lines?.includes(id)) linea(l);
+    c.lineWidth = 4.5 * k; for (const q of sel.items) { const b = de(q); for (const [id, l] of b?.lineas ?? []) if (esDe(q, b, id)) linea(l); }
     for (const b of bs) for (const [, p] of b.puntos) { const q = ve(p); c.beginPath(); c.arc(...q, 4 * k, 0, 7); c.fillStyle = bg; c.fill(); c.strokeStyle = crus(NARANJA); c.lineWidth = 1.8 * k; c.stroke(); }
     c.font = `600 ${11 * k}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    sel.items.forEach((q, i) => { const b = de(q), l = q.lines && b?.lineas.find(([id]) => id === q.lines[q.lines.length >> 1])?.[1], n = l?.length, p = q.p ? b?.puntos.find(([id]) => id === q.p)?.[1] : n && (n % 2 ? l[n >> 1] : l[n / 2].map((w, j) => (w + l[n / 2 - 1][j]) / 2)); if (!p) return; const z = ve(p); c.beginPath(); c.arc(...z, 8 * k, 0, 7); c.fillStyle = '#2563eb'; c.fill(); c.fillStyle = '#ffffff'; c.fillText(String(i + 1), z[0], z[1] + 0.5 * k); });
+    sel.items.forEach((q, i) => { const b = de(q), l = !q.p && b?.lineas.find(([id]) => id === (q.e ?? q.lines[q.lines.length >> 1]))?.[1], p = q.p ? b?.puntos.find(([id]) => id === q.p)?.[1] : l && medio(l); if (!p) return; const z = ve(p); c.beginPath(); c.arc(...z, 8 * k, 0, 7); c.fillStyle = '#2563eb'; c.fill(); c.fillStyle = '#ffffff'; c.fillText(String(i + 1), z[0], z[1] + 0.5 * k); });
     c.restore();
   }
 
@@ -195,13 +214,23 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     // Los trozos de una pieza que se está recortando: los del núcleo (ver recorta en solido.js); { error } si no se pudo, o null si todavía no llegan
     trozos(n) { const c = textVars(documento()).cuerpos?.get(n), error = c && (c.error && !c.espera ? c.error : c.firma ? fallo3d(c.firma) : null); if (error) return { error }; const p = piezas.get(n); return c?.firma && p?.firma === c.firma ? p.tri.grupos.map((q) => q[4]).filter(Boolean) : null; },
     abiertos(v, ids) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return abiertosDe(d, st, tri, nombres, ids); },
-    bucle(v, s, l) { const d = documento(); return bucleDe(bordesDe(d, v.model, textVars(d)), s, l); },
+    // El contorno de una línea, { s, l }, o de una arista, { e }. Primero, solo con los croquis. Si no cierra, el hueco: los bordes de las superficies que no tocan a otra
+    bucle(v, q, sin = NADIE) {
+      const d = documento(), st = textVars(d), bs = bordesDe(d, v.model, st), solo = q.s ? bucleDe(bs, q.s, q.l) : { items: [{ e: q.e }], cerrado: false }; if (solo.cerrado) return solo;
+      const { lineas, sueltas } = aristasDe(d, v, st, sin), l = q.s ? bs.find((b) => b.id === q.s).lineas.find(([id]) => id === q.l)[1] : lineas.find(([id]) => id === q.e)?.[1], i = l ? sueltas.findIndex((x) => igualL(x.l, l)) : -1; if (i < 0) return solo;
+      const r = bucleDe([{ id: '', lineas: sueltas.map((x, j) => [String(j), x.l]) }], '', String(i)); if (!r.cerrado) return solo;
+      const items = []; for (const j of r.items[0].lines) { const x = sueltas[j], b = bs.find((b) => b.lineas.some(([id, l]) => !b.raras.has(id) && igualL(l, x.l))), id = b?.lineas.find(([id, l]) => !b.raras.has(id) && igualL(l, x.l))[0]; if (!b) items.push({ e: x.id }); else if (items.at(-1)?.s === b.id) items.at(-1).lines.push(id); else items.push({ s: b.id, lines: [id] }); }
+      return { items, cerrado: true };
+    },
+    grupos(v, items, sin = NADIE) { const d = documento(); return gruposDe(d, v, textVars(d), items, sin); },
+    hayArista(v, e, sin = NADIE) { const d = documento(); return aristasDe(d, v, textVars(d), sin).lineas.some(([id]) => id === e); },
+    deQuien(v, e) { const d = documento(), { tri, nombres } = juntaDe(d, v, textVars(d)), g = tri?.lineas.grupos.find((q) => q[3] === e); return g ? nombres[g[2]] : null; },
     // El punto o la línea de un croquis más cerca del dedo: { s, p } o { s, l }. En una punta manda el punto, y entre dos en el mismo lugar, el que queda delante
-    tocaBorde(v, px, py, W, H, radio = 14) {
-      const d = documento(), cam = this.camara(v); if (!cam) return null; const ve = proyecta(cam, W, H), R = ejesDe(cam), hondo = (p) => p.reduce((s, x, i) => s + x * R[2][i], 0), bs = bordesDe(d, v.model, textVars(d)); let m = null;
+    tocaBorde(v, px, py, W, H, radio = 14, sin = NADIE) {
+      const d = documento(), cam = this.camara(v); if (!cam) return null; const ve = proyecta(cam, W, H), R = ejesDe(cam), hondo = (p) => p.reduce((s, x, i) => s + x * R[2][i], 0), st = textVars(d), as = aristasDe(d, v, st, sin), bs = [...bordesDe(d, v.model, st), as]; let m = null;
       const va = (dist, z, q) => { if (dist < radio && (!m || dist < m.dist - 0.5 || (dist < m.dist + 0.5 && z > m.z))) m = { dist, z, q }; };
       for (const b of bs) for (const [p, c] of b.puntos) { const q = ve(c); va(Math.hypot(q[0] - px, q[1] - py), hondo(c), { s: b.id, p }); } const punto = m; m = null;
-      for (const b of bs) for (const [l, ps] of b.lineas) for (let i = 1; i < ps.length; i++) { const a = ve(ps[i - 1]), e = ve(ps[i]), x = e[0] - a[0], y = e[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * x + (py - a[1]) * y) / (x * x + y * y || 1))); va(Math.hypot(a[0] + t * x - px, a[1] + t * y - py), hondo(ps[i - 1].map((w, j) => w + t * (ps[i][j] - w))), { s: b.id, l }); }
+      for (const b of bs) for (const [l, ps] of b.lineas) if (!b.raras?.has(l) || !as.lineas.some(([, x]) => igualL(x, ps))) for (let i = 1; i < ps.length; i++) { const a = ve(ps[i - 1]), e = ve(ps[i]), x = e[0] - a[0], y = e[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * x + (py - a[1]) * y) / (x * x + y * y || 1))); va(Math.hypot(a[0] + t * x - px, a[1] + t * y - py), hondo(ps[i - 1].map((w, j) => w + t * (ps[i][j] - w))), b.aristas ? { e: l } : { s: b.id, l }); }
       return (punto && (!m || punto.dist < m.dist + 8) ? punto : m)?.q ?? null; // en una ventana pequeña, el medio de una línea puede quedar cerca de un punto
     },
     // radio: a cuántos píxeles del dedo puede estar una arista. conFilo: sin las que separan dos caras que siguen una a la otra, que no se pueden redondear

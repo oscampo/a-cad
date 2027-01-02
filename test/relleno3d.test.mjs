@@ -4,7 +4,7 @@ import iniciar from 'replicad-opencascadejs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
 import { textVars, sigueNombres3d, cambiaMedidas3d, renameTextVar } from '../src/params.js';
 import { initSolver } from '../src/solver.js';
-import { agregaVentana3d, agregaExtrusion, agregaJunta, recorta3d, previaRecorte3d, noJuntan3d, noRecorta3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
+import { agregaVentana3d, agregaExtrusion, agregaJunta, recorta3d, previaRecorte3d, ultimo3d, previaBordes3d, dependen3d, noRecorta3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
 import { agregaCroquis, bucleDe, curvasDe, poneCroquis, puntosDe } from '../src/croquis3d.js';
 import { resuelve, puentes } from '../src/solido.js';
 await initSolver?.();
@@ -17,6 +17,7 @@ function traza(H, base, dist, Q, cierra = false) {
 }
 const cuerpo = (H, n = 'S') => textVars(H.d).cuerpos.get(n), mide = (H, n = 'S') => { const c = cuerpo(H, n); assert.ok(c.receta, c.error); const r = resuelve(OC, { ...c.receta, vista: false }); guarda3d(c.firma, r); numera3d(H.M, () => salida3d(H.d, c.firma)); assert.equal(r.sinOrigen, 0); return r; };
 const falla = (H, re) => { const c = cuerpo(H); assert.ok(!c.receta && re.test(c.error), c.error ?? 'no avisó'); }, rompe = (H, re) => assert.throws(() => resuelve(OC, cuerpo(H).receta), re);
+const rompe2 = (H, n, re) => assert.throws(() => resuelve(OC, cuerpo(H, n).receta), re);
 const bordes = (H) => H.M.steps.filter((p) => p.type === 'sketch').map((s) => { const c = croquis3d(H.d, H.M, s, {}); return { id: s.id, lineas: curvasDe(c.doc, c.plano, true), puntos: puntosDe(c.doc, c.plano) }; });
 const rell = (H, items, mas = {}) => agregaSuperficie(H.M, { body: 'S', items, ...mas });
 // El área de la reglada entre dos rectas
@@ -92,7 +93,29 @@ const recorta = (H, bodies, ts, keep = false) => recorta3d(H.M, bodies, { keep, 
   const areas = [0, 1].map((i) => { const H = hace(); corta(H, [[10, -5], [20, 55]]); const ts = trozos(H, ['S']); assert.equal(ts.length, 2); recorta(H, ['S'], [ts[i]]); const s = mide(H); assert.equal(Object.keys(s.partes.aristas).length, 4); return s.area; }); cerca(areas[0] + areas[1], mide(hace()).area, 'los dos trozos', 1e-6);
   const H = hace(); corta(H, [[10, -5], [20, 10]]); rompe(H, /de borde a borde/);
   const J = hace(); corta(J, [[10, -5], [20, 55]]); const t = traza(J, 'superior', '90', [[0, 0], [40, 0], [40, 30]], true); rell(J, [t.todo], { op: 'join' }); assert.equal(mide(J).nCaras, 3);
-  const X = traza(J, 'superior', '100', [[0, 0], [40, 0], [40, 30]], true); rell(J, [X.todo], { body: 'X' }); assert.equal(noJuntan3d(J.M, ['S', 'X']), null); const c = traza(J, 'superior', '-5', [[20, -5], [20, 55]]); agregaExtrusion(J.M, { body: 'X', sketch: c.s, region: { lines: c.ls }, from: '0', to: '200', op: 'split' }); assert.match(noJuntan3d(J.M, ['S', 'X']), /Por ahora solo una/);
+  const X = traza(J, 'superior', '100', [[0, 0], [40, 0], [40, 30]], true); rell(J, [X.todo], { body: 'X' }); const c = traza(J, 'superior', '-5', [[20, -5], [20, 55]]); agregaExtrusion(J.M, { body: 'X', sketch: c.s, region: { lines: c.ls }, from: '0', to: '200', op: 'split' }); const aX = mide(J, 'X').nCaras, aS = mide(J).nCaras; recorta3d(J.M, ['S', 'X'], { keep: true, parts: [], vista: true }); assert.ok(mide(J).nCaras >= aX + aS, 'las dos pueden traer divisiones');
+}
+{ // un relleno con aristas de piezas: las que dejó un corte no están en ningún croquis. Con él cierran seis superficies, tres de ellas recortadas, y todo sigue a las medidas
+  const H = nueva(), W = {}, alto = (k) => { H.d.texts.t1 = { pt: 'pt1', h: 5, text: `$H:${k}$` }; }; H.d.pts.pt1 = { x: 0, y: 300 }; alto(12);
+  for (const [n, P] of Object.entries({ A: [[0, 0], [30, 0]], B: [[30, 0], [30, 20]], C: [[30, 20], [0, 20]], D: [[0, 20], [0, 0]] })) { const q = traza(H, 'frontal', '0', P); W[n] = { ...q, id: agregaExtrusion(H.M, { body: n, sketch: q.s, region: { lines: q.ls }, to: 'H' }) }; }
+  const corte = (n) => { const q = traza(H, 'superior', '0', [[-6, -4], [36, -11]]); W[n].div = agregaExtrusion(H.M, { body: n, sketch: q.s, region: { lines: q.ls }, to: '0', op: 'split', through: true }); const v = previaRecorte3d(H.M, [n], []), M0 = H.M, k = Object.keys(H.d.models3d)[0]; H.d.models3d[k] = v.modelo; const g = resuelve(OC, cuerpo(H, n).receta).tri; H.d.models3d[k] = M0;
+    const alta = g.grupos.reduce((m, q) => { let z = -1; for (let i = q[0]; i < q[0] + q[1]; i++) z = Math.max(z, g.v[3 * g.t[i] + 2]); return z > m.z ? { z, t: q[3] } : m; }, { z: -1 }).t; W[n].trim = recorta3d(H.M, [n], { parts: [alta.slice(0, 5)] }).id; }; for (const n of ['A', 'B', 'C', 'D']) corte(n);
+  const piso = traza(H, 'frontal', '0', [[0, 0], [30, 0], [30, 20], [0, 20]], true); rell(H, [piso.todo], { body: 'E', cerrado: true });
+  const borde = (n) => { const as = mide(H, n).partes.aristas, e = Object.keys(as).find((x) => x.includes('|') && x.includes(`${W[n].div}.`)); assert.ok(e, Object.keys(as).join(' ')); return { e, h: ultimo3d(H.M, n, e) }; }, items = ['A', 'B', 'C', 'D'].map(borde), F = rell(H, items, { body: 'F', cerrado: true });
+  cerca(mide(H, 'F').area, 20 * Math.hypot(30, 5), 'la tapa inclinada'); assert.ok([...dependen3d(H.M, W.A.id)].includes(F)); assert.deepEqual([...new Set(formulasCuerpo(H.M, H.M.steps.find((p) => p.id === F)))].includes('H'), true, 'depende de lo que mide su vecina');
+  const copia = JSON.stringify(H.M), { body, id } = cierraSolido3d(H.M, ['A', 'B', 'C', 'D', 'E', 'F']), r = mide(H, body); cerca(r.vol, 4500, 'sólido'); assert.equal(r.nCaras, 6); alto(15); cerca(mide(H, body).vol, 4500, 'más alto antes del corte');
+  // un recorte de una de ellas se sigue pudiendo editar: se ve solo esa superficie
+  const v = previaRecorte3d(H.M, [], H.M.steps.find((p) => p.id === W.C.trim).parts, W.C.trim), k = Object.keys(H.d.models3d)[0], M0 = H.M; H.d.models3d[k] = v.modelo; const z = resuelve(OC, cuerpo(H, body).receta).tri.grupos.map((q) => q[3]); assert.equal(z.length, 2); assert.equal(z.filter((t) => t[6]).length, 1); H.d.models3d[k] = M0;
+  { const q = previaBordes3d(H.M, F), T = { d: { ...H.d, models3d: { [k]: q } }, M: q }, as = mide(T, body).partes.aristas; for (const { e, h } of items) { assert.ok(e in as, 'sin el relleno, su borde se ve'); assert.equal(ultimo3d(q, body, e), h); } }
+  quitaPaso3d(H.M, id); assert.equal(mide(H, body).dim, 2); assert.ok(H.M.steps.every((p) => !p.antes)); cierraSolido3d(H.M, [body]); cerca(mide(H, body).vol, 4500, 'otra vez sólido'); 
+  { // dos rellenos, cada uno con una arista del otro
+    const C = JSON.parse(copia), p = C.steps.find((x) => x.id === F), G = agregaSuperficie(C, { body: 'G', items: [{ e: 's1.b1', h: F }] }), g = C.steps.find((x) => x.id === G); p.items = [...p.items, { e: `${G}.b1`, h: G }]; g.items = [{ e: `${F}.b1`, h: F }]; const c = cuerpo({ d: { ...H.d, models3d: { [k]: C } } }, 'G'); assert.match(c.error, /dependen una de la otra/);
+  }
+  { // la arista ya no es la misma: avisa, no adivina
+    const C = JSON.parse(copia), p = C.steps.find((x) => x.id === F); p.items[0].e = p.items[0].e.replace(/l\d+/g, 'l99'); rompe2({ d: { ...H.d, models3d: { [k]: C } } }, 'F', /ya no está en su pieza/);
+  }
+  // sin el recorte de una, su arista cambia y el relleno avisa. Sin la pieza, el relleno se va
+  H.d.models3d[k] = JSON.parse(copia); const Q = { d: H.d, M: H.d.models3d[k] }; quitaPaso3d(Q.M, W.A.div); assert.ok(!Q.M.steps.some((p) => p.id === F), 'sin el corte, el relleno se va');
 }
 { // los trozos de una superficie alabeada se vuelven a unir. Dos alabeadas distintas no, aunque se toquen
   const H = nueva(), A = traza(H, 'superior', '0', [[0, 0], [40, 0]]), B = traza(H, 'superior', '20', [[0, 30], [40, 10]]); rell(H, [A.todo, B.todo]); const sola = mide(H).area, c = traza(H, 'superior', '0', [[15, -5], [15, 55]]), d = agregaExtrusion(H.M, { body: 'S', sketch: c.s, region: { lines: c.ls }, to: '0', op: 'split', through: true });
