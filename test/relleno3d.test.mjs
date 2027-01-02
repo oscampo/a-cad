@@ -4,7 +4,7 @@ import iniciar from 'replicad-opencascadejs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
 import { textVars, sigueNombres3d, cambiaMedidas3d, renameTextVar } from '../src/params.js';
 import { initSolver } from '../src/solver.js';
-import { agregaVentana3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
+import { agregaVentana3d, agregaExtrusion, recorta3d, previaRecorte3d, noJuntan3d, noRecorta3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
 import { agregaCroquis, bucleDe, curvasDe, poneCroquis, puntosDe } from '../src/croquis3d.js';
 import { resuelve, puentes } from '../src/solido.js';
 await initSolver?.();
@@ -73,6 +73,32 @@ const reglada = (a, b, c, d, n = 400) => { const f = (p, q, t) => p.map((x, i) =
   const s = mide(H, 'T'); assert.equal(s.dim, 3); cerca(s.vol, 300 * 40 / 3, 'tetraedro'); assert.equal(Object.keys(s.partes.caras).length, 4); const v = textVars(H.d); assert.deepEqual([...v.errs], []); cerca(v.vals.q.v * 1e6, A2, 'la misma área'); assert.ok(esMacizo3d(H.M, 'T') && /sólido/.test(noCierra3d(H.M, 'T')));
   const x = agregaRedondeo(H.M, 'T', 'chamfer', [Object.keys(s.partes.aristas)[0]], '1'); assert.ok(mide(H, 'T').vol < 4000); quitaPaso3d(H.M, x); b.c.pts[b.ps[0]].x = 5; cerca(mide(H, 'T').vol, 4000, 'sigue al croquis'); assert.ok(C);
   quitaPaso3d(H.M, r.id); assert.equal(mide(H, 'T').dim, 2); H.M.steps.at(-1).items.pop(); H.M.steps.at(-1).items.push(a.p(1)); cierraSolido3d(H.M, ['T']); assert.throws(() => resuelve(OC, cuerpo(H, 'T').receta), /abiertos/);
+}
+// Los trozos que se pueden elegir, como los ve el panel: [cara, u, v, bordes, cuántos, si sobresale, si ya estaba elegido]
+const trozos = (H, bodies, pid = null, parts = []) => { const q = previaRecorte3d(H.M, bodies, parts, pid), d = { ...H.d, models3d: { [Object.keys(H.d.models3d)[0]]: q.modelo } }, c = textVars(d).cuerpos.get(q.body); assert.ok(c.receta, c.error); return resuelve(OC, c.receta).tri.grupos.map((g) => g[3]); };
+const recorta = (H, bodies, ts, keep = false) => recorta3d(H.M, bodies, { keep, parts: ts.map((t) => t.slice(0, 5)) });
+{ // seis cuadrados que se cruzan: se quita lo que sobresale, queda un cubo, y sigue a las medidas
+  const B = ['S', 'S2', 'S3', 'S4', 'S5', 'S6'], cubo = () => { const H = nueva(); [['superior', '0'], ['superior', 'L'], ['frontal', '0'], ['frontal', 'L'], ['lateral', '0'], ['lateral', 'L']].forEach(([b, d], i) => agregaSuperficie(H.M, { body: B[i], items: [traza(H, b, d, [[-15, -15], [35, -15], [35, 35], [-15, 35]], true).todo] })); H.d.texts.t1 = { pt: addPoint(H.d, 0, 300), h: 5, text: '$L:10$' }; return H; };
+  const H = cubo(), L = (x) => { H.d.texts.t1.text = `$L:${x}$`; }, ts = trozos(H, B), fuera = ts.filter((t) => t[5]); assert.equal(ts.length, 54); assert.equal(fuera.length, 48);
+  const r = recorta(H, B, fuera); assert.equal(r.body, 'S'); let s = mide(H); assert.equal(s.dim, 2); cerca(s.area, 600, 'cubo abierto'); assert.equal(Object.keys(s.partes.aristas).length, 12);
+  cierraSolido3d(H.M, ['S']); for (const x of [10, 14, 3]) { L(x); cerca(mide(H).vol, x ** 3, `cubo de ${x}`); } assert.match(noRecorta3d(H.M, 'S'), /es un sólido/);
+  L(10); s = mide(H); const f = agregaRedondeo(H.M, 'S', 'fillet', [Object.keys(s.partes.aristas)[0]], '1'); cerca(mide(H).vol, 1000 - 10 * (1 - Math.PI / 4), 'redondeo'); quitaPaso3d(H.M, f);
+  const p = H.M.steps.find((q) => q.id === r.id), otra = trozos(H, ['S'], r.id, p.parts); assert.equal(otra.length, 54); assert.equal(otra.filter((t) => t[6]).length, 48); // al editarlo, los que ya estaban
+  L(40); rompe(H, /trozos de este recorte cambiaron/); L(10); quitaPaso3d(H.M, H.M.steps.filter((q) => q.type === 'surface').at(-1).id); assert.ok(p.parts.length < 48); // los de la superficie borrada se van con ella
+  const K = cubo(); recorta(K, B, trozos(K, B).filter((t) => !t[5]), true); cerca(mide(K).area, 600, 'conservar');
+}
+{ // una superficie alabeada que se dividió con una línea de borde a borde. Las divisiones de una superficie van en su lugar: al agregar otra después, no la parten
+  const hace = () => { const H = nueva(), a = traza(H, 'superior', '0', [[0, 0], [40, 0]]), b = traza(H, 'superior', '20', [[0, 30], [40, 10]]); rell(H, [a.todo, b.todo]); return H; }, corta = (H, P) => { const c = traza(H, 'superior', '-5', P); return agregaExtrusion(H.M, { body: 'S', sketch: c.s, region: { lines: c.ls }, from: '0', to: '60', op: 'split' }); };
+  const areas = [0, 1].map((i) => { const H = hace(); corta(H, [[10, -5], [20, 55]]); const ts = trozos(H, ['S']); assert.equal(ts.length, 2); recorta(H, ['S'], [ts[i]]); const s = mide(H); assert.equal(Object.keys(s.partes.aristas).length, 4); return s.area; }); cerca(areas[0] + areas[1], mide(hace()).area, 'los dos trozos', 1e-6);
+  const H = hace(); corta(H, [[10, -5], [20, 10]]); rompe(H, /de borde a borde/);
+  const J = hace(); corta(J, [[10, -5], [20, 55]]); const t = traza(J, 'superior', '90', [[0, 0], [40, 0], [40, 30]], true); rell(J, [t.todo], { op: 'join' }); assert.equal(mide(J).nCaras, 3);
+  const X = traza(J, 'superior', '100', [[0, 0], [40, 0], [40, 30]], true); rell(J, [X.todo], { body: 'X' }); assert.equal(noJuntan3d(J.M, ['S', 'X']), null); const c = traza(J, 'superior', '-5', [[20, -5], [20, 55]]); agregaExtrusion(J.M, { body: 'X', sketch: c.s, region: { lines: c.ls }, from: '0', to: '200', op: 'split' }); assert.match(noJuntan3d(J.M, ['S', 'X']), /Por ahora solo una/);
+}
+{ // dividir sin distancias: atraviesa la pieza hacia los dos lados, esté donde esté el croquis, y la sigue si crece
+  const H = nueva(), a = traza(H, 'superior', '0', [[0, 0], [40, 0], [40, 30], [0, 30]], true); H.d.texts.t1 = { pt: addPoint(H.d, 0, 300), h: 5, text: '$H:10$' }; agregaExtrusion(H.M, { body: 'S', sketch: a.s, region: { lines: a.ls, solid: true }, to: 'H' });
+  const c = traza(H, 'superior', '5', [[10, -5], [10, 35]]), id = agregaExtrusion(H.M, { body: 'S', sketch: c.s, region: { lines: c.ls }, to: '0', op: 'split', through: true }), v = () => Object.values(mide(H).partes.regiones).map((r) => r[0]).sort((x, y) => x - y);
+  assert.deepEqual(v().map(Math.round), [3000, 9000]); H.d.texts.t1.text = '$H:900$'; assert.deepEqual(v().map(Math.round), [270000, 810000]); assert.ok(id);
+  const K = nueva(), q = traza(K, 'superior', '80', [[0, 0], [40, 0], [40, 30], [0, 30]], true), w = traza(K, 'superior', '0', [[10, -5], [10, 35]]); rell(K, [q.todo]); agregaExtrusion(K.M, { body: 'S', sketch: w.s, region: { lines: w.ls }, to: '0', op: 'split', through: true }); assert.equal(mide(K).nCaras, 2);
 }
 { // al partir una línea en el croquis, el relleno la sigue
   const H = nueva(), a = traza(H, 'frontal', '0', [[0, 0], [40, 0], [40, 30], [0, 30]], true); rell(H, [a.todo], { cerrado: true }); const c = structuredClone(a.c), m = addPoint(c, 20, 0), n = nextId(c, 'l'); c.lines[n] = { a: m, b: c.lines[a.ls[0]].b }; c.lines[a.ls[0]].b = m; poneCroquis(H.M, a.s, c);

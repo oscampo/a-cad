@@ -1,4 +1,4 @@
-<!-- es: 33a2ab504c -->
+<!-- es: 0ee389d5de -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -410,6 +410,21 @@ You can also tap the corners one by one, or mix points and lines. Between two th
 
 **Between outlines** makes the surface that goes from one outline to another with straight lines, such as a hopper or the transition from a square duct to a round one. Tap the outlines in order. The first or the last can be a point, for a pyramid or a cone. If they are closed, **Create solid** caps them.
 
+### Trim surfaces
+
+**Trim 3D…** ![Trim 3D](../icons/trim3d.svg), in the **3D** button, removes the leftover pieces, like **Trim** in the drawing. Surfaces that cross split each other: you do not have to split them first. The pieces of a [split part](#split-a-part) can also be removed.
+
+The panel starts with every surface. Remove from the list the ones you do not want to trim.
+
+- **Is removed:** tap the leftover pieces. They turn transparent and red, and the next tap reaches what is behind. If there is nothing behind, the tap brings the piece back.
+- **Is kept:** tap only the ones that stay.
+- **Select what sticks out** marks at once the pieces with a free border and the ones left free without them. If you make a cube with six large squares that cross, it leaves the cube.
+
+The surfaces become a single part, which **Create solid…** can then close. Tap **Trim** in the tree to change the pieces, or delete it to get them back.
+
+- The trim follows the dimensions while the surfaces cross in the same way. If they stop crossing, or new pieces appear in place of the chosen ones, the window warns you: edit the trim and choose again.
+- For now it only trims surfaces. For a solid, subtract an extrusion.
+
 ### Create a solid from surfaces
 
 **Create solid…** ![Create solid](../icons/solid3d.svg), in the **3D** button, closes a volume with surfaces you already made. For a tetrahedron, draw its sides in two sketches, make its four faces with **3D fill…** and tap **Create solid…**.
@@ -419,7 +434,7 @@ The panel starts with every surface. Tap one in the window or in the tree to rem
 - The surfaces become parts of a single part. In the tree they are under it and can still be edited: the solid follows them.
 - So do the formulas. The area of a surface with one face, such as `$Superficie2.area=$`, becomes the area of that face, such as `$Tetraedro.Sup2.C1.area=$`.
 - To remove the volume, delete **Create solid** in the tree. The surfaces stay joined as one open part.
-- A surface you subtracted something from cannot be part of a new solid yet.
+- If several of the surfaces have trims, splits or cuts, they cannot be closed together yet. With only one, they can.
 
 ### Join, subtract and intersect
 
@@ -453,15 +468,16 @@ The **3D** button has **3D fillet…** ![3D fillet](../icons/fillet3d.svg) and *
 
 ### Split a part
 
-**Split a part**, in **Operation**, separates it into regions without removing material. Use it to give each region a different material, or to mark on a face the area where a load goes.
+**Split 3D…** ![Split 3D](../icons/split3d.svg), in the **3D** button, splits a part with the lines of a sketch, without removing material. Draw the sketch on a plane or on a face. A solid is separated into regions and a surface, into pieces you can then [trim](#trim-surfaces). Use it to give each region a different material, or to mark on a face the area where a load goes.
 
-- If the extrusion goes through the part, there are two regions that share the wall. In the tree they are `Div1.R1`, the one inside the profile, and `Div1.R2`, the one outside. With an open line, `R1` is the one on the left as you follow it.
+- In **Reach**, **Goes through the part** cuts it completely to both sides of the sketch. **Between two distances** uses **From** and **To**, for example to split only one face of a solid. On a surface the distances do not change the result as long as the cut reaches it.
+- If the cut goes through a solid, there are two regions that share the wall. In the tree they are `Div1.R1`, the one inside the profile, and `Div1.R2`, the one outside. With an open line, `R1` is the one on the left as you follow it.
 - If it only touches a face, or goes in without reaching the other side, that face is divided and there is still one volume. With a fill you do get two regions, because it also separates the bottom.
 - An open line has to cross the part from side to side. If it ends inside, the window warns you: extend it.
 
 `$Part.Div1.R1.vol=$` gives the volume of a region. The volume of the part and its outer area do not change. The piece of a face that stays outside keeps its name, and the one inside gets a new one.
 
-Splits are done at the end, on the part with all its other operations, even if they come earlier in the tree. If you add material later, the extrusion may no longer go through: change **To**.
+On a surface, the split is done in its place, and its line must cross it from edge to edge. On a solid, splits are done at the end, on the part with all its other operations, even if they come earlier in the tree. If you add material later, the extrusion may no longer go through: change **To**.
 
 ### Merge faces
 

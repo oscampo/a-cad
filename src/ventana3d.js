@@ -23,6 +23,7 @@ function pasoDe(r, mmu) { const q = r / 4 / mmu, p = 10 ** Math.floor(Math.log10
 
 // documento(): el dibujo abierto. ocupado(): hay una simulación o un arrastre. llego(): hay números nuevos. acomodar(): mueve las cotas que los leen y
 // devuelve cómo deshacerlo (o null)
+export const claveTrozo = (z) => z.slice(0, 4).join(' ');
 export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomodar = () => null }) {
   const piezas = new Map(); // cuerpo -> { firma, tri }: lo último que se pudo mostrar. Si una operación falla, la pieza antes de ella
   const copias = new Map(); // ventana -> { clave, lienzo }: para no usar WebGL si solo se mueve la hoja
@@ -32,7 +33,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
 
   function llega(n, { res, error, paso, tri, firma, vigente, grave }) {
     const f = firma3d(firma);
-    const muestra = (t) => { t.grupos = t.grupos.map(([i0, c, de]) => [i0, c, 0, de[0]]); t.lineas.grupos = t.lineas.grupos.map(([i0, c, a]) => [i0, c, 0, a]); const p = piezas.get(n); if (p) pintor?.suelta(p.tri); piezas.set(n, { firma: f, tri: t }); };
+    const muestra = (t) => { t.grupos = t.grupos.map(([i0, c, de, z]) => [i0, c, 0, de[0], z]); t.lineas.grupos = t.lineas.grupos.map(([i0, c, a, l]) => [i0, c, 0, a, l]); const p = piezas.get(n); if (p) pintor?.suelta(p.tri); piezas.set(n, { firma: f, tri: t }); };
     if (res) {
       if (res.tri) muestra(res.tri);
       guarda3d(f, res);
@@ -77,7 +78,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     if (j) pintor?.suelta(j.tri);
     const suma = (k) => ps.reduce((s, p) => s + p.tri[k].length, 0), tri = { v: new Float32Array(suma('v')), n: new Float32Array(suma('n')), t: new Uint32Array(suma('t')), grupos: [], lineas: { v: new Float32Array(ps.reduce((s, p) => s + p.tri.lineas.v.length, 0)), grupos: [] } };
     let a = 0, b = 0, c = 0;
-    ps.forEach(({ tri: q }, i) => { tri.v.set(q.v, a); tri.n.set(q.n, a); for (let h = 0; h < q.t.length; h++) tri.t[b + h] = q.t[h] + a / 3; for (const [i0, n, , de] of q.grupos) tri.grupos.push([i0 + b, n, i, de]); tri.lineas.v.set(q.lineas.v, c); for (const [i0, n, , de] of q.lineas.grupos) tri.lineas.grupos.push([i0 + c / 3, n, i, de]); c += q.lineas.v.length; a += q.v.length; b += q.t.length; });
+    ps.forEach(({ tri: q }, i) => { tri.v.set(q.v, a); tri.n.set(q.n, a); for (let h = 0; h < q.t.length; h++) tri.t[b + h] = q.t[h] + a / 3; for (const [i0, n, , de, z] of q.grupos) tri.grupos.push([i0 + b, n, i, de, z]); tri.lineas.v.set(q.lineas.v, c); for (const [i0, n, , de, l] of q.lineas.grupos) tri.lineas.grupos.push([i0 + c / 3, n, i, de, l]); c += q.lineas.v.length; a += q.v.length; b += q.t.length; });
     juntos.set(v.model, { ps, tri });
     return { tri, nombres: hay };
   }
@@ -130,7 +131,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
   function abiertosDe(d, st, tri, nombres, ids) {
     const clave = ids.join(); if (libres.tri === tri && libres.clave === clave && tri) return libres.r;
     const sal = new Map(ids.map((n) => { const f = st.cuerpos?.get(n)?.firma; return [n, f && !fallo3d(f) && nombres.includes(n) && piezas.get(n)?.firma === f ? salida3d(d, f) : null]; })); if (!tri || [...sal.values()].includes(null)) return null;
-    const { v, grupos } = tri.lineas, P = (i) => [v[3 * i], v[3 * i + 1], v[3 * i + 2]], bs = grupos.filter(([, , q, a]) => sal.has(nombres[q]) && (sal.get(nombres[q]).aristas?.[a]?.[2] ?? a.split('|')).length < 2).map(([i0, n]) => Array.from({ length: n / 2 }, (_, i) => [P(i0 + 2 * i), P(i0 + 2 * i + 1)]));
+    const { v, grupos } = tri.lineas, P = (i) => [v[3 * i], v[3 * i + 1], v[3 * i + 2]], bs = grupos.filter(([, , q, , l]) => l && sal.has(nombres[q])).map(([i0, n]) => Array.from({ length: n / 2 }, (_, i) => [P(i0 + 2 * i), P(i0 + 2 * i + 1)]));
     const cerca = (p, [a, b]) => { const u = b.map((x, i) => x - a[i]), t = Math.max(0, Math.min(1, u.reduce((s, x, i) => s + x * (p[i] - a[i]), 0) / (u.reduce((s, x) => s + x * x, 0) || 1))); return Math.hypot(...p.map((x, i) => x - a[i] - t * u[i])) < 0.12; }, lineas = []; let n = 0;
     bs.forEach((b, i) => { const otros = bs.filter((_, j) => j !== i).flat(), k = Math.max(1, Math.ceil(16 / b.length)), antes = lineas.length; for (const [p, q] of b) for (let h = 0; h < k; h++) { const en = (t) => p.map((x, j) => x + (q[j] - x) * t), m = en((h + 0.5) / k); if (!otros.some((s) => cerca(m, s))) lineas.push([en(h / k), en((h + 1) / k)]); } if (lineas.length > antes) n++; });
     libres = { tri, clave, r: { n, lineas } }; return libres.r;
@@ -191,6 +192,8 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     // null: la pieza no ha llegado y todavía no se sabe desde dónde se mira
     camara(v) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return propia(v) ?? (!tri && faltan(d, v, nombres) ? null : encuadre(d, v, tri, croquisDe(st, v.model))); },
     ajustada(v) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return !tri && faltan(d, v, nombres) ? null : encuadre(d, v, tri, croquisDe(st, v.model)); },
+    // Los trozos de una pieza que se está recortando: los del núcleo (ver recorta en solido.js); { error } si no se pudo, o null si todavía no llegan
+    trozos(n) { const c = textVars(documento()).cuerpos?.get(n), error = c && (c.error && !c.espera ? c.error : c.firma ? fallo3d(c.firma) : null); if (error) return { error }; const p = piezas.get(n); return c?.firma && p?.firma === c.firma ? p.tri.grupos.map((q) => q[4]).filter(Boolean) : null; },
     abiertos(v, ids) { const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st); return abiertosDe(d, st, tri, nombres, ids); },
     bucle(v, s, l) { const d = documento(); return bucleDe(bordesDe(d, v.model, textVars(d)), s, l); },
     // El punto o la línea de un croquis más cerca del dedo: { s, p } o { s, l }. En una punta manda el punto, y entre dos en el mismo lugar, el que queda delante
@@ -203,8 +206,8 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     },
     // radio: a cuántos píxeles del dedo puede estar una arista. conFilo: sin las que separan dos caras que siguen una a la otra, que no se pueden redondear
     // Qué hay en el punto (px, py) de la vista de W × H: un croquis suelto, una arista, una cara o un plano. null si nada
-    // Con radio 0, solo la cara que está bajo el dedo
-    toca(v, px, py, W, H, radio = 8, conFilo = false) {
+    // Con radio 0, solo la cara que está bajo el dedo. detras(trozo): los que no tapan a los demás
+    toca(v, px, py, W, H, radio = 8, conFilo = false, detras = null) {
       const d = documento(), st = textVars(d), { tri, nombres } = juntaDe(d, v, st), cam = this.camara(v); if (!cam) return null;
       const ve = proyecta(cam, W, H), R = ejesDe(cam);
       if (radio) for (const c of st.croquis ?? []) if (c.m === v.model && c.doc) for (const l of curvasDe(c.doc, c.plano)) for (let i = 1, a = ve(l[0]); i < l.length; i++) {
@@ -215,9 +218,9 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
       if (tri) {
         const P = []; for (let i = 0; i < tri.v.length; i += 3) P.push(ve([tri.v[i], tri.v[i + 1], tri.v[i + 2]]));
         const z3 = (x, y, z) => R[2][0] * x + R[2][1] * y + R[2][2] * z, hondo = (i) => z3(tri.v[3 * i], tri.v[3 * i + 1], tri.v[3 * i + 2]);
-        const golpe = (x, y) => { // la cara que se ve en ese punto
+        const golpe = (x, y, salta = null) => { // la cara que se ve en ese punto
           let z = -Infinity, g = null;
-          for (const q of tri.grupos) for (let i = q[0]; i < q[0] + q[1]; i += 3) {
+          for (const q of tri.grupos) if (!salta?.(q[4])) for (let i = q[0]; i < q[0] + q[1]; i += 3) {
             const [a, b, c] = [tri.t[i], tri.t[i + 1], tri.t[i + 2]], A = P[a], B = P[b], C = P[c], D = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (!D) continue;
             const s = ((x - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (y - A[1])) / D, t = ((B[0] - A[0]) * (y - A[1]) - (x - A[0]) * (B[1] - A[1])) / D;
             if (s < 0 || t < 0 || s + t > 1) continue;
@@ -237,7 +240,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
           if (m) cerca.push(m);
         }
         for (const { c, z, g } of cerca.sort((a, b) => a.d - b.d).slice(0, 8)) if (z > golpe(...c).z - 0.02 * cam.r) return { k: 'arista', id: g[3], cuerpo: nombres[g[2]] };
-        const { g } = golpe(px, py); if (g) return { k: 'cara', id: g[3], cuerpo: nombres[g[2]] };
+        const g = (detras && golpe(px, py, detras).g) || golpe(px, py).g; if (g) return { k: 'cara', id: g[3], cuerpo: nombres[g[2]], trozo: g[4] };
       }
       const mm = 2 * cam.r / Math.min(W, H), p = cam.c.map((x, i) => x + mm * ((px - W / 2) * R[0][i] + (H / 2 - py) * R[1][i])); let mejor = null;
       for (const [id, [u, w, n]] of Object.entries(PARED)) {
@@ -261,7 +264,7 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
       const falla = (n) => { const u = st.cuerpos?.get(n); return u?.error && !u.espera ? u.error : u?.firma ? fallo3d(u.firma) : null; }, malo = cs.find(falla), mal = malo && (cs.length > 1 ? `${malo}: ` : '') + tr(falla(malo));
       const alto = H - T, cros = (st.croquis ?? []).filter((q) => q.m === v.model && q.doc).map((q) => ({ id: q.id, lineas: curvasDe(q.doc, q.plano) })), ver = planos || v.planos || !cs.length;
       const marca = contorno(d, v, st, sel, tri, nombres), cam = gira ?? propia(v) ?? encuadre(d, v, tri, cros.flatMap((q) => q.lineas)), hasta = ejesHasta(cam, tri), vistos = marca.length && !cros.some((q) => q.id === sel.id) ? [...cros, { id: sel.id, lineas: marca }] : cros, opc = { planos: ver, sel, cros: vistos, paso: pasoDe(cam.r, mmuOf(d)), hasta, tri, nombres };
-      const im = W >= 1 && alto >= 1 && (tri || ver || vistos.length) ? imagen(id, tri, cam, Math.round(W), Math.round(alto), { clave: JSON.stringify([ver, sel, opc.paso, k, vistos]), trazo: () => traza(cam, W, alto, k, opc), elegido: sel?.k === 'cuerpo' ? (q) => nombres[q] === sel.id : sel?.k === 'cuerpos' ? (q) => sel.ids.includes(nombres[q]) : sel?.k === 'cara' ? (q, cara) => cara === sel.id && nombres[q] === sel.cuerpo : sel?.k === 'paso' ? (() => { const fs = d.models3d?.[v.model]?.steps.find((p) => p.id === sel.id)?.faces; return (q, cara) => !!cara && (fs ? fs.includes(cara) : cara.startsWith(sel.id + '.')); })() : sel?.k === 'region' ? (() => { const fs = salida3d(d, st.cuerpos?.get(sel.cuerpo)?.firma)?.regiones?.[sel.id]?.[2] ?? []; return (q, cara) => nombres[q] === sel.cuerpo && fs.includes(cara); })() : null }) : null;
+      const im = W >= 1 && alto >= 1 && (tri || ver || vistos.length) ? imagen(id, tri, cam, Math.round(W), Math.round(alto), { clave: JSON.stringify([ver, sel, opc.paso, k, vistos]), trazo: () => traza(cam, W, alto, k, opc), elegido: sel?.k === 'cuerpo' ? (q) => nombres[q] === sel.id : sel?.k === 'cuerpos' ? (q) => sel.ids.includes(nombres[q]) : sel?.k === 'trozos' ? (q, cara, z) => !!z && (sel.keep ? (sel.ids.includes(claveTrozo(z)) || (sel.ids.length ? 'fuera' : false)) : sel.ids.includes(claveTrozo(z)) && 'fuera') : sel?.k === 'cara' ? (q, cara) => cara === sel.id && nombres[q] === sel.cuerpo : sel?.k === 'paso' ? (() => { const fs = d.models3d?.[v.model]?.steps.find((p) => p.id === sel.id)?.faces; return (q, cara) => !!cara && (fs ? fs.includes(cara) : cara.startsWith(sel.id + '.')); })() : sel?.k === 'region' ? (() => { const fs = salida3d(d, st.cuerpos?.get(sel.cuerpo)?.firma)?.regiones?.[sel.id]?.[2] ?? []; return (q, cara) => nombres[q] === sel.cuerpo && fs.includes(cara); })() : null }) : null;
       c.save(); c.setLineDash([]); c.beginPath(); c.rect(x, y, W, H); c.clip();
       c.fillStyle = bg; c.fillRect(x, y, W, H);
       if (im) {

@@ -409,6 +409,21 @@ También puedes tocar las esquinas una por una, o mezclar puntos y líneas. Entr
 
 **Entre contornos** hace la superficie que va de un contorno a otro con rectas, como una tolva o la transición de un ducto cuadrado a uno redondo. Toca los contornos en orden. El primero o el último puede ser un punto, para una pirámide o un cono. Si son cerrados, **Crear sólido** les pone tapas.
 
+### Recortar superficies
+
+**Recortar 3D…** ![Recortar 3D](icons/trim3d.svg), en el botón **3D**, quita los trozos que sobran, como **Recortar** en el dibujo. Las superficies que se cruzan se parten entre sí: no hace falta dividirlas antes. Los trozos de una [división](#dividir-una-pieza) también se pueden quitar.
+
+El panel empieza con todas las superficies. Quita de la lista las que no quieras recortar.
+
+- **Se quita:** toca los trozos que sobran. Quedan transparentes y en rojo, y el siguiente toque alcanza lo que hay detrás. Si no hay nada detrás, el toque recupera el trozo.
+- **Se conserva:** toca solo los que se quedan.
+- **Elegir lo que sobresale** marca de una vez los trozos con un borde libre y los que quedan libres sin ellos. Si haces un cubo con seis cuadrados grandes que se cruzan, deja el cubo.
+
+Las superficies pasan a ser una sola pieza, y luego **Crear sólido…** la puede cerrar. Toca **Recortar** en el árbol para cambiar los trozos, o bórralo para recuperarlos.
+
+- El recorte sigue a las medidas mientras las superficies se crucen igual. Si dejan de cruzarse o aparecen trozos nuevos en lugar de los elegidos, la ventana avisa: edita el recorte y elige otra vez.
+- Por ahora solo recorta superficies. A un sólido, réstale una extrusión.
+
 ### Crear un sólido con superficies
 
 **Crear sólido…** ![Crear sólido](icons/solid3d.svg), en el botón **3D**, cierra un volumen con superficies que ya hiciste. Para un tetraedro, dibuja sus lados en dos croquis, haz sus cuatro caras con **Relleno 3D…** y toca **Crear sólido…**.
@@ -418,7 +433,7 @@ El panel empieza con todas las superficies. Toca una en la ventana o en el árbo
 - Las superficies pasan a ser partes de una sola pieza. En el árbol están debajo de ella y se pueden seguir editando: el sólido las sigue.
 - Las fórmulas también. El área de una superficie de una cara, como `$Superficie2.area=$`, pasa a ser la de esa cara, como `$Tetraedro.Sup2.C1.area=$`.
 - Para quitar el volumen, borra **Crear sólido** en el árbol. Las superficies quedan unidas en una pieza abierta.
-- Una superficie a la que le restaste algo no puede ser parte de un sólido nuevo todavía.
+- Si varias de las superficies tienen recortes, divisiones o restas, no se pueden cerrar juntas todavía. Con una sola, sí.
 
 ### Unir, restar e intersecar
 
@@ -452,15 +467,16 @@ En el botón **3D** están **Redondeo 3D…** ![Redondeo 3D](icons/fillet3d.svg)
 
 ### Dividir una pieza
 
-**Dividir una pieza**, en **Operación**, la separa en regiones sin quitarle material. Sirve para dar a cada parte un material distinto, o para marcar en una cara el área donde va una carga.
+**Dividir 3D…** ![Dividir 3D](icons/split3d.svg), en el botón **3D**, parte una pieza con las líneas de un croquis, sin quitarle material. Dibuja el croquis en un plano o en una cara. Un sólido queda separado en regiones y una superficie, en trozos que luego puedes [recortar](#recortar-superficies). Sirve para dar a cada parte un material distinto, o para marcar en una cara el área donde va una carga.
 
-- Si la extrusión atraviesa la pieza, quedan dos regiones que comparten la pared. En el árbol son `Div1.R1`, la de adentro del perfil, y `Div1.R2`, la de afuera. Con una línea abierta, `R1` es la que queda a la izquierda al recorrerla.
+- En **Alcance**, **Atraviesa la pieza** la corta por completo hacia los dos lados del croquis. **Entre dos distancias** usa **Desde** y **Hasta**, por ejemplo para dividir solo una cara de un sólido. En una superficie las distancias no cambian el resultado mientras el corte la alcance.
+- Si el corte atraviesa un sólido, quedan dos regiones que comparten la pared. En el árbol son `Div1.R1`, la de adentro del perfil, y `Div1.R2`, la de afuera. Con una línea abierta, `R1` es la que queda a la izquierda al recorrerla.
 - Si solo toca una cara, o entra sin llegar al otro lado, se divide esa cara y el volumen sigue siendo uno. Con un relleno sí quedan dos regiones, porque también separa el fondo.
 - Una línea abierta tiene que cruzar la pieza de lado a lado. Si termina adentro, la ventana avisa: alárgala.
 
 `$Pieza.Div1.R1.vol=$` da el volumen de una región. El de la pieza y su área de afuera no cambian. La parte de una cara que queda afuera conserva su nombre, y la de adentro recibe uno nuevo.
 
-Las divisiones se hacen al final, sobre la pieza con todas sus otras operaciones, aunque estén antes en el árbol. Si después le agregas material, puede que la extrusión ya no la atraviese: cambia **Hasta**.
+En una superficie, la división va en su lugar, y su línea debe cruzarla de borde a borde. En un sólido, las divisiones se hacen al final, sobre la pieza con todas sus otras operaciones, aunque estén antes en el árbol. Si después le agregas material, puede que la extrusión ya no la atraviese: cambia **Hasta**.
 
 ### Unir caras
 

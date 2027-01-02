@@ -686,5 +686,52 @@ Elige las superficies que encierran el volumen.	Choose the surfaces that enclose
 Las superficies todavía no cierran. Agrega las que faltan, o corrige los bordes en rojo.	The surfaces do not close yet. Add the missing ones, or fix the borders in red.
 Esas superficies dejarán de existir por separado. ¿Seguir?	Those surfaces will no longer exist separately. Continue?
 «{0}» ya es un sólido.	«{0}» is already a solid.
-«{0}» tiene operaciones que no son uniones. Por ahora no puede ser parte de un sólido nuevo.	«{0}» has features that are not joins. For now it cannot be part of a new solid.
 {0}Crear sólido	{0}Create solid
+Recortar 3D: quita los trozos que sobran de superficies que se cruzan o están divididas	Trim 3D: removes the leftover pieces of surfaces that cross or are split
+Recortar 3D…	Trim 3D…
+Recortar 3D	Trim 3D
+Lo que toco	What I tap
+Se quita	Is removed
+Se conserva	Is kept
+Elegir lo que sobresale	Select what sticks out
+Elegir lo que no sobresale	Select what does not stick out
+Vaciar	Clear
+Las que se cruzan se parten entre sí y pasan a ser una sola pieza.	The ones that cross split each other and become a single part.
+Toca lo que se queda	Tap what stays
+Toca lo que sobra	Tap what goes
+Toca los trozos que se quedan. Otro toque quita uno.	Tap the pieces that stay. Another tap removes one.
+Toca los trozos que sobran. Quedan transparentes, y un toque alcanza lo que hay detrás.	Tap the leftover pieces. They turn transparent, and a tap reaches what is behind.
+Toca en la ventana 3D o en el árbol las superficies que se recortan.	In the 3D window or in the tree, tap the surfaces to trim.
+Preparando los trozos…	Preparing the pieces…
+Esta superficie es de una sola parte: agrega otra que la cruce, o divídela.	This surface is in one piece: add another one that crosses it, or split it.
+{0} de {1} trozos elegidos.	{0} of {1} pieces selected.
+Toca un trozo de la superficie	Tap a piece of the surface
+Un recorte hecho conserva sus superficies. Para agregar otra, haz un recorte nuevo.	An existing trim keeps its surfaces. To add another one, make a new trim.
+Espera a que estén listos los trozos.	Wait until the pieces are ready.
+Toca los trozos que se quedan.	Tap the pieces that stay.
+Toca los trozos que sobran.	Tap the leftover pieces.
+Están elegidos todos: no se quitaría nada.	All are selected: nothing would be removed.
+Están elegidos todos: no quedaría nada.	All are selected: nothing would be left.
+Haz primero las superficies que se cruzan, por ejemplo con «Relleno 3D…»	First make the surfaces that cross, for example with «3D fill…»
+«{0}» es un sólido: por ahora solo se recortan superficies.	«{0}» is a solid: for now only surfaces can be trimmed.
+«{0}» y «{1}» ya tienen recortes, divisiones o restas. Por ahora solo una de las superficies puede tenerlos.	«{0}» and «{1}» already have trims, splits or cuts. For now only one of the surfaces can have them.
+Los trozos de este recorte cambiaron. Edítalo y elígelos otra vez.	The pieces of this trim changed. Edit it and choose them again.
+Este recorte no deja nada.	This trim leaves nothing.
+Este recorte no tiene trozos. Edítalo o bórralo.	This trim has no pieces. Edit it or delete it.
+Solo se recortan superficies.	Only surfaces can be trimmed.
+No se pudo saber de qué superficie es un trozo.	Could not tell which surface a piece belongs to.
+Esta división no parte la superficie: debe cruzarla de borde a borde.	This feature does not split the surface: it must cross it from edge to edge.
+{0}Recortar · quita {1}	{0}Trim · removes {1}
+{0}Recortar · conserva {1}	{0}Trim · keeps {1}
+Dividir 3D: parte una pieza o una superficie con las líneas de un croquis, sin quitarle nada	Split 3D: splits a part or a surface with the lines of a sketch, without removing anything
+Dividir 3D…	Split 3D…
+Dividir 3D	Split 3D
+Alcance	Reach
+Atraviesa la pieza	Goes through the part
+Entre dos distancias	Between two distances
+Haz primero la pieza que vas a dividir	First make the part you are going to split
+Dibuja en el croquis la línea o el contorno que divide la pieza	Draw in the sketch the line or the outline that splits the part
+Toca una cara o un plano de la ventana para dibujar la línea que divide la pieza	Tap a face or a plane of the window to draw the line that splits the part
+Separa la pieza en regiones, sin quitarle material.	Separates the part into regions, without removing material.
+Parte la superficie en trozos, sin quitarle nada. Con «Recortar 3D…» puedes quitar los que sobren.	Splits the surface into pieces, without removing anything. With «Trim 3D…» you can remove the leftover ones.
+{0} · Dividir · atraviesa todo · Croquis {1}	{0} · Split · goes through · Sketch {1}

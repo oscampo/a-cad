@@ -540,13 +540,14 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
   <label class="opC" id="x3CadF"><input type="checkbox" id="x3Cad" checked> Tomar la cadena completa de una línea</label>
   <button id="x3Edit" type="button">Elegir en el croquis</button>
   <div id="x3EjeF"><b class="opT">Eje</b><div class="row"><select id="x3Eje" translate="no" aria-label="Eje"></select><button id="x3EjeT" type="button" aria-pressed="false">Tocar</button></div></div>
-  <div class="row"><label for="x3From" id="x3FromL" translate="no">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row"><label for="x3To" id="x3ToL" translate="no">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option><option value="split">Dividir una pieza</option></select></div>
+  <div class="row" id="x3AlcF"><label for="x3Alc">Alcance</label><select id="x3Alc"><option value="todo">Atraviesa la pieza</option><option value="">Entre dos distancias</option></select></div>
+  <div class="row" id="x3FromF"><label for="x3From" id="x3FromL" translate="no">Desde</label><input id="x3From" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="x3ToF"><label for="x3To" id="x3ToL" translate="no">Hasta</label><input id="x3To" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="x3OpF"><label for="x3Op">Operación</label><select id="x3Op"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option></select></div>
   <div class="row" id="x3EnF"><label for="x3En">Pieza</label><select id="x3En" translate="no"></select></div>
   <div class="row" id="x3NameF"><label for="x3Name">Nombre</label><input id="x3Name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="row" id="x3RotF"><label for="x3Rot">Nombre de la operación</label><input id="x3Rot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <label class="opC"><input type="checkbox" id="x3Sol"> Crear sólido</label><p id="x3SolN" class="hint" translate="no"></p>
+  <label class="opC" id="x3SolF"><input type="checkbox" id="x3Sol"> Crear sólido</label><p id="x3SolN" class="hint" translate="no"></p>
   <p id="x3Da" class="hint"></p><p class="hint" id="x3Nota" translate="no"></p>
   <div class="opFin"><p id="x3Err" class="hint opErr" role="alert"></p><div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aplicar</button></div></div>
 </form>
@@ -562,6 +563,14 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
   <label class="opC" id="suSolF"><input type="checkbox" id="suSol"> Crear sólido</label><p id="suSolN" class="hint" translate="no"></p>
   <p id="suDa" class="hint" translate="no"></p>
   <div class="opFin"><p id="suErr" class="hint opErr" role="alert"></p><div class="actions"><button id="suDel" type="button">Eliminar</button><button id="suNo" type="button">Cancelar</button><button id="suOk" type="submit" class="primary">Aplicar</button></div></div>
+</form>
+<form id="opRec" hidden>
+  <h3>Recortar 3D</h3>
+  <p id="reAyuda" class="hint" translate="no"></p>
+  <div class="row"><label for="reModo">Lo que toco</label><select id="reModo"><option value="">Se quita</option><option value="1">Se conserva</option></select></div>
+  <div class="actions" id="reAtajos"><button id="reSobra" type="button">Elegir lo que sobresale</button><button id="reNada" type="button">Vaciar</button></div>
+  <div id="reSupF"><b class="opT">Superficies</b><div id="reIt"></div><p class="hint">Las que se cruzan se parten entre sí y pasan a ser una sola pieza.</p></div>
+  <div class="opFin"><p id="reErr" class="hint opErr" role="alert"></p><div class="actions"><button id="reNo" type="button">Cancelar</button><button id="reOk" type="submit" class="primary">Aplicar</button></div></div>
 </form>
 <form id="opSol" hidden>
   <h3>Crear sólido</h3>
@@ -683,7 +692,7 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
 </main>
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
-  <button id="extr3d"></button><button id="rev3d"></button><button id="sup3d"></button><button id="sol3d"></button><button id="redo3d"></button><button id="cha3d"></button>
+  <button id="extr3d"></button><button id="rev3d"></button><button id="sup3d"></button><button id="div3d"></button><button id="rec3d"></button><button id="sol3d"></button><button id="redo3d"></button><button id="cha3d"></button>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
   <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fExport"></button>
   <input type="file" id="fileIn">
