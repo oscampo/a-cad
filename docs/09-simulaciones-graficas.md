@@ -391,6 +391,26 @@ Une, resta, interseca y divide como una extrusión, por ejemplo para tornear una
 
 En un croquis posterior, visto de lado, aparece el contorno de la pieza, y de frente, sus aros. El contorno de una parte curva del perfil, como un arco, por ahora no aparece.
 
+### Relleno 3D
+
+**Relleno 3D…** ![Relleno 3D](icons/surface3d.svg) hace una superficie en un contorno cerrado. El contorno puede ser plano, inclinado o alabeado, y sus líneas pueden estar en croquis de planos distintos.
+
+1. Dibuja los bordes en uno o más croquis. Sus puntas deben tocarse en el espacio.
+2. En el botón **3D**, toca **Relleno 3D…**. La ventana muestra todos los croquis con sus puntos.
+3. Toca una línea. El contorno se sigue solo por los croquis. Si en una punta hay más de un camino, toca también las líneas que faltan.
+4. Pulsa **Aplicar**.
+
+También puedes tocar las esquinas una por una, o mezclar puntos y líneas. Entre dos que no se tocan, el relleno pone un lado recto, que se ve punteado. Así, con cuatro puntos de dos croquis ya hay una superficie alabeada. Con puntos, tócalos en el orden del contorno.
+
+- Un contorno plano da una cara plana. Con cuatro lados, dos opuestos rectos, da la superficie reglada entre los otros dos. En los demás casos, una superficie lisa que pasa por todos los bordes.
+- La superficie sigue a sus croquis y a las medidas de la hoja. Si un contorno cerrado se abre al cambiar una medida, la ventana avisa.
+- En el árbol queda como `Sup1`. Sus caras y sus bordes tienen nombre, como `$Superficie.Sup1.C1.area=$`.
+- Los bordes son líneas, arcos y círculos de los croquis. Las aristas de una pieza no se pueden tocar todavía: usa los puntos de su croquis.
+
+**Entre contornos** hace la superficie que va de un contorno a otro con rectas, como una tolva o la transición de un ducto cuadrado a uno redondo. Toca los contornos en orden. El primero o el último puede ser un punto, para una pirámide o un cono. Si son cerrados, **Crear sólido** les pone tapas.
+
+Para cerrar un sólido con varios rellenos, haz el primero como **Pieza nueva** y une los demás con **Unir a una pieza**. En el último, marca **Crear sólido**. Si queda un borde abierto, la ventana dice cuántos faltan.
+
 ### Unir, restar e intersecar
 
 En el panel de la extrusión o de la revolución, **Operación** aparece cuando ya hay una pieza y dice qué hacer:
@@ -443,7 +463,7 @@ Queda en el árbol como una operación. Para separarlas otra vez, bórrala. Dos 
 
 Las caras y las aristas salen de la pieza: se miran, se nombran y se usan en las fórmulas, pero no se mueven ni se borran. Un toque elige la que está bajo el dedo y otro abre su cuadro, con su área o su longitud, su nombre, **Editar pieza** y, en una cara plana, **Dibujar aquí**.
 
-Cada cara y cada arista tiene un nombre automático, formado por la operación que la hizo y un número: `Ext1.C3` es la cara 3 de la primera extrusión y `Ext2.A1`, una arista de la segunda. `Ext` es una extrusión, también la que quita material, `Rev`, una revolución, `Div`, una división, `Red`, un redondeo, y `Cha`, un chaflán. Sirven en las fórmulas, después del nombre de la pieza:
+Cada cara y cada arista tiene un nombre automático, formado por la operación que la hizo y un número: `Ext1.C3` es la cara 3 de la primera extrusión y `Ext2.A1`, una arista de la segunda. `Ext` es una extrusión, también la que quita material, `Rev`, una revolución, `Sup`, un relleno, `Div`, una división, `Red`, un redondeo, y `Cha`, un chaflán. Sirven en las fórmulas, después del nombre de la pieza:
 
 | Fórmula | Qué da |
 |---|---|

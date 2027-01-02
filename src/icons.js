@@ -139,6 +139,7 @@ const custom = {
   revolve: S('<path d="M12 2v20" stroke-dasharray="3 2" opacity=".6"/><path d="M14.5 7h5v10h-5z"/><path d="M9.5 8.2C6 8.8 3.5 10.2 3.5 12c0 2 3 3.6 7 3.9"/><path d="M8 13.3l2.7 2.6L8 18.4"/>'),
   fillet3d: S('<path d="M3 9l9-4.5L21 9v8l-9 4.5L3 17z" opacity=".6"/><path d="M12 21.5V13"/><path d="M3 9l6 3M21 9l-6 3"/><path d="M9 12c0 1 1 1.6 3 1.6s3-.6 3-1.6" />'),
   chamfer3d: S('<path d="M3 9l6-3 12 3.5v8l-9 4L3 17.5z" opacity=".6"/><path d="M3 9l7 5.5 11-5M10 14.5l2 7M3 9l6-3"/>'),
+  surface3d: S('<path d="M3.5 17C8 13.5 10 20.5 15.5 17.5"/><path d="M8.5 6.5C13 3 15.5 9 20.5 5.5"/><path d="M3.5 17l5-10.5M15.5 17.5l5-12"/><path d="M7.300 15.700l5-10.300M11.5 17.700l5-10.700" opacity=".5"/>'),
   extrude: S('<path d="M4 15l8-3.5 8 3.5-8 3.5z"/><path d="M4 15v3l8 3.5 8-3.5v-3"/><path d="M12 11.5V2.5M8.5 6L12 2.5 15.5 6"/>'),
   win3d: S('<rect x="2.5" y="3.5" width="19" height="17" rx="1.5"/><path d="M12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z"/><path d="M7.5 9.5L12 12l4.5-2.5M12 12v5"/>'),
   table: S('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 4v16M15 4v16"/>'),

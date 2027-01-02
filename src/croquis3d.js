@@ -75,6 +75,7 @@ export function poneCroquis(modelo, id, croquis) {
   for (const r of faltan) { const igual = antes[r] ? nuevos.filter((h) => de(hoy[h]) === de(antes[r])) : []; if (igual.length === 1) por.set(r, igual[0]); }
   if (!por.size && faltan.length === 1 && nuevos.length === 1) por.set(faltan[0], nuevos[0]);
   for (const e of suyas) { if (rellenosDe(e.region).length) e.region = Array.isArray(e.region) ? e.region.map((r) => por.get(r) ?? r) : por.get(e.region) ?? e.region; else if (e.region?.lines) e.region = { ...e.region, lines: lineasDeHoy(viejo, croquis, e.region.lines, e.axis ?? null) }; }
+  for (const e of modelo.steps) if (e.items) e.items = e.items.map((q) => (q.s === id && q.lines ? { ...q, lines: lineasDeHoy(viejo, croquis, q.lines, null) } : q));
 }
 // Las líneas elegidas, después de editar el croquis. Una cadena que estaba entera sigue entera, con lo que se le agregó o se le cambió. De las demás siguen las
 // mismas líneas, con los trozos en que se partieron: sin esto quedaría un hueco sin avisar
@@ -90,14 +91,33 @@ function lineasDeHoy(viejo, hoy, ids, eje) {
 }
 
 // Las líneas de un croquis en el espacio, en milímetros: listas de puntos [x, y, z]. Sin las constructivas ni lo oculto
-export function curvasDe(croquis, { o, x, y }) {
-  const k = mmuOf(croquis), P = (i) => croquis.pts[i], out = [];
+export function curvasDe(croquis, { o, x, y }, conId = false) {
+  const k = mmuOf(croquis), P = (i) => croquis.pts[i], out = [], en = (p) => o.map((c, i) => c + k * (p.x * x[i] + p.y * y[i]));
   const arco = (c, r, a0, w) => { const n = Math.max(8, Math.ceil(Math.abs(w) / (Math.PI / 36))); return Array.from({ length: n + 1 }, (_, i) => ({ x: c.x + r * Math.cos(a0 + w * i / n), y: c.y + r * Math.sin(a0 + w * i / n) })); };
-  const cada = (col, f) => { for (const e of Object.values(croquis[col] ?? {})) if (esTrazo(e) && !isHidden(croquis, e)) out.push(f(e)); };
+  const cada = (col, f) => { for (const [id, e] of Object.entries(croquis[col] ?? {})) if (esTrazo(e) && !isHidden(croquis, e)) out.push([id, f(e)]); };
   cada('lines', (l) => [P(l.a), P(l.b)]);
   cada('circles', (c) => arco(P(c.c), c.r, 0, 2 * Math.PI));
   cada('arcs', (a) => { const { a0, sweep } = arcOf(croquis, a); return arco(P(a.c), a.r, a0, sweep); });
   cada('splines', (s) => splinePolyline(croquis, s, 12));
   cada('ellipses', (e) => ellipsePolyline(croquis, e, 72));
-  return out.map((l) => l.map((p) => o.map((c, i) => c + k * (p.x * x[i] + p.y * y[i]))));
+  return conId ? out.map(([id, l]) => [id, l.map(en)]) : out.map(([, l]) => l.map(en));
+}
+// El contorno al que pertenece una línea, aunque pase por varios croquis: sigue por las puntas que se tocan en el espacio, mientras haya un solo camino. bordes: [{ id, lineas: [[id, puntos]] }]
+// Devuelve { items: [{ s, lines }], cerrado }
+export function bucleDe(bordes, s, l) {
+  const todas = bordes.flatMap((b) => b.lineas.map(([id, p]) => ({ s: b.id, id, a: p[0], b: p.at(-1) }))), junto = (p, q) => Math.hypot(...p.map((x, i) => x - q[i])) < 1e-4, yo = todas.find((e) => e.s === s && e.id === l), va = [yo]; if (!yo) return { items: [], cerrado: false };
+  let cerrado = junto(yo.a, yo.b);
+  for (const atras of [false, true]) for (let x = atras ? yo.a : yo.b; !cerrado;) {
+    const tocan = todas.filter((e) => e !== (atras ? va[0] : va.at(-1)) && (junto(e.a, x) || junto(e.b, x))); if (tocan.length !== 1) break;
+    const [e] = tocan; if (va.includes(e)) { cerrado = true; break; } va[atras ? 'unshift' : 'push'](e); x = junto(e.a, x) ? e.b : e.a;
+  }
+  if (cerrado) { const i = va.findIndex((e, j) => e.s !== va.at(j - 1).s); if (i > 0) va.push(...va.splice(0, i)); } // empieza donde cambia de croquis
+  const items = []; for (const e of va) if (items.at(-1)?.s === e.s) items.at(-1).lines.push(e.id); else items.push({ s: e.s, lines: [e.id] });
+  return { items, cerrado };
+}
+// Los puntos que se pueden tocar para una superficie: los extremos de sus líneas, los centros y los que no usa ninguna línea ni ningún texto
+export function puntosDe(croquis, { o, x, y }) {
+  const k = mmuOf(croquis), va = new Set(), usa = new Set(Object.values(croquis.texts ?? {}).map((t) => t.pt));
+  for (const col of ['lines', 'arcs', 'circles', 'splines', 'ellipses']) for (const e of Object.values(croquis[col] ?? {})) { const ps = [e.a, e.b, e.c].filter((q) => typeof q === 'string'), suya = esTrazo(e) && !isHidden(croquis, e) && ['lines', 'arcs', 'circles'].includes(col); for (const q of suya ? ps : [...ps, ...(e.pts ?? [])]) (suya ? va : usa).add(q); }
+  return Object.entries(croquis.pts).filter(([id, p]) => va.has(id) || (!usa.has(id) && !p.de3d && !isHidden(croquis, p))).map(([id, p]) => [id, o.map((c, i) => c + k * (p.x * x[i] + p.y * y[i]))]);
 }

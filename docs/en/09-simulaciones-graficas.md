@@ -1,4 +1,4 @@
-<!-- es: 18a3186313 -->
+<!-- es: 4b72bf6ee1 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -392,6 +392,26 @@ It joins, subtracts, intersects and splits like an extrusion, for example to tur
 
 A later sketch shows the outline of the part seen from the side, and its circles seen from the front. The outline of a curved piece of the profile, such as an arc, does not appear for now.
 
+### 3D fill
+
+**3D fill…** ![3D fill](../icons/surface3d.svg) makes a surface in a closed outline. The outline can be flat, tilted or warped, and its lines can be in sketches on different planes.
+
+1. Draw the borders in one or more sketches. Their ends must touch in space.
+2. In the **3D** button, tap **3D fill…**. The window shows every sketch with its points.
+3. Tap a line. The outline follows itself through the sketches. If an end has more than one way to go, tap the missing lines too.
+4. Press **Apply**.
+
+You can also tap the corners one by one, or mix points and lines. Between two that do not touch, the fill adds a straight side, shown dashed. So four points of two sketches already give a warped surface. With points, tap them in the order of the outline.
+
+- A flat outline gives a flat face. With four sides, two opposite ones straight, it gives the ruled surface between the other two. Otherwise, a smooth surface through all the borders.
+- The surface follows its sketches and the dimensions of the sheet. If a closed outline opens when a dimension changes, the window warns you.
+- In the tree it appears as `Sup1`. Its faces and borders have names, such as `$Superficie.Sup1.C1.area=$`.
+- The borders are lines, arcs and circles of the sketches. Edges of a part cannot be tapped yet: use the points of its sketch.
+
+**Between outlines** makes the surface that goes from one outline to another with straight lines, such as a hopper or the transition from a square duct to a round one. Tap the outlines in order. The first or the last can be a point, for a pyramid or a cone. If they are closed, **Create solid** caps them.
+
+To close a solid with several fills, make the first one as **New part** and join the others with **Join to a part**. In the last one, tick **Create solid**. If a border is open, the window tells you how many are missing.
+
 ### Join, subtract and intersect
 
 In the extrusion or revolution panel, **Operation** appears once there is a part and says what to do:
@@ -444,7 +464,7 @@ It stays in the tree as an operation. To separate them again, delete it. Two fac
 
 Faces and edges come from the part: you can look at them, name them and use them in formulas, but not move or delete them. One tap chooses the one under your finger and another opens its box, with its area or length, its name, **Edit part** and, on a flat face, **Draw here**.
 
-Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, `Rev`, a revolution, `Div`, a split, `Red`, a fillet, and `Cha`, a chamfer. They work in formulas, after the name of the part:
+Every face and edge has an automatic name, made of the operation that created it and a number: `Ext1.C3` is face 3 of the first extrusion and `Ext2.A1`, an edge of the second. The letters are the same in both languages: `C` for a face, `A` for an edge and `R` for a region. `Ext` is an extrusion, also one that removes material, `Rev`, a revolution, `Sup`, a fill, `Div`, a split, `Red`, a fillet, and `Cha`, a chamfer. They work in formulas, after the name of the part:
 
 | Formula | What it gives |
 |---|---|

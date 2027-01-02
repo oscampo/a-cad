@@ -178,7 +178,15 @@ export function construye(OC, g, receta) {
     // viene: de qué cara de cada cuerpo sale, [cuerpo, cara]
     const pares = [A, ...Bs].flatMap((c, i) => c.caras.flatMap(({ f, de }, j) => queda(f).map((q) => [q, de, `${i} ${j}`])));
     const marcas = [A, ...Bs].flatMap((c) => c.marcas).flatMap(([e, n]) => queda(e).map((q) => [q, n])), r = { dim, marcas, ...reune(forma, pares) };
-    return (p.junta && juntas(r, pares)) || r;
+    const fin = (p.junta && juntas(r, pares)) || r; return p.cierra ? macizo(fin) : fin;
+  }
+  // Unas superficies que encierran un volumen, como sólido. Cada arista debe estar en dos caras
+  function macizo(c) {
+    const cose = g(new OC.BRepBuilderAPI_Sewing(1e-4, true, true, true, false)); for (const { f } of c.caras) cose.Add(f); cose.Perform(g(new OC.Message_ProgressRange()));
+    const libres = cose.NbFreeEdges(), s = g(cose.SewedShape()), cs = libres ? [] : sub(s, 'SHELL'); if (libres) throw Error(libres === 1 ? 'Para un sólido, las superficies deben cerrar del todo: queda un borde abierto.' : `Para un sólido, las superficies deben cerrar del todo: quedan ${libres} bordes abiertos.`);
+    if (cs.length !== 1) throw Error('Para un sólido, las superficies deben formar un solo cuerpo cerrado.');
+    let forma = g(g(new OC.BRepBuilderAPI_MakeSolid(g(OC.TopoDS.Shell(cs[0])))).Solid()); if (volumen(OC, g, forma) < 0) forma = g(forma.Reversed()); if (!sano(forma) || !(volumen(OC, g, forma) > 1e-9)) throw Error('El resultado de esta operación no es una pieza válida.');
+    const de = (x) => (cose.IsModifiedSubShape(x) ? g(cose.ModifiedSubShape(x)) : x); return { dim: 3, marcas: c.marcas.map(([e, n]) => [de(e), n]), ...reune(forma, c.caras.map(({ f, de: d }) => [de(f), d])) };
   }
 
   // Parte A con los elementos de T, sin quitar ni agregar nada
@@ -330,6 +338,44 @@ export function construye(OC, g, receta) {
     } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; return null; }
   }
 
+  // Un relleno en el espacio. p.grupos, en orden: { punto: [x, y, z] } o { lineas: [[a, b, m?], …], cerrada } (m: un punto de un arco) o { circulo: [c, r, n, x] }.
+  // Son un solo contorno: lo que no se toca se une con una recta, y adentro va una cara plana, la reglada si hay cuatro lados y dos opuestos son rectos, o la más lisa que pase por
+  // todos. Con p.entre son varios contornos, y la superficie va de uno al siguiente con rectas; con p.solido, tapada. Caras: t1, t2…, base y top; bordes libres: b1, b2…
+  function tiende(p) {
+    const no = (m) => { throw Error(m); }, gs = [...p.grupos];
+    const recta = ([a, b, m]) => !m, arista = ([a, b, m]) => { const mk = g(m ? new OC.BRepBuilderAPI_MakeEdge(g(g(new OC.GC_MakeArcOfCircle(P(a), P(m), P(b))).Value())) : new OC.BRepBuilderAPI_MakeEdge(P(a), P(b))); return mk.IsDone() ? g(mk.Edge()) : no('Uno de los bordes de la superficie no se pudo construir.'); };
+    const hilo = (es) => { const w = g(new OC.BRepBuilderAPI_MakeWire()); for (const e of es) { w.Add(e); if (!w.IsDone()) no('Los bordes de la superficie no forman una cadena.'); } return g(w.Wire()); };
+    const hiloDe = (q) => (q.circulo ? hilo([g(g(new OC.BRepBuilderAPI_MakeEdge(g(new OC.gp_Circ(g(new OC.gp_Ax2(P(q.circulo[0]), D(q.circulo[2]), D(q.circulo[3]))), q.circulo[1])))).Edge())]) : hilo(q.lineas.map(arista)));
+    const plana = (w) => { const mf = g(new OC.BRepBuilderAPI_MakeFace(w, true)); if (!mf.IsDone()) return null; return sano(g(mf.Face())) ? g(mf.Face()) : no('Los bordes de la superficie se cruzan. Tócalos en orden, uno tras otro.'); };
+    const fin = (forma, pares, dim) => {
+      if (!sano(forma) || !(dim === 3 ? volumen(OC, g, forma) > 0 : area(OC, g, forma) > 1e-9)) no('Con estos bordes no sale una superficie válida.');
+      const r = reune(forma, pares), veces = [], marcas = []; for (const c of r.caras) for (const e of sub(c.f, 'EDGE')) { const q = veces.find((x) => x.e.IsSame(e)); if (q) q.n++; else veces.push({ e, n: 1 }); }
+      if (dim === 2) veces.filter((q) => q.n === 1 && largoDe(q.e) > MIN).forEach(({ e }, i) => marcas.push([e, `${p.id}.b${i + 1}`])); return { dim, marcas, paso: p, ...r };
+    };
+    const pega = malBordes(gs, p.entre, p.solido); if (pega) no(pega);
+    if (!p.entre && esCerrada(gs[0])) { const f = plana(hiloDe(gs[0])) ?? no('Este contorno no se puede rellenar.'); return fin(f, [[f, [`${p.id}.t1`]]], 2); }
+    if (p.entre) {
+      const ts = g(new OC.BRepOffsetAPI_ThruSections(!!p.solido, true, 1e-6));
+      let A = null; gs.forEach((q, i) => { if (q.punto || esCerrada(q)) return; const l = A ? aLaPar(A, q.lineas) : q.lineas; gs[i] = { lineas: l }; A = l; });
+      for (const q of gs) if (q.punto) ts.AddVertex(g(g(new OC.BRepBuilderAPI_MakeVertex(P(q.punto))).Vertex())); else ts.AddWire(hiloDe(q));
+      ts.CheckCompatibility(true); try { ts.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; no('Estos contornos no se pudieron unir.'); } if (!ts.IsDone()) no('Estos contornos no se pudieron unir.');
+      let forma = g(ts.Shape()); if (p.solido && volumen(OC, g, forma) < 0) forma = g(forma.Reversed());
+      const tapas = p.solido ? [['base', ts.FirstShape()], ['top', ts.LastShape()]].flatMap(([n, f]) => { g(f); return f.IsNull() || f.ShapeType() !== OC.TopAbs_ShapeEnum.TopAbs_FACE ? [] : [[f, [`${p.id}.${n}`]]]; }) : [];
+      let n = 0; return fin(forma, [...tapas, ...caras(forma).filter((f) => !tapas.some(([t]) => t.IsSame(f))).map((f) => [f, [`${p.id}.t${++n}`]])], p.solido ? 3 : 2);
+    }
+    // un solo contorno
+    const lados = recorrido(gs).map((l) => l.slice(0, 3)).map(([a, b, m]) => (m ? [a, b, m] : [a, b]));
+    const N = lados.length; let cara = plana(hilo(lados.map(arista)));
+    if (!cara && N === 4) for (const k of [0, 1]) if (!cara && recta(lados[k + 1]) && recta(lados[(k + 3) % 4])) { // la reglada entre los otros dos
+      const ts = g(new OC.BRepOffsetAPI_ThruSections(false, true, 1e-6)); ts.AddWire(hilo([arista(lados[k])])); ts.AddWire(hilo([arista(vuelta(lados[k + 2]))])); ts.CheckCompatibility(false); ts.Build(g(new OC.Message_ProgressRange())); if (ts.IsDone()) cara = caras(g(ts.Shape()))[0];
+    }
+    if (!cara) {
+      const mf = g(new OC.BRepOffsetAPI_MakeFilling(3, 15, 2, false, 1e-5, 1e-4, 1e-2, 0.1, 8, 9)); for (const x of lados) mf.Add(arista(x), OC.GeomAbs_Shape.GeomAbs_C0, true);
+      try { mf.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; no('No se pudo tender una superficie entre estos bordes.'); } if (!mf.IsDone()) no('No se pudo tender una superficie entre estos bordes.'); cara = caras(g(mf.Shape()))[0];
+    }
+    return fin(cara, [[cara, [`${p.id}.t1`]]], 2);
+  }
+
   function juntaCaras(p) {
     const A = dame(p.a), son = (c) => p.caras.some((id) => c.de.has(id)); if (p.caras.some((id) => !A.caras.some((c) => c.de.has(id)))) throw Error('Una de las caras que se unen ya no está en la pieza.');
     const r = juntas(A, A.caras.map((c, j) => [c.f, c.de, `0 ${j}`]), ([i, j]) => !(son(A.caras[i]) && son(A.caras[j])));
@@ -395,13 +441,45 @@ export function construye(OC, g, receta) {
   for (const p of receta.pasos) {
     try {
       if (cuerpos.has(p.id)) throw Error(`El paso «${p.id}» está repetido.`);
-      cuerpos.set(p.id, p.op === 'extruir' || p.op === 'girar' ? barre(p) : p.op === 'dividir' ? divide(p) : p.op === 'juntar' ? juntaCaras(p) : p.op === 'redondear' || p.op === 'achaflanar' ? suaviza(p) : booleana(p));
+      cuerpos.set(p.id, p.op === 'extruir' || p.op === 'girar' ? barre(p) : p.op === 'dividir' ? divide(p) : p.op === 'juntar' ? juntaCaras(p) : p.op === 'redondear' || p.op === 'achaflanar' ? suaviza(p) : p.op === 'superficie' ? tiende(p) : booleana(p));
     } catch (e) {
       if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) throw e; // el núcleo quedó dañado: no es culpa de la pieza
       throw Object.assign(Error(e instanceof Error ? e.message : 'El núcleo no pudo con este paso.'), { paso: p.id }); // lo que no es Error viene de C++
     }
   }
   return cuerpos;
+}
+
+// ---- los bordes de una superficie, sin el núcleo: también los usa la vista, para mostrar por dónde va el contorno
+const lejos = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), vuelta = ([a, b, ...m]) => [b, a, ...m], alReves = (l) => [...l].reverse().map(vuelta);
+// La segunda de dos cadenas abiertas, recorrida hacia el mismo lado que la primera
+function aLaPar(A, B) { const i = (l) => l[0][0], f = (l) => l.at(-1)[1]; return lejos(i(A), i(B)) + lejos(f(A), f(B)) <= lejos(i(A), f(B)) + lejos(f(A), i(B)) + 1e-9 ? B : alReves(B); }
+const esCerrada = (q) => !!(q.cerrada || q.circulo);
+// Si cada cadena empieza donde termina otra, el orden en que se tocaron no importa
+function enOrden(gs) {
+  if (gs.length < 3 || gs.some((q) => !q.lineas)) return gs; const [a, ...queda] = gs, out = [a]; let x = a.lineas.at(-1)[1];
+  while (queda.length) { const i = queda.findIndex((q) => lejos(q.lineas[0][0], x) < 1e-5 || lejos(q.lineas.at(-1)[1], x) < 1e-5); if (i < 0) return gs; const [q] = queda.splice(i, 1); out.push(q); x = lejos(q.lineas[0][0], x) < 1e-5 ? q.lineas.at(-1)[1] : q.lineas[0][0]; }
+  return lejos(x, a.lineas[0][0]) < 1e-5 ? out : gs;
+}
+// Puntos y cadenas abiertas como un solo contorno: cada una se recorre hacia la que sigue, y lo que no se toca se une con una recta: [a, b, m, true]
+export function recorrido(gs) {
+  gs = enOrden(gs);
+  const ini = (q) => q.punto ?? q.lineas[0][0], ult = (q) => q.punto ?? q.lineas.at(-1)[1], gira = (q) => (q.punto ? q : { lineas: alReves(q.lineas) }), cerca = (x, q) => Math.min(lejos(x, ini(q)), lejos(x, ult(q))), sig = gs[1 % gs.length];
+  const l = [cerca(ult(gs[0]), sig) <= cerca(ini(gs[0]), sig) + 1e-9 ? gs[0] : gira(gs[0])]; for (const q of gs.slice(1)) { const x = ult(l.at(-1)); l.push(lejos(x, ini(q)) <= lejos(x, ult(q)) ? q : gira(q)); }
+  return l.flatMap((q, i) => { const a = ult(q), b = ini(l[(i + 1) % l.length]); return [...(q.lineas ?? []), ...(lejos(a, b) < 1e-5 ? [] : [[a, b, undefined, true]])]; });
+}
+// Por qué unos bordes no pueden dar una superficie, o null
+export function malBordes(gs, entre = false, solido = false) {
+  const nc = gs.filter(esCerrada).length;
+  if (solido && !(entre && nc)) return 'Para un sólido, une contornos cerrados.';
+  if (!entre) { if (nc) return gs.length > 1 ? 'El contorno ya está cerrado. Para llegar de un contorno a otro, elige «Entre contornos».' : null; const l = gs.length ? recorrido(gs) : []; return l.length > 2 || (l.length === 2 && l.some((x) => x[2])) ? null : 'El relleno necesita un contorno de al menos tres lados.'; }
+  if (gs.length < 2) return 'Elige al menos dos contornos.'; if (gs.some((q, i) => q.punto && i > 0 && i < gs.length - 1) || gs.every((q) => q.punto)) return 'Un punto solo puede ser el primero o el último.';
+  return nc && nc < gs.filter((q) => !q.punto).length ? 'Un contorno cerrado no se une con uno abierto.' : null;
+}
+// Las rectas que pone la superficie entre esos bordes, para mostrarlas
+export function puentes(gs, entre = false) {
+  if (!entre) return gs.length < 2 || gs.some(esCerrada) ? [] : recorrido(gs).filter((l) => l[3]).map(([a, b]) => [a, b]);
+  const out = []; let A = null; for (const q of gs) { if (esCerrada(q)) return []; const B = q.punto ? [[q.punto, q.punto]] : A ? aLaPar(A, q.lineas) : q.lineas; if (A) out.push([A[0][0], B[0][0]], [A.at(-1)[1], B.at(-1)[1]]); A = B; } return out;
 }
 
 export function area(OC, g, forma) { const q = g(new OC.GProp_GProps()); OC.BRepGProp.SurfaceProperties(forma, q, false, false); return q.Mass(); }

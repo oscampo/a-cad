@@ -550,6 +550,19 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
   <p id="x3Da" class="hint"></p><p class="hint" id="x3Nota" translate="no"></p>
   <div class="opFin"><p id="x3Err" class="hint opErr" role="alert"></p><div class="actions"><button id="x3Del" type="button">Eliminar</button><button id="x3No" type="button">Cancelar</button><button id="x3Ok" type="submit" class="primary">Aplicar</button></div></div>
 </form>
+<form id="opSup" hidden>
+  <h3><span id="suTit">Relleno 3D</span> <small id="suDe" class="hint" translate="no"></small></h3>
+  <div class="row"><label for="suTipo">Superficie</label><select id="suTipo"><option value="">Un contorno</option><option value="1">Entre contornos</option></select></div>
+  <b class="opT" id="suItT" translate="no"></b><div id="suIt"></div><p id="suAyuda" class="hint" translate="no"></p>
+  <label class="opC"><input type="checkbox" id="suCad" checked> Seguir el contorno de una línea</label>
+  <div class="row" id="suOpF"><label for="suOp">Operación</label><select id="suOp"><option value="new">Pieza nueva</option><option value="join">Unir a una pieza</option><option value="cut">Restar de una pieza</option><option value="common">Intersecar con una pieza</option></select></div>
+  <div class="row" id="suEnF"><label for="suEn">Pieza</label><select id="suEn" translate="no"></select></div>
+  <div class="row" id="suNameF"><label for="suName">Nombre</label><input id="suName" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="row" id="suRotF"><label for="suRot">Nombre de la operación</label><input id="suRot" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <label class="opC"><input type="checkbox" id="suSol"> Crear sólido</label><p id="suSolN" class="hint" translate="no"></p>
+  <p id="suDa" class="hint" translate="no"></p>
+  <div class="opFin"><p id="suErr" class="hint opErr" role="alert"></p><div class="actions"><button id="suDel" type="button">Eliminar</button><button id="suNo" type="button">Cancelar</button><button id="suOk" type="submit" class="primary">Aplicar</button></div></div>
+</form>
 <form id="opRed" hidden>
   <h3 id="rdTit" translate="no">Redondeo</h3>
   <b class="opT">Aristas</b><div id="rdAr"></div><p id="rdSin" class="hint">Toca las aristas en la ventana 3D. Otro toque quita una.</p>
@@ -663,7 +676,7 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
 </main>
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
-  <button id="extr3d"></button><button id="rev3d"></button><button id="redo3d"></button><button id="cha3d"></button>
+  <button id="extr3d"></button><button id="rev3d"></button><button id="sup3d"></button><button id="redo3d"></button><button id="cha3d"></button>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
   <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fExport"></button>
   <input type="file" id="fileIn">
