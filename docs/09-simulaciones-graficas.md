@@ -404,7 +404,7 @@ En un croquis posterior, visto de lado, aparece el contorno de la pieza, y de fr
 
 También puedes tocar las esquinas una por una, o mezclar puntos y líneas. Entre dos que no se tocan, el relleno pone un lado recto, que se ve punteado. Así, con cuatro puntos de dos croquis ya hay una superficie alabeada. Con puntos, tócalos en el orden del contorno.
 
-- Un contorno plano da una cara plana. Con cuatro lados, dos opuestos rectos, da la superficie reglada entre los otros dos. En los demás casos, una superficie lisa que pasa por todos los bordes.
+- Un contorno plano da una cara plana. Con cuatro lados, dos opuestos rectos, da la superficie reglada entre los otros dos. En los demás casos, una superficie lisa que pasa por todos los bordes. Unos bordes curvos admiten muchas superficies: si la que sale no es la que buscas, agrega un borde intermedio y haz dos rellenos.
 - La superficie sigue a sus croquis y a las medidas de la hoja. Si un contorno cerrado se abre al cambiar una medida, la ventana avisa.
 - En el árbol queda como `Sup1`. Sus caras y sus bordes tienen nombre, como `$Superficie.Sup1.C1.area=$`.
 - Las **aristas de las piezas** también sirven de borde, incluso las que hizo un corte y no están en ningún croquis. Si falta una cara entre varias superficies, un toque en un borde del hueco encuentra el contorno completo.

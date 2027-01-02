@@ -3086,6 +3086,7 @@ export const EN = {
   "Elige al menos dos contornos.": "Choose at least two outlines.",
   "Un punto solo puede ser el primero o el último.": "A point can only be the first or the last.",
   "Un contorno cerrado no se une con uno abierto.": "A closed outline does not join to an open one.",
+  "No se pudo tender una superficie lisa entre estos bordes. Agrega un borde intermedio y haz dos rellenos.": "No smooth surface could be fitted between these borders. Add a border in between and make two fills.",
   "Este contorno no se puede rellenar.": "This outline cannot be filled.",
   "Con estos bordes no sale una superficie válida.": "These borders do not give a valid surface.",
   "{0} · Unir · Relleno 3D": "{0} · Join · 3D fill",

@@ -414,18 +414,32 @@ export function construye(OC, g, receta) {
     // un solo contorno
     const lados = (entero ? gs[0].lineas : recorrido(gs)).map((l) => l.slice(0, 3)).map(([a, b, m]) => (m ? [a, b, m] : [a, b]));
     const N = lados.length; let cara = entero ? null : plana(hilo(lados.map(arista)));
-    if (!cara && N === 4) for (const k of [0, 1]) if (!cara && recta(lados[k + 1]) && recta(lados[(k + 3) % 4])) { // la reglada entre los otros dos
+    const M = !cara && (N === 3 || N === 4) ? malla(lados.map(arista).map(pareja)) : null, lisa = M && !M.pliegue; // con tres o cuatro lados
+    if (lisa && N === 4) for (const k of [0, 1]) if (!cara && recta(lados[k + 1]) && recta(lados[(k + 3) % 4])) { // la reglada entre los otros dos
       const ts = g(new OC.BRepOffsetAPI_ThruSections(false, true, 1e-6)); ts.AddWire(hilo([arista(lados[k])])); ts.AddWire(hilo([arista(vuelta(lados[k + 2]))])); ts.CheckCompatibility(false); ts.Build(g(new OC.Message_ProgressRange())); if (ts.IsDone()) cara = caras(g(ts.Shape()))[0];
+    }
+    if (!cara && lisa) {
+      const n = M.g.length, ps = g(new OC.NCollection_Array2_gp_Pnt(1, n, 1, n)), q = g(new OC.GeomAPI_PointsToBSplineSurface()); M.g.forEach((l, i) => l.forEach((p, j) => ps.SetValue(i + 1, j + 1, P(p))));
+      q.Interpolate(ps, false); const mk = q.IsDone() && g(new OC.BRepBuilderAPI_MakeFace(g(q.Surface()), hilo(lados.map(arista)), true));
+      if (mk && mk.IsDone()) { const x = g(new OC.ShapeFix_Face(g(mk.Face()))); x.SetPrecision(1e-5); x.Perform(g(new OC.Message_ProgressRange())); cara = g(x.Face()); if (!sano(cara)) cara = null; } // con sus bordes exactos, no los de la malla: así coincide con las caras vecinas
     }
     if (!cara) {
       const mf = g(new OC.BRepOffsetAPI_MakeFilling(3, 15, 2, false, 1e-5, 1e-4, 1e-2, 0.1, 8, 9)); for (const x of lados) mf.Add(arista(x), OC.GeomAbs_Shape.GeomAbs_C0, true);
       try { mf.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; no('No se pudo tender una superficie entre estos bordes.'); } if (!mf.IsDone()) no('No se pudo tender una superficie entre estos bordes.'); cara = caras(g(mf.Shape()))[0];
+      // el núcleo a veces da por buena una superficie deforme: se nota en que no pasa por sus bordes
+      const holgura = Math.max(...sub(cara, 'EDGE').map((e) => g(OC.BRep_Tool.Tolerance(g(OC.TopoDS.Edge(e)))))); if (holgura > 1e-3 * Math.max(...lados.map(([a, b]) => lejos(a, b)))) no('No se pudo tender una superficie lisa entre estos bordes. Agrega un borde intermedio y haz dos rellenos.');
     }
     return fin(cara, [[cara, [`${p.id}.t1`]]], 2);
   }
 
   // Los extremos de una arista, en su sentido
   function puntas(e) { const c = g(new OC.BRepAdaptor_Curve(e)), P3 = (t) => { const q = g(c.Value(t)); return [q.X(), q.Y(), q.Z()]; }, l = [P3(c.FirstParameter()), P3(c.LastParameter())]; return e.Orientation() === OC.TopAbs_Orientation.TopAbs_REVERSED ? l.reverse() : l; }
+  // Una arista como función de 0 a 1, a paso parejo
+  function pareja(e) {
+    const c = g(new OC.BRepAdaptor_Curve(e)), a = c.FirstParameter(), b = c.LastParameter(), rev = e.Orientation() === OC.TopAbs_Orientation.TopAbs_REVERSED, en = (t) => { const q = c.Value(a + (b - a) * (rev ? 1 - t : t)), p = [q.X(), q.Y(), q.Z()]; q.delete(); return p; };
+    const m = 200, L = [0]; let x = en(0); for (let i = 1; i <= m; i++) { const y = en(i / m); L.push(L[i - 1] + lejos(x, y)); x = y; }
+    return (s) => { if (s <= 0 || s >= 1) return en(s <= 0 ? 0 : 1); const q = s * L[m]; let i = 1; while (L[i] < q) i++; return en((i - 1 + (q - L[i - 1]) / (L[i] - L[i - 1])) / m); };
+  }
   function deArista({ arista: id, de }) {
     const c = dame(de), ids = censo(OC, g, c).de, clave = (s) => OC.ReplicadShapeHasher.HashCode(s, HASH), es = []; for (const { f } of c.caras) for (const e of sub(f, 'EDGE')) if (ids.get(clave(e)) === id && !es.some((x) => x.IsSame(e))) es.push(g(OC.TopoDS.Edge(e)));
     if (!es.length) throw Error('Una arista de este contorno ya no está en su pieza. Elige los bordes otra vez.');
@@ -508,6 +522,37 @@ export function construye(OC, g, receta) {
   return cuerpos;
 }
 
+// ---- la superficie lisa entre tres o cuatro bordes seguidos, cada uno una función de 0 a 1. Da una malla cuadrada de puntos, g. Con tres, un lado de la malla es el punto donde se tocan el primero y
+// el último, y cuenta como un triángulo: así no importa por cuál se empieza. Es la de Coons, que reparte entre los bordes lo que se separan: un cilindro sale exacto. Si con ella se dobla, la armónica,
+// donde cada punto equilibra a sus vecinos, como una película de jabón: nunca se infla, pero es más plana. pliegue: también se dobla.
+// El MakeFilling del núcleo proyecta los bordes en un plano: falla si ahí se cruzan o dejan un ángulo de cero, y suele inflarse
+export function malla(bs) {
+  const tri = bs.length === 3, K = tri ? Math.tan(Math.PI / 6) : 0, it = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  // tantos puntos como pidan los bordes para quedar a menos de una cienmilésima
+  let N = 32; const falta = (f) => { let e = 0; const p = [...Array(N + 1)].map((_, i) => f(i / N)); for (let i = 1; i < N - 1; i++) e = Math.max(e, lejos(f((i + 0.5) / N), p[i].map((x, c) => (9 * (x + p[i + 1][c]) - p[i - 1][c] - p[i + 2][c]) / 16))); return e > 3e-5; }; while (N < 128 && bs.some(falta)) N *= 2;
+  const R = [...Array(N + 1).keys()], B = bs.map((f) => R.map((i) => f(i / N)));
+  // desde el punto A: el lado que sale de él (k), el que llega y el opuesto. b y c: el peso de los otros dos puntos
+  const cono = (k, b, c) => { const r = b + c, u = r ? c / r : 0, o = bs[(k + 1) % 3], l = it(o(0), o(1), u), m = it(bs[k](r), bs[(k + 2) % 3](1 - r), u); return o(u).map((x, i) => m[i] + r * (x - l[i])); };
+  const punto = (i, j) => {
+    const u = i / N, r = j / N; if (tri) { const c = u * r, b = r - c, a = 1 - r, p = [cono(0, b, c), cono(1, c, a), cono(2, a, b)]; return p[0].map((x, q) => (x + p[1][q] + p[2][q]) / 3); }
+    const a = it(B[0][j], B[2][N - j], u), b = it(B[3][N - i], B[1][i], r), c = it(it(B[0][0], B[3][0], u), it(B[1][0], B[1][N], u), r); return a.map((x, q) => x + b[q] - c[q]);
+  };
+  const g = R.map((i) => R.map((j) => (!j ? (tri ? B[0][0] : B[3][N - i]) : j === N ? B[1][i] : !i ? B[0][j] : i === N ? B[2][N - j] : punto(i, j))));
+  // dos cuadros vecinos no pueden quedar casi de canto
+  const dobla = () => {
+    const nor = (i, j) => { const a = g[i + 1][j + 1].map((x, c) => x - g[i][j][c]), b = g[i + 1][j].map((x, c) => x - g[i][j + 1][c]), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n); return n.map((x) => x / l); };
+    const S = R.slice(0, N), n = S.map((i) => S.map((j) => nor(i, j))), mal = (a, b) => !(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.7); return S.some((i) => S.some((j) => (i + 1 < N && mal(n[i][j], n[i + 1][j])) || (j + 1 < N && mal(n[i][j], n[i][j + 1]))));
+  };
+  if (!dobla()) return { g, pliegue: false };
+  const tam = Math.max(...B.flat().map((p) => lejos(p, B[0][0]))), w = 1.94 / (1 + Math.sin(Math.PI / N)); let d = Infinity; for (let v = 0; v < 2000 && d > 1e-8 * tam; v++) {
+    d = 0; for (let j = 1; j < N; j++) for (let i = 1; i < N; i++) { // la suma de las segundas derivadas, cero: en el triángulo, con y/x y x como coordenadas
+      const s = (2 * i / N - 1) * K, H = tri ? 2 * K / N : 1, b = tri ? (1 + s * s) / (j * j * H * H) : 1, e = tri ? s / (j * j * H) : 0, m = tri ? -s / (2 * j * H) : 0, o = g[i], p = g[i + 1], q = g[i - 1];
+      for (let c = 0; c < 3; c++) { const x = ((o[j + 1][c] + o[j - 1][c] + b * (p[j][c] + q[j][c]) + e * (p[j][c] - q[j][c]) + m * (p[j + 1][c] - q[j + 1][c] - p[j - 1][c] + q[j - 1][c])) / (2 + 2 * b) - o[j][c]) * w; o[j][c] += x; d = Math.max(d, Math.abs(x)); }
+    }
+  }
+  return { g, pliegue: dobla() };
+}
+
 // ---- los bordes de una superficie, sin el núcleo: también los usa la vista, para mostrar por dónde va el contorno
 const lejos = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), vuelta = ([a, b, ...m]) => [b, a, ...m], alReves = (l) => [...l].reverse().map(vuelta);
 // La segunda de dos cadenas abiertas, recorrida hacia el mismo lado que la primera
@@ -541,7 +586,7 @@ export function malBordes(gs, entre = false, solido = false) {
 }
 // Las rectas que pone la superficie entre esos bordes, para mostrarlas
 export function puentes(gs, entre = false) {
-  if (!entre) return gs.length < 2 || gs.some(esCerrada) ? [] : recorrido(gs).filter((l) => l[3]).map(([a, b]) => [a, b]);
+  if (!entre) return !gs.length || gs.some(esCerrada) ? [] : recorrido(gs).filter((l) => l[3]).map(([a, b]) => [a, b]);
   const out = []; let A = null; for (const q of gs) { if (esCerrada(q)) return []; const B = q.punto ? [[q.punto, q.punto]] : A ? aLaPar(A, q.lineas) : q.lineas; if (A) out.push([A[0][0], B[0][0]], [A.at(-1)[1], B.at(-1)[1]]); A = B; } return out;
 }
 

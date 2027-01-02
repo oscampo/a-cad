@@ -1,4 +1,4 @@
-<!-- es: 8e42bd9231 -->
+<!-- es: d98813b0c0 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -405,7 +405,7 @@ A later sketch shows the outline of the part seen from the side, and its circles
 
 You can also tap the corners one by one, or mix points and lines. Between two that do not touch, the fill adds a straight side, shown dashed. So four points of two sketches already give a warped surface. With points, tap them in the order of the outline.
 
-- A flat outline gives a flat face. With four sides, two opposite ones straight, it gives the ruled surface between the other two. Otherwise, a smooth surface through all the borders.
+- A flat outline gives a flat face. With four sides, two opposite ones straight, it gives the ruled surface between the other two. Otherwise, a smooth surface through all the borders. Curved borders allow many surfaces: if the one you get is not what you want, add a border in between and make two fills.
 - The surface follows its sketches and the dimensions of the sheet. If a closed outline opens when a dimension changes, the window warns you.
 - In the tree it appears as `Sup1`. Its faces and borders have names, such as `$Superficie.Sup1.C1.area=$`.
 - The **edges of parts** also work as borders, even those made by a cut that are not in any sketch. If one face is missing among several surfaces, one tap on a border of the gap finds the whole outline.

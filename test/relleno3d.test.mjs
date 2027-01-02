@@ -4,9 +4,9 @@ import iniciar from 'replicad-opencascadejs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
 import { textVars, sigueNombres3d, cambiaMedidas3d, renameTextVar } from '../src/params.js';
 import { initSolver } from '../src/solver.js';
-import { agregaVentana3d, agregaExtrusion, agregaJunta, recorta3d, previaRecorte3d, ultimo3d, previaBordes3d, dependen3d, noRecorta3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
+import { bordes3d, agregaVentana3d, agregaExtrusion, agregaJunta, recorta3d, previaRecorte3d, ultimo3d, previaBordes3d, dependen3d, noRecorta3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
 import { agregaCroquis, bucleDe, curvasDe, poneCroquis, puntosDe } from '../src/croquis3d.js';
-import { resuelve, puentes } from '../src/solido.js';
+import { resuelve, puentes, malla } from '../src/solido.js';
 await initSolver?.();
 const OC = await iniciar(), cerca = (a, b, m, e = 1e-6) => assert.ok(Math.abs(a - b) < e * Math.max(1, Math.abs(b)), `${m}: ${a} ≠ ${b}`);
 const nueva = () => { const d = newDoc(), v = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }); return { d, M: d.models3d[d.windows3d[v].model] }; };
@@ -94,6 +94,21 @@ const recorta = (H, bodies, ts, keep = false) => recorta3d(H.M, bodies, { keep, 
   const H = hace(); corta(H, [[10, -5], [20, 10]]); rompe(H, /de borde a borde/);
   const J = hace(); corta(J, [[10, -5], [20, 55]]); const t = traza(J, 'superior', '90', [[0, 0], [40, 0], [40, 30]], true); rell(J, [t.todo], { op: 'join' }); assert.equal(mide(J).nCaras, 3);
   const X = traza(J, 'superior', '100', [[0, 0], [40, 0], [40, 30]], true); rell(J, [X.todo], { body: 'X' }); const c = traza(J, 'superior', '-5', [[20, -5], [20, 55]]); agregaExtrusion(J.M, { body: 'X', sketch: c.s, region: { lines: c.ls }, from: '0', to: '200', op: 'split' }); const aX = mide(J, 'X').nCaras, aS = mide(J).nCaras; recorta3d(J.M, ['S', 'X'], { keep: true, parts: [], vista: true }); assert.ok(mide(J).nCaras >= aX + aS, 'las dos pueden traer divisiones');
+}
+{ // tres y cuatro bordes curvos: la superficie pasa por ellos, no se infla ni se dobla, y da igual por cuál se empiece
+  const arco = (T, c, a, b) => { const [C, A, B] = [c, a, b].map(([x, y]) => addPoint(T.c, x, y)), id = nextId(T.c, 'a'); T.c.arcs[id] = { c: C, a: A, b: B, r: Math.hypot(a[0] - c[0], a[1] - c[1]) }; return { s: T.s, lines: [id] }; };
+  // dos arcos en planos perpendiculares y la recta que los une. De frente, los arcos llegan a la recta con ángulo cero, y el relleno del núcleo fallaba o salía 70 veces más grande
+  const H = nueva(), a = arco(traza(H, 'frontal', '0', []), [70, 0], [70, 70], [0, 0]), T = traza(H, 'lateral', '70', []), z = croquis3d(H.d, H.M, H.M.steps.at(-1), {}).plano.x?.[2] ?? 1, b = arco(T, [0, 140], ...(z > 0 ? [[0, 70], [70, 140]] : [[-70, 140], [0, 70]]));
+  const id = rell(H, [a, b]), r = mide(H); assert.equal(r.nCaras, 1); assert.equal(Object.keys(r.partes.aristas).length, 3); assert.ok(r.area > 3700 && r.area < 4100, `tres lados: ${r.area}`); H.M.steps.find((p) => p.id === id).items = [b, a]; cerca(mide(H).area, r.area, 'otro orden', 1e-5);
+  assert.equal(puentes(bordes3d(H.d, H.M, [a], {})).length, 1, 'un arco solo no está cerrado'); assert.equal(puentes(bordes3d(H.d, H.M, [a, b], {})).length, 1);
+  // un octavo de esfera con sus tres cuartos de círculo planos cierra un sólido
+  const R = 30, O = nueva(), P = { frontal: traza(O, 'frontal', '0', []), lateral: traza(O, 'lateral', '0', []), superior: traza(O, 'superior', '0', []) }, its = Object.entries(P).map(([n, T]) => { const pl = croquis3d(O.d, O.M, O.M.steps.find((p) => p.id === T.s), {}).plano; return [n, T, pl]; });
+  const lleva = ([, T, pl], p) => { const x = pl.x, y = pl.y; return [p[0] * x[0] + p[1] * x[1] + p[2] * x[2], p[0] * y[0] + p[1] * y[1] + p[2] * y[2]]; }, ejes = { frontal: [[R, 0, 0], [0, R, 0]], lateral: [[0, R, 0], [0, 0, R]], superior: [[0, 0, R], [R, 0, 0]] };
+  const arcos = its.map((q) => { const [u, v] = ejes[q[0]].map((p) => lleva(q, p)), giro = u[0] * v[1] - u[1] * v[0] > 0; return arco(q[1], [0, 0], ...(giro ? [u, v] : [v, u])); });
+  rell(O, arcos, { body: 'Oct', cerrado: true }); arcos.forEach((q, i) => { const [, T] = its[i], c = addPoint(T.c, 0, 0), A = T.c.arcs[q.lines[0]], l = [A.b, A.a].map((p) => { const id = nextId(T.c, 'l'); T.c.lines[id] = { a: p, b: c }; return id; }); rell(O, [{ s: T.s, lines: [...q.lines, ...l] }], { body: `T${i}`, cerrado: true }); });
+  const e = mide(O, 'Oct').area; assert.ok(Math.abs(e / (Math.PI / 2 * R * R) - 1) < 0.05, `octavo de esfera: ${e}`); const S = cierraSolido3d(O.M, ['Oct', 'T0', 'T1', 'T2']), m = mide(O, S.body); assert.equal(m.dim, 3); assert.ok(Math.abs(m.vol / (Math.PI / 6 * R ** 3) - 1) < 0.08, `volumen ${m.vol}`);
+  // la malla: un cuarto de cilindro entre dos rectas y dos arcos sale exacto
+  const q = (y, s) => (t) => { const w = (s ? 1 - t : t) * Math.PI / 2; return [50 * Math.cos(w), y, 50 * Math.sin(w)]; }, M = malla([q(0), (t) => [0, 90 * t, 50], q(90, true), (t) => [50, 90 - 90 * t, 0]]); assert.ok(!M.pliegue && M.g.flat().every(([x, , z]) => Math.abs(Math.hypot(x, z) - 50) < 1e-9));
 }
 { // un relleno con aristas de piezas: las que dejó un corte no están en ningún croquis. Con él cierran seis superficies, tres de ellas recortadas, y todo sigue a las medidas
   const H = nueva(), W = {}, alto = (k) => { H.d.texts.t1 = { pt: 'pt1', h: 5, text: `$H:${k}$` }; }; H.d.pts.pt1 = { x: 0, y: 300 }; alto(12);
