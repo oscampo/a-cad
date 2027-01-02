@@ -6,6 +6,7 @@
 //   { id, op: 'unir' | 'restar' | 'cortar', a: 'id', b: ['id', …], junta }  cortar: lo que tienen en común. junta: une las caras que quedan al mismo nivel
 //   { id, op: 'dividir', a: 'id', b: 'id' }  la extrusión o el giro b separa la pieza en regiones, que comparten la pared, y parte las caras que toca. Si no la atraviesa, solo las caras
 //   { id, op: 'recortar', a: 'id', trozos: [['s1.t1', u, v, bordes, cuántos], …], conserva }  quita esos trozos de una superficie, o deja solo esos. Ver recorta
+//     Si la pieza es un sólido dividido, los trozos son sus regiones. sola: debe quedar una. Ver recortaRegiones
 //   { id, op: 'juntar', a: 'id', caras: ['s1.l1', …] }  esas caras, en la misma superficie, pasan a ser una
 // perfil = { relleno: true, lineas: [['l1', [x, y], [x, y]], …], puntas: ['p1', …] (donde empieza cada línea y, si no cierra, donde termina la última) } o { relleno, circulo: ['c1', [x, y], r] }. Un arco lleva un cuarto dato: un punto
 // por donde pasa. Un relleno puede traer huecos: [otro perfil, …]. Un paso puede barrer varios a la vez: los demás van en mas: [otro perfil, …]
@@ -197,8 +198,23 @@ export function construye(OC, g, receta) {
   // Quita trozos de unas superficies que se cruzan o están divididas. Varios trozos de una cara se llaman igual: cada uno se reconoce por los bordes que lo rodean. Si varios tienen los mismos
   // (cuántos), por un punto suyo, [cara, u, v], donde u y v van de 0 a 1 en la cara entera, antes de partirla. Así sigue a las medidas. Si cambian los que hay, avisa en vez de adivinar.
   // mira: no quita nada y devuelve los trozos, [cara, u, v, bordes, cuántos, si sobresale, si ya estaba elegido]
+  // Las regiones de un sólido dividido: quita las elegidas, o deja solo esas. Una región se reconoce por de qué lado de cada división está: ['s4.R1,s6.R2', [centro, de 0 a 1 en la
+  // caja de la pieza], 0, sus caras, cuántas hay con ese nombre]. Si hay varias, por sus caras, y si tampoco, por su centro
+  function recortaRegiones(p, A) {
+    const no = (m) => { throw Error(m); }, rs = A.regiones; if (!rs) no('Este sólido es de una sola región. Divídelo primero con «Dividir 3D…».');
+    const b = g(new OC.Bnd_Box()); OC.BRepBndLib.Add(A.forma, b, false); const xyz = (q) => { g(q); return [q.X(), q.Y(), q.Z()]; }, m = xyz(b.CornerMin()), M = xyz(b.CornerMax());
+    const son = rs.map((r) => { const fs = sub(r.f, 'FACE'), q = g(new OC.GProp_GProps()); OC.BRepGProp.VolumeProperties(r.f, q, false, false, false); return { fs, id: [...r.de].sort().join(), caras: A.caras.filter((c) => fs.some((f) => f.IsSame(c.f))).map((c) => [...c.de][0]).sort().join(), c: xyz(q.CentreOfMass()).map((x, i) => +((x - m[i]) / (M[i] - m[i])).toFixed(6)) }; });
+    const cual = (t) => { let l = son.filter((x) => x.id === t[0]); if (l.length !== (t[4] ?? 1)) return undefined; if (l.length > 1) l = l.filter((x) => x.caras === t[3]); const d = (x) => Math.hypot(...x.c.map((q, i) => q - t[1][i])); return l.length ? son.indexOf(l.reduce((a, x) => (d(x) < d(a) ? x : a))) : undefined; };
+    const ids = (p.trozos ?? []).map(cual);
+    if (p.mira) return { ...A, trozos: A.caras.map((c) => son.flatMap((x, i) => (x.fs.some((f) => f.IsSame(c.f)) ? [[x.id, x.c, 0, x.caras, son.filter((y) => y.id === x.id).length, false, ids.includes(i)]] : []))) };
+    if (ids.includes(undefined) || new Set(ids).size !== ids.length) no('Las regiones de este recorte cambiaron. Edítalo y elígelas otra vez.');
+    const van = rs.filter((_, i) => ids.includes(i) === !!p.conserva); if (!van.length) no('Este recorte no deja nada.');
+    if (p.sola && van.length > 1) no('Este recorte dejaba una sola región y ahora quedan varias. Edítalo y elígelas otra vez.');
+    const t = g(new OC.TopoDS_Builder()), c = g(new OC.TopoDS_Compound()); if (van.length > 1) { t.MakeCompound(c); for (const r of van) t.Add(c, r.f); } const forma = van.length > 1 ? c : van[0].f; if (!sano(forma)) no('El resultado de esta operación no es una pieza válida.');
+    const fs = sub(forma, 'FACE'); return { dim: 3, marcas: [...A.marcas], ...reune(forma, A.caras.filter((x) => fs.some((f) => f.IsSame(x.f))).map((x) => [x.f, [...x.de]])), ...(van.length > 1 ? { regiones: van } : {}) };
+  }
   function recorta(p) {
-    const A = dame(p.a), no = (m) => { throw Error(m); }; if (A.dim !== 2) no('Solo se recortan superficies.');
+    const A = dame(p.a), no = (m) => { throw Error(m); }; if (A.dim === 3) return recortaRegiones(p, A);
     const entera = (id) => { for (let m; (m = /^[^.]+\.(s\d+)-(.+)$/.exec(id));) id = `${m[1]}.${m[2]}`; return id; }, son = A.caras.map((c) => entera([...c.de][0])), vistas = new Map();
     const cara = (id) => { if (!vistas.has(id)) { const f = cuerpos.get(id.split('.')[0])?.caras.find((c) => c.de.has(id))?.f; if (f) { const s = g(new OC.BRepAdaptor_Surface(g(OC.TopoDS.Face(f)), true)); vistas.set(id, { s, f, u: [s.FirstUParameter(), s.LastUParameter()], v: [s.FirstVParameter(), s.LastVParameter()] }); } } return vistas.get(id); };
     const punto = ([id, u, v]) => { const q = cara(id); if (!q) return null; const x = g(q.s.Value(q.u[0] + u * (q.u[1] - q.u[0]), q.v[0] + v * (q.v[1] - q.v[0]))); return g(g(new OC.BRepBuilderAPI_MakeVertex(x)).Vertex()); };
@@ -413,6 +429,7 @@ export function construye(OC, g, receta) {
     const no = () => { throw Error('Estas caras no se pueden unir: deben tocarse y estar en la misma superficie.'); }; if (!r) no();
     const grupo = new Set([p.caras[0]]); for (let hay = true; hay;) { hay = false; for (const c of r.caras) { const q = p.caras.filter((id) => c.de.has(id)); if (q.some((id) => grupo.has(id))) for (const id of q) if (!grupo.has(id)) { grupo.add(id); hay = true; } } } // todas, unidas entre sí
     if (grupo.size < new Set(p.caras).size) no();
+    const paso = (id) => +/^s(\d+)/.exec(id)[1]; for (const c of r.caras) if (son(c)) c.de = new Set([...c.de].sort((x, y) => paso(x) - paso(y))); // responde por el nombre de la más antigua
     return { ...r, ...(A.regiones ? { regiones: A.regiones.map((x) => ({ ...x, f: sub(r.forma, 'SOLID').find((s) => contiene(s, x.en)) ?? no() })) } : {}) };
   }
 
@@ -552,22 +569,24 @@ export function triangulos(OC, g, { forma, caras, trozos }, aristas = new Map(),
   const m = g(OC.ReplicadMeshExtractor.extract(forma, tol, ang, false)), b = OC.wasmMemory.buffer; // se pide después de extraer: la memoria pudo crecer
   const copia = (T, p, n) => new T(b, p, n).slice();
   const por = new Map(caras.map((c, i) => [OC.ReplicadShapeHasher.HashCode(c.f, HASH), [[...c.de], trozos?.[i]]])), q = copia(Int32Array, m.getFaceGroupsPtr(), m.getFaceGroupsSize()), grupos = [];
-  for (let i = 0; i < q.length; i += 3) grupos.push([q[i], q[i + 1], ...(por.get(q[i + 2]) ?? [[]])]);
+  const puestas = new Set(); // la pared entre dos regiones es de las dos, y puede venir dos veces
+  for (let i = 0; i < q.length; i += 3) { const [de, t] = por.get(q[i + 2]) ?? [[]]; if (!Array.isArray(t?.[0])) { grupos.push([q[i], q[i + 1], de, ...(t ? [t] : [])]); continue; } if (!puestas.has(q[i + 2])) for (const z of t) grupos.push([q[i], q[i + 1], de, z]); puestas.add(q[i + 2]); }
   const l = g(OC.ReplicadEdgeMeshExtractor.extract(forma, tol, ang)), b2 = OC.wasmMemory.buffer, lg = new Int32Array(b2, l.getEdgeGroupsPtr(), l.getEdgeGroupsSize()), lineas = { v: new Float32Array(b2, l.getLinesPtr(), l.getLinesSize()).slice(), grupos: [] };
   for (let i = 0; i < lg.length; i += 3) { const id = aristas.get(lg[i + 2]); if (id) lineas.grupos.push([lg[i], lg[i + 1], id, libres.has(lg[i + 2])]); }
   return { grupos, lineas, v: copia(Float32Array, m.getVerticesPtr(), m.getVerticesSize()), n: copia(Float32Array, m.getNormalsPtr(), m.getNormalsSize()), t: copia(Uint32Array, m.getTrianglesPtr(), m.getTrianglesSize()) };
 }
 
-// Qué caras vecinas están en la misma superficie: las que «Unir caras» puede juntar. Pares de ids
+// Qué caras vecinas están en la misma superficie: las que «Unir caras» puede juntar. Pares de ids. En una alabeada, solo los trozos que hizo una división de la misma cara
 function gemelasDe(OC, g, { caras }) {
   const sub = partes(OC, g), clave = (s) => OC.ReplicadShapeHasher.HashCode(s, HASH), T = OC.GeomAbs_SurfaceType, xyz = (p) => { g(p); return [p.X(), p.Y(), p.Z()]; }, punto = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0), por = new Map(), out = new Map();
   const sup = (f) => {
     const s = g(new OC.BRepAdaptor_Surface(g(OC.TopoDS.Face(f)), true)), t = s.GetType(), q = t === T.GeomAbs_Plane ? g(s.Plane()) : t === T.GeomAbs_Cylinder ? g(s.Cylinder()) : null; if (!q) return null;
     const eje = g(q.Axis()); return { t, r: t === T.GeomAbs_Cylinder ? q.Radius() : 0, n: xyz(eje.Direction()), p: xyz(q.Location()) };
   }, sups = caras.map((c) => c.de.size ? sup(c.f) : null);
+  const entera = (id) => { for (let m; (m = /^[^.]+\.(s\d+)-(.+)$/.exec(id));) id = `${m[1]}.${m[2]}`; return id; }, hermanas = (i, j) => { const [a, b] = [i, j].map((k) => new Set([...caras[k].de].map(entera))); return [...a].some((x) => b.has(x)); };
   const igual = (a, b) => { if (!a || !b || a.t !== b.t || Math.abs(a.r - b.r) > 1e-7 || Math.hypot(...cruz(a.n, b.n)) > 1e-9) return false; const d = b.p.map((x, i) => x - a.p[i]), w = punto(d, a.n); return (a.t === T.GeomAbs_Plane ? Math.abs(w) : Math.hypot(...d.map((x, i) => x - w * a.n[i]))) < 1e-6; };
   caras.forEach((c, i) => { for (const e of sub(c.f, 'EDGE')) { const k = clave(e), l = por.get(k) ?? [], q = l.find((x) => x.e.IsSame(e)); if (q) q.en.add(i); else por.set(k, [...l, { e, en: new Set([i]) }]); } });
-  for (const { en } of [...por.values()].flat()) if (en.size === 2) { const [i, j] = en; if (igual(sups[i], sups[j])) { const q = [[...caras[i].de][0], [...caras[j].de][0]].sort(); if (q[0] !== q[1]) out.set(q.join('|'), q); } }
+  for (const { en } of [...por.values()].flat()) if (en.size === 2) { const [i, j] = en; if (igual(sups[i], sups[j]) || (!sups[i] && !sups[j] && hermanas(i, j))) { const q = [[...caras[i].de][0], [...caras[j].de][0]].sort(); if (q[0] !== q[1]) out.set(q.join('|'), q); } }
   return [...out.values()].sort();
 }
 export function resuelve(OC, receta) {

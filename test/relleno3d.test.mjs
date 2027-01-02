@@ -4,7 +4,7 @@ import iniciar from 'replicad-opencascadejs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
 import { textVars, sigueNombres3d, cambiaMedidas3d, renameTextVar } from '../src/params.js';
 import { initSolver } from '../src/solver.js';
-import { agregaVentana3d, agregaExtrusion, recorta3d, previaRecorte3d, noJuntan3d, noRecorta3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
+import { agregaVentana3d, agregaExtrusion, agregaJunta, recorta3d, previaRecorte3d, noJuntan3d, noRecorta3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
 import { agregaCroquis, bucleDe, curvasDe, poneCroquis, puntosDe } from '../src/croquis3d.js';
 import { resuelve, puentes } from '../src/solido.js';
 await initSolver?.();
@@ -93,6 +93,11 @@ const recorta = (H, bodies, ts, keep = false) => recorta3d(H.M, bodies, { keep, 
   const H = hace(); corta(H, [[10, -5], [20, 10]]); rompe(H, /de borde a borde/);
   const J = hace(); corta(J, [[10, -5], [20, 55]]); const t = traza(J, 'superior', '90', [[0, 0], [40, 0], [40, 30]], true); rell(J, [t.todo], { op: 'join' }); assert.equal(mide(J).nCaras, 3);
   const X = traza(J, 'superior', '100', [[0, 0], [40, 0], [40, 30]], true); rell(J, [X.todo], { body: 'X' }); assert.equal(noJuntan3d(J.M, ['S', 'X']), null); const c = traza(J, 'superior', '-5', [[20, -5], [20, 55]]); agregaExtrusion(J.M, { body: 'X', sketch: c.s, region: { lines: c.ls }, from: '0', to: '200', op: 'split' }); assert.match(noJuntan3d(J.M, ['S', 'X']), /Por ahora solo una/);
+}
+{ // los trozos de una superficie alabeada se vuelven a unir. Dos alabeadas distintas no, aunque se toquen
+  const H = nueva(), A = traza(H, 'superior', '0', [[0, 0], [40, 0]]), B = traza(H, 'superior', '20', [[0, 30], [40, 10]]); rell(H, [A.todo, B.todo]); const sola = mide(H).area, c = traza(H, 'superior', '0', [[15, -5], [15, 55]]), d = agregaExtrusion(H.M, { body: 'S', sketch: c.s, region: { lines: c.ls }, to: '0', op: 'split', through: true });
+  let r = mide(H); assert.equal(r.nCaras, 2); assert.equal(r.partes.gemelas?.length, 1, 'se ofrecen'); agregaJunta(H.M, 'S', r.partes.gemelas[0]); r = mide(H); assert.equal(r.nCaras, 1); cerca(r.area, sola, 'entera otra vez'); assert.ok(Object.entries(r.partes.caras).some(([k, q]) => !k.includes('-') && !q[2]), 'con el nombre de la más antigua'); assert.ok(d);
+  const C = traza(H, 'superior', '40', [[0, 0], [40, 35]]); rell(H, [B.todo, C.todo], { op: 'join' }); r = mide(H); assert.equal(r.nCaras, 2); assert.equal(r.partes.gemelas, undefined, 'dos alabeadas distintas');
 }
 { // dividir sin distancias: atraviesa la pieza hacia los dos lados, esté donde esté el croquis, y la sigue si crece
   const H = nueva(), a = traza(H, 'superior', '0', [[0, 0], [40, 0], [40, 30], [0, 30]], true); H.d.texts.t1 = { pt: addPoint(H.d, 0, 300), h: 5, text: '$H:10$' }; agregaExtrusion(H.M, { body: 'S', sketch: a.s, region: { lines: a.ls, solid: true }, to: 'H' });

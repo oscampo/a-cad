@@ -17,6 +17,7 @@
 //             { id, type: 'merge', body, op: 'merge', faces }: esas caras, en la misma superficie, pasan a ser una. También al final, en su orden con las divisiones
 //             { id, type: 'solid', body, op: 'solid' }: las superficies de la pieza cierran un volumen, y desde aquí es un sólido
 //             { id, type: 'trim', body, op: 'trim', keep, parts: [[cara, u, v, bordes, cuántos], …] }: quita esos trozos de las superficies de la pieza, o deja solo esos. Ver recorta en solido.js
+//               En un sólido dividido, quita regiones. sola: queda una
 //             { id, type: 'round', body, op: 'fillet' | 'chamfer', edges: { e1: 's2.l1|s2.top', … }, last, r }: redondea o achaflana esas aristas. Va en su lugar entre las demás. La
 //     cara que sale de e1 es «s5.e1»; last es la última clave usada, para no repetirla
 // La identidad de una cara no cambia con las operaciones: «s2.top» sigue siéndolo con un agujero, y las del agujero son las del paso que lo hizo, «s4.c3»
@@ -64,8 +65,9 @@ const CLASE = { merge: 'merge', solid: 'solid', trim: 'trim', fillet: 'round', c
 export const esBarrido = (p) => p?.type === 'extrude' || p?.type === 'revolve'; // los que salen de un croquis
 const deItems = (p) => (p.items ?? []).map((q) => q.s); // los croquis de una superficie
 export const usaCroquis = (p, id) => p.sketch === id || deItems(p).includes(id);
-// El orden en que se hacen los pasos de una pieza. En un sólido, las divisiones y las caras unidas van al final. En una superficie van en su lugar: después se recorta o se cierra
-function enOrden3d(modelo, body) { let mac = false; const a = [], fin = []; for (const p of pasosDe(modelo, body)) { if ((p.op ?? 'new') === 'new') mac = daVolumen(p); (mac && (p.op === 'split' || p.op === 'merge') ? fin : a).push(p); if (p.op === 'solid') mac = true; } return { pasos: [...a, ...fin], fin }; }
+// El orden en que se hacen los pasos de una pieza. En un sólido, las divisiones y las caras unidas van al final. Un recorte que deja una sola región (sola) va en su lugar, con las
+// divisiones de antes: lo que queda es una pieza como cualquier otra. En una superficie van en su lugar: después se recorta o se cierra
+function enOrden3d(modelo, body) { let mac = false; const a = [], fin = []; for (const p of pasosDe(modelo, body)) { if ((p.op ?? 'new') === 'new') mac = daVolumen(p); if (mac && p.op === 'trim' && p.sola) a.push(...fin.splice(0)); (mac && (p.op === 'split' || p.op === 'merge' || (p.op === 'trim' && !p.sola)) ? fin : a).push(p); if (p.op === 'solid') mac = true; } return { pasos: [...a, ...fin], fin }; }
 // De qué depende un cuerpo: todos sus pasos
 export const formulasCuerpo = (modelo, paso) => [...new Set(pasosDe(modelo, paso.body).flatMap((p) => formulas3d(modelo, p)))];
 export const firma3d = (firma) => 's2/' + sigOf(firma); // de la firma completa de una receta (firmaDe). s2: cambia si cambia cómo se construye o se mide
@@ -125,7 +127,7 @@ export function cambiaOp3d(modelo, paso, op, body) {
   numera3d(modelo);
 }
 // De qué pasos es una cara: «s6.s2-l1», la parte de «s2.l1» que separó s6, es de los dos
-const pasosDeCara = (id) => (id ? id.split(/[.|-]/).filter((x) => /^s\d+$/.test(x)) : []);
+const pasosDeCara = (id) => (id ? id.split(/[.|,-]/).filter((x) => /^s\d+$/.test(x)) : []);
 // Los pasos que salen de uno: las piezas de un croquis, las operaciones de una pieza y los croquis dibujados en una de sus caras, y así sucesivamente
 export function dependen3d(modelo, id) {
   const s = new Set([id]); let n; do { n = s.size; for (const p of modelo.steps) if (s.has(p.sketch) || deItems(p).some((q) => s.has(q)) || s.has(p.plane?.on) || pasosDeCara(p.plane?.face).some((q) => s.has(q)) || p.faces?.some((f) => pasosDeCara(f).some((q) => s.has(q))) || (p.edges && Object.values(p.edges).every((f) => pasosDeCara(f).some((q) => s.has(q)))) || (p.parts && p.parts.every(([f]) => pasosDeCara(f).some((q) => s.has(q)))) || (p.body && cuerpos3d(modelo).some((q) => q.body === p.body && s.has(q.id)))) s.add(p.id); } while (s.size > n);
@@ -170,7 +172,7 @@ export const esVolumen = (r) => typeof r === 'string' || Array.isArray(r) || !!r
 export const esMacizo3d = (modelo, body) => pasosDe(modelo, body).some((p) => ((p.op ?? 'new') === 'new' ? daVolumen(p) : p.op === 'solid'));
 // Por qué una pieza no puede ser parte de un sólido nuevo, o null
 export const noCierra3d = (modelo, body) => (esMacizo3d(modelo, body) ? `«${body}» ya es un sólido.` : null);
-export const noRecorta3d = (modelo, body) => (esMacizo3d(modelo, body) ? `«${body}» es un sólido: por ahora solo se recortan superficies.` : null);
+export const noRecorta3d = (modelo, body) => (esMacizo3d(modelo, body) && !enOrden3d(modelo, body).fin.some((p) => p.op === 'split') ? `«${body}» es un sólido de una sola región. Divídelo primero con «Dividir 3D…».` : null);
 // Una pieza con cortes, divisiones o recortes: sus pasos van antes que los de las demás al juntarlas, para que no les quiten nada a ellas
 const conCortes = (modelo, body) => pasosDe(modelo, body).some((p) => !['new', 'join', 'merge'].includes(p.op ?? 'new'));
 // Por qué estas piezas no se pueden juntar en una, o null
@@ -187,7 +189,7 @@ function juntaCuerpos3d(modelo, bodies) {
   return a.body;
 }
 // Un recorte nuevo, que junta esas superficies. parts: los trozos, como los da el núcleo. Devuelve { body, id }
-export function recorta3d(modelo, bodies, { keep = false, parts = [], vista = false } = {}) { const body = juntaCuerpos3d(modelo, bodies), id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'trim', body, op: 'trim', keep, parts, ...(vista ? { vista } : {}) }); numera3d(modelo); return { body, id }; }
+export function recorta3d(modelo, bodies, { keep = false, parts = [], vista = false, sola = false } = {}) { const body = juntaCuerpos3d(modelo, bodies), id = pasoNuevo(modelo); modelo.steps.push({ id, type: 'trim', body, op: 'trim', keep, parts, ...(sola ? { sola } : {}), ...(vista ? { vista } : {}) }); numera3d(modelo); return { body, id }; }
 // Una copia del modelo para elegir los trozos: las superficies juntas, sin quitar nada. pid: el recorte que se edita; lo que va después de él no cuenta
 export function previaRecorte3d(modelo, bodies, parts, pid = null) {
   const m = structuredClone(modelo); if (!pid) return { modelo: m, ...recorta3d(m, bodies, { parts, vista: true }) };
@@ -399,7 +401,7 @@ export const receta3d = (doc, modelo, body, vars) => conMemo(() => {
     const op = p.op ?? 'new'; if (!(CLASE[op] ? p.type === CLASE[op] : esBarrido(p) || (p.type === 'surface' && op !== 'split')) || (op !== 'new' && !OPS[op])) falla('Este paso se hizo con una versión más nueva de A-CAD.');
     if (op === 'merge') { if (!ver) falla('La pieza de esta operación ya no está.'); pasos.push({ id: p.id, op: 'juntar', a: ver, caras: p.faces }); ver = p.id; continue; }
     if (op === 'solid') { if (!ver) falla('La pieza de esta operación ya no está.'); pasos.push({ id: p.id, op: 'cerrar', a: ver }); ver = p.id; maciza = true; continue; }
-    if (op === 'trim') { if (!ver) falla('La pieza de esta operación ya no está.'); if (!p.parts.length && !p.vista) falla('Este recorte no tiene trozos. Edítalo o bórralo.'); pasos.push({ id: p.id, op: 'recortar', a: ver, trozos: p.parts, ...(p.vista ? { mira: true } : p.keep ? { conserva: true } : {}) }); ver = p.id; continue; }
+    if (op === 'trim') { if (!ver) falla('La pieza de esta operación ya no está.'); if (!p.parts.length && !p.vista) falla('Este recorte no tiene trozos. Edítalo o bórralo.'); pasos.push({ id: p.id, op: 'recortar', a: ver, trozos: p.parts, ...(p.vista ? { mira: true } : p.keep ? { conserva: true } : {}), ...(p.sola && !p.vista ? { sola: true } : {}) }); ver = p.id; continue; }
     if (p.type === 'round') {
       if (!ver) falla('La pieza de esta operación ya no está.'); const r = largo(p.r, vars, doc); if (!(r > 1e-6)) falla(op === 'fillet' ? 'El radio debe ser mayor que cero.' : 'La distancia debe ser mayor que cero.');
       if (!Object.keys(p.edges).length) falla('Esta operación no tiene aristas.'); pasos.push({ id: p.id, op: OPS[op], a: ver, aristas: p.edges, r }); ver = p.id; continue;

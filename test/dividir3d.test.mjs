@@ -4,7 +4,7 @@ import iniciar from 'replicad-opencascadejs';
 import { newDoc, addPoint, nextId } from '../src/model.js';
 import { textVars } from '../src/params.js';
 import { initSolver } from '../src/solver.js';
-import { agregaVentana3d, agregaExtrusion, agregaJunta, guarda3d, quitaPaso3d, dependen3d, plano3d, cara3d, auto3d, numera3d, etiqueta3d, salida3d, gemelas3d, cambiaOp3d, pasosDe } from '../src/modelo3d.js';
+import { agregaVentana3d, agregaExtrusion, agregaJunta, agregaRedondeo, aristaPara3d, recorta3d, previaRecorte3d, noRecorta3d, guarda3d, quitaPaso3d, dependen3d, plano3d, cara3d, auto3d, numera3d, etiqueta3d, salida3d, gemelas3d, cambiaOp3d, pasosDe } from '../src/modelo3d.js';
 import { agregaCroquis, planoEnCara } from '../src/croquis3d.js';
 import { resuelve, antesDe } from '../src/solido.js';
 await initSolver?.();
@@ -53,6 +53,30 @@ const suma = (r) => Object.values(r.partes.regiones).reduce((s, q) => s + q[0], 
 { // unir material después no borra la división: se hace al final, sobre la pieza completa
   const H = hoja(), a = en(H, 's2.top', (c) => aro(c, 20, 10, 4), { to: '-10' }); en(H, 's2.base', (c) => caja(c, -40, 0, 40, 20), { to: '5', op: 'join' });
   const r = mide(H); cerca(r.vol, 12000, 'volumen'); assert.equal(r.partes.regiones, undefined, 'ya no atraviesa: queda la huella'); cerca(r.partes.caras[`${a.id}.s2-top`][0], 16 * pi, 'huella'); paso(H, a.id).to = '-20'; cerca(mide(H).partes.regiones[`${a.id}.R1`][0], 240 * pi, 'otra vez dos');
+}
+const trozosDe = (H, parts = [], pid = null) => { const M0 = H.M, q = previaRecorte3d(M0, ['Caja'], parts, pid), id = Object.values(H.d.windows3d)[0].model; H.d.models3d = { ...H.d.models3d, [id]: q.modelo }; try { const c = textVars(H.d).cuerpos.get(q.body); assert.ok(c.receta, c.error); const m = new Map(); for (const g of resuelve(OC, c.receta).tri.grupos) if (g[3]) m.set(g[3].slice(0, 4).join(' '), g[3]); return [...m.values()]; } finally { H.d.models3d = { ...H.d.models3d, [id]: M0 }; } };
+const de5 = (z) => z.slice(0, 5);
+{ // quitar regiones de un sólido. Si queda una, es una pieza como cualquiera: se redondea la arista del corte, se le une material y se vuelve a dividir
+  const H = hoja(); assert.match(noRecorta3d(H.M, 'Caja'), /una sola región/); const a = en(H, 's2.top', (c) => abierta(c, [10, -5], [10, 25]), { to: '0', through: true }); assert.equal(noRecorta3d(H.M, 'Caja'), null);
+  const t = trozosDe(H), L = `${a.id}.R1`; assert.deepEqual(t.map((z) => z[0]).sort(), [`${a.id}.R1`, `${a.id}.R2`]); const r1 = t.find((z) => z[0] === L), { id } = recorta3d(H.M, ['Caja'], { parts: [de5(r1)], sola: true }), pared = `${a.id}.${a.ls[0]}`;
+  let r = mide(H); cerca(r.vol, 6000, 'queda R2'); assert.equal(r.nCaras, 6); assert.equal(r.partes.regiones, undefined); cerca(r.partes.caras[pared][0], 200, 'la pared es una cara'); assert.match(noRecorta3d(H.M, 'Caja'), /una sola región/);
+  assert.ok(trozosDe(H, paso(H, id).parts, id).find((z) => z[0] === L)[6], 'al editar, sigue elegida');
+  const ar = Object.keys(r.partes.aristas).find((x) => x.includes(pared) && x.includes('s2.top')), ids = aristaPara3d(H.M, 'Caja', ar); agregaRedondeo(H.M, 'Caja', 'fillet', ids, '2'); cerca(mide(H).vol, 6000 - 20 * (4 - pi), 'redondeo en la arista del corte');
+  en(H, 's2.base', (c) => caja(c, -40, 0, 40, 20), { to: '5', op: 'join' }); cerca(mide(H).vol, 6000 - 20 * (4 - pi) + 4000, 'unir después no repone lo que se quitó');
+  const b = en(H, 's2.top', (c) => abierta(c, [30, -5], [30, 25]), { to: '0', through: true }); assert.equal(Object.keys(mide(H).partes.regiones).length, 2); assert.equal(trozosDe(H).length, 2, 'otra división, otras regiones');
+  assert.ok([...dependen3d(H.M, a.id)].includes(id)); assert.ok(b);
+}
+{ // dos divisiones: cuatro regiones. Se quita una y quedan tres; conservar una da lo mismo que quitar las demás; sin una división, avisa
+  const H = hoja(), a = en(H, 's2.top', (c) => abierta(c, [10, -5], [10, 25]), { to: '0', through: true }), b = en(H, 's2.top', (c) => abierta(c, [-5, 5], [45, 5]), { to: '0', through: true }), t = trozosDe(H); assert.equal(t.length, 4);
+  const vol = (parts, x = {}) => { const { id } = recorta3d(H.M, ['Caja'], { parts: parts.map(de5), ...x }), r = mide(H); quitaPaso3d(H.M, id); return r; };
+  const vs = t.map((z) => vol([z], { keep: true, sola: true }).vol); cerca(vs.reduce((x, y) => x + y, 0), 8000, 'entre las cuatro, todo'); assert.deepEqual(vs.map(Math.round).sort((x, y) => x - y), [500, 1500, 1500, 4500]);
+  t.forEach((z, i) => { const r = vol([z]); cerca(r.vol, 8000 - vs[i], 'las otras tres'); assert.equal(r.sinOrigen, 0); });
+  const dos = vol(t.slice(0, 2)); cerca(dos.vol, 8000 - vs[0] - vs[1], 'dos'); const { id } = recorta3d(H.M, ['Caja'], { parts: [de5(t[0])] }); paso(H, b.id).region = null; mide(H);
+  quitaPaso3d(H.M, b.id); assert.ok(!paso(H, id), 'sin su división, el recorte se va'); assert.ok(a); cerca(mide(H).vol, 8000, 'y la pieza queda entera');
+}
+{ // regiones que no se distinguen por la división: por sus caras o por dónde están
+  const H = hoja(); en(H, 's2.top', (c) => { const x = caja(c, 10, -5, 5, 30), y = caja(c, 25, -5, 5, 30); return { h: [x.h, y.h], ls: [...x.ls, ...y.ls] }; }, { to: '0', through: true }); const t = trozosDe(H); assert.equal(t.length, 5); assert.deepEqual(t.map((z) => z[4]).sort(), [2, 2, 3, 3, 3]);
+  const medio = t.find((z) => z[4] === 3 && Math.abs(z[1][0] - 0.5) < 0.01); assert.ok(medio, JSON.stringify(t)); recorta3d(H.M, ['Caja'], { parts: [de5(medio)] }); cerca(mide(H).vol, 6000, 'sin la de en medio');
 }
 { // unir caras: deshace una división que solo tocaba la cara, y los dos nombres sirven
   const H = hoja(), a = en(H, 's2.top', (c) => aro(c, 20, 10, 4), { to: '3' }), p = `${a.id}.s2-top`; mide(H); const s = salida3d(H.d, cuerpo(H).firma); assert.deepEqual(gemelas3d(s, 's2.top'), [p]); assert.deepEqual(gemelas3d(s, 's2.base'), []);

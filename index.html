@@ -569,8 +569,15 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
   <p id="reAyuda" class="hint" translate="no"></p>
   <div class="row"><label for="reModo">Lo que toco</label><select id="reModo"><option value="">Se quita</option><option value="1">Se conserva</option></select></div>
   <div class="actions" id="reAtajos"><button id="reSobra" type="button">Elegir lo que sobresale</button><button id="reNada" type="button">Vaciar</button></div>
-  <div id="reSupF"><b class="opT">Superficies</b><div id="reIt"></div><p class="hint">Las que se cruzan se parten entre sí y pasan a ser una sola pieza.</p></div>
+  <div id="reSupF"><b class="opT">Piezas</b><div id="reIt"></div><p class="hint" id="reNota">Las superficies que se cruzan se parten entre sí y pasan a ser una sola pieza.</p></div>
   <div class="opFin"><p id="reErr" class="hint opErr" role="alert"></p><div class="actions"><button id="reNo" type="button">Cancelar</button><button id="reOk" type="submit" class="primary">Aplicar</button></div></div>
+</form>
+<form id="opUne" hidden>
+  <h3>Unir caras</h3>
+  <p id="unAyuda" class="hint" translate="no"></p><b class="opT">Caras</b><div id="unIt"></div>
+  <div class="actions"><button id="unTodas" type="button">Agregar las vecinas</button></div>
+  <p class="hint">Solo se unen caras vecinas que están en la misma superficie.</p>
+  <div class="opFin"><p id="unErr" class="hint opErr" role="alert"></p><div class="actions"><button id="unNo" type="button">Cancelar</button><button id="unOk" type="submit" class="primary">Aplicar</button></div></div>
 </form>
 <form id="opSol" hidden>
   <h3>Crear sólido</h3>
@@ -692,7 +699,7 @@ body.op3d.nopanel main { grid-template-columns: 1fr 300px; }
 </main>
 <!-- Acciones de los desplegables Archivo y Spline: el menu las dispara con .click() y toma de aqui si estan habilitadas -->
 <div id="acts" hidden>
-  <button id="extr3d"></button><button id="rev3d"></button><button id="sup3d"></button><button id="div3d"></button><button id="rec3d"></button><button id="sol3d"></button><button id="redo3d"></button><button id="cha3d"></button>
+  <button id="extr3d"></button><button id="rev3d"></button><button id="sup3d"></button><button id="div3d"></button><button id="rec3d"></button><button id="une3d"></button><button id="sol3d"></button><button id="redo3d"></button><button id="cha3d"></button>
   <button id="fNew"></button><button id="fSave"></button><button id="fLoad"></button><button id="fRecent"></button><button id="fPng"></button><button id="fPdf"></button>
   <button id="fSvg"></button><button id="fLaser"></button><button id="fDxf"></button><button id="fOnelab"></button><button id="fExport"></button>
   <input type="file" id="fileIn">

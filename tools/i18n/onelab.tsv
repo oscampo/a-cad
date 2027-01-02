@@ -687,7 +687,6 @@ Las superficies todavía no cierran. Agrega las que faltan, o corrige los bordes
 Esas superficies dejarán de existir por separado. ¿Seguir?	Those surfaces will no longer exist separately. Continue?
 «{0}» ya es un sólido.	«{0}» is already a solid.
 {0}Crear sólido	{0}Create solid
-Recortar 3D: quita los trozos que sobran de superficies que se cruzan o están divididas	Trim 3D: removes the leftover pieces of surfaces that cross or are split
 Recortar 3D…	Trim 3D…
 Recortar 3D	Trim 3D
 Lo que toco	What I tap
@@ -713,7 +712,6 @@ Toca los trozos que sobran.	Tap the leftover pieces.
 Están elegidos todos: no se quitaría nada.	All are selected: nothing would be removed.
 Están elegidos todos: no quedaría nada.	All are selected: nothing would be left.
 Haz primero las superficies que se cruzan, por ejemplo con «Relleno 3D…»	First make the surfaces that cross, for example with «3D fill…»
-«{0}» es un sólido: por ahora solo se recortan superficies.	«{0}» is a solid: for now only surfaces can be trimmed.
 «{0}» y «{1}» ya tienen recortes, divisiones o restas. Por ahora solo una de las superficies puede tenerlos.	«{0}» and «{1}» already have trims, splits or cuts. For now only one of the surfaces can have them.
 Los trozos de este recorte cambiaron. Edítalo y elígelos otra vez.	The pieces of this trim changed. Edit it and choose them again.
 Este recorte no deja nada.	This trim leaves nothing.
@@ -735,3 +733,30 @@ Toca una cara o un plano de la ventana para dibujar la línea que divide la piez
 Separa la pieza en regiones, sin quitarle material.	Separates the part into regions, without removing material.
 Parte la superficie en trozos, sin quitarle nada. Con «Recortar 3D…» puedes quitar los que sobren.	Splits the surface into pieces, without removing anything. With «Trim 3D…» you can remove the leftover ones.
 {0} · Dividir · atraviesa todo · Croquis {1}	{0} · Split · goes through · Sketch {1}
+Recortar 3D: quita los trozos que sobran de superficies que se cruzan o de una pieza dividida	Trim 3D: removes the leftover pieces of surfaces that cross or of a split part
+«{0}» es un sólido de una sola región. Divídelo primero con «Dividir 3D…».	«{0}» is a solid with a single region. Split it first with «Split 3D…».
+Este sólido es de una sola región. Divídelo primero con «Dividir 3D…».	This solid has a single region. Split it first with «Split 3D…».
+Esta pieza es de una sola región. Divídela primero con «Dividir 3D…».	This part has a single region. Split it first with «Split 3D…».
+Las regiones de este recorte cambiaron. Edítalo y elígelas otra vez.	The regions of this trim changed. Edit it and choose them again.
+Este recorte dejaba una sola región y ahora quedan varias. Edítalo y elígelas otra vez.	This trim left a single region and now there are several. Edit it and choose them again.
+{0} de {1} regiones elegidas.	{0} of {1} regions selected.
+Toca una región de la pieza	Tap a region of the part
+Toca en la ventana 3D o en el árbol las superficies, o el sólido dividido, que se recortan.	In the 3D window or in the tree, tap the surfaces, or the split solid, to trim.
+Las superficies que se cruzan se parten entre sí y pasan a ser una sola pieza.	Surfaces that cross split each other and become a single part.
+Unir caras: hace una sola de varias caras vecinas que están en la misma superficie	Merge faces: makes one out of several neighbouring faces on the same surface
+Unir caras…	Merge faces…
+Agregar las vecinas	Add the neighbours
+Solo se unen caras vecinas que están en la misma superficie.	Only neighbouring faces on the same surface can be merged.
+Toca las caras	Tap the faces
+Toca las caras vecinas que quieres unir. Otro toque quita una.	Tap the neighbouring faces you want to merge. Another tap removes one.
+Termina primero el croquis: las caras se eligen en la ventana 3D	Finish the sketch first: faces are chosen in the 3D window
+Haz primero una pieza en la ventana 3D	First make a part in the 3D window
+Ninguna pieza tiene caras vecinas en la misma superficie	No part has neighbouring faces on the same surface
+Toca una cara en la ventana 3D.	Tap a face in the 3D window.
+Se puede unir con: {0}.	Can be merged with: {0}.
+Ya están todas las que se pueden unir.	All the ones that can be merged are here.
+Toca una cara	Tap a face
+Esta cara no tiene vecinas en su misma superficie	This face has no neighbours on its same surface
+Esta cara no está junto a las elegidas en la misma superficie	This face is not next to the chosen ones on the same surface
+Elige al menos dos caras vecinas.	Choose at least two neighbouring faces.
+Las caras elegidas deben tocarse entre sí.	The chosen faces must touch each other.

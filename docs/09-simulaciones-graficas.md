@@ -422,7 +422,12 @@ El panel empieza con todas las superficies. Quita de la lista las que no quieras
 Las superficies pasan a ser una sola pieza, y luego **Crear sólido…** la puede cerrar. Toca **Recortar** en el árbol para cambiar los trozos, o bórralo para recuperarlos.
 
 - El recorte sigue a las medidas mientras las superficies se crucen igual. Si dejan de cruzarse o aparecen trozos nuevos en lugar de los elegidos, la ventana avisa: edita el recorte y elige otra vez.
-- Por ahora solo recorta superficies. A un sólido, réstale una extrusión.
+
+**En un sólido dividido** se quitan regiones completas. Divídelo con [Dividir 3D…](#dividir-una-pieza) y toca las regiones que sobran.
+
+- Si queda una sola región, es una pieza como cualquier otra: puedes redondear las aristas del corte, unirle material o volver a dividirla.
+- Si quedan varias, las operaciones que agregues después se hacen antes de la división, como siempre.
+- No se quita una sola cara de un sólido.
 
 ### Crear un sólido con superficies
 
@@ -480,7 +485,11 @@ En una superficie, la división va en su lugar, y su línea debe cruzarla de bor
 
 ### Unir caras
 
-Cuando una cara tiene vecinas en su misma superficie, su cuadro las muestra. Marca las que quieras y toca **Unir caras**: pasan a ser una, con el nombre de la más antigua, y las fórmulas que usan el otro siguen sirviendo. Por ejemplo, las dos caras de un lado dibujado en dos tramos.
+**Unir caras…** ![Unir caras](icons/merge3d.svg), en el botón **3D**, hace una sola de varias caras vecinas que están en la misma superficie. Toca una y el panel dice con cuáles se puede unir. **Agregar las vecinas** las toma todas.
+
+Sirve con caras planas y cilíndricas, y con los trozos de una superficie alabeada que se dividió. Dos superficies alabeadas distintas no se unen aunque se toquen: haz un relleno nuevo con el contorno de las dos.
+
+También puedes empezar por una cara. Cuando una cara tiene vecinas en su misma superficie, su cuadro las muestra. Marca las que quieras y toca **Unir caras**: pasan a ser una, con el nombre de la más antigua, y las fórmulas que usan el otro siguen sirviendo. Por ejemplo, las dos caras de un lado dibujado en dos tramos.
 
 Queda en el árbol como una operación. Para separarlas otra vez, bórrala. Dos caras separadas por la pared de una división no se pueden unir: borra la división.
 

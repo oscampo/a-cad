@@ -1,4 +1,4 @@
-<!-- es: 0ee389d5de -->
+<!-- es: 3d3a4d0f7a -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -423,7 +423,12 @@ The panel starts with every surface. Remove from the list the ones you do not wa
 The surfaces become a single part, which **Create solid…** can then close. Tap **Trim** in the tree to change the pieces, or delete it to get them back.
 
 - The trim follows the dimensions while the surfaces cross in the same way. If they stop crossing, or new pieces appear in place of the chosen ones, the window warns you: edit the trim and choose again.
-- For now it only trims surfaces. For a solid, subtract an extrusion.
+
+**In a split solid**, whole regions are removed. Split it with [Split 3D…](#split-a-part) and tap the leftover regions.
+
+- If a single region is left, it is a part like any other: you can round the edges of the cut, add material to it or split it again.
+- If several are left, the operations you add later are done before the split, as always.
+- You cannot remove a single face of a solid.
 
 ### Create a solid from surfaces
 
@@ -481,7 +486,11 @@ On a surface, the split is done in its place, and its line must cross it from ed
 
 ### Merge faces
 
-When a face has neighbours on its same surface, its box shows them. Tick the ones you want and tap **Merge faces**: they become one, with the name of the oldest, and formulas that use the other still work. For example, the two faces of a side drawn as two segments.
+**Merge faces…** ![Merge faces](../icons/merge3d.svg), in the **3D** button, makes one out of several neighbouring faces on the same surface. Tap one and the panel says which ones it can be merged with. **Add the neighbours** takes them all.
+
+It works with flat and cylindrical faces, and with the pieces of a warped surface that was split. Two different warped surfaces do not merge even if they touch: make a new fill with the outline of both.
+
+You can also start from a face. When a face has neighbours on its same surface, its box shows them. Tick the ones you want and tap **Merge faces**: they become one, with the name of the oldest, and formulas that use the other still work. For example, the two faces of a side drawn as two segments.
 
 It stays in the tree as an operation. To separate them again, delete it. Two faces separated by the wall of a split cannot be merged: delete the split.
 

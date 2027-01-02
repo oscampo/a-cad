@@ -140,6 +140,7 @@ const custom = {
   fillet3d: S('<path d="M3 9l9-4.5L21 9v8l-9 4.5L3 17z" opacity=".6"/><path d="M12 21.5V13"/><path d="M3 9l6 3M21 9l-6 3"/><path d="M9 12c0 1 1 1.6 3 1.6s3-.6 3-1.6" />'),
   chamfer3d: S('<path d="M3 9l6-3 12 3.5v8l-9 4L3 17.5z" opacity=".6"/><path d="M3 9l7 5.5 11-5M10 14.5l2 7M3 9l6-3"/>'),
   split3d: S('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M16 5.2L8 9.8v9L16 14.2z" fill="currentColor" fill-opacity=".25"/>'),
+  merge3d: S('<path d="M3 8l9-4 9 4-9 4z" fill="currentColor" fill-opacity=".25"/><path d="M3 8v8l9 4 9-4V8M12 12v8"/><path d="M7.5 6l9 4" stroke-dasharray="2 2.5" opacity=".6"/>'),
   trim3d: S('<path d="M3 8l9-4 9 4-9 4z" fill="currentColor" fill-opacity=".25"/><path d="M12 12v8" /><path d="M12 20l9-4V8" stroke-dasharray="2 2.5" opacity=".6"/><path d="M4 14l5 5M9 14l-5 5"/>'),
   solid3d: S('<path d="M12 2.5L3 17l8 4.5L21 16z" fill="currentColor" fill-opacity=".25"/><path d="M12 2.5L11 21.5"/><path d="M3 17l18-1" stroke-dasharray="2 2.5" opacity=".6"/>'),
   surface3d: S('<path d="M3.5 17C8 13.5 10 20.5 15.5 17.5"/><path d="M8.5 6.5C13 3 15.5 9 20.5 5.5"/><path d="M3.5 17l5-10.5M15.5 17.5l5-12"/><path d="M7.300 15.700l5-10.300M11.5 17.700l5-10.700" opacity=".5"/>'),
