@@ -405,7 +405,7 @@ export const bordes3d = (doc, modelo, items, vars, arista = null) => conMemo(() 
 function superficieReceta(doc, modelo, p, vars, deCual) {
   if (!p.items?.length) falla('Elige el contorno.');
   const conA = deAristas3d(p).length > 0, grupos = bordes3d(doc, modelo, p.items, vars).map((q) => (q.arista ? { arista: q.arista, de: deCual(q.h) } : q)), pega = conA ? null : malBordes(grupos, p.entre, daVolumen(p)); if (pega) falla(pega); // con aristas de piezas, lo mira el núcleo
-  if (!conA && p.cerrado && puentes(grupos).length) falla('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
+  if (!conA && p.cerrado && grupos.length > 1 && puentes(grupos).length) falla('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
   return { id: p.id, op: 'superficie', grupos, ...(conA && p.cerrado ? { cerrado: true } : {}), ...(p.entre ? { entre: true } : {}), ...(daVolumen(p) ? { solido: true } : {}) };
 }
 

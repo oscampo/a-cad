@@ -115,6 +115,8 @@ const recorta = (H, bodies, ts, keep = false) => recorta3d(H.M, bodies, { keep, 
   const A = 80 * 140 - Math.PI / 4 * 6400, largos = (r) => Object.fromEntries(Object.entries(r.partes.aristas).map(([k, v]) => [k.split('.')[1], Math.round(v[0] ?? v)]));
   const [H, a, b] = hace(80), id = rell(H, [a, b], { entre: true }), r = mide(H); assert.equal(r.nCaras, 1); cerca(r.area, A, 'plana'); assert.equal(Object.keys(r.partes.aristas).length, 4);
   const [J, c, e] = hace(70); rell(J, [c, e], { entre: true }); const q = mide(J); assert.equal(q.nCaras, 1); const l = largos(r), m = largos(q); assert.equal(Object.keys(m).length, 5); for (const k of Object.keys(l)) assert.ok(m[k] === l[k] || (l[k] === 140 && m[k] === 130), `${k}: ${l[k]} y ${m[k]}`); void id;
+  // un archivo de antes, con una sola cadena abierta guardada como cerrada: se sigue viendo
+  const [V, w] = hace(80); rell(V, [w], { cerrado: true }); assert.equal(mide(V).nCaras, 1);
   // dos puntas a 0,1: avisa
   assert.equal(casiTocan(bordes3d(H.d, H.M, [a, b], {}), true).length, 0); const [K, u, v] = hace(79.9); assert.equal(casiTocan(bordes3d(K.d, K.M, [u, v], {}), true).length, 1); assert.equal(casiTocan(bordes3d(J.d, J.M, [c, e], {}), true).length, 0);
 }

@@ -407,7 +407,7 @@ export function construye(OC, g, receta) {
       const r = reune(forma, pares), veces = [], marcas = []; for (const c of r.caras) for (const e of sub(c.f, 'EDGE')) { const q = veces.find((x) => x.e.IsSame(e)); if (q) q.n++; else veces.push({ e, n: 1 }); }
       if (dim === 2) { const l = veces.filter((q) => q.n === 1 && largoDe(q.e) > MIN), q = r.caras.length === 1 ? puestos(l.map((x) => x.e), lados) : null; l.forEach(({ e }, i) => marcas.push([e, `${p.id}.b${(q ? q[i] : i) + 1}`])); } return { dim, marcas, paso: p, ...r };
     };
-    const pega = malBordes(gs, p.entre, p.solido); if (pega) no(pega); if (p.cerrado && puentes(gs).length) no('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
+    const pega = malBordes(gs, p.entre, p.solido); if (pega) no(pega); if (p.cerrado && gs.length > 1 && puentes(gs).length) no('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
     const entero = !p.entre && esCerrada(gs[0]); if (entero) { const f = plana(hiloDe(gs[0])); if (f) return fin(f, [[f, [`${p.id}.t1`]]], 2); if (!gs[0].lineas) no('Este contorno no se puede rellenar.'); }
     if (p.entre) {
       const ts = g(new OC.BRepOffsetAPI_ThruSections(!!p.solido, true, 1e-6));
