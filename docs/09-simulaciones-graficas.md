@@ -417,7 +417,7 @@ En el botón **3D** están **Redondeo 3D…** ![Redondeo 3D](icons/fillet3d.svg)
 - El chaflán quita la misma distancia en las dos caras.
 - En el árbol queda como `Red1` o `Cha1`, debajo de su pieza. Ahí se cambia su medida, sus aristas o su tipo, y se borra. Cada cara nueva tiene nombre, como `$Pieza.Red1.C1.area=$`.
 - Va en su lugar entre las operaciones: lo que agregues después no se redondea. Las divisiones van siempre al final, y por ahora no se pueden redondear las aristas que ellas hacen.
-- Si la medida no cabe, la ventana avisa y se sigue viendo la pieza de antes. Un radio igual a la mitad del ancho no cabe: para una punta redonda completa, recorta la pieza con **Restar de una pieza**.
+- Si la medida no cabe, la ventana avisa y se sigue viendo la pieza de antes. El radio puede ser igual al espesor, o a la mitad del ancho para una punta redonda completa: la cara que desaparece deja de estar en la lista.
 - Si otra operación quita una de sus aristas, la ventana dice cuál falta. Quítala en el panel del redondeo.
 - Un croquis posterior ve las aristas originales, sin redondear. En la cara de un chaflán todavía no se puede dibujar.
 

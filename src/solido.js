@@ -263,18 +263,71 @@ export function construye(OC, g, receta) {
       const suyas = es.filter((a) => !costura(a) && largoDe(a.e) > MIN && (id.includes('|') ? !a.marca && entre(a, id.split('|')) : a.marca === id)); if (!suyas.length) no(`La arista «${id}» ya no está en la pieza.`);
       for (const a of suyas) { a.k = k; try { mk.Add(p.r, a.e); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; imposible(); } if (!mk.Contour(a.e)) no(`La arista «${id}» no tiene filo: sus caras ya siguen una a la otra.`); }
     }
-    try { mk.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; imposible(); } if (!mk.IsDone()) imposible();
-    const forma = g(mk.Shape()); if (!tiene(forma, 'SOLID') || !sano(forma) || !(volumen(OC, g, forma) > 0)) imposible();
+    const del = new Map(); for (const a of es) { const c = mk.Contour(a.e); if (c && a.k && !del.has(c)) del.set(c, a.k); a.c = c; }
+    for (const a of es) if (a.c) a.k ??= del.get(a.c);
+    const hace = () => { try { mk.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; return null; } if (!mk.IsDone()) return null; const f = g(mk.Shape()); return tiene(f, 'SOLID') && sano(f) && volumen(OC, g, f) > 0 ? f : null; };
+    const forma = p.talla ? null : hace(); if (!forma) return talla(p, A, es.filter((a) => a.c)) ?? imposible(); // talla en la receta: solo para probarlo
     const fs = caras(forma), esta = (s, l) => l.some((q) => q.IsSame(s)), pares = [], pon = (f, n) => { if (esta(f, fs)) pares.push([f, [n]]); };
     for (const { f, de } of A.caras) for (const q of esta(f, fs) ? [f] : lista(mk.Modified(f))) pares.push([q, [...de]]);
-    const del = new Map(); for (const a of es) { const c = mk.Contour(a.e); if (c && a.k && !del.has(c)) del.set(c, a.k); a.c = c; }
-    for (const a of es) if (a.c) { a.k ??= del.get(a.c); for (const f of lista(mk.Generated(a.e))) pon(f, `${p.id}.${a.k}`); }
+    for (const a of es) if (a.c) { for (const f of lista(mk.Generated(a.e))) pon(f, `${p.id}.${a.k}`); }
     const vs = []; for (const a of es) if (a.k) for (const v of sub(a.e, 'VERTEX')) { const q = vs.find((x) => x.v.IsSame(v)); if (q) q.ks.add(a.k); else vs.push({ v, ks: new Set([a.k]) }); }
     for (const { v, ks } of vs) for (const f of lista(mk.Generated(v))) if (!pares.some(([q]) => q.IsSame(f))) pon(f, `${p.id}.${[...ks].sort((x, y) => x.slice(1) - y.slice(1)).join('_')}`);
     const r = reune(forma, pares), nuevas = aristas(r.caras), marcas = []; // una arista con nombre que quedó más corta sigue siendo ella: está encima de la de antes, entre las mismas caras
     const en = (e, t) => { const c = g(new OC.BRepAdaptor_Curve(e)), q = g(c.Value(c.FirstParameter() + t * (c.LastParameter() - c.FirstParameter()))); return [q.X(), q.Y(), q.Z()]; }, lejos = (q, e) => { const d = g(new OC.BRepExtrema_DistShapeShape(g(g(new OC.BRepBuilderAPI_MakeVertex(P(q))).Vertex()), e)); return !d.IsDone() || d.Value() > 1e-6; };
     for (const a of es) if (a.marca && !a.c) for (const b of nuevas) if (b.e.IsSame(a.e) || (b.en.length === a.en.length && b.en.every((c) => a.en.some((x) => [...c.de].some((n) => x.de.has(n)))) && ![0, 0.37, 1].some((t) => lejos(en(b.e, t), a.e)))) marcas.push([b.e, a.marca]);
     return { dim: 3, marcas, ...r };
+  }
+
+  // El redondeo del núcleo falla justo cuando una cara desaparece del todo: un radio igual al espesor, o dos redondeos que se encuentran en medio. Esto lo hace exacto: barre a lo largo
+  // de la arista lo que sobra (o lo que falta, en un rincón) entre las dos caras y el arco, y lo resta o lo une. Sirve si en un corte perpendicular las dos caras se ven rectas.
+  // as: las aristas, cada una con su clave (k) y su contorno (c). Devuelve null si no se puede
+  function talla(p, A, as) {
+    const punto = (q) => [q.X(), q.Y(), q.Z()], mas = (q, v, k) => q.map((x, i) => x + k * v[i]), por = (u, v) => u.reduce((t, x, i) => t + x * v[i], 0), uni = (v) => { const L = Math.hypot(...v); return v.map((x) => x / L); }, TIPO = OC.GeomAbs_CurveType, redondo = p.op === 'redondear';
+    const toca = (q, f) => { const d = g(new OC.BRepExtrema_DistShapeShape(g(g(new OC.BRepBuilderAPI_MakeVertex(P(q))).Vertex()), f)); return d.IsDone() && d.Value() < 1e-6; };
+    const normal = (f, q) => { const c = g(OC.TopoDS.Face(f)), pr = g(new OC.GeomAPI_ProjectPointOnSurf(P(q), g(OC.BRep_Tool.Surface(c)))); if (!pr.NbPoints()) return null; const { U, V } = pr.LowerDistanceParameters(0, 0), v = g(new OC.gp_Vec(0, 0, 0)); g(new OC.BRepGProp_Face(c, false)).Normal(U, V, g(new OC.gp_Pnt(0, 0, 0)), v); const n = punto(v); return Math.hypot(...n) > 1e-12 ? uni(n) : null; };
+    const plana = (f) => g(new OC.BRepAdaptor_Surface(g(OC.TopoDS.Face(f)), false)).GetType() === OC.GeomAbs_SurfaceType.GeomAbs_Plane;
+    const puntas = (a) => sub(a.e, 'VERTEX').map((v) => ({ v, q: punto(g(OC.BRep_Tool.Pnt(g(OC.TopoDS.Vertex(v))))) })), cunas = [];
+    for (const a of as) {
+      const c = g(new OC.BRepAdaptor_Curve(a.e)), t0 = c.FirstParameter(), W = c.LastParameter() - t0, tipo = c.GetType(), gira = tipo === TIPO.GeomAbs_Circle; if (!gira && tipo !== TIPO.GeomAbs_Line) return null;
+      const en = (t) => punto(g(c.Value(t))), m = en(t0 + W / 2), vuelta = gira && Math.abs(W - VUELTA) < 1e-9, eje = gira && (() => { const x = g(g(c.Circle()).Axis()); return { o: punto(g(x.Location())), d: punto(g(x.Direction())) }; })();
+      const lleva = (q, w, vec = false) => { // un punto de la arista, o una dirección, w más adelante
+        if (!gira) return vec ? q : mas(q, t, w); const v = vec ? q : mas(q, eje.o, -1), h = por(v, eje.d), k = cruz(eje.d, v), r = v.map((x, i) => x * Math.cos(w) + k[i] * Math.sin(w) + eje.d[i] * h * (1 - Math.cos(w))); return vec ? r : mas(r, eje.o, 1);
+      };
+      const t = gira ? uni(cruz(eje.d, mas(m, eje.o, -1))) : uni(mas(en(t0 + W), en(t0), -1)), ns = a.en.map((x) => normal(x.f, m)); if (ns.length !== 2 || ns.includes(null)) return null;
+      // hacia dónde sale cada cara de la arista, y el corte: la esquina, los dos puntos de tangencia y el medio del arco
+      const e = Math.min(p.r, largoDe(a.e)) * 1e-3, ds = ns.map((n, i) => { const d = uni(cruz(n, t)), si = [1, -1].filter((k) => toca(mas(m, d, k * e), a.en[i].f)); return si.length === 1 ? d.map((x) => x * si[0]) : null; }); if (ds.includes(null)) return null;
+      const co = por(...ds), mitad = Math.acos(Math.max(-1, Math.min(1, co))) / 2, d = redondo ? p.r / Math.tan(mitad) : p.r, bis = uni(mas(ds[0], ds[1], 1)); if (!(mitad > 1e-3 && mitad < Math.PI / 2 - 1e-3)) return null;
+      const T = ds.map((u) => mas(m, u, d)), M = mas(m, bis, redondo ? p.r / Math.sin(mitad) - p.r : 0), quita = por(ns[0], ds[1]) * (volumen(OC, g, A.forma) > 0 ? 1 : -1) < 0;
+      if (gira && [...T, M].some((q) => { const v = mas(q, eje.o, -1), w = mas(m, eje.o, -1), r = (x) => mas(x, eje.d, -por(x, eje.d)); return por(r(v), r(w)) < -1e-9; })) return null; // pasa al otro lado del eje
+      // dónde termina: en la sección, si la arista sigue o si ahí hay una cara perpendicular; si la cara es oblicua, un poco más allá y se recorta con ella
+      const ext = vuelta ? [] : puntas(a), fin = [0, 0], corta = [];
+      for (const { v, q } of ext) {
+        const i = Math.hypot(...mas(q, en(t0), -1)) < Math.hypot(...mas(q, en(t0 + W), -1)) ? 0 : 1, otras = as.filter((b) => b !== a && puntas(b).some((x) => x.v.IsSame(v))); if (otras.some((b) => b.c === a.c)) continue;
+        if (otras.length > 1) return null; // tres en una esquina: ahí va un pedazo de esfera
+        const ter = A.caras.filter((x) => !a.en.includes(x) && sub(x.f, 'VERTEX').some((y) => y.IsSame(v))); if (ter.length !== 1 || !plana(ter[0].f)) return null;
+        const n = normal(ter[0].f, q), s = lleva(t, (i ? 1 : -1) * W / 2, true), k = Math.abs(por(n, s)); if (k > 1 - 1e-9) continue; if (gira || k < 1e-3) return null;
+        fin[i] = 2 * d / k; corta.push({ q, n: por(n, s) * (i ? 1 : -1) > 0 ? n : n.map((x) => -x) }); // n: hacia afuera de la arista
+      }
+      const desde = -W / 2 - fin[0], largo = W + fin[0] + fin[1], S = [m, T[0], M, T[1]].map((q) => P(lleva(q, desde))), linea = (x, y) => g(g(new OC.BRepBuilderAPI_MakeEdge(x, y)).Edge());
+      const arco = redondo ? g(g(new OC.BRepBuilderAPI_MakeEdge(g(g(new OC.GC_MakeArcOfCircle(S[1], S[2], S[3])).Value()))).Edge()) : linea(S[1], S[3]);
+      const barre1 = (x) => { const k = gira ? (vuelta ? g(new OC.BRepPrimAPI_MakeRevol(x, g(new OC.gp_Ax1(P(eje.o), D(eje.d))), false)) : g(new OC.BRepPrimAPI_MakeRevol(x, g(new OC.gp_Ax1(P(eje.o), D(eje.d))), largo, false))) : g(new OC.BRepPrimAPI_MakePrism(x, g(new OC.gp_Vec(...t.map((y) => y * largo))), false, true)); return k.IsDone() ? k : null; };
+      const recorta = (f, cara = null) => { // cara: la del arco, que se sigue
+        for (const { q, n } of corta) { const pl = g(g(new OC.BRepBuilderAPI_MakeFace(g(new OC.gp_Pln(P(q), D(n))))).Face()), x = g(new OC.BRepAlgoAPI_Common(f, g(g(new OC.BRepPrimAPI_MakeHalfSpace(pl, P(mas(q, n, -1)))).Solid()), g(new OC.Message_ProgressRange()))); if (x.HasErrors()) return {}; f = g(x.Shape()); if (cara) cara = lista(x.Modified(cara))[0] ?? cara; }
+        return { f, cara };
+      };
+      // las dos franjas que se van deben estar enteras en sus caras: si no, el radio no cabe
+      for (const i of [0, 1]) { const k = barre1(linea(S[0], S[i ? 3 : 1])), { f } = k ? recorta(g(k.Shape())) : {}; if (!f) return null; const x = g(new OC.BRepAlgoAPI_Common(f, a.en[i].f, g(new OC.Message_ProgressRange()))); if (x.HasErrors()) return null; const todo = area(OC, g, f); if (!(Math.abs(area(OC, g, g(x.Shape())) - todo) < 1e-7 * todo)) return null; }
+      const w = g(new OC.BRepBuilderAPI_MakeWire()); w.Add(arco); const suArco = g(w.Edge()); w.Add(linea(S[3], S[0])); w.Add(linea(S[0], S[1])); if (!w.IsDone()) return null;
+      const mf = g(new OC.BRepBuilderAPI_MakeFace(g(w.Wire()), true)), k = mf.IsDone() && barre1(g(mf.Face())), nueva = k && lista(k.Generated(suArco))[0]; if (!nueva) return null;
+      const { f, cara } = recorta(g(k.Shape()), nueva); if (!f) return null; cunas.push({ quita, cuerpo: { dim: 3, marcas: [], ...reune(f, [[cara, [`${p.id}.${a.k}`]]]) } });
+    }
+    if (!cunas.length) return null;
+    try {
+      let r = A;
+      for (const quita of [true, false]) { const Bs = cunas.filter((c) => c.quita === quita).map((c) => c.cuerpo); if (Bs.length) r = opera({ op: quita ? 'restar' : 'unir', junta: !quita }, r, Bs); }
+      if (cunas.every((c) => !c.quita) && !(volumen(OC, g, r.forma) > volumen(OC, g, A.forma) * (1 + 1e-9))) return null;
+      return r.caras.every((c) => c.de.size) && Object.keys(p.aristas).every((k) => r.caras.some((c) => c.de.has(`${p.id}.${k}`))) ? { dim: 3, marcas: r.marcas, forma: r.forma, caras: r.caras } : null;
+    } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; return null; }
   }
 
   function juntaCaras(p) {

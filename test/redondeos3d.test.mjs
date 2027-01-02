@@ -40,6 +40,18 @@ const en = (H, cara, haz, dat) => { const s = agregaCroquis(H.d, H.M, planoEnCar
   const H = hoja([[0, 0], [40, 0], [40, 10], [10, 10], [10, 30], [0, 30]]); red(H, `s2.${H.ps[3]}`, '4'); cerca(mide(H).vol, (400 + 200 + Q * 16) * 10, 'rincón');
   const I = hoja(), a = en(I, 's2.top', (c) => disco(c, 20, 10, 4), { op: 'cut', to: '-10' }); mide(I); red(I, `s2.top|${a.id}.${a.ci}`, '1', 'chamfer'); cerca(mide(I).vol, 8000 - 160 * pi - pi * (16 + 20 + 25) / 3 + 16 * pi, 'avellanado', 1e-5);
 }
+{ // justo en el límite, donde una cara desaparece y el redondeo del núcleo falla: se hace exacto, sin caras de más
+  const caso = (m, ids, r, vol, caras, op, P) => { const H = hoja(P); mide(H); const id = red(H, ids(H), r, op), s = mide(H); cerca(s.vol, vol, m, 1e-6); assert.equal(Object.keys(s.partes.caras).length, caras, m); assert.ok(s.partes.caras[`${id}.e1`], m); return s; }, v = (i) => (H) => `s2.${H.ps[i]}`;
+  assert.equal(caso('el radio es el espesor', (H) => L(H, 0), '10', 8000 - Q * 100 * 40, 6).partes.caras['s2.l6'], undefined);
+  caso('un chaflán también', (H) => L(H, 0), '10', 8000 - 50 * 40, 6, 'chamfer');
+  caso('punta redonda completa', (H) => [v(1)(H), v(2)(H)], '10', 8000 - 2 * Q * 1000, 7);
+  caso('dos que se encuentran en medio', (H) => [L(H, 0), L(H, 0, 'base')], '5', 8000 - 2 * Q * 25 * 40, 7);
+  caso('un rincón se llena', v(3), '10', (400 + 100 + Q * 100) * 10, 8, 'fillet', [[0, 0], [40, 0], [40, 10], [10, 10], [10, 20], [0, 20]]);
+  { const H = hoja(), id = red(H, L(H, 0), '10.01'); assert.throws(() => mideSin(H), /no cabe/); paso(H, id).r = '10'; cerca(mide(H).vol, 8000 - Q * 4000, 'vuelve a caber'); } // ni un poco más
+  { const H = hoja([[0, 0], [60, 0], [60, 60], [0, 60]]); red(H, [0, 1, 2, 3].map((i) => v(i)(H)), '15'); mide(H); red(H, aristaPara3d(H.M, 'Caja', L(H, 0)), '10'); const s = mide(H); // una placa de puntas redondas, con todo su borde
+    cerca(s.vol, (3600 - 4 * Q * 225) * 10 - Q * 100 * 120 - 2 * pi * (15 * Q * 100 - 1000 * (5 / 6 - pi / 4)), 'placa'); assert.ok(s.partes.caras['s4.e1']); }
+  const d = newDoc(), w = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }), M = d.models3d[d.windows3d[w].model], s = agregaCroquis(d, M, 'frontal', '0'), q = disco(M.steps[0].doc, 0, 0, 10), H = { d, M }; agregaExtrusion(M, { body: 'Caja', sketch: s, region: q.h, to: '15' }); red(H, `s2.${q.ci}|s2.top`, '10'); cerca(mide(H).vol, 500 * pi + 2000 * pi / 3, 'una cúpula');
+}
 { // no cabe: avisa, dice qué paso es y queda la pieza de antes
   const H = hoja(), id = red(H, L(H, 0), '30'); let e; try { resuelve(OC, cuerpo(H).receta); } catch (x) { e = x; } assert.match(e.message, /no cabe/); assert.equal(e.paso, id); assert.ok(antesDe(OC, cuerpo(H).receta, id).t.length); paso(H, id).r = '2'; assert.ok(mide(H).vol < 8000, 'el núcleo sigue sirviendo');
   for (const [r, m] of [['0', /mayor que cero/], ['-1', /mayor que cero/], ["3'deg", null]]) if (m) { paso(H, id).r = r; assert.match(textVars(H.d).cuerpos.get('Caja').error, m); }

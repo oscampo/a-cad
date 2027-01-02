@@ -1,4 +1,4 @@
-<!-- es: 48af83636b -->
+<!-- es: 18a3186313 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -418,7 +418,7 @@ The **3D** button has **3D fillet…** ![3D fillet](../icons/fillet3d.svg) and *
 - The chamfer removes the same distance on both faces.
 - In the tree it appears as `Red1` or `Cha1`, under its part. There you can change its value, its edges or its type, and delete it. Each new face has a name, such as `$Pieza.Red1.C1.area=$`.
 - It takes its place among the features: what you add later is not rounded. Splits always go last, and the edges they make cannot be rounded for now.
-- If the value does not fit, the window warns you and still shows the previous part. A radius equal to half the width does not fit: for a fully rounded end, cut the part with **Subtract from a part**.
+- If the value does not fit, the window warns you and still shows the previous part. The radius can be equal to the thickness, or to half the width for a fully rounded end: the face that disappears is no longer in the list.
 - If another feature removes one of its edges, the window says which one is missing. Remove it in the fillet panel.
 - A later sketch sees the original edges, without rounding. You cannot draw on the face of a chamfer yet.
 
