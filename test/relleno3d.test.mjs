@@ -6,7 +6,7 @@ import { textVars, sigueNombres3d, cambiaMedidas3d, renameTextVar } from '../src
 import { initSolver } from '../src/solver.js';
 import { bordes3d, agregaVentana3d, agregaExtrusion, agregaJunta, recorta3d, previaRecorte3d, ultimo3d, previaBordes3d, dependen3d, noRecorta3d, agregaSuperficie, agregaRedondeo, esMacizo3d, guarda3d, numera3d, auto3d, salida3d, croquis3d, quitaPaso3d, cierraSolido3d, noCierra3d, sueltos3d, formulasCuerpo } from '../src/modelo3d.js';
 import { agregaCroquis, bucleDe, curvasDe, poneCroquis, puntosDe } from '../src/croquis3d.js';
-import { resuelve, puentes, malla } from '../src/solido.js';
+import { casiTocan, resuelve, puentes, malla } from '../src/solido.js';
 await initSolver?.();
 const OC = await iniciar(), cerca = (a, b, m, e = 1e-6) => assert.ok(Math.abs(a - b) < e * Math.max(1, Math.abs(b)), `${m}: ${a} ≠ ${b}`);
 const nueva = () => { const d = newDoc(), v = agregaVentana3d(d, { x: 0, y: 0, w: 100, h: 80 }); return { d, M: d.models3d[d.windows3d[v].model] }; };
@@ -109,6 +109,14 @@ const recorta = (H, bodies, ts, keep = false) => recorta3d(H.M, bodies, { keep, 
   const e = mide(O, 'Oct').area; assert.ok(Math.abs(e / (Math.PI / 2 * R * R) - 1) < 0.05, `octavo de esfera: ${e}`); const S = cierraSolido3d(O.M, ['Oct', 'T0', 'T1', 'T2']), m = mide(O, S.body); assert.equal(m.dim, 3); assert.ok(Math.abs(m.vol / (Math.PI / 6 * R ** 3) - 1) < 0.08, `volumen ${m.vol}`);
   // la malla: un cuarto de cilindro entre dos rectas y dos arcos sale exacto
   const q = (y, s) => (t) => { const w = (s ? 1 - t : t) * Math.PI / 2; return [50 * Math.cos(w), y, 50 * Math.sin(w)]; }, M = malla([q(0), (t) => [0, 90 * t, 50], q(90, true), (t) => [50, 90 - 90 * t, 0]]); assert.ok(!M.pliegue && M.g.flat().every(([x, , z]) => Math.abs(Math.hypot(x, z) - 50) < 1e-9));
+}
+{ // entre contornos, todo en un plano: una sola cara, aunque un lado sea un arco. Sus bordes conservan el nombre cuando un lado desaparece
+  const hace = (h) => { const H = nueva(), a = traza(H, 'frontal', '0', [[0, h], [0, -60], [80, -60], [80, 0]]), b = traza(H, 'frontal', '0', []), ps = [[80, 80], [0, 80], [80, 0]].map(([x, y]) => addPoint(b.c, x, y)), id = nextId(b.c, 'a'); b.c.arcs[id] = { c: ps[0], a: ps[1], b: ps[2], r: 80 }; return [H, a.todo, { s: b.s, lines: [id] }]; };
+  const A = 80 * 140 - Math.PI / 4 * 6400, largos = (r) => Object.fromEntries(Object.entries(r.partes.aristas).map(([k, v]) => [k.split('.')[1], Math.round(v[0] ?? v)]));
+  const [H, a, b] = hace(80), id = rell(H, [a, b], { entre: true }), r = mide(H); assert.equal(r.nCaras, 1); cerca(r.area, A, 'plana'); assert.equal(Object.keys(r.partes.aristas).length, 4);
+  const [J, c, e] = hace(70); rell(J, [c, e], { entre: true }); const q = mide(J); assert.equal(q.nCaras, 1); const l = largos(r), m = largos(q); assert.equal(Object.keys(m).length, 5); for (const k of Object.keys(l)) assert.ok(m[k] === l[k] || (l[k] === 140 && m[k] === 130), `${k}: ${l[k]} y ${m[k]}`); void id;
+  // dos puntas a 0,1: avisa
+  assert.equal(casiTocan(bordes3d(H.d, H.M, [a, b], {}), true).length, 0); const [K, u, v] = hace(79.9); assert.equal(casiTocan(bordes3d(K.d, K.M, [u, v], {}), true).length, 1); assert.equal(casiTocan(bordes3d(J.d, J.M, [c, e], {}), true).length, 0);
 }
 { // un relleno con aristas de piezas: las que dejó un corte no están en ningún croquis. Con él cierran seis superficies, tres de ellas recortadas, y todo sigue a las medidas
   const H = nueva(), W = {}, alto = (k) => { H.d.texts.t1 = { pt: 'pt1', h: 5, text: `$H:${k}$` }; }; H.d.pts.pt1 = { x: 0, y: 300 }; alto(12);

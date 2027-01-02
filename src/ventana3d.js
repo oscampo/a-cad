@@ -1,7 +1,7 @@
 // La 3D Window en la hoja: pide los cuerpos al núcleo, guarda lo que llega y dibuja las ventanas. Los gestos y el cuadro de propiedades van en main.js.
 import { textVars } from './params.js';
 import { curvasDe, puntosDe, bucleDe } from './croquis3d.js';
-import { puentes, encadena } from './solido.js';
+import { puentes, encadena, casiTocan } from './solido.js';
 import { cuerpos3d, guarda3d, falla3d, fallo3d, avisoCon3d, aristaPara3d, firma3d, salida3d, conSalida3d, croquis3d, bordes3d, conMemo } from './modelo3d.js';
 import { BUILTIN_LTYPES } from './model.js';
 import { dashFromPattern } from './geom.js';
@@ -136,11 +136,12 @@ export function ventanas3d({ documento, ocupado, crear, llego, redibuja, acomoda
     c.save(); c.beginPath(); c.rect(x, y, W, H); c.clip(); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = c.fillStyle = crus(NARANJA);
     c.lineWidth = 1.8 * k; for (const b of bs) for (const [, l] of b.lineas) linea(l);
     let gs = []; try { gs = gruposDe(d, v, st, sel.items, sin); } catch (e) { /* el aviso lo da el panel */ }
-    c.strokeStyle = '#2563eb'; c.lineWidth = 2 * k; c.setLineDash([6 * k, 5 * k]); for (const l of puentes(gs, sel.entre)) linea(l); c.setLineDash([]);
+    c.strokeStyle = '#2563eb'; c.lineWidth = 2 * k; c.setLineDash([6 * k, 5 * k]); for (const l of puentes(gs, sel.entre)) linea(l); c.setLineDash([]); const casi = casiTocan(gs, sel.entre);
     c.lineWidth = 4.5 * k; for (const q of sel.items) { const b = de(q); for (const [id, l] of b?.lineas ?? []) if (esDe(q, b, id)) linea(l); }
     for (const b of bs) for (const [, p] of b.puntos) { const q = ve(p); c.beginPath(); c.arc(...q, 4 * k, 0, 7); c.fillStyle = bg; c.fill(); c.strokeStyle = crus(NARANJA); c.lineWidth = 1.8 * k; c.stroke(); }
     c.font = `600 ${11 * k}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     sel.items.forEach((q, i) => { const b = de(q), l = !q.p && b?.lineas.find(([id]) => id === (q.e ?? q.lines[q.lines.length >> 1]))?.[1], p = q.p ? b?.puntos.find(([id]) => id === q.p)?.[1] : l && medio(l); if (!p) return; const z = ve(p); c.beginPath(); c.arc(...z, 8 * k, 0, 7); c.fillStyle = '#2563eb'; c.fill(); c.fillStyle = '#ffffff'; c.fillText(String(i + 1), z[0], z[1] + 0.5 * k); });
+    c.strokeStyle = '#dc2626'; c.lineWidth = 2 * k; for (const [a] of casi) { c.beginPath(); c.arc(...ve(a), 9 * k, 0, 7); c.stroke(); }
     c.restore();
   }
 

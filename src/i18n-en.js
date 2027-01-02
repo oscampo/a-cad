@@ -3087,6 +3087,7 @@ export const EN = {
   "Un punto solo puede ser el primero o el último.": "A point can only be the first or the last.",
   "Un contorno cerrado no se une con uno abierto.": "A closed outline does not join to an open one.",
   "No se pudo tender una superficie lisa entre estos bordes. Agrega un borde intermedio y haz dos rellenos.": "No smooth surface could be fitted between these borders. Add a border in between and make two fills.",
+  "Dos puntas casi se tocan: están a {0}. Si deben coincidir, corrige los croquis.": "Two ends almost touch: they are {0} apart. If they should coincide, correct the sketches.",
   "Este contorno no se puede rellenar.": "This outline cannot be filled.",
   "Con estos bordes no sale una superficie válida.": "These borders do not give a valid surface.",
   "{0} · Unir · Relleno 3D": "{0} · Join · 3D fill",

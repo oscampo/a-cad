@@ -1,4 +1,4 @@
-<!-- es: d98813b0c0 -->
+<!-- es: 8b91613607 -->
 # 9. Graphical simulations
 
 Moving the drawing over time: rotary and linear actuators, the simulation player, graphs of measurements, gears, rack and pinion, and relations that only hold while the elements touch.
@@ -412,7 +412,9 @@ You can also tap the corners one by one, or mix points and lines. Between two th
 - The fill stores which edge it is, not a copy: if the part changes, the surface follows it. If the edge stops existing, the window warns you and you choose the borders again. If you delete the operation that made it, the fill goes with it.
 - From sketches you can use lines, arcs and circles. From parts, any edge.
 
-**Between outlines** makes the surface that goes from one outline to another with straight lines, such as a hopper or the transition from a square duct to a round one. Tap the outlines in order. The first or the last can be a point, for a pyramid or a cone. If they are closed, **Create solid** caps them.
+**Between outlines** makes the surface that goes from one outline to another with straight lines, such as a hopper or the transition from a square duct to a round one. Tap the outlines in order. The first or the last can be a point, for a pyramid or a cone. If they are closed, **Create solid** caps them. If both outlines are open and everything lies in one plane, you get a single flat face.
+
+If two ends are very close but do not touch, the panel tells you how far apart they are and the window circles them in red. Usually a sketch is missing a constraint, such as **Horizontal**. Fix it before creating a solid.
 
 ### Trim surfaces
 

@@ -86,7 +86,7 @@ import { isValidElName } from './names.js';
 import { cleanFileBase, FILE_EXT, APP_ID, FILE_MIME } from './files.js';
 import { LIB_DIR, libMmu, libDefs, libClosure, defaultExports, checkLibrary, aliasProblem, libFileName, libPayload, libPathVariants, oldLibPaths, LIB_EXT } from './library.js';
 import { addFail, failFile, isFailMsg } from './faillog.js';
-import { malBordes, puentes } from './solido.js';
+import { malBordes, puentes, casiTocan } from './solido.js';
 import { noRecorta3d, ultimo3d, previaBordes3d, recorta3d, previaRecorte3d, noCierra3d, cierraSolido3d, usaCroquis, esMacizo3d, bordes3d, agregaSuperficie, agregaVentana3d, quitaVentana3d, cuerpos3d, pasosDe, caraCorta, cambiaOp3d, pasoDeParte, pasoMalo3d, fallo3d, conSalida3d, sueltos3d, agregaExtrusion, esBarrido, ejesDe3d, ejePropuesto, agregaJunta, gemelas3d, agregaRedondeo, ponAristas3d, aristaPara3d, aristaCorta, esVolumen, rellenosDe, trazos3d, cadenas3d, cadenaDe3d, sinSolido3d, TIPO as tipo3d, nombreCuerpo, quitaPaso3d, pasos3d, partes3d, etiqueta3d, conNombre3d, numeros3d, numera3d, auto3d, malRotulo3d, fuente3d, salida3d, dependen3d, medidasPlano, conAristas, esTrazo, plano3d, cara3d, caraTxt } from './modelo3d.js';
 import { ventanas3d, TIRA, claveTrozo } from './ventana3d.js';
 import { ejesDe, DE_FRENTE, deFrente } from './vista3d.js';
@@ -6352,6 +6352,7 @@ function editExt(wid, { pid = null, gira = false, div = false, elegido = [], sol
   muestraOp3d(); renderTree(); if (conTeclado() && !todo()) $('x3To').select();
 }
 // Una superficie entre puntos y líneas de varios croquis. pid: la que ya existe; items: los bordes con los que empieza
+const casiTxt = (l) => (l.length ? ` ⚠ ${tr(`Dos puntas casi se tocan: están a ${String(+Math.max(...l.map(([a, b]) => Math.hypot(...a.map((x, i) => x - b[i])))).toPrecision(2)).replace('.', doc.decimal || '.')}. Si deben coincidir, corrige los croquis.`)}` : '');
 function editSup(wid, { pid = null, items = [] } = {}) {
   const modelo = () => doc.models3d?.[doc.windows3d?.[wid]?.model], paso = () => modelo().steps.find((q) => q.id === pid); if (!modelo()) return;
   const p = pid && paso(); if (pid && !p) return; const err = (t) => error3d('suErr', t), op = () => $('suOp').value, deOp = p?.op ?? 'new', m = doc.windows3d[wid].model;
@@ -6370,7 +6371,7 @@ function editSup(wid, { pid = null, items = [] } = {}) {
     $('suItT').textContent = tr(o.entre ? 'Contornos, en orden' : 'Contorno'); const g = grupos(), bien = typeof g !== 'string', n = o.items.length, secciones = bien && o.entre && !malBordes(g, true, true);
     listaOp3d('suIt', o.items.map((q, i) => [txt(q, i), () => { o.items = o.items.filter((x) => x !== q); cambia(); }])); if (!bien) err(g);
     const puede = secciones; if (!puede) o.solid = false;
-    $('suAyuda').textContent = tr(o.entre ? 'Toca los contornos en orden. El primero y el último también pueden ser un punto.' : !n ? 'Toca una línea del contorno en la ventana 3D, o sus esquinas una por una. No tiene que ser plano.' : bien && !malBordes(g) && !puentes(g).length ? 'El contorno está cerrado.' : 'Sigue tocando líneas o puntos. Las líneas punteadas son los lados rectos que faltan: los pone el relleno.');
+    $('suAyuda').textContent = tr(o.entre ? 'Toca los contornos en orden. El primero y el último también pueden ser un punto.' : !n ? 'Toca una línea del contorno en la ventana 3D, o sus esquinas una por una. No tiene que ser plano.' : bien && !malBordes(g) && !puentes(g).length ? 'El contorno está cerrado.' : 'Sigue tocando líneas o puntos. Las líneas punteadas son los lados rectos que faltan: los pone el relleno.') + (bien ? casiTxt(casiTocan(g, o.entre)) : '');
     $('suSol').checked = o.solid; $('suSol').disabled = !puede; $('suSolF').style.display = o.entre ? '' : 'none'; $('suSolN').textContent = puede ? '' : tr(o.entre ? 'Necesita contornos cerrados.' : 'Cuando las superficies encierren un volumen, usa «Crear sólido…» en el botón 3D.');
     const nueva = op() === 'new', base = o.solid ? 'Pieza' : 'Superficie'; let nom = base; for (let i = 2; nombres.has(nom); i++) nom = base + i; if (!p && (propuesto === null || $('suName').value === propuesto)) $('suName').value = nom; propuesto = nom;
     $('suNameF').style.display = nueva ? '' : 'none'; $('suEnF').style.display = nueva ? 'none' : ''; $('suDa').textContent = n ? tr(o.solid ? 'Da un sólido, con volumen.' : 'Da una superficie, sin volumen.') : '';
@@ -6484,7 +6485,8 @@ $('sol3d').onclick = () => {
   o.limpia = () => { const s = sirven(); o.ids = o.ids.filter((n) => s.includes(n)); };
   o.pinta = () => {
     const a = o.ids.length ? vent3d.abiertos(doc.windows3d[wid], o.ids) : null; o.abiertos = a?.n ?? 0;
-    listaOp3d('soIt', o.ids.map((n) => [n, () => o.toca(n)])); $('soAyuda').textContent = tr(!o.ids.length ? 'Toca en la ventana 3D las superficies que encierran el volumen.' : !a ? 'Toca otra para agregarla, o la misma para quitarla.' : !a.n ? 'Las superficies cierran del todo.' : a.n === 1 ? 'Queda un borde abierto, en rojo.' : `Quedan ${a.n} bordes abiertos, en rojo.`);
+    listaOp3d('soIt', o.ids.map((n) => [n, () => o.toca(n)])); const casi = casiTxt(o.ids.flatMap((n) => pasosDe(modelo(), n).filter((p) => p.type === 'surface').flatMap((p) => { try { return casiTocan(vent3d.grupos(doc.windows3d[wid], p.items), p.entre); } catch (e) { return []; } })));
+    $('soAyuda').textContent = a && !a.n && casi ? casi.trim() : tr(!o.ids.length ? 'Toca en la ventana 3D las superficies que encierran el volumen.' : !a ? 'Toca otra para agregarla, o la misma para quitarla.' : !a.n ? 'Las superficies cierran del todo.' : a.n === 1 ? 'Queda un borde abierto, en rojo.' : `Quedan ${a.n} bordes abiertos, en rojo.`) + casi;
   };
   o.toca = (n) => { if (!n) { toast('Toca una superficie'); return; } const no = noCierra3d(modelo(), n); if (no) { toast(no); return; } o.ids = o.ids.includes(n) ? o.ids.filter((x) => x !== n) : [...o.ids, n]; err(null); o.pinta(); draw(); };
   const hay = new Set([...Object.keys(varsOf(doc)), ...textVars(doc).names]); let nom = 'Pieza'; for (let i = 2; hay.has(nom); i++) nom = 'Pieza' + i; $('soName').value = nom; err(null);

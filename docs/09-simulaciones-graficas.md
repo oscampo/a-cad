@@ -411,7 +411,9 @@ También puedes tocar las esquinas una por una, o mezclar puntos y líneas. Entr
 - El relleno guarda cuál arista es, no una copia: si la pieza cambia, la superficie la sigue. Si la arista deja de existir, la ventana avisa y eliges los bordes otra vez. Si borras la operación que la hizo, el relleno se va con ella.
 - De los croquis sirven líneas, arcos y círculos. De las piezas, cualquier arista.
 
-**Entre contornos** hace la superficie que va de un contorno a otro con rectas, como una tolva o la transición de un ducto cuadrado a uno redondo. Toca los contornos en orden. El primero o el último puede ser un punto, para una pirámide o un cono. Si son cerrados, **Crear sólido** les pone tapas.
+**Entre contornos** hace la superficie que va de un contorno a otro con rectas, como una tolva o la transición de un ducto cuadrado a uno redondo. Toca los contornos en orden. El primero o el último puede ser un punto, para una pirámide o un cono. Si son cerrados, **Crear sólido** les pone tapas. Si los dos contornos son abiertos y todo cae en un plano, sale una sola cara plana.
+
+Si dos puntas quedan muy cerca sin tocarse, el panel dice a qué distancia están y la ventana las rodea en rojo. Casi siempre falta una restricción en un croquis, como **Horizontal**. Corrígelo antes de crear un sólido.
 
 ### Recortar superficies
 

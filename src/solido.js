@@ -395,21 +395,47 @@ export function construye(OC, g, receta) {
     const hilo = (es) => { const w = g(new OC.BRepBuilderAPI_MakeWire()); for (const e of es) { w.Add(e); if (!w.IsDone()) no('Los bordes de la superficie no forman una cadena.'); } return g(w.Wire()); };
     const hiloDe = (q) => (q.circulo ? hilo([g(g(new OC.BRepBuilderAPI_MakeEdge(g(new OC.gp_Circ(g(new OC.gp_Ax2(P(q.circulo[0]), D(q.circulo[2]), D(q.circulo[3]))), q.circulo[1])))).Edge())]) : hilo(q.lineas.map(arista)));
     const plana = (w) => { const mf = g(new OC.BRepBuilderAPI_MakeFace(w, true)); if (!mf.IsDone()) return null; return sano(g(mf.Face())) ? g(mf.Face()) : no('Los bordes de la superficie se cruzan. Tócalos en orden, uno tras otro.'); };
-    const fin = (forma, pares, dim) => {
+    // Los bordes de una sola cara se llaman por su puesto en el contorno, no por el orden en que los da el núcleo: así el nombre sigue siendo de la misma línea aunque desaparezca un lado de
+    // largo cero. lados: [a, b, m?] o null, en orden. null si alguno no se reconoce
+    const puestos = (es, lados) => {
+      if (!lados) return null; const dos = lados.map((l) => l && (() => { const f = pareja(arista(l)); return [f(0), f(0.5), f(1)]; })()), out = [];
+      for (const e of es) { const f = pareja(g(OC.TopoDS.Edge(e))), [a, m, b] = [f(0), f(0.5), f(1)], i = dos.findIndex((q, k) => q && !out.includes(k) && lejos(q[1], m) < 1e-3 && ((lejos(q[0], a) < 1e-4 && lejos(q[2], b) < 1e-4) || (lejos(q[0], b) < 1e-4 && lejos(q[2], a) < 1e-4))); if (i < 0) return null; out.push(i); }
+      return out;
+    };
+    const fin = (forma, pares, dim, lados = null) => {
       if (!sano(forma) || !(dim === 3 ? volumen(OC, g, forma) > 0 : area(OC, g, forma) > 1e-9)) no('Con estos bordes no sale una superficie válida.');
       const r = reune(forma, pares), veces = [], marcas = []; for (const c of r.caras) for (const e of sub(c.f, 'EDGE')) { const q = veces.find((x) => x.e.IsSame(e)); if (q) q.n++; else veces.push({ e, n: 1 }); }
-      if (dim === 2) veces.filter((q) => q.n === 1 && largoDe(q.e) > MIN).forEach(({ e }, i) => marcas.push([e, `${p.id}.b${i + 1}`])); return { dim, marcas, paso: p, ...r };
+      if (dim === 2) { const l = veces.filter((q) => q.n === 1 && largoDe(q.e) > MIN), q = r.caras.length === 1 ? puestos(l.map((x) => x.e), lados) : null; l.forEach(({ e }, i) => marcas.push([e, `${p.id}.b${(q ? q[i] : i) + 1}`])); } return { dim, marcas, paso: p, ...r };
     };
     const pega = malBordes(gs, p.entre, p.solido); if (pega) no(pega); if (p.cerrado && puentes(gs).length) no('El contorno de este relleno se abrió: sus líneas ya no se tocan. Corrige los croquis o elige el contorno otra vez.');
     const entero = !p.entre && esCerrada(gs[0]); if (entero) { const f = plana(hiloDe(gs[0])); if (f) return fin(f, [[f, [`${p.id}.t1`]]], 2); if (!gs[0].lineas) no('Este contorno no se puede rellenar.'); }
     if (p.entre) {
       const ts = g(new OC.BRepOffsetAPI_ThruSections(!!p.solido, true, 1e-6));
       let A = null; gs.forEach((q, i) => { if (q.punto || esCerrada(q)) return; const l = A ? aLaPar(A, q.lineas) : q.lineas; gs[i] = { lineas: l }; A = l; });
+      // de un tramo a otro: el primero, el puente entre sus finales, el segundo y el puente entre sus comienzos
+      const tira = gs.length === 2 && !gs.some(esCerrada) ? (([a, b]) => { const L = (q) => q.lineas ?? [], ini = (q) => q.punto ?? q.lineas[0][0], ult = (q) => q.punto ?? q.lineas.at(-1)[1], pu = (x, y) => (lejos(x, y) < 1e-5 ? null : [x, y]); return [...L(a), pu(ult(a), ult(b)), ...L(b), pu(ini(a), ini(b))]; })(gs) : null;
       for (const q of gs) if (q.punto) ts.AddVertex(g(g(new OC.BRepBuilderAPI_MakeVertex(P(q.punto))).Vertex())); else ts.AddWire(hiloDe(q));
       ts.CheckCompatibility(true); try { ts.Build(g(new OC.Message_ProgressRange())); } catch (e) { if (e instanceof WebAssembly.RuntimeError) throw e; no('Estos contornos no se pudieron unir.'); } if (!ts.IsDone()) no('Estos contornos no se pudieron unir.');
       let forma = g(ts.Shape()); if (p.solido && volumen(OC, g, forma) < 0) forma = g(forma.Reversed());
       const tapas = p.solido ? [['base', ts.FirstShape()], ['top', ts.LastShape()]].flatMap(([n, f]) => { g(f); return f.IsNull() || f.ShapeType() !== OC.TopAbs_ShapeEnum.TopAbs_FACE ? [] : [[f, [`${p.id}.${n}`]]]; }) : [];
-      let n = 0; return fin(forma, [...tapas, ...caras(forma).filter((f) => !tapas.some(([t]) => t.IsSame(f))).map((f) => [f, [`${p.id}.t${++n}`]])], p.solido ? 3 : 2);
+      let n = 0; const pares = [...tapas, ...caras(forma).filter((f) => !tapas.some(([t]) => t.IsSame(f))).map((f) => [f, [`${p.id}.t${++n}`]])];
+      // una cara plana entre una recta y un arco sale como superficie libre: se cambia por el plano, para poder unirla o dibujar en ella
+      // si todo cae en un plano, es una sola cara
+      const llana = p.solido ? null : unPlano(puntosDe(forma));
+      const igualA = (f) => sano(f) && Math.abs(area(OC, g, f) / area(OC, g, forma) - 1) < 1e-6;
+      if (llana && tira) { const mk = g(new OC.BRepBuilderAPI_MakeFace(llana, hilo(tira.filter(Boolean).map((l) => arista(l.slice(0, 3)))), true)), f = mk.IsDone() && g(mk.Face()); if (f && igualA(f)) return fin(f, [[f, [`${p.id}.t1`]]], 2, tira); }
+      if (llana) {
+        const cose = g(new OC.BRepBuilderAPI_Sewing(1e-5, true, true, true, false)); for (const [f] of pares) { const mk = g(new OC.BRepBuilderAPI_MakeFace(llana, g(OC.TopoDS.Wire(sub(f, 'WIRE')[0])), true)); if (mk.IsDone()) cose.Add(g(mk.Face())); }
+        cose.Perform(g(new OC.Message_ProgressRange())); const u = g(new OC.ShapeUpgrade_UnifySameDomain(g(cose.SewedShape()), true, true, true)); u.Build(); const [f, ...mas] = caras(g(u.Shape()));
+        if (f && !mas.length && igualA(f)) return fin(f, [[f, [`${p.id}.t1`]]], 2, tira);
+      }
+      const planas = pares.map(([f]) => { if (g(new OC.BRepAdaptor_Surface(g(OC.TopoDS.Face(f)), true)).GetType() === OC.GeomAbs_SurfaceType.GeomAbs_Plane) return null; const w = sub(f, 'WIRE'), pl = w.length === 1 && unPlano(puntosDe(f)), mk = pl && g(new OC.BRepBuilderAPI_MakeFace(pl, g(OC.TopoDS.Wire(w[0])), true)), c = mk && mk.IsDone() && g(mk.Face()); return c && sano(c) && Math.abs(area(OC, g, c) / area(OC, g, f) - 1) < 1e-6 ? c : null; });
+      if (planas.some(Boolean)) {
+        const cose = g(new OC.BRepBuilderAPI_Sewing(1e-5, true, true, true, false)), fs = pares.map(([f], i) => planas[i] ?? f); for (const f of fs) cose.Add(f); cose.Perform(g(new OC.Message_ProgressRange()));
+        let t = g(cose.SewedShape()); if (p.solido) { const cs = sub(t, 'SHELL'); t = cs.length === 1 ? g(g(new OC.BRepBuilderAPI_MakeSolid(g(OC.TopoDS.Shell(cs[0])))).Solid()) : null; if (t && volumen(OC, g, t) < 0) t = g(t.Reversed()); }
+        if (t && sano(t) && caras(t).length === fs.length) { forma = t; fs.forEach((f, i) => { pares[i][0] = cose.IsModifiedSubShape(f) ? g(cose.ModifiedSubShape(f)) : f; }); }
+      }
+      return fin(forma, pares, p.solido ? 3 : 2, tira);
     }
     // un solo contorno
     const lados = (entero ? gs[0].lineas : recorrido(gs)).map((l) => l.slice(0, 3)).map(([a, b, m]) => (m ? [a, b, m] : [a, b]));
@@ -429,7 +455,7 @@ export function construye(OC, g, receta) {
       // el núcleo a veces da por buena una superficie deforme: se nota en que no pasa por sus bordes
       const holgura = Math.max(...sub(cara, 'EDGE').map((e) => g(OC.BRep_Tool.Tolerance(g(OC.TopoDS.Edge(e)))))); if (holgura > 1e-3 * Math.max(...lados.map(([a, b]) => lejos(a, b)))) no('No se pudo tender una superficie lisa entre estos bordes. Agrega un borde intermedio y haz dos rellenos.');
     }
-    return fin(cara, [[cara, [`${p.id}.t1`]]], 2);
+    return fin(cara, [[cara, [`${p.id}.t1`]]], 2, entero ? null : recorrido(gs, true).reverse());
   }
 
   // Los extremos de una arista, en su sentido
@@ -439,6 +465,12 @@ export function construye(OC, g, receta) {
     const c = g(new OC.BRepAdaptor_Curve(e)), a = c.FirstParameter(), b = c.LastParameter(), rev = e.Orientation() === OC.TopAbs_Orientation.TopAbs_REVERSED, en = (t) => { const q = c.Value(a + (b - a) * (rev ? 1 - t : t)), p = [q.X(), q.Y(), q.Z()]; q.delete(); return p; };
     const m = 200, L = [0]; let x = en(0); for (let i = 1; i <= m; i++) { const y = en(i / m); L.push(L[i - 1] + lejos(x, y)); x = y; }
     return (s) => { if (s <= 0 || s >= 1) return en(s <= 0 ? 0 : 1); const q = s * L[m]; let i = 1; while (L[i] < q) i++; return en((i - 1 + (q - L[i - 1]) / (L[i] - L[i - 1])) / m); };
+  }
+  const puntosDe = (s) => sub(s, 'EDGE').filter((e) => largoDe(e) > MIN).flatMap((e) => [0, 0.25, 0.5, 0.75, 1].map(pareja(g(OC.TopoDS.Edge(e)))));
+  // El plano donde están todos esos puntos, o null
+  function unPlano(ps) {
+    const a = ps[0], mas = (f) => ps.reduce((m, p) => (f(p) > f(m) ? p : m)), u = mas((p) => lejos(p, a)).map((x, i) => x - a[i]), cr = (p) => cruz(u, p.map((x, i) => x - a[i])), n = cr(mas((p) => Math.hypot(...cr(p)))), l = Math.hypot(...n); if (!(l > 1e-9)) return null;
+    return ps.every((p) => Math.abs(p.reduce((s, x, i) => s + (x - a[i]) * n[i] / l, 0)) < 1e-6) ? g(new OC.gp_Pln(P(a), D(n))) : null;
   }
   function deArista({ arista: id, de }) {
     const c = dame(de), ids = censo(OC, g, c).de, clave = (s) => OC.ReplicadShapeHasher.HashCode(s, HASH), es = []; for (const { f } of c.caras) for (const e of sub(f, 'EDGE')) if (ids.get(clave(e)) === id && !es.some((x) => x.IsSame(e))) es.push(g(OC.TopoDS.Edge(e)));
@@ -565,11 +597,12 @@ function enOrden(gs) {
   return lejos(x, a.lineas[0][0]) < 1e-5 ? out : gs;
 }
 // Puntos y cadenas abiertas como un solo contorno: cada una se recorre hacia la que sigue, y lo que no se toca se une con una recta: [a, b, m, true]
-export function recorrido(gs) {
+// huecos: donde dos se tocan, null en vez de nada
+export function recorrido(gs, huecos = false) {
   gs = enOrden(gs);
   const ini = (q) => q.punto ?? q.lineas[0][0], ult = (q) => q.punto ?? q.lineas.at(-1)[1], gira = (q) => (q.punto ? q : { lineas: alReves(q.lineas) }), cerca = (x, q) => Math.min(lejos(x, ini(q)), lejos(x, ult(q))), sig = gs[1 % gs.length];
   const l = [cerca(ult(gs[0]), sig) <= cerca(ini(gs[0]), sig) + 1e-9 ? gs[0] : gira(gs[0])]; for (const q of gs.slice(1)) { const x = ult(l.at(-1)); l.push(lejos(x, ini(q)) <= lejos(x, ult(q)) ? q : gira(q)); }
-  return l.flatMap((q, i) => { const a = ult(q), b = ini(l[(i + 1) % l.length]); return [...(q.lineas ?? []), ...(lejos(a, b) < 1e-5 ? [] : [[a, b, undefined, true]])]; });
+  return l.flatMap((q, i) => { const a = ult(q), b = ini(l[(i + 1) % l.length]); return [...(q.lineas ?? []), ...(lejos(a, b) < 1e-5 ? (huecos ? [null] : []) : [[a, b, undefined, true]])]; });
 }
 // Unos tramos [a, b, m?] sueltos, uno tras otro. null si no son una sola cadena
 export function encadena(ls) {
@@ -588,6 +621,10 @@ export function malBordes(gs, entre = false, solido = false) {
 export function puentes(gs, entre = false) {
   if (!entre) return !gs.length || gs.some(esCerrada) ? [] : recorrido(gs).filter((l) => l[3]).map(([a, b]) => [a, b]);
   const out = []; let A = null; for (const q of gs) { if (esCerrada(q)) return []; const B = q.punto ? [[q.punto, q.punto]] : A ? aLaPar(A, q.lineas) : q.lineas; if (A) out.push([A[0][0], B[0][0]], [A.at(-1)[1], B.at(-1)[1]]); A = B; } return out;
+}
+// Las puntas que casi se tocan: [de, a]. Suelen ser dos croquis que debían coincidir
+export function casiTocan(gs, entre = false) {
+  const ps = gs.flatMap((q) => (q.punto ? [q.punto] : q.lineas ? q.lineas.flatMap(([a, b]) => [a, b]) : [])), tam = Math.max(0, ...ps.map((p) => lejos(p, ps[0]))); return puentes(gs, entre).filter(([a, b]) => { const d = lejos(a, b); return d > 1e-5 && d < 5e-3 * tam; });
 }
 
 export function area(OC, g, forma) { const q = g(new OC.GProp_GProps()); OC.BRepGProp.SurfaceProperties(forma, q, false, false); return q.Mass(); }
